@@ -1,78 +1,152 @@
-# Astrojit (JIT) - Multi-Role Vedic Astrology Platform
+<div align="center">
 
-**Astrojit** is a Vedic Astrology and Spiritual Commerce web platform with role-based access for:
-1. **Clients (End Users)**
-2. **Astrologers (Individual & Firms)**
-3. **Vendors (Puja Samagri & Sacred Rituals)**
-4. **Company (JIT Super Admin)**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="frontend/public/astrojit-horizontal-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="frontend/public/astrojit-horizontal.png" />
+  <img alt="Astrojit — Vedic Astrology, Consultation & Guidance" src="frontend/public/astrojit-horizontal.png" width="460" />
+</picture>
 
----
+<h3>Multi-Role Vedic Astrology, Thirukanitha Parashara Horoscope, Vivaha Matchmaking & Matrimony Platform</h3>
 
-## 🌟 Key Features Built According to Specification
+<p>
+  <img src="https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
+  <img src="https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 8" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4" />
+  <img src="https://img.shields.io/badge/Express-4-111827?style=for-the-badge&logo=express&logoColor=white" alt="Express 4" />
+  <img src="https://img.shields.io/badge/PostgreSQL-Ready-336791?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL Ready" />
+  <img src="https://img.shields.io/badge/Languages-6_Indian_%26_EN-B45309?style=for-the-badge" alt="6 Languages" />
+</p>
 
-### 1. Client Registration & Portal
-* **Registration Fields:** Full Name, Father's Name, Mother's Name, D.O.B (Date of Birth), D.O.B Time, D.O.B Place, Mobile Number (as username), Password, Astrologer Referral Code.
-* **Daily Panchangam:** Real-time calculation of the 5 Angas: Tithi (with paksha & percentage), Vaara (weekday & deity), Nakshatra & Pada, Yoga, and Karana. Plus Auspicious Muhurats (Abhijit, Brahma, Amrit) and Inauspicious Periods (Rahu Kalam, Yamagandam, Gulika Kalam, Dur Muhurat).
-* **Certified One-Page Janma Kundli (Horoscope):** Dynamically generated using the client's registered birth details:
-  - North Indian Diamond Kundli Chart
-  - Navagraha Planetary Positions table (Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu with Degrees, Houses, Dignity & Retrograde motion)
-  - Vimshottari Mahadasha balance calculation at birth
-  - Manglik Dosha Analysis
-  - Core predictions (Personality, Career, Wealth, Health & Remedies)
-  * Auspicious elements (Lucky Gemstone, Auspicious Color, Lucky Number, Deity)
-  - Dedicated **Print / Save PDF** styling for official one-page export.
-* **Spiritual Marketplace:** Browse and order authentic puja items, energized gemstones, rudraksha, and sacred ritual services.
+<p>
+  <a href="#-platform-capabilities">Capabilities</a> •
+  <a href="#-portals--rbac-hierarchy">Portals &amp; RBAC</a> •
+  <a href="#-system-architecture">Architecture</a> •
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-repository-structure">Project Structure</a>
+</p>
 
-### 2. Astrologer Portal (Individual & Company)
-* **Registration:**
-  - **Individual Astrologer:** Name, Mobile (username), Address, Experience, Specializations, Languages, Bio.
-  - **Company / Firm:** Firm Name, Contact Person, Mobile (username), Address, Registration/GSTIN, Specializations, Bio.
-* **Referral Code System:** Unique practitioner code (e.g. `PANDIT101`, `ASTROVEDA`) generated automatically. Tracks clients who registered using their code.
-* **Client Search by Mobile Number:** Astrologers can search any client's mobile number, view matching records, and click to inspect their complete birth dossier & One-Page Kundli.
-* **Consultation Notes & Remedial Prescriptions:** Astrologers can log consultations, remedies, and gemstone advice directly to the client's record.
-
-### 3. Vendor Portal
-* **Registration:** Shop Name, Contact Person, Mobile (username), Business Address, City, State, Pincode, GSTIN / MSME Reg, Category, and UPI / Bank details.
-* **Catalog Management:** Add and manage physical products (Puja Samagri, Gemstones, Rudraksha, Yantras, Books) and booking for sacred ritual services (Homam, Jaap, Archana) with live pricing and stock status.
-
-### 4. Company (JIT Admin) Portal
-* Super Admin governance dashboard:
-  - High-level KPIs: Total Clients, Astrologers, Vendors, Marketplace Listings, and Consultations.
-  - **Client Management:** View all user records, birth parameters, and inspect their generated Kundli charts.
-  - **Astrologer Management:** Overview of Individual vs Firm practitioners, verification badges, and referral performance.
-  - **Vendor Management:** Verify shops, view inventory depth and payout details.
-  - **Marketplace Master:** Platform-wide catalog oversight.
+</div>
 
 ---
 
-## 🚀 Running the Platform
+> [!NOTE]
+> **Astrojit** combines astronomical precision (`astronomy-engine` with Lahiri/Chitrapaksha Ayanamsha) with classical **Suddha Thirukanitha Parashara** & **Nirayana Muhurtha Panchangam** rules across Client, Astrologer, Vendor, Matrimony, and Company Super Admin / Admin workspaces.
 
-### Backend (Port 5000)
+---
+
+## ✨ Platform Capabilities
+
+| Module | Highlights |
+| :--- | :--- |
+| 🌞 **Daily Panchangam** | Real-time 5 Angas (**Tithi**, **Vaara**, **Nakshatra + Pada**, **Yoga**, **Karana**), **Rahu Kalam / Yamagandam / Gulika**, Auspicious Muhurats, Sunrise/Sunset/Moonrise/Moonset, and a live solar/lunar horizon banner. |
+| 🪐 **20-Section Thirukanitha Horoscope** | Full **South Indian (`4×4`)** & **North Indian (Diamond)** charts (`D1`–`D60` divisional charts with Sri Yantra watermark), Nirayana Planetary Table, **Shadbala**, **Ashtakavarga (`337` bindus + Shodhana)**, **120-Year Vimshottari Dasha/Bhukti**, **Gocharam**, **Pancha Pakshi**, **Upagrahas**, and **16 Jathaga Yogas**. |
+| 🖨️ **Certified Print Editions** | **1-Page Patrika (A4)** and **Multi-Page Booklet (Half A4 / A5)** print layouts with synced custom Astrologer Letterhead branding (`1-Pager Letterhead Branding Details`) and isolated iframe printing. |
+| 💑 **12-Section Vedic Matchmaking** | **10 & 12 Tamil Vivaha Poruthams** (including Rajju Aroha/Avaroha & Subha Shashtashtakam exemptions), **36 Gunas Ashtakoota**, **Chevvai/Guja Dasha**, **Rahu-Ketu**, **Puthrasthanam**, **Paksha**, **Mars-Venus**, **Shashtashtagam**, **Chandran**, **Guru**, **45-Year Dasa Sandhi Scan**, and **27-Star Compatibility Finder**. |
+| 💍 **Vedic Matrimony Portal** | Dedicated Matrimony workspace with verified profiles (`Blue Tick`), horoscope auto-fill for clients & family members, live compatibility checker, interests, shortlists, and printable **Marriage Biodata**. |
+| 🛍️ **Puja & Spiritual Marketplace** | Certified vendor catalog for spiritual products (Gemstones, Rudraksha, Yantras, Books) and ritual booking services (Homam, Jaap, Archana). |
+| 🌙 **UI Themes & 6-Language i18n** | Sacred Ivory **Light Theme** + Automatic **Lunar Night-Sky Dark Theme** (live astronomical Moon phase sky light & starfield), localized in **English, தமிழ், ಕನ್ನಡ, हिंदी, తెలుగు, and বাংলা**. |
+
+---
+
+## 👥 Portals & RBAC Hierarchy
+
+```mermaid
+flowchart LR
+  U[User Sign-In / OTP] --> R{Role Routing}
+  R -->|Client| C[Client Dashboard<br/>Panchangam • Horoscope • Matchmaking • Matrimony • Shop]
+  R -->|Astrologer| A[Astrologer Portal<br/>Consultations • Client Intake • Match Reviews • Letterhead]
+  R -->|Vendor| V[Vendor Portal<br/>Inventory & Ritual Services]
+  R -->|Company| RBAC{Admin Level}
+  RBAC -->|super_admin| SA[Company Super Admin<br/>Team RBAC • Full Supervision • Deletes & Purge]
+  RBAC -->|admin| AD[Company Admin<br/>Overview • Clients • Astrologers • Matrimony Verify]
+```
+
+### Multi-Admin & Super Admin Governance (Company Portal)
+- Supports **multiple `super_admin` and `admin` accounts** stored in `companyAdmins` (synced across JSON fallback and PostgreSQL).
+- **Super Admins** can create, promote/demote, enable/disable, edit, reset passwords for, and remove Company Admins/Super Admins, plus run destructive cleanup actions.
+- **Company Admins** can supervise platform metrics, inspect clients/astrologers/vendors/products, use Horoscope tools, and verify/revoke Matrimony Blue Ticks — without access to RBAC team mutations or destructive deletions.
+- Primary root account (`jit_admin`) is protected against accidental deletion, demotion, or disabling.
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- **Node.js 20+** and **npm**
+- Optional: **PostgreSQL** (`DATABASE_URL` in `backend/.env`) — if omitted, the backend persists automatically to `backend/data/astrojit_db.json`.
+
+### 1. Start the Backend API (Port `5000`)
 ```bash
 cd backend
+cp .env.example .env   # Configure PORT, JWT_SECRET, and optional DATABASE_URL
 npm install
 npm start
 ```
 
-### Frontend (Port 3000)
+### 2. Start the Frontend App (Port `3005`)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+Open **`http://localhost:3005`** in your browser (`vite.config.js` proxies `/api` requests automatically to `http://localhost:5000`).
 
-Visit: `http://localhost:3000`
+<details>
+<summary><strong>🐳 Run Full Stack with Docker</strong></summary>
+
+The root [`Dockerfile`](Dockerfile) builds the Vite frontend bundle and serves both API + static assets from Node 20 on port `5000`:
+
+```bash
+docker build -t astrojit-platform .
+docker run -d -p 5000:5000 \
+  -e PORT=5000 \
+  -e JWT_SECRET=your_secret_here \
+  -e DATABASE_URL=postgresql://user:pass@host:5432/astrojit \
+  --name astrojit astrojit-platform
+```
+
+</details>
+
+<details>
+<summary><strong>⚙️ Environment Variables (<code>backend/.env</code>)</strong></summary>
+
+| Variable | Required | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `PORT` | No | `5000` | Express HTTP server port |
+| `JWT_SECRET` | Yes (Prod) | Dev fallback | Secret key used to sign 7-day JWT sessions |
+| `DATABASE_URL` | No | Local JSON | PostgreSQL connection URI (uses `astrojit_store` table when set) |
+| `NODE_ENV` | No | `development` | `production` serves `frontend/dist` directly from Express |
+
+</details>
 
 ---
 
-## 🔑 Pre-Configured Demo Credentials for Testing
+## 📁 Repository Structure
 
-| Role | Mobile / Username | Password | Notes |
-| :--- | :--- | :--- | :--- |
-| **Client** | `9123456789` | `client123` | Aarav Sharma (Full Kundli generated) |
-| **Astrologer (Individual)** | `9876543210` | `astro123` | Pandit Rajesh Sharma (Referral: `PANDIT101`) |
-| **Astrologer (Company)** | `9845012345` | `astro123` | AstroVeda Consultancy LLP (Referral: `ASTROVEDA`) |
-| **Vendor** | `9811223344` | `vendor123` | Shree Kashi Divine Samagri & Gems |
-| **Company (JIT Admin)** | `9999999999` | `admin123` | Super Admin / Central Oversight |
+```text
+astrojit/
+├── backend/
+│   ├── astroEngine.js          # Sidereal Panchangam, 12 Poruthams, Ashtakoota & Matchmaking engines
+│   ├── db.js                   # Dual PostgreSQL + local JSON adapter & companyAdmins seeding
+│   ├── geoCoordinates.js       # City/location lookup & timezone helpers
+│   ├── server.js               # Express API routes, JWT auth & multi-admin RBAC enforcement
+│   └── .env.example            # Environment variable template
+├── frontend/
+│   ├── public/                 # Transparent logos, Sri Yantra watermark & printable reference docs
+│   └── src/
+│       ├── components/         # Horoscope views, print layouts, matchmaking cards, night-sky & charts
+│       ├── context/            # AuthContext, ThemeContext (lunar phase sky), ClientBirthContext
+│       ├── pages/              # Login, Register, Client, Astrologer, Vendor, Company & Matrimony portals
+│       ├── utils/              # Client-side Thirukanitha horoscope engine, predictions & print helper
+│       ├── api.js              # Typed API client wrapper
+│       └── i18n.jsx            # 6-language translation dictionary & context
+├── dossier_algorithms/         # Thirukanitha algorithm specifications (HTML & PDF)
+├── Dockerfile                  # Multi-stage production container build
+└── package.json                # Root convenience scripts
+```
 
-*(You can also use the 1-click **"Switch Demo Role"** dropdown button in the header at any time!)*
+---
+
+<div align="center">
+  <sub>Built by <strong>Astrojit Technologies (JIT)</strong> • Powered by React, Vite, Tailwind CSS &amp; Astronomy Engine</sub>
+</div>

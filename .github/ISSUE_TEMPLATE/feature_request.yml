@@ -1,0 +1,17 @@
+name: Feature Request
+description: Propose a new astrological calculation, UI improvement, or workflow
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: Clear description of the requested capability or improvement.
+    validations:
+      required: true
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Portal / Astrological Use Case
+      description: Which role(s) use this and which Sastric / Panchangam reference applies (if any)?

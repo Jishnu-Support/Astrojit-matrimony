@@ -1,0 +1,44 @@
+name: Bug Report
+description: Report a calculation, UI/theme, print layout, or API bug in Astrojit
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue! Please include the affected portal, chart format, and steps to reproduce.
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      options:
+        - Daily Panchangam
+        - Horoscope (20 Sections)
+        - Horoscope Print (1-Page A4 / A5 Booklet)
+        - Vedic Matchmaking (12 Sections)
+        - Vedic Matrimony Portal
+        - Company Super Admin / Admin Portal
+        - Dark / Light Theme or UI Alignment
+        - Backend API / Database
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Portal / role used...
+        2. Input details (DOB / time / city / theme / language)...
+        3. Observed result...
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & Device
+      placeholder: e.g. Chrome Desktop / Android Safari
