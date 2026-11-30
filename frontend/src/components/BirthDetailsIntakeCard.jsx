@@ -507,7 +507,16 @@ Shubham Bhavatu! 🙏`;
       });
       setTimeout(() => setActionFeedback(null), 8000);
     } catch (err) {
-      alert(isTa ? `கணக்கு உருவாக்க முடியவில்லை: ${err.message}` : `Failed to create account: ${err.message}`);
+      if (err?.data?.alreadySaved && err?.data?.client) {
+        selectClient(err.data.client);
+        const msg = isTa
+          ? 'இந்த சுயவிவரம் ஏற்கனவே சேமிக்கப்பட்டுள்ளது. சேமிக்கப்பட்ட சுயவிவரம் காட்டப்படுகிறது.'
+          : 'This profile is already saved. Showing the existing saved profile.';
+        setActionFeedback({ type: 'info', message: msg });
+        alert(msg);
+      } else {
+        alert(isTa ? `கணக்கு உருவாக்க முடியவில்லை: ${err.message}` : `Failed to create account: ${err.message}`);
+      }
     } finally {
       setIsRegistering(false);
     }
@@ -577,7 +586,93 @@ Shubham Bhavatu! 🙏`;
       });
       setTimeout(() => setActionFeedback(null), 6000);
     } catch (err) {
-      alert(isTa ? `சுயவிவரம் சேமிக்க முடியவில்லை: ${err.message}` : `Failed to save profile: ${err.message}`);
+      if (err?.data?.alreadySaved && err?.data?.client) {
+        selectClient(err.data.client);
+        const msg = isTa
+          ? 'இந்த சுயவிவரம் ஏற்கனவே சேமிக்கப்பட்டுள்ளது. சேமிக்கப்பட்ட சுயவிவரம் காட்டப்படுகிறது.'
+          : 'This profile is already saved. Showing the existing saved profile.';
+        setActionFeedback({ type: 'info', message: msg });
+        alert(msg);
+      } else {
+        alert(isTa ? `சுயவிவரம் சேமிக்க முடியவில்லை: ${err.message}` : `Failed to save profile: ${err.message}`);
+      }
+    } finally {
+      setIsRegistering(false);
+    }
+  };
+
+  const selectedExistingClient = clientData.selectedClient;
+  const isExistingClientSelected = Boolean(selectedExistingClient?.id || selectedExistingClient?.clientCode);
+
+  const handleUpdateClientProfile = async () => {
+    if (!clientData.name?.trim()) {
+      alert(isTa ? 'தயவுசெய்து முழு பெயரை உள்ளிடவும்.' : 'Please enter Full Name.');
+      return;
+    }
+    const targetId = selectedExistingClient?.id || selectedExistingClient?.clientCode;
+    if (!targetId) {
+      return handleSaveClientProfile();
+    }
+    setIsRegistering(true);
+
+    try {
+      const time12Str = `${clientData.timeState?.hour || '12'}:${clientData.timeState?.minute || '00'}:${clientData.timeState?.second || '00'} ${clientData.timeState?.period || 'AM'}`;
+      const time24Str = to24HourTime(clientData.timeState?.hour, clientData.timeState?.minute, clientData.timeState?.second, clientData.timeState?.period);
+      const placeStr = (typeof clientData.city === 'object' ? clientData.city?.name : (clientData.city || clientData.nativePlace || clientData.place || clientData.placeName || 'Salem')).trim();
+      const dobStr = (clientData.dob || '1995-01-01').trim();
+      const cleanMobile = clean10DigitMobile(clientData.mobile || '');
+
+      const payload = {
+        name: clientData.name.trim(),
+        mobile: cleanMobile || '',
+        dob: dobStr,
+        dobTime: time24Str || time12Str,
+        dobTime12: time12Str,
+        dobPlace: placeStr,
+        city: placeStr,
+        gender: clientData.gender || 'male',
+        fatherName: clientData.father?.trim() || '',
+        motherName: clientData.mother?.trim() || '',
+        nativePlace: clientData.nativePlace?.trim() || placeStr,
+        country: currentCountry || 'India',
+        state: currentState || 'Tamil Nadu',
+        lat: clientData.lat || '11.6643',
+        lon: clientData.lon || '78.1460',
+      };
+
+      const res = await API.updateClientByAstrologer(targetId, payload);
+      if (typeof onClientSaved === 'function') {
+        try {
+          onClientSaved(res);
+        } catch (callbackErr) {
+          console.error('onClientSaved callback error:', callbackErr);
+        }
+      }
+      window.dispatchEvent(new CustomEvent('astrojit:refresh-referred-clients', { detail: res }));
+
+      if (res.client) {
+        selectClient(res.client);
+      }
+
+      refreshCalculations();
+      setActionFeedback({
+        type: 'success',
+        message: isTa
+          ? `வாடிக்கையாளர் "${payload.name}" சுயவிவரம் வெற்றிகரமாக புதுப்பிக்கப்பட்டது!`
+          : `Client profile "${payload.name}" updated successfully!`,
+      });
+      setTimeout(() => setActionFeedback(null), 6000);
+    } catch (err) {
+      if (err?.data?.alreadySaved && err?.data?.client) {
+        selectClient(err.data.client);
+        const msg = isTa
+          ? 'இந்த சுயவிவரம் ஏற்கனவே சேமிக்கப்பட்டுள்ளது. சேமிக்கப்பட்ட சுயவிவரம் காட்டப்படுகிறது.'
+          : 'This profile is already saved. Showing the existing saved profile.';
+        setActionFeedback({ type: 'info', message: msg });
+        alert(msg);
+      } else {
+        alert(isTa ? `சுயவிவரம் புதுப்பிக்க முடியவில்லை: ${err.message}` : `Failed to update profile: ${err.message}`);
+      }
     } finally {
       setIsRegistering(false);
     }
@@ -1178,16 +1273,37 @@ Shubham Bhavatu! 🙏`;
               <span>{isTa ? 'ஜாதகம் கணிக்க & பார்க்க' : 'Calculate & View Horoscope'}</span>
             </button>
 
-            {/* Button 2 FOR ASTROLOGER: Create Client Account & Share OR Save Client Profile */}
+            {/* Button 2 FOR ASTROLOGER: Update Client Profile (when existing client selected) OR Create/Save Client Profile */}
             {!shouldHideLookup && (
               <button
                 type="button"
-                onClick={hasValidMobile ? handleCreateClientAccount : handleSaveClientProfile}
+                onClick={
+                  isExistingClientSelected
+                    ? handleUpdateClientProfile
+                    : hasValidMobile
+                      ? handleCreateClientAccount
+                      : handleSaveClientProfile
+                }
                 disabled={isRegistering}
                 className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-md shadow-emerald-950/20 transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                title={hasValidMobile ? 'Create client login account with mobile and share credentials' : 'Save client profile to database and referrals without mobile number'}
+                title={
+                  isExistingClientSelected
+                    ? 'Update selected client profile'
+                    : hasValidMobile
+                      ? 'Create client login account with mobile and share credentials'
+                      : 'Save client profile to database and referrals without mobile number'
+                }
               >
-                {hasValidMobile ? (
+                {isExistingClientSelected ? (
+                  <>
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    <span>
+                      {isRegistering
+                        ? isTa ? 'புதுப்பிக்கப்படுகிறது...' : 'Updating...'
+                        : isTa ? 'சுயவிவரத்தை புதுப்பிக்க' : 'Update Client Profile'}
+                    </span>
+                  </>
+                ) : hasValidMobile ? (
                   <>
                     <PlusCircle className="w-3.5 h-3.5" />
                     <span>{isRegistering ? (isTa ? 'சேமிக்கப்படுகிறது...' : 'Saving...') : (isTa ? 'கிளையண்ட் கணக்கு & பகிர்வு' : 'Create Client Account & Share')}</span>

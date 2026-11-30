@@ -1346,6 +1346,47 @@ app.delete('/api/client/profiles/:id', authenticate, (req, res) => {
 });
 
 // Register a new client account directly by astrologer + generate credentials + receipt
+function normalizeTime24ForMatch(rawTime = '') {
+  const s = String(rawTime || '').trim();
+  if (!s) return '12:00:00';
+  const ampmMatch = s.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?\s*(AM|PM)$/i);
+  if (ampmMatch) {
+    let h = parseInt(ampmMatch[1], 10);
+    const m = String(parseInt(ampmMatch[2], 10)).padStart(2, '0');
+    const sec = String(parseInt(ampmMatch[3] || '0', 10)).padStart(2, '0');
+    const period = ampmMatch[4].toUpperCase();
+    if (period === 'PM' && h < 12) h += 12;
+    if (period === 'AM' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${m}:${sec}`;
+  }
+  const hmsMatch = s.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/);
+  if (hmsMatch) {
+    const h = String(parseInt(hmsMatch[1], 10)).padStart(2, '0');
+    const m = String(parseInt(hmsMatch[2], 10)).padStart(2, '0');
+    const sec = String(parseInt(hmsMatch[3] || '0', 10)).padStart(2, '0');
+    return `${h}:${m}:${sec}`;
+  }
+  return s.toLowerCase();
+}
+
+function isExactFourFieldClientMatch(c, { name, dob, dobTime, mobile }) {
+  const nameA = (c?.name || '').trim().toLowerCase();
+  const nameB = (name || '').trim().toLowerCase();
+  if (!nameA || !nameB || nameA !== nameB) return false;
+
+  const dobA = (c?.dob || '').trim();
+  const dobB = (dob || '').trim();
+  if (dobA !== dobB) return false;
+
+  const timeA = normalizeTime24ForMatch(c?.dobTime || c?.dobTime12 || '12:00:00');
+  const timeB = normalizeTime24ForMatch(dobTime || '12:00:00');
+  if (timeA !== timeB) return false;
+
+  const mobA = clean10DigitMobile(c?.mobile || '');
+  const mobB = clean10DigitMobile(mobile || '');
+  return mobA === mobB;
+}
+
 app.post('/api/astrologer/register-client', authenticate, (req, res) => {
   try {
     const db = readDb();
@@ -1392,14 +1433,30 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
     const salt = bcrypt.genSaltSync(8);
     const passwordHash = bcrypt.hashSync(cleanPassword, salt);
 
-    // Find existing client: by mobile (if mobile given) or by id/clientCode
+    // Find existing client ONLY if explicit id/clientCode was passed;
+    // otherwise check if ALL 4 fields (name, dob, dobTime, mobile) match an existing profile.
     let client = null;
-    if (cleanMobile) {
-      client = db.clients.find((c) => clean10DigitMobile(c.mobile) === cleanMobile || clean10DigitMobile(c.username) === cleanMobile);
-    } else if (req.body.id) {
+    if (req.body.id) {
       client = db.clients.find((c) => c.id === req.body.id);
     } else if (req.body.clientCode) {
       client = db.clients.find((c) => c.clientCode === req.body.clientCode);
+    } else {
+      const exactMatch = db.clients.find((c) =>
+        isExactFourFieldClientMatch(c, {
+          name,
+          dob: resolvedDob,
+          dobTime: resolvedTime,
+          mobile: cleanMobile,
+        }),
+      );
+      if (exactMatch) {
+        const { passwordHash: _, ...safeMatch } = exactMatch;
+        return res.status(409).json({
+          error: 'This profile is already saved.',
+          alreadySaved: true,
+          client: safeMatch,
+        });
+      }
     }
 
     // Generate unique Client Code CLI-XXXXXX
@@ -1694,9 +1751,10 @@ app.put('/api/astrologer/client/:clientId', authenticate, (req, res) => {
       password,
     } = req.body;
 
-    if (name && name.trim()) {
-      client.name = name.trim();
-    }
+    const nextName = name && name.trim() ? name.trim() : client.name;
+    const nextDob = dob !== undefined ? dob.trim() : client.dob;
+    const nextTime = dobTime !== undefined ? dobTime.trim() : client.dobTime;
+    let nextMobile = client.mobile || '';
 
     if (mobile !== undefined) {
       const cleanMob = clean10DigitMobile(mobile);
@@ -1704,14 +1762,38 @@ app.put('/api/astrologer/client/:clientId', authenticate, (req, res) => {
         if (cleanMob.length !== 10) {
           return res.status(400).json({ error: 'Mobile number must be a valid 10-digit number.' });
         }
-        // Check duplicate
-        const duplicate = db.clients.find((c) => c.id !== client.id && clean10DigitMobile(c.mobile) === cleanMob);
-        if (duplicate) {
-          return res.status(400).json({ error: `Mobile number ${cleanMob} is already registered to ${duplicate.name}.` });
-        }
-        client.mobile = cleanMob;
-        client.username = cleanMob;
+        nextMobile = cleanMob;
+      } else {
+        nextMobile = '';
       }
+    }
+
+    const exactOther = db.clients.find(
+      (c) =>
+        c.id !== client.id &&
+        isExactFourFieldClientMatch(c, {
+          name: nextName,
+          dob: nextDob,
+          dobTime: nextTime,
+          mobile: nextMobile,
+        }),
+    );
+    if (exactOther) {
+      const { passwordHash: _, ...safeOther } = exactOther;
+      return res.status(409).json({
+        error: 'This profile is already saved.',
+        alreadySaved: true,
+        client: safeOther,
+      });
+    }
+
+    if (name && name.trim()) {
+      client.name = name.trim();
+    }
+
+    if (mobile !== undefined) {
+      client.mobile = nextMobile;
+      client.username = nextMobile;
     }
 
     if (fatherName !== undefined) client.fatherName = (fatherName || '').trim();

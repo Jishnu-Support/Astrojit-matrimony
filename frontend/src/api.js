@@ -38,7 +38,10 @@ export async function apiRequest(endpoint, method = 'GET', data = null, customTo
   }
 
   if (!res.ok) {
-    throw new Error(result.error || result.message || `API request failed with status ${res.status}`);
+    const err = new Error(result.error || result.message || `API request failed with status ${res.status}`);
+    err.status = res.status;
+    err.data = result;
+    throw err;
   }
 
   return result;
