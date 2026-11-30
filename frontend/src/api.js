@@ -156,6 +156,5 @@ export const API = {
   updateMatrimonyInterestStatus: (id, status) => apiRequest(`/matrimony/interests/${id}/status`, 'POST', { status }),
   toggleMatrimonyShortlist: (data) => apiRequest('/matrimony/shortlists/toggle', 'POST', data),
   getMatrimonyShortlists: () => apiRequest('/matrimony/shortlists', 'GET'),
-  getMuhurthamRulesets: () => apiRequest('/muhurtham/rulesets', 'GET'),
-  findMarriageMuhurthamDates: (data) => apiRequest('/muhurtham/marriage-dates', 'POST', data),
+  getPanchangamMuhurthamSheet: (data) => apiRequest('/panchangam-muhurtham/sheet', 'POST', data),
 };

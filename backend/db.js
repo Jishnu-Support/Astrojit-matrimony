@@ -35,33 +35,6 @@ const defaultCompanyAdmin = {
   createdBy: 'system',
 };
 
-const defaultMuhurthamRuleset = {
-  id: 'tamil-classical-v1.1',
-  version: '1.1.0',
-  nameEn: 'Tamil Classical Vivaha Muhurtham Ruleset',
-  nameTa: 'தமிழ் சாஸ்திர திருமண முகூர்த்த விதிகள்',
-  method: 'Thirukanitha (Drik)',
-  ayanamsa: 'Lahiri / Chitrapaksha',
-  zodiac: 'Sidereal / Nirayana',
-  ephemeris: 'Astronomical Ephemeris (Drik)',
-  excludedMonths: ['Aadi', 'Purattasi', 'Margazhi'],
-  excludedWeekdays: [2, 6], // Tuesday, Saturday
-  conditionalWeekdays: [], // Sun, Mon, Wed, Thu, Fri valid in Tamil Panchangam
-  primaryShuklaTithis: [2, 3, 5, 6, 7, 10, 11, 12, 13, 17, 18, 20, 22, 25, 26], // Valarpirai & auspicious Theipirai
-  conditionalTithis: [15, 16, 21, 27], // Pournami & Krishna Prathama/Shashti/Dwadashi review
-  primaryNakshatras: [
-    'Rohini', 'Mrigashira', 'Magha', 'Uttara Phalguni', 'Hasta',
-    'Swati', 'Anuradha', 'Mula', 'Uttara Ashadha', 'Uttara Bhadrapada', 'Revati',
-    'Ashwini', 'Punarvasu', 'Chitra', 'Shravana', 'Dhanishta'
-  ],
-  conditionalNakshatras: ['Shatabhisha', 'Pushya'],
-  excludedYogas: ['Vyatipata', 'Vaidhriti', 'Parigha', 'Vyaghata', 'Ganda'],
-  conditionalYogas: ['Vishkambha', 'Atiganda', 'Shoola', 'Vajra'],
-  excludedKaranas: ['Shakuni', 'Chatushpada', 'Naga', 'Kintughna'],
-  conditionalKaranas: ['Vishti'],
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
-
 // Initial DB Schema (Production - Strictly only jit_admin root super admin, no demo data)
 const defaultDb = {
   clients: [],
@@ -69,7 +42,6 @@ const defaultDb = {
   vendors: [],
   company: { ...defaultCompanyAdmin },
   companyAdmins: [{ ...defaultCompanyAdmin }],
-  muhurthamRulesets: [{ ...defaultMuhurthamRuleset }],
   products: [],
   consultations: [],
   matchmakingRequests: [],
@@ -84,7 +56,6 @@ const defaultDb = {
 const COLLECTIONS = [
   'company',
   'companyAdmins',
-  'muhurthamRulesets',
   'clients',
   'astrologers',
   'vendors',
@@ -387,17 +358,7 @@ function seedInitialData() {
     return a;
   });
 
-  // 3. Ensure versioned Muhurtham ruleset migration exists & upgrade legacy 1.0.0
-  if (
-    !Array.isArray(db.muhurthamRulesets) ||
-    db.muhurthamRulesets.length === 0 ||
-    (db.muhurthamRulesets.length === 1 && db.muhurthamRulesets[0]?.id === 'tamil-classical-v1')
-  ) {
-    db.muhurthamRulesets = [{ ...defaultMuhurthamRuleset }];
-    modified = true;
-  }
-
-  // 4. Ensure all collections exist as arrays
+  // 3. Ensure all collections exist as arrays
   for (const col of COLLECTIONS) {
     if (col !== 'company' && !Array.isArray(db[col])) {
       db[col] = [];

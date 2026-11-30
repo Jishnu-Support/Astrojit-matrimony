@@ -48,7 +48,7 @@ import PakshaMatchCard from '../components/PakshaMatchCard';
 import MarsVenusMatchCard from '../components/MarsVenusMatchCard';
 import ShashtashtagamMatchCard from '../components/ShashtashtagamMatchCard';
 import ChandranMatchCard from '../components/ChandranMatchCard';
-import MarriageMuhurthamFinder from '../components/MarriageMuhurthamFinder';
+import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import GuruMatchCard from '../components/GuruMatchCard';
 import DasaSandhiMatchCard from '../components/DasaSandhiMatchCard';
 import MatchingNakshatrasCard from '../components/MatchingNakshatrasCard';
@@ -1175,7 +1175,7 @@ Shubham Bhavatu! 🙏`;
                 : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
             }`}
           >
-            {lang === 'ta' ? 'திருமண முகூர்த்தம்' : 'Marriage Muhurtham'}
+            {lang === 'ta' ? 'பஞ்சாங்கம் - முகூர்த்தம்' : 'Panchangam - Muhurtham'}
           </button>
           <button
             onClick={() => setActiveTab('profile')}
@@ -3120,9 +3120,9 @@ Shubham Bhavatu! 🙏`;
         </div>
       )}
 
-      {/* TAB: Marriage Muhurtham Dates Finder */}
+      {/* TAB: Panchangam - Muhurtham */}
       {activeTab === 'muhurtham' && (
-        <MarriageMuhurthamFinder
+        <PanchangamMuhurthamSheet
           lang={lang}
           defaultLocation={{
             country: 'India',
