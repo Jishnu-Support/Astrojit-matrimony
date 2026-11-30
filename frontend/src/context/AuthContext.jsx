@@ -14,20 +14,14 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState(null);
 
-  const logout = useCallback((isAutoTimeout = false) => {
+  const logout = useCallback(() => {
     localStorage.removeItem('astrojit_token');
     localStorage.removeItem('astrojit_role');
     localStorage.removeItem(LAST_ACTIVE_KEY);
     setToken(null);
     setRole(null);
     setUser(null);
-    if (isAutoTimeout) {
-      setSessionExpiredNotice(
-        '30 நிமிடங்கள் செயல்படாததால் தங்களின் அமர்வு முடிவடைந்தது / Your session expired due to 30 minutes of inactivity. Please sign in again.'
-      );
-    } else {
-      setSessionExpiredNotice(null);
-    }
+    setSessionExpiredNotice(null);
   }, []);
 
   const clearSessionExpiredNotice = useCallback(() => {

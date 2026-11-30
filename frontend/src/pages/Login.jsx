@@ -15,8 +15,7 @@ import {
   EyeOff,
   ArrowLeft,
   RefreshCw,
-  Check,
-  Clock
+  Check
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
@@ -25,7 +24,7 @@ import Logo from '../components/Logo';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 
 export default function Login({ onSwitchToRegister }) {
-  const { login, sessionExpiredNotice, clearSessionExpiredNotice } = useAuth();
+  const { login } = useAuth();
   const { lang, t } = useLang();
 
   // Mode: 'login' | 'forgot'
@@ -192,9 +191,6 @@ export default function Login({ onSwitchToRegister }) {
         <h2 className="text-xs sm:text-sm font-bold tracking-tight text-slate-800 dark:text-stone-100 drop-shadow-xs">
           {tr('Vedic Astrology & Spiritual Platform', 'வேத ஜோதிடம் & ஆன்மீக தளம்', 'वैदिक ज्योतिष एवं आध्यात्मिक मंच')}
         </h2>
-        <p className="text-[11px] text-slate-500 dark:text-stone-400">
-          {tr('Integrated Portal for Clients, Astrologers, Vendors & JIT Admin', 'வாடிக்கையாளர்கள், ஜோதிடர்கள் & வணிகர்களுக்கான ஒருங்கிணைந்த போர்ட்டல்')}
-        </p>
       </div>
 
       {/* VIEW MODE 1: STANDARD LOGIN */}
@@ -232,29 +228,7 @@ export default function Login({ onSwitchToRegister }) {
                 <span>{tr('Sign in as', 'உள்நுழைக:')}</span>
                 <span className="text-amber-700 dark:text-amber-400 capitalize font-extrabold">{selectedRole}</span>
               </h3>
-              <span className="text-[10px] text-slate-500 dark:text-amber-300 font-bold bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-900/40">
-                {selectedRole === 'company'
-                  ? tr('Super Admin / Admin ID', 'சூப்பர் அட்மின் / அட்மின் ID')
-                  : tr('Username = Mobile Number', 'பயனர்பெயர் = மொபைல் எண்')}
-              </span>
             </div>
-
-            {sessionExpiredNotice && (
-              <div className="mb-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs p-2.5 rounded-xl font-medium flex items-center justify-between gap-2 shadow-2xs">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
-                  <span className="text-[11px]">{sessionExpiredNotice}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={clearSessionExpiredNotice}
-                  className="text-amber-700 dark:text-amber-400 hover:text-amber-950 dark:hover:text-amber-100 font-bold p-1 rounded-md transition-colors cursor-pointer shrink-0 text-xs"
-                  title={tr('Dismiss', 'அகற்று')}
-                >
-                  ✕
-                </button>
-              </div>
-            )}
 
             {error && (
               <div className="mb-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs p-2.5 rounded-xl font-medium flex items-center gap-2">
