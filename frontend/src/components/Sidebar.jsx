@@ -64,6 +64,7 @@ export default function Sidebar({
           { id: 'search', label: tr('Client Horoscope History', 'வாடிக்கையாளர் ஜாதக வரலாறு'), icon: Search },
           { id: 'matchmaking', label: tr('Matchmaking Requests', 'பொருத்த ஆய்வுக் கோரிக்கைகள்'), icon: HeartHandshake, badge: 'Active' },
           { id: 'referred', label: tr('Referred Clients', 'பரிந்துரைக்கப்பட்டோர்'), icon: Users },
+          { id: 'muhurtham', label: tr('Marriage Muhurtham', 'திருமண முகூர்த்தம்'), icon: Calendar },
         ];
       case 'vendor':
         return [

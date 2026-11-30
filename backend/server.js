@@ -14,7 +14,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const { readDb, writeDb, getPgStatus, initDb } = require('./db');
-const { getDailyPanchangam, calculateKundliMatch, calculateTamilPoruthams, evaluateChevvaiDosha, findMatchingNakshatrasForHoroscope } = require('./astroEngine');
+const { getDailyPanchangam, calculateKundliMatch, calculateTamilPoruthams, evaluateChevvaiDosha, findMatchingNakshatrasForHoroscope, findMarriageMuhurthamDates } = require('./astroEngine');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -1145,6 +1145,30 @@ app.get('/api/panchangam', (req, res) => {
   } catch (error) {
     console.error('Panchangam calculation error:', error);
     return res.status(500).json({ error: 'Failed to calculate panchangam' });
+  }
+});
+
+app.get('/api/muhurtham/rulesets', (req, res) => {
+  try {
+    const db = readDb();
+    const rulesets = Array.isArray(db.muhurthamRulesets) ? db.muhurthamRulesets : [];
+    return res.json({ rulesets, active: rulesets.find((r) => r.isActive) || rulesets[0] || null });
+  } catch (error) {
+    console.error('Muhurtham rulesets error:', error);
+    return res.status(500).json({ error: 'Failed to load Muhurtham rulesets' });
+  }
+});
+
+app.post('/api/muhurtham/marriage-dates', (req, res) => {
+  try {
+    const db = readDb();
+    const rulesets = Array.isArray(db.muhurthamRulesets) ? db.muhurthamRulesets : [];
+    const activeRuleset = rulesets.find((r) => r.isActive) || rulesets[0] || null;
+    const result = findMarriageMuhurthamDates(req.body || {}, activeRuleset);
+    return res.json(result);
+  } catch (error) {
+    console.error('Marriage Muhurtham calculation error:', error);
+    return res.status(400).json({ error: error.message || 'Failed to calculate Marriage Muhurtham dates' });
   }
 });
 

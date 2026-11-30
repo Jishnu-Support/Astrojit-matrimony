@@ -3,8 +3,13 @@ import { Globe, MapPin, Building, ChevronDown, Check } from 'lucide-react';
 import { COUNTRIES, GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
 
 export default function LocationHierarchyInput({
+  labelCountry = 'Country *',
+  labelState = 'State / Province *',
   labelCity = 'City / Town *',
+  placeholderState = 'State or Province',
   cityPlaceholder = 'Type city name (e.g. S, C, M...)',
+  matchingCitiesLabel = 'Matching Cities',
+  clickToSelectLabel = 'Click to select',
   country = 'India',
   setCountry,
   state = 'Tamil Nadu',
@@ -121,7 +126,7 @@ export default function LocationHierarchyInput({
         {/* 1. Country Selection */}
         <div>
           <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1 flex items-center gap-1">
-            <Globe className={`w-3.5 h-3.5 ${accentColorClass}`} /> Country *
+            <Globe className={`w-3.5 h-3.5 ${accentColorClass}`} /> {labelCountry}
           </label>
           <select
             value={country}
@@ -140,7 +145,7 @@ export default function LocationHierarchyInput({
         {/* 2. State / Province Selection */}
         <div>
           <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1 flex items-center gap-1">
-            <Building className={`w-3.5 h-3.5 ${accentColorClass}`} /> State / Province *
+            <Building className={`w-3.5 h-3.5 ${accentColorClass}`} /> {labelState}
           </label>
           {availableStates.length > 0 ? (
             <select
@@ -160,7 +165,7 @@ export default function LocationHierarchyInput({
               type="text"
               value={state}
               onChange={handleStateChange}
-              placeholder="State or Province"
+              placeholder={placeholderState}
               required={required}
               className={`w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${borderFocusClass}`}
             />
@@ -193,8 +198,8 @@ export default function LocationHierarchyInput({
           {showSuggestions && suggestions.length > 0 && (
             <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border border-slate-300 dark:border-stone-600 rounded-xl shadow-xl z-20 max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800 animate-in fade-in zoom-in-95 duration-100">
               <div className="p-1.5 bg-slate-50 dark:bg-stone-900/70 text-[10px] text-slate-500 dark:text-stone-400 font-bold uppercase tracking-wider flex items-center justify-between border-b border-slate-200 dark:border-stone-700">
-                <span>Matching Cities ({suggestions.length})</span>
-                <span className="text-[9px] text-slate-400">Click to select</span>
+                <span>{matchingCitiesLabel} ({suggestions.length})</span>
+                <span className="text-[9px] text-slate-400">{clickToSelectLabel}</span>
               </div>
               {suggestions.map((item, idx) => {
                 const isSelected = city.toLowerCase() === item.name.toLowerCase();
