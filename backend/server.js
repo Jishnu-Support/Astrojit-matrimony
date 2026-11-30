@@ -2144,26 +2144,32 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
 
 app.post('/api/astrologer/consultation-note', authenticate, (req, res) => {
   try {
-    const { clientMobile, notes, remediesSuggested } = req.body;
+    const { clientMobile, consultationDate, query, notes, remediesSuggested } = req.body;
     if (!clientMobile || !notes) {
       return res.status(400).json({ error: 'Client mobile number and consultation notes are required.' });
     }
 
     const db = readDb();
-    const client = db.clients.find((c) => c.mobile === clientMobile.trim());
+    const cleanedMobile = clean10DigitMobile(clientMobile);
+    const client = db.clients.find(
+      (c) => c.mobile === clientMobile.trim() || (cleanedMobile && clean10DigitMobile(c.mobile) === cleanedMobile),
+    );
     if (!client) {
       return res.status(404).json({ error: 'Client does not exist' });
     }
 
+    const parsedDate = (consultationDate || '').trim();
     const newNote = {
       id: 'cons-' + uuidv4().substring(0, 8),
       astrologerId: req.user.id,
       astrologerName: req.user.name,
       clientMobile: client.mobile,
       clientName: client.name,
+      consultationDate: parsedDate || new Date().toISOString().slice(0, 10),
+      query: (query || '').trim(),
       notes: notes.trim(),
       remediesSuggested: (remediesSuggested || '').trim(),
-      date: new Date().toISOString(),
+      date: parsedDate ? new Date(`${parsedDate}T00:00:00`).toISOString() : new Date().toISOString(),
     };
 
     db.consultations.push(newNote);

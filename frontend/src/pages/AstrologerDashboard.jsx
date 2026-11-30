@@ -822,21 +822,31 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   const handleAddNote = async (e) => {
     e.preventDefault();
     const formData = new FormData(e.target);
+    const consultationDate = formData.get('consultationDate');
+    const query = formData.get('query');
     const notes = formData.get('notes');
     const remediesSuggested = formData.get('remediesSuggested');
+    const targetMobile = (activeBirthData?.mobile || selectedClientMobile || '').trim();
+
+    if (!targetMobile) {
+      alert(lang === 'ta' ? 'வாடிக்கையாளர் கைபேசி எண் இல்லை. முதலில் வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்.' : 'Client mobile number is missing. Please select a client first.');
+      return;
+    }
 
     try {
       const res = await API.saveConsultationNote({
-        clientMobile: selectedClientMobile,
+        clientMobile: targetMobile,
+        consultationDate,
+        query,
         notes,
         remediesSuggested,
       });
 
       setClientNotes([res.note, ...clientNotes]);
       e.target.reset();
-      alert('Consultation note saved successfully!');
+      alert(lang === 'ta' ? 'ஆலோசனை குறிப்பு வெற்றிகரமாக சேமிக்கப்பட்டது!' : 'Consultation note saved successfully!');
     } catch (err) {
-      alert('Failed to save consultation note: ' + err.message);
+      alert((lang === 'ta' ? 'ஆலோசனை குறிப்பைச் சேமிக்க முடியவில்லை: ' : 'Failed to save consultation note: ') + err.message);
     }
   };
 
@@ -1619,22 +1629,51 @@ Shubham Bhavatu! 🙏`;
 
             {/* Add note form */}
             <form onSubmit={handleAddNote} className="space-y-3 bg-slate-50 dark:bg-stone-900/70 p-4 rounded-xl border border-slate-200 dark:border-stone-700 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-900 dark:text-stone-100 block mb-1">
+                    {lang === 'ta' ? 'ஆலோசனை தேதி' : 'Consultation Date'}
+                  </label>
+                  <input
+                    type="date"
+                    name="consultationDate"
+                    required
+                    defaultValue={new Date().toISOString().slice(0, 10)}
+                    className="w-full bg-white dark:bg-[#1E1815] border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500 font-medium"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="font-bold text-slate-900 dark:text-stone-100 block mb-1">
+                    {lang === 'ta' ? 'கேள்வி / ஆலோசனை தலைப்பு' : 'Client Query / Question'}
+                  </label>
+                  <input
+                    type="text"
+                    name="query"
+                    placeholder={lang === 'ta' ? 'எ.கா. திருமணப் பொருத்தம், தொழில் மாற்றம், குடும்ப நலம்...' : 'e.g. Marriage matching, Career timing, Business, Health...'}
+                    className="w-full bg-white dark:bg-[#1E1815] border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500 font-medium"
+                  />
+                </div>
+              </div>
               <div>
-                <label className="font-bold text-slate-900 dark:text-stone-100 block mb-1">Add Consultation Note</label>
+                <label className="font-bold text-slate-900 dark:text-stone-100 block mb-1">
+                  {lang === 'ta' ? 'ஆலோசனை குறிப்பு சேர்க்கவும்' : 'Add Consultation Note'}
+                </label>
                 <textarea
                   name="notes"
                   rows={3}
                   required
-                  placeholder="Record client questions, observations, life events, recommendations..."
+                  placeholder={lang === 'ta' ? 'வாடிக்கையாளர் கேள்விகள், கணிப்புகள், வாழ்க்கை நிகழ்வுகள், ஆலோசனைகளைப் பதிவு செய்யவும்...' : 'Record client questions, observations, life events, recommendations...'}
                   className="w-full bg-white dark:bg-[#1E1815] border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500 leading-relaxed font-medium"
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-900 dark:text-stone-100 block mb-1">Prescribed Remedies / Pariharam</label>
+                <label className="font-bold text-slate-900 dark:text-stone-100 block mb-1">
+                  {lang === 'ta' ? 'பரிந்துரைக்கப்பட்ட பரிகாரங்கள்' : 'Prescribed Remedies / Pariharam'}
+                </label>
                 <textarea
                   name="remediesSuggested"
                   rows={2}
-                  placeholder="Recommended pujas, mantras, gemstones, temple visits..."
+                  placeholder={lang === 'ta' ? 'பூஜைகள், மந்திரங்கள், ரத்தினங்கள், கோவில் வழிபாடுகள்...' : 'Recommended pujas, mantras, gemstones, temple visits...'}
                   className="w-full bg-white dark:bg-[#1E1815] border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500 leading-relaxed"
                 />
               </div>
@@ -1643,27 +1682,34 @@ Shubham Bhavatu! 🙏`;
                 className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Save Consultation Note</span>
+                <span>{lang === 'ta' ? 'ஆலோசனை குறிப்பை சேமி' : 'Save Consultation Note'}</span>
               </button>
             </form>
 
             {/* Notes List */}
             {clientNotes.length === 0 ? (
               <div className="text-center py-6 text-slate-400 text-xs bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-dashed border-slate-200 dark:border-stone-700">
-                No previous consultation notes recorded for this client.
+                {lang === 'ta' ? 'இந்த வாடிக்கையாளருக்கு முந்தைய ஆலோசனை குறிப்புகள் எதுவும் இல்லை.' : 'No previous consultation notes recorded for this client.'}
               </div>
             ) : (
               <div className="space-y-3">
                 {clientNotes.map((note, idx) => (
-                  <div key={idx} className="p-3.5 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-200 dark:border-stone-700 text-xs space-y-1.5">
+                  <div key={note.id || idx} className="p-3.5 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-200 dark:border-stone-700 text-xs space-y-1.5">
                     <div className="flex justify-between items-center text-slate-500 dark:text-stone-400 text-[10px]">
-                      <span>Astrologer: <strong>{note.astrologerName || 'Astrologer'}</strong></span>
-                      <span>{note.date || 'Recent'}</span>
+                      <span>{lang === 'ta' ? 'ஜோதிடர்:' : 'Astrologer:'} <strong>{note.astrologerName || 'Astrologer'}</strong></span>
+                      <span className="font-semibold text-indigo-700 dark:text-amber-300">
+                        {note.consultationDate || (note.date ? String(note.date).slice(0, 10) : 'Recent')}
+                      </span>
                     </div>
+                    {note.query && (
+                      <div className="text-indigo-900 dark:text-indigo-300 font-semibold">
+                        <strong>{lang === 'ta' ? 'கேள்வி:' : 'Query:'}</strong> {note.query}
+                      </div>
+                    )}
                     <p className="text-slate-800 dark:text-stone-200 leading-relaxed whitespace-pre-line font-medium">{note.notes}</p>
                     {note.remediesSuggested && (
                       <div className="pt-1.5 border-t border-slate-200 dark:border-stone-700 text-amber-900 dark:text-amber-300">
-                        <strong>Remedies:</strong> {note.remediesSuggested}
+                        <strong>{lang === 'ta' ? 'பரிகாரம்:' : 'Remedies:'}</strong> {note.remediesSuggested}
                       </div>
                     )}
                   </div>
