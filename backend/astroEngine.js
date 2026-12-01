@@ -3573,6 +3573,82 @@ function getDailyPanchangam(dateStr, options = {}) {
   const karanaName = KARANAS[karanaMod];
   const karanaType = karanaName === 'Vishti' ? 'Avoid auspicious ceremonies (Bhadra)' : 'Favourable for regular ceremonies';
 
+  // Compute Start & End times for Tithi, Nakshatra, Yoga, Karana via Astronomy bisection
+  const getSunMoonAtMs = (ms) => {
+    const t = Astronomy.MakeTime(new Date(ms));
+    const T_t = t.tt / 36525.0;
+    const tilt_t = Astronomy.e_tilt(t);
+    const ay_t = normalizeDeg(23.857092 + (5029.0966 * T_t + 1.11161 * T_t * T_t) / 3600.0 + tilt_t.dpsi / 3600.0);
+    let sLon = normalizeDeg(Astronomy.SunPosition(t).elon - ay_t);
+    let mLon = normalizeDeg(Astronomy.EclipticGeoMoon(t).lon - ay_t);
+    if (reckoning === 'vakya') {
+      sLon = normalizeDeg(sLon - 0.32);
+      mLon = normalizeDeg(mLon - 0.45);
+    }
+    return { sLon, mLon };
+  };
+  const signedDeg = (a, b) => {
+    let d = (a - b) % 360;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return d;
+  };
+  const fmtAngaTime = (ms) => {
+    if (!ms) return '';
+    const localMs = ms + utcOffset * 3600000;
+    const d = new Date(localMs);
+    const timeStr = formatTime12Hr(d.getUTCHours() + d.getUTCMinutes() / 60);
+    const dY = d.getUTCFullYear();
+    const dM = d.getUTCMonth() + 1;
+    const dD = d.getUTCDate();
+    if (dY === year && dM === month && dD === day) return timeStr;
+    return `${String(dD).padStart(2, '0')}-${String(dM).padStart(2, '0')} ${timeStr}`;
+  };
+  const findAngaWindow = (spanDeg, idx, valFn) => {
+    const startTarget = normalizeDeg(idx * spanDeg);
+    const endTarget = normalizeDeg((idx + 1) * spanDeg);
+    const stepMs = 3600000; // 1 hour
+    let sHi = sunriseUtcMs;
+    let sLo = sunriseUtcMs - stepMs;
+    for (let i = 0; i < 42; i++) {
+      if (signedDeg(valFn(sLo), startTarget) <= 0) break;
+      sHi = sLo;
+      sLo -= stepMs;
+    }
+    for (let i = 0; i < 14; i++) {
+      const mid = (sLo + sHi) / 2;
+      if (signedDeg(valFn(mid), startTarget) <= 0) sLo = mid;
+      else sHi = mid;
+    }
+    let eLo = sunriseUtcMs;
+    let eHi = sunriseUtcMs + stepMs;
+    for (let i = 0; i < 42; i++) {
+      if (signedDeg(valFn(eHi), endTarget) >= 0) break;
+      eLo = eHi;
+      eHi += stepMs;
+    }
+    for (let i = 0; i < 14; i++) {
+      const mid = (eLo + eHi) / 2;
+      if (signedDeg(valFn(mid), endTarget) >= 0) eHi = mid;
+      else eLo = mid;
+    }
+    return { startTime: fmtAngaTime(sHi), endTime: fmtAngaTime(eHi) };
+  };
+
+  const tithiWin = findAngaWindow(12, tithiIndex, (ms) => {
+    const { sLon, mLon } = getSunMoonAtMs(ms);
+    return normalizeDeg(mLon - sLon);
+  });
+  const nakWin = findAngaWindow(360 / 27, nakshatraIndex, (ms) => getSunMoonAtMs(ms).mLon);
+  const yogaWin = findAngaWindow(360 / 27, yogaIndex, (ms) => {
+    const { sLon, mLon } = getSunMoonAtMs(ms);
+    return normalizeDeg(sLon + mLon);
+  });
+  const karanaWin = findAngaWindow(6, karanaIndex, (ms) => {
+    const { sLon, mLon } = getSunMoonAtMs(ms);
+    return normalizeDeg(mLon - sLon);
+  });
+
   const ayana = sunLong >= 270 || sunLong < 90 ? 'Uttarayana' : 'Dakshinayana';
   const rituNames = ['Vasanta (Spring)', 'Grishma (Summer)', 'Varsha (Monsoon)', 'Sharad (Autumn)', 'Hemanta (Pre-Winter)', 'Shishira (Winter)'];
   const ritu = rituNames[Math.floor(sunLong / 60) % 6];
@@ -3591,10 +3667,10 @@ function getDailyPanchangam(dateStr, options = {}) {
     tamilDate,
     vaar: weekdays[weekdayIndex],
     weekday: weekdays[weekdayIndex],
-    tithi: { name: tithiName, paksha, index: (tithiIndex % 15) + 1, rawIndex: tithiIndex + 1, progress: `${tithiProgressPct}% elapsed` },
-    nakshatra: { name: nakshatra.name, lord: nakshatra.lord, deity: nakshatra.deity, index: nakshatraIndex + 1 },
-    yoga: { name: yogaName, nature: inauspiciousYogas.has(yogaName) ? 'Inauspicious' : 'Auspicious', index: yogaIndex + 1 },
-    karana: { name: karanaName, type: karanaType, index: karanaIndex + 1 },
+    tithi: { name: tithiName, paksha, index: (tithiIndex % 15) + 1, rawIndex: tithiIndex + 1, progress: `${tithiProgressPct}% elapsed`, startTime: tithiWin.startTime, endTime: tithiWin.endTime },
+    nakshatra: { name: nakshatra.name, lord: nakshatra.lord, deity: nakshatra.deity, index: nakshatraIndex + 1, startTime: nakWin.startTime, endTime: nakWin.endTime },
+    yoga: { name: yogaName, nature: inauspiciousYogas.has(yogaName) ? 'Inauspicious' : 'Auspicious', index: yogaIndex + 1, startTime: yogaWin.startTime, endTime: yogaWin.endTime },
+    karana: { name: karanaName, type: karanaType, index: karanaIndex + 1, startTime: karanaWin.startTime, endTime: karanaWin.endTime },
     rahuKalam,
     yamagandam,
     gulikaKalam,

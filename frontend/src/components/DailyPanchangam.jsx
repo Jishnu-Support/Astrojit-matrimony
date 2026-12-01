@@ -684,6 +684,8 @@ export default function DailyPanchangam() {
       meaning: localizedMeaning,
       deity,
       number: tithiNumber,
+      startTime: panchang.tithi.startTime || '',
+      endTime: panchang.tithi.endTime || '',
     };
   };
 
@@ -697,13 +699,15 @@ export default function DailyPanchangam() {
     return {
       name: localizedName,
       lord: localizedLord,
-      deity: localizedDeity
+      deity: localizedDeity,
+      startTime: panchang.nakshatra.startTime || '',
+      endTime: panchang.nakshatra.endTime || '',
     };
   };
 
   const getYogaDetails = () => {
     if (!panchang?.yoga) return { name: '', nature: '' };
-    if (lang === 'en') return panchang.yoga;
+    if (lang === 'en') return { ...panchang.yoga, isAuspicious: panchang.yoga.nature === 'Auspicious' };
     const cleanName = (panchang.yoga.name || '').trim();
     const localizedName = YOGA_DICT[lang]?.[cleanName] || cleanName;
     const isAuspicious = panchang.yoga.nature === 'Auspicious';
@@ -717,7 +721,9 @@ export default function DailyPanchangam() {
     return {
       name: localizedName,
       nature: localizedNature,
-      isAuspicious
+      isAuspicious,
+      startTime: panchang.yoga.startTime || '',
+      endTime: panchang.yoga.endTime || '',
     };
   };
 
@@ -741,7 +747,9 @@ export default function DailyPanchangam() {
     }
     return {
       name: localizedName,
-      type: localizedType
+      type: localizedType,
+      startTime: panchang.karana.startTime || '',
+      endTime: panchang.karana.endTime || '',
     };
   };
 
@@ -1272,46 +1280,78 @@ export default function DailyPanchangam() {
               <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1.5 line-clamp-2 leading-tight">{vaarData.nature}</p>
             </div>
 
-            <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all">
-              <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">2. {t('tithi')}</span>
-              <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">
-                {tithiData.name}
-                {tithiData.number ? <span className="ml-1.5 text-xs font-semibold text-slate-400">#{tithiData.number}</span> : null}
-              </h4>
-              <p className="text-xs text-indigo-700 dark:text-indigo-400 font-semibold mt-0.5">{tithiData.paksha}</p>
-              {tithiData.deity && (
-                <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium mt-1">
-                  {lang === 'ta' ? 'தெய்வம்:' : lang === 'hi' ? 'देवता:' : 'Deity:'} {tithiData.deity}
-                </p>
+            <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">2. {t('tithi')}</span>
+                <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">
+                  {tithiData.name}
+                  {tithiData.number ? <span className="ml-1.5 text-xs font-semibold text-slate-400">#{tithiData.number}</span> : null}
+                </h4>
+                <p className="text-xs text-indigo-700 dark:text-indigo-400 font-semibold mt-0.5">{tithiData.paksha}</p>
+                {tithiData.deity && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium mt-1">
+                    {lang === 'ta' ? 'தெய்வம்:' : lang === 'hi' ? 'देवता:' : 'Deity:'} {tithiData.deity}
+                  </p>
+                )}
+                {tithiData.meaning && (
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-stone-400 leading-tight line-clamp-2">{tithiData.meaning}</p>
+                )}
+              </div>
+              {(tithiData.startTime || tithiData.endTime) && (
+                <div className="mt-2 pt-1.5 border-t border-amber-100 dark:border-stone-800 text-[10.5px] text-slate-600 dark:text-stone-300 space-y-0.5 font-mono">
+                  {tithiData.startTime && <div><span className="font-sans font-semibold text-amber-800 dark:text-amber-300">{lang === 'ta' ? 'ஆரம்பம்:' : 'Start:'}</span> {tithiData.startTime}</div>}
+                  {tithiData.endTime && <div><span className="font-sans font-semibold text-amber-800 dark:text-amber-300">{lang === 'ta' ? 'முடிவு:' : 'End:'}</span> {tithiData.endTime}</div>}
+                </div>
               )}
-              {tithiData.meaning && (
-                <p className="mt-1 text-[10px] text-slate-500 dark:text-stone-400 leading-tight line-clamp-2">{tithiData.meaning}</p>
+            </div>
+
+            <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">3. {t('nakshatra')}</span>
+                <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">{nakshatraData.name}</h4>
+                <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">{lordLabel} {nakshatraData.lord}</p>
+                <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1.5">{deityLabel} {nakshatraData.deity}</p>
+              </div>
+              {(nakshatraData.startTime || nakshatraData.endTime) && (
+                <div className="mt-2 pt-1.5 border-t border-amber-100 dark:border-stone-800 text-[10.5px] text-slate-600 dark:text-stone-300 space-y-0.5 font-mono">
+                  {nakshatraData.startTime && <div><span className="font-sans font-semibold text-amber-800 dark:text-amber-300">{lang === 'ta' ? 'ஆரம்பம்:' : 'Start:'}</span> {nakshatraData.startTime}</div>}
+                  {nakshatraData.endTime && <div><span className="font-sans font-semibold text-amber-800 dark:text-amber-300">{lang === 'ta' ? 'முடிவு:' : 'End:'}</span> {nakshatraData.endTime}</div>}
+                </div>
               )}
             </div>
 
-            <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all">
-              <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">3. {t('nakshatra')}</span>
-              <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">{nakshatraData.name}</h4>
-              <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">{lordLabel} {nakshatraData.lord}</p>
-              <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1.5">{deityLabel} {nakshatraData.deity}</p>
+            <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">4. {t('yoga')}</span>
+                <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">{yogaData.name}</h4>
+                <span className={`inline-block text-[10px] px-2 py-0.5 rounded font-bold mt-1 ${
+                  yogaData.isAuspicious
+                    ? 'bg-emerald-100 dark:bg-emerald-900/45 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300'
+                }`}>
+                  {yogaData.nature}
+                </span>
+              </div>
+              {(yogaData.startTime || yogaData.endTime) && (
+                <div className="mt-2 pt-1.5 border-t border-amber-100 dark:border-stone-800 text-[10.5px] text-slate-600 dark:text-stone-300 space-y-0.5 font-mono">
+                  {yogaData.startTime && <div><span className="font-sans font-semibold text-amber-800 dark:text-amber-300">{lang === 'ta' ? 'ஆரம்பம்:' : 'Start:'}</span> {yogaData.startTime}</div>}
+                  {yogaData.endTime && <div><span className="font-sans font-semibold text-amber-800 dark:text-amber-300">{lang === 'ta' ? 'முடிவு:' : 'End:'}</span> {yogaData.endTime}</div>}
+                </div>
+              )}
             </div>
 
-            <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all">
-              <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">4. {t('yoga')}</span>
-              <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">{yogaData.name}</h4>
-              <span className={`inline-block text-[10px] px-2 py-0.5 rounded font-bold mt-1 ${
-                yogaData.isAuspicious
-                  ? 'bg-emerald-100 dark:bg-emerald-900/45 text-emerald-800 dark:text-emerald-300'
-                  : 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300'
-              }`}>
-                {yogaData.nature}
-              </span>
-            </div>
-
-            <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all">
-              <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">5. {t('karana')}</span>
-              <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">{karanaData.name}</h4>
-              <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1 line-clamp-2 leading-tight">{karanaData.type}</p>
+            <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">5. {t('karana')}</span>
+                <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">{karanaData.name}</h4>
+                <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1 line-clamp-2 leading-tight">{karanaData.type}</p>
+              </div>
+              {(karanaData.startTime || karanaData.endTime) && (
+                <div className="mt-2 pt-1.5 border-t border-amber-100 dark:border-stone-800 text-[10.5px] text-slate-600 dark:text-stone-300 space-y-0.5 font-mono">
+                  {karanaData.startTime && <div><span className="font-sans font-semibold text-amber-800 dark:text-amber-300">{lang === 'ta' ? 'ஆரம்பம்:' : 'Start:'}</span> {karanaData.startTime}</div>}
+                  {karanaData.endTime && <div><span className="font-sans font-semibold text-amber-800 dark:text-amber-300">{lang === 'ta' ? 'முடிவு:' : 'End:'}</span> {karanaData.endTime}</div>}
+                </div>
+              )}
             </div>
           </div>
 
