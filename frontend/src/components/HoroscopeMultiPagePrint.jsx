@@ -826,7 +826,7 @@ export default function HoroscopeMultiPagePrint({
           <div className="h-full flex flex-col">
             <A5SectionBanner num="3" titleEn="Nirayana Planetary Positions" titleTa="நிராயண கிரக நிலைகள் அட்டவணை" badge={`Lahiri ${summary?.ayanamshaDMS || ''}`} isTa={isTa} />
             <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-              <table className="w-full border-collapse text-[11px]">
+              <table className="w-full border-collapse text-[10.5px] leading-tight">
                 <thead>
                   <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
                     <th className="py-1 px-1">{isTa ? 'கிரகம்' : 'Planet'}</th>
@@ -844,22 +844,22 @@ export default function HoroscopeMultiPagePrint({
                     const navObj = SIGN_NAMES[p.navamsa];
                     return (
                       <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                        <td className="py-1 px-1 font-bold text-[#7A1A22]">
+                        <td className="py-[2.5px] px-1 font-bold text-[#7A1A22]">
                           {isTa ? (p.info?.ta || '---') : (p.info?.en || '---')}{p.isRetrograde ? (isTa ? ' (வ)' : ' (R)') : ''}
                         </td>
-                        <td className="py-1 px-1 font-mono text-[10.5px]">{p.dms || '---'}</td>
-                        <td className="py-1 px-1">
-                          <span className="font-semibold">{isTa ? (nakObj?.ta || '---') : (nakObj?.en || '---')}</span> ({p.pada || 1})
-                          <span className="text-[10px] text-stone-500 block">{isTa ? (NAK_LORD_TA[nakObj?.lord] || nakObj?.lord || '---') : (nakObj?.lord || '---')}</span>
+                        <td className="py-[2.5px] px-1 font-mono text-[10px]">{p.dms || '---'}</td>
+                        <td className="py-[2.5px] px-1">
+                          <span className="font-semibold">{isTa ? (nakObj?.ta || '---') : (nakObj?.en || '---')}</span> ({p.pada || 1}){' '}
+                          <span className="text-[9.5px] text-stone-500">({isTa ? (NAK_LORD_TA[nakObj?.lord] || nakObj?.lord || '---') : (nakObj?.lord || '---')})</span>
                         </td>
-                        <td className="py-1 px-1">
-                          <span className="font-semibold">{isTa ? (rasiObj?.ta || '---') : (rasiObj?.en || '---')}</span>
-                          <span className="font-mono text-[10px] text-stone-600 block">{p.degInSign || ''}</span>
+                        <td className="py-[2.5px] px-1">
+                          <span className="font-semibold">{isTa ? (rasiObj?.ta || '---') : (rasiObj?.en || '---')}</span>{' '}
+                          <span className="font-mono text-[9.5px] text-stone-600">{p.degInSign || ''}</span>
                         </td>
-                        <td className="py-1 px-1 text-center text-[10.5px]">
+                        <td className="py-[2.5px] px-1 text-center text-[10px]">
                           {isTa ? (navObj?.shortTa || '-') : (navObj?.shortEn || '-')} / {p.bhava || 1}
                         </td>
-                        <td className="py-1 px-1 text-[10.5px] font-semibold">{isTa ? (p.dignityTa || '---') : (p.dignityEn || '---')}</td>
+                        <td className="py-[2.5px] px-1 text-[10px] font-semibold">{isTa ? (p.dignityTa || '---') : (p.dignityEn || '---')}</td>
                       </tr>
                     );
                   })}
