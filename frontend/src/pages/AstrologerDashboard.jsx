@@ -1277,20 +1277,14 @@ Shubham Bhavatu! 🙏`;
         {/* Tab Switcher */}
         <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-100 dark:border-stone-800 overflow-x-auto touch-pan-x no-scrollbar whitespace-nowrap">
           <button
-            onClick={() => setActiveTab('appointments')}
-            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'appointments'
-                ? 'bg-indigo-600 text-white shadow-xs'
+            onClick={() => setActiveTab('muhurtham')}
+            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'muhurtham'
+                ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>{t('tabAppointments')}</span>
-            {pendingAptCount > 0 && (
-              <span className="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.2 rounded-full">
-                {pendingAptCount}
-              </span>
-            )}
+            {lang === 'ta' ? 'தினசரி பஞ்சாங்கம்' : 'Daily Panchangam'}
           </button>
           <button
             onClick={() => setActiveTab('horoscope')}
@@ -1311,7 +1305,7 @@ Shubham Bhavatu! 🙏`;
                 : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
             }`}
           >
-            {t('tabClientSearch')}
+            {lang === 'ta' ? 'வாடிக்கையாளர் ஜாதக வரலாறு' : 'Client Horoscope History'}
           </button>
           <button
             onClick={() => setActiveTab('matchmaking')}
@@ -1321,10 +1315,26 @@ Shubham Bhavatu! 🙏`;
                 : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
             }`}
           >
-            <span>{t('tabMatchmaking')}</span>
+            <span>{lang === 'ta' ? 'பொருத்த ஆய்வுக் கோரிக்கைகள்' : 'Matchmaking Requests'}</span>
             {pendingMatchCount > 0 && (
               <span className="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.2 rounded-full">
                 {pendingMatchCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab('appointments')}
+            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'appointments'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>{lang === 'ta' ? 'ஆலோசனை & முன்பதிவுகள்' : 'Consultations & Appointments'}</span>
+            {pendingAptCount > 0 && (
+              <span className="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.2 rounded-full">
+                {pendingAptCount}
               </span>
             )}
           </button>
@@ -1337,16 +1347,6 @@ Shubham Bhavatu! 🙏`;
             }`}
           >
             {t('tabReferred')} ({referredData.totalReferred})
-          </button>
-          <button
-            onClick={() => setActiveTab('muhurtham')}
-            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'muhurtham'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
-            }`}
-          >
-            {lang === 'ta' ? 'பஞ்சாங்கம் - முகூர்த்தம்' : 'Panchangam - Muhurtham'}
           </button>
           <button
             onClick={() => setActiveTab('profile')}

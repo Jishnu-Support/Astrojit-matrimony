@@ -59,12 +59,11 @@ export default function Sidebar({
       }
       case 'astrologer':
         return [
-          { id: 'appointments', label: tr('Consultations & Slots', 'ஆலோசனை முன்பதிவுகள்'), icon: Clock },
+          { id: 'muhurtham', label: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'), icon: Calendar },
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
           { id: 'search', label: tr('Client Horoscope History', 'வாடிக்கையாளர் ஜாதக வரலாறு'), icon: Search },
           { id: 'matchmaking', label: tr('Matchmaking Requests', 'பொருத்த ஆய்வுக் கோரிக்கைகள்'), icon: HeartHandshake, badge: 'Active' },
-          { id: 'referred', label: tr('Referred Clients', 'பரிந்துரைக்கப்பட்டோர்'), icon: Users },
-          { id: 'muhurtham', label: tr('Panchangam - Muhurtham', 'பஞ்சாங்கம் - முகூர்த்தம்'), icon: Calendar },
+          { id: 'appointments', label: tr('Consultations & Appointments', 'ஆலோசனை & முன்பதிவுகள்'), icon: Clock },
         ];
       case 'vendor':
         return [
