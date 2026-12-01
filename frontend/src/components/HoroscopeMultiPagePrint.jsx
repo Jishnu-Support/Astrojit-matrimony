@@ -2308,20 +2308,49 @@ export default function HoroscopeMultiPagePrint({
         const yrs = row.fullYears || row.lord?.years;
         const ph = row.phalam || {};
 
+        const renderBhuktiCard = (b, bi) => {
+          const bLordObj = b.bhuktiLord || b.lord || {};
+          const bId = (bLordObj.id || '').toLowerCase();
+          const bName = isTa ? (bLordObj.nameTa || '---') : (bLordObj.nameEn || '---');
+          const bPh = BHUKTI_PHALAM_MAP[bId] || {};
+          return (
+            <div
+              key={bi}
+              className={`border rounded-sm p-2 flex flex-col justify-between gap-1 ${
+                b.isOngoingToday ? 'border-[#7A1A22] bg-amber-50/80' : 'border-stone-300 bg-[#FDFBF7]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1 border-b border-stone-200 pb-1">
+                <span className="font-black text-[#7A1A22] text-[11px]">
+                  {bName} {isTa ? 'புக்தி' : 'Bhukti'}{' '}
+                  <span className="font-semibold text-stone-600 text-[10px]">({isTa ? b.duration?.textTa : b.duration?.textEn})</span>
+                </span>
+                <span className="font-mono text-[9.8px] font-semibold text-stone-700 shrink-0">
+                  {b.startDate} → {b.endDate}
+                </span>
+              </div>
+              <div className="text-[10.2px] leading-snug text-stone-800">
+                {isTa ? (bPh.ta || '---') : (bPh.en || '---')}
+              </div>
+            </div>
+          );
+        };
+
+        // Page 1 of Mahadasha: Mahadasha Significations + Bhuktis 1-4
         pages.push({
-          key: `sec-38-${idx}`,
+          key: `sec-38-${idx}-a`,
           render: () => (
-            <div className="h-full flex flex-col justify-between">
-              <div className="flex flex-col flex-1 min-h-0">
+            <div className="h-full flex flex-col justify-between gap-1.5">
+              <div className="flex flex-col flex-1 min-h-0 gap-1.5">
                 <A5SectionBanner
                   num="38"
                   titleEn={`Vimshottari Significations: ${name || ''} Mahadasha`}
                   titleTa={`விம்சோத்தரி பலன்கள்: ${name || ''} மகாதிசை`}
-                  badge={`${idx + 1}/${list.length}`}
+                  badge={`${idx + 1}/${list.length} • 1/2`}
                   isTa={isTa}
                 />
                 {idx === 0 && d20.moonCoordinates && (
-                  <div className="border border-amber-300 bg-[#FAF3E0]/80 px-1.5 py-1 rounded-sm mb-1 text-[9.5px] leading-tight shrink-0">
+                  <div className="border border-amber-300 bg-[#FAF3E0]/80 px-2 py-1 rounded-sm text-[10px] leading-snug shrink-0">
                     <div className="font-black text-[#7A1A22]">
                       {isTa ? 'சந்திர ஸ்புடம் & ஜனன தசை இருப்பு கணிதம்' : 'Birth Moon Coordinates & Balance Math'}:{' '}
                       {d20.moonCoordinates.dms} • {isTa ? d20.moonCoordinates.nakNameTa : d20.moonCoordinates.nakNameEn} ({isTa ? 'பாதம்' : 'Pd'} {d20.moonCoordinates.pada})
@@ -2337,8 +2366,8 @@ export default function HoroscopeMultiPagePrint({
                 )}
 
                 {/* Full Mahadasha Significations (Zero Truncation) */}
-                <div className={`border p-1.5 rounded-sm text-[10px] leading-snug mb-1 shrink-0 ${row.isOngoingToday ? 'border-[#7A1A22] bg-amber-50/60' : 'border-stone-400 bg-[#FDFBF7]'}`}>
-                  <div className="flex justify-between font-black text-[#7A1A22] border-b border-stone-200 pb-0.5 mb-0.5 text-[11px]">
+                <div className={`border p-2 rounded-sm text-[10.5px] leading-snug shrink-0 ${row.isOngoingToday ? 'border-[#7A1A22] bg-amber-50/60' : 'border-stone-400 bg-[#FDFBF7]'}`}>
+                  <div className="flex justify-between font-black text-[#7A1A22] border-b border-stone-200 pb-1 mb-1 text-[11.5px]">
                     <span>
                       {name} ({yrs} {isTa ? 'ஆண்டுகள்' : 'Years'})
                       {row.isOngoingToday ? (isTa ? ' • நடப்பு தசை' : ' • Ongoing') : ''}
@@ -2346,11 +2375,11 @@ export default function HoroscopeMultiPagePrint({
                     <span className="font-mono text-stone-700">{row.startDate} → {row.endDate}</span>
                   </div>
                   {(ph.natureTa || ph.natureEn) && (
-                    <div className="text-stone-800 font-bold">{isTa ? ph.natureTa : ph.natureEn}</div>
+                    <div className="text-stone-800 font-bold mb-0.5">{isTa ? ph.natureTa : ph.natureEn}</div>
                   )}
-                  <div className="text-stone-900 mt-0.5">{isTa ? (ph.phalanTa || '---') : (ph.phalanEn || '---')}</div>
+                  <div className="text-stone-900">{isTa ? (ph.phalanTa || '---') : (ph.phalanEn || '---')}</div>
                   {(ph.favorableHousesTa || ph.favorableHousesEn || ph.gemstoneTa) && (
-                    <div className="text-[9.5px] text-stone-700 mt-0.5">
+                    <div className="text-[10px] text-stone-700 mt-1 pt-0.5 border-t border-stone-200/80">
                       <strong>{isTa ? 'அனுகூல வீடுகள்:' : 'Favorable Houses:'}</strong> {isTa ? (ph.favorableHousesTa || '-') : (ph.favorableHousesEn || '-')} &bull;{' '}
                       <strong>{isTa ? 'ரத்தினம்:' : 'Gem:'}</strong> {isTa ? (ph.gemstoneTa || '-') : (ph.gemstoneEn || '-')} &bull;{' '}
                       <strong>{isTa ? 'தெய்வம்:' : 'Deity:'}</strong> {isTa ? (ph.deityTa || '-') : (ph.deityEn || '-')}
@@ -2358,40 +2387,49 @@ export default function HoroscopeMultiPagePrint({
                   )}
                 </div>
 
-                {/* All 9 Bhuktis with Full Significations */}
-                <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-                  <div className="bg-[#FAF3E0] border-b border-stone-300 px-1.5 py-0.5 text-[9.8px] font-black text-[#7A1A22]">
-                    {isTa ? `${name} மகாதிசை — 9 புக்திகள் & முழுப் பலன்கள்` : `${name} Mahadasha — All 9 Bhuktis & Significations`}
+                {/* Bhuktis 1-4 */}
+                <div className="flex-1 flex flex-col min-h-0">
+                  <div className="text-[10.5px] font-black text-[#7A1A22] mb-1">
+                    {isTa ? `${name} மகாதிசை — புக்தி பலன்கள் (1–4)` : `${name} Mahadasha — Bhukti Significations (1–4)`}
                   </div>
-                  <div className="divide-y divide-stone-200 text-[9.2px] leading-tight">
-                    {bhuktis.map((b, bi) => {
-                      const bLordObj = b.bhuktiLord || b.lord || {};
-                      const bId = (bLordObj.id || '').toLowerCase();
-                      const bName = isTa ? (bLordObj.nameTa || '---') : (bLordObj.nameEn || '---');
-                      const bPh = BHUKTI_PHALAM_MAP[bId] || {};
-                      return (
-                        <div key={bi} className={`px-1.5 py-[2px] ${b.isOngoingToday ? 'bg-amber-100/80' : bi % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}`}>
-                          <div className="flex justify-between font-bold text-[#7A1A22]">
-                            <span>{bName} {isTa ? 'புக்தி' : 'Bhukti'} ({isTa ? b.duration?.textTa : b.duration?.textEn})</span>
-                            <span className="font-mono text-stone-700">{b.startDate} → {b.endDate}</span>
-                          </div>
-                          <div className="text-stone-800">{isTa ? (bPh.ta || '---') : (bPh.en || '---')}</div>
-                        </div>
-                      );
-                    })}
+                  <div className="grid grid-cols-2 gap-2 flex-1 content-start">
+                    {bhuktis.slice(0, 4).map((b, bi) => renderBhuktiCard(b, bi))}
                   </div>
                 </div>
               </div>
-              {isLast && (
-                <div className="text-center pt-1 shrink-0">
-                  <span className="text-[12.5px] font-black text-[#7A1A22] tracking-widest border-b-2 border-[#7A1A22] pb-0.5">
-                    {isTa ? '|| சுபம் ||' : '|| SUBHAM ||'}
-                  </span>
-                </div>
-              )}
             </div>
           )
         });
+
+        // Page 2 of Mahadasha: Bhuktis 5-9
+        if (bhuktis.length > 4) {
+          pages.push({
+            key: `sec-38-${idx}-b`,
+            render: () => (
+              <div className="h-full flex flex-col justify-between">
+                <div className="flex flex-col flex-1 min-h-0 gap-2">
+                  <A5SectionBanner
+                    num="38"
+                    titleEn={`${name || ''} Mahadasha — Bhukti Significations (5–9)`}
+                    titleTa={`${name || ''} மகாதிசை — புக்தி பலன்கள் (5–9)`}
+                    badge={`${idx + 1}/${list.length} • 2/2`}
+                    isTa={isTa}
+                  />
+                  <div className="grid grid-cols-2 gap-2.5 flex-1 content-start">
+                    {bhuktis.slice(4, 9).map((b, bi) => renderBhuktiCard(b, bi + 4))}
+                  </div>
+                </div>
+                {isLast && (
+                  <div className="text-center pt-1.5 shrink-0">
+                    <span className="text-[13px] font-black text-[#7A1A22] tracking-widest border-b-2 border-[#7A1A22] pb-0.5">
+                      {isTa ? '|| சுபம் ||' : '|| SUBHAM ||'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )
+          });
+        }
       });
     }
 
