@@ -50,6 +50,7 @@ import MarsVenusMatchCard from '../components/MarsVenusMatchCard';
 import ShashtashtagamMatchCard from '../components/ShashtashtagamMatchCard';
 import ChandranMatchCard from '../components/ChandranMatchCard';
 import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
+import DailyPanchangam from '../components/DailyPanchangam';
 import ConsultationRoomModal from '../components/ConsultationRoomModal';
 import GuruMatchCard from '../components/GuruMatchCard';
 import DasaSandhiMatchCard from '../components/DasaSandhiMatchCard';
@@ -1277,9 +1278,9 @@ Shubham Bhavatu! 🙏`;
         {/* Tab Switcher */}
         <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-100 dark:border-stone-800 overflow-x-auto touch-pan-x no-scrollbar whitespace-nowrap">
           <button
-            onClick={() => setActiveTab('muhurtham')}
+            onClick={() => setActiveTab('panchangam')}
             className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'muhurtham'
+              activeTab === 'panchangam'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
             }`}
@@ -1347,6 +1348,16 @@ Shubham Bhavatu! 🙏`;
             }`}
           >
             {t('tabReferred')} ({referredData.totalReferred})
+          </button>
+          <button
+            onClick={() => setActiveTab('muhurtham')}
+            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'muhurtham'
+                ? 'bg-amber-600 text-white shadow-xs'
+                : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
+            }`}
+          >
+            {lang === 'ta' ? 'பஞ்சாங்கம் - முகூர்த்தம்' : 'Panchangam - Muhurtham'}
           </button>
           <button
             onClick={() => setActiveTab('profile')}
@@ -3848,6 +3859,9 @@ Shubham Bhavatu! 🙏`;
           )}
         </div>
       )}
+
+      {/* TAB: Daily Panchangam */}
+      {activeTab === 'panchangam' && <DailyPanchangam />}
 
       {/* TAB: Panchangam - Muhurtham */}
       {activeTab === 'muhurtham' && (
