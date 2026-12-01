@@ -951,10 +951,19 @@ export default function HoroscopeMultiPagePrint({
         return p[0] > 1000 ? new Date(p[0], p[1] - 1, p[2]) : new Date(p[2], p[1] - 1, p[0]);
       };
       const dobDt = parseDmy(birthData?.dob || summary?.dob);
-      const ageYrAt = (dateStr) => {
-        const dt = parseDmy(dateStr);
-        if (!dobDt || !dt) return null;
-        return Math.max(0, Math.floor((dt.getTime() - dobDt.getTime()) / (365.25 * 86400000)));
+      const formatAgeRange = (startStr, endStr) => {
+        const sDt = parseDmy(startStr);
+        const eDt = parseDmy(endStr);
+        if (!dobDt || !sDt || !eDt) return '';
+        if (eDt.getTime() <= dobDt.getTime()) {
+          return isTa ? ' • பிறப்புக்கு முன்' : ' • Pre-birth';
+        }
+        const sYr = Math.max(0, Math.floor((sDt.getTime() - dobDt.getTime()) / (365.25 * 86400000)));
+        const eYr = Math.max(0, Math.floor((eDt.getTime() - dobDt.getTime()) / (365.25 * 86400000)));
+        if (sYr === eYr) {
+          return ` • ${isTa ? 'வயது' : 'Age'} ${sYr}`;
+        }
+        return ` • ${isTa ? 'வயது' : 'Age'} ${sYr}–${eYr}`;
       };
 
       dashaTable.forEach((d, dIdx) => {
@@ -964,11 +973,7 @@ export default function HoroscopeMultiPagePrint({
           bhuktis.slice(3, 6),
           bhuktis.slice(6, 9)
         ].filter(c => c.length > 0);
-        const mdAgeStart = ageYrAt(d.startDate);
-        const mdAgeEnd = ageYrAt(d.endDate);
-        const mdAgeBadge = (mdAgeStart !== null && mdAgeEnd !== null)
-          ? ` • ${isTa ? 'வயது' : 'Age'} ${mdAgeStart}–${mdAgeEnd}`
-          : '';
+        const mdAgeBadge = formatAgeRange(d.startDate, d.endDate);
 
         bhChunks.forEach((bhGroup, cIdx) => {
           const isVeryFirstPage = dIdx === 0 && cIdx === 0;
@@ -1022,11 +1027,7 @@ export default function HoroscopeMultiPagePrint({
                     {bhGroup.map((b, bi) => {
                       const bName = isTa ? (b.bhuktiLord?.nameTa || b.lord?.nameTa || '---') : (b.bhuktiLord?.nameEn || b.lord?.nameEn || '---');
                       const antaras = b.antaras || [];
-                      const bAgeStart = ageYrAt(b.startDate);
-                      const bAgeEnd = ageYrAt(b.endDate);
-                      const bAgeStr = (bAgeStart !== null && bAgeEnd !== null)
-                        ? ` • ${isTa ? 'வயது' : 'Age'} ${bAgeStart}–${bAgeEnd}`
-                        : '';
+                      const bAgeStr = formatAgeRange(b.startDate, b.endDate);
                       return (
                         <div key={bi} className={`border rounded-sm overflow-hidden ${b.isOngoingToday ? 'border-[#7A1A22] bg-amber-50/40' : 'border-stone-400 bg-white'}`}>
                           <div className="bg-[#FAF3E0] border-b border-stone-300 px-1.5 py-[1.5px] flex justify-between items-center text-[9.8px] font-black text-[#7A1A22]">
