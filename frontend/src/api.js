@@ -104,6 +104,8 @@ export const API = {
   respondAppointment: (data) => apiRequest('/appointments/respond', 'POST', data),
   completeAppointment: (data) => apiRequest('/appointments/complete', 'POST', data),
   getMyAppointments: () => apiRequest('/appointments/my', 'GET'),
+  getAppointmentMessages: (id) => apiRequest(`/appointments/${id}/messages`, 'GET'),
+  sendAppointmentMessage: (id, text) => apiRequest(`/appointments/${id}/messages`, 'POST', { text }),
 
   // Astrologer
   searchClients: (q) => apiRequest(`/astrologer/search-client?q=${encodeURIComponent(q)}`, 'GET'),

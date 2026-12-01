@@ -2616,6 +2616,76 @@ app.get('/api/appointments/my', authenticate, (req, res) => {
   res.json(myAppointments);
 });
 
+app.get('/api/appointments/:id/messages', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const apt = (db.appointments || []).find((a) => a.id === req.params.id);
+    if (!apt) return res.status(404).json({ error: 'Appointment not found.' });
+
+    const userMob = clean10DigitMobile(req.user.mobile || '');
+    const isAssignedAstro =
+      req.user.role === 'company' ||
+      (req.user.role === 'astrologer' &&
+        (apt.astrologerId === req.user.id ||
+          apt.memberAstrologerId === req.user.id ||
+          (apt.astrologerMobile && clean10DigitMobile(apt.astrologerMobile) === userMob)));
+    const isOwningClient =
+      req.user.role === 'client' &&
+      ((apt.clientId && apt.clientId === req.user.id) ||
+        (apt.clientMobile && clean10DigitMobile(apt.clientMobile) === userMob));
+
+    if (!isAssignedAstro && !isOwningClient) {
+      return res.status(403).json({ error: 'Unauthorized to access this consultation room.' });
+    }
+
+    return res.json({ messages: Array.isArray(apt.messages) ? apt.messages : [] });
+  } catch (error) {
+    return res.status(500).json({ error: 'Failed to load messages.' });
+  }
+});
+
+app.post('/api/appointments/:id/messages', authenticate, (req, res) => {
+  try {
+    const text = String(req.body?.text || '').trim();
+    if (!text) return res.status(400).json({ error: 'Message text is required.' });
+
+    const db = readDb();
+    const apt = (db.appointments || []).find((a) => a.id === req.params.id);
+    if (!apt) return res.status(404).json({ error: 'Appointment not found.' });
+
+    const userMob = clean10DigitMobile(req.user.mobile || '');
+    const isAssignedAstro =
+      req.user.role === 'company' ||
+      (req.user.role === 'astrologer' &&
+        (apt.astrologerId === req.user.id ||
+          apt.memberAstrologerId === req.user.id ||
+          (apt.astrologerMobile && clean10DigitMobile(apt.astrologerMobile) === userMob)));
+    const isOwningClient =
+      req.user.role === 'client' &&
+      ((apt.clientId && apt.clientId === req.user.id) ||
+        (apt.clientMobile && clean10DigitMobile(apt.clientMobile) === userMob));
+
+    if (!isAssignedAstro && !isOwningClient) {
+      return res.status(403).json({ error: 'Unauthorized to send messages in this consultation room.' });
+    }
+
+    if (!Array.isArray(apt.messages)) apt.messages = [];
+    const msg = {
+      id: 'msg-' + uuidv4().substring(0, 8),
+      senderRole: req.user.role,
+      senderName: req.user.name || req.user.role,
+      text,
+      createdAt: new Date().toISOString(),
+    };
+    apt.messages.push(msg);
+    writeDb(db);
+
+    return res.status(201).json({ message: msg, messages: apt.messages });
+  } catch (error) {
+    return res.status(500).json({ error: 'Failed to send message.' });
+  }
+});
+
 // --------------------------------------------------------------------------
 // 6. WHATSAPP & SMS ALERTS SUBSCRIPTION (3-A)
 // --------------------------------------------------------------------------

@@ -50,6 +50,7 @@ import MarsVenusMatchCard from '../components/MarsVenusMatchCard';
 import ShashtashtagamMatchCard from '../components/ShashtashtagamMatchCard';
 import ChandranMatchCard from '../components/ChandranMatchCard';
 import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
+import ConsultationRoomModal from '../components/ConsultationRoomModal';
 import GuruMatchCard from '../components/GuruMatchCard';
 import DasaSandhiMatchCard from '../components/DasaSandhiMatchCard';
 import MatchingNakshatrasCard from '../components/MatchingNakshatrasCard';
@@ -477,6 +478,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   });
   const [submittingSelfBook, setSubmittingSelfBook] = useState(false);
 
+  const [activeConsultationRoom, setActiveConsultationRoom] = useState(null);
   const [selectedReceiptForModal, setSelectedReceiptForModal] = useState(null);
   const [deletingClientId, setDeletingClientId] = useState(null);
 
@@ -1845,12 +1847,21 @@ Shubham Bhavatu! 🙏`;
                               ✕ {lang === 'ta' ? 'நிராகரி' : 'Decline'}
                             </button>
                           )}
-                          {apt.status === 'Confirmed' && apt.appointmentType === 'online' && (
+                          {apt.status === 'Confirmed' && (apt.appointmentType === 'online' || apt.appointmentType === 'chat') && (
                             <button
-                              onClick={() => alert(`Starting private video consultation room for ${apt.clientName}...`)}
-                              className="bg-slate-100 dark:bg-stone-800/80 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-300 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
+                              type="button"
+                              onClick={() => setActiveConsultationRoom(apt)}
+                              className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
                             >
-                              <Video className="w-3.5 h-3.5 text-indigo-600" /> {t('startVideoBtn')}
+                              {apt.appointmentType === 'chat' ? (
+                                <>
+                                  <MessageSquare className="w-3.5 h-3.5" /> {lang === 'ta' ? 'உரையாடலைத் தொடங்கு' : 'Start Chat'}
+                                </>
+                              ) : (
+                                <>
+                                  <Video className="w-3.5 h-3.5" /> {t('startVideoBtn')}
+                                </>
+                              )}
                             </button>
                           )}
                           {apt.status === 'Confirmed' && (
@@ -4363,6 +4374,14 @@ Shubham Bhavatu! 🙏`;
         <ClientRegistrationReceiptModal
           receipt={selectedReceiptForModal}
           onClose={() => setSelectedReceiptForModal(null)}
+        />
+      )}
+      {activeConsultationRoom && (
+        <ConsultationRoomModal
+          appointment={activeConsultationRoom}
+          currentUser={user}
+          lang={lang}
+          onClose={() => setActiveConsultationRoom(null)}
         />
       )}
     </div>

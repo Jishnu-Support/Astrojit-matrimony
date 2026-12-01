@@ -10,6 +10,7 @@ import SlotBookingModal from '../components/SlotBookingModal';
 import HoroscopeHub from '../components/HoroscopeHub';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
+import ConsultationRoomModal from '../components/ConsultationRoomModal';
 
 export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -23,6 +24,7 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
   const [products, setProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [appointments, setAppointments] = useState([]);
+  const [activeConsultationRoom, setActiveConsultationRoom] = useState(null);
   const [showBookingModal, setShowBookingModal] = useState(false);
 
   const fetchAppointments = async () => {
@@ -654,21 +656,27 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
                             </span>
                           ) : apt.appointmentType === 'offline' ? (
                             <button
-                              onClick={() => alert(`Directions to ${apt.astrologerName}: ${apt.officeAddress || 'Office coordinates sent to your mobile.'}`)}
+                              type="button"
+                              onClick={() => {
+                                const q = encodeURIComponent(apt.officeAddress || apt.astrologerName || 'Chennai');
+                                window.open(`https://www.google.com/maps/search/?api=1&query=${q}`, '_blank', 'noopener,noreferrer');
+                              }}
                               className="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                             >
                               <MapPin className="w-3.5 h-3.5" /> {t('viewDirections')}
                             </button>
                           ) : apt.appointmentType === 'chat' ? (
                             <button
-                              onClick={() => alert(`Opening secure consultation chat with ${apt.astrologerName}... Connecting live session.`)}
+                              type="button"
+                              onClick={() => setActiveConsultationRoom(apt)}
                               className="bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                             >
                               <MessageSquare className="w-3.5 h-3.5" /> {t('openChat')}
                             </button>
                           ) : (
                             <button
-                              onClick={() => alert(`Connecting to private HD video consultation session with ${apt.astrologerName}...`)}
+                              type="button"
+                              onClick={() => setActiveConsultationRoom(apt)}
                               className="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                             >
                               <Video className="w-3.5 h-3.5" /> {t('joinVideoSession')}
@@ -806,6 +814,14 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
           fetchAppointments();
         }}
       />
+      {activeConsultationRoom && (
+        <ConsultationRoomModal
+          appointment={activeConsultationRoom}
+          currentUser={user}
+          lang={lang}
+          onClose={() => setActiveConsultationRoom(null)}
+        />
+      )}
     </div>
   );
 }
