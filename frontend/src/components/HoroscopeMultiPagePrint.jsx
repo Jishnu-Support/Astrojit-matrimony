@@ -1507,14 +1507,13 @@ export default function HoroscopeMultiPagePrint({
       const tSun = orai?.todaySunriseSunset || {};
 
       pages.push({
-        key: 'sec-10a',
+        key: 'sec-22',
         render: () => (
           <div className="h-full flex flex-col">
             <A5SectionBanner
               num="22"
               titleEn="Birth Date Planetary Horas (Orai)"
               titleTa="ஜனன தின ஹோரை (ஓரை) அட்டவணை"
-              badge="1/2"
               isTa={isTa}
             />
             <div className="border border-amber-300 bg-[#FAF3E0] p-1.5 rounded-sm mb-1.5 text-[11px]">
@@ -1565,65 +1564,6 @@ export default function HoroscopeMultiPagePrint({
           </div>
         )
       });
-
-      if ((orai.todayDayHoras || []).length > 0) {
-        pages.push({
-          key: 'sec-10b',
-          render: () => (
-            <div className="h-full flex flex-col">
-              <A5SectionBanner
-                num="22"
-                titleEn="Today's Live Planetary Horas (Orai)"
-                titleTa="இன்றைய நேரடி ஹோரை (ஓரை) அட்டவணை"
-                badge="2/2"
-                isTa={isTa}
-              />
-              <div className="border border-amber-300 bg-[#FDFBF7] p-1.5 rounded-sm mb-1.5 text-[11px]">
-                <div className="flex justify-between font-black text-[#7A1A22]">
-                  <span>{isTa ? 'தற்போதைய ஹோரை:' : 'Live Hora:'} {isTa ? liveH.nameTa : liveH.nameEn}</span>
-                  <span className="font-mono">{tSun.sunriseFormatted} – {tSun.sunsetFormatted}</span>
-                </div>
-                <div className="text-stone-700">{isTa ? liveH.natureTa : liveH.natureEn}</div>
-                <div className="text-stone-800 leading-tight"><strong>{isTa ? 'உகந்தது:' : 'Suitable:'}</strong> {isTa ? liveH.info?.suitableTa : liveH.info?.suitableEn}</div>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 flex-1">
-                <div className="border border-stone-400 rounded-sm overflow-hidden">
-                  <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 font-black text-[11px] text-[#7A1A22]">
-                    {isTa ? 'இன்றைய பகல் ஹோரைகள்' : "Today's Day Horas (1–12)"}
-                  </div>
-                  <table className="w-full border-collapse text-[10.5px]">
-                    <tbody className="divide-y divide-stone-200">
-                      {(orai.todayDayHoras || []).map((hr, i) => (
-                        <tr key={i} className={hr.isCurrent ? 'bg-amber-100 font-bold' : ''}>
-                          <td className="py-0.5 px-1 font-mono font-bold w-4">{hr.num}</td>
-                          <td className="py-0.5 px-1 font-semibold">{isTa ? hr.info?.ta : hr.info?.en}</td>
-                          <td className="py-0.5 px-1 font-mono text-right">{hr.startFormatted}–{hr.endFormatted}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="border border-stone-400 rounded-sm overflow-hidden">
-                  <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 font-black text-[11px] text-[#7A1A22]">
-                    {isTa ? 'இன்றைய இரவு ஹோரைகள்' : "Today's Night Horas (1–12)"}
-                  </div>
-                  <table className="w-full border-collapse text-[10.5px]">
-                    <tbody className="divide-y divide-stone-200">
-                      {(orai.todayNightHoras || []).map((hr, i) => (
-                        <tr key={i} className={hr.isCurrent ? 'bg-amber-100 font-bold' : ''}>
-                          <td className="py-0.5 px-1 font-mono font-bold w-4">{hr.num}</td>
-                          <td className="py-0.5 px-1 font-semibold">{isTa ? hr.info?.ta : hr.info?.en}</td>
-                          <td className="py-0.5 px-1 font-mono text-right">{hr.startFormatted}–{hr.endFormatted}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )
-        });
-      }
     }
 
     // =========================================================================
