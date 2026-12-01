@@ -231,7 +231,7 @@ export default function GujaDashaChart({ matchReport }) {
           <div>
             <span className="text-[10px] font-bold tracking-widest uppercase bg-rose-500/30 text-rose-200 px-2.5 py-0.5 rounded-full border border-rose-400/30 inline-flex items-center gap-1">
               <Flame className="w-3 h-3 text-rose-300" />
-              {isTa ? 'செவ்வாய் தசா & கட்டப் பகுப்பாய்வு' : 'Guja Dasha & Chevvai Analysis Chart'}
+              {isTa ? 'செவ்வாய் தோஷம் & கட்டப் பகுப்பாய்வு' : 'Guja Dosha & Chevvai Analysis Chart'}
             </span>
             <h3 className="text-base sm:text-xl font-black mt-1">
               {isTa
@@ -390,7 +390,7 @@ export default function GujaDashaChart({ matchReport }) {
         <div className="flex items-center justify-between border-b border-amber-100 dark:border-amber-900/40 pb-2">
           <h4 className="text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
             <Clock className="w-4 h-4 text-amber-600" />
-            {isTa ? 'செவ்வாய் மகாதிசை (7 வருடங்கள்) கால அட்டவணை & தசா சந்தி ஆய்வு' : 'Guja Dasha (7-Year Mars Mahadasha) Timeline & Dasa Sandhi Verification'}
+            {isTa ? 'செவ்வாய் தோஷம் (7 வருடங்கள்) கால அட்டவணை & தசா சந்தி ஆய்வு' : 'Guja Dosha (7-Year Mars Mahadasha) Timeline & Dasa Sandhi Verification'}
           </h4>
           <span className="text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 px-2 py-0.5 rounded">
             {isTa ? 'விம்சொத்தரி முறை' : 'Vimshottari 120-Yr System'}
@@ -402,7 +402,7 @@ export default function GujaDashaChart({ matchReport }) {
           <div className="p-3 bg-amber-50/50 dark:bg-amber-950/30 rounded-xl border border-amber-200/80 dark:border-amber-800/50 space-y-2">
             <div className="flex justify-between items-center">
               <strong className="text-amber-950 dark:text-amber-200">
-                {isTa ? 'மணமகள் செவ்வாய் தசை' : "Bride's Guja Dasha (7 Yrs)"}
+                {isTa ? 'மணமகள் செவ்வாய் தோஷம்' : "Bride's Guja Dosha (7 Yrs)"}
               </strong>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/50 text-amber-900 dark:text-amber-300">
                 {isTa ? girl.gujaDasha?.statusTamil : girl.gujaDasha?.status}
@@ -441,7 +441,7 @@ export default function GujaDashaChart({ matchReport }) {
           <div className="p-3 bg-amber-50/50 dark:bg-amber-950/30 rounded-xl border border-amber-200/80 dark:border-amber-800/50 space-y-2">
             <div className="flex justify-between items-center">
               <strong className="text-amber-950 dark:text-amber-200">
-                {isTa ? 'மணமகன் செவ்வாய் தசை' : "Groom's Guja Dasha (7 Yrs)"}
+                {isTa ? 'மணமகன் செவ்வாய் தோஷம்' : "Groom's Guja Dosha (7 Yrs)"}
               </strong>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/50 text-amber-900 dark:text-amber-300">
                 {isTa ? boy.gujaDasha?.statusTamil : boy.gujaDasha?.status}
