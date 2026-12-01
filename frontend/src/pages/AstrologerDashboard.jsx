@@ -82,7 +82,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     calcKey
   } = useClientBirth();
 
-  const [internalTab, setInternalTab] = useState('appointments');
+  const [internalTab, setInternalTab] = useState('panchangam');
   const activeTab = propTab || internalTab;
   const setActiveTab = (tab) => {
     refreshCalculations();

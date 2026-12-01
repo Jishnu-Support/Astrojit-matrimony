@@ -33,7 +33,7 @@ function AppContent() {
 
   useEffect(() => {
     if (role === 'company') setActiveModule('overview');
-    else if (role === 'astrologer') setActiveModule('appointments');
+    else if (role === 'astrologer') setActiveModule('panchangam');
     else if (role === 'vendor') setActiveModule('catalog');
     else setActiveModule('panchangam');
   }, [role]);
