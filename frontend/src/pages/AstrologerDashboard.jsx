@@ -3125,8 +3125,14 @@ Shubham Bhavatu! 🙏`;
                           type="button"
                           onClick={() => {
                             const p1 = isP1Manual ? manualPerson1Details : activeBirthData;
+                            const p1TimeStr = isP1Manual
+                              ? (manualPerson1Details?.dobTime12 || manualPerson1Details?.dobTime || `${person1Time12.hour}:${person1Time12.minute}:${person1Time12.second} ${person1Time12.period}`)
+                              : (activeBirthData?.dobTime12 || activeBirthData?.dobTime || '');
+                            const partnerTimeStr = partnerDetails?.dobTime12 || partnerDetails?.dobTime || `${partnerTime12.hour}:${partnerTime12.minute}:${partnerTime12.second} ${partnerTime12.period}`;
                             const girlObj = isP1Male ? partnerDetails : p1;
                             const boyObj = isP1Male ? p1 : partnerDetails;
+                            const girlTime = isP1Male ? partnerTimeStr : p1TimeStr;
+                            const boyTime = isP1Male ? p1TimeStr : partnerTimeStr;
                             handlePrintMatchRequest({
                               id: 'live-match',
                               clientName: activeBirthData?.name || p1?.name || 'Client',
@@ -3136,13 +3142,13 @@ Shubham Bhavatu! 🙏`;
                               girl: {
                                 name: girlObj?.name || 'Bride',
                                 dob: girlObj?.dob || '',
-                                dobTime: girlObj?.dobTime12 || girlObj?.dobTime || '',
+                                dobTime: girlTime,
                                 dobPlace: girlObj?.placeName || girlObj?.dobPlace || girlObj?.city || '',
                               },
                               boy: {
                                 name: boyObj?.name || 'Groom',
                                 dob: boyObj?.dob || '',
-                                dobTime: boyObj?.dobTime12 || boyObj?.dobTime || '',
+                                dobTime: boyTime,
                                 dobPlace: boyObj?.placeName || boyObj?.dobPlace || boyObj?.city || '',
                               },
                               matchReport: activeClientMatchReport,
