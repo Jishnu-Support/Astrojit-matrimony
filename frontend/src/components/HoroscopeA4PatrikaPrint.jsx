@@ -80,7 +80,7 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
 
   return (
     <div className="border border-black bg-white">
-      <div className="grid grid-cols-4 grid-rows-4 w-full h-[57mm] text-[9.5px] leading-tight">
+      <div className="grid grid-cols-4 grid-rows-4 w-full h-[55mm] text-[10.5px] leading-tight">
         {[0, 1, 2, 3].map(r =>
           [0, 1, 2, 3].map(c => {
             if ((r === 1 || r === 2) && (c === 1 || c === 2)) {
@@ -88,20 +88,23 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
                 return (
                   <div
                     key="center"
-                    className="col-span-2 row-span-2 relative overflow-hidden flex flex-col items-center justify-center bg-amber-50/60 border border-black/40 p-1.5 text-center"
+                    className="col-span-2 row-span-2 relative overflow-hidden flex flex-col items-center justify-center bg-amber-50/60 border border-black/70 p-1.5 text-center"
                   >
                     <img
                       src="/sri-yantra-center.png"
                       alt=""
                       aria-hidden="true"
-                      className="pointer-events-none select-none absolute inset-0 m-auto w-[84%] h-[84%] object-contain opacity-[0.14]"
+                      className="pointer-events-none select-none absolute inset-0 m-auto w-[86%] h-[86%] object-contain opacity-[0.34]"
+                      style={{ filter: 'contrast(1.45) brightness(0.65)' }}
                     />
-                    <span className="relative z-10 font-black text-[12px] text-black">{title}</span>
-                    {lagnaRasi !== undefined && RASHIS[lagnaRasi] && (
-                      <span className="relative z-10 text-[9px] font-bold text-stone-700 mt-0.5">
-                        {isTa ? `லக்னம்: ${RASHIS[lagnaRasi].ta}` : `Asc: ${RASHIS[lagnaRasi].en}`}
-                      </span>
-                    )}
+                    <div className="relative z-10 flex flex-col items-center justify-center bg-white/85 px-2.5 py-1 rounded-md shadow-[0_0_8px_rgba(255,255,255,0.95)]">
+                      <span className="font-black text-[13px] text-black leading-tight">{title}</span>
+                      {lagnaRasi !== undefined && RASHIS[lagnaRasi] && (
+                        <span className="text-[10px] font-bold text-black mt-0.5 leading-tight">
+                          {isTa ? `லக்னம்: ${RASHIS[lagnaRasi].ta}` : `Asc: ${RASHIS[lagnaRasi].en}`}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 );
               }
@@ -114,7 +117,7 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
             return (
               <div
                 key={`${r}-${c}`}
-                className={`border border-black/35 p-1 flex flex-col justify-between overflow-hidden ${
+                className={`border border-black/60 p-1 flex flex-col justify-between overflow-hidden ${
                   isAsc ? 'bg-amber-50/80' : 'bg-white'
                 }`}
               >
@@ -130,7 +133,7 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
                           occ.isLagna
                             ? 'bg-black text-white'
                             : occ.isRetrograde
-                            ? 'text-[#7A1A22] underline'
+                            ? 'text-black underline'
                             : 'text-black'
                         }`}
                       >
@@ -139,7 +142,7 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
                     );
                   })}
                 </div>
-                <div className="text-[7px] text-stone-400 text-right leading-none">
+                <div className="text-[8px] font-bold text-black/80 text-right leading-none">
                   {isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : RASHIS[cell.rasi]?.en?.slice(0, 3)}
                 </div>
               </div>
@@ -418,7 +421,7 @@ export default function HoroscopeA4PatrikaPrint({
 
               {/* 1. HEADER – ASTROLOGY CENTRE DETAILS (Left: AstroJit Logo | Center: Astrologer Details | Right: Astrologer Logo Only) */}
               <div className="border-b border-black pb-1 shrink-0">
-                <div className="text-center text-[8.5px] font-bold text-stone-700 tracking-wider uppercase mb-0.5">
+                <div className="text-center text-[9.5px] font-bold text-black tracking-wider uppercase mb-0.5">
                   {invocationText}
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -434,21 +437,21 @@ export default function HoroscopeA4PatrikaPrint({
 
                   {/* Center: Astrology Centre & Astrologer Name + Address */}
                   <div className="flex-1 text-center px-1 min-w-0">
-                    <div className="text-[13.5px] font-black text-black leading-tight">
+                    <div className="text-[14px] font-black text-black leading-tight">
                       {astrologerTitle}
                     </div>
                     {astrologerSubTitle && (
-                      <div className="text-[10px] font-bold text-stone-900 leading-tight mt-0.5">
+                      <div className="text-[10.5px] font-bold text-black leading-tight mt-0.5">
                         {astrologerSubTitle}
                       </div>
                     )}
                     {astrologerAddress && (
-                      <div className="text-[8.5px] text-stone-700 leading-tight mt-0.5">
+                      <div className="text-[9.5px] font-medium text-black leading-tight mt-0.5">
                         {astrologerAddress}
                       </div>
                     )}
                     {astrologerContact && (
-                      <div className="text-[8.5px] font-mono font-semibold text-stone-800 leading-tight mt-0.5">
+                      <div className="text-[9.5px] font-mono font-semibold text-black leading-tight mt-0.5">
                         {astrologerContact}
                       </div>
                     )}
@@ -460,7 +463,7 @@ export default function HoroscopeA4PatrikaPrint({
                       <img
                         src={letterhead.astrologerLogo}
                         alt="Astrologer Logo"
-                        className="h-[19mm] w-auto max-w-[43mm] object-contain rounded border border-black/30 bg-white p-0.5 shrink-0"
+                        className="h-[19mm] w-auto max-w-[43mm] object-contain rounded border border-black/50 bg-white p-0.5 shrink-0"
                         onError={e => { e.target.style.display = 'none'; }}
                       />
                     )}
@@ -469,50 +472,50 @@ export default function HoroscopeA4PatrikaPrint({
               </div>
 
               {/* 2. TWO-COLUMN JATHAGAM PERSONAL DETAILS & ASTROLOGICAL ANALYSIS (14 Left / 11 Right) */}
-              <div className="grid grid-cols-2 gap-3 border border-black/70 px-2.5 py-1.5 text-[9px] leading-[1.32] font-serif bg-white flex-1">
+              <div className="grid grid-cols-2 gap-3 border border-black/80 px-2.5 py-1 text-[10px] leading-[1.3] font-serif bg-white flex-1 text-black">
                 {/* LEFT COLUMN – Birth & Astrological Details (14 Fields) */}
-                <div className="border-r border-black/35 pr-2.5 flex flex-col justify-between divide-y divide-black/15">
+                <div className="border-r border-black/50 pr-2.5 flex flex-col justify-between divide-y divide-black/20">
                   {leftColumnRows.map((row, idx) => (
-                    <div key={idx} className="grid grid-cols-[44%_8px_1fr] items-start py-[2px]">
+                    <div key={idx} className="grid grid-cols-[44%_8px_1fr] items-start py-[1.5px]">
                       <span className="font-bold text-black text-left">{row.label}</span>
                       <span className="font-bold text-black text-center">:</span>
-                      <span className="font-semibold text-stone-900 break-words">{row.value}</span>
+                      <span className="font-semibold text-black break-words">{row.value}</span>
                     </div>
                   ))}
                 </div>
 
                 {/* RIGHT COLUMN – Horoscope & Planetary Analysis (11 Fields) */}
-                <div className="flex flex-col justify-between divide-y divide-black/15">
+                <div className="flex flex-col justify-between divide-y divide-black/20">
                   {rightColumnRows.map((row, idx) => (
-                    <div key={idx} className="grid grid-cols-[42%_8px_1fr] items-start py-[2.5px]">
+                    <div key={idx} className="grid grid-cols-[42%_8px_1fr] items-start py-[2px]">
                       <span className="font-bold text-black text-left">{row.label}</span>
                       <span className="font-bold text-black text-center">:</span>
-                      <span className="font-semibold text-stone-900 break-words">{row.value}</span>
+                      <span className="font-semibold text-black break-words">{row.value}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
               {/* 3. FULL-WIDTH PLANETARY POSITIONS – GRAHA NILAI (8 REQUIRED COLUMNS) */}
-              <div className="border border-black/70 shrink-0">
-                <div className="bg-stone-100 border-b border-black/60 px-2.5 py-1 font-black text-[9px] uppercase flex justify-between">
+              <div className="border border-black/80 shrink-0 text-black">
+                <div className="bg-stone-100 border-b border-black/70 px-2.5 py-0.5 font-black text-[10px] uppercase flex justify-between text-black">
                   <span>{isTa ? 'கிரக நிலைகள் அட்டவணை (நிராயண)' : 'Planetary Positions – Graha Nilai (Nirayana)'}</span>
                   <span>{isTa ? '★ வர்கோத்தமம்' : '★ Vargottama'}</span>
                 </div>
-                <table className="w-full text-[8.7px] text-left border-collapse">
+                <table className="w-full text-[9.5px] text-left border-collapse text-black">
                   <thead>
-                    <tr className="bg-stone-50 font-bold border-b border-black/40">
-                      <th className="py-1 px-1.5 border-r border-black/20">{isTa ? 'கிரகம்' : 'Planet'}</th>
-                      <th className="py-1 px-1.5 border-r border-black/20">{isTa ? 'நிராயண பாகை' : 'Longitude'}</th>
-                      <th className="py-1 px-1.5 border-r border-black/20">{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</th>
-                      <th className="py-1 px-1 text-center border-r border-black/20">{isTa ? 'பாதம்' : 'Pada'}</th>
-                      <th className="py-1 px-1.5 border-r border-black/20">{isTa ? 'நட்சத்திர அதிபதி' : 'Nakshatra Lord'}</th>
-                      <th className="py-1 px-1.5 border-r border-black/20">{isTa ? 'ராசி' : 'Rasi'}</th>
-                      <th className="py-1 px-1.5 border-r border-black/20">{isTa ? 'ராசி பாகை' : 'Rasi Long'}</th>
-                      <th className="py-1 px-1.5">{isTa ? 'கிரக நிலை' : 'Planetary Status'}</th>
+                    <tr className="bg-stone-50 font-bold border-b border-black/60 text-black">
+                      <th className="py-0.5 px-1.5 border-r border-black/30">{isTa ? 'கிரகம்' : 'Planet'}</th>
+                      <th className="py-0.5 px-1.5 border-r border-black/30">{isTa ? 'நிராயண பாகை' : 'Longitude'}</th>
+                      <th className="py-0.5 px-1.5 border-r border-black/30">{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</th>
+                      <th className="py-0.5 px-1 text-center border-r border-black/30">{isTa ? 'பாதம்' : 'Pada'}</th>
+                      <th className="py-0.5 px-1.5 border-r border-black/30">{isTa ? 'நட்சத்திர அதிபதி' : 'Nakshatra Lord'}</th>
+                      <th className="py-0.5 px-1.5 border-r border-black/30">{isTa ? 'ராசி' : 'Rasi'}</th>
+                      <th className="py-0.5 px-1.5 border-r border-black/30">{isTa ? 'ராசி பாகை' : 'Rasi Long'}</th>
+                      <th className="py-0.5 px-1.5">{isTa ? 'கிரக நிலை' : 'Planetary Status'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/20">
+                  <tbody className="divide-y divide-black/25">
                     {planets.map(p => {
                       const isLagna = p.id === 'lagna' || p.isLagna;
                       const isMandi = p.id === 'mandi' || p.isMandi;
@@ -522,18 +525,18 @@ export default function HoroscopeA4PatrikaPrint({
                       const isVargottama = !isLagna && !isMandi && p.rasi === p.navamsa;
                       return (
                         <tr key={p.id} className={isLagna ? 'bg-amber-50/60 font-bold' : ''}>
-                          <td className="py-[2.4px] px-1.5 font-bold border-r border-black/15 whitespace-nowrap">
+                          <td className="py-[2px] px-1.5 font-bold border-r border-black/25 whitespace-nowrap text-black">
                             {isTa ? p.info.ta : p.info.en}
                             {p.isRetrograde ? (isTa ? ' (வ)' : ' (R)') : ''}
                             {isVargottama ? ' ★' : ''}
                           </td>
-                          <td className="py-[2.4px] px-1.5 font-mono border-r border-black/15 whitespace-nowrap">{p.dms}</td>
-                          <td className="py-[2.4px] px-1.5 border-r border-black/15 whitespace-nowrap">{isTa ? starObj.ta : starObj.en}</td>
-                          <td className="py-[2.4px] px-1 text-center font-bold border-r border-black/15">{p.pada}</td>
-                          <td className="py-[2.4px] px-1.5 border-r border-black/15 whitespace-nowrap">{lordText}</td>
-                          <td className="py-[2.4px] px-1.5 border-r border-black/15 whitespace-nowrap">{isTa ? RASHIS[p.rasi]?.ta : RASHIS[p.rasi]?.en}</td>
-                          <td className="py-[2.4px] px-1.5 font-mono border-r border-black/15 whitespace-nowrap">{p.degInSign}</td>
-                          <td className="py-[2.4px] px-1.5 font-bold whitespace-nowrap">
+                          <td className="py-[2px] px-1.5 font-mono font-semibold border-r border-black/25 whitespace-nowrap text-black">{p.dms}</td>
+                          <td className="py-[2px] px-1.5 font-medium border-r border-black/25 whitespace-nowrap text-black">{isTa ? starObj.ta : starObj.en}</td>
+                          <td className="py-[2px] px-1 text-center font-bold border-r border-black/25 text-black">{p.pada}</td>
+                          <td className="py-[2px] px-1.5 font-medium border-r border-black/25 whitespace-nowrap text-black">{lordText}</td>
+                          <td className="py-[2px] px-1.5 font-medium border-r border-black/25 whitespace-nowrap text-black">{isTa ? RASHIS[p.rasi]?.ta : RASHIS[p.rasi]?.en}</td>
+                          <td className="py-[2px] px-1.5 font-mono font-semibold border-r border-black/25 whitespace-nowrap text-black">{p.degInSign}</td>
+                          <td className="py-[2px] px-1.5 font-bold whitespace-nowrap text-black">
                             {isLagna || isMandi ? '---' : (isTa ? p.dignityTa : p.dignityEn)}
                           </td>
                         </tr>
@@ -592,116 +595,116 @@ export default function HoroscopeA4PatrikaPrint({
               </div>
 
               {/* 5. VIMSHOTTARI DASHA & BHUKTI INFORMATION + MAHADASHA BHODHAGAR, VEDHAGAR, PASAGAR, KARAGAR */}
-              <div className="border border-black/70 px-2 py-1 text-[8.5px] leading-tight bg-stone-50/40 space-y-0.5 shrink-0">
-                <div className="font-black text-[9px] border-b border-black/35 pb-0.5 uppercase flex items-center justify-between">
+              <div className="border border-black/80 px-2 py-1 text-[9.8px] leading-[1.3] bg-stone-50/40 space-y-0.5 shrink-0 text-black">
+                <div className="font-black text-[10px] border-b border-black/60 pb-0.5 uppercase flex items-center justify-between text-black">
                   <span>{isTa ? 'விம்சோத்தரி தசா & புக்தி விவரம்' : 'Vimshottari Dasha & Bhukti Information'}</span>
-                  <span className="text-[8px] font-bold">
+                  <span className="text-[9.2px] font-bold text-black">
                     {isTa ? `ஜனன தசை இருப்பு: ${dashaBalance.textTa || '---'}` : `Birth Balance: ${dashaBalance.textEn || '---'}`}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-x-2 gap-y-0.5">
+                <div className="grid grid-cols-3 gap-x-2 gap-y-0.5 text-black">
                   <div>
-                    <span className="text-stone-600">{isTa ? 'நடப்பு மகாதிசை:' : 'Current Mahadasha:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'நடப்பு மகாதிசை:' : 'Current Mahadasha:'}</span>{' '}
                     <strong>{isTa ? currentDasha.mahadasha?.nameTa : currentDasha.mahadasha?.nameEn}</strong>{' '}
                     {activeMahadashaRow.startDate ? `(${activeMahadashaRow.startDate} – ${activeMahadashaRow.endDate})` : ''}
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'நடப்பு புக்தி:' : 'Current Bhukti:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'நடப்பு புக்தி:' : 'Current Bhukti:'}</span>{' '}
                     <strong>{isTa ? currentDasha.bhukti?.nameTa : currentDasha.bhukti?.nameEn}</strong>{' '}
                     {currentDasha.startDate ? `(${currentDasha.startDate} – ${currentDasha.endDate})` : ''}
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'நடப்பு அந்தரம்:' : 'Current Antara:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'நடப்பு அந்தரம்:' : 'Current Antara:'}</span>{' '}
                     <strong>{isTa ? currentDasha.antara?.nameTa : currentDasha.antara?.nameEn}</strong>{' '}
                     {currentDasha.antaraStartDate ? `(${currentDasha.antaraStartDate} – ${currentDasha.antaraEndDate})` : ''}
                   </div>
                 </div>
                 {/* Mahadasha Bhodhagar (Bhogan), Vedhagar, Pasagar, Karagar */}
-                <div className="border-t border-black/25 pt-1 grid grid-cols-4 gap-2 text-[8.3px]">
+                <div className="border-t border-black/40 pt-1 grid grid-cols-4 gap-2 text-[9.5px] text-black">
                   <div>
-                    <span className="text-stone-600">{isTa ? 'மகாதசை போகன்:' : 'Bhodhagar (Bhogan):'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'மகாதசை போகன்:' : 'Bhodhagar (Bhogan):'}</span>{' '}
                     <strong>{mdRoleRow ? (isTa ? mdRoleRow.bhoganTa : mdRoleRow.bhoganEn) : '---'}</strong>
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'மகாதசை வேதகன்:' : 'Vedhagar:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'மகாதசை வேதகன்:' : 'Vedhagar:'}</span>{' '}
                     <strong>{mdRoleRow ? (isTa ? mdRoleRow.vedhaganTa : mdRoleRow.vedhaganEn) : '---'}</strong>
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'மகாதசை பாசகன்:' : 'Pasagar:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'மகாதசை பாசகன்:' : 'Pasagar:'}</span>{' '}
                     <strong>{mdRoleRow ? (isTa ? mdRoleRow.pasaganTa : mdRoleRow.pasaganEn) : '---'}</strong>
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'மகாதசை காரகன்:' : 'Karagar:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'மகாதசை காரகன்:' : 'Karagar:'}</span>{' '}
                     <strong>{mdRoleRow ? (isTa ? mdRoleRow.karaganTa : mdRoleRow.karaganEn) : '---'}</strong>
                   </div>
                 </div>
               </div>
 
               {/* 6. ADDITIONAL ASTROLOGICAL + LUCKY & TRADITIONAL REFERENCE INFO */}
-              <div className="grid grid-cols-2 gap-2 text-[8.1px] leading-[1.24] shrink-0">
+              <div className="grid grid-cols-2 gap-2 text-[9.4px] leading-[1.28] shrink-0 text-black">
                 {/* Additional Astrological Information */}
-                <div className="border border-black/70 px-1.5 py-1 space-y-0.5">
-                  <div className="font-black text-[8.4px] border-b border-black/35 pb-0.5 uppercase">
+                <div className="border border-black/80 px-2 py-1 space-y-0.5">
+                  <div className="font-black text-[9.8px] border-b border-black/60 pb-0.5 uppercase text-black">
                     {isTa ? 'கூடுதல் ஜோதிட விவரங்கள்' : 'Additional Astrological Information'}
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'தோஷ நிலை:' : 'Doshas:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'தோஷ நிலை:' : 'Doshas:'}</span>{' '}
                     <strong>
                       {isTa ? 'செவ்வாய்' : 'Chevvai'}: {chevvaiStatus} | {isTa ? 'ராகு–கேது' : 'Rahu-Ketu'}: {sarpaStatus}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'ஏழரைச் சனி:' : 'Sade Sati:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'ஏழரைச் சனி:' : 'Sade Sati:'}</span>{' '}
                     <strong>{isTa ? (sadeSati.titleTa || 'இல்லை') : (sadeSati.titleEn || 'No')}</strong>
                     {' | '}
-                    <span className="text-stone-600">{isTa ? 'அஷ்டகவர்க்கம்:' : 'Ashtakavarga:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'அஷ்டகவர்க்கம்:' : 'Ashtakavarga:'}</span>{' '}
                     <strong>{horoscope?.ashtakavarga?.grandTotal || 337} {isTa ? 'பரல்கள்' : 'Bindus'}</strong>
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'யோகி / அவயோகி:' : 'Yogi / Avayogi:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'யோகி / அவயோகி:' : 'Yogi / Avayogi:'}</span>{' '}
                     <strong>{isTa ? `${yogiAvayogi.yogiTa || '---'} / ${yogiAvayogi.avayogiTa || '---'}` : `${yogiAvayogi.yogiEn || '---'} / ${yogiAvayogi.avayogiEn || '---'}`}</strong>
                     {' | '}
-                    <span className="text-stone-600">{isTa ? 'வக்ரம்:' : 'Retrograde:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'வக்ரம்:' : 'Retrograde:'}</span>{' '}
                     <strong>{isTa ? (summary.vakraNamesTa || 'இல்லை') : (summary.vakraNamesEn || 'None')}</strong>
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'முக்கிய யோகங்கள்:' : 'Active Yogas:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'முக்கிய யோகங்கள்:' : 'Active Yogas:'}</span>{' '}
                     <strong>{activeYogas.length > 0 ? activeYogas.map(y => (isTa ? y.nameTa : y.nameEn)).join(', ') : '---'}</strong>
                   </div>
                 </div>
 
                 {/* Lucky & Traditional Reference Information */}
-                <div className="border border-black/70 px-1.5 py-1 space-y-0.5">
-                  <div className="font-black text-[8.4px] border-b border-black/35 pb-0.5 uppercase">
+                <div className="border border-black/80 px-2 py-1 space-y-0.5">
+                  <div className="font-black text-[9.8px] border-b border-black/60 pb-0.5 uppercase text-black">
                     {isTa ? 'அதிர்ஷ்ட & பாரம்பரிய குறிப்புகள்' : 'Lucky & Traditional Reference'}
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'அதிர்ஷ்ட எண்கள்:' : 'Lucky Numbers:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'அதிர்ஷ்ட எண்கள்:' : 'Lucky Numbers:'}</span>{' '}
                     <strong>{numerology.luckyNums || '---'}</strong>
                     {' | '}
-                    <span className="text-stone-600">{isTa ? 'அதிர்ஷ்ட கிழமை:' : 'Lucky Day:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'அதிர்ஷ்ட கிழமை:' : 'Lucky Day:'}</span>{' '}
                     <strong>{isTa ? luckyInfo.dayTa : luckyInfo.dayEn}</strong>
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'அதிர்ஷ்ட நிறம்:' : 'Lucky Colours:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'அதிர்ஷ்ட நிறம்:' : 'Lucky Colours:'}</span>{' '}
                     <strong>{isTa ? (numerology.luckyColorsTa || numerology.luckyColors || '---') : (numerology.luckyColorsEn || '---')}</strong>
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'அதிர்ஷ்ட திசை:' : 'Lucky Direction:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'அதிர்ஷ்ட திசை:' : 'Lucky Direction:'}</span>{' '}
                     <strong>{isTa ? luckyInfo.dirTa : luckyInfo.dirEn}</strong>
                     {' | '}
-                    <span className="text-stone-600">{isTa ? 'இஷ்ட தெய்வம்:' : 'Ishta Devata:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'இஷ்ட தெய்வம்:' : 'Ishta Devata:'}</span>{' '}
                     <strong>{isTa ? luckyInfo.deityTa : luckyInfo.deityEn}</strong>
                   </div>
                   <div>
-                    <span className="text-stone-600">{isTa ? 'நட்சத்திர எழுத்துகள்:' : 'Nakshatra Letters:'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'நட்சத்திர எழுத்துகள்:' : 'Nakshatra Letters:'}</span>{' '}
                     <strong>{nakLetters} ({isTa ? 'பாதம்' : 'Pada'} {moonPada}: {padaLetter})</strong>
                   </div>
                 </div>
               </div>
 
               {/* 7. FOOTER – METHODOLOGY & SOFTWARE ATTRIBUTION */}
-              <div className="border-t border-black pt-0.5 flex items-center justify-between gap-2 text-[7.5px] text-stone-700 font-semibold shrink-0">
+              <div className="border-t border-black pt-0.5 flex items-center justify-between gap-2 text-[8.5px] text-black font-bold shrink-0">
                 <span className="shrink-0">{isTa ? 'கணிப்பு முறை: திருக்கணித பஞ்சாங்கம் (லஹரி அயனாம்சம்)' : 'Methodology: Thirukanitha Ephemeris (Lahiri Ayanamsa)'}</span>
                 <span className="text-right">
                   {isTa
