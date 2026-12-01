@@ -263,9 +263,6 @@ export default function TamilPoruthamCard({ matchReport }) {
                 {MATCH_I18N.arohaAvarohaBadge[lang] || MATCH_I18N.arohaAvarohaBadge.en}
               </span>
             </div>
-            <p className="text-emerald-900 dark:text-emerald-300 leading-relaxed">
-              {getArohaBannerText()}
-            </p>
           </div>
         </div>
       )}

@@ -255,9 +255,6 @@ export default function ChandranMatchCard({ matchReport }) {
             <div className="font-black text-xs sm:text-sm">
               {isTa ? 'சந்திரன் (மன காரகன்) & மன இணக்க ஆய்வு' : 'Chandran (Moon) – Mental & Emotional Compatibility Analysis'}
             </div>
-            <p className="text-[11px] font-medium mt-0.5 leading-relaxed">
-              {isTa ? verdictTa : verdictEn}
-            </p>
           </div>
         </div>
         <div className="text-right shrink-0 self-end sm:self-center bg-white dark:bg-[#1E1815] px-3 py-1.5 rounded-xl border border-black/10">

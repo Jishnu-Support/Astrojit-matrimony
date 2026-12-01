@@ -251,10 +251,6 @@ export default function GujaDashaChart({ matchReport }) {
             </span>
           </div>
         </div>
-
-        <p className="text-xs text-rose-100/90 leading-relaxed">
-          {doshaSamyam.summary}
-        </p>
       </div>
 
       {/* 2. Dual South Indian Rasi Charts */}

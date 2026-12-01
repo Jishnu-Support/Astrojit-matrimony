@@ -308,9 +308,6 @@ export default function MarsVenusMatchCard({ matchReport }) {
                 ? (isTa ? 'செவ்வாய் & சுக்கிரன் – ராசி இணக்க ஆய்வு' : 'Mars & Venus – Rasi (Moon Sign) Compatibility Analysis')
                 : (isTa ? 'செவ்வாய் & சுக்கிரன் – லக்ன இணக்க ஆய்வு' : 'Mars & Venus – Lagnam Compatibility Analysis')}
             </div>
-            <p className="text-[11px] font-medium mt-0.5">
-              {activeVerdict}
-            </p>
           </div>
         </div>
         <div className="text-right shrink-0 self-end sm:self-center bg-white dark:bg-[#1E1815] px-3 py-1.5 rounded-xl border border-black/10">

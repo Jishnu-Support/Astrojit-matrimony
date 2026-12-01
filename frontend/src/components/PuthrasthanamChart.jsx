@@ -182,9 +182,6 @@ export default function PuthrasthanamChart({ matchReport }) {
             <div className="font-black text-xs sm:text-sm">
               {isTa ? '5-ம் வீடு – புத்திர ஸ்தானம் (குழந்தை பாக்கியம்)' : '5th House – Puthrasthanam (Childbirth & Progeny Analysis)'}
             </div>
-            <p className="text-[11px] font-medium mt-0.5">
-              {isTa ? verdictTa : verdictEn}
-            </p>
             {mahendra && (
               <div className="text-[10.5px] font-bold mt-1 flex items-center gap-1">
                 {mahendra.status === 'Uttamam'

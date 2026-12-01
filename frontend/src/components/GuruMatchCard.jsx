@@ -285,9 +285,6 @@ export default function GuruMatchCard({ matchReport }) {
             <div className="font-black text-xs sm:text-sm">
               {isTa ? 'குரு பகவான் (வியாழன்) – குரு பலம் & ஆசி ஆய்வு' : 'Guru (Jupiter) – Dharma, Guru Bala & Blessing Analysis'}
             </div>
-            <p className="text-[11px] font-medium mt-0.5 leading-relaxed">
-              {isTa ? verdictTa : verdictEn}
-            </p>
           </div>
         </div>
         <div className="text-right shrink-0 self-end sm:self-center bg-white dark:bg-[#1E1815] px-3 py-1.5 rounded-xl border border-black/10">

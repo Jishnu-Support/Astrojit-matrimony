@@ -88,9 +88,6 @@ export default function PakshaMatchCard({ matchReport }) {
             <div className="font-black text-xs sm:text-sm flex items-center gap-1.5">
               <span>{isTa ? 'வளர்பிறை / தேய்பிறை (பக்ஷ & சந்திர பலம் ஆய்வு)' : 'Valarpirai / Theipirai (Paksha & Chandra Bala Analysis)'}</span>
             </div>
-            <p className="text-[11px] font-medium mt-0.5">
-              {isTa ? verdictTa : verdictEn}
-            </p>
           </div>
         </div>
         <div className="shrink-0 self-end sm:self-center bg-white dark:bg-[#1E1815] px-3 py-1.5 rounded-xl border border-black/10 flex items-center gap-1.5 font-bold">

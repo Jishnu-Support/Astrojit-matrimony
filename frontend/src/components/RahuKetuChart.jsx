@@ -271,10 +271,6 @@ export default function RahuKetuChart({ matchReport }) {
             </span>
           </div>
         </div>
-
-        <p className="text-xs text-teal-100/90 leading-relaxed">
-          {doshaSamyam.summary}
-        </p>
       </div>
 
       {/* 2. Dual South Indian Rasi Charts */}
