@@ -29,6 +29,7 @@ import ClientRegistrationReceiptModal from './ClientRegistrationReceiptModal';
 import { COUNTRIES, GEO_DATA, parseCoordinateToDec, lookupCoordinates } from '../data/geoCoordinates';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -429,7 +430,34 @@ export default function BirthDetailsIntakeCard({
         state: currentState || 'Tamil Nadu',
         lat: clientData.lat || '11.6643',
         lon: clientData.lon || '78.1460',
-        utcOffset: clientData.utcOffset || '05:30 UTC'
+        utcOffset: clientData.utcOffset || '05:30 UTC',
+        gotra: '',
+        astrologicalSnapshot: (() => {
+          try {
+            const h = calculateThirukanithaHoroscope({
+              name: clientData.name.trim(),
+              dob: dobStr,
+              dobTime: time24Str || time12Str,
+              lat: parseFloat(clientData.lat) || 11.6643,
+              lon: parseFloat(clientData.lon) || 78.1460,
+              utcOffset: clientData.utcOffset || '05:30 UTC',
+              placeName: placeStr,
+              gender: clientData.gender || 'male',
+            });
+            const s = h?.summary || {};
+            return {
+              starBasis: 'moon',
+              starBasisLabel: 'Moon Star (Chandra Nakshatra)',
+              nakshatra: s.nakshatraEn || NAKSHATRAS[s.moonNak]?.en || '',
+              pada: s.moonPada || 1,
+              moonSign: s.moonSignEn || RASHIS[s.moonRasi]?.en || '',
+              lagna: s.lagnaEn || RASHIS[s.lagnaRasi]?.en || '',
+              dashaBalance: s.birthDashaBalance?.textEn || '',
+            };
+          } catch (e) {
+            return {};
+          }
+        })(),
       };
 
       const registerFn = API.registerClientFromAstrologer || API.registerClientByAstrologer;
@@ -553,7 +581,34 @@ Shubham Bhavatu! 🙏`;
         state: currentState || 'Tamil Nadu',
         lat: clientData.lat || '11.6643',
         lon: clientData.lon || '78.1460',
-        utcOffset: clientData.utcOffset || '05:30 UTC'
+        utcOffset: clientData.utcOffset || '05:30 UTC',
+        gotra: '',
+        astrologicalSnapshot: (() => {
+          try {
+            const h = calculateThirukanithaHoroscope({
+              name: clientData.name.trim(),
+              dob: dobStr,
+              dobTime: time24Str || time12Str,
+              lat: parseFloat(clientData.lat) || 11.6643,
+              lon: parseFloat(clientData.lon) || 78.1460,
+              utcOffset: clientData.utcOffset || '05:30 UTC',
+              placeName: placeStr,
+              gender: clientData.gender || 'male',
+            });
+            const s = h?.summary || {};
+            return {
+              starBasis: 'moon',
+              starBasisLabel: 'Moon Star (Chandra Nakshatra)',
+              nakshatra: s.nakshatraEn || NAKSHATRAS[s.moonNak]?.en || '',
+              pada: s.moonPada || 1,
+              moonSign: s.moonSignEn || RASHIS[s.moonRasi]?.en || '',
+              lagna: s.lagnaEn || RASHIS[s.lagnaRasi]?.en || '',
+              dashaBalance: s.birthDashaBalance?.textEn || '',
+            };
+          } catch (e) {
+            return {};
+          }
+        })(),
       };
 
       const registerFn = API.registerClientFromAstrologer || API.registerClientByAstrologer;

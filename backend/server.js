@@ -1405,7 +1405,7 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
       nativePlace = '',
       mobile,
       email = '',
-      gotra = 'Vishwamitra',
+      gotra = '',
       initialPassword = '',
       password = '',
       country = 'India',

@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
+import { lookupCoordinates } from '../data/geoCoordinates';
 import {
   Printer,
   Share2,
@@ -75,6 +77,44 @@ export default function ClientRegistrationReceiptModal({
     ? credentials.portalUrl
     : `${window.location.origin}/login`;
 
+  const computedAstro = useMemo(() => {
+    if (astrologicalSnapshot.nakshatra && astrologicalSnapshot.moonSign && astrologicalSnapshot.lagna) {
+      return astrologicalSnapshot;
+    }
+    try {
+      const rawDob = String(client.dob || '').trim();
+      let isoDob = rawDob;
+      const parts = rawDob.split(/[-/.]/);
+      if (parts.length === 3 && parts[2].length === 4) {
+        isoDob = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+      }
+      if (!isoDob) return astrologicalSnapshot;
+      const cityStr = client.city || client.dobPlace || client.nativePlace || 'Salem';
+      const coords = lookupCoordinates(cityStr, client.state || 'Tamil Nadu', client.country || 'India');
+      const h = calculateThirukanithaHoroscope({
+        name: client.name || 'Native',
+        dob: isoDob,
+        dobTime: client.dobTime || client.dobTime12 || '12:00:00',
+        lat: parseFloat(client.latitude || client.lat) || coords?.latDec || 11.6643,
+        lon: parseFloat(client.longitude || client.lon) || coords?.lonDec || 78.1460,
+        utcOffset: client.utcOffset || (coords?.tz ? `${coords.tz} UTC` : '05:30 UTC'),
+        placeName: cityStr,
+        gender: client.gender || 'male',
+      });
+      const s = h?.summary || {};
+      return {
+        ...astrologicalSnapshot,
+        nakshatra: astrologicalSnapshot.nakshatra || s.nakshatraEn || NAKSHATRAS[s.moonNak]?.en || '',
+        pada: astrologicalSnapshot.pada || s.moonPada || 1,
+        moonSign: astrologicalSnapshot.moonSign || s.moonSignEn || RASHIS[s.moonRasi]?.en || '',
+        lagna: astrologicalSnapshot.lagna || s.lagnaEn || RASHIS[s.lagnaRasi]?.en || '',
+        dashaBalance: astrologicalSnapshot.dashaBalance || s.birthDashaBalance?.textEn || '',
+      };
+    } catch (e) {
+      return astrologicalSnapshot;
+    }
+  }, [astrologicalSnapshot, client]);
+
   const generateWhatsAppMessage = () => {
     const text = `🕉️ *ASTROJIT VEDIC ASTROLOGY - CLIENT REGISTRATION ACKNOWLEDGEMENT*
 
@@ -92,11 +132,11 @@ export default function ClientRegistrationReceiptModal({
 *Name:* ${client.name}
 *DOB:* ${formatDobDDMMYYYY(client.dob)} | ${client.dobTime12 || client.dobTime || ''}
 *Place:* ${client.dobPlace || client.nativePlace || ''}${client.coordinates ? `\n*Coordinates:* ${client.coordinates}` : ''}
-*Rasi Star Basis:* ${client.starBasis === 'sun' || astrologicalSnapshot.starBasis === 'sun' ? '☀️ Sun Star (Surya Nakshatra)' : '🌙 Moon Star (Chandra Nakshatra)'}
-*Star (Nakshatra):* ${astrologicalSnapshot.nakshatra || 'N/A'} (Pada ${astrologicalSnapshot.pada || 1})
-*Rashi (${client.starBasis === 'sun' || astrologicalSnapshot.starBasis === 'sun' ? 'Surya Rashi' : 'Chandra Rashi'}):* ${astrologicalSnapshot.moonSign || 'N/A'}
-*Lagna:* ${astrologicalSnapshot.lagna || 'N/A'}
-*Lagna Subha / Pavar:* ${astrologicalSnapshot.lagnaSubhas || ''}${astrologicalSnapshot.lagnaPapas ? ' / ' + astrologicalSnapshot.lagnaPapas : ''}
+*Rasi Star Basis:* ${client.starBasis === 'sun' || computedAstro.starBasis === 'sun' ? '☀️ Sun Star (Surya Nakshatra)' : '🌙 Moon Star (Chandra Nakshatra)'}
+*Star (Nakshatra):* ${computedAstro.nakshatra || 'N/A'} (Pada ${computedAstro.pada || 1})
+*Rashi (${client.starBasis === 'sun' || computedAstro.starBasis === 'sun' ? 'Surya Rashi' : 'Chandra Rashi'}):* ${computedAstro.moonSign || 'N/A'}
+*Lagna:* ${computedAstro.lagna || 'N/A'}
+*Lagna Subha / Pavar:* ${computedAstro.lagnaSubhas || ''}${computedAstro.lagnaPapas ? ' / ' + computedAstro.lagnaPapas : ''}
 
 ----------------------------------------
 🔐 *YOUR ASTROJIT LOGIN CREDENTIALS*
@@ -278,12 +318,6 @@ Client Code: ${clientCode}`;
                       <span className="font-mono text-slate-800 dark:text-stone-200">{client.email}</span>
                     </div>
                   )}
-                  {client.gotra && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-stone-400">Gotra:</span>
-                      <span className="font-bold text-slate-900 dark:text-stone-100">{client.gotra}</span>
-                    </div>
-                  )}
                 </div>
               </div>
 
@@ -324,36 +358,36 @@ Client Code: ${clientCode}`;
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-600 dark:text-stone-400">
-                      {(client.starBasis === 'sun' || astrologicalSnapshot.starBasis === 'sun') ? 'Sun Star (Surya Nakshatra):' : 'Janma Nakshatra (Moon Star):'}
+                      {(client.starBasis === 'sun' || computedAstro.starBasis === 'sun') ? 'Sun Star (Surya Nakshatra):' : 'Janma Nakshatra (Moon Star):'}
                     </span>
                     <span className="font-bold text-amber-900 dark:text-amber-300">
-                      {safeText(astrologicalSnapshot.nakshatra, 'Magha')} ({safeText(astrologicalSnapshot.pada, 1)} Pada)
+                      {safeText(computedAstro.nakshatra, '—')} ({safeText(computedAstro.pada, 1)} Pada)
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-600 dark:text-stone-400">
-                      {(client.starBasis === 'sun' || astrologicalSnapshot.starBasis === 'sun') ? 'Rashi (Surya Rashi):' : 'Rashi (Moon Sign):'}
+                      {(client.starBasis === 'sun' || computedAstro.starBasis === 'sun') ? 'Rashi (Surya Rashi):' : 'Rashi (Moon Sign):'}
                     </span>
-                    <span className="font-bold text-slate-950 dark:text-stone-50">{safeText(astrologicalSnapshot.moonSign, 'Leo')}</span>
+                    <span className="font-bold text-slate-950 dark:text-stone-50">{safeText(computedAstro.moonSign, '—')}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-600 dark:text-stone-400">Lagna (Ascendant):</span>
-                    <span className="font-bold text-slate-950 dark:text-stone-50">{safeText(astrologicalSnapshot.lagna, 'Leo')}</span>
+                    <span className="font-bold text-slate-950 dark:text-stone-50">{safeText(computedAstro.lagna, '—')}</span>
                   </div>
-                  {(astrologicalSnapshot.lagnaSubhas || astrologicalSnapshot.lagnaSubhaPavar) && (
+                  {(computedAstro.lagnaSubhas || computedAstro.lagnaSubhaPavar) && (
                     <div className="flex justify-between items-center text-xs">
                       <span className="text-slate-600 dark:text-stone-400">Lagna Subha / Pavar:</span>
                       <span className="font-bold text-slate-900 dark:text-stone-100">
-                        <span className="text-emerald-800 dark:text-emerald-300">{astrologicalSnapshot.lagnaSubhas}</span>
+                        <span className="text-emerald-800 dark:text-emerald-300">{computedAstro.lagnaSubhas}</span>
                         <span className="text-slate-400 mx-1">/</span>
-                        <span className="text-rose-800 dark:text-rose-300">{astrologicalSnapshot.lagnaPapas}</span>
+                        <span className="text-rose-800 dark:text-rose-300">{computedAstro.lagnaPapas}</span>
                       </span>
                     </div>
                   )}
-                  {astrologicalSnapshot.dashaBalance && (
+                  {computedAstro.dashaBalance && (
                     <div className="flex justify-between">
                       <span className="text-slate-600 dark:text-stone-400">Dasha Balance at Birth:</span>
-                      <span className="font-mono text-slate-900 dark:text-stone-100 font-bold">{formatDashaBalance(astrologicalSnapshot.dashaBalance)}</span>
+                      <span className="font-mono text-slate-900 dark:text-stone-100 font-bold">{formatDashaBalance(computedAstro.dashaBalance)}</span>
                     </div>
                   )}
                 </div>
