@@ -2167,6 +2167,131 @@ Shubham Bhavatu! 🙏`;
             </div>
           </div>
 
+          {/* Client Scheduled Appointments & Consultation Note/Remedy Entry */}
+          {(() => {
+            const activeClientMob = clean10DigitMobile(activeBirthData?.mobile || clientProfile?.mobile || selectedClientMobile || '');
+            const activeClientId = activeBirthData?.selectedClient?.id || clientProfile?.id || '';
+            const clientApts = (appointments || []).filter(
+              (a) =>
+                (activeClientId && a.clientId === activeClientId) ||
+                (activeClientMob && a.clientMobile && clean10DigitMobile(a.clientMobile) === activeClientMob),
+            );
+            if (!activeClientId && !activeClientMob) return null;
+            return (
+              <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-5 shadow-xs space-y-4">
+                <h4 className="font-bold text-slate-900 dark:text-stone-100 text-sm flex items-center gap-2 border-b border-slate-100 dark:border-stone-800 pb-2">
+                  <Calendar className="w-4 h-4 text-amber-600" />
+                  <span>{lang === 'ta' ? 'இந்த வாடிக்கையாளரின் ஆலோசனை முன்பதிவுகள்' : 'Scheduled Appointments for this Client'}</span>
+                  <span className="text-xs font-mono text-slate-500">({clientApts.length})</span>
+                </h4>
+
+                {clientApts.length === 0 ? (
+                  <div className="text-center py-5 text-slate-400 text-xs bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-dashed border-slate-200 dark:border-stone-700">
+                    {lang === 'ta' ? 'இந்த வாடிக்கையாளருக்கு ஆலோசனை முன்பதிவுகள் இல்லை.' : 'No scheduled appointments found for this client.'}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {clientApts.map((apt) => (
+                      <div key={apt.id} className="p-4 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/25 dark:bg-amber-950/20 space-y-3 text-xs">
+                        <div className="flex flex-wrap justify-between items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-slate-900 dark:text-stone-100">📅 {formatDobDDMMYYYY(apt.date)} • ⏰ {apt.slotTime}</span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              apt.status === 'Confirmed'
+                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                : apt.status === 'Completed'
+                                ? 'bg-indigo-100 text-indigo-900 border-indigo-300'
+                                : 'bg-amber-100 text-amber-900 border-amber-300'
+                            }`}>
+                              ● {apt.status}
+                            </span>
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300">
+                              {apt.appointmentType || 'online'}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-mono text-slate-400">ID: {apt.id}</span>
+                        </div>
+
+                        <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/40">
+                          <strong className="text-amber-950 dark:text-amber-200">{lang === 'ta' ? 'வாடிக்கையாளர் கேள்வி:' : 'Client Query:'}</strong>{' '}
+                          <span className="italic text-slate-800 dark:text-stone-200">"{apt.clientQuery || apt.queryArea || apt.consultationTopic || 'General Consultation'}"</span>
+                        </div>
+
+                        {(apt.astrologerAnswer || apt.prescribedRemedies) && (
+                          <div className="p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/40 space-y-1">
+                            {apt.astrologerAnswer && (
+                              <div>
+                                <strong className="text-emerald-900 dark:text-emerald-300">{lang === 'ta' ? 'ஆலோசனை குறிப்பு:' : 'Saved Consultation Note:'}</strong>{' '}
+                                <span className="text-slate-800 dark:text-stone-200">{apt.astrologerAnswer}</span>
+                              </div>
+                            )}
+                            {apt.prescribedRemedies && (
+                              <div>
+                                <strong className="text-amber-900 dark:text-amber-300">{lang === 'ta' ? 'பரிந்துரைக்கப்பட்ட பரிகாரம்:' : 'Saved Remedies:'}</strong>{' '}
+                                <span className="text-slate-800 dark:text-stone-200">{apt.prescribedRemedies}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const fd = new FormData(e.target);
+                            const notes = String(fd.get('aptNotes') || '').trim();
+                            const remediesSuggested = String(fd.get('aptRemedies') || '').trim();
+                            if (!notes) return;
+                            try {
+                              const res = await API.saveConsultationNote({
+                                appointmentId: apt.id,
+                                clientId: activeClientId || apt.clientId,
+                                clientMobile: apt.clientMobile || activeClientMob,
+                                consultationDate: apt.date,
+                                query: apt.clientQuery || apt.queryArea || apt.consultationTopic || '',
+                                notes,
+                                remediesSuggested,
+                              });
+                              setClientNotes((prev) => [res.note, ...prev]);
+                              await loadAppointments();
+                              alert(lang === 'ta' ? 'ஆலோசனை குறிப்பு & பரிகாரம் சேமிக்கப்பட்டது!' : 'Consultation note & remedies saved!');
+                            } catch (err) {
+                              alert((lang === 'ta' ? 'சேமிக்க முடியவில்லை: ' : 'Failed to save: ') + err.message);
+                            }
+                          }}
+                          className="space-y-2 pt-2 border-t border-amber-200/70 dark:border-amber-800/40"
+                        >
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <textarea
+                              name="aptNotes"
+                              rows={2}
+                              required
+                              defaultValue={apt.astrologerAnswer || ''}
+                              placeholder={lang === 'ta' ? 'ஆலோசனை குறிப்பை உள்ளிடவும்...' : 'Enter consultation note for this appointment...'}
+                              className="w-full bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-xl p-2 text-xs text-slate-900 dark:text-stone-100"
+                            />
+                            <textarea
+                              name="aptRemedies"
+                              rows={2}
+                              defaultValue={apt.prescribedRemedies || ''}
+                              placeholder={lang === 'ta' ? 'பரிந்துரைக்கப்பட்ட பரிகாரங்கள்...' : 'Enter prescribed remedies / pariharam...'}
+                              className="w-full bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-xl p-2 text-xs text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                          <button
+                            type="submit"
+                            className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer"
+                          >
+                            {lang === 'ta' ? 'குறிப்பு & பரிகாரத்தை சேமி' : 'Save Note & Remedies for Appointment'}
+                          </button>
+                        </form>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Consultation Notes Section */}
           <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-5 shadow-xs space-y-4">
             <h4 className="font-bold text-slate-900 dark:text-stone-100 text-sm flex items-center gap-2 border-b border-slate-100 dark:border-stone-800 pb-2">

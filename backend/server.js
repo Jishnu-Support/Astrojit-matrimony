@@ -2252,15 +2252,18 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
 
 app.post('/api/astrologer/consultation-note', authenticate, (req, res) => {
   try {
-    const { clientMobile, consultationDate, query, notes, remediesSuggested } = req.body;
-    if (!clientMobile || !notes) {
-      return res.status(400).json({ error: 'Client mobile number and consultation notes are required.' });
+    const { clientId, clientMobile, appointmentId, consultationDate, query, notes, remediesSuggested } = req.body;
+    if ((!clientMobile && !clientId) || !notes) {
+      return res.status(400).json({ error: 'Client mobile number (or ID) and consultation notes are required.' });
     }
 
     const db = readDb();
-    const cleanedMobile = clean10DigitMobile(clientMobile);
+    const cleanedMobile = clean10DigitMobile(clientMobile || '');
     const client = db.clients.find(
-      (c) => c.mobile === clientMobile.trim() || (cleanedMobile && clean10DigitMobile(c.mobile) === cleanedMobile),
+      (c) =>
+        (clientId && (c.id === clientId || c.clientCode === clientId)) ||
+        (clientMobile && c.mobile === clientMobile.trim()) ||
+        (cleanedMobile && clean10DigitMobile(c.mobile) === cleanedMobile),
     );
     if (!client) {
       return res.status(404).json({ error: 'Client does not exist' });
@@ -2269,9 +2272,11 @@ app.post('/api/astrologer/consultation-note', authenticate, (req, res) => {
     const parsedDate = (consultationDate || '').trim();
     const newNote = {
       id: 'cons-' + uuidv4().substring(0, 8),
+      appointmentId: appointmentId || null,
       astrologerId: req.user.id,
       astrologerName: req.user.name,
-      clientMobile: client.mobile,
+      clientId: client.id,
+      clientMobile: client.mobile || '',
       clientName: client.name,
       consultationDate: parsedDate || new Date().toISOString().slice(0, 10),
       query: (query || '').trim(),
@@ -2281,6 +2286,15 @@ app.post('/api/astrologer/consultation-note', authenticate, (req, res) => {
     };
 
     db.consultations.push(newNote);
+
+    if (appointmentId && Array.isArray(db.appointments)) {
+      const apt = db.appointments.find((a) => a.id === appointmentId);
+      if (apt) {
+        apt.astrologerAnswer = notes.trim();
+        apt.prescribedRemedies = (remediesSuggested || '').trim();
+        apt.notesUpdatedAt = new Date().toISOString();
+      }
+    }
 
     const astro = db.astrologers.find((a) => a.id === req.user.id || a.mobile === req.user.mobile);
     if (astro) {
@@ -2574,6 +2588,23 @@ app.post('/api/appointments/complete', authenticate, (req, res) => {
     if (astro) {
       astro.consultationsCount = (astro.consultationsCount || 0) + 1;
     }
+
+    // Also store in db.consultations so it appears in Client Horoscope History
+    if (!Array.isArray(db.consultations)) db.consultations = [];
+    db.consultations.push({
+      id: 'cons-' + uuidv4().substring(0, 8),
+      appointmentId: apt.id,
+      astrologerId: req.user.id,
+      astrologerName: req.user.name,
+      clientId: apt.clientId || null,
+      clientMobile: apt.clientMobile || '',
+      clientName: apt.clientName || '',
+      consultationDate: apt.date || new Date().toISOString().slice(0, 10),
+      query: apt.clientQuery || apt.queryArea || apt.consultationTopic || '',
+      notes: astrologerAnswer.trim(),
+      remediesSuggested: (prescribedRemedies || '').trim(),
+      date: new Date().toISOString(),
+    });
 
     writeDb(db);
     return res.json({ message: 'Consultation completed and resolution delivered successfully', appointment: apt });
