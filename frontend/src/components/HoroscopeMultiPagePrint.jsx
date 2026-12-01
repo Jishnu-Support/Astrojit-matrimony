@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
+import { API } from '../api';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
 import {
   calculateThirukanithaHoroscope,
@@ -67,28 +68,150 @@ const NAK_LORD_TA = {
   Mars: 'செவ்வாய்', Rahu: 'ராகு', Jupiter: 'குரு', Saturn: 'சனி', Mercury: 'புதன்'
 };
 
-// All 20 Horoscope Screen View Titles mapped 1-to-1
-const HOROSCOPE_20_SECTIONS = [
-  { id: 1, titleEn: '1. Birth Summary Details', titleTa: '1. ஜனன விவரக் குறிப்பு' },
-  { id: 2, titleEn: '2. Divisional Charts (All 20 Charts)', titleTa: '2. வர்க்கச் சக்கரங்கள் (20 சக்கரங்கள்)' },
-  { id: 3, titleEn: '3. Nirayana Planetary Positions Table', titleTa: '3. கிரக நிலைகள் அட்டவணை (நிராயண)' },
-  { id: 4, titleEn: '4. Vimshottari Dasha & All 81 Bhuktis', titleTa: '4. விம்சோத்தரி திசா & 81 புக்திகள்' },
-  { id: 5, titleEn: '5. Sripati Bhava Sphutam & Shifts', titleTa: '5. ஸ்ரீபதி பாவ ஆரம்பம், மத்திமம், முடிவு' },
-  { id: 6, titleEn: '6. Shadbala & Complete Bhava Bala', titleTa: '6. ஜாதகத்தில் ஷட்பலம் & பாவக பலம் ஆய்வு' },
-  { id: 7, titleEn: '7. Planetary Dasavarga & Dignity Matrix', titleTa: '7. கிரகங்களின் தசவர்க்கமும் பலமும்' },
-  { id: 8, titleEn: '8. Ashtakavarga, SAV & Shodhya Pindas', titleTa: '8. அஷ்டகவர்க்கம், சர்வாஷ்டகவர்க்கம் & பிண்டம்' },
-  { id: 9, titleEn: '9. Real-Time Gocharam (Transit) Analysis', titleTa: '9. கோச்சாரப் பலன்கள் (தற்போதைய கிரக சஞ்சாரம்)' },
-  { id: 10, titleEn: '10. Planetary Hora (Orai) Analysis', titleTa: '10. ஜாதகத்தில் ஹோரை (ஓரை) கணிதம்' },
-  { id: 11, titleEn: '11. Upagrahas - Gulikadi & Dhumadi', titleTa: '11. உபகிரகங்கள் - குளிகாதி ஐவர் & தூமாதி' },
-  { id: 12, titleEn: '12. Special Sphutas & Karmic Points', titleTa: '12. முக்கிய ஸ்புடங்கள் & கர்ம புள்ளிகள்' },
-  { id: 13, titleEn: '13. Planetary Friendships & Avasthas', titleTa: '13. நைசர்கிக, தற்கால, பஞ்சதா நட்பு & அவஸ்தைகள்' },
-  { id: 14, titleEn: '14. Graha & Bhava Aspect Angles', titleTa: '14. கிரக & பாவக பார்வை கோணங்கள்' },
-  { id: 15, titleEn: '15. Pancha Pakshi & Weekly Timings', titleTa: '15. பஞ்ச பட்சி விபரம் & வார அட்டவணை' },
-  { id: 16, titleEn: '16. Mahadasha Roles & 9 Tara Balas', titleTa: '16. மகாதசை போதகங்கள் & தாரா பலம்' },
-  { id: 17, titleEn: '17. Dignities, Aspects & Conjunctions', titleTa: '17. கிரகங்களின் நிலை, பார்வை & சேர்க்கை' },
-  { id: 18, titleEn: '18. Astro-Numerology (Chaldean System)', titleTa: '18. எண் கணிதம் (நியூமராலஜி)' },
-  { id: 19, titleEn: '19. Jathaga Yogas (All 16 Combinations)', titleTa: '19. ஜாதக யோகங்கள் (16 யோகங்கள்)' },
-  { id: 20, titleEn: '20. Vimshottari Maha Dashas & Significations', titleTa: '20. விம்சோத்தரி மகாதிசைகள் & பலன்கள்' }
+const RASI_SYMBOLS = [
+  { glyph: '♈', emblemEn: 'Ram', emblemTa: 'ஆடு' },
+  { glyph: '♉', emblemEn: 'Bull', emblemTa: 'எருது' },
+  { glyph: '♊', emblemEn: 'Twins', emblemTa: 'இரட்டையர்' },
+  { glyph: '♋', emblemEn: 'Crab', emblemTa: 'நண்டு' },
+  { glyph: '♌', emblemEn: 'Lion', emblemTa: 'சிங்கம்' },
+  { glyph: '♍', emblemEn: 'Maiden', emblemTa: 'கன்னி' },
+  { glyph: '♎', emblemEn: 'Scales', emblemTa: 'துலாக்கோல்' },
+  { glyph: '♏', emblemEn: 'Scorpion', emblemTa: 'தேள்' },
+  { glyph: '♐', emblemEn: 'Bow', emblemTa: 'வில்' },
+  { glyph: '♑', emblemEn: 'Crocodile', emblemTa: 'மகரம்' },
+  { glyph: '♒', emblemEn: 'Water Pot', emblemTa: 'குடம்' },
+  { glyph: '♓', emblemEn: 'Twin Fish', emblemTa: 'இரட்டை மீன்' }
+];
+
+const BHUKTI_PHALAM_MAP = {
+  ketu: {
+    en: 'Spiritual growth, research, pilgrimage, detachment, intuition, and sudden karmic shifts.',
+    ta: 'ஆன்மீக வளர்ச்சி, ஆராய்ச்சி, புனிதப் பயணம், உள்ளுணர்வு மற்றும் திடீர் கர்ம மாற்றங்கள்.'
+  },
+  venus: {
+    en: 'Marriage harmony, vehicles, comforts, artistic pursuits, wealth flow, and domestic happiness.',
+    ta: 'திருமண சுபகாரியம், வாகன-சொத்து சேர்க்கை, கலை வெற்றி, தன வரவு மற்றும் இல்லற சுகம்.'
+  },
+  sun: {
+    en: 'Authority, government favor, father blessings, career recognition, and leadership elevation.',
+    ta: 'அரசு அனுகூலம், தலைமைப் பதவி, தந்தை ஆசி, உத்தியோக உயர்வு மற்றும் கௌரவம்.'
+  },
+  moon: {
+    en: 'Mental peace, maternal support, public goodwill, travel, and steady emotional well-being.',
+    ta: 'மன அமைதி, தாயார் ஆதரவு, பொதுமக்கள் நன்மதிப்பு, பயணம் மற்றும் சுப நலன்.'
+  },
+  mars: {
+    en: 'Courage, land/property gains, technical skill, victory over rivals, and decisive action.',
+    ta: 'தைரியம், பூமி-மனை லாபம், தொழில்நுட்ப வெற்றி, எதிரி ஜெயம் மற்றும் வீரிய செயல்.'
+  },
+  rahu: {
+    en: 'Foreign opportunities, unconventional gains, technology, sudden expansion, and ambition.',
+    ta: 'வெளிநாட்டு வாய்ப்பு, நவீன தொழில்நுட்பம், திடீர் வளர்ச்சி மற்றும் புதிய முயற்சி.'
+  },
+  jupiter: {
+    en: 'Wisdom, progeny blessings, dharma, financial prosperity, higher learning, and auspicious rites.',
+    ta: 'ஞானம், புத்திர பாக்கியம், தர்ம சிந்தனை, தன விருத்தி, கல்வி மற்றும் சுப காரியங்கள்.'
+  },
+  saturn: {
+    en: 'Disciplined hard work, long-term stability, service, karmic justice, and enduring rewards.',
+    ta: 'உழைப்பால் உயர்வு, நீண்டகால நிலைத்தன்மை, சேவை மனப்பான்மை மற்றும் நிலையான பலன்.'
+  },
+  mercury: {
+    en: 'Intellect, commerce, communication, education, analytical mastery, and business gains.',
+    ta: 'புத்தி கூர்மை, வியாபார லாபம், கல்வி வெற்றி, பேச்சுத் திறமை மற்றும் கணக்கு-வணிகம்.'
+  }
+};
+
+function PanchaPakshiBirdSvg({ birdEn = '' }) {
+  const key = String(birdEn || '').toLowerCase();
+  let accent = '#7A1A22';
+  let wing = '#D97706';
+  let crest = false;
+  let owl = false;
+  let peacock = false;
+  if (key.includes('peacock')) { accent = '#0F766E'; wing = '#0284C7'; peacock = true; }
+  else if (key.includes('owl')) { accent = '#78350F'; wing = '#B45309'; owl = true; }
+  else if (key.includes('cock') || key.includes('rooster')) { accent = '#B91C1C'; wing = '#EA580C'; crest = true; }
+  else if (key.includes('crow')) { accent = '#1F2937'; wing = '#4B5563'; }
+
+  return (
+    <svg viewBox="0 0 96 96" className="w-16 h-16 shrink-0" aria-label={birdEn || 'Birth Bird'}>
+      <circle cx="48" cy="48" r="44" fill="#FFF8EB" stroke="#D97706" strokeWidth="2" strokeDasharray="3 2" />
+      {peacock && (
+        <>
+          <circle cx="26" cy="30" r="6" fill="#0D9488" opacity="0.85" />
+          <circle cx="38" cy="22" r="6" fill="#0284C7" opacity="0.85" />
+          <circle cx="52" cy="20" r="6" fill="#0D9488" opacity="0.85" />
+          <circle cx="20" cy="42" r="5" fill="#F59E0B" opacity="0.85" />
+        </>
+      )}
+      {owl ? (
+        <>
+          <ellipse cx="48" cy="54" rx="18" ry="22" fill={accent} />
+          <ellipse cx="48" cy="58" rx="11" ry="14" fill="#FDE68A" />
+          <circle cx="42" cy="39" r="6.5" fill="#FFFBEB" stroke={accent} strokeWidth="2" />
+          <circle cx="54" cy="39" r="6.5" fill="#FFFBEB" stroke={accent} strokeWidth="2" />
+          <circle cx="42" cy="39" r="2.5" fill="#1C1917" />
+          <circle cx="54" cy="39" r="2.5" fill="#1C1917" />
+          <polygon points="48,43 45,48 51,48" fill="#D97706" />
+        </>
+      ) : (
+        <>
+          <ellipse cx="47" cy="55" rx="19" ry="13" fill={accent} transform="rotate(-18 47 55)" />
+          <path d="M35,54 Q48,42 62,56 Q48,66 35,54 Z" fill={wing} />
+          <circle cx="63" cy="37" r="9.5" fill={accent} />
+          {crest && <path d="M58,28 Q62,20 66,26 Q70,21 71,29 Z" fill="#DC2626" />}
+          {peacock && <path d="M62,27 L60,19 M64,27 L65,19" stroke="#0F766E" strokeWidth="1.8" />}
+          <circle cx="66" cy="35" r="2" fill="#FFFBEB" />
+          <polygon points="71,36 81,39 71,41" fill="#F59E0B" />
+          <path d="M29,60 L18,68 L25,70 L34,63 Z" fill={accent} />
+          <path d="M44,68 L42,79 M52,67 L54,79" stroke="#92400E" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// All 38 Requested Horoscope Booklet Sections (Pages 4+)
+const HOROSCOPE_38_SECTIONS = [
+  { id: 1, titleEn: '1. Birth Summary & Panchangam', titleTa: '1. ஜனன விவரக் குறிப்பு & பஞ்சாங்கம்' },
+  { id: 2, titleEn: '2. Rasi (D1) & Navamsa (D9)', titleTa: '2. ராசி (D1) & நவாம்சம் (D9)' },
+  { id: 3, titleEn: '3. Nirayana Planetary Positions', titleTa: '3. நிராயண கிரக நிலைகள்' },
+  { id: 4, titleEn: '4. Bhava Chart & Hora Chart (D2)', titleTa: '4. பாவக கட்டம் & ஓரை (D2)' },
+  { id: 5, titleEn: '5. Drekkana (D3) & Chaturthamsa (D4)', titleTa: '5. திரேக்காணம் (D3) & சதுர்த்தாம்சம் (D4)' },
+  { id: 6, titleEn: '6. Shashtamsa (D6) & Saptamsa (D7)', titleTa: '6. ஷஷ்டாம்சம் (D6) & சப்தாம்சம் (D7)' },
+  { id: 7, titleEn: '7. Ashtamsa (D8) & Dasamsa (D10)', titleTa: '7. அஷ்டாம்சம் (D8) & தசாம்சம் (D10)' },
+  { id: 8, titleEn: '8. Dwadasamsa (D12) & Shodasamsa (D16)', titleTa: '8. துவாதசாம்சம் (D12) & ஷோடசாம்சம் (D16)' },
+  { id: 9, titleEn: '9. Vimsamsa (D20) & Chaturvimsamsa (D24)', titleTa: '9. விம்சாம்சம் (D20) & சதுர்விம்சாம்சம் (D24)' },
+  { id: 10, titleEn: '10. Bhamsa (D27) & Trimsamsa (D30)', titleTa: '10. பாம்சம் (D27) & திரிம்சாம்சம் (D30)' },
+  { id: 11, titleEn: '11. Khavedamsa (D40) & Akshavedamsa (D45)', titleTa: '11. கவேதாம்சம் (D40) & அக்ஷவேதாம்சம் (D45)' },
+  { id: 12, titleEn: '12. Shashtiamsa (D60)', titleTa: '12. ஷஷ்டியாம்சம் (D60)' },
+  { id: 13, titleEn: '13. Vimshottari Dasha, Bhuktis & 9 Antaras (120 Yrs)', titleTa: '13. விம்சோத்தரி திசை, புக்தி & 9 அந்தரங்கள் (120 ஆ)' },
+  { id: 14, titleEn: '14. Sripati Bhava Sphutam & Shifts', titleTa: '14. ஸ்ரீபதி பாவ ஸ்புடம் & மாற்றங்கள்' },
+  { id: 15, titleEn: '15. Shadbala Analysis (7 Planets) with Bar Chart', titleTa: '15. ஷட்பலம் ஆய்வு (7 கிரகங்கள்) & வரைபடம்' },
+  { id: 16, titleEn: '16. Complete Bhava Bala (All 12 Houses) with Chart', titleTa: '16. முழுமையான பாவக பலம் (12 வீடுகள்) & வரைபடம்' },
+  { id: 17, titleEn: '17. Dasavarga & Dignity Strength Matrix', titleTa: '17. தசவர்க்கம் & பலம் அட்டவணை' },
+  { id: 18, titleEn: '18. Shodashavarga 16-Division Sign Matrix', titleTa: '18. ஷோடசவர்க்க 16 பிரிவு ராசி அட்டவணை' },
+  { id: 19, titleEn: '19. Ashtakavarga & Sarvashtakavarga (337 Bindus)', titleTa: '19. அஷ்டகவர்க்கம் & சர்வாஷ்டகவர்க்கம் (337)' },
+  { id: 20, titleEn: '20. Ashtakavarga Shodhana & Shodhya Pindas', titleTa: '20. அஷ்டகவர்க்க சோதனை & சோதன பிண்டம்' },
+  { id: 21, titleEn: '21. 12-Sign Trikona & Ekadhipatya Reductions', titleTa: '21. 12 ராசி திரிகோண & ஏகாதிபத்திய சோதனை' },
+  { id: 22, titleEn: '22. Birth Date Planetary Horas (Orai)', titleTa: '22. ஜனன தின கிரக ஹோரைகள் (ஓரை)' },
+  { id: 23, titleEn: '23. Upagrahas Chart & Gulikadi Five', titleTa: '23. உபகிரக சக்கரம் & குளிகாதி ஐவர்' },
+  { id: 24, titleEn: '24. Dhumadi Five Solar Upagrahas', titleTa: '24. தூமாதி ஐவர் உபகிரகங்கள்' },
+  { id: 25, titleEn: '25. Special Lagnas & Auspicious Sphutas', titleTa: '25. சிறப்பு லக்னங்கள் & சுப ஸ்புடங்கள்' },
+  { id: 26, titleEn: '26. Sensitive & Karmic Points', titleTa: '26. நுட்ப கர்ம புள்ளிகள் (மிருத்யு, 64-ம் நவாம்சம்)' },
+  { id: 27, titleEn: '27. Naisargika & Tatkalika Friendships', titleTa: '27. நைசர்கிக & தற்கால கிரக நட்பு' },
+  { id: 28, titleEn: '28. Panchadha Maitri (5-Fold Relationships)', titleTa: '28. பஞ்சதா நட்பு (5-வகை கலப்பு)' },
+  { id: 29, titleEn: '29. Planetary Avasthas & Mandala States', titleTa: '29. கிரக அவஸ்தைகள் & மண்டல நிலைகள்' },
+  { id: 30, titleEn: '30. Graha-to-Graha Aspect Angles Matrix', titleTa: '30. கிரக-கிரக பார்வை கோண அட்டவணை' },
+  { id: 31, titleEn: '31. Bhava-Graha Aspect Strength & Virupas', titleTa: '31. பாவக-கிரக பார்வை விருபா பலம்' },
+  { id: 32, titleEn: '32. Pancha Pakshi (Birth Bird & Activities)', titleTa: '32. பஞ்ச பட்சி (ஜன்ம பட்சி படம் & தொழில்கள்)' },
+  { id: 33, titleEn: '33. Pancha Pakshi 7-Day Weekly Timings', titleTa: '33. பஞ்ச பட்சி 7-நாள் வார நேர அட்டவணை' },
+  { id: 34, titleEn: '34. Mahadasha Roles & 9 Tara Balas', titleTa: '34. மகாதிசைப் பங்கு & 9 தாரா பலங்கள்' },
+  { id: 35, titleEn: '35. Planetary Dignities, Aspects & Conjunctions', titleTa: '35. கிரக நிலை, பார்வை & சேர்க்கை' },
+  { id: 36, titleEn: '36. Astro-Numerology (Chaldean System)', titleTa: '36. எண் கணிதம் (சால்டியன் முறை)' },
+  { id: 37, titleEn: '37. Jathaga Yogas (Classical Combinations)', titleTa: '37. ஜாதக யோகங்கள் (பாரம்பரிய அமைப்புகள்)' },
+  { id: 38, titleEn: '38. Vimshottari Maha Dashas & Significations', titleTa: '38. விம்சோத்தரி மகாதிசை & புக்தி முழுப் பலன்கள்' }
 ];
 
 // Compact South Indian Chart for Half-A4 Booklet
@@ -205,8 +328,19 @@ export default function HoroscopeMultiPagePrint({
   const { user } = useAuth();
 
   const [letterhead, setLetterhead] = useState(() => getInitialLetterhead(user, isTa));
+  const [companyBranding, setCompanyBranding] = useState({
+    companyName: 'AstroJit',
+    tagline: 'Authentic Vedic Astrology, Matchmaking & Panchangam Platform',
+    poweredBy: 'Jishnu Infotech Private Limited',
+    website: 'https://astrojit.co.in',
+    email: 'support@astrojit.co.in',
+    phone: '+91 95668 23219',
+    address: 'Tamil Nadu, India',
+    methodology: 'Thirukanitha Ephemeris (Lahiri Ayanamsa)',
+    footerNote: 'Computer-generated Vedic Horoscope Dossier powered by AstroJit'
+  });
   const [chartStyle, setChartStyle] = useState(() => birthData?.chartStyle || 'south');
-  const [selectedIds, setSelectedIds] = useState(() => HOROSCOPE_20_SECTIONS.map(s => s.id));
+  const [selectedIds, setSelectedIds] = useState(() => HOROSCOPE_38_SECTIONS.map(s => s.id));
 
   useEffect(() => {
     setLetterhead(getInitialLetterhead(user, isTa));
@@ -214,6 +348,23 @@ export default function HoroscopeMultiPagePrint({
     window.addEventListener('astrojit-letterhead-updated', onUpdated);
     return () => window.removeEventListener('astrojit-letterhead-updated', onUpdated);
   }, [user, isTa]);
+
+  useEffect(() => {
+    let active = true;
+    const loadCompanyBranding = () => {
+      API.getCompanyBranding()
+        .then((res) => {
+          if (active && res?.branding) setCompanyBranding((prev) => ({ ...prev, ...res.branding }));
+        })
+        .catch(() => {});
+    };
+    loadCompanyBranding();
+    window.addEventListener('astrojit-company-branding-updated', loadCompanyBranding);
+    return () => {
+      active = false;
+      window.removeEventListener('astrojit-company-branding-updated', loadCompanyBranding);
+    };
+  }, []);
 
   useEffect(() => {
     if (birthData?.chartStyle) setChartStyle(birthData.chartStyle);
@@ -266,8 +417,8 @@ export default function HoroscopeMultiPagePrint({
     setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
   };
 
-  const selectAll = () => setSelectedIds(HOROSCOPE_20_SECTIONS.map(s => s.id));
-  const selectCore = () => setSelectedIds([1, 2, 3, 4, 6, 8, 9, 18, 19]);
+  const selectAll = () => setSelectedIds(HOROSCOPE_38_SECTIONS.map(s => s.id));
+  const selectCore = () => setSelectedIds([1, 2, 3, 13, 14, 15, 19, 32, 37, 38]);
   const clearAll = () => setSelectedIds([]);
 
   // Helper to convert arrays or keyed objects into arrays
@@ -303,8 +454,243 @@ export default function HoroscopeMultiPagePrint({
       return <A5SouthChart title={title} chartData={charts[key]} lagnaRasi={lRasi} isTa={isTa} sizeClass={sizeClass} compact={compact} />;
     };
 
+    const isFemaleNative = (birthData?.gender || '').toLowerCase() === 'female' || (birthData?.gender || '').includes('பெண்');
+    const nativeGenderStr = birthData?.gender ? (isTa ? (isFemaleNative ? 'பெண்' : 'ஆண்') : (isFemaleNative ? 'Female' : 'Male')) : '---';
+    const moonPlanet = planets.find(p => p.id === 'moon');
+    const moonRasiIdx = typeof summary?.moonRasi === 'number' ? summary.moonRasi : (typeof moonPlanet?.rasi === 'number' ? moonPlanet.rasi : 0);
+    const rasiMeta = RASI_SYMBOLS[moonRasiIdx] || RASI_SYMBOLS[0];
+
     // =========================================================================
-    // SECTION 1: COVER + COMPLETE BIRTH SUMMARY DETAILS
+    // COVER PAGE 1: NATIVE IDENTITY & RASI SYMBOL CARD
+    // =========================================================================
+    pages.push({
+      key: 'cover-page-1',
+      render: () => (
+        <div className="h-full flex flex-col justify-between">
+          <div className="border-b-2 border-[#7A1A22] pb-1.5 text-center shrink-0">
+            <div className="text-[9.5px] font-bold text-amber-800 tracking-widest uppercase">{invocationText}</div>
+            <div className="flex items-center justify-between gap-2 mt-1">
+              <img src="/astrojit-logo.webp" alt="AstroJit" className="h-9 w-auto object-contain shrink-0" onError={e => { e.target.style.display = 'none'; }} />
+              <div className="flex-1 text-center">
+                <div className="text-[16px] font-black text-[#7A1A22] tracking-wide uppercase">
+                  {isTa ? 'ஸ்ரீ திருக்கணித ஜாதகப் புத்தகம்' : 'VEDIC NATAL HOROSCOPE'}
+                </div>
+                <div className="text-[9.5px] font-semibold text-stone-600">
+                  {isTa ? 'பராசர திருக்கணித முறை • லஹிரி அயனாம்சம்' : 'Parashari Thirukanitha Ephemeris • Lahiri Ayanamsha'}
+                </div>
+              </div>
+              {(letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo) && (
+                <img
+                  src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
+                  alt="Astrologer Logo"
+                  className="h-9 w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
+                  onError={e => { e.target.style.display = 'none'; }}
+                />
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-12 gap-2.5 flex-1 items-center my-1.5">
+            <div className="col-span-8 border border-[#7A1A22]/50 rounded-sm overflow-hidden bg-[#FDFBF7]">
+              <div className="bg-[#7A1A22] text-amber-100 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider">
+                {isTa ? 'ஜாதகர் அடிப்படை விவரங்கள்' : 'Native Birth Particulars'}
+              </div>
+              <table className="w-full border-collapse text-[10.5px]">
+                <tbody className="divide-y divide-amber-200/70">
+                  {[
+                    [isTa ? 'பெயர்' : 'Name', nativeName],
+                    [isTa ? 'பிறந்த தேதி (D.O.B)' : 'Date of Birth (D.O.B)', dobDisplay],
+                    [isTa ? 'பிறந்த நேரம்' : 'Time of Birth', birthData?.dobTime12 || birthData?.dobTime || '---'],
+                    [isTa ? 'பாலினம்' : 'Gender', nativeGenderStr],
+                    [isTa ? 'பிறந்த ஊர்' : 'Place of Birth', birthData?.placeName || birthData?.city || '---'],
+                    [isTa ? 'ஜன்ம ராசி' : 'Rasi (Moon Sign)', `${isTa ? (summary?.moonSignTa || SIGN_NAMES[moonRasiIdx]?.ta) : (summary?.moonSignEn || SIGN_NAMES[moonRasiIdx]?.en)}`],
+                    [isTa ? 'நட்சத்திரம் & பாதம்' : 'Nakshatra & Padam', `${isTa ? (summary?.nakshatraTa || '---') : (summary?.nakshatraEn || '---')} • ${isTa ? 'பாதம்' : 'Padam'} ${summary?.moonPada || 1}`],
+                    [isTa ? 'ஜன்ம லக்னம்' : 'Lagnam (Ascendant)', `${isTa ? (summary?.lagnaTa || '---') : (summary?.lagnaEn || '---')}${summary?.lagnaDegInSign ? ` (${summary.lagnaDegInSign})` : ''}`]
+                  ].map(([lbl, val], idx) => (
+                    <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-[#FAF3E0]/50'}>
+                      <td className="py-1.5 px-2.5 font-bold text-[#7A1A22] w-[42%] border-r border-amber-200/70">{lbl}</td>
+                      <td className="py-1.5 px-2.5 font-black text-stone-900">{val || '---'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="col-span-4 h-full flex flex-col justify-center items-center border-2 border-amber-500/80 rounded-sm bg-gradient-to-b from-[#FFFDF7] to-[#FAF0D7] p-2.5 text-center">
+              <div className="text-[9.5px] font-black uppercase tracking-widest text-[#7A1A22] mb-1">
+                {isTa ? 'ஜன்ம ராசி சின்னம்' : 'Janma Rasi Symbol'}
+              </div>
+              <div className="w-24 h-24 rounded-full border-2 border-[#7A1A22] bg-white shadow-inner flex flex-col items-center justify-center my-1">
+                <span className="text-[44px] leading-none text-[#7A1A22]" style={{ fontFamily: "'Segoe UI Symbol', 'Noto Sans Symbols', serif" }}>
+                  {rasiMeta.glyph}
+                </span>
+              </div>
+              <div className="text-[14px] font-black text-[#7A1A22] mt-1">
+                {isTa ? (summary?.moonSignTa || SIGN_NAMES[moonRasiIdx]?.ta) : (summary?.moonSignEn || SIGN_NAMES[moonRasiIdx]?.en)}
+              </div>
+              <div className="text-[10px] font-bold text-amber-800">
+                ({isTa ? rasiMeta.emblemTa : rasiMeta.emblemEn})
+              </div>
+              <div className="mt-2 pt-1.5 border-t border-amber-300 w-full text-[9.5px] text-stone-700 font-semibold">
+                {isTa ? 'லக்னம்:' : 'Lagnam:'} <strong className="text-[#7A1A22]">{isTa ? (summary?.lagnaTa || '---') : (summary?.lagnaEn || '---')}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-amber-400/70 pt-1 text-center text-[9.5px] font-bold text-[#7A1A22] shrink-0">
+            {astrologerTitle} {astrologerContact ? `• ${astrologerContact}` : ''}
+          </div>
+        </div>
+      )
+    });
+
+    // =========================================================================
+    // COVER PAGE 2: SACRED INVOCATIONS (GANESHA, MURUGAN, LAKSHMI + SLOGANS)
+    // =========================================================================
+    const deityCards = [
+      {
+        img: '/deity-ganesha.jpg',
+        fallbackGlyph: '🕉️',
+        titleTa: 'ஸ்ரீ மகா கணபதி துதி',
+        titleEn: 'Sri Maha Ganapathi Invocation',
+        sloganTa: 'வக்ரதுண்ட மஹாகாய சூர்யகோடி சமப்ரப | நிர்விக்னம் குரு மே தேவ சர்வகார்யேஷு சர்வதா || — எல்லா சுப காரியங்களிலும் தடைகள் நீங்கி வெற்றி அருளும் விநாயகப் பெருமான் திருவடி போற்றி.',
+        sloganEn: 'Vakratunda Mahakaya Suryakoti Samaprabha | Nirvighnam Kuru Me Deva Sarva-Karyeshu Sarvada || — May Lord Ganesha remove all obstacles and bless every endeavour with wisdom.'
+      },
+      {
+        img: '/deity-murugan.jpg',
+        fallbackGlyph: '🔱',
+        titleTa: 'ஸ்ரீ முருகப்பெருமான் துதி',
+        titleEn: 'Sri Murugan (Subramanya) Invocation',
+        sloganTa: 'ஓம் சரவணபவ! யாமிருக்க பயமேன் — ஞானவேல் ஏந்தி அன்பர்களுக்கு ஆற்றலும், வீரமும், மனத் தெளிவும் அருளும் கந்தவேள் திருவடி சரணம்.',
+        sloganEn: 'Om Saravana Bhava! May Lord Murugan’s sacred Vel illuminate spiritual wisdom, courage, protection, and righteous victory throughout life.'
+      },
+      {
+        img: '/deity-lakshmi.jpg',
+        fallbackGlyph: '🪷',
+        titleTa: 'ஸ்ரீ மகாலட்சுமி தாயார் துதி',
+        titleEn: 'Sri Mahalakshmi Invocation',
+        sloganTa: 'ஓம் ஸ்ரீம் ஹ்ரீம் க்லீம் மஹாலக்ஷ்ம்யை நமஹ | தனம், தான்யம், ஆரோக்கியம், ஐஸ்வர்யம் மற்றும் குடும்ப சுபிட்சம் நிலைத்திருக்க அருள்புரியும் அன்னை.',
+        sloganEn: 'Om Shreem Hreem Kleem Mahalakshmyai Namaha | May Goddess Mahalakshmi bestow enduring prosperity, harmony, abundance, and auspicious grace.'
+      }
+    ];
+
+    pages.push({
+      key: 'cover-page-2',
+      render: () => (
+        <div className="h-full flex flex-col justify-between">
+          <A5SectionBanner num="🙏" titleEn="Sacred Deity Invocations & Blessings" titleTa="மங்கள இறை வணக்கம் & அருள்வாக்கு" isTa={isTa} />
+          <div className="flex-1 flex flex-col justify-between gap-2 my-0.5">
+            {deityCards.map((d, idx) => (
+              <div key={idx} className="flex items-center gap-3 border border-amber-400/80 bg-gradient-to-r from-[#FFFDF7] to-[#FAF3E0]/70 rounded-sm p-2 flex-1">
+                <div className="w-[74px] h-[74px] rounded-lg border-2 border-[#7A1A22]/70 bg-white overflow-hidden shrink-0 flex items-center justify-center shadow-xs">
+                  <img
+                    src={d.img}
+                    alt={d.titleEn}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                      if (e.target.nextSibling) e.target.nextSibling.style.display = 'flex';
+                    }}
+                  />
+                  <span style={{ display: 'none' }} className="text-3xl items-center justify-center">{d.fallbackGlyph}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[11.5px] font-black text-[#7A1A22] border-b border-amber-300/70 pb-0.5 mb-1">
+                    {isTa ? d.titleTa : d.titleEn}
+                  </div>
+                  <p className="text-[9.6px] leading-snug text-stone-800 font-medium">
+                    {isTa ? d.sloganTa : d.sloganEn}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="text-center text-[9px] font-bold text-amber-900 tracking-wider shrink-0">
+            {isTa ? '|| சுபம் மங்களம் பவது ||' : '|| SUBHAM MANGALAM BHAVATU ||'}
+          </div>
+        </div>
+      )
+    });
+
+    // =========================================================================
+    // COVER PAGE 3: ASTROLOGER DETAILS & ASTROJIT COMPANY DETAILS
+    // =========================================================================
+    pages.push({
+      key: 'cover-page-3',
+      render: () => (
+        <div className="h-full flex flex-col justify-between">
+          <A5SectionBanner num="🏛️" titleEn="Astrologer & AstroJit Platform Details" titleTa="ஜோதிடர் & ஆஸ்ட்ரோஜித் நிறுவன விவரங்கள்" isTa={isTa} />
+          <div className="grid grid-cols-2 gap-3 flex-1 my-1">
+            {/* Astrologer Details (Editable by Astrologer) */}
+            <div className="border border-[#7A1A22]/60 rounded-sm bg-[#FDFBF7] flex flex-col overflow-hidden">
+              <div className="bg-[#7A1A22] text-amber-100 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide flex items-center justify-between">
+                <span>{isTa ? 'ஜோதிடர் விவரங்கள்' : 'Astrologer Details'}</span>
+                {(letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo) && (
+                  <img
+                    src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
+                    alt="Astrologer"
+                    className="h-5 w-5 rounded bg-white object-contain"
+                    onError={e => { e.target.style.display = 'none'; }}
+                  />
+                )}
+              </div>
+              <div className="p-2.5 flex-1 flex flex-col justify-between text-[9.8px] space-y-1.5">
+                <div className="space-y-1.5">
+                  <div>
+                    <div className="text-[8.5px] uppercase font-bold text-amber-800">{isTa ? 'மையம் / ஜோதிடர்' : 'Centre / Astrologer'}</div>
+                    <div className="text-[12px] font-black text-[#7A1A22] leading-tight">{astrologerTitle}</div>
+                    {astrologerSubTitle && <div className="text-[9.8px] font-bold text-stone-700 mt-0.5">{astrologerSubTitle}</div>}
+                  </div>
+                  <div className="border-t border-amber-200 pt-1">
+                    <div className="text-[8.5px] uppercase font-bold text-amber-800">{isTa ? 'முகவரி' : 'Address'}</div>
+                    <div className="text-stone-800 leading-snug">{astrologerAddress || '---'}</div>
+                  </div>
+                  <div className="border-t border-amber-200 pt-1">
+                    <div className="text-[8.5px] uppercase font-bold text-amber-800">{isTa ? 'தொடர்பு' : 'Contact'}</div>
+                    <div className="font-mono text-stone-800 break-words">{astrologerContact || '---'}</div>
+                  </div>
+                </div>
+                <div className="border-t border-amber-200 pt-1 text-[8.8px] italic text-stone-600">
+                  {invocationText}
+                </div>
+              </div>
+            </div>
+
+            {/* Astrojit Company Details (Editable by Company Admin) */}
+            <div className="border border-amber-600/70 rounded-sm bg-[#FFFDF7] flex flex-col overflow-hidden">
+              <div className="bg-amber-800 text-amber-50 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide flex items-center justify-between">
+                <span>{isTa ? 'ஆஸ்ட்ரோஜித் நிறுவன விவரங்கள்' : 'AstroJit Details'}</span>
+                <img src="/astrojit-logo.webp" alt="AstroJit" className="h-5 w-auto object-contain bg-white/90 rounded px-1" onError={e => { e.target.style.display = 'none'; }} />
+              </div>
+              <div className="p-2.5 flex-1 flex flex-col justify-between text-[9.8px] space-y-1.5">
+                <div className="space-y-1.5">
+                  <div>
+                    <div className="text-[12.5px] font-black text-[#7A1A22]">{companyBranding?.companyName || 'AstroJit'}</div>
+                    <div className="text-[9.2px] font-semibold text-stone-700">{companyBranding?.poweredBy || 'Jishnu Infotech Private Limited'}</div>
+                    {companyBranding?.tagline && <div className="text-[8.8px] text-stone-600 mt-0.5 leading-snug">{companyBranding.tagline}</div>}
+                  </div>
+                  <div className="border-t border-amber-200 pt-1 grid grid-cols-1 gap-0.5 text-[9.2px]">
+                    <div><strong>{isTa ? 'இணையம்:' : 'Web:'}</strong> {companyBranding?.website || '---'}</div>
+                    <div><strong>{isTa ? 'மின்னஞ்சல்:' : 'Email:'}</strong> {companyBranding?.email || '---'}</div>
+                    <div><strong>{isTa ? 'தொலைபேசி:' : 'Phone:'}</strong> <span className="font-mono">{companyBranding?.phone || '---'}</span></div>
+                    <div><strong>{isTa ? 'முகவரி:' : 'Address:'}</strong> {companyBranding?.address || '---'}</div>
+                  </div>
+                </div>
+                <div className="border-t border-amber-200 pt-1 text-[8.6px] text-stone-600">
+                  <strong>{isTa ? 'முறை:' : 'Engine:'}</strong> {companyBranding?.methodology || 'Thirukanitha Ephemeris (Lahiri Ayanamsa)'}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="text-center text-[8.8px] text-stone-600 italic shrink-0">
+            {companyBranding?.footerNote || (isTa ? 'ஆஸ்ட்ரோஜித் திருக்கணித ஜோதிட மென்பொருள் மூலம் உருவாக்கப்பட்டது' : 'Computer-generated Vedic Horoscope Dossier powered by AstroJit')}
+          </div>
+        </div>
+      )
+    });
+
+    // =========================================================================
+    // SECTION 1: BIRTH SUMMARY & PANCHANGAM
     // =========================================================================
     if (has(1)) {
       const lagnaRoles = summary?.lagnaRoles || {};
@@ -395,162 +781,39 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 2: ALL DIVISIONAL & SPECIAL CHARTS (2 CHARTS PER HALF-A4 PAGE)
+    // SECTION 2: RASI (D1) & NAVAMSA (D9)
     // =========================================================================
-    if (has(2)) {
-      const navLagna = planets.find(p => p.id === 'lagna')?.navamsa ?? lagnaRasi;
-      const chartPairs = [
-        {
-          key: 'sec-2a',
-          sub: isTa ? 'ராசி (D1) & நவாம்சம் (D9)' : 'Rasi (D1) & Navamsa (D9)',
-          list: [
-            [isTa ? 'ராசி கட்டம் (D1)' : 'Rasi Chart (D1)', 'D1', lagnaRasi],
-            [isTa ? 'நவாம்ச கட்டம் (D9)' : 'Navamsa (D9)', 'D9', navLagna]
-          ]
-        },
-        {
-          key: 'sec-2b',
-          sub: isTa ? 'பாவக கட்டம் & ஓரை சக்கரம் (D2)' : 'Bhava Chart & Hora Chart (D2)',
-          list: [
-            [isTa ? 'பாவக கட்டம்' : 'Bhava Chart', 'Bhava', lagnaRasi],
-            [isTa ? 'ஓரை சக்கரம் (D2)' : 'Hora Chart (D2)', 'D2', lagnaRasi]
-          ]
-        },
-        {
-          key: 'sec-2c',
-          sub: isTa ? 'திரேக்காணம் (D3) & சதுர்த்தாம்சம் (D4)' : 'Drekkana (D3) & Chaturthamsa (D4)',
-          list: [
-            [isTa ? 'திரேக்காணம் (D3)' : 'Drekkana (D3)', 'D3', lagnaRasi],
-            [isTa ? 'சதுர்த்தாம்சம் (D4)' : 'Chaturthamsa (D4)', 'D4', lagnaRasi]
-          ]
-        },
-        {
-          key: 'sec-2d',
-          sub: isTa ? 'ஷஷ்டாம்சம் (D6) & சப்தாம்சம் (D7)' : 'Shashtamsa (D6) & Saptamsa (D7)',
-          list: [
-            [isTa ? 'ஷஷ்டாம்சம் (D6)' : 'Shashtamsa (D6)', 'D6', lagnaRasi],
-            [isTa ? 'சப்தாம்சம் (D7)' : 'Saptamsa (D7)', 'D7', lagnaRasi]
-          ]
-        },
-        {
-          key: 'sec-2e',
-          sub: isTa ? 'அஷ்டாம்சம் (D8) & தசாம்சம் (D10)' : 'Ashtamsa (D8) & Dasamsa (D10)',
-          list: [
-            [isTa ? 'அஷ்டாம்சம் (D8)' : 'Ashtamsa (D8)', 'D8', lagnaRasi],
-            [isTa ? 'தசாம்சம் (D10)' : 'Dasamsa (D10)', 'D10', lagnaRasi]
-          ]
-        },
-        {
-          key: 'sec-2f',
-          sub: isTa ? 'துவாதசாம்சம் (D12) & ஷோடசாம்சம் (D16)' : 'Dwadasamsa (D12) & Shodasamsa (D16)',
-          list: [
-            [isTa ? 'துவாதசாம்சம் (D12)' : 'Dwadasamsa (D12)', 'D12', lagnaRasi],
-            [isTa ? 'ஷோடசாம்சம் (D16)' : 'Shodasamsa (D16)', 'D16', lagnaRasi]
-          ]
-        },
-        {
-          key: 'sec-2g',
-          sub: isTa ? 'விம்சாம்சம் (D20) & சதுர்விம்சாம்சம் (D24)' : 'Vimsamsa (D20) & Chaturvimsamsa (D24)',
-          list: [
-            [isTa ? 'விம்சாம்சம் (D20)' : 'Vimsamsa (D20)', 'D20', lagnaRasi],
-            [isTa ? 'சதுர்விம்சாம்சம் (D24)' : 'Chaturvimsamsa (D24)', 'D24', lagnaRasi]
-          ]
-        },
-        {
-          key: 'sec-2h',
-          sub: isTa ? 'பாம்சம் (D27) & திரிம்சாம்சம் (D30)' : 'Bhamsa (D27) & Trimsamsa (D30)',
-          list: [
-            [isTa ? 'பாம்சம் (D27)' : 'Bhamsa (D27)', 'D27', lagnaRasi],
-            [isTa ? 'திரிம்சாம்சம் (D30)' : 'Trimsamsa (D30)', 'D30', lagnaRasi]
-          ]
-        },
-        {
-          key: 'sec-2i',
-          sub: isTa ? 'கவேதாம்சம் (D40) & அக்ஷவேதாம்சம் (D45)' : 'Khavedamsa (D40) & Akshavedamsa (D45)',
-          list: [
-            [isTa ? 'கவேதாம்சம் (D40)' : 'Khavedamsa (D40)', 'D40', lagnaRasi],
-            [isTa ? 'அக்ஷவேதாம்சம் (D45)' : 'Akshavedamsa (D45)', 'D45', lagnaRasi]
-          ]
-        },
-        {
-          key: 'sec-2j',
-          sub: isTa ? 'ஷஷ்டியாம்சம் (D60) & கோச்சார சக்கரம்' : 'Shashtiamsa (D60) & Gocharam Transit',
-          list: [
-            [isTa ? 'ஷஷ்டியாம்சம் (D60)' : 'Shashtiamsa (D60)', 'D60', lagnaRasi],
-            [isTa ? 'கோச்சார சக்கரம்' : 'Gocharam Transit', 'Gocharam', horoscope?.gocharam?.birthMoonRasi ?? lagnaRasi]
-          ]
-        }
-      ];
-
-      const totalChartPages = chartPairs.length + 1;
-      chartPairs.forEach((cp, idx) => {
-        pages.push({
-          key: cp.key,
-          render: () => (
-            <div className="h-full flex flex-col justify-between">
-              <A5SectionBanner num="2" titleEn={cp.sub} titleTa={cp.sub} badge={`${idx + 1}/${totalChartPages}`} isTa={isTa} />
-              <div className="grid grid-cols-2 gap-3 flex-1 items-center px-1">
-                {cp.list.map(([t, k, lr], i) => (
-                  <React.Fragment key={i}>{renderChart(t, k, lr, 'h-[94mm]', false)}</React.Fragment>
-                ))}
-              </div>
-              <div className="text-[8.8px] text-stone-600 text-center border-t border-stone-200 pt-0.5 shrink-0">
-                {isTa ? 'பராசர திருக்கணித வர்க்கச் சக்கரங்கள் • லஹிரி அயனாம்சம்' : 'Parashari Thirukanitha Divisional Vargas • Lahiri Ayanamsha'}
-              </div>
-            </div>
-          )
-        });
-      });
-
-      // Last chart page: Upagrahas Chart + Ashtakavarga SAV 337 Rasi Grid Chart (2 charts)
-      const avSavPts = horoscope?.ashtakavarga?.savPoints || [];
+    const navLagna = planets.find(p => p.id === 'lagna')?.navamsa ?? lagnaRasi;
+    const renderDivisionalPairPage = (secNum, key, titleEn, titleTa, list, footerNote) => {
       pages.push({
-        key: 'sec-2k',
+        key,
         render: () => (
           <div className="h-full flex flex-col justify-between">
-            <A5SectionBanner num="2" titleEn="Upagrahas & Sarvashtakavarga Rasi Charts" titleTa="உபகிரக & சர்வாஷ்டகவர்க்க சக்கரங்கள்" badge={`${totalChartPages}/${totalChartPages}`} isTa={isTa} />
-            <div className="grid grid-cols-2 gap-3 items-center flex-1 px-1">
-              {renderChart(isTa ? 'உபகிரக சக்கரம்' : 'Upagrahas Chart', 'Upagrahas', lagnaRasi, 'h-[80mm]', false)}
-              {/* Sarvashtakavarga 12-House Rasi Bindu Chart */}
-              <div className="border border-[#7A1A22] bg-white flex flex-col rounded-[2px] overflow-hidden h-[80mm]">
-                <div className="bg-[#7A1A22] text-amber-100 text-[12px] font-bold text-center py-[3px] tracking-wide uppercase">
-                  {isTa ? 'சர்வாஷ்டகவர்க்கம் (SAV 337)' : 'Sarvashtakavarga (SAV 337)'}
-                </div>
-                <div className="grid grid-cols-4 grid-rows-4 flex-1 relative">
-                  {SOUTH_INDIAN_CELLS.map((cell) => {
-                    const pts = avSavPts[cell.rasi] ?? '-';
-                    const isLagna = cell.rasi === lagnaRasi;
-                    const sign = SIGN_NAMES[cell.rasi];
-                    return (
-                      <div
-                        key={cell.rasi}
-                        style={{ gridRowStart: cell.row + 1, gridColumnStart: cell.col + 1 }}
-                        className={`border border-stone-300 p-1 flex flex-col justify-between items-center ${isLagna ? 'bg-amber-50' : 'bg-white'}`}
-                      >
-                        <span className="text-[9px] text-stone-500 self-start">{isTa ? sign?.shortTa : sign?.shortEn}</span>
-                        <span className={`text-[17px] font-black my-auto ${Number(pts) >= 28 ? 'text-emerald-700' : 'text-[#7A1A22]'}`}>{pts}</span>
-                      </div>
-                    );
-                  })}
-                  <div
-                    style={{ gridRowStart: 2, gridRowEnd: 4, gridColumnStart: 2, gridColumnEnd: 4 }}
-                    className="border border-stone-300 bg-[#FDF9F0] flex flex-col items-center justify-center p-1 text-center"
-                  >
-                    <span className="text-[12.5px] font-black text-[#7A1A22]">SAV</span>
-                    <span className="text-[18px] font-black text-amber-800">{horoscope?.ashtakavarga?.grandTotal || 337}</span>
-                    <span className="text-[9.5px] text-stone-600">{isTa ? 'மொத்த பரல்கள்' : 'Total Bindus'}</span>
-                  </div>
-                </div>
-              </div>
+            <A5SectionBanner num={secNum} titleEn={titleEn} titleTa={titleTa} isTa={isTa} />
+            <div className={`grid ${list.length === 1 ? 'grid-cols-1 max-w-[95mm] mx-auto w-full' : 'grid-cols-2'} gap-3 flex-1 items-center px-1`}>
+              {list.map(([t, k, lr], i) => (
+                <React.Fragment key={i}>{renderChart(t, k, lr, 'h-[94mm]', false)}</React.Fragment>
+              ))}
             </div>
-            {/* Quick Karakatva Guide */}
-            <div className="border border-amber-300 bg-[#FAF3E0]/70 px-2 py-1 rounded-sm text-[8.5px] leading-snug text-stone-800 shrink-0 mt-1">
-              <strong className="text-[#7A1A22]">{isTa ? 'வர்க்க காரகத்துவம்: ' : 'Divisional Key: '}</strong>
-              D1: {isTa ? 'உடல்' : 'Body'} &bull; D2: {isTa ? 'தனம்' : 'Wealth'} &bull; D3: {isTa ? 'சகோதரம்' : 'Siblings'} &bull; D4: {isTa ? 'சொத்து' : 'Property'} &bull; D7: {isTa ? 'புத்திரம்' : 'Progeny'} &bull; D9: {isTa ? 'களத்திரம்' : 'Spouse'} &bull; D10: {isTa ? 'தொழில்' : 'Career'} &bull; D12: {isTa ? 'பெற்றோர்' : 'Parents'} &bull; D24: {isTa ? 'கல்வி' : 'Education'} &bull; D30: {isTa ? 'அரிஷ்டம்' : 'Evils'} &bull; D60: {isTa ? 'பூர்வ புண்ணியம்' : 'Karma'}
+            <div className="text-[8.8px] text-stone-600 text-center border-t border-stone-200 pt-0.5 shrink-0">
+              {footerNote || (isTa ? 'பராசர திருக்கணித வர்க்கச் சக்கரங்கள் • லஹிரி அயனாம்சம்' : 'Parashari Thirukanitha Divisional Vargas • Lahiri Ayanamsha')}
             </div>
           </div>
         )
       });
+    };
+
+    if (has(2)) {
+      renderDivisionalPairPage(
+        2,
+        'sec-2',
+        'Rasi (D1) & Navamsa (D9)',
+        'ராசி (D1) & நவாம்சம் (D9)',
+        [
+          [isTa ? 'ராசி கட்டம் (D1)' : 'Rasi Chart (D1)', 'D1', lagnaRasi],
+          [isTa ? 'நவாம்ச கட்டம் (D9)' : 'Navamsa (D9)', 'D9', navLagna]
+        ]
+      );
     }
 
     // =========================================================================
@@ -609,117 +872,170 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 4: VIMSHOTTARI DASHA & ALL 81 BHUKTIS (3 A5 PAGES - ZERO SLICE!)
+    // SECTIONS 4–12: DIVISIONAL CHARTS IN REQUESTED ORDER
     // =========================================================================
     if (has(4)) {
-      const chunks = [
-        { key: 'sec-4a', range: [0, 3], label: '1/3' },
-        { key: 'sec-4b', range: [3, 6], label: '2/3' },
-        { key: 'sec-4c', range: [6, 9], label: '3/3' }
-      ];
-      chunks.forEach((ch, idx) => {
-        const subDashas = dashaTable.slice(ch.range[0], ch.range[1]);
-        if (subDashas.length === 0) return;
-        pages.push({
-          key: ch.key,
-          render: () => (
-            <div className="h-full flex flex-col justify-between">
-              <div className="flex flex-col flex-1 min-h-0">
-                <A5SectionBanner num="4" titleEn="Vimshottari Dasha & All Bhuktis (120 Years)" titleTa="விம்சோத்தரி திசா & புக்திகள் (120 ஆண்டுகள்)" badge={ch.label} isTa={isTa} />
-                {idx === 0 && (
-                  <div className="grid grid-cols-12 gap-1.5 mb-1 shrink-0">
-                    <div className="col-span-5 grid grid-cols-3 gap-1 text-[8.8px] bg-[#FAF3E0] border border-amber-300 p-1 rounded-sm">
+      renderDivisionalPairPage(4, 'sec-4', 'Bhava Chart & Hora Chart (D2)', 'பாவக கட்டம் & ஓரை சக்கரம் (D2)', [
+        [isTa ? 'பாவக கட்டம்' : 'Bhava Chart', 'Bhava', lagnaRasi],
+        [isTa ? 'ஓரை சக்கரம் (D2)' : 'Hora Chart (D2)', 'D2', lagnaRasi]
+      ]);
+    }
+    if (has(5)) {
+      renderDivisionalPairPage(5, 'sec-5', 'Drekkana (D3) & Chaturthamsa (D4)', 'திரேக்காணம் (D3) & சதுர்த்தாம்சம் (D4)', [
+        [isTa ? 'திரேக்காணம் (D3)' : 'Drekkana (D3)', 'D3', lagnaRasi],
+        [isTa ? 'சதுர்த்தாம்சம் (D4)' : 'Chaturthamsa (D4)', 'D4', lagnaRasi]
+      ]);
+    }
+    if (has(6)) {
+      renderDivisionalPairPage(6, 'sec-6', 'Shashtamsa (D6) & Saptamsa (D7)', 'ஷஷ்டாம்சம் (D6) & சப்தாம்சம் (D7)', [
+        [isTa ? 'ஷஷ்டாம்சம் (D6)' : 'Shashtamsa (D6)', 'D6', lagnaRasi],
+        [isTa ? 'சப்தாம்சம் (D7)' : 'Saptamsa (D7)', 'D7', lagnaRasi]
+      ]);
+    }
+    if (has(7)) {
+      renderDivisionalPairPage(7, 'sec-7', 'Ashtamsa (D8) & Dasamsa (D10)', 'அஷ்டாம்சம் (D8) & தசாம்சம் (D10)', [
+        [isTa ? 'அஷ்டாம்சம் (D8)' : 'Ashtamsa (D8)', 'D8', lagnaRasi],
+        [isTa ? 'தசாம்சம் (D10)' : 'Dasamsa (D10)', 'D10', lagnaRasi]
+      ]);
+    }
+    if (has(8)) {
+      renderDivisionalPairPage(8, 'sec-8', 'Dwadasamsa (D12) & Shodasamsa (D16)', 'துவாதசாம்சம் (D12) & ஷோடசாம்சம் (D16)', [
+        [isTa ? 'துவாதசாம்சம் (D12)' : 'Dwadasamsa (D12)', 'D12', lagnaRasi],
+        [isTa ? 'ஷோடசாம்சம் (D16)' : 'Shodasamsa (D16)', 'D16', lagnaRasi]
+      ]);
+    }
+    if (has(9)) {
+      renderDivisionalPairPage(9, 'sec-9', 'Vimsamsa (D20) & Chaturvimsamsa (D24)', 'விம்சாம்சம் (D20) & சதுர்விம்சாம்சம் (D24)', [
+        [isTa ? 'விம்சாம்சம் (D20)' : 'Vimsamsa (D20)', 'D20', lagnaRasi],
+        [isTa ? 'சதுர்விம்சாம்சம் (D24)' : 'Chaturvimsamsa (D24)', 'D24', lagnaRasi]
+      ]);
+    }
+    if (has(10)) {
+      renderDivisionalPairPage(10, 'sec-10', 'Bhamsa (D27) & Trimsamsa (D30)', 'பாம்சம் (D27) & திரிம்சாம்சம் (D30)', [
+        [isTa ? 'பாம்சம் (D27)' : 'Bhamsa (D27)', 'D27', lagnaRasi],
+        [isTa ? 'திரிம்சாம்சம் (D30)' : 'Trimsamsa (D30)', 'D30', lagnaRasi]
+      ]);
+    }
+    if (has(11)) {
+      renderDivisionalPairPage(11, 'sec-11', 'Khavedamsa (D40) & Akshavedamsa (D45)', 'கவேதாம்சம் (D40) & அக்ஷவேதாம்சம் (D45)', [
+        [isTa ? 'கவேதாம்சம் (D40)' : 'Khavedamsa (D40)', 'D40', lagnaRasi],
+        [isTa ? 'அக்ஷவேதாம்சம் (D45)' : 'Akshavedamsa (D45)', 'D45', lagnaRasi]
+      ]);
+    }
+    if (has(12)) {
+      renderDivisionalPairPage(
+        12,
+        'sec-12',
+        'Shashtiamsa (D60)',
+        'ஷஷ்டியாம்சம் (D60)',
+        [[isTa ? 'ஷஷ்டியாம்சம் (D60)' : 'Shashtiamsa (D60)', 'D60', lagnaRasi]],
+        isTa
+          ? 'D60 (ஷஷ்டியாம்சம்) — பூர்வ புண்ணிய கர்ம வினைகளின் நுட்பப் பிரிவு'
+          : 'D60 (Shashtiamsa) — Past-life Karma & Subtle Strength Division'
+      );
+    }
+
+    // =========================================================================
+    // SECTION 13: VIMSHOTTARI DASHA, BHUKTIS & ALL 9 ANTARAS (120 YEARS)
+    // =========================================================================
+    if (has(13)) {
+      const totalMdCount = dashaTable.length;
+      dashaTable.forEach((d, dIdx) => {
+        const bhuktis = d.bhuktis || [];
+        const bhChunks = [
+          bhuktis.slice(0, 3),
+          bhuktis.slice(3, 6),
+          bhuktis.slice(6, 9)
+        ].filter(c => c.length > 0);
+
+        bhChunks.forEach((bhGroup, cIdx) => {
+          const isVeryFirstPage = dIdx === 0 && cIdx === 0;
+          pages.push({
+            key: `sec-13-md${dIdx}-p${cIdx}`,
+            render: () => (
+              <div className="h-full flex flex-col justify-between">
+                <div className="flex flex-col flex-1 min-h-0">
+                  <A5SectionBanner
+                    num="13"
+                    titleEn={`Vimshottari: ${d.lord?.nameEn || ''} Mahadasha (${d.lord?.years || ''} Yrs) & 9 Antaras`}
+                    titleTa={`விம்சோத்தரி: ${d.lord?.nameTa || ''} திசை (${d.lord?.years || ''} ஆ) & 9 அந்தரங்கள்`}
+                    badge={`${dIdx + 1}/${totalMdCount} (${cIdx + 1}/${bhChunks.length})`}
+                    isTa={isTa}
+                  />
+                  {isVeryFirstPage && (
+                    <div className="grid grid-cols-3 gap-1.5 mb-1 text-[8.4px] bg-[#FAF3E0] border border-amber-300 p-1 rounded-sm shrink-0">
                       <div>
-                        <span className="text-stone-500 text-[7.6px] block">{isTa ? 'நடப்பு தசை' : 'Mahadasha'}</span>
-                        <strong className="text-[#7A1A22]">{isTa ? curDasha?.mahadasha?.nameTa : curDasha?.mahadasha?.nameEn}</strong>
-                        <span className="text-[7.6px] text-stone-600 block">({curDasha?.dashaDaysRemaining ?? curDasha?.daysRemaining ?? '-'} {isTa ? 'நா' : 'd'})</span>
+                        <span className="text-stone-500 text-[7.4px] block">{isTa ? 'நடப்பு தசை' : 'Current Mahadasha'}</span>
+                        <strong className="text-[#7A1A22]">{isTa ? curDasha?.mahadasha?.nameTa : curDasha?.mahadasha?.nameEn}</strong>{' '}
+                        <span className="text-[7.4px] text-stone-600">({curDasha?.dashaDaysRemaining ?? curDasha?.daysRemaining ?? '-'} {isTa ? 'நா' : 'd'})</span>
                       </div>
                       <div>
-                        <span className="text-stone-500 text-[7.6px] block">{isTa ? 'நடப்பு புக்தி' : 'Bhukti'}</span>
-                        <strong className="text-[#7A1A22]">{isTa ? curDasha?.bhukti?.nameTa : curDasha?.bhukti?.nameEn}</strong>
-                        <span className="text-[7.5px] text-stone-600 block">{curDasha?.startDate} → {curDasha?.endDate}</span>
+                        <span className="text-stone-500 text-[7.4px] block">{isTa ? 'நடப்பு புக்தி' : 'Current Bhukti'}</span>
+                        <strong className="text-[#7A1A22]">{isTa ? curDasha?.bhukti?.nameTa : curDasha?.bhukti?.nameEn}</strong>{' '}
+                        <span className="text-[7.4px] text-stone-600 font-mono">{curDasha?.startDate} → {curDasha?.endDate}</span>
                       </div>
                       <div>
-                        <span className="text-stone-500 text-[7.6px] block">{isTa ? 'அந்தரம்' : 'Antara'}</span>
-                        <strong className="text-[#7A1A22]">{isTa ? curDasha?.antara?.nameTa : curDasha?.antara?.nameEn}</strong>
-                        <span className="text-[7.5px] text-stone-600 block">{curDasha?.antaraStartDate} → {curDasha?.antaraEndDate}</span>
+                        <span className="text-stone-500 text-[7.4px] block">{isTa ? 'நடப்பு அந்தரம்' : 'Current Antara'}</span>
+                        <strong className="text-[#7A1A22]">{isTa ? curDasha?.antara?.nameTa : curDasha?.antara?.nameEn}</strong>{' '}
+                        <span className="text-[7.4px] text-stone-600 font-mono">{curDasha?.antaraStartDate} → {curDasha?.antaraEndDate}</span>
                       </div>
                     </div>
-                    {(() => {
-                      const activeMd = dashaTable.find(m => m.isOngoingToday);
-                      const activeBh = activeMd?.bhuktis?.find(b => b.isOngoingToday);
-                      const antaras = activeBh?.antaras || [];
-                      if (!antaras.length) return null;
+                  )}
+
+                  <div className="bg-[#FAF3E0]/70 border border-stone-300 px-1.5 py-0.5 mb-1 flex justify-between items-center text-[8.8px] font-black text-[#7A1A22] rounded-sm shrink-0">
+                    <span>
+                      {isTa ? `${d.lord?.nameTa} மகாதிசை` : `${d.lord?.nameEn} Mahadasha`} ({d.lord?.years} {isTa ? 'ஆண்டுகள்' : 'Yrs'})
+                      {d.isBirthDasha ? (isTa ? ' • ஜனன தசை' : ' • Birth Dasha') : ''}
+                      {d.isOngoingToday ? (isTa ? ' • நடப்பு' : ' • Ongoing') : ''}
+                    </span>
+                    <span className="font-mono text-stone-700">{d.startDate} → {d.endDate}</span>
+                  </div>
+
+                  <div className="space-y-1 flex-1">
+                    {bhGroup.map((b, bi) => {
+                      const bName = isTa ? (b.bhuktiLord?.nameTa || b.lord?.nameTa || '---') : (b.bhuktiLord?.nameEn || b.lord?.nameEn || '---');
+                      const antaras = b.antaras || [];
                       return (
-                        <div className="col-span-7 border border-amber-300 bg-[#FDFBF7] rounded-sm overflow-hidden">
-                          <div className="bg-amber-100/80 px-1.5 py-[1px] text-[8px] font-black text-[#7A1A22]">
-                            {isTa ? `நடப்பு ${activeBh.bhuktiLord?.nameTa || ''} புக்தியின் 9 அந்தரங்கள்` : `Active ${activeBh.bhuktiLord?.nameEn || ''} Bhukti — 9 Antaras`}
+                        <div key={bi} className={`border rounded-sm overflow-hidden ${b.isOngoingToday ? 'border-[#7A1A22] bg-amber-50/40' : 'border-stone-400 bg-white'}`}>
+                          <div className="bg-[#FAF3E0] border-b border-stone-300 px-1.5 py-[1.5px] flex justify-between items-center text-[8.4px] font-black text-[#7A1A22]">
+                            <span>{bName} {isTa ? 'புக்தி' : 'Bhukti'} ({isTa ? b.duration?.textTa : b.duration?.textEn})</span>
+                            <span className="font-mono text-stone-700 text-[8px]">{b.startDate} → {b.endDate}</span>
                           </div>
-                          <div className="grid grid-cols-3 divide-x divide-y divide-stone-200 text-[7.6px]">
+                          <div className="grid grid-cols-3 divide-x divide-y divide-stone-200 text-[7.4px]">
                             {antaras.map((an, ai) => (
-                              <div key={ai} className={`px-1 py-[1px] ${an.isOngoingToday ? 'bg-amber-100 font-bold' : ''}`}>
-                                <strong className="text-[#7A1A22]">{isTa ? an.lord?.nameTa : an.lord?.nameEn}:</strong> {an.startDate}→{an.endDate}
+                              <div key={ai} className={`px-1 py-[1.5px] flex justify-between items-center gap-1 ${an.isOngoingToday ? 'bg-amber-100 font-bold' : ''}`}>
+                                <span className="font-bold text-[#7A1A22] truncate">{isTa ? an.lord?.nameTa : an.lord?.nameEn}</span>
+                                <span className="font-mono text-stone-700 shrink-0">{an.startDate}→{an.endDate}</span>
                               </div>
                             ))}
                           </div>
                         </div>
                       );
-                    })()}
+                    })}
                   </div>
-                )}
-                <div className="space-y-1 flex-1">
-                  {subDashas.map((d, di) => (
-                    <div key={di} className={`border rounded-sm overflow-hidden ${d.isOngoingToday ? 'border-[#7A1A22] bg-amber-50/40' : 'border-stone-400'}`}>
-                      <div className="bg-[#FAF3E0] border-b border-stone-300 px-1.5 py-0.5 flex justify-between items-center text-[9.5px] font-black text-[#7A1A22]">
-                        <span>
-                          {isTa ? d.lord?.nameTa : d.lord?.nameEn} ({d.lord?.years} {isTa ? 'ஆ' : 'Yrs'})
-                          {d.isBirthDasha ? (isTa ? ' • ஜனன தசை' : ' • Birth Dasha') : ''}
-                        </span>
-                        <span className="font-mono text-[9px] text-stone-700">{d.startDate} → {d.endDate}</span>
-                      </div>
-                      <div className="grid grid-cols-3 divide-x divide-y divide-stone-200 text-[8.4px]">
-                        {(d.bhuktis || []).map((b, bi) => {
-                          const bName = isTa
-                            ? (b.bhuktiLord?.nameTa || b.lord?.nameTa || '---')
-                            : (b.bhuktiLord?.nameEn || b.lord?.nameEn || '---');
-                          return (
-                            <div key={bi} className={`px-1.5 py-[1.5px] ${b.isOngoingToday ? 'bg-amber-100 font-bold' : 'bg-white'}`}>
-                              <div className="flex justify-between items-center">
-                                <span className="font-bold text-[#7A1A22]">{bName}</span>
-                                <span className="text-[7.6px] text-stone-500">{isTa ? b.duration?.textTa : b.duration?.textEn}</span>
-                              </div>
-                              <div className="font-mono text-stone-700 text-[8px] leading-tight">
-                                {b.startDate} → {b.endDate}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
+                </div>
+                <div className="text-[7.5px] text-stone-600 italic mt-0.5 shrink-0">
+                  {isTa ? `ஜனன தசை இருப்பு: ${dashaBal?.textTa || '---'}` : `Birth Balance: ${dashaBal?.textEn || '---'}`}
                 </div>
               </div>
-              <div className="text-[7.6px] text-stone-600 italic mt-1 shrink-0">
-                {isTa ? `ஜனன தசை இருப்பு: ${dashaBal?.textTa || '---'}` : `Birth Balance: ${dashaBal?.textEn || '---'}`}
-              </div>
-            </div>
-          )
+            )
+          });
         });
       });
     }
 
     // =========================================================================
-    // SECTION 5: SRIPATI BHAVA SPHUTAM & BHAVA SHIFTS
+    // SECTION 14: SRIPATI BHAVA SPHUTAM & BHAVA SHIFTS
     // =========================================================================
-    if (has(5)) {
+    if (has(14)) {
       const bhavas = horoscope?.sripatiBhavas || [];
       const shifts = horoscope?.bhavaShifts || [];
       pages.push({
-        key: 'sec-5',
+        key: 'sec-14',
         render: () => (
           <div className="h-full flex flex-col justify-between">
             <div>
-              <A5SectionBanner num="5" titleEn="Sripati Bhava Sphutam & Shifts" titleTa="ஸ்ரீபதி பாவ ஆரம்பம், மத்திமம், முடிவு & மாற்றம்" isTa={isTa} />
+              <A5SectionBanner num="14" titleEn="Sripati Bhava Sphutam & Shifts" titleTa="ஸ்ரீபதி பாவ ஆரம்பம், மத்திமம், முடிவு & மாற்றம்" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden mb-1.5">
                 <table className="w-full border-collapse text-[9.5px]">
                   <thead>
@@ -761,52 +1077,82 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 6: SHADBALA (7 GRAHAS) & COMPLETE 12 BHAVA BALA (2 A5 PAGES)
+    // SECTION 15: SHADBALA ANALYSIS (7 PLANETS) WITH BAR CHART
+    // SECTION 16: COMPLETE BHAVA BALA (ALL 12 HOUSES) WITH CHART
     // =========================================================================
-    if (has(6)) {
+    {
       const sb = horoscope?.shadbala || {};
       const gHeaders = (isTa ? (sb.grahaHeaders || []) : (sb.grahaHeadersEn || sb.grahaHeaders || [])).slice(1);
       const gRows = sb.grahaRows || [];
       const bHeaders = sb.bhavaHeaders || [];
       const bRows = sb.bhavaRows || [];
 
-      pages.push({
-        key: 'sec-6a',
-        render: () => (
-          <div className="h-full flex flex-col">
-            <A5SectionBanner num="6" titleEn="Shadbala Analysis (7 Planets)" titleTa="ஜாதகத்தில் ஷட்பலம் ஆய்வு (7 கிரகங்கள்)" badge="1/2" isTa={isTa} />
-            <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-              <table className="w-full border-collapse text-[9.5px]">
-                <thead>
-                  <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black">
-                    <th className="py-1.5 px-1 text-left">{isTa ? 'பலம் கூறுகள்' : 'Shadbala Component'}</th>
-                    {gHeaders.map((h, i) => <th key={i} className="py-1.5 px-0.5 text-center">{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-200">
-                  {gRows.map((row, idx) => (
-                    <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                      <td className="py-1 px-1 font-bold text-[#7A1A22]">{isTa ? row.label : (row.labelEn || row.label)}</td>
-                      {(row.vals || []).map((v, j) => (
-                        <td key={j} className="py-1 px-0.5 text-center font-mono">{v}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )
-      });
+      if (has(15)) {
+        const totalRow = gRows.find(r => /total|மொத்த|rupas|ரூபம்/i.test(String(r.labelEn || r.label || ''))) || gRows[gRows.length - 2] || gRows[gRows.length - 1];
+        const sbVals = (totalRow?.vals || []).map(v => parseFloat(String(v).replace(/[^\d.]/g, '')) || 0);
+        const maxSb = Math.max(10, ...sbVals);
 
-      if (bRows.length > 0) {
         pages.push({
-          key: 'sec-6b',
+          key: 'sec-15',
           render: () => (
-            <div className="h-full flex flex-col">
-              <A5SectionBanner num="6" titleEn="Complete Bhava Bala (All 12 Houses)" titleTa="முழுமையான பாவக பலம் (12 வீடுகள்)" badge="2/2" isTa={isTa} />
+            <div className="h-full flex flex-col justify-between gap-1">
+              <A5SectionBanner num="15" titleEn="Shadbala Analysis (7 Planets) with Bar Chart" titleTa="ஜாதகத்தில் ஷட்பலம் ஆய்வு (7 கிரகங்கள்) & வரைபடம்" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-                <table className="w-full border-collapse text-[8.6px]">
+                <table className="w-full border-collapse text-[8.8px]">
+                  <thead>
+                    <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black">
+                      <th className="py-1 px-1 text-left">{isTa ? 'பலம் கூறுகள்' : 'Shadbala Component'}</th>
+                      {gHeaders.map((h, i) => <th key={i} className="py-1 px-0.5 text-center">{h}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-200">
+                    {gRows.map((row, idx) => (
+                      <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
+                        <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{isTa ? row.label : (row.labelEn || row.label)}</td>
+                        {(row.vals || []).map((v, j) => (
+                          <td key={j} className="py-0.5 px-0.5 text-center font-mono">{v}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {/* Shadbala Bar Chart */}
+              {gHeaders.length > 0 && sbVals.length > 0 && (
+                <div className="border border-amber-300 bg-[#FDFBF7] px-2 py-1 rounded-sm shrink-0">
+                  <div className="text-[8.2px] font-black text-[#7A1A22] mb-0.5">{isTa ? 'ஷட்பல ஒப்பீட்டு வரைபடம் (ரூபம்)' : 'Shadbala Strength Bar Chart (Rupas)'}</div>
+                  <div className="grid grid-cols-7 gap-1.5 items-end h-[18mm] pt-1">
+                    {gHeaders.slice(0, 7).map((h, i) => {
+                      const val = sbVals[i] || 0;
+                      const pct = Math.max(8, Math.min(100, (val / maxSb) * 100));
+                      return (
+                        <div key={i} className="flex flex-col items-center justify-end h-full">
+                          <span className="text-[7.2px] font-mono font-bold text-stone-700 leading-none mb-0.5">{val.toFixed(1)}</span>
+                          <div className="w-full max-w-[18px] bg-gradient-to-t from-[#7A1A22] to-amber-500 rounded-t-[2px]" style={{ height: `${pct}%` }} />
+                          <span className="text-[7.5px] font-bold text-[#7A1A22] mt-0.5 truncate max-w-full">{h}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        });
+      }
+
+      if (has(16) && bRows.length > 0) {
+        const bTotalRow = bRows.find(r => /total|மொத்த|rupas|ரூபம்/i.test(String(r.labelEn || r.label || ''))) || bRows[bRows.length - 1];
+        const bVals = (bTotalRow?.vals || []).map(v => parseFloat(String(v).replace(/[^\d.]/g, '')) || 0);
+        const maxBb = Math.max(10, ...bVals);
+
+        pages.push({
+          key: 'sec-16',
+          render: () => (
+            <div className="h-full flex flex-col justify-between gap-1">
+              <A5SectionBanner num="16" titleEn="Complete Bhava Bala (All 12 Houses) with Chart" titleTa="முழுமையான பாவக பலம் (12 வீடுகள்) & வரைபடம்" isTa={isTa} />
+              <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
+                <table className="w-full border-collapse text-[8.4px]">
                   <thead>
                     <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black">
                       <th className="py-1 px-1 text-left">{isTa ? 'பலம்' : 'Component'}</th>
@@ -818,15 +1164,33 @@ export default function HoroscopeMultiPagePrint({
                   <tbody className="divide-y divide-stone-200">
                     {bRows.map((row, idx) => (
                       <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                        <td className="py-1 px-1 font-bold text-[#7A1A22]">{isTa ? row.label : (row.labelEn || row.label)}</td>
+                        <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{isTa ? row.label : (row.labelEn || row.label)}</td>
                         {(row.vals || []).map((v, j) => (
-                          <td key={j} className="py-1 px-0.5 text-center font-mono">{v}</td>
+                          <td key={j} className="py-0.5 px-0.5 text-center font-mono">{v}</td>
                         ))}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+              {/* Bhava Bala Bar Chart */}
+              {bVals.length > 0 && (
+                <div className="border border-amber-300 bg-[#FDFBF7] px-2 py-1 rounded-sm shrink-0">
+                  <div className="text-[8.2px] font-black text-[#7A1A22] mb-0.5">{isTa ? '12 பாவக பல வரைபடம்' : '12-House Bhava Bala Strength Chart'}</div>
+                  <div className="grid grid-cols-12 gap-1 items-end h-[18mm] pt-1">
+                    {bVals.slice(0, 12).map((val, i) => {
+                      const pct = Math.max(8, Math.min(100, (val / maxBb) * 100));
+                      return (
+                        <div key={i} className="flex flex-col items-center justify-end h-full">
+                          <span className="text-[6.8px] font-mono font-bold text-stone-700 leading-none mb-0.5">{val.toFixed(1)}</span>
+                          <div className="w-full max-w-[12px] bg-gradient-to-t from-amber-700 to-amber-400 rounded-t-[2px]" style={{ height: `${pct}%` }} />
+                          <span className="text-[7.2px] font-bold text-[#7A1A22] mt-0.5">H{i + 1}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )
         });
@@ -834,19 +1198,21 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 7: DASAVARGA & COMPLETE SHODASHAVARGA (16 VARGAS) (2 A5 PAGES)
+    // SECTION 17: DASAVARGA & DIGNITY STRENGTH MATRIX
+    // SECTION 18: SHODASHAVARGA 16-DIVISION SIGN MATRIX
     // =========================================================================
-    if (has(7)) {
+    {
       const dv = horoscope?.dasavarga || {};
       const headers = isTa ? (dv.grahaHeadersTa || []) : (dv.grahaHeadersEn || []);
       const rows = dv.rows || [];
       const shoda = horoscope?.shodashavarga || [];
       const shodaKeys = ['lagna', 'sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu', 'mandi'];
-      pages.push({
-        key: 'sec-7a',
-        render: () => (
-          <div className="h-full flex flex-col">
-            <A5SectionBanner num="7" titleEn="Dasavarga & Dignity Strength Matrix" titleTa="கிரகங்களின் தசவர்க்கமும் பலமும்" badge="1/2" isTa={isTa} />
+      if (has(17)) {
+        pages.push({
+          key: 'sec-17',
+          render: () => (
+            <div className="h-full flex flex-col">
+              <A5SectionBanner num="17" titleEn="Dasavarga & Dignity Strength Matrix" titleTa="கிரகங்களின் தசவர்க்கமும் பலமும்" isTa={isTa} />
             <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
               <table className="w-full border-collapse text-[9.2px]">
                 <thead>
@@ -885,15 +1251,16 @@ export default function HoroscopeMultiPagePrint({
               </table>
             </div>
           </div>
-        )
-      });
+          )
+        });
+      }
 
-      if (shoda.length > 0) {
+      if (has(18) && shoda.length > 0) {
         pages.push({
-          key: 'sec-7b',
+          key: 'sec-18',
           render: () => (
             <div className="h-full flex flex-col">
-              <A5SectionBanner num="7" titleEn="Shodashavarga 16-Division Sign Matrix" titleTa="ஷோடசவர்க்க 16 பிரிவு ராசி அட்டவணை" badge="2/2" isTa={isTa} />
+              <A5SectionBanner num="18" titleEn="Shodashavarga 16-Division Sign Matrix" titleTa="ஷோடசவர்க்க 16 பிரிவு ராசி அட்டவணை" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
                 <table className="w-full border-collapse text-[8.6px]">
                   <thead>
@@ -928,60 +1295,131 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 8: ASHTAKAVARGA, SAV (337) & SHODHYA PINDAS (2 A5 PAGES)
+    // SECTION 19: ASHTAKAVARGA & SARVASHTAKAVARGA (337 BINDUS) WITH CHARTS
+    // SECTION 20: ASHTAKAVARGA SHODHANA & SHODHYA PINDAS
+    // SECTION 21: 12-SIGN TRIKONA & EKADHIPATYA REDUCTIONS
     // =========================================================================
-    if (has(8)) {
+    {
       const av = horoscope?.ashtakavarga || {};
       const sav = av.savPoints || [];
       const bavPlanets = av.bavPlanets || [];
       const pindas = av.pindas || [];
-      pages.push({
-        key: 'sec-8a',
-        render: () => (
-          <div className="h-full flex flex-col justify-between">
-            <div>
-              <A5SectionBanner num="8" titleEn="Ashtakavarga & Sarvashtakavarga (337 Bindus)" titleTa="அஷ்டகவர்க்கம் & சர்வாஷ்டகவர்க்கம் (337 பரல்கள்)" badge="1/2" isTa={isTa} />
-              <div className="border border-stone-400 rounded-sm overflow-hidden mb-1.5">
-                <table className="w-full border-collapse text-[9.5px]">
-                  <thead>
-                    <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black">
-                      <th className="py-1 px-1 text-left">{isTa ? 'ராசி' : 'Rasi'}</th>
-                      {bavPlanets.map((bp, i) => <th key={i} className="py-1 px-0.5 text-center">{(isTa ? bp.nameTa : bp.nameEn)?.slice(0, 3)}</th>)}
-                      <th className="py-1 px-1 text-center bg-amber-100">SAV</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-200">
-                    {SIGN_NAMES.map((s, rIdx) => (
-                      <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                        <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{isTa ? s.shortTa : s.shortEn}</td>
-                        {bavPlanets.map((bp, j) => (
-                          <td key={j} className="py-0.5 px-0.5 text-center font-mono">{bp.points?.[rIdx] ?? '-'}</td>
-                        ))}
-                        <td className="py-0.5 px-1 text-center font-mono font-black bg-amber-50/70">{sav[rIdx] ?? '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="grid grid-cols-2 gap-1 text-[9.5px] bg-[#FDFBF7] border border-stone-300 p-1.5 rounded-sm">
-                <div><strong>{isTa ? 'கேந்திரம் / பணபரம் / அபோக்லிமம்:' : 'Kendra / Panapara / Apoklima:'}</strong> {av.kendram} / {av.panaparam} / {av.apoklimam}</div>
-                <div><strong>{isTa ? 'உபசயம் / திரிகோணம்:' : 'Upachaya / Trikona:'}</strong> {av.upachayam} / {av.trikonam}</div>
-                <div><strong>{isTa ? 'வரவு / செலவு:' : 'Income / Expense (11th/12th):'}</strong> {av.varavinam} / {av.selavinam}</div>
-                <div><strong>{isTa ? 'திசை பலம் (கி/தெ/மே/வ):' : 'Dir (E/S/W/N):'}</strong> {av.east}/{av.south}/{av.west}/{av.north}</div>
-              </div>
-            </div>
-          </div>
-        )
-      });
+      const shodList = av.shodhana || [];
 
-      if (pindas.length > 0) {
-        const shodList = av.shodhana || [];
+      if (has(19)) {
         pages.push({
-          key: 'sec-8b',
+          key: 'sec-19a',
           render: () => (
             <div className="h-full flex flex-col justify-between">
               <div>
-                <A5SectionBanner num="8" titleEn="Ashtakavarga Shodhana & Shodhya Pindas" titleTa="அஷ்டகவர்க்க சோதனை & சோதன பிண்டங்கள்" badge="2/3" isTa={isTa} />
+                <A5SectionBanner num="19" titleEn="Ashtakavarga & Sarvashtakavarga (337 Bindus)" titleTa="அஷ்டகவர்க்கம் & சர்வாஷ்டகவர்க்கம் (337 பரல்கள்)" badge="1/2" isTa={isTa} />
+                <div className="border border-stone-400 rounded-sm overflow-hidden mb-1.5">
+                  <table className="w-full border-collapse text-[9.5px]">
+                    <thead>
+                      <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black">
+                        <th className="py-1 px-1 text-left">{isTa ? 'ராசி' : 'Rasi'}</th>
+                        {bavPlanets.map((bp, i) => <th key={i} className="py-1 px-0.5 text-center">{(isTa ? bp.nameTa : bp.nameEn)?.slice(0, 3)}</th>)}
+                        <th className="py-1 px-1 text-center bg-amber-100">SAV</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-200">
+                      {SIGN_NAMES.map((s, rIdx) => (
+                        <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
+                          <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{isTa ? s.shortTa : s.shortEn}</td>
+                          {bavPlanets.map((bp, j) => (
+                            <td key={j} className="py-0.5 px-0.5 text-center font-mono">{bp.points?.[rIdx] ?? '-'}</td>
+                          ))}
+                          <td className="py-0.5 px-1 text-center font-mono font-black bg-amber-50/70">{sav[rIdx] ?? '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="grid grid-cols-2 gap-1 text-[9px] bg-[#FDFBF7] border border-stone-300 p-1 rounded-sm">
+                  <div><strong>{isTa ? 'கேந்திரம் / பணபரம் / அபோக்லிமம்:' : 'Kendra / Panapara / Apoklima:'}</strong> {av.kendram} / {av.panaparam} / {av.apoklimam}</div>
+                  <div><strong>{isTa ? 'உபசயம் / திரிகோணம்:' : 'Upachaya / Trikona:'}</strong> {av.upachayam} / {av.trikonam}</div>
+                  <div><strong>{isTa ? 'வரவு / செலவு:' : 'Income / Expense (11th/12th):'}</strong> {av.varavinam} / {av.selavinam}</div>
+                  <div><strong>{isTa ? 'திசை பலம் (கி/தெ/மே/வ):' : 'Dir (E/S/W/N):'}</strong> {av.east}/{av.south}/{av.west}/{av.north}</div>
+                </div>
+              </div>
+            </div>
+          )
+        });
+
+        // Page 2 of Section 19: SAV 337 Rasi Grid Chart + 12-Sign SAV Bar Chart
+        const maxSav = Math.max(40, ...sav.map(x => Number(x) || 0));
+        pages.push({
+          key: 'sec-19b',
+          render: () => (
+            <div className="h-full flex flex-col justify-between gap-1.5">
+              <A5SectionBanner num="19" titleEn="Sarvashtakavarga (SAV 337) Rasi & Bar Charts" titleTa="சர்வாஷ்டகவர்க்கம் (SAV 337) சக்கர & வரைபடம்" badge="2/2" isTa={isTa} />
+              <div className="grid grid-cols-12 gap-2 flex-1 items-center">
+                <div className="col-span-6 border border-[#7A1A22] bg-white flex flex-col rounded-[2px] overflow-hidden h-[82mm]">
+                  <div className="bg-[#7A1A22] text-amber-100 text-[11px] font-bold text-center py-[3px] tracking-wide uppercase">
+                    {isTa ? 'சர்வாஷ்டகவர்க்கம் (SAV 337)' : 'Sarvashtakavarga (SAV 337)'}
+                  </div>
+                  <div className="grid grid-cols-4 grid-rows-4 flex-1 relative">
+                    {SOUTH_INDIAN_CELLS.map((cell) => {
+                      const pts = sav[cell.rasi] ?? '-';
+                      const isLagna = cell.rasi === lagnaRasi;
+                      const sign = SIGN_NAMES[cell.rasi];
+                      return (
+                        <div
+                          key={cell.rasi}
+                          style={{ gridRowStart: cell.row + 1, gridColumnStart: cell.col + 1 }}
+                          className={`border border-stone-300 p-1 flex flex-col justify-between items-center ${isLagna ? 'bg-amber-50' : 'bg-white'}`}
+                        >
+                          <span className="text-[8.5px] text-stone-500 self-start">{isTa ? sign?.shortTa : sign?.shortEn}</span>
+                          <span className={`text-[15px] font-black my-auto ${Number(pts) >= 28 ? 'text-emerald-700' : 'text-[#7A1A22]'}`}>{pts}</span>
+                        </div>
+                      );
+                    })}
+                    <div
+                      style={{ gridRowStart: 2, gridRowEnd: 4, gridColumnStart: 2, gridColumnEnd: 4 }}
+                      className="border border-stone-300 bg-[#FDF9F0] flex flex-col items-center justify-center p-1 text-center"
+                    >
+                      <span className="text-[11px] font-black text-[#7A1A22]">SAV</span>
+                      <span className="text-[17px] font-black text-amber-800">{av.grandTotal || 337}</span>
+                      <span className="text-[8.5px] text-stone-600">{isTa ? 'மொத்த பரல்கள்' : 'Total Bindus'}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="col-span-6 border border-amber-300 bg-[#FDFBF7] p-2 rounded-sm h-[82mm] flex flex-col justify-between">
+                  <div className="text-[9.5px] font-black text-[#7A1A22] border-b border-amber-200 pb-0.5">
+                    {isTa ? '12 ராசி பரல் ஒப்பீடு (28+ சுபம்)' : '12-Rasi Bindu Distribution (28+ Strong)'}
+                  </div>
+                  <div className="space-y-1 flex-1 flex flex-col justify-center">
+                    {SIGN_NAMES.map((s, rIdx) => {
+                      const val = Number(sav[rIdx]) || 0;
+                      const pct = Math.max(5, Math.min(100, (val / maxSav) * 100));
+                      return (
+                        <div key={rIdx} className="flex items-center gap-1.5 text-[8.2px]">
+                          <span className="w-8 font-bold text-[#7A1A22] shrink-0">{isTa ? s.shortTa : s.shortEn}</span>
+                          <div className="flex-1 bg-stone-200 h-2.5 rounded-xs overflow-hidden">
+                            <div
+                              className={`h-full ${val >= 28 ? 'bg-emerald-600' : 'bg-[#7A1A22]'}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-5 font-mono font-bold text-right shrink-0">{val}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )
+        });
+      }
+
+      if (has(20) && pindas.length > 0) {
+        pages.push({
+          key: 'sec-20',
+          render: () => (
+            <div className="h-full flex flex-col justify-between">
+              <div>
+                <A5SectionBanner num="20" titleEn="Ashtakavarga Shodhana & Shodhya Pindas" titleTa="அஷ்டகவர்க்க சோதனை & சோதன பிண்டங்கள்" isTa={isTa} />
                 <div className="border border-stone-400 rounded-sm overflow-hidden mb-1.5">
                   <table className="w-full border-collapse text-[9.2px]">
                     <thead>
@@ -1022,108 +1460,46 @@ export default function HoroscopeMultiPagePrint({
             </div>
           )
         });
+      }
 
-        if (shodList.length > 0) {
-          pages.push({
-            key: 'sec-8c',
-            render: () => (
-              <div className="h-full flex flex-col">
-                <A5SectionBanner num="8" titleEn="12-Sign Trikona & Ekadhipatya Reductions" titleTa="12 ராசி திரிகோண & ஏகாதிபத்திய சோதனை படிகள்" badge="3/3" isTa={isTa} />
-                <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-                  <table className="w-full border-collapse text-[8.6px]">
-                    <thead>
-                      <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
-                        <th className="py-1 px-1">{isTa ? 'கிரகம்' : 'Entity'}</th>
-                        <th className="py-1 px-1">{isTa ? 'அசல் (Ari–Pis)' : 'Raw (12 Signs)'}</th>
-                        <th className="py-1 px-1">{isTa ? 'திரிகோண சோதனை' : 'Trikona Reduced'}</th>
-                        <th className="py-1 px-1">{isTa ? 'ஏகாதிபத்திய சோதனை' : 'Ekadhipatya'}</th>
+      if (has(21) && shodList.length > 0) {
+        pages.push({
+          key: 'sec-21',
+          render: () => (
+            <div className="h-full flex flex-col">
+              <A5SectionBanner num="21" titleEn="12-Sign Trikona & Ekadhipatya Reductions" titleTa="12 ராசி திரிகோண & ஏகாதிபத்திய சோதனை படிகள்" isTa={isTa} />
+              <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
+                <table className="w-full border-collapse text-[8.6px]">
+                  <thead>
+                    <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
+                      <th className="py-1 px-1">{isTa ? 'கிரகம்' : 'Entity'}</th>
+                      <th className="py-1 px-1">{isTa ? 'அசல் (Ari–Pis)' : 'Raw (12 Signs)'}</th>
+                      <th className="py-1 px-1">{isTa ? 'திரிகோண சோதனை' : 'Trikona Reduced'}</th>
+                      <th className="py-1 px-1">{isTa ? 'ஏகாதிபத்திய சோதனை' : 'Ekadhipatya'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-200">
+                    {shodList.map((sh, i) => (
+                      <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
+                        <td className="py-1 px-1 font-bold text-[#7A1A22]">{isTa ? sh.nameTa : sh.nameEn}</td>
+                        <td className="py-1 px-1 font-mono">{(sh.rawPoints || []).join(',')}</td>
+                        <td className="py-1 px-1 font-mono text-indigo-800">{(sh.trikona || []).join(',')}</td>
+                        <td className="py-1 px-1 font-mono text-emerald-800 font-bold">{(sh.ekadhipatya || []).join(',')}</td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-200">
-                      {shodList.map((sh, i) => (
-                        <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                          <td className="py-1 px-1 font-bold text-[#7A1A22]">{isTa ? sh.nameTa : sh.nameEn}</td>
-                          <td className="py-1 px-1 font-mono">{(sh.rawPoints || []).join(',')}</td>
-                          <td className="py-1 px-1 font-mono text-indigo-800">{(sh.trikona || []).join(',')}</td>
-                          <td className="py-1 px-1 font-mono text-emerald-800 font-bold">{(sh.ekadhipatya || []).join(',')}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            )
-          });
-        }
+            </div>
+          )
+        });
       }
     }
 
     // =========================================================================
-    // SECTION 9: REAL-TIME GOCHARAM (TRANSIT) ANALYSIS
+    // SECTION 22: BIRTH DATE PLANETARY HORAS (ORAI)
     // =========================================================================
-    if (has(9)) {
-      const goc = horoscope?.gocharam || {};
-      const sade = goc?.sadeSati || {};
-      const guru = goc?.guruBala || {};
-      const rk = goc?.rahuKetu || {};
-      pages.push({
-        key: 'sec-9',
-        render: () => (
-          <div className="h-full flex flex-col">
-            <A5SectionBanner num="9" titleEn="Real-Time Gocharam (Transit)" titleTa="கோச்சாரப் பலன்கள் (தற்போதைய கிரக சஞ்சாரம்)" badge={goc.transitDateFormatted} isTa={isTa} />
-            <div className="grid grid-cols-12 gap-1.5 mb-1.5 items-stretch">
-              <div className="col-span-5">
-                {renderChart(isTa ? 'கோச்சார சக்கரம்' : 'Transit Chart', 'Gocharam', goc.birthMoonRasi ?? lagnaRasi, 'h-[40mm]', true)}
-              </div>
-              <div className="col-span-7 flex flex-col justify-between gap-1 text-[8.8px]">
-                <div className="border border-amber-300 bg-[#FAF3E0] p-1 rounded-sm">
-                  <div className="font-black text-[#7A1A22]">{isTa ? sade.titleTa : sade.titleEn}</div>
-                  <div className="text-stone-700 leading-tight">{isTa ? sade.descTa : sade.descEn}</div>
-                </div>
-                <div className="border border-amber-300 bg-[#FAF3E0] p-1 rounded-sm">
-                  <div className="font-black text-[#7A1A22]">{isTa ? guru.titleTa : guru.titleEn}</div>
-                  <div className="text-stone-700 leading-tight">{isTa ? guru.descTa : guru.descEn}</div>
-                </div>
-                <div className="border border-amber-300 bg-[#FAF3E0] p-1 rounded-sm">
-                  <div className="font-black text-[#7A1A22]">{isTa ? rk.titleTa : rk.titleEn}</div>
-                  <div className="text-stone-700 leading-tight">{isTa ? rk.descTa : (rk.descEn || 'Rahu-Ketu Transit')}</div>
-                </div>
-              </div>
-            </div>
-            <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-              <table className="w-full border-collapse text-[9.5px]">
-                <thead>
-                  <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
-                    <th className="py-1 px-1">{isTa ? 'கிரகம்' : 'Planet'}</th>
-                    <th className="py-1 px-1">{isTa ? 'ராசி (வீடு)' : 'Transit (H)'}</th>
-                    <th className="py-1 px-1 text-center">BAV/SAV</th>
-                    <th className="py-1 px-1">{isTa ? 'கோச்சார பலன்' : 'Transit Phalan'}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-200">
-                  {(goc.planets || []).map((gp, idx) => (
-                    <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                      <td className="py-1 px-1 font-bold text-[#7A1A22]">{isTa ? gp.nameWithVakraTa : gp.nameWithVakraEn}</td>
-                      <td className="py-1 px-1 font-semibold">{isTa ? gp.transitRasiTa : gp.transitRasiEn} ({gp.houseFromMoon})</td>
-                      <td className="py-1 px-1 text-center font-mono">{gp.bavBindus ?? '-'}/{gp.savBindus ?? '-'}</td>
-                      <td className="py-1 px-1 leading-tight">
-                        <strong>{isTa ? gp.statusBadgeTa : gp.statusBadgeEn}</strong>
-                        {gp.phalanTa || gp.phalanEn ? ` — ${isTa ? gp.phalanTa : gp.phalanEn}` : ''}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )
-      });
-    }
-
-    // =========================================================================
-    // SECTION 10: PLANETARY HORA (ORAI) - BIRTH DATE & TODAY (2 A5 PAGES)
-    // =========================================================================
-    if (has(10)) {
+    if (has(22)) {
       const orai = horoscope?.orai || {};
       const bh = orai?.birthHora || {};
       const liveH = orai?.currentLiveHora || {};
@@ -1135,7 +1511,7 @@ export default function HoroscopeMultiPagePrint({
         render: () => (
           <div className="h-full flex flex-col">
             <A5SectionBanner
-              num="10"
+              num="22"
               titleEn="Birth Date Planetary Horas (Orai)"
               titleTa="ஜனன தின ஹோரை (ஓரை) அட்டவணை"
               badge="1/2"
@@ -1196,7 +1572,7 @@ export default function HoroscopeMultiPagePrint({
           render: () => (
             <div className="h-full flex flex-col">
               <A5SectionBanner
-                num="10"
+                num="22"
                 titleEn="Today's Live Planetary Horas (Orai)"
                 titleTa="இன்றைய நேரடி ஹோரை (ஓரை) அட்டவணை"
                 badge="2/2"
@@ -1251,18 +1627,20 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 11: UPAGRAHAS - GULIKADI FIVE & DHUMADI FIVE (2 A5 PAGES)
+    // SECTION 23: UPAGRAHAS CHART & GULIKADI FIVE
+    // SECTION 24: DHUMADI FIVE SOLAR UPAGRAHAS
     // =========================================================================
-    if (has(11)) {
+    {
       const up = horoscope?.upagrahas || {};
       const gulikaadi = up.gulikaadi || [];
       const dhumadi = up.dhumadi || [];
-      pages.push({
-        key: 'sec-11a',
-        render: () => (
-          <div className="h-full flex flex-col justify-between">
-            <div>
-              <A5SectionBanner num="11" titleEn="Upagrahas Chart & Gulikadi Five" titleTa="உபகிரக சக்கரம் & குளிகாதி ஐவர்" badge="1/2" isTa={isTa} />
+      if (has(23)) {
+        pages.push({
+          key: 'sec-23',
+          render: () => (
+            <div className="h-full flex flex-col justify-between">
+              <div>
+                <A5SectionBanner num="23" titleEn="Upagrahas Chart & Gulikadi Five" titleTa="உபகிரக சக்கரம் & குளிகாதி ஐவர்" isTa={isTa} />
               <div className="grid grid-cols-12 gap-2 mb-1.5 items-center">
                 <div className="col-span-6">
                   {renderChart(isTa ? 'உபகிரக சக்கரம்' : 'Upagrahas Chart', 'Upagrahas', lagnaRasi, 'h-[45mm]', true)}
@@ -1305,15 +1683,16 @@ export default function HoroscopeMultiPagePrint({
               </div>
             </div>
           </div>
-        )
-      });
+          )
+        });
+      }
 
-      if (dhumadi.length > 0) {
+      if (has(24) && dhumadi.length > 0) {
         pages.push({
-          key: 'sec-11b',
+          key: 'sec-24',
           render: () => (
             <div className="h-full flex flex-col">
-              <A5SectionBanner num="11" titleEn="Dhumadi Five Solar Upagrahas" titleTa="தூமாதி ஐவர் உபகிரக விபரங்கள்" badge="2/2" isTa={isTa} />
+              <A5SectionBanner num="24" titleEn="Dhumadi Five Solar Upagrahas" titleTa="தூமாதி ஐவர் உபகிரக விபரங்கள்" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
                 <table className="w-full border-collapse text-[9.5px]">
                   <thead>
@@ -1346,18 +1725,20 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 12: ALL SPECIAL LAGNAS, SPHUTAS & KARMIC POINTS (2 A5 PAGES)
+    // SECTION 25: SPECIAL LAGNAS & AUSPICIOUS SPHUTAS
+    // SECTION 26: SENSITIVE & KARMIC POINTS
     // =========================================================================
-    if (has(12)) {
+    {
       const sp = horoscope?.specialLagnas || {};
       const page12List = [...toArr(sp.specialLagnas), ...toArr(sp.auspiciousSphutas)];
       const page12Karmic = toArr(sp.karmicPoints);
 
-      pages.push({
-        key: 'sec-12a',
-        render: () => (
-          <div className="h-full flex flex-col">
-            <A5SectionBanner num="12" titleEn="Special Lagnas & Auspicious Sphutas" titleTa="சிறப்பு லக்னங்கள் & சுப ஸ்புடங்கள்" badge="1/2" isTa={isTa} />
+      if (has(25)) {
+        pages.push({
+          key: 'sec-25',
+          render: () => (
+            <div className="h-full flex flex-col">
+              <A5SectionBanner num="25" titleEn="Special Lagnas & Auspicious Sphutas" titleTa="சிறப்பு லக்னங்கள் & சுப ஸ்புடங்கள்" isTa={isTa} />
             <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
               <table className="w-full border-collapse text-[9.5px]">
                 <thead>
@@ -1391,15 +1772,16 @@ export default function HoroscopeMultiPagePrint({
               </table>
             </div>
           </div>
-        )
-      });
+          )
+        });
+      }
 
-      if (page12Karmic.length > 0) {
+      if (has(26) && page12Karmic.length > 0) {
         pages.push({
-          key: 'sec-12b',
+          key: 'sec-26',
           render: () => (
             <div className="h-full flex flex-col">
-              <A5SectionBanner num="12" titleEn="Sensitive & Karmic Points (Mrityu, 64th Navamsha, 22nd Drekkana)" titleTa="நுட்ப கர்ம புள்ளிகள் (64-ம் நவாம்சம், 22-ம் திரேக்காணம், மிருத்யு பாகை)" badge="2/2" isTa={isTa} />
+              <A5SectionBanner num="26" titleEn="Sensitive & Karmic Points (Mrityu, 64th Navamsha, 22nd Drekkana)" titleTa="நுட்ப கர்ம புள்ளிகள் (64-ம் நவாம்சம், 22-ம் திரேக்காணம், மிருத்யு பாகை)" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
                 <table className="w-full border-collapse text-[9.5px]">
                   <thead>
@@ -1430,20 +1812,23 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 13: PLANETARY FRIENDSHIPS (NAISARGIKA/TATKALIKA/PANCHADHA) & AVASTHAS
+    // SECTION 27: NAISARGIKA & TATKALIKA FRIENDSHIPS
+    // SECTION 28: PANCHADHA MAITRI (5-FOLD COMBINED RELATIONSHIPS)
+    // SECTION 29: PLANETARY AVASTHAS & MANDALA STATES
     // =========================================================================
-    if (has(13)) {
+    {
       const rel = horoscope?.planetaryRelationshipsAndAvasthas || {};
       const naisargika = rel.naisargikaList || [];
       const tatkalika = rel.tatkalikaData || [];
       const panchadha = rel.panchadhaData || [];
       const avasthas = rel.avasthasData || [];
 
-      pages.push({
-        key: 'sec-13a',
-        render: () => (
-          <div className="h-full flex flex-col">
-            <A5SectionBanner num="13" titleEn="Naisargika & Tatkalika Friendships" titleTa="நைசர்கிக & தற்கால நட்பு நிலைகள்" badge="1/3" isTa={isTa} />
+      if (has(27)) {
+        pages.push({
+          key: 'sec-27',
+          render: () => (
+            <div className="h-full flex flex-col">
+              <A5SectionBanner num="27" titleEn="Naisargika & Tatkalika Friendships" titleTa="நைசர்கிக & தற்கால நட்பு நிலைகள்" isTa={isTa} />
             <div className="grid grid-cols-2 gap-1.5 flex-1">
               <div className="border border-stone-400 rounded-sm overflow-hidden">
                 <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[9.5px] font-black text-[#7A1A22]">
@@ -1480,14 +1865,16 @@ export default function HoroscopeMultiPagePrint({
               </div>
             </div>
           </div>
-        )
-      });
+          )
+        });
+      }
 
-      pages.push({
-        key: 'sec-13b',
-        render: () => (
-          <div className="h-full flex flex-col">
-            <A5SectionBanner num="13" titleEn="Panchadha Maitri (5-Fold Combined Relationships)" titleTa="பஞ்சதா நட்பு (5-வகை கலப்பு நிலைகள்)" badge="2/3" isTa={isTa} />
+      if (has(28)) {
+        pages.push({
+          key: 'sec-28',
+          render: () => (
+            <div className="h-full flex flex-col">
+              <A5SectionBanner num="28" titleEn="Panchadha Maitri (5-Fold Combined Relationships)" titleTa="பஞ்சதா நட்பு (5-வகை கலப்பு நிலைகள்)" isTa={isTa} />
             <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
               <table className="w-full border-collapse text-[9px]">
                 <thead>
@@ -1511,14 +1898,16 @@ export default function HoroscopeMultiPagePrint({
               </table>
             </div>
           </div>
-        )
-      });
+          )
+        });
+      }
 
-      pages.push({
-        key: 'sec-13c',
-        render: () => (
-          <div className="h-full flex flex-col">
-            <A5SectionBanner num="13" titleEn="Planetary Avasthas & Mandala States" titleTa="கிரக அவஸ்தைகள் & மண்டல நிலைகள்" badge="3/3" isTa={isTa} />
+      if (has(29)) {
+        pages.push({
+          key: 'sec-29',
+          render: () => (
+            <div className="h-full flex flex-col">
+              <A5SectionBanner num="29" titleEn="Planetary Avasthas & Mandala States" titleTa="கிரக அவஸ்தைகள் & மண்டல நிலைகள்" isTa={isTa} />
             <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
               <table className="w-full border-collapse text-[8.6px]">
                 <thead>
@@ -1546,22 +1935,25 @@ export default function HoroscopeMultiPagePrint({
           </div>
         )
       });
+      }
     }
 
     // =========================================================================
-    // SECTION 14: GRAHA & BHAVA ASPECT ANGLES (2 A5 PAGES)
+    // SECTION 30: GRAHA-TO-GRAHA ASPECT ANGLES MATRIX
+    // SECTION 31: BHAVA-GRAHA ASPECT STRENGTH & VIRUPAS
     // =========================================================================
-    if (has(14)) {
+    {
       const aa = horoscope?.aspectAnglesData || {};
       const gHeaders = aa.grahaHeaders || [];
       const gMatrix = aa.grahaMatrix || [];
       const bMatrix = aa.bhavaMatrix || [];
 
-      pages.push({
-        key: 'sec-14a',
-        render: () => (
-          <div className="h-full flex flex-col">
-            <A5SectionBanner num="14" titleEn="Graha-to-Graha Aspect Angles Matrix" titleTa="கிரகங்களுக்கான பார்வை கோணங்கள்" badge="1/2" isTa={isTa} />
+      if (has(30)) {
+        pages.push({
+          key: 'sec-30',
+          render: () => (
+            <div className="h-full flex flex-col">
+              <A5SectionBanner num="30" titleEn="Graha-to-Graha Aspect Angles Matrix" titleTa="கிரகங்களுக்கான பார்வை கோணங்கள்" isTa={isTa} />
             <div className="grid grid-cols-12 gap-1.5 flex-1">
               <div className="col-span-6 border border-stone-400 rounded-sm overflow-hidden">
                 <table className="w-full border-collapse text-[9.6px]">
@@ -1601,15 +1993,16 @@ export default function HoroscopeMultiPagePrint({
               </div>
             </div>
           </div>
-        )
-      });
+          )
+        });
+      }
 
-      if (bMatrix.length > 0) {
+      if (has(31) && bMatrix.length > 0) {
         pages.push({
-          key: 'sec-14b',
+          key: 'sec-31',
           render: () => (
             <div className="h-full flex flex-col">
-              <A5SectionBanner num="14" titleEn="Bhava-Graha Aspect Strength & Virupas" titleTa="பாவக-கிரக பார்வை கோணங்கள் & விருபா பலம்" badge="2/2" isTa={isTa} />
+              <A5SectionBanner num="31" titleEn="Bhava-Graha Aspect Strength & Virupas" titleTa="பாவக-கிரக பார்வை கோணங்கள் & விருபா பலம்" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
                 <table className="w-full border-collapse text-[9px]">
                   <thead>
@@ -1639,32 +2032,37 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 15: PANCHA PAKSHI DETAILS & WEEKLY SCHEDULE (2 A5 PAGES)
+    // SECTION 32: PANCHA PAKSHI (BIRTH BIRD & ACTIVITIES) WITH BIRD IMAGE
+    // SECTION 33: PANCHA PAKSHI 7-DAY WEEKLY TIMINGS
     // =========================================================================
-    if (has(15)) {
+    {
       const pp = horoscope?.panchaPakshiData || {};
       const bird = pp.birthBird || {};
       const act = pp.activitiesList || [];
       const weekly = pp.weeklySchedule || [];
-      pages.push({
-        key: 'sec-15a',
-        render: () => (
-          <div className="h-full flex flex-col justify-between">
-            <div>
-              <A5SectionBanner num="15" titleEn="Pancha Pakshi (Birth Bird & Activities)" titleTa="பஞ்ச பட்சி விபரம் (ஜன்ம பட்சி & தொழில்கள்)" badge="1/2" isTa={isTa} />
-              <div className="border border-amber-300 bg-[#FAF3E0] p-2 rounded-sm mb-2 text-[10px] space-y-1">
-                <div className="flex justify-between font-black text-[#7A1A22] text-[9.5px]">
-                  <span>{isTa ? 'ஜன்ம பட்சி:' : 'Birth Bird:'} {isTa ? bird.ta : bird.en}</span>
-                  <span>{isTa ? bird.pakshaTa : bird.pakshaEn}</span>
+      if (has(32)) {
+        pages.push({
+          key: 'sec-32',
+          render: () => (
+            <div className="h-full flex flex-col justify-between">
+              <div>
+                <A5SectionBanner num="32" titleEn="Pancha Pakshi (Birth Bird & Activities)" titleTa="பஞ்ச பட்சி விபரம் (ஜன்ம பட்சி படம் & தொழில்கள்)" isTa={isTa} />
+                <div className="border border-amber-300 bg-[#FAF3E0] p-2 rounded-sm mb-2 text-[9.5px] flex items-center gap-3">
+                  <PanchaPakshiBirdSvg birdEn={bird.en} />
+                  <div className="flex-1 space-y-1">
+                    <div className="flex justify-between font-black text-[#7A1A22] text-[10.5px]">
+                      <span>{isTa ? 'ஜன்ம பட்சி:' : 'Birth Bird:'} {isTa ? bird.ta : bird.en}</span>
+                      <span>{isTa ? bird.pakshaTa : bird.pakshaEn}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
+                      <div><strong>{isTa ? 'பூதம் / நிறம்:' : 'Elem / Color:'}</strong> {isTa ? `${bird.elementTa} / ${bird.colorTa}` : `${bird.elementEn} / ${bird.colorEn}`}</div>
+                      <div><strong>{isTa ? 'திசை / அதிபதி:' : 'Dir / Lord:'}</strong> {isTa ? `${bird.directionTa} / ${bird.rulingPlanetTa}` : `${bird.directionEn} / ${bird.rulingPlanetEn}`}</div>
+                      <div><strong>{isTa ? 'நட்பு:' : 'Friends:'}</strong> {isTa ? bird.friendBirdsTa : bird.friendBirdsEn}</div>
+                      <div><strong>{isTa ? 'பகை:' : 'Enemies:'}</strong> {isTa ? bird.enemyBirdsTa : bird.enemyBirdsEn}</div>
+                    </div>
+                    <div><strong>{isTa ? 'அவயோக நாட்கள்:' : 'Unfavorable Days:'}</strong> {isTa ? bird.badDaysTa : bird.badDaysEn}</div>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
-                  <div><strong>{isTa ? 'பூதம் / நிறம்:' : 'Elem / Color:'}</strong> {isTa ? `${bird.elementTa} / ${bird.colorTa}` : `${bird.elementEn} / ${bird.colorEn}`}</div>
-                  <div><strong>{isTa ? 'திசை / அதிபதி:' : 'Dir / Lord:'}</strong> {isTa ? `${bird.directionTa} / ${bird.rulingPlanetTa}` : `${bird.directionEn} / ${bird.rulingPlanetEn}`}</div>
-                  <div><strong>{isTa ? 'நட்பு:' : 'Friends:'}</strong> {isTa ? bird.friendBirdsTa : bird.friendBirdsEn}</div>
-                  <div><strong>{isTa ? 'பகை:' : 'Enemies:'}</strong> {isTa ? bird.enemyBirdsTa : bird.enemyBirdsEn}</div>
-                </div>
-                <div><strong>{isTa ? 'அவயோக நாட்கள்:' : 'Unfavorable Days:'}</strong> {isTa ? bird.badDaysTa : bird.badDaysEn}</div>
-              </div>
               {act.length > 0 && (
                 <div className="border border-stone-400 rounded-sm overflow-hidden">
                   <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[9.8px] font-black text-[#7A1A22]">
@@ -1684,15 +2082,16 @@ export default function HoroscopeMultiPagePrint({
               )}
             </div>
           </div>
-        )
-      });
+          )
+        });
+      }
 
-      if (weekly.length > 0) {
+      if (has(33) && weekly.length > 0) {
         pages.push({
-          key: 'sec-15b',
+          key: 'sec-33',
           render: () => (
             <div className="h-full flex flex-col">
-              <A5SectionBanner num="15" titleEn="Pancha Pakshi 7-Day Weekly Timings" titleTa="பஞ்ச பட்சி வார சுப & சாவு நேர அட்டவணை" badge="2/2" isTa={isTa} />
+              <A5SectionBanner num="33" titleEn="Pancha Pakshi 7-Day Weekly Timings" titleTa="பஞ்ச பட்சி வார சுப & சாவு நேர அட்டவணை" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
                 <table className="w-full border-collapse text-[9.2px]">
                   <thead>
@@ -1720,16 +2119,16 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 16: MAHADASHA FUNCTIONAL ROLES & 9 TARA BALA (27 STARS)
+    // SECTION 34: MAHADASHA FUNCTIONAL ROLES & 9 TARA BALA (27 STARS)
     // =========================================================================
-    if (has(16)) {
+    if (has(34)) {
       const pbt = horoscope?.pasakarBodhakarTaraData || {};
       const tRows = pbt.taraRows || [];
       pages.push({
-        key: 'sec-16',
+        key: 'sec-34',
         render: () => (
           <div className="h-full flex flex-col justify-between">
-            <A5SectionBanner num="16" titleEn="Mahadasha Roles & 9 Tara Balas" titleTa="மகாதசை போதகங்கள் & 9 தாரா பலம் (27 நட்சத்திரம்)" isTa={isTa} />
+            <A5SectionBanner num="34" titleEn="Mahadasha Roles & 9 Tara Balas" titleTa="மகாதசை போதகங்கள் & 9 தாரா பலம் (27 நட்சத்திரம்)" isTa={isTa} />
             <div className="grid grid-cols-12 gap-1.5 flex-1">
               <div className="col-span-6 border border-stone-400 rounded-sm overflow-hidden">
                 <table className="w-full border-collapse text-[9.8px]">
@@ -1783,17 +2182,17 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 17: PLANETARY DIGNITIES, ASPECTS & CONJUNCTIONS
+    // SECTION 35: PLANETARY DIGNITIES, ASPECTS & CONJUNCTIONS
     // =========================================================================
-    if (has(17)) {
+    if (has(35)) {
       const d17 = horoscope?.dignitiesAspectsSection17Data || {};
       const digTable = d17.dignitiesTable || [];
       const aspTable = d17.aspectsTable || [];
       pages.push({
-        key: 'sec-17',
+        key: 'sec-35',
         render: () => (
           <div className="h-full flex flex-col">
-            <A5SectionBanner num="17" titleEn="Planetary Dignities, Aspects & Conjunctions" titleTa="கிரகங்களின் நிலை, பார்வை & சேர்க்கை" isTa={isTa} />
+            <A5SectionBanner num="35" titleEn="Planetary Dignities, Aspects & Conjunctions" titleTa="கிரகங்களின் நிலை, பார்வை & சேர்க்கை" isTa={isTa} />
             <div className="grid grid-cols-12 gap-1.5 flex-1">
               <div className="col-span-5 border border-stone-400 rounded-sm overflow-hidden">
                 <table className="w-full border-collapse text-[8.6px]">
@@ -1837,9 +2236,9 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 18: ASTRO-NUMEROLOGY (CHALDEAN SYSTEM + LETTER TABLE)
+    // SECTION 36: ASTRO-NUMEROLOGY (CHALDEAN SYSTEM + LETTER TABLE)
     // =========================================================================
-    if (has(18)) {
+    if (has(36)) {
       const nm = horoscope?.numerologyData || {};
       const birthNumDisplay = (isTa ? (nm.dateNumTa || nm.dateNum) : (nm.dateNumEn || nm.dateNum))
         || (nm.rawDateNum ? `${nm.rawDateNum}${nm.datePlanetTa || nm.datePlanetEn ? ` (${isTa ? nm.datePlanetTa : nm.datePlanetEn})` : ''}` : '---');
@@ -1874,11 +2273,11 @@ export default function HoroscopeMultiPagePrint({
         ['5', 'E, H, N, X'], ['6', 'U, V, W'], ['7', 'O, Z'], ['8', 'F, P']
       ];
       pages.push({
-        key: 'sec-18',
+        key: 'sec-36',
         render: () => (
           <div className="h-full flex flex-col justify-between">
             <div>
-              <A5SectionBanner num="18" titleEn="Astro-Numerology (Chaldean System)" titleTa="எண் கணிதம் (சால்டியன் நியூமராலஜி)" isTa={isTa} />
+              <A5SectionBanner num="36" titleEn="Astro-Numerology (Chaldean System)" titleTa="எண் கணிதம் (சால்டியன் நியூமராலஜி)" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden mb-2">
                 <table className="w-full border-collapse text-[10px]">
                   <tbody className="divide-y divide-stone-200">
@@ -1910,32 +2309,38 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 19: ALL 16 JATHAGA YOGAS (2 A5 PAGES - ZERO SLICE!)
+    // SECTION 37: JATHAGA YOGAS (CLASSICAL COMBINATIONS - FULL UNTRUNCATED)
     // =========================================================================
-    if (has(19)) {
+    if (has(37)) {
       const ygData = horoscope?.jathagaYogasSection19Data || {};
       const allYogas = ygData.yogas || [];
       const activeCnt = ygData.presentCount ?? allYogas.filter(y => y.isPresent).length;
-      const chunks = [
-        { key: 'sec-19a', list: allYogas.slice(0, 8), label: `1/2 (${activeCnt}/${allYogas.length})` },
-        { key: 'sec-19b', list: allYogas.slice(8, 16), label: `2/2 (${activeCnt}/${allYogas.length})` }
-      ];
-      chunks.forEach((ch) => {
-        if (ch.list.length === 0) return;
+      const yogaPageSize = 6;
+      const yogaChunks = [];
+      for (let i = 0; i < allYogas.length; i += yogaPageSize) {
+        yogaChunks.push(allYogas.slice(i, i + yogaPageSize));
+      }
+      yogaChunks.forEach((list, idx) => {
         pages.push({
-          key: ch.key,
+          key: `sec-37-${idx}`,
           render: () => (
             <div className="h-full flex flex-col">
-              <A5SectionBanner num="19" titleEn="Jathaga Yogas (Classical Combinations)" titleTa="ஜாதக யோகங்கள் (பாரம்பரிய அமைப்புகள்)" badge={ch.label} isTa={isTa} />
-              <div className="grid grid-cols-2 gap-1 flex-1 content-start">
-                {ch.list.map((yg, i) => (
-                  <div key={i} className={`border px-1.5 py-1 rounded-sm text-[8.6px] leading-tight ${yg.isPresent ? 'border-emerald-400 bg-emerald-50/40' : 'border-stone-300 bg-[#FDFBF7]'}`}>
+              <A5SectionBanner
+                num="37"
+                titleEn="Jathaga Yogas (Classical Combinations)"
+                titleTa="ஜாதக யோகங்கள் (பாரம்பரிய அமைப்புகள்)"
+                badge={`${idx + 1}/${yogaChunks.length} (${activeCnt}/${allYogas.length})`}
+                isTa={isTa}
+              />
+              <div className="grid grid-cols-2 gap-1.5 flex-1 content-start">
+                {list.map((yg, i) => (
+                  <div key={i} className={`border px-1.5 py-1 rounded-sm text-[8.4px] leading-snug ${yg.isPresent ? 'border-emerald-400 bg-emerald-50/40' : 'border-stone-300 bg-[#FDFBF7]'}`}>
                     <div className="flex justify-between font-black text-[#7A1A22]">
-                      <span className="truncate">{isTa ? yg.nameTa : yg.nameEn}</span>
+                      <span>{isTa ? yg.nameTa : yg.nameEn}</span>
                       <span className={`shrink-0 ml-1 ${yg.isPresent ? 'text-emerald-700' : 'text-stone-500'}`}>{isTa ? yg.strengthTa : yg.strengthEn}</span>
                     </div>
-                    <div className="text-stone-600 line-clamp-1">{isTa ? yg.observationTa : yg.observationEn}</div>
-                    <div className="text-stone-900 font-medium line-clamp-2">{isTa ? yg.phalanTa : yg.phalanEn}</div>
+                    <div className="text-stone-600">{isTa ? yg.observationTa : yg.observationEn}</div>
+                    <div className="text-stone-900 font-medium">{isTa ? yg.phalanTa : yg.phalanEn}</div>
                   </div>
                 ))}
               </div>
@@ -1946,27 +2351,37 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // SECTION 20: ALL 9 VIMSHOTTARI MAHA DASHAS & SIGNIFICATIONS (2 A5 PAGES)
+    // SECTION 38: ALL 9 VIMSHOTTARI MAHA DASHAS & BHUKTI SIGNIFICATIONS (FULL)
     // =========================================================================
-    if (has(20)) {
+    if (has(38)) {
       const d20 = horoscope?.dashaSection20Data || {};
       const analytics = d20.dashaAnalytics || [];
       const list = analytics.length > 0 ? analytics : dashaTable;
-      const chunks = [
-        { key: 'sec-20a', items: list.slice(0, 5), label: '1/2' },
-        { key: 'sec-20b', items: list.slice(5, 9), label: '2/2' }
-      ];
-      chunks.forEach((ch, idx) => {
-        if (ch.items.length === 0) return;
-        const isLast = idx === chunks.length - 1;
+      list.forEach((row, idx) => {
+        const isLast = idx === list.length - 1;
+        const lordId = (row.lord?.id || row.lordId || '').toLowerCase();
+        const matchingDasha = dashaTable.find(
+          d => (d.lord?.id || '').toLowerCase() === lordId || d.startDate === row.startDate
+        ) || row;
+        const bhuktis = matchingDasha?.bhuktis || [];
+        const name = isTa ? (row.lordNameTa || row.lord?.nameTa) : (row.lordNameEn || row.lord?.nameEn);
+        const yrs = row.fullYears || row.lord?.years;
+        const ph = row.phalam || {};
+
         pages.push({
-          key: ch.key,
+          key: `sec-38-${idx}`,
           render: () => (
             <div className="h-full flex flex-col justify-between">
-              <div>
-                <A5SectionBanner num="20" titleEn="Vimshottari Maha Dashas & Significations" titleTa="விம்சோத்தரி மகாதிசைகள் & பலன்கள்" badge={ch.label} isTa={isTa} />
+              <div className="flex flex-col flex-1 min-h-0">
+                <A5SectionBanner
+                  num="38"
+                  titleEn={`Vimshottari Significations: ${name || ''} Mahadasha`}
+                  titleTa={`விம்சோத்தரி பலன்கள்: ${name || ''} மகாதிசை`}
+                  badge={`${idx + 1}/${list.length}`}
+                  isTa={isTa}
+                />
                 {idx === 0 && d20.moonCoordinates && (
-                  <div className="border border-amber-300 bg-[#FAF3E0]/80 p-1.5 rounded-sm mb-1.5 text-[9px] leading-tight">
+                  <div className="border border-amber-300 bg-[#FAF3E0]/80 px-1.5 py-1 rounded-sm mb-1 text-[8.2px] leading-tight shrink-0">
                     <div className="font-black text-[#7A1A22]">
                       {isTa ? 'சந்திர ஸ்புடம் & ஜனன தசை இருப்பு கணிதம்' : 'Birth Moon Coordinates & Balance Math'}:{' '}
                       {d20.moonCoordinates.dms} • {isTa ? d20.moonCoordinates.nakNameTa : d20.moonCoordinates.nakNameEn} ({isTa ? 'பாதம்' : 'Pd'} {d20.moonCoordinates.pada})
@@ -1980,34 +2395,55 @@ export default function HoroscopeMultiPagePrint({
                     )}
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-1">
-                  {ch.items.map((row, i) => {
-                    const name = isTa ? (row.lordNameTa || row.lord?.nameTa) : (row.lordNameEn || row.lord?.nameEn);
-                    const yrs = row.fullYears || row.lord?.years;
-                    const ph = row.phalam || {};
-                    return (
-                      <div key={i} className={`border p-1 rounded-sm text-[9.8px] leading-tight ${row.isOngoingToday ? 'border-[#7A1A22] bg-amber-50/60' : 'border-stone-300 bg-[#FDFBF7]'}`}>
-                        <div className="flex justify-between font-black text-[#7A1A22] border-b border-stone-200 pb-0.5 mb-0.5">
-                          <span>{name} ({yrs} {isTa ? 'ஆ' : 'Yrs'})</span>
-                          <span className="font-mono text-stone-700">{row.startDate} → {row.endDate}</span>
-                        </div>
-                        {ph.natureTa || ph.natureEn ? (
-                          <div className="text-stone-700 font-semibold line-clamp-1">{isTa ? ph.natureTa : ph.natureEn}</div>
-                        ) : null}
-                        <div className="text-stone-900 mt-0.5 line-clamp-2">{isTa ? (ph.phalanTa || '---') : (ph.phalanEn || '---')}</div>
-                        {(ph.favorableHousesTa || ph.favorableHousesEn || ph.gemstoneTa) && (
-                          <div className="text-[9.5px] text-stone-600 mt-0.5 line-clamp-1">
-                            <strong>{isTa ? 'வீடுகள்:' : 'Fav:'}</strong> {isTa ? (ph.favorableHousesTa || '-') : (ph.favorableHousesEn || '-')} •{' '}
-                            {isTa ? `${ph.gemstoneTa || '-'} • ${ph.deityTa || '-'}` : `${ph.gemstoneEn || '-'} • ${ph.deityEn || '-'}`}
+
+                {/* Full Mahadasha Significations (Zero Truncation) */}
+                <div className={`border p-1.5 rounded-sm text-[8.6px] leading-snug mb-1 shrink-0 ${row.isOngoingToday ? 'border-[#7A1A22] bg-amber-50/60' : 'border-stone-400 bg-[#FDFBF7]'}`}>
+                  <div className="flex justify-between font-black text-[#7A1A22] border-b border-stone-200 pb-0.5 mb-0.5 text-[9.5px]">
+                    <span>
+                      {name} ({yrs} {isTa ? 'ஆண்டுகள்' : 'Years'})
+                      {row.isOngoingToday ? (isTa ? ' • நடப்பு தசை' : ' • Ongoing') : ''}
+                    </span>
+                    <span className="font-mono text-stone-700">{row.startDate} → {row.endDate}</span>
+                  </div>
+                  {(ph.natureTa || ph.natureEn) && (
+                    <div className="text-stone-800 font-bold">{isTa ? ph.natureTa : ph.natureEn}</div>
+                  )}
+                  <div className="text-stone-900 mt-0.5">{isTa ? (ph.phalanTa || '---') : (ph.phalanEn || '---')}</div>
+                  {(ph.favorableHousesTa || ph.favorableHousesEn || ph.gemstoneTa) && (
+                    <div className="text-[8.2px] text-stone-700 mt-0.5">
+                      <strong>{isTa ? 'அனுகூல வீடுகள்:' : 'Favorable Houses:'}</strong> {isTa ? (ph.favorableHousesTa || '-') : (ph.favorableHousesEn || '-')} &bull;{' '}
+                      <strong>{isTa ? 'ரத்தினம்:' : 'Gem:'}</strong> {isTa ? (ph.gemstoneTa || '-') : (ph.gemstoneEn || '-')} &bull;{' '}
+                      <strong>{isTa ? 'தெய்வம்:' : 'Deity:'}</strong> {isTa ? (ph.deityTa || '-') : (ph.deityEn || '-')}
+                    </div>
+                  )}
+                </div>
+
+                {/* All 9 Bhuktis with Full Significations */}
+                <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
+                  <div className="bg-[#FAF3E0] border-b border-stone-300 px-1.5 py-0.5 text-[8.4px] font-black text-[#7A1A22]">
+                    {isTa ? `${name} மகாதிசை — 9 புக்திகள் & முழுப் பலன்கள்` : `${name} Mahadasha — All 9 Bhuktis & Significations`}
+                  </div>
+                  <div className="divide-y divide-stone-200 text-[7.8px] leading-tight">
+                    {bhuktis.map((b, bi) => {
+                      const bLordObj = b.bhuktiLord || b.lord || {};
+                      const bId = (bLordObj.id || '').toLowerCase();
+                      const bName = isTa ? (bLordObj.nameTa || '---') : (bLordObj.nameEn || '---');
+                      const bPh = BHUKTI_PHALAM_MAP[bId] || {};
+                      return (
+                        <div key={bi} className={`px-1.5 py-[2px] ${b.isOngoingToday ? 'bg-amber-100/80' : bi % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}`}>
+                          <div className="flex justify-between font-bold text-[#7A1A22]">
+                            <span>{bName} {isTa ? 'புக்தி' : 'Bhukti'} ({isTa ? b.duration?.textTa : b.duration?.textEn})</span>
+                            <span className="font-mono text-stone-700">{b.startDate} → {b.endDate}</span>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                          <div className="text-stone-800">{isTa ? (bPh.ta || '---') : (bPh.en || '---')}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
               {isLast && (
-                <div className="text-center pt-1.5">
+                <div className="text-center pt-1 shrink-0">
                   <span className="text-[11px] font-black text-[#7A1A22] tracking-widest border-b-2 border-[#7A1A22] pb-0.5">
                     {isTa ? '|| சுபம் ||' : '|| SUBHAM ||'}
                   </span>
@@ -2020,7 +2456,7 @@ export default function HoroscopeMultiPagePrint({
     }
 
     return pages.map((p, idx) => ({ ...p, pageNo: idx + 1, totalPages: pages.length }));
-  }, [horoscope, selectedIds, isTa, birthData, chartStyle, letterhead, user, astrologerTitle, astrologerSubTitle, astrologerAddress, astrologerContact, invocationText, nativeName, dobDisplay, summary]);
+  }, [horoscope, selectedIds, isTa, birthData, chartStyle, letterhead, companyBranding, user, astrologerTitle, astrologerSubTitle, astrologerAddress, astrologerContact, invocationText, nativeName, dobDisplay, summary]);
 
   return (
     <div className="space-y-4">
@@ -2033,15 +2469,15 @@ export default function HoroscopeMultiPagePrint({
             </div>
             <div>
               <h2 className="text-base font-black text-[#7A1A22] dark:text-[#E8838B] tracking-tight flex flex-wrap items-center gap-2">
-                <span>{isTa ? 'முழுமையான 20-பிரிவு ஜாதக புத்தகம்' : 'Complete 20-Section Horoscope Booklet'}</span>
+                <span>{isTa ? 'முழுமையான 38-பிரிவு ஜாதக புத்தகம்' : 'Complete 38-Section Horoscope Booklet'}</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 font-bold border border-amber-300 dark:border-amber-700/60">
                   {isTa ? 'Half A4 (A5: 148 × 210 மி.மீ)' : 'Half A4 (A5: 148 × 210 mm)'}
                 </span>
               </h2>
               <p className="text-[11px] text-stone-600 dark:text-stone-400">
                 {isTa
-                  ? 'ஜாதகத் திரை பார்வையின் 20 பிரிவுகளும், அனைத்து அட்டவணைகள் மற்றும் சக்கரங்களுடன் Half A4 (A5: 148 × 210 mm / 5.83 × 8.27 in) அச்சு வடிவில்.'
-                  : 'All 20 Horoscope Screen View sections with complete charts, tables, and significations formatted in Half A4 (A5: 148 × 210 mm / 5.83 × 8.27 in).'}
+                  ? 'பக்கங்கள் 1–3 (முகப்பு, இறை வணக்கம், ஜோதிடர் & ஆஸ்ட்ரோஜித் விவரம்) + 38 ஜாதகப் பிரிவுகள் முழுமையாக.'
+                  : 'Pages 1–3 (Native Cover, Sacred Invocations, Astrologer & AstroJit Details) + all 38 complete Horoscope sections.'}
               </p>
             </div>
           </div>
@@ -2106,10 +2542,10 @@ export default function HoroscopeMultiPagePrint({
           </div>
         </div>
 
-        {/* 20-Section Filter Checkboxes */}
+        {/* 38-Section Filter Checkboxes */}
         <div className="flex items-center gap-2 flex-wrap">
           <button type="button" onClick={selectAll} className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/40 hover:bg-amber-200 dark:hover:bg-amber-900/60 text-[#7A1A22] dark:text-amber-300 text-[11px] font-bold cursor-pointer">
-            {isTa ? 'அனைத்தும் (20)' : 'Select All (20)'}
+            {isTa ? 'அனைத்தும் (38)' : 'Select All (38)'}
           </button>
           <button type="button" onClick={selectCore} className="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800/80 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 text-[11px] font-bold cursor-pointer">
             {isTa ? 'முக்கிய பிரிவுகள்' : 'Core Summary'}
@@ -2120,7 +2556,7 @@ export default function HoroscopeMultiPagePrint({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
-          {HOROSCOPE_20_SECTIONS.map(sec => {
+          {HOROSCOPE_38_SECTIONS.map(sec => {
             const active = selectedIds.includes(sec.id);
             return (
               <button

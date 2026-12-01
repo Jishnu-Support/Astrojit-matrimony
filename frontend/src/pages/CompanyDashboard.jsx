@@ -60,6 +60,19 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [clientNotes, setClientNotes] = useState([]);
   const [loadingClient, setLoadingClient] = useState(false);
 
+  const [brandingForm, setBrandingForm] = useState({
+    companyName: 'AstroJit',
+    tagline: 'Authentic Vedic Astrology, Matchmaking & Panchangam Platform',
+    poweredBy: 'Jishnu Infotech Private Limited',
+    website: 'https://astrojit.co.in',
+    email: 'support@astrojit.co.in',
+    phone: '+91 95668 23219',
+    address: 'Tamil Nadu, India',
+    methodology: 'Thirukanitha Ephemeris (Lahiri Ayanamsa)',
+    footerNote: 'Computer-generated Vedic Horoscope Dossier powered by AstroJit'
+  });
+  const [savingBranding, setSavingBranding] = useState(false);
+
   // Pure Unilingual helper
   const tr = (en, ta, kn, hi, te, bn) => {
     if (lang === 'ta') return ta || en;
@@ -85,8 +98,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
         API.getCompanyProducts(),
         API.getCompanyMatrimonyProfiles(),
         isSuperAdmin ? API.getCompanyAdmins() : Promise.resolve([]),
+        API.getCompanyBranding().catch(() => null),
       ];
-      const [ovData, clData, astData, venData, prodData, matData, adminsData] = await Promise.all(requests);
+      const [ovData, clData, astData, venData, prodData, matData, adminsData, brandingRes] = await Promise.all(requests);
 
       setOverview(ovData);
       setClients(clData);
@@ -95,6 +109,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
       setProducts(prodData);
       setMatrimonyProfiles(matData || []);
       setCompanyAdmins(Array.isArray(adminsData) ? adminsData : []);
+      if (brandingRes?.branding) {
+        setBrandingForm((prev) => ({ ...prev, ...brandingRes.branding }));
+      }
     } catch (err) {
       console.error('Error loading company data:', err);
     } finally {
@@ -517,6 +534,68 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     ))}
                   </div>
                 )}
+              </div>
+
+              {/* Editable Astrojit Print & Booklet Details (Displayed on Horoscope Print Page 3) */}
+              <div className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 shadow-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-stone-800 pb-3">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900 dark:text-stone-100">
+                      {tr('Astrojit Company Print Details (Horoscope Page 3)', 'ஆஸ்ட்ரோஜித் நிறுவன அச்சு விவரங்கள் (பக்கம் 3)')}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-stone-400">
+                      {tr('Displayed alongside the Astrologer details on Page 3 of the Multi-Page Horoscope Print.', 'பல-பக்க ஜாதக அச்சின் 3-வது பக்கத்தில் ஜோதிடர் விவரங்களுடன் காண்பிக்கப்படும்.')}
+                    </p>
+                  </div>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setSavingBranding(true);
+                    try {
+                      const res = await API.updateCompanyBranding(brandingForm);
+                      if (res?.branding) setBrandingForm((prev) => ({ ...prev, ...res.branding }));
+                      window.dispatchEvent(new Event('astrojit-company-branding-updated'));
+                      setActionSuccessMsg(tr('Astrojit print details saved successfully!', 'ஆஸ்ட்ரோஜித் அச்சு விவரங்கள் சேமிக்கப்பட்டன!'));
+                    } catch (err) {
+                      alert(err.message || 'Failed to save company branding');
+                    } finally {
+                      setSavingBranding(false);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"
+                >
+                  {[
+                    ['companyName', tr('Company / Brand Name', 'நிறுவனப் பெயர்')],
+                    ['poweredBy', tr('Powered By / Legal Entity', 'நிறுவனப் பதிவு பெயர்')],
+                    ['tagline', tr('Tagline / Subtitle', 'நிறுவனக் குறிப்பு')],
+                    ['website', tr('Website', 'இணையதளம்')],
+                    ['email', tr('Support Email', 'மின்னஞ்சல்')],
+                    ['phone', tr('Phone / Helpline', 'தொலைபேசி எண்')],
+                    ['address', tr('Office Address', 'அலுவலக முகவரி')],
+                    ['methodology', tr('Astrology Methodology', 'கணித முறை')],
+                    ['footerNote', tr('Booklet Footer Note', 'அடிக்குறிப்பு')],
+                  ].map(([field, label]) => (
+                    <div key={field}>
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-stone-400 mb-1">{label}</label>
+                      <input
+                        type="text"
+                        value={brandingForm[field] || ''}
+                        onChange={(e) => setBrandingForm((prev) => ({ ...prev, [field]: e.target.value }))}
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                      />
+                    </div>
+                  ))}
+                  <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingBranding}
+                      className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs disabled:opacity-60 cursor-pointer"
+                    >
+                      {savingBranding ? tr('Saving...', 'சேமிக்கப்படுகிறது...') : tr('Save Astrojit Print Details', 'ஆஸ்ட்ரோஜித் விவரங்களைச் சேமி')}
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           )}

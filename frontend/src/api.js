@@ -140,6 +140,8 @@ export const API = {
   getCompanyMatrimonyProfiles: () => apiRequest('/company/matrimony', 'GET'),
   verifyCompanyMatrimonyProfile: (id, isVerified) => apiRequest(`/company/matrimony/${id}/verify`, 'PUT', { isVerified }),
   deleteCompanyMatrimonyProfile: (id) => apiRequest(`/company/matrimony/${id}`, 'DELETE'),
+  getCompanyBranding: () => apiRequest('/company/branding', 'GET'),
+  updateCompanyBranding: (data) => apiRequest('/company/branding', 'PUT', data),
 
   // Matrimony
   getMyMatrimonyProfile: (mobile, clientId) => {

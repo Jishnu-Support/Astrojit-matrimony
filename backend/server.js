@@ -3315,6 +3315,42 @@ app.delete('/api/company/matrimony/:id', authenticate, (req, res) => {
   res.json({ message: 'Matrimony profile removed successfully' });
 });
 
+// Company Branding / Astrojit Print Details (readable by all authenticated users, editable by Company Admin)
+const DEFAULT_COMPANY_BRANDING = {
+  companyName: 'AstroJit',
+  tagline: 'Authentic Vedic Astrology, Matchmaking & Panchangam Platform',
+  poweredBy: 'Jishnu Infotech Private Limited',
+  website: 'https://astrojit.co.in',
+  email: 'support@astrojit.co.in',
+  phone: '+91 95668 23219',
+  address: 'Tamil Nadu, India',
+  methodology: 'Thirukanitha Ephemeris (Lahiri Ayanamsa)',
+  footerNote: 'Computer-generated Vedic Horoscope Dossier powered by AstroJit'
+};
+
+app.get('/api/company/branding', (req, res) => {
+  const db = readDb();
+  const stored = (db.company && db.company.branding) ? db.company.branding : {};
+  res.json({ branding: { ...DEFAULT_COMPANY_BRANDING, ...stored } });
+});
+
+app.put('/api/company/branding', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  if (!db.company) db.company = {};
+  const prev = db.company.branding || {};
+  const allowed = ['companyName', 'tagline', 'poweredBy', 'website', 'email', 'phone', 'address', 'methodology', 'footerNote'];
+  const updated = { ...DEFAULT_COMPANY_BRANDING, ...prev };
+  allowed.forEach((k) => {
+    if (req.body[k] !== undefined) updated[k] = String(req.body[k]).trim();
+  });
+  updated.updatedAt = new Date().toISOString();
+  db.company.branding = updated;
+  writeDb(db);
+  res.json({ message: 'Astrojit company details updated successfully', branding: updated });
+});
+
 // --------------------------------------------------------------------------
 // 9. VEDIC MATRIMONY SYSTEM
 // --------------------------------------------------------------------------
