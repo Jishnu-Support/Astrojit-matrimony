@@ -441,7 +441,7 @@ export default function HoroscopePagerView({ initialBirthData, astrologerProfile
     dashaBalance: isTa ? 'திசை இருப்பு:' : 'Dasha Balance at Birth:',
     currentDasha: isTa ? 'நடப்பு திசை / புக்தி:' : 'Current Dasha / Bhukti:',
     bhavaTransitions: isTa ? 'பாவக மாறுதல்:' : 'Bhava Transitions:',
-    bhodhagar: isTa ? 'போதகர்:' : 'Bhodhagar:',
+    bhodhagar: isTa ? 'போதகர்:' : 'Bodhagar:',
     vedhagar: isTa ? 'வேதகர்:' : 'Vedhagar:',
     pasagar: isTa ? 'பாசகர்:' : 'Pasagar:',
     karagar: isTa ? 'காரகர்:' : 'Karagar:',

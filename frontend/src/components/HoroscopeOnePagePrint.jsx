@@ -747,7 +747,7 @@ export default function HoroscopeOnePagePrint({
     { label: isTa ? 'பிறந்த இடம்' : 'Place of Birth', value: birthData?.placeName || birthData?.city || (isTa ? 'இந்தியா' : 'India') },
     { label: isTa ? 'அட்ச / தீர்க்கம்' : 'Lat / Long', value: `${birthData?.lat || 11.13}° N, ${birthData?.lon || 78.17}° E`, mono: true },
     { label: isTa ? 'உதயம் / அஸ்தமனம்' : 'Sunrise / Sunset', value: isTa ? `உதயம்: ${sunriseTime} AM | அஸ்தமனம்: ${sunsetTime} PM` : `Sunrise: ${sunriseTime} AM | Sunset: ${sunsetTime} PM`, mono: true },
-    { label: isTa ? 'அயனாம்சம்' : 'Ayanamsa', value: isTa ? `லஹரி: ${ayanamsaDms}` : `Lahiri: ${ayanamsaDms}`, mono: true },
+    { label: isTa ? 'அயனாம்சம்' : 'Ayanamsa', value: isTa ? `லஹிரி: ${ayanamsaDms}` : `Lahiri: ${ayanamsaDms}`, mono: true },
     { label: isTa ? 'யோகி கிரகம்' : 'Yogi Graha', value: yogiName },
     { label: isTa ? 'அவயோகி கிரகம்' : 'Ayogi Graha', value: avayogiName },
     { label: isTa ? 'லக்ன போதகர் & வேதகர்' : 'Lagna Bodhagar & Vedhagar', value: `${lagnaFourRoles.bhodhagar}, ${lagnaFourRoles.vedhagar}` },
@@ -1020,7 +1020,7 @@ export default function HoroscopeOnePagePrint({
                             {user?.name || (isTa ? 'ஜோதிடர்' : 'Astrologer')}
                           </div>
                           <div className="text-[8.5px] font-bold text-stone-600 mt-0.5">
-                            {isTa ? 'லஹரி' : 'Lahiri'}: {ayanamsaDms}
+                            {isTa ? 'லஹிரி' : 'Lahiri'}: {ayanamsaDms}
                           </div>
                         </div>
                         <img
@@ -1033,7 +1033,7 @@ export default function HoroscopeOnePagePrint({
                     ) : (
                       <div className="flex flex-col items-end justify-center">
                         <span className="inline-block px-2 py-0.5 rounded-none text-[10.5px] sm:text-[11px] font-bold bg-amber-100 text-[#7A1A22] border border-black shadow-2xs">
-                          {isTa ? 'திருக்கணித லஹரி' : 'Lahiri Ayanamsa'}
+                          {isTa ? 'திருக்கணித லஹிரி' : 'Lahiri Ayanamsa'}
                         </span>
                         <div className="text-[10px] sm:text-[10.5px] font-mono font-bold text-stone-700 mt-0.5">
                           {ayanamsaDms}
@@ -1311,7 +1311,7 @@ export default function HoroscopeOnePagePrint({
                             {user?.name || (isTa ? 'ஜோதிடர்' : 'Astrologer')}
                           </div>
                           <div className="text-[8px] font-bold text-stone-600 mt-0.5">
-                            {isTa ? 'லஹரி' : 'Lahiri'}: {ayanamsaDms}
+                            {isTa ? 'லஹிரி' : 'Lahiri'}: {ayanamsaDms}
                           </div>
                         </div>
                         <img
@@ -1324,7 +1324,7 @@ export default function HoroscopeOnePagePrint({
                     ) : (
                       <div className="flex flex-col items-end justify-center">
                         <span className="inline-block px-1.5 py-0.2 rounded-none text-[10px] sm:text-[10.5px] font-bold bg-amber-100 text-[#7A1A22] border border-black shadow-2xs">
-                          {isTa ? 'திருக்கணித லஹரி' : 'Lahiri Ayanamsa'}
+                          {isTa ? 'திருக்கணித லஹிரி' : 'Lahiri Ayanamsa'}
                         </span>
                         <div className="text-[9.5px] sm:text-[10px] font-mono font-bold text-stone-700 mt-0.5">
                           {ayanamsaDms}

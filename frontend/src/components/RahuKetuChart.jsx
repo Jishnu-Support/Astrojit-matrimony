@@ -437,7 +437,7 @@ export default function RahuKetuChart({ matchReport }) {
             {isTa ? 'ராகு (18 வருடங்கள்) & கேது (7 வருடங்கள்) மகாதிசை கால அட்டவணை' : 'Rahu (18 Yrs) & Ketu (7 Yrs) Mahadasha Operating Periods'}
           </h4>
           <span className="text-[10px] font-bold bg-teal-100 text-teal-900 dark:text-teal-300 px-2 py-0.5 rounded">
-            {isTa ? 'விம்சொத்தரி முறை' : 'Vimshottari System'}
+            {isTa ? 'விம்சோத்தரி முறை' : 'Vimshottari System'}
           </span>
         </div>
 

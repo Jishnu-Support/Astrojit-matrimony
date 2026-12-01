@@ -622,7 +622,7 @@ export default function HoroscopeA4PatrikaPrint({
                 {/* Mahadasha Bhodhagar (Bhogan), Vedhagar, Pasagar, Karagar */}
                 <div className="border-t border-black/40 pt-1 grid grid-cols-4 gap-2 text-[9.5px] text-black">
                   <div>
-                    <span className="font-semibold text-black">{isTa ? 'மகாதசை போகன்:' : 'Bhodhagar (Bhogan):'}</span>{' '}
+                    <span className="font-semibold text-black">{isTa ? 'மகாதிசை போகன்:' : 'Bodhagar (Bhogan):'}</span>{' '}
                     <strong>{mdRoleRow ? (isTa ? mdRoleRow.bhoganTa : mdRoleRow.bhoganEn) : '---'}</strong>
                   </div>
                   <div>
@@ -705,7 +705,7 @@ export default function HoroscopeA4PatrikaPrint({
 
               {/* 7. FOOTER – METHODOLOGY & SOFTWARE ATTRIBUTION */}
               <div className="border-t border-black pt-0.5 flex items-center justify-between gap-2 text-[8.5px] text-black font-bold shrink-0">
-                <span className="shrink-0">{isTa ? 'கணிப்பு முறை: திருக்கணித பஞ்சாங்கம் (லஹரி அயனாம்சம்)' : 'Methodology: Thirukanitha Ephemeris (Lahiri Ayanamsa)'}</span>
+                <span className="shrink-0">{isTa ? 'கணிப்பு முறை: திருக்கணித பஞ்சாங்கம் (லஹிரி அயனாம்சம்)' : 'Methodology: Thirukanitha Ephemeris (Lahiri Ayanamsa)'}</span>
                 <span className="text-right">
                   {isTa
                     ? 'மென்பொருள்: Astrojit @ astrojit.co.in powered by Jishnu Infotech Private Limited @ jishnuinfotech.com +91 95668 23219'

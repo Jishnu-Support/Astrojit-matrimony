@@ -328,7 +328,7 @@ export default function HoroscopeMultiPagePrint({
         [isTa ? 'பிறந்த தேதி & நேரம்' : 'Birth Date & Time', `${dobDisplay} • ${birthData?.dobTime12 || birthData?.dobTime || '---'}`],
         [isTa ? 'பிறந்த ஊர் & அட்சரேகை' : 'Place & Coordinates', `${birthData?.placeName || birthData?.city || '---'} (${latLonStr})`],
         [isTa ? 'தமிழ் தேதி / கிழமை' : 'Tamil Date / Weekday', `${isTa ? (summary?.tamilDate?.textTa || summary?.tamilDate?.ta || '---') : (summary?.tamilDate?.textEn || summary?.tamilDate?.en || '---')} • ${isTa ? (summary?.weekday?.ta || '---') : (summary?.weekday?.en || '---')}`],
-        [isTa ? 'அயனாம்சம் (லஹரி)' : 'Ayanamsha (Lahiri)', `${summary?.ayanamshaDMS || '---'} | ${isTa ? (summary?.ayanam?.ta || '---') : (summary?.ayanam?.en || '---')}`],
+        [isTa ? 'அயனாம்சம் (லஹிரி)' : 'Ayanamsha (Lahiri)', `${summary?.ayanamshaDMS || '---'} | ${isTa ? (summary?.ayanam?.ta || '---') : (summary?.ayanam?.en || '---')}`],
         [isTa ? 'ஜன்ம லக்னம் & அதிபதி' : 'Janma Lagna & Lord', `${isTa ? (summary?.lagnaTa || '---') : (summary?.lagnaEn || '---')}${lagnaDegSuffix} (${isTa ? (lagnaRoles?.lordTa || '---') : (lagnaRoles?.lordEn || '---')})`],
         [isTa ? 'ஜன்ம ராசி & நட்சத்திரம்' : 'Rasi & Nakshatra', `${isTa ? (summary?.moonSignTa || '---') : (summary?.moonSignEn || '---')} • ${isTa ? (summary?.nakshatraTa || '---') : (summary?.nakshatraEn || '---')} (${isTa ? 'பாதம்' : 'Pd'} ${summary?.moonPada || 1})`],
         [isTa ? 'திதி / பக்ஷம்' : 'Tithi & Paksha', `${isTa ? (summary?.tithiNameTa || '---') : (summary?.tithiNameEn || '---')} (${(summary?.tithiNum || 1) <= 15 ? (isTa ? 'வளர்பிறை' : 'Shukla') : (isTa ? 'தேய்பிறை' : 'Krishna')})`],
@@ -338,7 +338,7 @@ export default function HoroscopeMultiPagePrint({
         [isTa ? 'யோகி / அவயோகி / சகயோகி' : 'Yogi / Avayogi', `${isTa ? `${yogi?.yogiTa || '---'} / ${yogi?.avayogiTa || '---'}` : `${yogi?.yogiEn || '---'} / ${yogi?.avayogiEn || '---'}`}`],
         [isTa ? 'லக்ன சுபர்கள் / அசுபர்கள்' : 'Benefics / Malefics', `${isTa ? (lagnaRoles?.subharTa || '---') : (lagnaRoles?.subharEn || '---')} | ${isTa ? (lagnaRoles?.asubharTa || '---') : (lagnaRoles?.asubharEn || '---')}`],
         [isTa ? 'பாக்கிய / பாதகாதிபதி' : 'Bhagya / Badhaka Lord', `${isTa ? (lagnaRoles?.bhagyaTa || '---') : (lagnaRoles?.bhagyaEn || '---')} / ${isTa ? (lagnaRoles?.badhakaTa || '---') : (lagnaRoles?.badhakaEn || '---')}`],
-        [isTa ? 'போதகர் / வேதகர்' : 'Bhodhagar / Vedhagar', `${isTa ? (fourRoles?.bhodhagarTa || '---') : (fourRoles?.bhodhagarEn || '---')} / ${isTa ? (fourRoles?.vedhagarTa || '---') : (fourRoles?.vedhagarEn || '---')}`],
+        [isTa ? 'போதகர் / வேதகர்' : 'Bodhagar / Vedhagar', `${isTa ? (fourRoles?.bhodhagarTa || '---') : (fourRoles?.bhodhagarEn || '---')} / ${isTa ? (fourRoles?.vedhagarTa || '---') : (fourRoles?.vedhagarEn || '---')}`],
         [isTa ? 'பாசகர் / காரகர்' : 'Pasagar / Karagar', `${isTa ? (fourRoles?.pasagarTa || '---') : (fourRoles?.pasagarEn || '---')} / ${isTa ? (fourRoles?.karagarTa || '---') : (fourRoles?.karagarEn || '---')}`],
         [isTa ? 'ஜனன தசை இருப்பு' : 'Birth Dasha Balance', isTa ? (dashaBal?.textTa || '---') : (dashaBal?.textEn || '---')]
       ];
@@ -495,7 +495,7 @@ export default function HoroscopeMultiPagePrint({
                 ))}
               </div>
               <div className="text-[8.8px] text-stone-600 text-center border-t border-stone-200 pt-0.5 shrink-0">
-                {isTa ? 'பராசர திருக்கணித வர்க்கச் சக்கரங்கள் • லஹரி அயனாம்சம்' : 'Parashari Thirukanitha Divisional Vargas • Lahiri Ayanamsha'}
+                {isTa ? 'பராசர திருக்கணித வர்க்கச் சக்கரங்கள் • லஹிரி அயனாம்சம்' : 'Parashari Thirukanitha Divisional Vargas • Lahiri Ayanamsha'}
               </div>
             </div>
           )

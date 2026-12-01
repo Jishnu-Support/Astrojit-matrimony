@@ -389,7 +389,7 @@ export default function GujaDashaChart({ matchReport }) {
             {isTa ? 'செவ்வாய் தோஷம் (7 வருடங்கள்) கால அட்டவணை & தசா சந்தி ஆய்வு' : 'Guja Dosha (7-Year Mars Mahadasha) Timeline & Dasa Sandhi Verification'}
           </h4>
           <span className="text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 px-2 py-0.5 rounded">
-            {isTa ? 'விம்சொத்தரி முறை' : 'Vimshottari 120-Yr System'}
+            {isTa ? 'விம்சோத்தரி முறை' : 'Vimshottari 120-Yr System'}
           </span>
         </div>
 

@@ -384,7 +384,7 @@ export default function LetterheadBrandingModal({
                   ) : (
                     <div className="text-right">
                       <span className="inline-block px-1.5 py-0.5 text-[8.5px] font-bold bg-amber-100 text-[#7A1A22] border border-black">
-                        {isTa ? 'லஹரி' : 'Lahiri'}
+                        {isTa ? 'லஹிரி' : 'Lahiri'}
                       </span>
                     </div>
                   )}

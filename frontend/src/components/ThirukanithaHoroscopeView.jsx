@@ -1394,7 +1394,7 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
                   <span>{isTamil ? '4. விம்சோத்தரி திசா புக்தி விபரம் (120 ஆண்டுகள்)' : '4. Vimshottari Dasha & Bhukti Table (120 Years)'}</span>
                 </h2>
                 <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5 line-clamp-1">
-                  {isTamil ? 'பராசரர் முறைப்படி 120 ஆண்டுகளுக்கான 9 மகாதிகைகள் மற்றும் 81 புக்திகள் கணக்கீடு' : 'Parashari 120-Year Vimshottari Cycle with 9 Mahadashas and 81 Sub-Periods'}
+                  {isTamil ? 'பராசரர் முறைப்படி 120 ஆண்டுகளுக்கான 9 மகாதிசைகள் மற்றும் 81 புக்திகள் கணக்கீடு' : 'Parashari 120-Year Vimshottari Cycle with 9 Mahadashas and 81 Sub-Periods'}
                 </p>
               </div>
             </div>
