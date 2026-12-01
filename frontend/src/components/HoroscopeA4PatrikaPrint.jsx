@@ -94,10 +94,10 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
                       src="/sri-yantra-center.png"
                       alt=""
                       aria-hidden="true"
-                      className="pointer-events-none select-none absolute inset-0 m-auto w-[86%] h-[86%] object-contain opacity-[0.34]"
+                      className="pointer-events-none select-none absolute inset-0 m-auto w-[86%] h-[86%] object-contain opacity-[0.28]"
                       style={{ filter: 'contrast(1.45) brightness(0.65)' }}
                     />
-                    <div className="relative z-10 flex flex-col items-center justify-center bg-white/85 px-2.5 py-1 rounded-md shadow-[0_0_8px_rgba(255,255,255,0.95)]">
+                    <div className="relative z-10 flex flex-col items-center justify-center" style={{ textShadow: '0 0 3px rgba(255,255,255,0.9)' }}>
                       <span className="font-black text-[13px] text-black leading-tight">{title}</span>
                       {lagnaRasi !== undefined && RASHIS[lagnaRasi] && (
                         <span className="text-[10px] font-bold text-black mt-0.5 leading-tight">
@@ -703,10 +703,9 @@ export default function HoroscopeA4PatrikaPrint({
                 </div>
               </div>
 
-              {/* 7. FOOTER – METHODOLOGY & SOFTWARE ATTRIBUTION */}
-              <div className="border-t border-black pt-0.5 flex items-center justify-between gap-2 text-[8.5px] text-black font-bold shrink-0">
-                <span className="shrink-0">{isTa ? 'கணிப்பு முறை: திருக்கணித பஞ்சாங்கம் (லஹிரி அயனாம்சம்)' : 'Methodology: Thirukanitha Ephemeris (Lahiri Ayanamsa)'}</span>
-                <span className="text-right">
+              {/* 7. FOOTER – SOFTWARE ATTRIBUTION */}
+              <div className="border-t border-black pt-0.5 flex items-center justify-center text-[8.5px] text-black font-bold shrink-0 whitespace-nowrap">
+                <span>
                   {isTa
                     ? 'மென்பொருள்: Astrojit @ astrojit.co.in powered by Jishnu Infotech Private Limited @ jishnuinfotech.com +91 95668 23219'
                     : 'Software : Astrojit @ astrojit.co.in powered by Jishnu Infotech Private Limited @ jishnuinfotech.com +91 95668 23219'}
