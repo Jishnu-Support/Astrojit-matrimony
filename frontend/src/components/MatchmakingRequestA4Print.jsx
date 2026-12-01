@@ -3,6 +3,70 @@ import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { translateEntity } from '../matchmakingI18n';
 
+const SOUTH_CELLS = [
+  { row: 0, col: 0, rasi: 11 },
+  { row: 0, col: 1, rasi: 0 },
+  { row: 0, col: 2, rasi: 1 },
+  { row: 0, col: 3, rasi: 2 },
+  { row: 1, col: 3, rasi: 3 },
+  { row: 2, col: 3, rasi: 4 },
+  { row: 3, col: 3, rasi: 5 },
+  { row: 3, col: 2, rasi: 6 },
+  { row: 3, col: 1, rasi: 7 },
+  { row: 3, col: 0, rasi: 8 },
+  { row: 2, col: 0, rasi: 9 },
+  { row: 1, col: 0, rasi: 10 }
+];
+
+function PrintMiniRasiChart({ chartCells = [], title, subtitle, isTa }) {
+  const bySign = {};
+  (chartCells || []).forEach((c) => {
+    bySign[c.signIdx] = c;
+  });
+
+  return (
+    <div className="border border-[#7A1A22] bg-white rounded-[2px] overflow-hidden">
+      <div className="bg-[#7A1A22] text-amber-100 text-[9.5px] font-bold text-center py-0.5 px-1">
+        {title}
+      </div>
+      <div className="grid grid-cols-4 grid-rows-4 h-[44mm] relative">
+        {SOUTH_CELLS.map((cell) => {
+          const c = bySign[cell.rasi] || {};
+          const occ = c.occupants || c.planets || [];
+          const isAfflicted = Boolean(c.isAfflicted || c.hasDosha || c.highlight);
+          return (
+            <div
+              key={cell.rasi}
+              style={{ gridRowStart: cell.row + 1, gridColumnStart: cell.col + 1 }}
+              className={`border border-stone-300 p-0.5 flex flex-col justify-between text-[7.5px] leading-tight ${
+                isAfflicted ? 'bg-rose-50' : c.isLagna ? 'bg-amber-50' : 'bg-white'
+              }`}
+            >
+              <span className="text-[6.8px] text-stone-400">
+                {isTa ? (c.signTamil || '').slice(0, 3) : (c.signName || '').slice(0, 3)}
+              </span>
+              <div className="flex flex-wrap gap-x-0.5 justify-center items-center font-bold text-stone-900">
+                {occ.map((o, idx) => (
+                  <span key={idx} className={/mar|செவ்|rah|ராகு|ket|கேது/i.test(String(o.en || o.ta || o)) ? 'text-[#7A1A22]' : ''}>
+                    {typeof o === 'string' ? o : isTa ? (o.ta || o.shortTa || o.en) : (o.en || o.shortEn || o.ta)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        <div
+          style={{ gridRowStart: 2, gridRowEnd: 4, gridColumnStart: 2, gridColumnEnd: 4 }}
+          className="border border-stone-300 bg-[#FDF9F0] flex flex-col items-center justify-center p-1 text-center"
+        >
+          <span className="text-[9px] font-black text-[#7A1A22]">{title}</span>
+          {subtitle && <span className="text-[7.5px] text-stone-600 font-semibold mt-0.5">{subtitle}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MatchmakingRequestA4Print({ req, user, lang = 'en', reviewDraft = null }) {
   if (!req) return null;
 
@@ -66,23 +130,31 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
     req.astrologerReview ||
     (reviewDraft && (reviewDraft.verdict || reviewDraft.suggestions || reviewDraft.remedies) ? reviewDraft : null);
 
-  const sectionTitle = (num, en, ta) => (
-    <div className="bg-[#7A1A22] text-amber-100 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide flex justify-between items-center">
+  const sectionHeader = (num, en, ta, badge = '') => (
+    <div className="bg-[#7A1A22] text-amber-100 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide flex justify-between items-center">
       <span>{num}. {isTa ? ta : en}</span>
+      {badge && <span className="font-mono text-[9.5px] bg-black/20 px-1.5 py-0.2 rounded">{badge}</span>}
     </div>
   );
 
-  const formatStarList = (arr = []) =>
+  const formatStarItems = (arr = []) =>
     (arr || [])
-      .map((s) => (isTa ? (s.nakshatraTa || s.nameTa || s.name || s) : (s.nakshatraEn || s.nameEn || s.name || s)))
+      .map((s) => {
+        if (typeof s === 'string') return s;
+        const name = isTa ? (s.starTamil || s.nakshatraTa || s.nameTamil || s.name) : (s.starName || s.nakshatraEn || s.name);
+        const pada = isTa ? s.padaLabelTa : s.padaLabelEn;
+        return pada && !/all|அனைத்து/i.test(pada) ? `${name} (${pada})` : name;
+      })
       .filter(Boolean)
-      .slice(0, 14)
       .join(', ');
+
+  const gujaRemedies = isTa ? (guja.remediesTamil || guja.remedies || []) : (guja.remedies || []);
+  const rkRemedies = isTa ? (rk.remediesTamil || rk.remedies || []) : (rk.remedies || []);
 
   return (
     <div
       id="astrojit-matchmaking-req-a4"
-      className="bg-white text-black mx-auto p-3"
+      className="bg-white text-black mx-auto p-3 space-y-3"
       style={{
         width: '190mm',
         maxWidth: '190mm',
@@ -91,7 +163,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       }}
     >
       {/* Letterhead */}
-      <div className="border-b-2 border-[#7A1A22] pb-2 mb-3 break-inside-avoid">
+      <div className="border-b-2 border-[#7A1A22] pb-2 break-inside-avoid">
         <div className="text-center text-[10px] font-bold text-amber-800 tracking-widest uppercase">
           {invocationText}
         </div>
@@ -114,94 +186,60 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         </div>
       </div>
 
-      {/* Report Title Bar */}
-      <div className="bg-[#7A1A22] text-amber-100 px-3 py-1.5 rounded-sm flex items-center justify-between mb-2.5 break-inside-avoid">
-        <span className="text-[12.5px] font-black uppercase tracking-wide">
-          {isTa ? 'திருமணப் பொருத்த முழு ஆய்வு அறிக்கை (12 பிரிவுகள்)' : 'COMPLETE VEDIC MARRIAGE MATCHMAKING REPORT (12 SECTIONS)'}
-        </span>
-        <span className="text-[10px] font-mono">
-          {req.createdAt ? formatDobDDMMYYYY(req.createdAt.slice(0, 10)) : formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}
-        </span>
+      {/* Report Title & Client Metadata */}
+      <div className="space-y-2 break-inside-avoid">
+        <div className="bg-[#7A1A22] text-amber-100 px-3 py-1.5 rounded-sm flex items-center justify-between">
+          <span className="text-[12px] font-black uppercase tracking-wide">
+            {isTa ? 'திருமணப் பொருத்த முழு ஆய்வு அறிக்கை (12 பிரிவுகள்)' : 'COMPLETE VEDIC MARRIAGE MATCHMAKING REPORT (ALL 12 SECTIONS)'}
+          </span>
+          <span className="text-[10px] font-mono">
+            {req.createdAt ? formatDobDDMMYYYY(req.createdAt.slice(0, 10)) : formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}
+          </span>
+        </div>
+
+        <div className="border border-amber-300 bg-[#FAF3E0]/70 px-3 py-1.5 rounded-sm text-[10.5px] flex flex-wrap justify-between gap-2">
+          <div><strong>{isTa ? 'வாடிக்கையாளர்:' : 'Client:'}</strong> {req.clientName || '---'} ({req.clientMobile || '---'})</div>
+          <div><strong>{isTa ? 'நிலை:' : 'Status:'}</strong> <span className="uppercase font-bold text-[#7A1A22]">{req.status || 'completed'}</span></div>
+          {req.clientQuery && (
+            <div className="w-full border-t border-amber-200 pt-1 mt-0.5 text-stone-800">
+              <strong>{isTa ? 'வாடிக்கையாளர் கேள்வி:' : 'Client Query:'}</strong> "{req.clientQuery}"
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Client & Request Metadata */}
-      <div className="border border-amber-300 bg-[#FAF3E0]/70 px-3 py-1.5 rounded-sm mb-2.5 text-[10.5px] flex flex-wrap justify-between gap-2 break-inside-avoid">
-        <div>
-          <strong>{isTa ? 'வாடிக்கையாளர்:' : 'Client:'}</strong> {req.clientName || '---'} ({req.clientMobile || '---'})
-        </div>
-        <div>
-          <strong>{isTa ? 'நிலை:' : 'Status:'}</strong>{' '}
-          <span className="uppercase font-bold text-[#7A1A22]">{req.status || 'completed'}</span>
-        </div>
-        {req.clientQuery && (
-          <div className="w-full border-t border-amber-200 pt-1 mt-0.5 text-stone-800">
-            <strong>{isTa ? 'வாடிக்கையாளர் கேள்வி:' : 'Client Query:'}</strong> "{req.clientQuery}"
-          </div>
-        )}
-      </div>
-
-      {/* Bride & Groom Birth Details Side-by-Side */}
-      <div className="grid grid-cols-2 gap-3 mb-2.5 text-[10.5px] break-inside-avoid">
+      {/* Bride & Groom Birth + Vedic Profile Details */}
+      <div className="grid grid-cols-2 gap-3 text-[10px] break-inside-avoid">
         <div className="border border-rose-300 rounded-sm overflow-hidden">
-          <div className="bg-rose-900 text-amber-50 px-2.5 py-1 font-black text-[11px] uppercase">
-            {isTa ? 'மணமகள் விவரம் (Bride)' : 'Bride (Female) Details'}
+          <div className="bg-rose-900 text-amber-50 px-2.5 py-1 font-black text-[10.5px] uppercase">
+            {isTa ? 'மணமகள் விவரம் (Bride)' : 'Bride (Female) Birth & Vedic Profile'}
           </div>
           <table className="w-full border-collapse">
             <tbody className="divide-y divide-stone-200">
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22] w-[38%]">{isTa ? 'பெயர்' : 'Name'}</td>
-                <td className="py-1 px-2 font-bold">{girlInfo.name || '---'}</td>
-              </tr>
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த தேதி' : 'Date of Birth'}</td>
-                <td className="py-1 px-2">{formatDobDDMMYYYY(girlInfo.dob)}</td>
-              </tr>
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த நேரம்' : 'Time of Birth'}</td>
-                <td className="py-1 px-2">{girlInfo.dobTime || '---'}</td>
-              </tr>
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த ஊர்' : 'Place'}</td>
-                <td className="py-1 px-2">{girlInfo.dobPlace || '---'}</td>
-              </tr>
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'நட்சத்திரம் / ராசி' : 'Star / Rasi'}</td>
-                <td className="py-1 px-2 font-semibold">
-                  {girlNakStr || '---'}{girlTp.padam ? ` (Pd ${girlTp.padam})` : ''} / {girlRasiStr || '---'}
-                </td>
-              </tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22] w-[38%]">{isTa ? 'பெயர்' : 'Name'}</td><td className="py-1 px-2 font-bold">{girlInfo.name || '---'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த தேதி' : 'Date of Birth'}</td><td className="py-1 px-2">{formatDobDDMMYYYY(girlInfo.dob)}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த நேரம்' : 'Time of Birth'}</td><td className="py-1 px-2">{girlInfo.dobTime || '---'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த ஊர்' : 'Place'}</td><td className="py-1 px-2">{girlInfo.dobPlace || '---'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'நட்சத்திரம் / ராசி' : 'Star / Rasi'}</td><td className="py-1 px-2 font-semibold">{girlNakStr || '---'}{girlTp.padam ? ` (Pd ${girlTp.padam})` : ''} / {girlRasiStr || '---'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'கணம் / யோனி / நாடி' : 'Gana / Yoni / Nadi'}</td><td className="py-1 px-2">{girlTp.gana || '-'} / {girlTp.yoni || '-'} ({girlTp.yoniSex || '-'}) / {girlTp.nadi || '-'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பட்சி / மரம் / ரஜ்ஜு' : 'Bird / Tree / Rajju'}</td><td className="py-1 px-2">{girlTp.bird || '-'} / {girlTp.tree || '-'} / {girlTp.rajju || '-'} ({girlTp.rajjuDirection || '-'})</td></tr>
             </tbody>
           </table>
         </div>
 
         <div className="border border-indigo-300 rounded-sm overflow-hidden">
-          <div className="bg-indigo-900 text-amber-50 px-2.5 py-1 font-black text-[11px] uppercase">
-            {isTa ? 'மணமகன் விவரம் (Groom)' : 'Groom (Male) Details'}
+          <div className="bg-indigo-900 text-amber-50 px-2.5 py-1 font-black text-[10.5px] uppercase">
+            {isTa ? 'மணமகன் விவரம் (Groom)' : 'Groom (Male) Birth & Vedic Profile'}
           </div>
           <table className="w-full border-collapse">
             <tbody className="divide-y divide-stone-200">
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22] w-[38%]">{isTa ? 'பெயர்' : 'Name'}</td>
-                <td className="py-1 px-2 font-bold">{boyInfo.name || '---'}</td>
-              </tr>
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த தேதி' : 'Date of Birth'}</td>
-                <td className="py-1 px-2">{formatDobDDMMYYYY(boyInfo.dob)}</td>
-              </tr>
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த நேரம்' : 'Time of Birth'}</td>
-                <td className="py-1 px-2">{boyInfo.dobTime || '---'}</td>
-              </tr>
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த ஊர்' : 'Place'}</td>
-                <td className="py-1 px-2">{boyInfo.dobPlace || '---'}</td>
-              </tr>
-              <tr>
-                <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'நட்சத்திரம் / ராசி' : 'Star / Rasi'}</td>
-                <td className="py-1 px-2 font-semibold">
-                  {boyNakStr || '---'}{boyTp.padam ? ` (Pd ${boyTp.padam})` : ''} / {boyRasiStr || '---'}
-                </td>
-              </tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22] w-[38%]">{isTa ? 'பெயர்' : 'Name'}</td><td className="py-1 px-2 font-bold">{boyInfo.name || '---'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த தேதி' : 'Date of Birth'}</td><td className="py-1 px-2">{formatDobDDMMYYYY(boyInfo.dob)}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த நேரம்' : 'Time of Birth'}</td><td className="py-1 px-2">{boyInfo.dobTime || '---'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பிறந்த ஊர்' : 'Place'}</td><td className="py-1 px-2">{boyInfo.dobPlace || '---'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'நட்சத்திரம் / ராசி' : 'Star / Rasi'}</td><td className="py-1 px-2 font-semibold">{boyNakStr || '---'}{boyTp.padam ? ` (Pd ${boyTp.padam})` : ''} / {boyRasiStr || '---'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'கணம் / யோனி / நாடி' : 'Gana / Yoni / Nadi'}</td><td className="py-1 px-2">{boyTp.gana || '-'} / {boyTp.yoni || '-'} ({boyTp.yoniSex || '-'}) / {boyTp.nadi || '-'}</td></tr>
+              <tr><td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? 'பட்சி / மரம் / ரஜ்ஜு' : 'Bird / Tree / Rajju'}</td><td className="py-1 px-2">{boyTp.bird || '-'} / {boyTp.tree || '-'} / {boyTp.rajju || '-'} ({boyTp.rajjuDirection || '-'})</td></tr>
             </tbody>
           </table>
         </div>
@@ -209,11 +247,9 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
 
       {/* Overall Compatibility Summary */}
       {report.totalScore !== undefined && (
-        <div className="border border-[#7A1A22] bg-[#FAF3E0] rounded-sm p-2 mb-3 flex items-center justify-between text-[11px] break-inside-avoid">
+        <div className="border border-[#7A1A22] bg-[#FAF3E0] rounded-sm p-2 flex items-center justify-between text-[11px] break-inside-avoid">
           <div>
-            <div className="font-black text-[#7A1A22] text-[12px]">
-              {isTa ? 'மொத்த பொருத்த மதிப்பீடு' : 'Overall Compatibility Summary'}
-            </div>
+            <div className="font-black text-[#7A1A22] text-[12px]">{isTa ? 'மொத்த பொருத்த மதிப்பீடு' : 'Overall Compatibility Summary'}</div>
             <div className="text-stone-800 font-semibold">
               {report.compatibility} ({report.percentage}%)
               {tp.totalScore !== undefined ? ` • ${isTa ? 'தமிழ் பொருத்தம்' : 'Tamil Porutham'}: ${tp.totalScore}/${tp.maxScore || 10}` : ''}
@@ -228,19 +264,16 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
 
       {/* 1. Tamil 10 / 12 Poruthams */}
       {poruthams.length > 0 && (
-        <div className="border border-stone-400 rounded-sm overflow-hidden mb-3 break-inside-avoid">
-          <div className="bg-[#7A1A22] text-amber-100 px-2.5 py-1 text-[11px] font-black uppercase flex justify-between">
-            <span>1. {isTa ? 'தமிழ் தசப் பொருத்தம் (12 பொருத்தங்கள்)' : 'Tamil 10 / 12 Poruthams Analysis'}</span>
-            <span>{tp.totalScore ?? 0} / {tp.maxScore ?? 10}</span>
-          </div>
-          <table className="w-full border-collapse text-[10px]">
+        <div className="border border-stone-400 rounded-sm overflow-hidden break-inside-avoid">
+          {sectionHeader(1, 'Tamil 10 / 12 Classical Poruthams', 'தமிழ் தசப் பொருத்தம் (12 பொருத்தங்கள்)', `${tp.totalScore ?? 0} / ${tp.maxScore ?? 10}`)}
+          <table className="w-full border-collapse text-[9.8px]">
             <thead>
               <tr className="bg-[#FAF3E0] border-b border-stone-300 text-[#7A1A22] font-black text-left">
                 <th className="py-1 px-2">#</th>
                 <th className="py-1 px-2">{isTa ? 'பொருத்தம்' : 'Porutham'}</th>
                 <th className="py-1 px-2">{isTa ? 'நிலை' : 'Status'}</th>
                 <th className="py-1 px-2 text-center">{isTa ? 'மதிப்பெண்' : 'Pts'}</th>
-                <th className="py-1 px-2">{isTa ? 'விளக்கம்' : 'Details / Rule'}</th>
+                <th className="py-1 px-2">{isTa ? 'விளக்கம் / விதி' : 'Rule & Detailed Explanation'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-200">
@@ -249,42 +282,28 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
                 return (
                   <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
                     <td className="py-1 px-2 font-mono w-6">{idx + 1}</td>
-                    <td className="py-1 px-2 font-bold text-[#7A1A22]">
-                      {isTa ? (p.nameTamil || p.name) : (p.name || p.nameTamil)}
-                    </td>
-                    <td className={`py-1 px-2 font-bold ${isGood ? 'text-emerald-700' : 'text-rose-700'}`}>
-                      {isTa ? (p.statusTamil || p.status) : (p.status || p.statusTamil)}
-                    </td>
-                    <td className="py-1 px-2 text-center font-mono font-bold">
-                      {p.points ?? 0}/{p.maxPoints ?? 1}
-                    </td>
+                    <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? (p.nameTamil || p.name) : (p.name || p.nameTamil)}</td>
+                    <td className={`py-1 px-2 font-bold ${isGood ? 'text-emerald-700' : 'text-rose-700'}`}>{isTa ? (p.statusTamil || p.status) : (p.status || p.statusTamil)}</td>
+                    <td className="py-1 px-2 text-center font-mono font-bold">{p.points ?? 0}/{p.maxPoints ?? 1}</td>
                     <td className="py-1 px-2 text-stone-700 leading-snug">{p.rule || p.desc || '---'}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          {(tp.rajjuAnalysis?.status || tp.vedhaAnalysis?.status) && (
-            <div className="bg-[#FDFBF7] border-t border-stone-300 px-2.5 py-1 text-[10px] flex flex-wrap gap-4">
-              {tp.rajjuAnalysis?.status && (
-                <div><strong>{isTa ? 'ரஜ்ஜு:' : 'Rajju:'}</strong> {tp.rajjuAnalysis.status} {tp.rajjuAnalysis.reason ? `(${tp.rajjuAnalysis.reason})` : ''}</div>
-              )}
-              {tp.vedhaAnalysis?.status && (
-                <div><strong>{isTa ? 'வேதை:' : 'Vedha:'}</strong> {tp.vedhaAnalysis.status}</div>
-              )}
-            </div>
-          )}
+          <div className="bg-[#FDFBF7] border-t border-stone-300 px-2.5 py-1.5 text-[9.8px] grid grid-cols-3 gap-2">
+            <div><strong>{isTa ? 'ரஜ்ஜு ஆய்வு:' : 'Rajju:'}</strong> {tp.rajjuAnalysis?.hasDosha ? `${isTa ? 'தோஷம்' : 'Dosha'} (${tp.rajjuAnalysis.limbAfflicted})` : (isTa ? 'சுபம் (இல்லை)' : 'Clear (No Dosha)')}</div>
+            <div><strong>{isTa ? 'வேதை ஆய்வு:' : 'Vedha:'}</strong> {tp.vedhaAnalysis?.hasVedha ? (isTa ? 'வேதை உள்ளது' : 'Vedha Present') : (isTa ? 'சுபம் (இல்லை)' : 'Clear (No Vedha)')}</div>
+            <div><strong>{isTa ? 'சுப ஷஷ்டாஷ்டகம்:' : 'Subha 6/8:'}</strong> {tp.subhaShashtashtakam?.isSubhaShashtashtakam ? (isTa ? 'உள்ளது' : 'Yes') : (isTa ? 'இல்லை' : 'No')}</div>
+          </div>
         </div>
       )}
 
       {/* 2. Ashtakoota Guna Milan (36 Points) */}
       {kootas.length > 0 && (
-        <div className="border border-stone-400 rounded-sm overflow-hidden mb-3 break-inside-avoid">
-          <div className="bg-amber-800 text-amber-50 px-2.5 py-1 text-[11px] font-black uppercase flex justify-between">
-            <span>2. {isTa ? 'அஷ்டகூட குண மிலன் (36 புள்ளிகள்)' : 'Ashtakoota Guna Milan Matrix (36 Points)'}</span>
-            <span>{report.totalScore} / 36</span>
-          </div>
-          <table className="w-full border-collapse text-[10px]">
+        <div className="border border-stone-400 rounded-sm overflow-hidden break-inside-avoid">
+          {sectionHeader(2, 'Ashtakoota Guna Milan Matrix (36 Points)', 'அஷ்டகூட குண மிலன் (36 புள்ளிகள்)', `${report.totalScore} / 36`)}
+          <table className="w-full border-collapse text-[9.8px]">
             <thead>
               <tr className="bg-[#FAF3E0] border-b border-stone-300 text-[#7A1A22] font-black text-left">
                 <th className="py-1 px-2">{isTa ? 'கூடம்' : 'Koota'}</th>
@@ -305,147 +324,205 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         </div>
       )}
 
-      {/* 3. Guja (Chevvai) Dosha & 4. Rahu-Ketu Dosha */}
-      <div className="grid grid-cols-2 gap-3 mb-3 text-[10px] break-inside-avoid">
-        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(3, 'Chevvai (Guja) Dosha Analysis', 'செவ்வாய் தோஷ ஆய்வு')}
-          <div className="p-2 space-y-1">
-            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? (guja?.girl?.verdictTamil || guja?.girl?.verdict) : (guja?.girl?.verdict || '---')}</div>
-            <div><strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? (guja?.boy?.verdictTamil || guja?.boy?.verdict) : (guja?.boy?.verdict || '---')}</div>
-            {guja?.doshaSamyam?.verdict && (
-              <div><strong>{isTa ? 'தோஷ சாம்யம்:' : 'Dosha Samyam:'}</strong> {isTa ? (guja.doshaSamyam.verdictTamil || guja.doshaSamyam.verdict) : guja.doshaSamyam.verdict}</div>
-            )}
-            {guja?.doshaSamyam?.summary && (
-              <div className="text-stone-700 leading-snug">{guja.doshaSamyam.summary}</div>
-            )}
-          </div>
-        </div>
-
-        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(4, 'Rahu – Ketu Dosha Analysis', 'ராகு – கேது தோஷ ஆய்வு')}
-          <div className="p-2 space-y-1">
-            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? (rk?.girl?.verdictTamil || rk?.girl?.verdict) : (rk?.girl?.verdict || '---')}</div>
-            <div><strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? (rk?.boy?.verdictTamil || rk?.boy?.verdict) : (rk?.boy?.verdict || '---')}</div>
-            {rk?.doshaSamyam?.verdict && (
-              <div><strong>{isTa ? 'முடிவு:' : 'Verdict:'}</strong> {isTa ? (rk.doshaSamyam.verdictTamil || rk.doshaSamyam.verdict) : rk.doshaSamyam.verdict}</div>
-            )}
-            {rk?.doshaSamyam?.summary && (
-              <div className="text-stone-700 leading-snug">{rk.doshaSamyam.summary}</div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 5. Puthrasthanam & 6. Paksha Match */}
-      <div className="grid grid-cols-2 gap-3 mb-3 text-[10px] break-inside-avoid">
-        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(5, `Puthrasthanam (Score: ${puthra?.combinedScore ?? '-'}/100)`, `புத்திர ஸ்தானம் (${puthra?.combinedScore ?? '-'}/100)`)}
-          <div className="p-2 space-y-1">
-            <div><strong>{isTa ? 'மணமகள் 5-ம் இடம்:' : 'Bride 5th House:'}</strong> {puthra?.girl?.fifthSign || '---'} ({isTa ? puthra?.girl?.statusTa : puthra?.girl?.status || '---'})</div>
-            <div><strong>{isTa ? 'மணமகன் 5-ம் இடம்:' : 'Groom 5th House:'}</strong> {puthra?.boy?.fifthSign || '---'} ({isTa ? puthra?.boy?.statusTa : puthra?.boy?.status || '---'})</div>
-            <div className="text-stone-800 leading-snug">{isTa ? (puthra?.verdictTa || puthra?.verdictEn) : (puthra?.verdictEn || '---')}</div>
-          </div>
-        </div>
-
-        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(6, `Paksha Match (${paksha?.status || 'Checked'})`, `பக்ஷ பொருத்தம் (${paksha?.statusTa || paksha?.status || ''})`)}
-          <div className="p-2 space-y-1">
-            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? paksha?.girl?.pakshaTa : paksha?.girl?.pakshaEn} • {isTa ? paksha?.girl?.tithiNameTa : paksha?.girl?.tithiNameEn} ({paksha?.girl?.illuminationPct ?? 0}%)</div>
-            <div><strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? paksha?.boy?.pakshaTa : paksha?.boy?.pakshaEn} • {isTa ? paksha?.boy?.tithiNameTa : paksha?.boy?.tithiNameEn} ({paksha?.boy?.illuminationPct ?? 0}%)</div>
-            <div className="text-stone-800 leading-snug">{isTa ? (paksha?.verdictTa || paksha?.verdictEn) : (paksha?.verdictEn || '---')}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* 7. Mars-Venus Harmony & 8. Shashtashtagam */}
-      <div className="grid grid-cols-2 gap-3 mb-3 text-[10px] break-inside-avoid">
-        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(7, `Mars–Venus Harmony (${marsVenus?.combinedScore ?? '-'}/100)`, `செவ்வாய்–சுக்கிரன் இணக்கம் (${marsVenus?.combinedScore ?? '-'}/100)`)}
-          <div className="p-2 space-y-1">
-            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? marsVenus?.girl?.relationTa : marsVenus?.girl?.relationEn} ({isTa ? marsVenus?.girl?.statusTa : marsVenus?.girl?.status})</div>
-            <div><strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? marsVenus?.boy?.relationTa : marsVenus?.boy?.relationEn} ({isTa ? marsVenus?.boy?.statusTa : marsVenus?.boy?.status})</div>
-            <div className="text-stone-800 leading-snug">{isTa ? (marsVenus?.verdictTa || marsVenus?.verdictEn) : (marsVenus?.verdictEn || '---')}</div>
-          </div>
-        </div>
-
-        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(8, `Shashtashtagam 6/8 Check (${shasht?.score ?? '-'}/100)`, `ஷஷ்டாஷ்டகம் 6/8 ஆய்வு (${shasht?.score ?? '-'}/100)`)}
-          <div className="p-2 space-y-1">
-            <div><strong>{isTa ? 'நிலை:' : 'Status:'}</strong> {isTa ? (shasht?.statusLabelTa || shasht?.statusLabelEn) : (shasht?.statusLabelEn || '---')}</div>
-            <div className="text-stone-800 leading-snug">{isTa ? (shasht?.verdictTa || shasht?.verdictEn) : (shasht?.verdictEn || '---')}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* 9. Chandran Match & 10. Guru Blessing */}
-      <div className="grid grid-cols-2 gap-3 mb-3 text-[10px] break-inside-avoid">
-        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(9, `Chandran (Moon) Match (${chandran?.combinedScore ?? '-'}/100)`, `சந்திரன் மனப்பொருத்தம் (${chandran?.combinedScore ?? '-'}/100)`)}
-          <div className="p-2 space-y-1">
-            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? chandran?.girl?.moonRasiTa : chandran?.girl?.moonRasi} • <strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? chandran?.boy?.moonRasiTa : chandran?.boy?.moonRasi}</div>
-            <div className="text-stone-800 leading-snug">{isTa ? (chandran?.verdictTa || chandran?.verdictEn) : (chandran?.verdictEn || '---')}</div>
-          </div>
-        </div>
-
-        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(10, `Guru (Jupiter) Match (${guru?.combinedScore ?? '-'}/100)`, `குரு பலம் & ஆசி (${guru?.combinedScore ?? '-'}/100)`)}
-          <div className="p-2 space-y-1">
-            <div>
-              <strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? guru?.girl?.jupRasiTa : guru?.girl?.jupRasi} •{' '}
-              <strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? guru?.boy?.jupRasiTa : guru?.boy?.jupRasi}
+      {/* 3. Guja (Chevvai) Dosha & Dasha Sandhi Complete Section */}
+      <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
+        {sectionHeader(3, 'Chevvai (Guja) Dosha & Dasha Analysis', 'செவ்வாய் தோஷம் & தசா ஆய்வு', isTa ? guja?.doshaSamyam?.verdictTamil : guja?.doshaSamyam?.verdict)}
+        <div className="p-2.5 space-y-2 text-[9.8px]">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <div className="font-black text-rose-900">{isTa ? 'மணமகள் (Bride)' : 'Bride (Female)'}: {isTa ? guja?.girl?.verdictTamil : guja?.girl?.verdict}</div>
+              <div><strong>{isTa ? 'லக்னம் / ராசி / செவ்வாய்:' : 'Lagna / Moon / Mars:'}</strong> {isTa ? `${guja?.girl?.lagnaRasiTamil} / ${guja?.girl?.moonRasiTamil} / ${guja?.girl?.marsRasiTamil}` : `${guja?.girl?.lagnaRasi} / ${guja?.girl?.moonRasi} / ${guja?.girl?.marsRasi}`}</div>
+              <div><strong>{isTa ? 'நடப்பு தசை:' : 'Dasha Balance:'}</strong> {isTa ? guja?.girl?.dashaBalanceTamil : guja?.girl?.dashaBalance}</div>
+              {guja?.girl?.cancellations?.length > 0 && (
+                <div className="text-emerald-800"><strong>{isTa ? 'நிவர்த்தி:' : 'Exceptions:'}</strong> {guja.girl.cancellations.join('; ')}</div>
+              )}
+              {guja?.girl?.chartCells?.length > 0 && (
+                <PrintMiniRasiChart chartCells={guja.girl.chartCells} title={isTa ? 'மணமகள் செவ்வாய் சக்கரம்' : 'Bride Kuja Chart'} subtitle={guja?.girl?.lagnaRasi} isTa={isTa} />
+              )}
             </div>
-            <div className="text-stone-800 leading-snug">{isTa ? (guru?.verdictTa || guru?.verdictEn) : (guru?.verdictEn || '---')}</div>
+            <div className="space-y-1">
+              <div className="font-black text-indigo-900">{isTa ? 'மணமகன் (Groom)' : 'Groom (Male)'}: {isTa ? guja?.boy?.verdictTamil : guja?.boy?.verdict}</div>
+              <div><strong>{isTa ? 'லக்னம் / ராசி / செவ்வாய்:' : 'Lagna / Moon / Mars:'}</strong> {isTa ? `${guja?.boy?.lagnaRasiTamil} / ${guja?.boy?.moonRasiTamil} / ${guja?.boy?.marsRasiTamil}` : `${guja?.boy?.lagnaRasi} / ${guja?.boy?.moonRasi} / ${guja?.boy?.marsRasi}`}</div>
+              <div><strong>{isTa ? 'நடப்பு தசை:' : 'Dasha Balance:'}</strong> {isTa ? guja?.boy?.dashaBalanceTamil : guja?.boy?.dashaBalance}</div>
+              {guja?.boy?.cancellations?.length > 0 && (
+                <div className="text-emerald-800"><strong>{isTa ? 'நிவர்த்தி:' : 'Exceptions:'}</strong> {guja.boy.cancellations.join('; ')}</div>
+              )}
+              {guja?.boy?.chartCells?.length > 0 && (
+                <PrintMiniRasiChart chartCells={guja.boy.chartCells} title={isTa ? 'மணமகன் செவ்வாய் சக்கரம்' : 'Groom Kuja Chart'} subtitle={guja?.boy?.lagnaRasi} isTa={isTa} />
+              )}
+            </div>
+          </div>
+          {guja?.doshaSamyam?.summary && (
+            <div className="border-t border-stone-200 pt-1 text-stone-800"><strong>{isTa ? 'தோஷ சாம்யம்:' : 'Dosha Samyam Summary:'}</strong> {guja.doshaSamyam.summary}</div>
+          )}
+          {gujaRemedies.length > 0 && (
+            <div className="border-t border-stone-200 pt-1 text-stone-800">
+              <strong>{isTa ? 'பரிகாரங்கள்:' : 'Remedial Measures:'}</strong> {gujaRemedies.join(' • ')}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 4. Rahu - Ketu Dosha Complete Section */}
+      <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
+        {sectionHeader(4, 'Rahu – Ketu Sarpa Dosha Analysis', 'ராகு – கேது சர்ப்ப தோஷ ஆய்வு', isTa ? rk?.doshaSamyam?.verdictTamil : rk?.doshaSamyam?.verdict)}
+        <div className="p-2.5 space-y-2 text-[9.8px]">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <div className="font-black text-rose-900">{isTa ? 'மணமகள் (Bride)' : 'Bride (Female)'}: {isTa ? rk?.girl?.verdictTamil : rk?.girl?.verdict}</div>
+              <div><strong>{isTa ? 'ராகு / கேது:' : 'Rahu / Ketu:'}</strong> {isTa ? `${rk?.girl?.rahuRasiTamil} / ${rk?.girl?.ketuRasiTamil}` : `${rk?.girl?.rahuRasi} / ${rk?.girl?.ketuRasi}`} ({isTa ? rk?.girl?.axisNameTamil : rk?.girl?.axisName})</div>
+              {rk?.girl?.cancellations?.length > 0 && (
+                <div className="text-emerald-800"><strong>{isTa ? 'நிவர்த்தி:' : 'Exceptions:'}</strong> {rk.girl.cancellations.join('; ')}</div>
+              )}
+              {rk?.girl?.chartCells?.length > 0 && (
+                <PrintMiniRasiChart chartCells={rk.girl.chartCells} title={isTa ? 'மணமகள் ராகு-கேது சக்கரம்' : 'Bride Rahu-Ketu Chart'} subtitle={rk?.girl?.lagnaRasi} isTa={isTa} />
+              )}
+            </div>
+            <div className="space-y-1">
+              <div className="font-black text-indigo-900">{isTa ? 'மணமகன் (Groom)' : 'Groom (Male)'}: {isTa ? rk?.boy?.verdictTamil : rk?.boy?.verdict}</div>
+              <div><strong>{isTa ? 'ராகு / கேது:' : 'Rahu / Ketu:'}</strong> {isTa ? `${rk?.boy?.rahuRasiTamil} / ${rk?.boy?.ketuRasiTamil}` : `${rk?.boy?.rahuRasi} / ${rk?.boy?.ketuRasi}`} ({isTa ? rk?.boy?.axisNameTamil : rk?.boy?.axisName})</div>
+              {rk?.boy?.cancellations?.length > 0 && (
+                <div className="text-emerald-800"><strong>{isTa ? 'நிவர்த்தி:' : 'Exceptions:'}</strong> {rk.boy.cancellations.join('; ')}</div>
+              )}
+              {rk?.boy?.chartCells?.length > 0 && (
+                <PrintMiniRasiChart chartCells={rk.boy.chartCells} title={isTa ? 'மணமகன் ராகு-கேது சக்கரம்' : 'Groom Rahu-Ketu Chart'} subtitle={rk?.boy?.lagnaRasi} isTa={isTa} />
+              )}
+            </div>
+          </div>
+          {rk?.doshaSamyam?.summary && (
+            <div className="border-t border-stone-200 pt-1 text-stone-800"><strong>{isTa ? 'முடிவு:' : 'Summary:'}</strong> {rk.doshaSamyam.summary}</div>
+          )}
+          {rkRemedies.length > 0 && (
+            <div className="border-t border-stone-200 pt-1 text-stone-800">
+              <strong>{isTa ? 'பரிகாரங்கள்:' : 'Remedial Measures:'}</strong> {rkRemedies.join(' • ')}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 5. Puthrasthanam (5th House Progeny) */}
+      <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
+        {sectionHeader(5, 'Puthrasthanam (5th House Progeny & Saptamsa D7)', 'புத்திர ஸ்தானம் (5-ம் பாவம் & சப்தாம்சம் D7)', `${puthra?.combinedScore ?? '-'}/100`)}
+        <div className="p-2.5 text-[9.8px] space-y-1.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-0.5">
+              <div className="font-black text-rose-900">{isTa ? 'மணமகள் (Bride)' : 'Bride'}: {isTa ? puthra?.girl?.statusTa : puthra?.girl?.status} ({puthra?.girl?.score ?? '-'}/100)</div>
+              <div><strong>{isTa ? '5-ம் ராசி / அதிபதி:' : '5th Sign / Lord:'}</strong> {isTa ? `${puthra?.girl?.fifthRasiTa} / ${puthra?.girl?.fifthLordTa} (${puthra?.girl?.fifthLordHouse}H, ${puthra?.girl?.fifthLordDignityTa})` : `${puthra?.girl?.fifthRasi} / ${puthra?.girl?.fifthLord} (${puthra?.girl?.fifthLordHouse}H, ${puthra?.girl?.fifthLordDignity})`}</div>
+              <div><strong>{isTa ? 'குரு & D7:' : 'Jupiter & D7:'}</strong> {isTa ? `${puthra?.girl?.jupiterRasiTa} (${puthra?.girl?.jupiterHouse}H) • D7 குரு: ${puthra?.girl?.d7JupiterTa}` : `${puthra?.girl?.jupiterRasi} (${puthra?.girl?.jupiterHouse}H) • D7 Jup: ${puthra?.girl?.d7Jupiter}`}</div>
+              <div><strong>{isTa ? puthra?.girl?.sphutaNameTa : puthra?.girl?.sphutaNameEn}:</strong> {isTa ? puthra?.girl?.sphutaRasiTa : puthra?.girl?.sphutaRasi} ({puthra?.girl?.sphutaFavorable ? (isTa ? 'சுபம்' : 'Favorable') : (isTa ? 'சமம்' : 'Sensitive')})</div>
+            </div>
+            <div className="space-y-0.5">
+              <div className="font-black text-indigo-900">{isTa ? 'மணமகன் (Groom)' : 'Groom'}: {isTa ? puthra?.boy?.statusTa : puthra?.boy?.status} ({puthra?.boy?.score ?? '-'}/100)</div>
+              <div><strong>{isTa ? '5-ம் ராசி / அதிபதி:' : '5th Sign / Lord:'}</strong> {isTa ? `${puthra?.boy?.fifthRasiTa} / ${puthra?.boy?.fifthLordTa} (${puthra?.boy?.fifthLordHouse}H, ${puthra?.boy?.fifthLordDignityTa})` : `${puthra?.boy?.fifthRasi} / ${puthra?.boy?.fifthLord} (${puthra?.boy?.fifthLordHouse}H, ${puthra?.boy?.fifthLordDignity})`}</div>
+              <div><strong>{isTa ? 'குரு & D7:' : 'Jupiter & D7:'}</strong> {isTa ? `${puthra?.boy?.jupiterRasiTa} (${puthra?.boy?.jupiterHouse}H) • D7 குரு: ${puthra?.boy?.d7JupiterTa}` : `${puthra?.boy?.jupiterRasi} (${puthra?.boy?.jupiterHouse}H) • D7 Jup: ${puthra?.boy?.d7Jupiter}`}</div>
+              <div><strong>{isTa ? puthra?.boy?.sphutaNameTa : puthra?.boy?.sphutaNameEn}:</strong> {isTa ? puthra?.boy?.sphutaRasiTa : puthra?.boy?.sphutaRasi} ({puthra?.boy?.sphutaFavorable ? (isTa ? 'சுபம்' : 'Favorable') : (isTa ? 'சமம்' : 'Sensitive')})</div>
+            </div>
+          </div>
+          <div className="border-t border-stone-200 pt-1 text-stone-900 font-medium">{isTa ? (puthra?.verdictTa || puthra?.verdictEn) : (puthra?.verdictEn || '---')}</div>
+        </div>
+      </div>
+
+      {/* 6. Paksha Match & 7. Mars-Venus Harmony */}
+      <div className="grid grid-cols-2 gap-3 text-[9.8px] break-inside-avoid">
+        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
+          {sectionHeader(6, 'Paksha Match (Lunar Phase)', 'பக்ஷ பொருத்தம்', isTa ? paksha?.statusTa : paksha?.status)}
+          <div className="p-2 space-y-1">
+            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? paksha?.girl?.pakshaTa : paksha?.girl?.pakshaEn} • {isTa ? paksha?.girl?.tithiNameTa : paksha?.girl?.tithiNameEn} ({paksha?.girl?.illuminationPct ?? 0}%) — {isTa ? paksha?.girl?.strengthTa : paksha?.girl?.strengthEn}</div>
+            <div><strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? paksha?.boy?.pakshaTa : paksha?.boy?.pakshaEn} • {isTa ? paksha?.boy?.tithiNameTa : paksha?.boy?.tithiNameEn} ({paksha?.boy?.illuminationPct ?? 0}%) — {isTa ? paksha?.boy?.strengthTa : paksha?.boy?.strengthEn}</div>
+            <div className="border-t border-stone-200 pt-1 text-stone-800 leading-snug">{isTa ? (paksha?.verdictTa || paksha?.verdictEn) : (paksha?.verdictEn || '---')}</div>
+          </div>
+        </div>
+
+        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
+          {sectionHeader(7, 'Mars–Venus (Kuja–Sukra) Harmony', 'செவ்வாய்–சுக்கிரன் இணக்கம்', `${marsVenus?.combinedScore ?? '-'}/100`)}
+          <div className="p-2 space-y-1">
+            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? `${marsVenus?.girl?.marsRasiTa} / ${marsVenus?.girl?.venusRasiTa}` : `${marsVenus?.girl?.marsRasi} / ${marsVenus?.girl?.venusRasi}`} • {isTa ? marsVenus?.girl?.relationTa : marsVenus?.girl?.relationEn} ({marsVenus?.girl?.score ?? '-'}/100)</div>
+            <div><strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? `${marsVenus?.boy?.marsRasiTa} / ${marsVenus?.boy?.venusRasiTa}` : `${marsVenus?.boy?.marsRasi} / ${marsVenus?.boy?.venusRasi}`} • {isTa ? marsVenus?.boy?.relationTa : marsVenus?.boy?.relationEn} ({marsVenus?.boy?.score ?? '-'}/100)</div>
+            <div className="border-t border-stone-200 pt-1 text-stone-800 leading-snug">{isTa ? (marsVenus?.verdictTa || marsVenus?.verdictEn) : (marsVenus?.verdictEn || '---')}</div>
           </div>
         </div>
       </div>
 
-      {/* 11. Dasa Sandhi & 12. Matching Nakshatras */}
-      <div className="grid grid-cols-2 gap-3 mb-3 text-[10px] break-inside-avoid">
+      {/* 8. Shashtashtagam & 9. Chandran Match */}
+      <div className="grid grid-cols-2 gap-3 text-[9.8px] break-inside-avoid">
         <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(11, `Dasa Sandhi Check (${dasaSandhi?.score ?? '-'}/100)`, `தசா சந்தி ஆய்வு (${dasaSandhi?.score ?? '-'}/100)`)}
+          {sectionHeader(8, 'Shashtashtagam (6/8 Check)', 'ஷஷ்டாஷ்டகம் 6/8 ஆய்வு', `${shasht?.score ?? '-'}/100`)}
           <div className="p-2 space-y-1">
-            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? dasaSandhi?.girl?.currentDasha?.lordTa : dasaSandhi?.girl?.currentDasha?.lord} Dasha (Ends {dasaSandhi?.girl?.currentDasha?.endDate})</div>
-            <div><strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? dasaSandhi?.boy?.currentDasha?.lordTa : dasaSandhi?.boy?.currentDasha?.lord} Dasha (Ends {dasaSandhi?.boy?.currentDasha?.endDate})</div>
-            <div><strong>{isTa ? 'நிலை:' : 'Status:'}</strong> {isTa ? dasaSandhi?.statusLabelTa : dasaSandhi?.statusLabelEn}</div>
-            <div className="text-stone-800 leading-snug">{isTa ? (dasaSandhi?.verdictTa || dasaSandhi?.verdictEn) : (dasaSandhi?.verdictEn || '---')}</div>
+            <div><strong>{isTa ? 'ராசி அச்சு:' : 'Rasi Axis:'}</strong> {isTa ? shasht?.rasiAxis?.statusTa : shasht?.rasiAxis?.statusEn} ({shasht?.rasiAxis?.brideToGroom}/{shasht?.rasiAxis?.groomToBride})</div>
+            <div><strong>{isTa ? 'லக்ன / நவாம்ச அச்சு:' : 'Lagna / D9 Axis:'}</strong> {isTa ? shasht?.lagnaAxis?.statusTa : shasht?.lagnaAxis?.statusEn} | {isTa ? shasht?.navamsaAxis?.statusTa : shasht?.navamsaAxis?.statusEn}</div>
+            {(shasht?.cancellations || []).filter(c => c.active).length > 0 && (
+              <div className="text-emerald-800"><strong>{isTa ? 'நிவர்த்தி:' : 'Exemptions:'}</strong> {(shasht.cancellations || []).filter(c => c.active).map(c => isTa ? c.labelTa : c.labelEn).join('; ')}</div>
+            )}
+            <div className="border-t border-stone-200 pt-1 text-stone-800 leading-snug">{isTa ? (shasht?.verdictTa || shasht?.verdictEn) : (shasht?.verdictEn || '---')}</div>
           </div>
         </div>
 
         <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
-          {sectionTitle(12, 'Matching Nakshatras (27 Stars)', 'பொருந்தும் நட்சத்திரங்கள் (27 நட்சத்திரம்)')}
+          {sectionHeader(9, 'Chandran (Moon) Compatibility', 'சந்திரன் மனப்பொருத்தம்', `${chandran?.combinedScore ?? '-'}/100`)}
           <div className="p-2 space-y-1">
-            <div>
-              <strong>{isTa ? 'மணமகளுக்கு உகந்தவை (உத்தமம்):' : 'Best Stars for Bride:'}</strong>{' '}
-              <span className="text-emerald-800">{formatStarList(matchNaks?.forGirl?.uttamam) || '---'}</span>
+            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? chandran?.girl?.moonRasiTa : chandran?.girl?.moonRasi} ({isTa ? chandran?.girl?.dignityTa : chandran?.girl?.dignityEn}, D9: {isTa ? chandran?.girl?.d9MoonRasiTa : chandran?.girl?.d9MoonRasi})</div>
+            <div><strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? chandran?.boy?.moonRasiTa : chandran?.boy?.moonRasi} ({isTa ? chandran?.boy?.dignityTa : chandran?.boy?.dignityEn}, D9: {isTa ? chandran?.boy?.d9MoonRasiTa : chandran?.boy?.d9MoonRasi})</div>
+            <div><strong>{isTa ? 'சந்திர தூரம்:' : 'Moon-to-Moon:'}</strong> {chandran?.moonToMoon ?? '-'} ({chandran?.moonToMoonGood ? (isTa ? 'சுபம்' : 'Good') : (isTa ? 'சமம்' : 'Moderate')}) • <strong>D9:</strong> {chandran?.d9MoonRel || '-'}</div>
+            <div className="border-t border-stone-200 pt-1 text-stone-800 leading-snug">{isTa ? (chandran?.verdictTa || chandran?.verdictEn) : (chandran?.verdictEn || '---')}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* 10. Guru Blessing & 11. Dasa Sandhi */}
+      <div className="grid grid-cols-2 gap-3 text-[9.8px] break-inside-avoid">
+        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
+          {sectionHeader(10, 'Guru (Jupiter) Blessing Match', 'குரு பலம் & ஆசி', `${guru?.combinedScore ?? '-'}/100`)}
+          <div className="p-2 space-y-1">
+            <div><strong>{isTa ? 'மணமகள் குரு:' : 'Bride Guru:'}</strong> {isTa ? guru?.girl?.jupRasiTa : guru?.girl?.jupRasi} ({guru?.girl?.jupHouseFromLagna}H, {isTa ? guru?.girl?.dignityTa : guru?.girl?.dignityEn})</div>
+            <div><strong>{isTa ? 'மணமகன் குரு:' : 'Groom Guru:'}</strong> {isTa ? guru?.boy?.jupRasiTa : guru?.boy?.jupRasi} ({guru?.boy?.jupHouseFromLagna}H, {isTa ? guru?.boy?.dignityTa : guru?.boy?.dignityEn})</div>
+            <div><strong>{isTa ? 'கோச்சார குரு:' : 'Transit Guru:'}</strong> {isTa ? guru?.transitJupRasiTa : guru?.transitJupRasi} • <strong>{isTa ? 'குரு பலம்:' : 'Gochara Balam:'}</strong> {guru?.gocharaBothReady ? (isTa ? 'இருவருக்கும்' : 'Both') : guru?.gocharaOneReady ? (isTa ? 'ஒருவருக்கு' : 'One Partner') : (isTa ? 'பார்க்கவும்' : 'Needs Check')}</div>
+            <div className="border-t border-stone-200 pt-1 text-stone-800 leading-snug">{isTa ? (guru?.verdictTa || guru?.verdictEn) : (guru?.verdictEn || '---')}</div>
+          </div>
+        </div>
+
+        <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
+          {sectionHeader(11, 'Dasa Sandhi (Junction Check)', 'தசா சந்தி ஆய்வு', `${dasaSandhi?.score ?? '-'}/100`)}
+          <div className="p-2 space-y-1">
+            <div><strong>{isTa ? 'மணமகள்:' : 'Bride:'}</strong> {isTa ? dasaSandhi?.girl?.currentDasha?.lordTa : dasaSandhi?.girl?.currentDasha?.lord} Dasha ({isTa ? 'முடிவு:' : 'Ends'} {dasaSandhi?.girl?.currentDasha?.endDate}) • {isTa ? dasaSandhi?.girl?.birthBalanceTa : dasaSandhi?.girl?.birthBalanceEn}</div>
+            <div><strong>{isTa ? 'மணமகன்:' : 'Groom:'}</strong> {isTa ? dasaSandhi?.boy?.currentDasha?.lordTa : dasaSandhi?.boy?.currentDasha?.lord} Dasha ({isTa ? 'முடிவு:' : 'Ends'} {dasaSandhi?.boy?.currentDasha?.endDate}) • {isTa ? dasaSandhi?.boy?.birthBalanceTa : dasaSandhi?.boy?.birthBalanceEn}</div>
+            <div><strong>{isTa ? 'சந்திப்பு நிலை:' : 'Junction Status:'}</strong> {isTa ? dasaSandhi?.statusLabelTa : dasaSandhi?.statusLabelEn} ({(dasaSandhi?.collisions || []).length} {isTa ? 'சந்திப்புகள்' : 'transitions near'})</div>
+            <div className="border-t border-stone-200 pt-1 text-stone-800 leading-snug">{isTa ? (dasaSandhi?.verdictTa || dasaSandhi?.verdictEn) : (dasaSandhi?.verdictEn || '---')}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* 12. Matching Nakshatras (Full 27-Star Breakdown) */}
+      <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
+        {sectionHeader(12, 'Matching Nakshatras (Complete 27-Star Compatibility)', 'பொருந்தும் நட்சத்திரங்கள் (முழு 27 நட்சத்திரப் பட்டியல்)')}
+        <div className="p-2.5 grid grid-cols-2 gap-3 text-[9.5px]">
+          <div className="space-y-1">
+            <div className="font-black text-rose-900 border-b border-rose-200 pb-0.5">
+              {isTa ? `மணமகள் (${girlNakStr}) பொருந்தும் நட்சத்திரங்கள்` : `Compatible Stars for Bride (${girlNakStr})`}
             </div>
-            <div>
-              <strong>{isTa ? 'மணமகனுக்கு உகந்தவை (உத்தமம்):' : 'Best Stars for Groom:'}</strong>{' '}
-              <span className="text-emerald-800">{formatStarList(matchNaks?.forBoy?.uttamam) || '---'}</span>
+            <div><strong className="text-emerald-800">{isTa ? `உத்தமம் (${matchNaks?.forGirl?.counts?.uttamam ?? 0}):` : `Uttamam (${matchNaks?.forGirl?.counts?.uttamam ?? 0}):`}</strong> {formatStarItems(matchNaks?.forGirl?.uttamam) || '---'}</div>
+            <div><strong className="text-amber-800">{isTa ? `மத்திமம் (${matchNaks?.forGirl?.counts?.madhyamam ?? 0}):` : `Madhyamam (${matchNaks?.forGirl?.counts?.madhyamam ?? 0}):`}</strong> {formatStarItems(matchNaks?.forGirl?.madhyamam) || '---'}</div>
+            <div><strong className="text-rose-800">{isTa ? `தவிர்க்க (${matchNaks?.forGirl?.counts?.avoid ?? 0}):` : `Avoid (${matchNaks?.forGirl?.counts?.avoid ?? 0}):`}</strong> {formatStarItems(matchNaks?.forGirl?.avoid) || '---'}</div>
+          </div>
+          <div className="space-y-1">
+            <div className="font-black text-indigo-900 border-b border-indigo-200 pb-0.5">
+              {isTa ? `மணமகன் (${boyNakStr}) பொருந்தும் நட்சத்திரங்கள்` : `Compatible Stars for Groom (${boyNakStr})`}
             </div>
+            <div><strong className="text-emerald-800">{isTa ? `உத்தமம் (${matchNaks?.forBoy?.counts?.uttamam ?? 0}):` : `Uttamam (${matchNaks?.forBoy?.counts?.uttamam ?? 0}):`}</strong> {formatStarItems(matchNaks?.forBoy?.uttamam) || '---'}</div>
+            <div><strong className="text-amber-800">{isTa ? `மத்திமம் (${matchNaks?.forBoy?.counts?.madhyamam ?? 0}):` : `Madhyamam (${matchNaks?.forBoy?.counts?.madhyamam ?? 0}):`}</strong> {formatStarItems(matchNaks?.forBoy?.madhyamam) || '---'}</div>
+            <div><strong className="text-rose-800">{isTa ? `தவிர்க்க (${matchNaks?.forBoy?.counts?.avoid ?? 0}):` : `Avoid (${matchNaks?.forBoy?.counts?.avoid ?? 0}):`}</strong> {formatStarItems(matchNaks?.forBoy?.avoid) || '---'}</div>
           </div>
         </div>
       </div>
 
       {/* Astrologer Official Verdict, Suggestions & Remedies */}
       {activeReview && (
-        <div className="border-2 border-[#7A1A22] rounded-sm p-2.5 bg-[#FAF3E0]/50 space-y-1 text-[10.5px] mb-3 break-inside-avoid">
+        <div className="border-2 border-[#7A1A22] rounded-sm p-2.5 bg-[#FAF3E0]/50 space-y-1 text-[10.5px] break-inside-avoid">
           <div className="font-black text-[#7A1A22] text-[11.5px] uppercase border-b border-amber-300 pb-0.5">
             {isTa ? 'ஜோதிடர் அதிகாரப்பூர்வ தீர்ப்பு & பரிகாரங்கள்' : 'Astrologer Official Verdict & Remedies'}
           </div>
-          <div>
-            <strong>{isTa ? 'தீர்ப்பு:' : 'Verdict:'}</strong>{' '}
-            <span className="font-black text-emerald-800">{activeReview.verdict}</span>
-          </div>
-          {activeReview.suggestions && (
-            <div>
-              <strong>{isTa ? 'ஆலோசனை:' : 'Suggestions:'}</strong> {activeReview.suggestions}
-            </div>
-          )}
-          {activeReview.remedies && (
-            <div>
-              <strong>{isTa ? 'பரிந்துரைக்கப்பட்ட பரிகாரங்கள்:' : 'Prescribed Remedies:'}</strong> {activeReview.remedies}
-            </div>
-          )}
+          <div><strong>{isTa ? 'தீர்ப்பு:' : 'Verdict:'}</strong> <span className="font-black text-emerald-800">{activeReview.verdict}</span></div>
+          {activeReview.suggestions && <div><strong>{isTa ? 'ஆலோசனை:' : 'Suggestions:'}</strong> {activeReview.suggestions}</div>}
+          {activeReview.remedies && <div><strong>{isTa ? 'பரிந்துரைக்கப்பட்ட பரிகாரங்கள்:' : 'Prescribed Remedies:'}</strong> {activeReview.remedies}</div>}
         </div>
       )}
 
