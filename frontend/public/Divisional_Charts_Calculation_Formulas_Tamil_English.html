@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8">
+  <title>Divisional Charts (Shodashavarga D1–D60) Calculation Formulas Manual — Tamil &amp; English</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Noto+Serif+Tamil:wght@400;600;700;800&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&display=swap');
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm 12mm 14mm 12mm;
+      @bottom-right {
+        content: "Page " counter(page);
+        font-family: 'Cinzel', serif;
+        font-size: 8.5pt;
+        color: #7A1A22;
+      }
+      @bottom-left {
+        content: "வர்க்கச் சக்கரக் கணித சூத்திரங்கள் (D1–D60) • Astrojit Platform";
+        font-family: 'Noto Serif Tamil', serif;
+        font-size: 8pt;
+        color: #57534E;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    body {
+      font-family: 'Source Serif 4', 'Noto Serif Tamil', Georgia, serif;
+      font-size: 8.8pt;
+      line-height: 1.44;
+      color: #1C1917;
+      background-color: #FFFFFF;
+      margin: 0;
+      padding: 0;
+    }
+
+    .cover-page {
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      min-height: 94vh;
+      border: 3px double #7A1A22;
+      padding: 32px 24px;
+      background: radial-gradient(circle, #FCFBF8 0%, #F5EFEB 100%);
+    }
+
+    .cover-border-inner {
+      border: 1px solid #B45309;
+      padding: 30px 22px;
+      width: 100%;
+    }
+
+    .emblem {
+      font-size: 28pt;
+      color: #7A1A22;
+      margin-bottom: 10px;
+    }
+
+    h1.cover-title-ta {
+      font-family: 'Noto Serif Tamil', serif;
+      font-size: 20pt;
+      font-weight: 800;
+      color: #7A1A22;
+      margin: 8px 0 6px;
+    }
+
+    h1.cover-title-en {
+      font-family: 'Cinzel', serif;
+      font-size: 16pt;
+      font-weight: 800;
+      color: #292524;
+      letter-spacing: 0.04em;
+      margin: 0 0 14px;
+    }
+
+    .cover-sub {
+      font-size: 10pt;
+      color: #44403C;
+      max-width: 520px;
+      margin: 0 auto 18px;
+    }
+
+    .cover-badge {
+      display: inline-block;
+      border: 1px solid #7A1A22;
+      background: #FFFDF9;
+      color: #7A1A22;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 9pt;
+    }
+
+    h2.section-title {
+      font-family: 'Cinzel', 'Noto Serif Tamil', serif;
+      font-size: 11.5pt;
+      font-weight: 800;
+      color: #7A1A22;
+      border-bottom: 2px solid #7A1A22;
+      padding-bottom: 3px;
+      margin: 14px 0 8px;
+      page-break-after: avoid;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+      font-size: 8.2pt;
+    }
+
+    th, td {
+      border: 1px solid #D6D3D1;
+      padding: 4.5px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background-color: #7A1A22;
+      color: #FFFBEB;
+      font-weight: 700;
+    }
+
+    tr:nth-child(even) td {
+      background-color: #FAF8F5;
+    }
+
+    .varga-card {
+      border: 1px solid #D6D3D1;
+      border-left: 4px solid #7A1A22;
+      border-radius: 4px;
+      padding: 7px 10px;
+      margin-bottom: 8px;
+      background: #FFFFFF;
+      page-break-inside: avoid;
+    }
+
+    .varga-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid #E7E5E4;
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+    }
+
+    .varga-name {
+      font-weight: 800;
+      font-size: 9.5pt;
+      color: #7A1A22;
+    }
+
+    .varga-span {
+      font-family: monospace;
+      font-size: 8pt;
+      font-weight: 700;
+      background: #FEF3C7;
+      color: #78350F;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    .formula-box {
+      background: #F5F5F4;
+      border: 1px solid #E7E5E4;
+      padding: 4px 7px;
+      border-radius: 3px;
+      font-family: monospace;
+      font-size: 8pt;
+      margin: 4px 0;
+      color: #1C1917;
+    }
+
+    .lang-ta {
+      font-family: 'Noto Serif Tamil', serif;
+      color: #1C1917;
+      margin-bottom: 3px;
+    }
+
+    .lang-en {
+      color: #292524;
+    }
+
+    .page-break {
+      page-break-before: always;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- COVER PAGE -->
+  <div class="cover-page">
+    <div class="cover-border-inner">
+      <div class="emblem">☸</div>
+      <div style="font-size:9pt;font-weight:700;letter-spacing:0.15em;color:#78350F;text-transform:uppercase;">
+        Brihat Parashara Hora Shastra • Thirukanitha Lahiri Ayanamsa
+      </div>
+      <h1 class="cover-title-ta">வர்க்கச் சக்கரங்கள் (D1 முதல் D60 வரை) கணித சூத்திரங்கள்</h1>
+      <h1 class="cover-title-en">DIVISIONAL CHARTS (SHODASHAVARGA D1–D60)<br>CALCULATION FORMULAS MANUAL</h1>
+      <p class="cover-sub">
+        Complete bilingual (Tamil &amp; English) mathematical formulas, sign-mapping tables, and dignity rules used in the <strong>Astrojit</strong> Vedic Horoscope engine.<br>
+        <strong>ஆஸ்ட்ரோஜித் (Astrojit)</strong> திருக்கணித ஜாதக மென்பொருளில் பயன்படுத்தப்படும் 18 வர்க்கச் சக்கரங்களின் முழுமையான கணித விதிகள்.
+      </p>
+      <div class="cover-badge">Astrojit Platform • www.astrojit.co.in</div>
+    </div>
+  </div>
+
+  <!-- SECTION 1: MASTER INDEX -->
+  <h2 class="section-title">1. Master Index of Divisional Charts / வர்க்கச் சக்கரங்களின் சுருக்க அட்டவணை</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:8%;">Varga</th>
+        <th style="width:22%;">Name (English / தமிழ்)</th>
+        <th style="width:12%;">Division Span</th>
+        <th style="width:14%;">Varga Group</th>
+        <th style="width:44%;">Signification / காரகத்துவப் பலன்</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>D1</strong></td><td>Rasi / ராசி</td><td>30° 00′</td><td>Shadvarga</td><td>Physical body, destiny, general life / ஸ்தூல உடல் &amp; பொது வாழ்க்கை</td></tr>
+      <tr><td><strong>D2</strong></td><td>Hora / ஹோரை</td><td>15° 00′</td><td>Shadvarga</td><td>Wealth, prosperity &amp; liquid assets / செல்வம், தன பலம் &amp; சம்பத்து</td></tr>
+      <tr><td><strong>D3</strong></td><td>Drekkana / திரேக்காணம்</td><td>10° 00′</td><td>Shadvarga</td><td>Siblings, courage &amp; initiative / உடன்பிறப்பு &amp; பராக்கிரமம்</td></tr>
+      <tr><td><strong>D4</strong></td><td>Chaturthamsa / சதுர்த்தாம்சம்</td><td>7° 30′</td><td>Dasavarga</td><td>Fixed assets, home, land &amp; fortune / சொத்து, வீடு, நிலம் &amp; பாக்கியம்</td></tr>
+      <tr><td><strong>D6</strong></td><td>Shashtamsa / ஷஷ்டாம்சம்</td><td>5° 00′</td><td>Auxiliary</td><td>Health, diseases, debts &amp; litigation / நோய், கடன், வழக்கு &amp; எதிர்ப்பு</td></tr>
+      <tr><td><strong>D7</strong></td><td>Saptamsa / சப்தாம்சம்</td><td>4° 17′ 09″</td><td>Saptavarga</td><td>Children, progeny &amp; lineage / புத்திர பாக்கியம் &amp; சந்ததி</td></tr>
+      <tr><td><strong>D8</strong></td><td>Ashtamsa / அஷ்டாம்சம்</td><td>3° 45′</td><td>Auxiliary</td><td>Longevity, sudden events &amp; hidden karma / ஆயுள், கண்டங்கள் &amp; திடீர் திருப்பங்கள்</td></tr>
+      <tr><td><strong>D9</strong></td><td>Navamsa / நவாம்சம்</td><td>3° 20′</td><td>Shadvarga</td><td>Marriage, spouse, dharma &amp; inner strength / திருமணம், களத்திரம் &amp; தர்மம்</td></tr>
+      <tr><td><strong>D10</strong></td><td>Dasamsa / தசாம்சம்</td><td>3° 00′</td><td>Dasavarga</td><td>Career, profession, status &amp; authority / தொழில், உத்தியோகம் &amp; அதிகாரம்</td></tr>
+      <tr><td><strong>D12</strong></td><td>Dwadasamsa / துவாதசாம்சம்</td><td>2° 30′</td><td>Shadvarga</td><td>Parents &amp; ancestral lineage / பெற்றோர் &amp; முன்னோர்கள்</td></tr>
+      <tr><td><strong>D16</strong></td><td>Shodasamsa / ஷோடசாம்சம்</td><td>1° 52′ 30″</td><td>Dasavarga</td><td>Vehicles, conveyances &amp; comforts / வாகன சுகம் &amp; சுக-துக்கங்கள்</td></tr>
+      <tr><td><strong>D20</strong></td><td>Vimsamsa / விம்சாம்சம்</td><td>1° 30′</td><td>Shodashavarga</td><td>Spiritual progress, upasana &amp; devotion / உபாசனை &amp; ஆன்மீக பலன்</td></tr>
+      <tr><td><strong>D24</strong></td><td>Chaturvimsamsa / சதுர்விம்சாம்சம்</td><td>1° 15′</td><td>Shodashavarga</td><td>Higher education, knowledge &amp; intellect / உயர் கல்வி, ஞானம் &amp; வித்தை</td></tr>
+      <tr><td><strong>D27</strong></td><td>Saptavimsamsa / சப்தவிம்சாம்சம்</td><td>1° 06′ 40″</td><td>Shodashavarga</td><td>Physical vitality &amp; innate strength / உடல் பலம் &amp; ஆரோக்கியம்</td></tr>
+      <tr><td><strong>D30</strong></td><td>Trimsamsa / திரிம்சாம்சம்</td><td>Unequal</td><td>Shadvarga</td><td>Misfortunes, doshas &amp; remedies / அரிஷ்டம் &amp; தோஷ நிவர்த்தி</td></tr>
+      <tr><td><strong>D40</strong></td><td>Khavedamsa / கவேதாம்சம்</td><td>0° 45′</td><td>Shodashavarga</td><td>Auspicious &amp; inauspicious maternal karma / சுப-அசுப பலன்கள்</td></tr>
+      <tr><td><strong>D45</strong></td><td>Akshavedamsa / அக்ஷவேதாம்சம்</td><td>0° 40′</td><td>Shodashavarga</td><td>Character, ethics &amp; paternal heritage / சகல நற்குணங்கள் &amp; உண்மை இயல்பு</td></tr>
+      <tr><td><strong>D60</strong></td><td>Shashtiamsa / சஷ்டியாம்சம்</td><td>0° 30′</td><td>Dasavarga</td><td>Past-life karma &amp; subtle destiny / பூர்வ புண்ணியம் &amp; கர்ம வினை</td></tr>
+    </tbody>
+  </table>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">Base Variables / அடிப்படை கணித மாறிகள் (All Charts)</span>
+      <span class="varga-span">0°–360° Sidereal</span>
+    </div>
+    <div class="formula-box">
+      s = floor(λ / 30) mod 12   (Source Rasi Index: 0=Aries/மேஷம் ... 11=Pisces/மீனம்)<br>
+      deg = λ mod 30             (Degrees within Rasi: 0.0000° to 29.9999°)<br>
+      isOdd = (s mod 2 == 0)     (True for Odd Signs: Aries, Gemini, Leo, Libra, Sagittarius, Aquarius)<br>
+      movType = s mod 3          (0 = Movable/சரம், 1 = Fixed/ஸ்திரம், 2 = Dual/உபயம்)<br>
+      elem = s mod 4             (0 = Fire/நெருப்பு, 1 = Earth/நிலம், 2 = Air/காற்று, 3 = Water/நீர்)
+    </div>
+  </div>
+
+  <!-- SECTION 2: DETAILED FORMULAS -->
+  <div class="page-break"></div>
+  <h2 class="section-title">2. Detailed Parashari Calculation Formulas (D1 – D12) / விரிவான கணித விதிகள் (D1 – D12)</h2>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D1 — Rasi Chart / ராசி சக்கரம்</span>
+      <span class="varga-span">Span: 30° 00′ (1 part)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> நிராயண பாகையை (λ) 30°-ஆல் வகுத்து வரும் முழு எண்ணே ராசி எண் ஆகும் (0 = மேஷம் முதல் 11 = மீனம் வரை).</div>
+    <div class="lang-en"><strong>English:</strong> Sidereal longitude divided by 30° gives the Rasi sign index directly (0 = Aries through 11 = Pisces).</div>
+    <div class="formula-box">D1_Sign = floor(λ / 30) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D2 — Hora Chart / ஹோரை சக்கரம்</span>
+      <span class="varga-span">Span: 15° 00′ (2 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 15° கொண்ட 2 ஹோரைகளாகப் பிரிக்கப்படுகிறது. ஒற்றை ராசியில் 0°–15° சிம்மம் (சூரிய ஹோரை), 15°–30° கடகம் (சந்திர ஹோரை). இரட்டை ராசியில் 0°–15° கடகம், 15°–30° சிம்மம்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign is split into two 15° halves. Odd signs: 0°–15° → Leo (4, Sun), 15°–30° → Cancer (3, Moon). Even signs: 0°–15° → Cancer (3, Moon), 15°–30° → Leo (4, Sun).</div>
+    <div class="formula-box">If isOdd: (deg &lt; 15 ? 4 : 3)  |  If Even: (deg &lt; 15 ? 3 : 4)</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D3 — Drekkana Chart / திரேக்காண சக்கரம்</span>
+      <span class="varga-span">Span: 10° 00′ (3 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 10° கொண்ட 3 திரேக்காணங்களாகும். 1-ம் பகுதி (0°–10°) அதே ராசி; 2-ம் பகுதி (10°–20°) அதிலிருந்து 5-ம் ராசி (+4); 3-ம் பகுதி (20°–30°) அதிலிருந்து 9-ம் ராசி (+8).</div>
+    <div class="lang-en"><strong>English:</strong> Each sign is divided into 3 parts of 10°. Part 0 (0°–10°) maps to the same sign; Part 1 (10°–20°) to the 5th sign (+4); Part 2 (20°–30°) to the 9th sign (+8).</div>
+    <div class="formula-box">dec = floor(deg / 10)  →  D3_Sign = (s + dec × 4) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D4 — Chaturthamsa Chart / சதுர்த்தாம்சம்</span>
+      <span class="varga-span">Span: 7° 30′ (4 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 7°30′ (7.5°) கொண்ட 4 பகுதிகளாகும். 1, 2, 3, 4-ம் பகுதிகள் முறையே அதே ராசியிலிருந்து 1, 4, 7, 10-ம் கேந்திர ராசிகளில் அமையும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign is divided into 4 quadrants of 7.5°. Parts 0..3 map to the 1st, 4th, 7th, and 10th Kendra signs from the source sign.</div>
+    <div class="formula-box">dec = floor(deg / 7.5)  →  D4_Sign = (s + dec × 3) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D6 — Shashtamsa Chart / ஷஷ்டாம்சம்</span>
+      <span class="varga-span">Span: 5° 00′ (6 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 5° கொண்ட 6 பகுதிகளாகும். ஒற்றை ராசிக்கு மேஷம் (0) முதலாகவும், இரட்டை ராசிக்கு துலாம் (6) முதலாகவும் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 6 parts of 5°. Odd signs count from Aries (0 + part); Even signs count from Libra (6 + part).</div>
+    <div class="formula-box">dec = floor(deg / 5)  →  D6_Sign = (isOdd ? dec : 6 + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D7 — Saptamsa Chart / சப்தாம்சம்</span>
+      <span class="varga-span">Span: 4° 17′ 09″ (7 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 30°/7 (4°17′09″) கொண்ட 7 பகுதிகளாகும். ஒற்றை ராசிக்கு அதே ராசி முதலாகவும், இரட்டை ராசிக்கு அதிலிருந்து 7-ம் ராசி (+6) முதலாகவும் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 7 parts of 30°/7. Odd signs start counting from the same sign (s + part); Even signs start from the 7th sign (s + 6 + part).</div>
+    <div class="formula-box">dec = floor(deg / (30 / 7))  →  D7_Sign = (isOdd ? s + dec : s + 6 + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D8 — Ashtamsa Chart / அஷ்டாம்சம்</span>
+      <span class="varga-span">Span: 3° 45′ (8 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 3°45′ (3.75°) கொண்ட 8 பகுதிகளாகும். சர ராசிக்கு மேஷம் (0), ஸ்திர ராசிக்கு தனுசு (8), உபய ராசிக்கு சிம்மம் (4) முதல் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 8 parts of 3.75°. Movable signs start from Aries (0), Fixed from Sagittarius (8), and Dual from Leo (4).</div>
+    <div class="formula-box">dec = floor(deg / 3.75); start = [0, 8, 4][movType]  →  D8_Sign = (start + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D9 — Navamsa Chart / நவாம்ச சக்கரம்</span>
+      <span class="varga-span">Span: 3° 20′ (9 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 3°20′ கொண்ட 9 நவாம்சங்களாகப் பிரிக்கப்படுகிறது (360°-ல் 108 பாதங்கள்). நெருப்பு ராசிகளுக்கு மேஷம் (0), நில ராசிகளுக்கு மகரம் (9), காற்று ராசிகளுக்கு துலாம் (6), நீர் ராசிகளுக்கு கடகம் (3) முதல் தொடங்கும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 9 Navamsas of 3°20′ (108 padas across 360°). Fire signs start from Aries (0), Earth from Capricorn (9), Air from Libra (6), Water from Cancer (3).</div>
+    <div class="formula-box">D9_Sign = floor((λ × 3) / 10) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D10 — Dasamsa Chart / தசாம்சம்</span>
+      <span class="varga-span">Span: 3° 00′ (10 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 3° கொண்ட 10 பகுதிகளாகும். ஒற்றை ராசிக்கு அதே ராசி முதலாகவும், இரட்டை ராசிக்கு அதிலிருந்து 9-ம் ராசி (+8) முதலாகவும் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 10 parts of 3°. Odd signs count from the same sign (s + part); Even signs count from the 9th sign (s + 8 + part).</div>
+    <div class="formula-box">dec = floor(deg / 3)  →  D10_Sign = (isOdd ? s + dec : s + 8 + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D12 — Dwadasamsa Chart / துவாதசாம்சம்</span>
+      <span class="varga-span">Span: 2° 30′ (12 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 2°30′ (2.5°) கொண்ட 12 பகுதிகளாகும். ஒற்றை, இரட்டை வேறுபாடின்றி எப்போதும் அதே ராசி முதலாக எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 12 parts of 2.5°. Counting always begins from the same sign regardless of odd/even parity.</div>
+    <div class="formula-box">dec = floor(deg / 2.5)  →  D12_Sign = (s + dec) mod 12</div>
+  </div>
+
+  <!-- SECTION 3: D16 - D60 & BHAVA / GOCHARAM -->
+  <div class="page-break"></div>
+  <h2 class="section-title">3. Higher Divisional Charts (D16 – D60), Bhava &amp; Dignity Rules / உயர்வகை வர்க்கங்கள் (D16 – D60)</h2>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D16 — Shodasamsa Chart / ஷோடசாம்சம்</span>
+      <span class="varga-span">Span: 1° 52′ 30″ (16 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 1°52′30″ கொண்ட 16 பகுதிகளாகும். சர ராசிக்கு மேஷம் (0), ஸ்திர ராசிக்கு சிம்மம் (4), உபய ராசிக்கு தனுசு (8) முதல் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 16 parts of 30°/16. Movable signs start from Aries (0), Fixed from Leo (4), Dual from Sagittarius (8).</div>
+    <div class="formula-box">dec = floor(deg / (30 / 16)); start = [0, 4, 8][movType]  →  D16_Sign = (start + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D20 — Vimsamsa Chart / விம்சாம்சம்</span>
+      <span class="varga-span">Span: 1° 30′ (20 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 1°30′ (1.5°) கொண்ட 20 பகுதிகளாகும். சர ராசிக்கு மேஷம் (0), ஸ்திர ராசிக்கு தனுசு (8), உபய ராசிக்கு சிம்மம் (4) முதல் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 20 parts of 1.5°. Movable signs start from Aries (0), Fixed from Sagittarius (8), Dual from Leo (4).</div>
+    <div class="formula-box">dec = floor(deg / 1.5); start = [0, 8, 4][movType]  →  D20_Sign = (start + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D24 — Chaturvimsamsa (Siddhamsa) / சதுர்விம்சாம்சம்</span>
+      <span class="varga-span">Span: 1° 15′ (24 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 1°15′ (1.25°) கொண்ட 24 பகுதிகளாகும். ஒற்றை ராசிக்கு சிம்மம் (4) முதலாகவும், இரட்டை ராசிக்கு கடகம் (3) முதலாகவும் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 24 parts of 1.25°. Odd signs start from Leo (4 + part); Even signs start from Cancer (3 + part).</div>
+    <div class="formula-box">dec = floor(deg / 1.25)  →  D24_Sign = (isOdd ? 4 + dec : 3 + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D27 — Saptavimsamsa (Nakshatramsa) / சப்தவிம்சாம்சம்</span>
+      <span class="varga-span">Span: 1° 06′ 40″ (27 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 1°06′40″ (30°/27) கொண்ட 27 பகுதிகளாகும். நெருப்பு ராசிக்கு மேஷம் (0), நில ராசிக்கு கடகம் (3), காற்று ராசிக்கு துலாம் (6), நீர் ராசிக்கு மகரம் (9) முதல் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 27 parts of 30°/27. Fire starts from Aries (0), Earth from Cancer (3), Air from Libra (6), Water from Capricorn (9).</div>
+    <div class="formula-box">dec = floor(deg / (30 / 27))  →  D27_Sign = (elem × 3 + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D30 — Trimsamsa Chart / திரிம்சாம்சம்</span>
+      <span class="varga-span">Span: Unequal (5 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒற்றை ராசி: 0–5° மேஷம் (செவ்), 5–10° கும்பம் (சனி), 10–18° தனுசு (குரு), 18–25° மிதுனம் (புத), 25–30° துலாம் (சுக்). இரட்டை ராசி: 0–5° ரிஷபம் (சுக்), 5–12° கன்னி (புத), 12–20° மீனம் (குரு), 20–25° மகரம் (சனி), 25–30° விருச்சிகம் (செவ்).</div>
+    <div class="lang-en"><strong>English:</strong> Unequal Parashari planetary zones. Odd signs: 0–5° Aries, 5–10° Aquarius, 10–18° Sagittarius, 18–25° Gemini, 25–30° Libra. Even signs: 0–5° Taurus, 5–12° Virgo, 12–20° Pisces, 20–25° Capricorn, 25–30° Scorpio.</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D40 — Khavedamsa Chart / கவேதாம்சம்</span>
+      <span class="varga-span">Span: 0° 45′ (40 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 0°45′ (0.75°) கொண்ட 40 பகுதிகளாகும். ஒற்றை ராசிக்கு மேஷம் (0) முதலாகவும், இரட்டை ராசிக்கு துலாம் (6) முதலாகவும் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 40 parts of 0.75°. Odd signs start from Aries (0 + part); Even signs start from Libra (6 + part).</div>
+    <div class="formula-box">dec = floor(deg / 0.75)  →  D40_Sign = (isOdd ? dec : 6 + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D45 — Akshavedamsa Chart / அக்ஷவேதாம்சம்</span>
+      <span class="varga-span">Span: 0° 40′ (45 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 0°40′ (30°/45) கொண்ட 45 பகுதிகளாகும். சர ராசிக்கு மேஷம் (0), ஸ்திர ராசிக்கு சிம்மம் (4), உபய ராசிக்கு தனுசு (8) முதல் எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 45 parts of 30°/45. Movable signs start from Aries (0), Fixed from Leo (4), Dual from Sagittarius (8).</div>
+    <div class="formula-box">dec = floor(deg / (30 / 45)); start = [0, 4, 8][movType]  →  D45_Sign = (start + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">D60 — Shashtiamsa Chart / சஷ்டியாம்சம்</span>
+      <span class="varga-span">Span: 0° 30′ (60 parts)</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு ராசியும் 0°30′ (0.5°) கொண்ட 60 சஷ்டியாம்சங்களாகப் பிரிக்கப்படுகிறது. எப்போதும் அதே ராசி முதலாக எண்ணப்படும்.</div>
+    <div class="lang-en"><strong>English:</strong> Each sign has 60 parts of 0.5° (30 arcminutes). Counting always begins from the same source sign.</div>
+    <div class="formula-box">dec = floor(deg / 0.5)  →  D60_Sign = (s + dec) mod 12</div>
+  </div>
+
+  <div class="varga-card">
+    <div class="varga-head">
+      <span class="varga-name">Varga Dignity &amp; Vargottama Rules / வர்க்க பலம் &amp; வர்கோத்தம விதிகள்</span>
+      <span class="varga-span">Strength Evaluation</span>
+    </div>
+    <div class="lang-ta"><strong>தமிழ்:</strong> ஒவ்வொரு வர்க்க ராசியிலும் கிரகம் நிற்கும் ராசி அதன் உச்சம் (உ), ஆட்சி (ஆ), நட்பு (ந), சமம் (ச), பகை (ப) அல்லது நீசம் (நீ) எனக் கணக்கிடப்படும். D1 மற்றும் D9 ஆகிய இரண்டிலும் ஒரே ராசியில் அமரும் கிரகம் <strong>வர்கோத்தமம் (★)</strong> பெறும்.</div>
+    <div class="lang-en"><strong>English:</strong> In each divisional chart, a planet's dignity is evaluated by its Varga sign lordship: Exalted, Own Sign, Friend, Neutral, Enemy, or Debilitated. A planet occupying the exact same sign in both D1 and D9 attains <strong>Vargottama (★)</strong> strength.</div>
+  </div>
+
+</body>
+</html>
