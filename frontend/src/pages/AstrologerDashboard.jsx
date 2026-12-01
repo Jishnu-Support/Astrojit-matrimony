@@ -2470,9 +2470,9 @@ Shubham Bhavatu! 🙏`;
                         onClick={() => {
                           const p1 = isP1Manual ? manualPerson1Details : activeBirthData;
                           const p1TimeStr = isP1Manual
-                            ? (manualPerson1Details?.dobTime12 || manualPerson1Details?.dobTime || `${person1Time12.hour}:${person1Time12.minute}:${person1Time12.second} ${person1Time12.period}`)
+                            ? (manualPerson1Details?.dobTime12 || manualPerson1Details?.dobTime || `${p1TimeState.hour}:${p1TimeState.minute}:${p1TimeState.second} ${p1TimeState.period}`)
                             : (activeBirthData?.dobTime12 || activeBirthData?.dobTime || '');
-                          const partnerTimeStr = partnerDetails?.dobTime12 || partnerDetails?.dobTime || `${partnerTime12.hour}:${partnerTime12.minute}:${partnerTime12.second} ${partnerTime12.period}`;
+                          const partnerTimeStr = partnerDetails?.dobTime12 || partnerDetails?.dobTime || `${p2TimeState.hour}:${p2TimeState.minute}:${p2TimeState.second} ${p2TimeState.period}`;
                           const girlObj = isP1Male ? partnerDetails : p1;
                           const boyObj = isP1Male ? p1 : partnerDetails;
                           const girlTime = isP1Male ? partnerTimeStr : p1TimeStr;
@@ -3126,9 +3126,9 @@ Shubham Bhavatu! 🙏`;
                           onClick={() => {
                             const p1 = isP1Manual ? manualPerson1Details : activeBirthData;
                             const p1TimeStr = isP1Manual
-                              ? (manualPerson1Details?.dobTime12 || manualPerson1Details?.dobTime || `${person1Time12.hour}:${person1Time12.minute}:${person1Time12.second} ${person1Time12.period}`)
+                              ? (manualPerson1Details?.dobTime12 || manualPerson1Details?.dobTime || `${p1TimeState.hour}:${p1TimeState.minute}:${p1TimeState.second} ${p1TimeState.period}`)
                               : (activeBirthData?.dobTime12 || activeBirthData?.dobTime || '');
-                            const partnerTimeStr = partnerDetails?.dobTime12 || partnerDetails?.dobTime || `${partnerTime12.hour}:${partnerTime12.minute}:${partnerTime12.second} ${partnerTime12.period}`;
+                            const partnerTimeStr = partnerDetails?.dobTime12 || partnerDetails?.dobTime || `${p2TimeState.hour}:${p2TimeState.minute}:${p2TimeState.second} ${p2TimeState.period}`;
                             const girlObj = isP1Male ? partnerDetails : p1;
                             const boyObj = isP1Male ? p1 : partnerDetails;
                             const girlTime = isP1Male ? partnerTimeStr : p1TimeStr;
