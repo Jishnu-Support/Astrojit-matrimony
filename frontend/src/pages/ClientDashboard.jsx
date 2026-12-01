@@ -3,6 +3,7 @@ import { Calendar, User, Sparkles, ShoppingBag, Heart, Clock, Video, Phone, Shie
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import DailyPanchangam from '../components/DailyPanchangam';
 import KundliMatchmaking from '../components/KundliMatchmaking';
 import SlotBookingModal from '../components/SlotBookingModal';
@@ -311,7 +312,7 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
               {t('namaste')}, <span>{user?.name}</span>
             </h1>
             <p className="text-xs text-slate-900/80 mt-0.5 flex flex-wrap items-center gap-2 sm:gap-3 font-medium">
-              <span>{t('born')}: {user?.dob} ({user?.dobTime})</span>
+              <span>{t('born')}: {formatDobDDMMYYYY(user?.dob)} ({user?.dobTime})</span>
               <span>•</span>
               <span>{t('place')}: {user?.dobPlace}</span>
               <span>•</span>

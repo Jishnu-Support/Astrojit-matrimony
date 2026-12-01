@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { API } from '../api';
 import { formatNakshatra, formatRasi, formatDosha, formatMaritalStatus } from '../matrimonyLocalization';
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import MarriageBiodataModal from './MarriageBiodataModal';
 import AstrologerConsultationModal from './AstrologerConsultationModal';
 
@@ -2671,7 +2672,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
               </div>
 
               <div className="space-y-1 text-xs text-slate-700 dark:text-stone-300">
-                <p><strong>{tr('DOB', 'பிறந்த தேதி', 'ಹುಟ್ಟಿದ ದಿನಾಂಕ', 'जन्म तिथि')}:</strong> {user?.dob || '-'}</p>
+                <p><strong>{tr('DOB', 'பிறந்த தேதி', 'ಹುಟ್ಟಿದ ದಿನಾಂಕ', 'जन्म तिथि')}:</strong> {formatDobDDMMYYYY(user?.dob, '-')}</p>
                 <p><strong>{tr('Birth Place', 'பிறந்த இடம்', 'ಜನನ ಸ್ಥಳ', 'जन्म स्थान')}:</strong> {user?.dobPlace || '-'} {user?.dobTime ? `(${user?.dobTime})` : ''}</p>
                 <p><strong>{tr('Mobile', 'மொபைல்', 'ಮೊಬೈಲ್', 'मोबाइल')}:</strong> {user?.mobile || '-'}</p>
               </div>
@@ -2706,7 +2707,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                   <h3 className="text-base font-black text-slate-900 dark:text-stone-100">{fm.name}</h3>
 
                   <div className="space-y-1 mt-2 text-xs text-slate-600 dark:text-stone-400">
-                    <p><strong>{tr('DOB', 'பிறந்த தேதி', 'ಹುಟ್ಟಿದ ದಿನಾಂಕ', 'जन्म तिथि')}:</strong> {fm.dob} ({fm.age} {tr('Yrs', 'வயது', 'ವರ್ಷ', 'वर्ष')})</p>
+                    <p><strong>{tr('DOB', 'பிறந்த தேதி', 'ಹುಟ್ಟಿದ ದಿನಾಂಕ', 'जन्म तिथि')}:</strong> {formatDobDDMMYYYY(fm.dob, '-')} ({fm.age} {tr('Yrs', 'வயது', 'ವರ್ಷ', 'वर्ष')})</p>
                     <p><strong>{tr('Place', 'இடம்', 'ಸ್ಥಳ', 'स्थान')}:</strong> {fm.dobPlace}</p>
                     {fm.horoscope && (
                       <div className="p-2 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl my-2 text-[11px] text-amber-950 dark:text-amber-200 font-medium">

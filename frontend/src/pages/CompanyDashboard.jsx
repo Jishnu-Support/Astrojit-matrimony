@@ -6,6 +6,7 @@ import {
   UserPlus, Key, Lock, Unlock, Crown, Edit3
 } from 'lucide-react';
 import { API } from '../api';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import HoroscopeHub from '../components/HoroscopeHub';
@@ -571,7 +572,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           </div>
                           <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                             <span className="text-slate-500 dark:text-stone-400 block text-[10px] uppercase font-bold">Birth Date & Time</span>
-                            <span className="font-bold text-slate-900 dark:text-stone-100">{clientProfile?.dob} ({clientProfile?.dobTime})</span>
+                            <span className="font-bold text-slate-900 dark:text-stone-100">{formatDobDDMMYYYY(clientProfile?.dob)} ({clientProfile?.dobTime})</span>
                           </div>
                           <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                             <span className="text-slate-500 dark:text-stone-400 block text-[10px] uppercase font-bold">Birth Place</span>
@@ -647,7 +648,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                               <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400">
                                 {c.fatherName || '-'} / {c.motherName || '-'}
                               </td>
-                              <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{c.dob} @ {c.dobTime}</td>
+                              <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{formatDobDDMMYYYY(c.dob)} @ {c.dobTime}</td>
                               <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{c.dobPlace}</td>
                               <td className="py-2.5 px-2.5">
                                 {c.astrologerReferralCode ? (

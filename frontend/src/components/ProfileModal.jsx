@@ -3,6 +3,7 @@ import { User, Calendar, Clock, MapPin, Mail, Phone, ShieldCheck, Heart, Sparkle
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
 
 export default function ProfileModal({ isOpen, onClose }) {
   const { user, login } = useAuth();
@@ -182,7 +183,7 @@ export default function ProfileModal({ isOpen, onClose }) {
                       className="w-full bg-white dark:bg-[#1E1815] border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 text-xs focus:outline-hidden focus:border-amber-500 font-medium"
                     />
                   ) : (
-                    <strong className="text-slate-900 dark:text-stone-100 text-xs block py-1">{formData.dob || '—'}</strong>
+                    <strong className="text-slate-900 dark:text-stone-100 text-xs block py-1">{formatDobDDMMYYYY(formData.dob)}</strong>
                   )}
                 </div>
 

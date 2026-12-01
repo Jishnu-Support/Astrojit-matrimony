@@ -28,6 +28,7 @@ import { API } from '../api';
 import ClientRegistrationReceiptModal from './ClientRegistrationReceiptModal';
 import { COUNTRIES, GEO_DATA, parseCoordinateToDec, lookupCoordinates } from '../data/geoCoordinates';
 import { clean10DigitMobile } from '../utils/phoneUtils';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
 
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -227,7 +228,7 @@ export default function BirthDetailsIntakeCard({
     selectClient(c);
     setShowDropdown(false);
     setIsSearching(false);
-    setSearchQuery(`${c.name} (${c.mobile || c.dob || ''})`);
+    setSearchQuery(`${c.name} (${c.mobile || formatDobDDMMYYYY(c.dob, '')})`);
     setActionFeedback({
       type: 'success',
       message: isTa
@@ -480,7 +481,7 @@ Your Astrojit Client Portal account has been created successfully.
 
 ----------------------------------------
 👤 *NATIVE DETAILS*
-*DOB:* ${dobStr} | ${time12Str}
+*DOB:* ${formatDobDDMMYYYY(dobStr)} | ${time12Str}
 *Place:* ${placeStr}
 *Client Code:* ${receiptPayload.clientCode || 'CLI-' + cleanMobile.slice(-4)}
 
@@ -827,7 +828,7 @@ Shubham Bhavatu! 🙏`;
                         {c.dob && (
                           <>
                             <span>•</span>
-                            <span>📅 {c.dob} {c.dobTime ? `(${c.dobTime})` : ''}</span>
+                            <span>📅 {formatDobDDMMYYYY(c.dob)} {c.dobTime ? `(${c.dobTime})` : ''}</span>
                           </>
                         )}
                         {(c.dobPlace || c.nativePlace || c.city) && (

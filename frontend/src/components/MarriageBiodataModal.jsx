@@ -3,6 +3,7 @@ import { Printer, Download, Share2, X, Sparkles, MapPin, Phone, Mail, Award, Che
 import { useLang } from '../i18n';
 import { formatNakshatra, formatRasi, formatDosha } from '../matrimonyLocalization';
 import { printElementById } from '../utils/printHelper';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
 
 export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
   const { lang, t } = useLang();
@@ -37,7 +38,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
   };
 
   const handleWhatsAppShare = () => {
-    const text = `*AstroJit Vedic Marriage Bio-Data*\n\n*Name:* ${displayName}\n*Profile ID:* ${profile.id || profile.matrimonyId}\n*DOB:* ${profile.dob || '—'}\n*Star / Rasi:* ${star} / ${rasi}\n*Gotram:* ${gotra}\n*Education:* ${profile.highestEducation || profile.degree || '—'}\n*Occupation:* ${profile.occupation || profile.jobTitle || '—'}\n*Location:* ${profile.city || profile.workLocation || '—'}\n*Contact:* ${profile.mobile || profile.contact?.mobile || '—'}\n\n_Verified through AstroJit Vedic Matrimony_`;
+    const text = `*AstroJit Vedic Marriage Bio-Data*\n\n*Name:* ${displayName}\n*Profile ID:* ${profile.id || profile.matrimonyId}\n*DOB:* ${formatDobDDMMYYYY(profile.dob)}\n*Star / Rasi:* ${star} / ${rasi}\n*Gotram:* ${gotra}\n*Education:* ${profile.highestEducation || profile.degree || '—'}\n*Occupation:* ${profile.occupation || profile.jobTitle || '—'}\n*Location:* ${profile.city || profile.workLocation || '—'}\n*Contact:* ${profile.mobile || profile.contact?.mobile || '—'}\n\n_Verified through AstroJit Vedic Matrimony_`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
 
@@ -157,7 +158,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <span className="text-[10px] text-amber-900/70 block font-semibold">{tr('Date of Birth', 'பிறந்த தேதி')}</span>
-                  <strong className="text-slate-900">{profile.dob || '—'}</strong>
+                  <strong className="text-slate-900">{formatDobDDMMYYYY(profile.dob)}</strong>
                 </div>
                 <div>
                   <span className="text-[10px] text-amber-900/70 block font-semibold">{tr('Birth Time & Place', 'பிறந்த நேரம் & இடம்')}</span>

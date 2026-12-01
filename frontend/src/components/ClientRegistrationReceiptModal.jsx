@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import {
   Printer,
   Share2,
@@ -89,7 +90,7 @@ export default function ClientRegistrationReceiptModal({
 ----------------------------------------
 👤 *CLIENT DETAILS*
 *Name:* ${client.name}
-*DOB:* ${client.dob} | ${client.dobTime12 || client.dobTime || ''}
+*DOB:* ${formatDobDDMMYYYY(client.dob)} | ${client.dobTime12 || client.dobTime || ''}
 *Place:* ${client.dobPlace || client.nativePlace || ''}${client.coordinates ? `\n*Coordinates:* ${client.coordinates}` : ''}
 *Rasi Star Basis:* ${client.starBasis === 'sun' || astrologicalSnapshot.starBasis === 'sun' ? '☀️ Sun Star (Surya Nakshatra)' : '🌙 Moon Star (Chandra Nakshatra)'}
 *Star (Nakshatra):* ${astrologicalSnapshot.nakshatra || 'N/A'} (Pada ${astrologicalSnapshot.pada || 1})
@@ -295,7 +296,7 @@ Client Code: ${clientCode}`;
                 <div className="space-y-1.5 print:space-y-0.5 print:text-[11px]">
                   <div className="flex justify-between">
                     <span className="text-slate-600 dark:text-stone-400">Date of Birth:</span>
-                    <span className="font-mono font-bold text-slate-950 dark:text-stone-50">{client.dob}</span>
+                    <span className="font-mono font-bold text-slate-950 dark:text-stone-50">{formatDobDDMMYYYY(client.dob)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-600 dark:text-stone-400">Time of Birth:</span>

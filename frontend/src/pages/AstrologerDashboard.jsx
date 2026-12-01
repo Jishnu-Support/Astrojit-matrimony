@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import {
   User,
   Calendar,
@@ -958,7 +959,7 @@ Your Astrojit Client Portal login credentials:
 
 ----------------------------------------
 👤 *NATIVE DETAILS*
-*DOB:* ${editClientForm.dob} | ${editClientForm.dobTime}
+*DOB:* ${formatDobDDMMYYYY(editClientForm.dob)} | ${editClientForm.dobTime}
 *Place:* ${editClientForm.dobPlace}
 
 *Astrologer:* ${user?.name || 'Astrojit Astrologer'}
@@ -1009,7 +1010,7 @@ Your Astrojit Client Portal login credentials:
 
 ----------------------------------------
 👤 *NATIVE DETAILS*
-*DOB:* ${cl.dob} | ${cl.dobTime}
+*DOB:* ${formatDobDDMMYYYY(cl.dob)} | ${cl.dobTime}
 *Place:* ${cl.dobPlace || cl.nativePlace || cl.city}
 
 *Astrologer:* ${user?.name || 'Astrojit Astrologer'}
@@ -1567,7 +1568,7 @@ Shubham Bhavatu! 🙏`;
               </div>
               <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                 <span className="text-slate-500 dark:text-stone-400 block text-[10px] uppercase font-bold">Date of Birth & Time</span>
-                <span className="font-bold text-slate-900 dark:text-stone-100">{activeBirthData?.dob ? `${activeBirthData.dob} (${activeBirthData.dobTime12 || activeBirthData.dobTime})` : '—'}</span>
+                <span className="font-bold text-slate-900 dark:text-stone-100">{activeBirthData?.dob ? `${formatDobDDMMYYYY(activeBirthData.dob)} (${activeBirthData.dobTime12 || activeBirthData.dobTime})` : '—'}</span>
               </div>
               <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                 <span className="text-slate-500 dark:text-stone-400 block text-[10px] uppercase font-bold">Place of Birth</span>
@@ -1837,7 +1838,7 @@ Shubham Bhavatu! 🙏`;
                           <>
                             <p className="font-bold text-slate-900 dark:text-stone-100 text-sm">{activeBirthData.name}</p>
                             <p className="text-slate-600 dark:text-stone-400">
-                              <strong>DOB:</strong> {activeBirthData?.dob ? `${activeBirthData.dob} (${activeBirthData.dobTime12 || activeBirthData.dobTime})` : '—'}
+                              <strong>DOB:</strong> {activeBirthData?.dob ? `${formatDobDDMMYYYY(activeBirthData.dob)} (${activeBirthData.dobTime12 || activeBirthData.dobTime})` : '—'}
                             </p>
                             <p className="text-slate-600 dark:text-stone-400">
                               <strong>Place:</strong> {activeBirthData?.placeName || activeBirthData?.city || '—'}{activeBirthData?.state ? `, ${typeof activeBirthData.state === 'object' && activeBirthData.state !== null ? activeBirthData.state.name || '' : activeBirthData.state}` : ''}
@@ -2799,13 +2800,13 @@ Shubham Bhavatu! 🙏`;
                     <div>
                       <span className="font-bold text-rose-900 dark:text-rose-300 block mb-0.5">{t('brideGirlLabel')}</span>
                       <p className="text-slate-700 dark:text-stone-300">
-                        <strong>{req.girl?.name}</strong> • {t('born')}: {req.girl?.dob} ({req.girl?.dobTime}) • {req.girl?.dobPlace}
+                        <strong>{req.girl?.name}</strong> • {t('born')}: {formatDobDDMMYYYY(req.girl?.dob)} ({req.girl?.dobTime}) • {req.girl?.dobPlace}
                       </p>
                     </div>
                     <div>
                       <span className="font-bold text-indigo-900 dark:text-indigo-300 block mb-0.5">{t('groomBoyLabel')}</span>
                       <p className="text-slate-700 dark:text-stone-300">
-                        <strong>{req.boy?.name}</strong> • {t('born')}: {req.boy?.dob} ({req.boy?.dobTime}) • {req.boy?.dobPlace}
+                        <strong>{req.boy?.name}</strong> • {t('born')}: {formatDobDDMMYYYY(req.boy?.dob)} ({req.boy?.dobTime}) • {req.boy?.dobPlace}
                       </p>
                     </div>
                   </div>
@@ -3094,7 +3095,7 @@ Shubham Bhavatu! 🙏`;
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{cl.dob} ({cl.dobTime})</td>
+                      <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{formatDobDDMMYYYY(cl.dob)} ({cl.dobTime})</td>
                       <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{cl.dobPlace || cl.nativePlace || cl.city}</td>
                       <td className="py-2.5 px-2.5 text-right">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
