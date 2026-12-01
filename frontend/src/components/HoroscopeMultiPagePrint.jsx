@@ -500,6 +500,7 @@ export default function HoroscopeMultiPagePrint({
                   {[
                     [isTa ? 'பெயர்' : 'Name', nativeName],
                     [isTa ? 'பிறந்த தேதி (D.O.B)' : 'Date of Birth (D.O.B)', dobDisplay],
+                    [isTa ? 'தற்போதைய வயது' : 'Current Age', summary?.age ? `${summary.age.years} ${isTa ? 'ஆ' : 'Yrs'} ${summary.age.months} ${isTa ? 'மா' : 'M'} ${summary.age.days} ${isTa ? 'நா' : 'D'}` : '---'],
                     [isTa ? 'பிறந்த நேரம்' : 'Time of Birth', birthData?.dobTime12 || birthData?.dobTime || '---'],
                     [isTa ? 'பாலினம்' : 'Gender', nativeGenderStr],
                     [isTa ? 'பிறந்த ஊர்' : 'Place of Birth', birthData?.placeName || birthData?.city || '---'],
@@ -940,6 +941,22 @@ export default function HoroscopeMultiPagePrint({
     // =========================================================================
     if (has(13)) {
       const totalMdCount = dashaTable.length;
+      const currentAgeStr = summary?.age
+        ? `${summary.age.years}${isTa ? 'ஆ' : 'y'} ${summary.age.months}${isTa ? 'மா' : 'm'} ${summary.age.days}${isTa ? 'நா' : 'd'}`
+        : '---';
+      const parseDmy = (s) => {
+        if (!s) return null;
+        const p = String(s).trim().split(/[-/.]/).map(Number);
+        if (p.length !== 3 || p.some(isNaN)) return null;
+        return p[0] > 1000 ? new Date(p[0], p[1] - 1, p[2]) : new Date(p[2], p[1] - 1, p[0]);
+      };
+      const dobDt = parseDmy(birthData?.dob || summary?.dob);
+      const ageYrAt = (dateStr) => {
+        const dt = parseDmy(dateStr);
+        if (!dobDt || !dt) return null;
+        return Math.max(0, Math.floor((dt.getTime() - dobDt.getTime()) / (365.25 * 86400000)));
+      };
+
       dashaTable.forEach((d, dIdx) => {
         const bhuktis = d.bhuktis || [];
         const bhChunks = [
@@ -947,6 +964,11 @@ export default function HoroscopeMultiPagePrint({
           bhuktis.slice(3, 6),
           bhuktis.slice(6, 9)
         ].filter(c => c.length > 0);
+        const mdAgeStart = ageYrAt(d.startDate);
+        const mdAgeEnd = ageYrAt(d.endDate);
+        const mdAgeBadge = (mdAgeStart !== null && mdAgeEnd !== null)
+          ? ` • ${isTa ? 'வயது' : 'Age'} ${mdAgeStart}–${mdAgeEnd}`
+          : '';
 
         bhChunks.forEach((bhGroup, cIdx) => {
           const isVeryFirstPage = dIdx === 0 && cIdx === 0;
@@ -963,21 +985,25 @@ export default function HoroscopeMultiPagePrint({
                     isTa={isTa}
                   />
                   {isVeryFirstPage && (
-                    <div className="grid grid-cols-3 gap-1.5 mb-1 text-[9.8px] bg-[#FAF3E0] border border-amber-300 p-1 rounded-sm shrink-0">
+                    <div className="grid grid-cols-4 gap-1.5 mb-1 text-[9.5px] bg-[#FAF3E0] border border-amber-300 p-1 rounded-sm shrink-0">
                       <div>
-                        <span className="text-stone-500 text-[8.8px] block">{isTa ? 'நடப்பு தசை' : 'Current Mahadasha'}</span>
+                        <span className="text-stone-500 text-[8.5px] block">{isTa ? 'தற்போதைய வயது' : 'Current Age'}</span>
+                        <strong className="text-[#7A1A22]">{currentAgeStr}</strong>
+                      </div>
+                      <div>
+                        <span className="text-stone-500 text-[8.5px] block">{isTa ? 'நடப்பு தசை' : 'Current Mahadasha'}</span>
                         <strong className="text-[#7A1A22]">{isTa ? curDasha?.mahadasha?.nameTa : curDasha?.mahadasha?.nameEn}</strong>{' '}
-                        <span className="text-[8.8px] text-stone-600">({curDasha?.dashaDaysRemaining ?? curDasha?.daysRemaining ?? '-'} {isTa ? 'நா' : 'd'})</span>
+                        <span className="text-[8.5px] text-stone-600">({curDasha?.dashaDaysRemaining ?? curDasha?.daysRemaining ?? '-'} {isTa ? 'நா' : 'd'})</span>
                       </div>
                       <div>
-                        <span className="text-stone-500 text-[8.8px] block">{isTa ? 'நடப்பு புக்தி' : 'Current Bhukti'}</span>
+                        <span className="text-stone-500 text-[8.5px] block">{isTa ? 'நடப்பு புக்தி' : 'Current Bhukti'}</span>
                         <strong className="text-[#7A1A22]">{isTa ? curDasha?.bhukti?.nameTa : curDasha?.bhukti?.nameEn}</strong>{' '}
-                        <span className="text-[8.8px] text-stone-600 font-mono">{curDasha?.startDate} → {curDasha?.endDate}</span>
+                        <span className="text-[8.5px] text-stone-600 font-mono">{curDasha?.startDate} → {curDasha?.endDate}</span>
                       </div>
                       <div>
-                        <span className="text-stone-500 text-[8.8px] block">{isTa ? 'நடப்பு அந்தரம்' : 'Current Antara'}</span>
+                        <span className="text-stone-500 text-[8.5px] block">{isTa ? 'நடப்பு அந்தரம்' : 'Current Antara'}</span>
                         <strong className="text-[#7A1A22]">{isTa ? curDasha?.antara?.nameTa : curDasha?.antara?.nameEn}</strong>{' '}
-                        <span className="text-[8.8px] text-stone-600 font-mono">{curDasha?.antaraStartDate} → {curDasha?.antaraEndDate}</span>
+                        <span className="text-[8.5px] text-stone-600 font-mono">{curDasha?.antaraStartDate} → {curDasha?.antaraEndDate}</span>
                       </div>
                     </div>
                   )}
@@ -987,6 +1013,7 @@ export default function HoroscopeMultiPagePrint({
                       {isTa ? `${d.lord?.nameTa} மகாதிசை` : `${d.lord?.nameEn} Mahadasha`} ({d.lord?.years} {isTa ? 'ஆண்டுகள்' : 'Yrs'})
                       {d.isBirthDasha ? (isTa ? ' • ஜனன தசை' : ' • Birth Dasha') : ''}
                       {d.isOngoingToday ? (isTa ? ' • நடப்பு' : ' • Ongoing') : ''}
+                      {mdAgeBadge}
                     </span>
                     <span className="font-mono text-stone-700">{d.startDate} → {d.endDate}</span>
                   </div>
@@ -995,10 +1022,15 @@ export default function HoroscopeMultiPagePrint({
                     {bhGroup.map((b, bi) => {
                       const bName = isTa ? (b.bhuktiLord?.nameTa || b.lord?.nameTa || '---') : (b.bhuktiLord?.nameEn || b.lord?.nameEn || '---');
                       const antaras = b.antaras || [];
+                      const bAgeStart = ageYrAt(b.startDate);
+                      const bAgeEnd = ageYrAt(b.endDate);
+                      const bAgeStr = (bAgeStart !== null && bAgeEnd !== null)
+                        ? ` • ${isTa ? 'வயது' : 'Age'} ${bAgeStart}–${bAgeEnd}`
+                        : '';
                       return (
                         <div key={bi} className={`border rounded-sm overflow-hidden ${b.isOngoingToday ? 'border-[#7A1A22] bg-amber-50/40' : 'border-stone-400 bg-white'}`}>
                           <div className="bg-[#FAF3E0] border-b border-stone-300 px-1.5 py-[1.5px] flex justify-between items-center text-[9.8px] font-black text-[#7A1A22]">
-                            <span>{bName} {isTa ? 'புக்தி' : 'Bhukti'} ({isTa ? b.duration?.textTa : b.duration?.textEn})</span>
+                            <span>{bName} {isTa ? 'புக்தி' : 'Bhukti'} ({isTa ? b.duration?.textTa : b.duration?.textEn}){bAgeStr}</span>
                             <span className="font-mono text-stone-700 text-[9.5px]">{b.startDate} → {b.endDate}</span>
                           </div>
                           <div className="grid grid-cols-3 divide-x divide-y divide-stone-200 text-[8.8px]">
