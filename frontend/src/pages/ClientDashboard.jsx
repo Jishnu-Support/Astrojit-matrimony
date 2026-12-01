@@ -34,6 +34,15 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
     }
   };
 
+  const handleClientRespondAppointment = async (appointmentId, action) => {
+    try {
+      await API.respondAppointment({ appointmentId, action });
+      await fetchAppointments();
+    } catch (err) {
+      alert(err.message || 'Failed to update appointment.');
+    }
+  };
+
   useEffect(() => {
     async function loadData() {
       if (activeTab === 'marketplace' && products.length === 0) {
@@ -553,11 +562,60 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
                         </div>
 
                         <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-stone-300 bg-white dark:bg-[#1E1815] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 shrink-0">
-                          <span>📅 {apt.date}</span>
+                          <span>📅 {formatDobDDMMYYYY(apt.date)}</span>
                           <span>•</span>
                           <span className="text-amber-700 dark:text-amber-400">⏰ {apt.slotTime}</span>
                         </div>
                       </div>
+
+                      {/* Astrologer Proposed Reschedule Box */}
+                      {apt.status === 'Reschedule Proposed' && (
+                        <div className="p-3.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-300 dark:border-indigo-700/60 rounded-xl text-xs space-y-2">
+                          <div className="font-bold text-indigo-950 dark:text-indigo-200">
+                            {lang === 'ta'
+                              ? 'ஜோதிடர் புதிய நேரத்தைப் பரிந்துரைத்துள்ளார்:'
+                              : 'Astrologer Proposed a New Time:'}
+                          </div>
+                          <div className="font-bold text-indigo-800 dark:text-indigo-300">
+                            📅 {formatDobDDMMYYYY(apt.proposedDate || apt.date)} • ⏰ {apt.proposedSlotTime}
+                          </div>
+                          {apt.rescheduleNote && (
+                            <p className="text-slate-700 dark:text-stone-300 italic">{apt.rescheduleNote}</p>
+                          )}
+                          <div className="flex items-center gap-2 flex-wrap pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleClientRespondAppointment(apt.id, 'accept_proposed_time')}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
+                            >
+                              {lang === 'ta' ? 'புதிய நேரத்தை ஏற்கவும்' : 'Accept New Time'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleClientRespondAppointment(apt.id, 'decline')}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer"
+                            >
+                              {lang === 'ta' ? 'நிராகரி' : 'Decline'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {apt.status === 'Client Accepted Reschedule' && (
+                        <div className="p-2.5 bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/50 rounded-xl text-xs font-semibold text-teal-900 dark:text-teal-300">
+                          {lang === 'ta'
+                            ? 'புதிய நேரத்தை நீங்கள் ஏற்றுக்கொண்டீர்கள். ஜோதிடரின் இறுதி உறுதிப்படுத்தலுக்காக காத்திருக்கிறது.'
+                            : 'You accepted the proposed time. Waiting for the astrologer to confirm the slot.'}
+                        </div>
+                      )}
+
+                      {apt.status === 'Pending' && (
+                        <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl text-xs font-semibold text-amber-900 dark:text-amber-300">
+                          {lang === 'ta'
+                            ? 'உங்கள் ஆலோசனை கோரிக்கை ஜோதிடரின் ஒப்புதலுக்காக காத்திருக்கிறது.'
+                            : 'Your appointment request is pending astrologer approval.'}
+                        </div>
+                      )}
 
                       {/* Client's Query Asked */}
                       {apt.clientQuery && (
@@ -588,7 +646,13 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
                           {lang === 'ta' ? 'பதிவு எண்' : lang === 'kn' ? 'ನೋಂದಣಿ ಸಂಖ್ಯೆ' : lang === 'hi' ? 'आईडी' : 'ID'}: {apt.id}
                         </span>
                         <div>
-                          {apt.appointmentType === 'offline' ? (
+                          {apt.status !== 'Confirmed' ? (
+                            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-stone-800 text-slate-600 dark:text-stone-300">
+                              {apt.status === 'Declined'
+                                ? (lang === 'ta' ? 'நிராகரிக்கப்பட்டது' : 'Declined')
+                                : (lang === 'ta' ? 'உறுதிப்படுத்தலுக்காக காத்திருக்கிறது' : 'Awaiting Confirmation')}
+                            </span>
+                          ) : apt.appointmentType === 'offline' ? (
                             <button
                               onClick={() => alert(`Directions to ${apt.astrologerName}: ${apt.officeAddress || 'Office coordinates sent to your mobile.'}`)}
                               className="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"

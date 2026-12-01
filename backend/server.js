@@ -569,7 +569,8 @@ app.post('/api/auth/register/astrologer', (req, res) => {
       consultationsCount: 0,
       isOnline: true,
       ratePerMinute: 25,
-      availableSlots: ['10:00 AM', '11:30 AM', '03:00 PM', '05:30 PM', '07:00 PM'],
+      availableSlots: [],
+      slotsByDate: {},
       createdAt: new Date().toISOString(),
     };
 
@@ -2348,7 +2349,8 @@ app.get('/api/astrologers/available', (req, res) => {
       ...safe,
       isOnline: safe.isOnline ?? true,
       ratePerMinute: safe.ratePerMinute || 25,
-      availableSlots: safe.availableSlots || ['10:00 AM', '11:30 AM', '04:00 PM', '06:30 PM'],
+      availableSlots: Array.isArray(safe.availableSlots) ? safe.availableSlots : [],
+      slotsByDate: safe.slotsByDate && typeof safe.slotsByDate === 'object' ? safe.slotsByDate : {},
     };
   });
   res.json(list);
@@ -2356,17 +2358,24 @@ app.get('/api/astrologers/available', (req, res) => {
 
 app.patch('/api/astrologer/status', authenticate, (req, res) => {
   try {
-    const { isOnline, ratePerMinute, availableSlots } = req.body;
+    const { isOnline, ratePerMinute, availableSlots, slotsByDate } = req.body;
     const db = readDb();
     const astro = db.astrologers.find((a) => a.mobile === req.user.mobile || a.id === req.user.id);
     if (!astro) return res.status(404).json({ error: 'Astrologer not found' });
 
     if (isOnline !== undefined) astro.isOnline = isOnline;
     if (ratePerMinute !== undefined) astro.ratePerMinute = ratePerMinute;
-    if (availableSlots !== undefined) astro.availableSlots = availableSlots;
+    if (availableSlots !== undefined) astro.availableSlots = Array.isArray(availableSlots) ? availableSlots : [];
+    if (slotsByDate !== undefined && typeof slotsByDate === 'object') astro.slotsByDate = slotsByDate;
 
     writeDb(db);
-    res.json({ message: 'Status updated', isOnline: astro.isOnline, ratePerMinute: astro.ratePerMinute, availableSlots: astro.availableSlots });
+    res.json({
+      message: 'Status updated',
+      isOnline: astro.isOnline,
+      ratePerMinute: astro.ratePerMinute,
+      availableSlots: astro.availableSlots || [],
+      slotsByDate: astro.slotsByDate || {},
+    });
   } catch (error) {
     res.status(500).json({ error: 'Failed to update status' });
   }
@@ -2389,30 +2398,64 @@ app.post('/api/appointments/book', authenticate, (req, res) => {
       consultationTopic,
       clientQuery,
       isCustomSlot = false,
+      clientId,
+      clientName,
+      clientMobile,
     } = req.body;
 
     const db = readDb();
     if (!db.appointments) db.appointments = [];
 
+    const isAstroSelfBook = req.user.role === 'astrologer';
+    const targetAstro = isAstroSelfBook
+      ? db.astrologers.find((a) => a.id === req.user.id || a.mobile === req.user.mobile)
+      : db.astrologers.find((a) => a.id === astrologerId);
+
+    const resolvedAstroId = targetAstro?.id || astrologerId || req.user.id;
+    const resolvedAstroName = targetAstro?.name || astrologerName || req.user.name;
+    const resolvedAstroMobile = targetAstro?.mobile || (isAstroSelfBook ? req.user.mobile : '');
+
+    let resolvedClientId = isAstroSelfBook ? (clientId || null) : req.user.id;
+    let resolvedClientName = isAstroSelfBook ? (clientName || 'Client') : req.user.name;
+    let resolvedClientMobile = isAstroSelfBook ? clean10DigitMobile(clientMobile || '') : clean10DigitMobile(req.user.mobile || '');
+
+    if (isAstroSelfBook && (clientId || resolvedClientMobile)) {
+      const matchedClient = db.clients.find(
+        (c) => (clientId && (c.id === clientId || c.clientCode === clientId)) || (resolvedClientMobile && clean10DigitMobile(c.mobile) === resolvedClientMobile),
+      );
+      if (matchedClient) {
+        resolvedClientId = matchedClient.id;
+        resolvedClientName = matchedClient.name;
+        resolvedClientMobile = matchedClient.mobile || resolvedClientMobile;
+      }
+    }
+
     const newAppointment = {
       id: 'apt-' + uuidv4().substring(0, 8),
-      clientMobile: req.user.mobile,
-      clientName: req.user.name,
-      astrologerId,
-      astrologerName,
+      clientId: resolvedClientId,
+      clientMobile: resolvedClientMobile,
+      clientName: resolvedClientName,
+      astrologerId: resolvedAstroId,
+      astrologerName: resolvedAstroName,
+      astrologerMobile: resolvedAstroMobile,
       consultancyId: consultancyId || null,
       consultancyName: consultancyName || null,
       memberAstrologerId: memberAstrologerId || null,
       memberAstrologerName: memberAstrologerName || null,
       appointmentType: appointmentType || 'online',
-      officeAddress: officeAddress || '',
+      officeAddress: officeAddress || targetAstro?.officeAddress || targetAstro?.address || '',
       slotTime,
       isCustomSlot: !!isCustomSlot,
       date: date || new Date().toISOString().split('T')[0],
       queryArea: queryArea || 'Horoscope',
       consultationTopic: consultationTopic || queryArea || 'Horoscope & Kundli Guidance',
       clientQuery: clientQuery || '',
-      status: 'Confirmed',
+      status: isAstroSelfBook ? 'Confirmed' : 'Pending',
+      bookedBy: isAstroSelfBook ? 'astrologer' : 'client',
+      proposedDate: null,
+      proposedSlotTime: null,
+      rescheduleNote: null,
+      declineReason: null,
       astrologerAnswer: null,
       prescribedRemedies: null,
       privateNotes: null,
@@ -2423,10 +2466,72 @@ app.post('/api/appointments/book', authenticate, (req, res) => {
     db.appointments.push(newAppointment);
     writeDb(db);
 
-    res.status(201).json({ message: 'Appointment booked successfully', appointment: newAppointment });
+    res.status(201).json({
+      message: isAstroSelfBook ? 'Appointment scheduled and confirmed' : 'Appointment request sent to astrologer',
+      appointment: newAppointment,
+    });
   } catch (error) {
     console.error('Book appointment error:', error);
     res.status(500).json({ error: 'Failed to book appointment' });
+  }
+});
+
+app.post('/api/appointments/respond', authenticate, (req, res) => {
+  try {
+    const { appointmentId, action, newDate, newSlotTime, note } = req.body;
+    if (!appointmentId || !action) {
+      return res.status(400).json({ error: 'Appointment ID and action are required.' });
+    }
+
+    const db = readDb();
+    if (!db.appointments) db.appointments = [];
+    const apt = db.appointments.find((a) => a.id === appointmentId);
+    if (!apt) {
+      return res.status(404).json({ error: 'Appointment not found.' });
+    }
+
+    const userMob = clean10DigitMobile(req.user.mobile || '');
+    const isAssignedAstro =
+      req.user.role === 'company' ||
+      (req.user.role === 'astrologer' &&
+        (apt.astrologerId === req.user.id ||
+          apt.memberAstrologerId === req.user.id ||
+          (apt.astrologerMobile && clean10DigitMobile(apt.astrologerMobile) === userMob)));
+    const isOwningClient =
+      req.user.role === 'client' &&
+      ((apt.clientId && apt.clientId === req.user.id) ||
+        (apt.clientMobile && clean10DigitMobile(apt.clientMobile) === userMob));
+
+    if (action === 'accept') {
+      if (!isAssignedAstro) return res.status(403).json({ error: 'Only the assigned astrologer can confirm this appointment.' });
+      apt.status = 'Confirmed';
+      apt.confirmedAt = new Date().toISOString();
+    } else if (action === 'decline') {
+      if (!isAssignedAstro && !isOwningClient) return res.status(403).json({ error: 'Unauthorized.' });
+      apt.status = 'Declined';
+      apt.declineReason = (note || '').trim();
+    } else if (action === 'propose_time') {
+      if (!isAssignedAstro) return res.status(403).json({ error: 'Only the assigned astrologer can propose a new time.' });
+      if (!newSlotTime) return res.status(400).json({ error: 'New time slot is required.' });
+      apt.status = 'Reschedule Proposed';
+      apt.proposedDate = newDate || apt.date;
+      apt.proposedSlotTime = newSlotTime;
+      apt.rescheduleNote = (note || '').trim();
+    } else if (action === 'accept_proposed_time') {
+      if (!isOwningClient) return res.status(403).json({ error: 'Only the client can accept the proposed time.' });
+      if (apt.proposedDate) apt.date = apt.proposedDate;
+      if (apt.proposedSlotTime) apt.slotTime = apt.proposedSlotTime;
+      apt.status = 'Client Accepted Reschedule';
+    } else {
+      return res.status(400).json({ error: 'Invalid appointment action.' });
+    }
+
+    apt.updatedAt = new Date().toISOString();
+    writeDb(db);
+    return res.json({ message: 'Appointment updated', appointment: apt });
+  } catch (error) {
+    console.error('Respond appointment error:', error);
+    return res.status(500).json({ error: 'Failed to update appointment' });
   }
 });
 
@@ -2446,12 +2551,12 @@ app.post('/api/appointments/complete', authenticate, (req, res) => {
     }
 
     // Security check: Only assigned astrologer, member, or company admin can submit
+    const userMob = clean10DigitMobile(req.user.mobile || '');
     const isAssigned =
       req.user.role === 'company' ||
       apt.astrologerId === req.user.id ||
       apt.memberAstrologerId === req.user.id ||
-      apt.astrologerMobile === req.user.mobile ||
-      (req.user.role === 'astrologer');
+      (apt.astrologerMobile && clean10DigitMobile(apt.astrologerMobile) === userMob);
 
     if (!isAssigned) {
       return res.status(403).json({ error: 'Unauthorized to resolve this appointment.' });
@@ -2482,18 +2587,24 @@ app.get('/api/appointments/my', authenticate, (req, res) => {
   const db = readDb();
   if (!db.appointments) db.appointments = [];
 
+  const userMob = clean10DigitMobile(req.user.mobile || '');
   let myAppointments = [];
   if (req.user.role === 'client') {
-    // Only appointments for this client
-    myAppointments = db.appointments.filter((a) => a.clientMobile === req.user.mobile);
+    // Only appointments for this particular client (and strip astrologer privateNotes)
+    myAppointments = db.appointments
+      .filter(
+        (a) =>
+          (a.clientId && a.clientId === req.user.id) ||
+          (userMob && a.clientMobile && clean10DigitMobile(a.clientMobile) === userMob),
+      )
+      .map(({ privateNotes, ...clientSafe }) => clientSafe);
   } else if (req.user.role === 'astrologer') {
     // Scoped strictly to this astrologer / member
     myAppointments = db.appointments.filter(
       (a) =>
         a.astrologerId === req.user.id ||
         a.memberAstrologerId === req.user.id ||
-        a.astrologerName?.toLowerCase().includes(req.user.name?.toLowerCase()) ||
-        a.astrologerMobile === req.user.mobile
+        (userMob && a.astrologerMobile && clean10DigitMobile(a.astrologerMobile) === userMob),
     );
   } else if (req.user.role === 'company') {
     myAppointments = db.appointments;

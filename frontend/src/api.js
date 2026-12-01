@@ -101,6 +101,7 @@ export const API = {
   getAvailableAstrologers: () => apiRequest('/astrologers/available', 'GET'),
   updateAstrologerStatus: (data) => apiRequest('/astrologer/status', 'PATCH', data),
   bookAppointment: (data) => apiRequest('/appointments/book', 'POST', data),
+  respondAppointment: (data) => apiRequest('/appointments/respond', 'POST', data),
   completeAppointment: (data) => apiRequest('/appointments/complete', 'POST', data),
   getMyAppointments: () => apiRequest('/appointments/my', 'GET'),
 

@@ -17,6 +17,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { API } from '../api';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 
@@ -105,11 +106,16 @@ export default function SlotBookingModal({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
-  // Determine current active slots
-  const activeSlots =
-    selectedMember?.availableSlots ||
-    selectedAstro?.availableSlots ||
-    ['10:00 AM', '11:30 AM', '04:00 PM', '06:30 PM'];
+  // Determine current active slots (0 slots by default unless astrologer defined them)
+  const activeSlots = (() => {
+    const memberDateSlots = selectedMember?.slotsByDate?.[selectedDate];
+    if (Array.isArray(memberDateSlots) && memberDateSlots.length > 0) return memberDateSlots;
+    if (Array.isArray(selectedMember?.availableSlots) && selectedMember.availableSlots.length > 0) return selectedMember.availableSlots;
+    const astroDateSlots = selectedAstro?.slotsByDate?.[selectedDate];
+    if (Array.isArray(astroDateSlots) && astroDateSlots.length > 0) return astroDateSlots;
+    if (Array.isArray(selectedAstro?.availableSlots)) return selectedAstro.availableSlots;
+    return [];
+  })();
 
   const effectiveSlot = isCustomSlot ? customSlotTime : selectedSlot;
 
@@ -191,15 +197,19 @@ export default function SlotBookingModal({ isOpen, onClose }) {
               ✓
             </div>
             <div>
-              <h4 className="text-lg font-bold text-slate-900 dark:text-stone-100">{t('bookingConfirmedSuccess')}</h4>
+              <h4 className="text-lg font-bold text-slate-900 dark:text-stone-100">
+                {lang === 'ta' ? 'ஆலோசனை கோரிக்கை அனுப்பப்பட்டது!' : 'Appointment Request Sent!'}
+              </h4>
               <p className="text-xs text-slate-600 dark:text-stone-400 max-w-md mx-auto mt-1 leading-relaxed">
-                Your appointment with{' '}
+                {lang === 'ta' ? 'உங்கள் கோரிக்கை ' : 'Your request has been sent to '}
                 <strong className="text-amber-800 dark:text-amber-300">
                   {bookedSuccess.memberAstrologerName
                     ? `${bookedSuccess.memberAstrologerName} (${bookedSuccess.astrologerName})`
                     : bookedSuccess.astrologerName}
-                </strong>{' '}
-                has been successfully scheduled.
+                </strong>
+                {lang === 'ta'
+                  ? ' அவர்களுக்கு அனுப்பப்பட்டது. ஜோதிடர் ஏற்றுக்கொண்ட பின்னரே உறுதிப்படுத்தப்படும்.'
+                  : '. It will be confirmed once the astrologer accepts your requested slot.'}
               </p>
             </div>
 
@@ -215,7 +225,7 @@ export default function SlotBookingModal({ isOpen, onClose }) {
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-stone-400">{t('dateSlotLabel')}</span>
                 <span className="font-bold text-slate-900 dark:text-stone-100">
-                  {bookedSuccess.date} • {bookedSuccess.slotTime}
+                  {formatDobDDMMYYYY(bookedSuccess.date)} • {bookedSuccess.slotTime}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -498,20 +508,28 @@ export default function SlotBookingModal({ isOpen, onClose }) {
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
-                    {activeSlots.map((slot) => (
-                      <button
-                        type="button"
-                        key={slot}
-                        onClick={() => setSelectedSlot(slot)}
-                        className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
-                          selectedSlot === slot
-                            ? 'bg-amber-600 border-amber-600 text-white shadow-xs'
-                            : 'bg-slate-50 dark:bg-stone-900/70 border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-300 hover:border-slate-300'
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    ))}
+                    {activeSlots.length === 0 ? (
+                      <div className="w-full p-2.5 rounded-xl bg-amber-50/70 dark:bg-stone-900/70 border border-amber-200 dark:border-stone-700 text-[11px] text-amber-900 dark:text-amber-300">
+                        {lang === 'ta'
+                          ? 'இந்த தேதிக்கு ஜோதிடர் நேர இடைவெளிகளை இன்னும் அமைக்கவில்லை. "+ Custom Time Slot" மூலம் உங்கள் விருப்ப நேரத்தைக் கோரலாம்.'
+                          : 'No slots defined by this astrologer yet. Use "+ Custom Time Slot" to request your preferred time.'}
+                      </div>
+                    ) : (
+                      activeSlots.map((slot) => (
+                        <button
+                          type="button"
+                          key={slot}
+                          onClick={() => setSelectedSlot(slot)}
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                            selectedSlot === slot
+                              ? 'bg-amber-600 border-amber-600 text-white shadow-xs'
+                              : 'bg-slate-50 dark:bg-stone-900/70 border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-300 hover:border-slate-300'
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      ))
+                    )}
                   </div>
                 )}
               </div>

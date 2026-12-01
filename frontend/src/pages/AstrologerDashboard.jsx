@@ -450,7 +450,33 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
 
   const [isOnline, setIsOnline] = useState(true);
   const [ratePerMinute, setRatePerMinute] = useState(25);
-  const [availableSlots, setAvailableSlots] = useState(['10:00 AM', '11:30 AM', '04:00 PM', '06:30 PM']);
+  const [availableSlots, setAvailableSlots] = useState(() => (Array.isArray(user?.availableSlots) ? user.availableSlots : []));
+  const [slotsByDate, setSlotsByDate] = useState(() => (user?.slotsByDate && typeof user.slotsByDate === 'object' ? user.slotsByDate : {}));
+  const [slotManageDate, setSlotManageDate] = useState(() => getTodayIsoLocal());
+  const [newSlotTime, setNewSlotTime] = useState('10:00');
+  const [savingSlots, setSavingSlots] = useState(false);
+
+  // Appointments View & Workflow State
+  const [aptViewMode, setAptViewMode] = useState('list'); // 'list' | 'calendar'
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const [selectedCalDate, setSelectedCalDate] = useState(() => getTodayIsoLocal());
+  const [rescheduleTargetId, setRescheduleTargetId] = useState(null);
+  const [rescheduleForm, setRescheduleForm] = useState({ date: getTodayIsoLocal(), slotTime: '', note: '' });
+
+  // Astrologer Self-Booking (Search Client & Schedule)
+  const [showSelfBookForm, setShowSelfBookForm] = useState(false);
+  const [selfBookClientQuery, setSelfBookClientQuery] = useState('');
+  const [selfBookClientResults, setSelfBookClientResults] = useState([]);
+  const [selfBookSelectedClient, setSelfBookSelectedClient] = useState(null);
+  const [selfBookForm, setSelfBookForm] = useState({
+    date: getTodayIsoLocal(),
+    slotTime: '',
+    appointmentType: 'online',
+    queryArea: 'Horoscope',
+    clientQuery: '',
+  });
+  const [submittingSelfBook, setSubmittingSelfBook] = useState(false);
+
   const [selectedReceiptForModal, setSelectedReceiptForModal] = useState(null);
   const [deletingClientId, setDeletingClientId] = useState(null);
 
@@ -626,9 +652,141 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     const nextStatus = !isOnline;
     setIsOnline(nextStatus);
     try {
-      await API.updateAstrologerStatus({ isOnline: nextStatus, ratePerMinute, availableSlots });
+      await API.updateAstrologerStatus({ isOnline: nextStatus, ratePerMinute, availableSlots, slotsByDate });
     } catch (err) {
       console.error('Error updating status:', err);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    API.getAvailableAstrologers?.()
+      .then((list) => {
+        if (!active || !Array.isArray(list)) return;
+        const me = list.find((a) => a.id === user?.id || a.mobile === user?.mobile);
+        if (me) {
+          setAvailableSlots(Array.isArray(me.availableSlots) ? me.availableSlots : []);
+          setSlotsByDate(me.slotsByDate && typeof me.slotsByDate === 'object' ? me.slotsByDate : {});
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [user?.id, user?.mobile]);
+
+  const formatTime24To12 = (t24) => {
+    if (!t24) return '';
+    if (/AM|PM/i.test(t24)) return t24.trim();
+    const [hStr, mStr = '00'] = t24.split(':');
+    let h = parseInt(hStr, 10);
+    if (isNaN(h)) return t24;
+    const ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${String(h).padStart(2, '0')}:${String(parseInt(mStr, 10) || 0).padStart(2, '0')} ${ap}`;
+  };
+
+  const handleAddSlotForDate = async () => {
+    const formatted = formatTime24To12(newSlotTime);
+    if (!formatted) return;
+    const currentDaySlots = Array.isArray(slotsByDate[slotManageDate]) ? slotsByDate[slotManageDate] : [];
+    if (currentDaySlots.includes(formatted)) return;
+    const nextDaySlots = [...currentDaySlots, formatted];
+    const nextSlotsByDate = { ...slotsByDate, [slotManageDate]: nextDaySlots };
+    const nextGeneral = Array.from(new Set([...availableSlots, formatted]));
+    setSlotsByDate(nextSlotsByDate);
+    setAvailableSlots(nextGeneral);
+    setSavingSlots(true);
+    try {
+      await API.updateAstrologerStatus({ isOnline, ratePerMinute, availableSlots: nextGeneral, slotsByDate: nextSlotsByDate });
+    } catch (err) {
+      alert('Failed to save slot: ' + err.message);
+    } finally {
+      setSavingSlots(false);
+    }
+  };
+
+  const handleRemoveSlotForDate = async (slotToRemove) => {
+    const currentDaySlots = Array.isArray(slotsByDate[slotManageDate]) ? slotsByDate[slotManageDate] : [];
+    const nextDaySlots = currentDaySlots.filter((s) => s !== slotToRemove);
+    const nextSlotsByDate = { ...slotsByDate, [slotManageDate]: nextDaySlots };
+    const allRemaining = Array.from(new Set(Object.values(nextSlotsByDate).flat()));
+    setSlotsByDate(nextSlotsByDate);
+    setAvailableSlots(allRemaining);
+    setSavingSlots(true);
+    try {
+      await API.updateAstrologerStatus({ isOnline, ratePerMinute, availableSlots: allRemaining, slotsByDate: nextSlotsByDate });
+    } catch (err) {
+      alert('Failed to remove slot: ' + err.message);
+    } finally {
+      setSavingSlots(false);
+    }
+  };
+
+  const handleAstroRespondAppointment = async (appointmentId, action, extra = {}) => {
+    try {
+      await API.respondAppointment({ appointmentId, action, ...extra });
+      if (action === 'propose_time') {
+        setRescheduleTargetId(null);
+      }
+      await loadAppointments();
+    } catch (err) {
+      alert(err.message || 'Failed to update appointment.');
+    }
+  };
+
+  const handleSelfBookClientSearch = async (q) => {
+    setSelfBookClientQuery(q);
+    if (!q.trim()) {
+      setSelfBookClientResults([]);
+      return;
+    }
+    try {
+      const res = await API.searchClients(q.trim());
+      setSelfBookClientResults(res?.clients || []);
+    } catch {
+      setSelfBookClientResults([]);
+    }
+  };
+
+  const handleSelfBookSubmit = async (e) => {
+    e.preventDefault();
+    if (!selfBookSelectedClient) {
+      alert(lang === 'ta' ? 'தயவுசெய்து வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்.' : 'Please select a client first.');
+      return;
+    }
+    if (!selfBookForm.slotTime.trim()) {
+      alert(lang === 'ta' ? 'தயவுசெய்து நேரத்தை உள்ளிடவும்.' : 'Please enter or select a time slot.');
+      return;
+    }
+    setSubmittingSelfBook(true);
+    try {
+      await API.bookAppointment({
+        clientId: selfBookSelectedClient.id,
+        clientName: selfBookSelectedClient.name,
+        clientMobile: selfBookSelectedClient.mobile,
+        date: selfBookForm.date,
+        slotTime: formatTime24To12(selfBookForm.slotTime),
+        appointmentType: selfBookForm.appointmentType,
+        queryArea: selfBookForm.queryArea,
+        consultationTopic: selfBookForm.queryArea,
+        clientQuery: selfBookForm.clientQuery,
+      });
+      setShowSelfBookForm(false);
+      setSelfBookSelectedClient(null);
+      setSelfBookClientQuery('');
+      setSelfBookForm({
+        date: getTodayIsoLocal(),
+        slotTime: '',
+        appointmentType: 'online',
+        queryArea: 'Horoscope',
+        clientQuery: '',
+      });
+      await loadAppointments();
+      setResolutionSuccessMsg(lang === 'ta' ? 'வாடிக்கையாளருக்கான ஆலோசனை உறுதிப்படுத்தப்பட்டது!' : 'Appointment scheduled and confirmed for client!');
+      setTimeout(() => setResolutionSuccessMsg(''), 4000);
+    } catch (err) {
+      alert('Failed to schedule appointment: ' + err.message);
+    } finally {
+      setSubmittingSelfBook(false);
     }
   };
 
@@ -1214,7 +1372,36 @@ Shubham Bhavatu! 🙏`;
               </h3>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="inline-flex rounded-lg bg-slate-100 dark:bg-stone-800 p-0.5 border border-slate-200 dark:border-stone-700">
+                <button
+                  type="button"
+                  onClick={() => setAptViewMode('list')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
+                    aptViewMode === 'list' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-stone-300'
+                  }`}
+                >
+                  {lang === 'ta' ? 'பட்டியல்' : 'List View'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAptViewMode('calendar')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
+                    aptViewMode === 'calendar' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-stone-300'
+                  }`}
+                >
+                  {lang === 'ta' ? 'நாட்காட்டி' : 'Calendar View'}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSelfBookForm((v) => !v)}
+                className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer"
+              >
+                {showSelfBookForm
+                  ? (lang === 'ta' ? 'மூடு' : 'Close Form')
+                  : (lang === 'ta' ? '+ வாடிக்கையாளருக்கு நேரம் ஒதுக்கு' : '+ Schedule for Client')}
+              </button>
               <span className="bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 font-bold px-3 py-1 rounded-full text-xs border border-amber-300 dark:border-amber-700/60">
                 {pendingAptCount} {t('pendingResolutionBadge')}
               </span>
@@ -1228,6 +1415,182 @@ Shubham Bhavatu! 🙏`;
             </div>
           </div>
 
+          {/* Astrologer Define Available Slots (Default: 0 slots) */}
+          <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-stone-800 pb-2">
+              <div>
+                <h4 className="font-bold text-slate-900 dark:text-stone-100 text-sm flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-amber-600" />
+                  <span>{lang === 'ta' ? 'ஆலோசனை நேர இடைவெளிகளை அமைக்கவும் (Slots)' : 'Define Available Appointment Slots'}</span>
+                </h4>
+                <p className="text-[11px] text-slate-500 dark:text-stone-400">
+                  {lang === 'ta'
+                    ? 'இயல்பாக 0 நேரங்கள் இருக்கும்; நீங்கள் இங்கே சேர்க்கும் நேரங்கள் மட்டுமே வாடிக்கையாளருக்குத் தெரியும்.'
+                    : 'Default is 0 slots. Only slots you define here are shown to clients for booking.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <input
+                  type="date"
+                  min={getTodayIsoLocal()}
+                  value={slotManageDate}
+                  onChange={(e) => setSlotManageDate(e.target.value)}
+                  className="bg-slate-50 dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                />
+                <input
+                  type="time"
+                  value={newSlotTime}
+                  onChange={(e) => setNewSlotTime(e.target.value)}
+                  className="bg-slate-50 dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                />
+                <button
+                  type="button"
+                  disabled={savingSlots}
+                  onClick={handleAddSlotForDate}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  {lang === 'ta' ? '+ நேரம் சேர்' : '+ Add Slot'}
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 items-center">
+              {(slotsByDate[slotManageDate] || []).length === 0 ? (
+                <span className="text-slate-400 italic">
+                  {lang === 'ta'
+                    ? `${formatDobDDMMYYYY(slotManageDate)} தேதிக்கு இன்னும் நேரங்கள் அமைக்கப்படவில்லை (0 slots).`
+                    : `No slots defined for ${formatDobDDMMYYYY(slotManageDate)} yet (0 slots).`}
+                </span>
+              ) : (
+                (slotsByDate[slotManageDate] || []).map((sl) => (
+                  <span key={sl} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-950 dark:text-amber-200 font-bold border border-amber-300 dark:border-amber-700/60">
+                    <span>⏰ {sl}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSlotForDate(sl)}
+                      className="text-rose-700 dark:text-rose-300 hover:text-rose-900 font-black cursor-pointer"
+                      title="Remove slot"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Astrologer Self-Booking Form (Search Client & Schedule) */}
+          {showSelfBookForm && (
+            <form onSubmit={handleSelfBookSubmit} className="bg-amber-50/50 dark:bg-[#1E1815] border border-amber-300 dark:border-amber-700/60 rounded-2xl p-4 sm:p-5 space-y-3 text-xs shadow-xs">
+              <h4 className="font-bold text-amber-950 dark:text-amber-200 text-sm">
+                {lang === 'ta' ? 'வாடிக்கையாளரைத் தேடி ஆலோசனை நேரம் அமைக்கவும்' : 'Schedule Appointment for a Client'}
+              </h4>
+              <div className="relative">
+                <label className="font-bold text-slate-700 dark:text-stone-300 block mb-1">
+                  {lang === 'ta' ? 'வாடிக்கையாளர் பெயர் / மொபைல் / ID தேடுக *' : 'Search Client by Name, Mobile, or Client ID *'}
+                </label>
+                <input
+                  type="text"
+                  value={selfBookClientQuery}
+                  onChange={(e) => handleSelfBookClientSearch(e.target.value)}
+                  placeholder={lang === 'ta' ? 'பெயர் அல்லது மொபைல் எண்...' : 'Type client name or mobile...'}
+                  className="w-full bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 font-medium"
+                />
+                {selfBookClientResults.length > 0 && !selfBookSelectedClient && (
+                  <div className="absolute z-20 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-700 rounded-xl shadow-lg divide-y divide-slate-100 dark:divide-stone-800">
+                    {selfBookClientResults.map((c) => (
+                      <button
+                        type="button"
+                        key={c.id || c.clientCode}
+                        onClick={() => {
+                          setSelfBookSelectedClient(c);
+                          setSelfBookClientQuery(`${c.name} (${c.mobile || c.clientCode || ''})`);
+                          setSelfBookClientResults([]);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-amber-50 dark:hover:bg-stone-800 flex justify-between items-center cursor-pointer"
+                      >
+                        <span className="font-bold text-slate-900 dark:text-stone-100">{c.name}</span>
+                        <span className="text-[11px] text-slate-500">{c.mobile || c.clientCode} • {formatDobDDMMYYYY(c.dob)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {selfBookSelectedClient && (
+                <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 font-semibold">
+                  <span>✓ {selfBookSelectedClient.name} ({selfBookSelectedClient.mobile || selfBookSelectedClient.clientCode})</span>
+                  <button
+                    type="button"
+                    onClick={() => { setSelfBookSelectedClient(null); setSelfBookClientQuery(''); }}
+                    className="text-rose-700 font-bold cursor-pointer"
+                  >
+                    {lang === 'ta' ? 'மாற்று' : 'Change'}
+                  </button>
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-stone-300 block mb-1">{lang === 'ta' ? 'தேதி' : 'Date'}</label>
+                  <input
+                    type="date"
+                    min={getTodayIsoLocal()}
+                    required
+                    value={selfBookForm.date}
+                    onChange={(e) => setSelfBookForm({ ...selfBookForm, date: e.target.value })}
+                    className="w-full bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-stone-300 block mb-1">{lang === 'ta' ? 'நேரம்' : 'Time'}</label>
+                  <input
+                    type="time"
+                    required
+                    value={selfBookForm.slotTime}
+                    onChange={(e) => setSelfBookForm({ ...selfBookForm, slotTime: e.target.value })}
+                    className="w-full bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-stone-300 block mb-1">{lang === 'ta' ? 'வகை' : 'Mode'}</label>
+                  <select
+                    value={selfBookForm.appointmentType}
+                    onChange={(e) => setSelfBookForm({ ...selfBookForm, appointmentType: e.target.value })}
+                    className="w-full bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 font-bold"
+                  >
+                    <option value="online">{lang === 'ta' ? 'வீடியோ' : 'Online Video'}</option>
+                    <option value="offline">{lang === 'ta' ? 'நேரடி' : 'Offline Chamber'}</option>
+                    <option value="chat">{lang === 'ta' ? 'சாட்' : 'Live Chat'}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-stone-300 block mb-1">{lang === 'ta' ? 'தலைப்பு' : 'Query Area'}</label>
+                  <input
+                    type="text"
+                    value={selfBookForm.queryArea}
+                    onChange={(e) => setSelfBookForm({ ...selfBookForm, queryArea: e.target.value })}
+                    className="w-full bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 font-medium"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-stone-300 block mb-1">{lang === 'ta' ? 'குறிப்பு / கேள்வி' : 'Consultation Topic / Notes'}</label>
+                <input
+                  type="text"
+                  value={selfBookForm.clientQuery}
+                  onChange={(e) => setSelfBookForm({ ...selfBookForm, clientQuery: e.target.value })}
+                  placeholder={lang === 'ta' ? 'ஆலோசனை விவரம்...' : 'Topic or note for this appointment...'}
+                  className="w-full bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={submittingSelfBook}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
+              >
+                {submittingSelfBook ? (lang === 'ta' ? 'சேமிக்கிறது...' : 'Scheduling...') : (lang === 'ta' ? 'நேரத்தை உறுதிப்படுத்து' : 'Confirm & Schedule Appointment')}
+              </button>
+            </form>
+          )}
+
           {resolutionSuccessMsg && (
             <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-300 dark:border-emerald-700/60 rounded-xl text-emerald-900 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -1235,21 +1598,87 @@ Shubham Bhavatu! 🙏`;
             </div>
           )}
 
+          {/* Calendar View */}
+          {aptViewMode === 'calendar' && (() => {
+            const y = calendarMonth.getFullYear();
+            const m = calendarMonth.getMonth();
+            const firstDow = new Date(y, m, 1).getDay();
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+            const cells = [];
+            for (let i = 0; i < firstDow; i++) cells.push(null);
+            for (let d = 1; d <= daysInMonth; d++) {
+              const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+              cells.push({ d, iso, items: appointments.filter((a) => a.date === iso) });
+            }
+            const monthLabel = calendarMonth.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { month: 'long', year: 'numeric' });
+            return (
+              <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setCalendarMonth(new Date(y, m - 1, 1))}
+                    className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-stone-800 text-xs font-bold cursor-pointer"
+                  >
+                    ← {lang === 'ta' ? 'முந்தைய' : 'Prev'}
+                  </button>
+                  <h4 className="font-black text-sm text-slate-900 dark:text-stone-100">{monthLabel}</h4>
+                  <button
+                    type="button"
+                    onClick={() => setCalendarMonth(new Date(y, m + 1, 1))}
+                    className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-stone-800 text-xs font-bold cursor-pointer"
+                  >
+                    {lang === 'ta' ? 'அடுத்த' : 'Next'} →
+                  </button>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500">
+                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((wd) => <div key={wd} className="py-1">{wd}</div>)}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {cells.map((cell, idx) =>
+                    !cell ? (
+                      <div key={`empty-${idx}`} className="h-14 rounded-lg bg-slate-50/40 dark:bg-stone-900/30" />
+                    ) : (
+                      <button
+                        type="button"
+                        key={cell.iso}
+                        onClick={() => setSelectedCalDate(cell.iso)}
+                        className={`h-14 rounded-lg border p-1 flex flex-col justify-between text-left cursor-pointer transition-all ${
+                          selectedCalDate === cell.iso
+                            ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40'
+                            : 'border-slate-200 dark:border-stone-700 hover:bg-amber-50/60 dark:hover:bg-stone-800'
+                        }`}
+                      >
+                        <span className="text-[11px] font-bold text-slate-800 dark:text-stone-200">{cell.d}</span>
+                        {cell.items.length > 0 && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white self-end">
+                            {cell.items.length}
+                          </span>
+                        )}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Section: Pending / Upcoming Consultations */}
           <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
             <h4 className="font-bold text-slate-900 dark:text-stone-100 text-sm flex items-center gap-2 border-b border-slate-100 dark:border-stone-800 pb-2.5">
               <Clock className="w-4 h-4 text-amber-600" />
-              {t('scheduledUpcomingTitle')} ({appointments.filter((a) => a.status !== 'Completed').length})
+              {aptViewMode === 'calendar'
+                ? `${lang === 'ta' ? 'தேர்ந்தெடுக்கப்பட்ட தேதி:' : 'Appointments on'} ${formatDobDDMMYYYY(selectedCalDate)} (${appointments.filter((a) => a.status !== 'Completed' && a.date === selectedCalDate).length})`
+                : `${t('scheduledUpcomingTitle')} (${appointments.filter((a) => a.status !== 'Completed').length})`}
             </h4>
 
-            {appointments.filter((a) => a.status !== 'Completed').length === 0 ? (
+            {appointments.filter((a) => a.status !== 'Completed' && (aptViewMode !== 'calendar' || a.date === selectedCalDate)).length === 0 ? (
               <div className="text-center py-8 text-slate-400 text-xs bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-dashed border-slate-200 dark:border-stone-700">
                 {t('noPendingConsultations')}
               </div>
             ) : (
               <div className="space-y-4">
                 {appointments
-                  .filter((a) => a.status !== 'Completed')
+                  .filter((a) => a.status !== 'Completed' && (aptViewMode !== 'calendar' || a.date === selectedCalDate))
                   .map((apt) => (
                     <div
                       key={apt.id}
@@ -1260,7 +1689,15 @@ Shubham Bhavatu! 🙏`;
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-sm text-slate-900 dark:text-stone-100">{apt.clientName}</span>
                             <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300">({apt.clientMobile})</span>
-                            <span className="bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full text-[10px] border border-amber-300 dark:border-amber-700/60">
+                            <span className={`font-bold px-2 py-0.5 rounded-full text-[10px] border ${
+                              apt.status === 'Confirmed'
+                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                : apt.status === 'Declined'
+                                ? 'bg-rose-100 text-rose-900 border-rose-300'
+                                : apt.status === 'Client Accepted Reschedule'
+                                ? 'bg-teal-100 text-teal-900 border-teal-300'
+                                : 'bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700/60'
+                            }`}>
                               ● {apt.status}
                             </span>
                             <span className="bg-indigo-50 dark:bg-indigo-950/35 text-indigo-700 dark:text-indigo-400 font-bold px-2 py-0.5 rounded-full text-[10px] border border-indigo-200 dark:border-indigo-800/50 uppercase">
@@ -1277,11 +1714,27 @@ Shubham Bhavatu! 🙏`;
                         </div>
 
                         <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-stone-300 bg-white dark:bg-[#1E1815] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 shrink-0">
-                          <span>📅 {apt.date}</span>
+                          <span>📅 {formatDobDDMMYYYY(apt.date)}</span>
                           <span>•</span>
                           <span className="text-amber-700 dark:text-amber-400">⏰ {apt.slotTime}</span>
                         </div>
                       </div>
+
+                      {apt.status === 'Reschedule Proposed' && (
+                        <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/50 rounded-xl text-xs text-indigo-900 dark:text-indigo-200 font-semibold">
+                          {lang === 'ta'
+                            ? `நீங்கள் பரிந்துரைத்த புதிய நேரம்: ${formatDobDDMMYYYY(apt.proposedDate)} • ${apt.proposedSlotTime} (வாடிக்கையாளர் ஒப்புதலுக்காக காத்திருக்கிறது)`
+                            : `Proposed New Time: ${formatDobDDMMYYYY(apt.proposedDate)} • ${apt.proposedSlotTime} (Waiting for client acceptance)`}
+                        </div>
+                      )}
+
+                      {apt.status === 'Client Accepted Reschedule' && (
+                        <div className="p-2.5 bg-teal-50 dark:bg-teal-950/30 border border-teal-300 dark:border-teal-700/60 rounded-xl text-xs text-teal-900 dark:text-teal-200 font-bold">
+                          {lang === 'ta'
+                            ? 'வாடிக்கையாளர் புதிய நேரத்தை ஏற்றுக்கொண்டார்! உறுதிப்படுத்த "Confirm Slot" அழுத்தவும்.'
+                            : 'Client accepted your proposed time! Click "Confirm Slot" to finalize.'}
+                        </div>
+                      )}
 
                       {/* Client's Query to Ask (Highlighted for Astrologer) */}
                       <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/90 dark:border-amber-800/50 rounded-xl text-xs space-y-1">
@@ -1293,6 +1746,57 @@ Shubham Bhavatu! 🙏`;
                           "{apt.clientQuery || apt.consultationTopic || 'General horoscope review.'}"
                         </p>
                       </div>
+
+                      {/* Inline Propose New Time Form */}
+                      {rescheduleTargetId === apt.id && (
+                        <div className="p-3 bg-white dark:bg-stone-900 border border-indigo-200 dark:border-indigo-800 rounded-xl space-y-2 text-xs">
+                          <div className="font-bold text-indigo-900 dark:text-indigo-200">
+                            {lang === 'ta' ? 'புதிய தேதி & நேரத்தைப் பரிந்துரைக்கவும்' : 'Propose New Date & Time'}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input
+                              type="date"
+                              min={getTodayIsoLocal()}
+                              value={rescheduleForm.date}
+                              onChange={(e) => setRescheduleForm({ ...rescheduleForm, date: e.target.value })}
+                              className="bg-slate-50 dark:bg-stone-800 border border-slate-300 dark:border-stone-600 rounded-lg px-2.5 py-1.5 font-bold"
+                            />
+                            <input
+                              type="time"
+                              value={rescheduleForm.slotTime}
+                              onChange={(e) => setRescheduleForm({ ...rescheduleForm, slotTime: e.target.value })}
+                              className="bg-slate-50 dark:bg-stone-800 border border-slate-300 dark:border-stone-600 rounded-lg px-2.5 py-1.5 font-bold"
+                            />
+                            <input
+                              type="text"
+                              value={rescheduleForm.note}
+                              onChange={(e) => setRescheduleForm({ ...rescheduleForm, note: e.target.value })}
+                              placeholder={lang === 'ta' ? 'காரணம் (விருப்பம்)...' : 'Note (optional)...'}
+                              className="bg-slate-50 dark:bg-stone-800 border border-slate-300 dark:border-stone-600 rounded-lg px-2.5 py-1.5"
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleAstroRespondAppointment(apt.id, 'propose_time', {
+                                newDate: rescheduleForm.date,
+                                newSlotTime: formatTime24To12(rescheduleForm.slotTime),
+                                note: rescheduleForm.note,
+                              })}
+                              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"
+                            >
+                              {lang === 'ta' ? 'வாடிக்கையாளருக்கு அனுப்பு' : 'Send Proposed Time'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRescheduleTargetId(null)}
+                              className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-stone-700 font-bold cursor-pointer"
+                            >
+                              {lang === 'ta' ? 'ரத்து' : 'Cancel'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Offline address if applicable */}
                       {apt.appointmentType === 'offline' && apt.officeAddress && (
@@ -1309,7 +1813,39 @@ Shubham Bhavatu! 🙏`;
                         </span>
 
                         <div className="flex items-center gap-2 flex-wrap">
-                          {apt.appointmentType === 'online' && (
+                          {(apt.status === 'Pending' || apt.status === 'Client Accepted Reschedule') && (
+                            <button
+                              type="button"
+                              onClick={() => handleAstroRespondAppointment(apt.id, 'accept')}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
+                            >
+                              ✓ {apt.status === 'Client Accepted Reschedule'
+                                ? (lang === 'ta' ? 'நேரத்தை உறுதிப்படுத்து' : 'Confirm Slot')
+                                : (lang === 'ta' ? 'ஏற்று உறுதிப்படுத்து' : 'Accept & Confirm')}
+                            </button>
+                          )}
+                          {apt.status !== 'Declined' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRescheduleTargetId(apt.id);
+                                setRescheduleForm({ date: apt.date || getTodayIsoLocal(), slotTime: '10:00', note: '' });
+                              }}
+                              className="bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
+                            >
+                              ⏰ {lang === 'ta' ? 'நேரம் மாற்று' : 'Change Time'}
+                            </button>
+                          )}
+                          {apt.status !== 'Declined' && (
+                            <button
+                              type="button"
+                              onClick={() => handleAstroRespondAppointment(apt.id, 'decline')}
+                              className="bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
+                            >
+                              ✕ {lang === 'ta' ? 'நிராகரி' : 'Decline'}
+                            </button>
+                          )}
+                          {apt.status === 'Confirmed' && apt.appointmentType === 'online' && (
                             <button
                               onClick={() => alert(`Starting private video consultation room for ${apt.clientName}...`)}
                               className="bg-slate-100 dark:bg-stone-800/80 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-300 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
@@ -1317,13 +1853,15 @@ Shubham Bhavatu! 🙏`;
                               <Video className="w-3.5 h-3.5 text-indigo-600" /> {t('startVideoBtn')}
                             </button>
                           )}
-                          <button
-                            onClick={() => handleOpenResolutionModal(apt)}
-                            className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-all cursor-pointer flex items-center gap-1.5"
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>{t('enterResolutionBtn')}</span>
-                          </button>
+                          {apt.status === 'Confirmed' && (
+                            <button
+                              onClick={() => handleOpenResolutionModal(apt)}
+                              className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-all cursor-pointer flex items-center gap-1.5"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>{t('enterResolutionBtn')}</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
