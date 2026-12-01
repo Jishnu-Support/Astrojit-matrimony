@@ -2611,10 +2611,10 @@ export default function HoroscopeMultiPagePrint({
                   <div className="border border-amber-500/80 p-2 h-full flex flex-col justify-between bg-white">
                     {/* Running Page Header (Pages 2+) */}
                     {pg.pageNo > 1 && (
-                      <div className="flex items-center justify-between border-b border-amber-400/70 pb-0.5 mb-1 text-[11px] font-bold shrink-0">
-                        <span className="truncate max-w-[40%] text-[#7A1A22]">{nativeName} • {dobDisplay}</span>
-                        <span className="truncate max-w-[42%] uppercase text-stone-600">{astrologerTitle}</span>
-                        <span className="font-mono text-[#7A1A22]">{pg.pageNo} / {pg.totalPages}</span>
+                      <div className="flex items-center justify-between gap-2 border-b border-amber-400/70 pb-0.5 mb-1 text-[10.5px] font-bold shrink-0">
+                        <span className="text-[#7A1A22] shrink-0">{nativeName} • {dobDisplay}</span>
+                        <span className="uppercase text-stone-600 text-center flex-1 leading-tight">{astrologerTitle}</span>
+                        <span className="font-mono text-[#7A1A22] shrink-0">{pg.pageNo} / {pg.totalPages}</span>
                       </div>
                     )}
 
