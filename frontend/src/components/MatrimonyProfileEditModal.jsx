@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { API } from '../api';
+import { getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import {
   NAKSHATRA_MAP,
   RASI_MAP,
@@ -333,8 +334,12 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   </label>
                   <input
                     type="date"
+                    max={getTodayIsoLocal()}
                     value={formData.dob}
-                    onChange={(e) => handleChange('dob', e.target.value)}
+                    onChange={(e) => {
+                      if (isFutureDob(e.target.value)) return;
+                      handleChange('dob', e.target.value);
+                    }}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
                     required
                   />

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getTodayIsoLocal } from '../utils/dateUtils';
 import {
   User,
   Compass,
@@ -325,6 +326,7 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
                 <input
                   type="date"
                   name="dob"
+                  max={getTodayIsoLocal()}
                   required
                   className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-amber-500"
                 />

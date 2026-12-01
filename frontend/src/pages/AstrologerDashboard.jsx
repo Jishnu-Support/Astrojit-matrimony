@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import {
   User,
   Calendar,
@@ -1905,8 +1905,12 @@ Shubham Bhavatu! 🙏`;
                             </label>
                             <input
                               type="date"
+                              max={getTodayIsoLocal()}
                               value={manualPerson1Details.dob}
-                              onChange={(e) => setManualPerson1Details({ ...manualPerson1Details, dob: e.target.value })}
+                              onChange={(e) => {
+                                if (isFutureDob(e.target.value)) return;
+                                setManualPerson1Details({ ...manualPerson1Details, dob: e.target.value });
+                              }}
                               className={`w-full bg-white dark:bg-[#1E1815] border rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${
                                 !isP1Male ? 'border-rose-200 dark:border-rose-800/50 focus:border-rose-400' : 'border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-400'
                               }`}
@@ -2117,8 +2121,12 @@ Shubham Bhavatu! 🙏`;
                         </label>
                         <input
                           type="date"
+                          max={getTodayIsoLocal()}
                           value={partnerDetails.dob}
-                          onChange={(e) => setPartnerDetails({ ...partnerDetails, dob: e.target.value })}
+                          onChange={(e) => {
+                            if (isFutureDob(e.target.value)) return;
+                            setPartnerDetails({ ...partnerDetails, dob: e.target.value });
+                          }}
                           className={`w-full bg-white dark:bg-[#1E1815] border rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${
                             isP1Male ? 'border-rose-200 dark:border-rose-800/50 focus:border-rose-400' : 'border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-400'
                           }`}
@@ -3706,12 +3714,16 @@ Shubham Bhavatu! 🙏`;
                 {/* DOB */}
                 <div>
                   <label className="block font-bold text-stone-800 dark:text-stone-200 mb-1">
-                    {lang === 'ta' ? 'பிறந்த தேதி' : 'Date of Birth (YYYY-MM-DD)'}
+                    {lang === 'ta' ? 'பிறந்த தேதி' : 'Date of Birth'}
                   </label>
                   <input
                     type="date"
+                    max={getTodayIsoLocal()}
                     value={editClientForm.dob}
-                    onChange={(e) => setEditClientForm({ ...editClientForm, dob: e.target.value })}
+                    onChange={(e) => {
+                      if (isFutureDob(e.target.value)) return;
+                      setEditClientForm({ ...editClientForm, dob: e.target.value });
+                    }}
                     className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] border border-stone-300 dark:border-stone-600 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-bold focus:outline-none"
                   />
                 </div>

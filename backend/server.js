@@ -1346,6 +1346,21 @@ app.delete('/api/client/profiles/:id', authenticate, (req, res) => {
 });
 
 // Register a new client account directly by astrologer + generate credentials + receipt
+function isFutureDobServer(rawDob) {
+  if (!rawDob) return false;
+  const s = String(rawDob).trim();
+  const datePart = s.includes('T') ? s.split('T')[0] : s;
+  const parts = datePart.split(/[-/.]/);
+  let iso = datePart;
+  if (parts.length === 3 && parts[2].length === 4) {
+    iso = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return iso > todayIso;
+}
+
 function normalizeTime24ForMatch(rawTime = '') {
   const s = String(rawTime || '').trim();
   if (!s) return '12:00:00';
@@ -1426,6 +1441,11 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
     }
 
     const resolvedDob = (dob || req.body.birthDate || req.body.date || '1995-01-01').trim();
+    if (isFutureDobServer(resolvedDob)) {
+      return res.status(400).json({
+        error: 'Date of Birth cannot be in the future. Only present or past dates are allowed.',
+      });
+    }
     const resolvedTime = (dobTime || dobTime12 || req.body.time || '12:00:00').trim();
     const resolvedTime12 = (dobTime12 || dobTime || '12:00:00 PM').trim();
     const resolvedPlace = (typeof dobPlace === 'string' ? dobPlace : (dobPlace?.name || city || req.body.place || nativePlace || 'Salem')).trim();
@@ -1753,6 +1773,11 @@ app.put('/api/astrologer/client/:clientId', authenticate, (req, res) => {
 
     const nextName = name && name.trim() ? name.trim() : client.name;
     const nextDob = dob !== undefined ? dob.trim() : client.dob;
+    if (dob !== undefined && isFutureDobServer(nextDob)) {
+      return res.status(400).json({
+        error: 'Date of Birth cannot be in the future. Only present or past dates are allowed.',
+      });
+    }
     const nextTime = dobTime !== undefined ? dobTime.trim() : client.dobTime;
     let nextMobile = client.mobile || '';
 

@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { API } from '../api';
 import { formatNakshatra, formatRasi, formatDosha, formatMaritalStatus } from '../matrimonyLocalization';
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
-import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import MarriageBiodataModal from './MarriageBiodataModal';
 import AstrologerConsultationModal from './AstrologerConsultationModal';
 
@@ -1486,8 +1486,10 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         </label>
                         <input
                           type="date"
+                          max={getTodayIsoLocal()}
                           value={formData.dob}
                           onChange={(e) => {
+                            if (isFutureDob(e.target.value)) return;
                             setFormData({ ...formData, dob: e.target.value });
                             handleAutoComputeHoroscope(e.target.value, formData.birthTime, formData.birthPlace);
                           }}
@@ -3107,9 +3109,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                   </label>
                   <input
                     type="date"
+                    max={getTodayIsoLocal()}
                     required
                     value={newFamilyMember.dob}
-                    onChange={(e) => setNewFamilyMember({ ...newFamilyMember, dob: e.target.value })}
+                    onChange={(e) => {
+                      if (isFutureDob(e.target.value)) return;
+                      setNewFamilyMember({ ...newFamilyMember, dob: e.target.value });
+                    }}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl font-medium"
                   />
                 </div>

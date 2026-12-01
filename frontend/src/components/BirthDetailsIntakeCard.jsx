@@ -28,7 +28,7 @@ import { API } from '../api';
 import ClientRegistrationReceiptModal from './ClientRegistrationReceiptModal';
 import { COUNTRIES, GEO_DATA, parseCoordinateToDec, lookupCoordinates } from '../data/geoCoordinates';
 import { clean10DigitMobile } from '../utils/phoneUtils';
-import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
@@ -372,6 +372,15 @@ export default function BirthDetailsIntakeCard({
       setTimeout(() => setActionFeedback(null), 4000);
       return;
     }
+    if (isFutureDob(clientData.dob)) {
+      const msg = isTa
+        ? 'பிறந்த தேதி எதிர்காலத் தேதியாக இருக்கக் கூடாது. இன்றைய அல்லது கடந்த தேதியை மட்டும் உள்ளிடவும்.'
+        : 'Date of Birth cannot be a future date. Only present or past dates are allowed.';
+      setActionFeedback({ type: 'error', message: msg });
+      alert(msg);
+      setTimeout(() => setActionFeedback(null), 4000);
+      return;
+    }
     refreshCalculations();
     if (onCalculate) onCalculate();
     setActionFeedback({
@@ -386,6 +395,10 @@ export default function BirthDetailsIntakeCard({
   const handleCreateClientAccount = () => {
     if (!clientData.name?.trim()) {
       alert(isTa ? 'தயவுசெய்து முழு பெயரை உள்ளிடவும்.' : 'Please enter Full Name.');
+      return;
+    }
+    if (isFutureDob(clientData.dob)) {
+      alert(isTa ? 'பிறந்த தேதி எதிர்காலத் தேதியாக இருக்கக் கூடாது. இன்றைய அல்லது கடந்த தேதியை மட்டும் உள்ளிடவும்.' : 'Date of Birth cannot be a future date. Only present or past dates are allowed.');
       return;
     }
     const cleanMobile = clean10DigitMobile(clientData.mobile);
@@ -556,6 +569,10 @@ Shubham Bhavatu! 🙏`;
       alert(isTa ? 'தயவுசெய்து முழு பெயரை உள்ளிடவும்.' : 'Please enter Full Name.');
       return;
     }
+    if (isFutureDob(clientData.dob)) {
+      alert(isTa ? 'பிறந்த தேதி எதிர்காலத் தேதியாக இருக்கக் கூடாது. இன்றைய அல்லது கடந்த தேதியை மட்டும் உள்ளிடவும்.' : 'Date of Birth cannot be a future date. Only present or past dates are allowed.');
+      return;
+    }
     setIsRegistering(true);
 
     try {
@@ -663,6 +680,10 @@ Shubham Bhavatu! 🙏`;
   const handleUpdateClientProfile = async () => {
     if (!clientData.name?.trim()) {
       alert(isTa ? 'தயவுசெய்து முழு பெயரை உள்ளிடவும்.' : 'Please enter Full Name.');
+      return;
+    }
+    if (isFutureDob(clientData.dob)) {
+      alert(isTa ? 'பிறந்த தேதி எதிர்காலத் தேதியாக இருக்கக் கூடாது. இன்றைய அல்லது கடந்த தேதியை மட்டும் உள்ளிடவும்.' : 'Date of Birth cannot be a future date. Only present or past dates are allowed.');
       return;
     }
     const targetId = selectedExistingClient?.id || selectedExistingClient?.clientCode;
@@ -934,8 +955,15 @@ Shubham Bhavatu! 🙏`;
             </label>
             <input
               type="date"
+              max={getTodayIsoLocal()}
               value={clientData.dob}
-              onChange={e => updateField('dob', e.target.value)}
+              onChange={e => {
+                if (isFutureDob(e.target.value)) {
+                  alert(isTa ? 'பிறந்த தேதி எதிர்காலத் தேதியாக இருக்கக் கூடாது.' : 'Date of Birth cannot be a future date.');
+                  return;
+                }
+                updateField('dob', e.target.value);
+              }}
               required
               className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#7A1A22] dark:focus:border-amber-500"
             />

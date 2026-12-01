@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import {
   Heart,
   Sparkles,
@@ -568,9 +569,13 @@ export default function KundliMatchmaking() {
               </label>
               <input
                 type="date"
+                max={getTodayIsoLocal()}
                 required
                 value={girl.dob}
-                onChange={(e) => setGirl({ ...girl, dob: e.target.value })}
+                onChange={(e) => {
+                  if (isFutureDob(e.target.value)) return;
+                  setGirl({ ...girl, dob: e.target.value });
+                }}
                 className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-rose-500"
               />
             </div>
@@ -730,9 +735,13 @@ export default function KundliMatchmaking() {
               </label>
               <input
                 type="date"
+                max={getTodayIsoLocal()}
                 required
                 value={boy.dob}
-                onChange={(e) => setBoy({ ...boy, dob: e.target.value })}
+                onChange={(e) => {
+                  if (isFutureDob(e.target.value)) return;
+                  setBoy({ ...boy, dob: e.target.value });
+                }}
                 className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
               />
             </div>
