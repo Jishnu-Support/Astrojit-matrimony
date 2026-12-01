@@ -13,6 +13,9 @@ import {
   formatUtcOffset,
   SHODASHAVARGA_DEFS,
   DIVISIONAL_CHART_DEFS,
+  VARGA_FORMULAS,
+  getVargaCalculationDetail,
+  getVargaDignity,
   MAHADASHA_BHOGAN_VEDHAGAN_TABLE
 } from '../utils/thirukanithaEngine';
 import { COUNTRIES, GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
@@ -207,6 +210,8 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
     }
     setTimeout(() => setPermissionNotice(null), 5000);
   };
+
+  const [showVargaCalc, setShowVargaCalc] = useState(true);
 
   const toggleSection = (secNum) => {
     if (isBirthDetailsEmpty) {
@@ -939,22 +944,106 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
             ))}
           </div>
 
-          {/* Active Varga Information Card */}
+          {/* Active Varga Information Card & Calculation Formula */}
           {(() => {
             const activeDef = DIVISIONAL_CHART_DEFS.find(d => d.key === activeChartKey) || DIVISIONAL_CHART_DEFS[0];
+            const formulaInfo = VARGA_FORMULAS[activeDef.key];
+            const dignityMap = {
+              'உ': { ta: 'உச்சம்', en: 'Exalted', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' },
+              'ஆ': { ta: 'ஆட்சி', en: 'Own Sign', cls: 'bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300' },
+              'ந': { ta: 'நட்பு', en: 'Friend', cls: 'bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300' },
+              'ச': { ta: 'சமம்', en: 'Neutral', cls: 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300' },
+              'ப': { ta: 'பகை', en: 'Enemy', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' },
+              'நீ': { ta: 'நீசம்', en: 'Debilitated', cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300' },
+            };
             return (
-              <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-stone-800/50 border border-amber-900/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div>
-                  <span className="font-bold text-[#7A1A22] dark:text-amber-300 mr-2">
-                    {isTamil ? activeDef.nameTa : activeDef.nameEn}:
-                  </span>
-                  <span className="text-stone-700 dark:text-stone-300 font-medium">
-                    {isTamil ? activeDef.domainTa : activeDef.domainEn}
-                  </span>
+              <div className="space-y-2.5">
+                <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-stone-800/50 border border-amber-900/10 space-y-2 text-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-[#7A1A22] dark:text-amber-300 mr-2">
+                        {isTamil ? activeDef.nameTa : activeDef.nameEn}:
+                      </span>
+                      <span className="text-stone-700 dark:text-stone-300 font-medium">
+                        {isTamil ? activeDef.domainTa : activeDef.domainEn}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="font-mono text-[11px] text-amber-900 dark:text-amber-300 font-semibold bg-white/70 dark:bg-stone-900/60 px-2 py-0.5 rounded border border-amber-900/10">
+                        {isTamil ? `பாகை அளவு: ${activeDef.divisionDeg}` : `Division: ${activeDef.divisionDeg}`}
+                      </div>
+                      {activeDef.num >= 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowVargaCalc((v) => !v)}
+                          className="px-2.5 py-0.5 rounded bg-[#7A1A22] hover:bg-[#5C1017] text-amber-100 text-[11px] font-bold transition-colors cursor-pointer print:hidden"
+                        >
+                          {showVargaCalc
+                            ? (isTamil ? 'கணிப்பை மறைக்க' : 'Hide Calculations')
+                            : (isTamil ? 'கணிப்பைக் காண்க' : 'Show Calculations')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {formulaInfo && (
+                    <div className="text-[11px] bg-white/80 dark:bg-stone-900/60 border border-amber-900/10 rounded-lg px-2.5 py-1.5 text-stone-700 dark:text-stone-300 leading-relaxed">
+                      <strong className="text-[#7A1A22] dark:text-amber-300 mr-1.5">
+                        {isTamil ? '📐 கணித சூத்திரம்:' : '📐 Calculation Formula:'}
+                      </strong>
+                      {isTamil ? formulaInfo.formulaTa : formulaInfo.formulaEn}
+                    </div>
+                  )}
                 </div>
-                <div className="font-mono text-[11px] text-amber-900 dark:text-amber-300 font-semibold bg-white/70 dark:bg-stone-900/60 px-2 py-0.5 rounded border border-amber-900/10">
-                  {isTamil ? `பாகை அளவு: ${activeDef.divisionDeg}` : `Division: ${activeDef.divisionDeg}`}
-                </div>
+
+                {showVargaCalc && activeDef.num >= 1 && Array.isArray(horoscope?.planets) && (
+                  <div className="overflow-x-auto rounded-xl border border-amber-900/15 dark:border-stone-700 bg-white dark:bg-[#1E1815]">
+                    <table className="w-full text-[11px] text-left border-collapse">
+                      <thead>
+                        <tr className="bg-amber-900/10 dark:bg-stone-800/90 text-amber-950 dark:text-amber-200 font-bold border-b border-amber-900/15 dark:border-stone-700">
+                          <th className="py-2 px-2.5">{isTamil ? 'கிரகம்' : 'Planet'}</th>
+                          <th className="py-2 px-2.5">{isTamil ? 'D1 ராசி & பாகை' : 'D1 Sign & Degree'}</th>
+                          <th className="py-2 px-2.5">{isTamil ? 'பகுதி (அம்சம்)' : 'Division Part'}</th>
+                          <th className="py-2 px-2.5">{isTamil ? `${activeDef.nameTa} ராசி` : `${activeDef.nameEn} Sign`}</th>
+                          <th className="py-2 px-2.5">{isTamil ? 'நிலை' : 'Dignity'}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-amber-900/10 dark:divide-stone-800">
+                        {horoscope.planets.map((p) => {
+                          const detail = getVargaCalculationDetail(p.longitude, activeDef.num);
+                          const isLagna = p.id === 'lagna' || p.isLagna;
+                          const isMandi = p.id === 'mandi' || p.isMandi;
+                          const digCode = !isLagna && !isMandi ? getVargaDignity(p.id, detail.targetRasiIdx) : null;
+                          const dig = digCode ? dignityMap[digCode] : null;
+                          return (
+                            <tr key={`vcalc-${activeDef.key}-${p.id}`} className={isLagna ? 'bg-amber-50/70 dark:bg-amber-950/20 font-semibold' : ''}>
+                              <td className="py-1.5 px-2.5 font-bold text-stone-900 dark:text-stone-100 whitespace-nowrap">
+                                {p.info?.symbol} {isTamil ? p.info?.ta : p.info?.en}
+                              </td>
+                              <td className="py-1.5 px-2.5 font-mono text-stone-700 dark:text-stone-300 whitespace-nowrap">
+                                {isTamil ? RASHIS[detail.sourceRasiIdx]?.ta : RASHIS[detail.sourceRasiIdx]?.en} ({p.degInSign})
+                              </td>
+                              <td className="py-1.5 px-2.5 font-mono text-stone-700 dark:text-stone-300 whitespace-nowrap">
+                                {isTamil ? `பகுதி ${detail.partIdx} / ${detail.totalParts}` : `Part ${detail.partIdx} of ${detail.totalParts}`}
+                              </td>
+                              <td className="py-1.5 px-2.5 font-bold text-[#7A1A22] dark:text-amber-300 whitespace-nowrap">
+                                {isTamil ? RASHIS[detail.targetRasiIdx]?.ta : RASHIS[detail.targetRasiIdx]?.en}
+                              </td>
+                              <td className="py-1.5 px-2.5 whitespace-nowrap">
+                                {dig ? (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${dig.cls}`}>
+                                    {isTamil ? dig.ta : dig.en}
+                                  </span>
+                                ) : (
+                                  <span className="text-stone-400">---</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             );
           })()}

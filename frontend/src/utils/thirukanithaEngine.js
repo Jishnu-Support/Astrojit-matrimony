@@ -4765,6 +4765,104 @@ export const DIVISIONAL_CHART_DEFS = [
   ...SHODASHAVARGA_DEFS.filter(d => d.key !== 'D1')
 ];
 
+export const VARGA_FORMULAS = {
+  D1: {
+    formulaEn: 'Each Rasi spans 30°00′ (12 signs × 30° = 360°). Sign Index = floor(Sidereal Longitude / 30°).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 30°00′ அளவுடையது (12 × 30° = 360°). ராசி எண் = floor(நிராயண பாகை / 30°).'
+  },
+  D2: {
+    formulaEn: 'Each sign is divided into 2 Horas of 15°00′. Odd signs: 0°–15° → Leo (Sun), 15°–30° → Cancer (Moon). Even signs: 0°–15° → Cancer (Moon), 15°–30° → Leo (Sun).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 15°00′ கொண்ட 2 ஹோரைகளாகப் பிரிக்கப்படுகிறது. ஒற்றை ராசி: 0°–15° → சிம்மம் (சூரியன்), 15°–30° → கடகம் (சந்திரன்). இரட்டை ராசி: 0°–15° → கடகம், 15°–30° → சிம்மம்.'
+  },
+  D3: {
+    formulaEn: 'Each sign is divided into 3 Drekkana parts of 10°00′. Part 1 (0°–10°) → Same sign; Part 2 (10°–20°) → 5th sign from it (+4); Part 3 (20°–30°) → 9th sign from it (+8).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 10°00′ கொண்ட 3 திரேக்காணங்களாகப் பிரிக்கப்படுகிறது. 1-ம் பகுதி → அதே ராசி; 2-ம் பகுதி → 5-ம் ராசி (+4); 3-ம் பகுதி → 9-ம் ராசி (+8).'
+  },
+  D4: {
+    formulaEn: 'Each sign is divided into 4 parts of 7°30′. Part k (0..3) maps to (Sign + k × 3) mod 12 (1st, 4th, 7th, 10th Kendra signs).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 7°30′ கொண்ட 4 பகுதிகளாகப் பிரிக்கப்படுகிறது. பகுதி k (0..3) → (ராசி + k × 3) mod 12 (1, 4, 7, 10-ம் கேந்திர ராசிகள்).'
+  },
+  D6: {
+    formulaEn: 'Each sign is divided into 6 parts of 5°00′. Odd signs start from Aries (0 + part); Even signs start from Libra (6 + part) mod 12.',
+    formulaTa: 'ஒவ்வொரு ராசியும் 5°00′ கொண்ட 6 பகுதிகளாகப் பிரிக்கப்படுகிறது. ஒற்றை ராசிக்கு மேஷம் (0 + பகுதி) முதலாகவும், இரட்டை ராசிக்கு துலாம் (6 + பகுதி) முதலாகவும் கணக்கிடப்படும்.'
+  },
+  D7: {
+    formulaEn: 'Each sign is divided into 7 parts of 4°17′09″ (30°/7). Odd signs count from the same sign (Sign + part); Even signs count from the 7th sign (Sign + 6 + part) mod 12.',
+    formulaTa: 'ஒவ்வொரு ராசியும் 4°17′09″ (30°/7) கொண்ட 7 பகுதிகளாகப் பிரிக்கப்படுகிறது. ஒற்றை ராசிக்கு அதே ராசி முதலாகவும், இரட்டை ராசிக்கு 7-ம் ராசி (ராசி + 6 + பகுதி) முதலாகவும் கணக்கிடப்படும்.'
+  },
+  D8: {
+    formulaEn: 'Each sign is divided into 8 parts of 3°45′. Movable (Chara) signs start from Aries (0), Fixed (Sthira) from Sagittarius (8), Dual (Ubhaya) from Leo (4).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 3°45′ கொண்ட 8 பகுதிகளாகப் பிரிக்கப்படுகிறது. சர ராசிக்கு மேஷம் (0), ஸ்திர ராசிக்கு தனுசு (8), உபய ராசிக்கு சிம்மம் (4) முதல் எண்ணப்படும்.'
+  },
+  D9: {
+    formulaEn: 'Each sign is divided into 9 Navamsas of 3°20′ (108 padas across 360°). Formula: floor((Sidereal Longitude × 3) / 10) mod 12 (Fire→Aries, Earth→Capricorn, Air→Libra, Water→Cancer).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 3°20′ கொண்ட 9 நவாம்சங்களாகப் பிரிக்கப்படுகிறது (360°-ல் 108 பாதங்கள்). சூத்திரம்: floor((நிராயண பாகை × 3) / 10) mod 12 (நெருப்பு→மேஷம், நிலம்→மகரம், காற்று→துலாம், நீர்→கடகம்).'
+  },
+  D10: {
+    formulaEn: 'Each sign is divided into 10 parts of 3°00′. Odd signs count from the same sign (Sign + part); Even signs count from the 9th sign (Sign + 8 + part) mod 12.',
+    formulaTa: 'ஒவ்வொரு ராசியும் 3°00′ கொண்ட 10 பகுதிகளாகப் பிரிக்கப்படுகிறது. ஒற்றை ராசிக்கு அதே ராசி முதலாகவும், இரட்டை ராசிக்கு 9-ம் ராசி (ராசி + 8 + பகுதி) முதலாகவும் கணக்கிடப்படும்.'
+  },
+  D12: {
+    formulaEn: 'Each sign is divided into 12 parts of 2°30′. Counting always starts from the same sign: (Sign + floor(deg / 2.5)) mod 12.',
+    formulaTa: 'ஒவ்வொரு ராசியும் 2°30′ கொண்ட 12 பகுதிகளாகப் பிரிக்கப்படுகிறது. எப்போதும் அதே ராசி முதலாக எண்ணப்படும்: (ராசி + floor(பாகை / 2.5)) mod 12.'
+  },
+  D16: {
+    formulaEn: 'Each sign is divided into 16 parts of 1°52′30″. Movable signs start from Aries (0), Fixed from Leo (4), Dual from Sagittarius (8).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 1°52′30″ கொண்ட 16 பகுதிகளாகப் பிரிக்கப்படுகிறது. சர ராசிக்கு மேஷம் (0), ஸ்திர ராசிக்கு சிம்மம் (4), உபய ராசிக்கு தனுசு (8) முதல் எண்ணப்படும்.'
+  },
+  D20: {
+    formulaEn: 'Each sign is divided into 20 parts of 1°30′. Movable signs start from Aries (0), Fixed from Sagittarius (8), Dual from Leo (4).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 1°30′ கொண்ட 20 பகுதிகளாகப் பிரிக்கப்படுகிறது. சர ராசிக்கு மேஷம் (0), ஸ்திர ராசிக்கு தனுசு (8), உபய ராசிக்கு சிம்மம் (4) முதல் எண்ணப்படும்.'
+  },
+  D24: {
+    formulaEn: 'Each sign is divided into 24 parts of 1°15′. Odd signs start from Leo (4 + part); Even signs start from Cancer (3 + part) mod 12.',
+    formulaTa: 'ஒவ்வொரு ராசியும் 1°15′ கொண்ட 24 பகுதிகளாகப் பிரிக்கப்படுகிறது. ஒற்றை ராசிக்கு சிம்மம் (4 + பகுதி) முதலாகவும், இரட்டை ராசிக்கு கடகம் (3 + பகுதி) முதலாகவும் எண்ணப்படும்.'
+  },
+  D27: {
+    formulaEn: 'Each sign is divided into 27 parts of 1°06′40″. Fire signs start from Aries (0), Earth from Cancer (3), Air from Libra (6), Water from Capricorn (9).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 1°06′40″ கொண்ட 27 பகுதிகளாகப் பிரிக்கப்படுகிறது. நெருப்பு→மேஷம் (0), நிலம்→கடகம் (3), காற்று→துலாம் (6), நீர்→மகரம் (9) முதல் எண்ணப்படும்.'
+  },
+  D30: {
+    formulaEn: 'Unequal Parashari Trimsamsa divisions: Odd signs: 0–5° Aries, 5–10° Aquarius, 10–18° Sagittarius, 18–25° Gemini, 25–30° Libra. Even signs: 0–5° Taurus, 5–12° Virgo, 12–20° Pisces, 20–25° Capricorn, 25–30° Scorpio.',
+    formulaTa: 'சமமற்ற திரிம்சாம்சப் பிரிவு: ஒற்றை ராசி: 0–5° மேஷம், 5–10° கும்பம், 10–18° தனுசு, 18–25° மிதுனம், 25–30° துலாம். இரட்டை ராசி: 0–5° ரிஷபம், 5–12° கன்னி, 12–20° மீனம், 20–25° மகரம், 25–30° விருச்சிகம்.'
+  },
+  D40: {
+    formulaEn: 'Each sign is divided into 40 parts of 0°45′. Odd signs start from Aries (0 + part); Even signs start from Libra (6 + part) mod 12.',
+    formulaTa: 'ஒவ்வொரு ராசியும் 0°45′ கொண்ட 40 பகுதிகளாகப் பிரிக்கப்படுகிறது. ஒற்றை ராசிக்கு மேஷம் (0) முதலாகவும், இரட்டை ராசிக்கு துலாம் (6) முதலாகவும் எண்ணப்படும்.'
+  },
+  D45: {
+    formulaEn: 'Each sign is divided into 45 parts of 0°40′. Movable signs start from Aries (0), Fixed from Leo (4), Dual from Sagittarius (8).',
+    formulaTa: 'ஒவ்வொரு ராசியும் 0°40′ கொண்ட 45 பகுதிகளாகப் பிரிக்கப்படுகிறது. சர ராசிக்கு மேஷம் (0), ஸ்திர ராசிக்கு சிம்மம் (4), உபய ராசிக்கு தனுசு (8) முதல் எண்ணப்படும்.'
+  },
+  D60: {
+    formulaEn: 'Each sign is divided into 60 Shashtiamsa parts of 0°30′. Target Sign = (Sign + floor(deg / 0.5)) mod 12.',
+    formulaTa: 'ஒவ்வொரு ராசியும் 0°30′ கொண்ட 60 சஷ்டியாம்சங்களாகப் பிரிக்கப்படுகிறது. கணிக்கப்படும் ராசி = (ராசி + floor(பாகை / 0.5)) mod 12.'
+  },
+  Bhava: {
+    formulaEn: 'Sripati Bhava System: Midheaven (MC, 10th cusp) and Ascendant (1st cusp) divide the ecliptic into 12 unequal house cusps (Bhava Madhya) and boundaries (Sandhi).',
+    formulaTa: 'ஸ்ரீபதி பாவக முறை: 10-ம் பாவ மத்திமம் (MC) மற்றும் லக்ன மத்திமம் (1-ம் பாவம்) அடிப்படையில் 12 பாவங்களின் ஆரம்பம், மத்திமம், முடிவு கணக்கிடப்படுகிறது.'
+  },
+  Gocharam: {
+    formulaEn: 'Current Nirayana (Lahiri Ayanamsa) planetary longitudes computed for the live UTC timestamp, mapped relative to Janma Rasi and Lagna.',
+    formulaTa: 'தற்போதைய நேரத்திற்கான நிராயண (லஹரி அயனாம்ச) கிரக நிலைகள் ஜென்ம ராசி மற்றும் லக்னத்தை அடிப்படையாகக் கொண்டு கணக்கிடப்படுகின்றன.'
+  }
+};
+
+export function getVargaCalculationDetail(lon, vargaNum) {
+  const s = Math.floor(lon / 30) % 12;
+  const deg = lon % 30;
+  const targetRasiIdx = getVargaSign(lon, vargaNum);
+  let partIdx = 1;
+  if (vargaNum === 30) {
+    const isOdd = s % 2 === 0;
+    if (isOdd) partIdx = deg < 5 ? 1 : deg < 10 ? 2 : deg < 18 ? 3 : deg < 25 ? 4 : 5;
+    else partIdx = deg < 5 ? 1 : deg < 12 ? 2 : deg < 20 ? 3 : deg < 25 ? 4 : 5;
+    return { sourceRasiIdx: s, degInSign: deg, partIdx, totalParts: 5, targetRasiIdx };
+  }
+  partIdx = Math.min(vargaNum, Math.floor(deg / (30 / vargaNum) + 1e-9) + 1);
+  return { sourceRasiIdx: s, degInSign: deg, partIdx, totalParts: vargaNum, targetRasiIdx };
+}
+
 export function getVargaSign(lon, vargaNum) {
   const s = Math.floor(lon / 30) % 12;
   const deg = lon % 30;
