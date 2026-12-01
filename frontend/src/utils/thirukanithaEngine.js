@@ -6704,7 +6704,7 @@ export function compute18MahadashaPages(dobStr, timeStr, dashaBalanceText, lagna
           { bhukti: 'சந்திரன்', sthanamLag: 10, sthanamDasha: 3, status: 'நட்பு', duration: '1 - 6 - 0', startDate: '24-07-2044', endDate: '24-01-2046', ageAtEnd: '63-0-21', remarks: '**' },
           { bhukti: 'செவ்வாய்', sthanamLag: 3, sthanamDasha: 8, status: 'உச்சம்', duration: '1 - 0 - 18', startDate: '24-01-2046', endDate: '12-02-2047', ageAtEnd: '64-1-9', remarks: '**' }
         ],
-        description: 'ராகு சாயாக்கிரகம். திருநாகேஸ்வரம் மற்றும் ஸ்ரீகாளஹஸ்தி பரிகார ஸ்தலமாகும். உளுந்து தானியமும் மந்தாரை மலரும் சமர்ப்பிக்கலாம்.'
+        description: 'ராகு சாயாக்கிரகம். திருப்பாம்புரம் ஸ்ரீ சேஷபுரீஸ்வரர் திருக்கோவில், திருநாகேஸ்வரம் மற்றும் ஸ்ரீகாளஹஸ்தி ராகு-கேது பரிகார ஸ்தலங்களாகும். உளுந்து தானியமும் மந்தாரை மலரும் சமர்ப்பிக்கலாம்.'
       },
       p14: {
         pageNo: 14,

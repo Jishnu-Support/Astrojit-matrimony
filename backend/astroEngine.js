@@ -1507,12 +1507,14 @@ function calculateRahuKetuMatchAnalysis(boyInput = {}, girlInput = {}) {
       summary: samyamSummary,
     },
     remedies: [
+      'Pilgrimage to Thirupampuram Sri Seshapureeswarar Temple (sacred Rahu–Ketu Sarpa Dosha Parihara Sthalam).',
       'Pilgrimage to Tirunageswaram (Rahu Sthalam) & performing Milk Abhishekam.',
       'Pilgrimage to Keezhaperumpallam (Ketu Sthalam) with multicolored floral offering.',
       'Srikalahasti Rahu-Ketu Sarpa Dosha Nivarana Puja or Kukke Subramanya Ashlesha Bali.',
       'Chanting of Rahu Gayatri and Ketu Gayatri mantras on Tuesdays/Saturdays.'
     ],
     remediesTamil: [
+      'திருப்பாம்புரம் ஸ்ரீ சேஷபுரீஸ்வரர் திருக்கோவிலில் (ராகு–கேது சர்ப்ப தோஷ பரிகார ஸ்தலம்) வழிபாடு மற்றும் அர்ச்சனை செய்தல்.',
       'திருநாகேஸ்வரம் ராகு ஸ்தலத்தில் பால் அபிஷேகம் செய்து வழிபடுதல்.',
       'கீழப்பெரும்பள்ளம் கேது பகவான் கோவிலில் கொள்ளு நைவேத்தியம் படைத்து வணங்குதல்.',
       'ஸ்ரீ காளஹஸ்தி ராகு-கேது சர்ப்ப தோஷ நிவாரண பூஜை அல்லது குக்கே சுப்பிரமண்யா ஆஷ்லேஷ பலி.',
