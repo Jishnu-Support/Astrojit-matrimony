@@ -51,6 +51,8 @@ import ShashtashtagamMatchCard from '../components/ShashtashtagamMatchCard';
 import ChandranMatchCard from '../components/ChandranMatchCard';
 import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import DailyPanchangam from '../components/DailyPanchangam';
+import MatchmakingRequestA4Print from '../components/MatchmakingRequestA4Print';
+import { printElementById } from '../utils/printHelper';
 import ConsultationRoomModal from '../components/ConsultationRoomModal';
 import GuruMatchCard from '../components/GuruMatchCard';
 import DasaSandhiMatchCard from '../components/DasaSandhiMatchCard';
@@ -496,6 +498,34 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   });
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSuccessMsg, setReviewSuccessMsg] = useState('');
+  const [printMatchData, setPrintMatchData] = useState(null);
+  const [printingMatchId, setPrintingMatchId] = useState(null);
+
+  const handlePrintMatchRequest = async (req, draftReview = null) => {
+    setPrintingMatchId(req.id);
+    try {
+      let report = req.matchReport;
+      if (!report) {
+        try {
+          report = await API.calculateMatch(req.boy, req.girl);
+        } catch (e) {
+          console.error('Could not compute match report for print:', e);
+        }
+      }
+      const enriched = { ...req, matchReport: report };
+      setPrintMatchData({ req: enriched, reviewDraft: draftReview });
+      setTimeout(() => {
+        const gName = (req.girl?.name || 'Bride').replace(/\s+/g, '_');
+        const bName = (req.boy?.name || 'Groom').replace(/\s+/g, '_');
+        printElementById('astrojit-matchmaking-req-a4', `${gName}_${bName}_Matchmaking_A4`, {
+          pageSize: 'A4 portrait',
+          pageMargin: '8mm'
+        });
+      }, 150);
+    } finally {
+      setPrintingMatchId(null);
+    }
+  };
 
   // Appointments & Consultations State for Astrologer
   const [appointments, setAppointments] = useState([]);
@@ -3475,17 +3505,29 @@ Shubham Bhavatu! 🙏`;
                       </p>
                     </div>
 
-                    <button
-                      onClick={() => handleOpenReview(req)}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs flex items-center gap-1.5 ${
-                        req.status === 'pending'
-                          ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white shadow-indigo-500/20'
-                          : 'bg-slate-100 dark:bg-stone-800/80 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-300 border border-slate-300 dark:border-stone-600'
-                      }`}
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>{req.status === 'pending' ? t('reviewAndSendBtn') : t('viewEditReviewBtn')}</span>
-                    </button>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => handlePrintMatchRequest(req)}
+                        disabled={printingMatchId === req.id}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>{printingMatchId === req.id ? (lang === 'ta' ? 'தயாராகிறது...' : 'Preparing...') : (lang === 'ta' ? 'A4 அச்சு' : 'Print A4')}</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleOpenReview(req)}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs flex items-center gap-1.5 ${
+                          req.status === 'pending'
+                            ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white shadow-indigo-500/20'
+                            : 'bg-slate-100 dark:bg-stone-800/80 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-300 border border-slate-300 dark:border-stone-600'
+                        }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>{req.status === 'pending' ? t('reviewAndSendBtn') : t('viewEditReviewBtn')}</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Coordinates Grid (Female/Bride Left, Male/Groom Right) */}
@@ -3698,7 +3740,16 @@ Shubham Bhavatu! 🙏`;
                     />
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-stone-800">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-stone-800 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => handlePrintMatchRequest(selectedMatchReq, reviewForm)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>{lang === 'ta' ? 'முழு A4 அறிக்கை அச்சு' : 'Print Full A4 Report'}</span>
+                    </button>
+                    <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setSelectedMatchReq(null)}
@@ -3714,9 +3765,22 @@ Shubham Bhavatu! 🙏`;
                       {submittingReview ? <Sparkles className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                       <span>{t('sendOfficialReviewBtn')}</span>
                     </button>
+                    </div>
                   </div>
                 </form>
               </div>
+            </div>
+          )}
+
+          {/* Off-screen A4 Printable Matchmaking Request Container */}
+          {printMatchData?.req && (
+            <div className="fixed left-[-9999px] top-0 pointer-events-none" aria-hidden="true">
+              <MatchmakingRequestA4Print
+                req={printMatchData.req}
+                reviewDraft={printMatchData.reviewDraft}
+                user={user}
+                lang={lang}
+              />
             </div>
           )}
 
