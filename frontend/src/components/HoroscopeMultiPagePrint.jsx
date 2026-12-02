@@ -266,7 +266,7 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
                         id === 'moon' ? 'text-indigo-800' : 'text-stone-900'
                       }`}
                     >
-                      {lbl}{isRetro ? '(R)' : ''}
+                      {lbl}{isRetro ? (isTa ? '(வ)' : '(R)') : ''}
                     </span>
                   );
                 })}
