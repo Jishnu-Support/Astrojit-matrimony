@@ -1258,6 +1258,9 @@ export function computeGocharamData({
 
     const phalan = getGocharaPhalan(p.id, houseFromMoon);
 
+    const vedhaPlanetInfo = vedhaCausingPlanet ? PLANET_INFO.find(pi => pi.id === vedhaCausingPlanet) : null;
+    const nakInfo = (p.nakshatra !== undefined && p.nakshatra !== null) ? (NAKSHATRAS[p.nakshatra] || p.nakshatraInfo) : p.nakshatraInfo;
+
     return {
       id: p.id,
       nameTa: p.info?.ta || p.id,
@@ -1269,13 +1272,19 @@ export function computeGocharamData({
       transitRasi: p.rasi,
       transitRasiTa: RASHIS[p.rasi]?.ta || '',
       transitRasiEn: RASHIS[p.rasi]?.en || '',
+      nakshatra: p.nakshatra,
+      nakshatraTa: nakInfo?.ta || '',
+      nakshatraEn: nakInfo?.en || '',
+      pada: p.pada,
       degInSign: p.degInSign,
       houseFromMoon,
       houseFromLagna,
       isBenefic,
       vedhaTargetHouse,
       vedhaOccurred,
-      vedhaCausingPlanet: vedhaCausingPlanet ? (PLANET_INFO.find(pi => pi.id === vedhaCausingPlanet)?.ta || vedhaCausingPlanet) : null,
+      vedhaCausingPlanet: vedhaPlanetInfo?.ta || vedhaCausingPlanet || null,
+      vedhaCausingPlanetTa: vedhaPlanetInfo?.ta || vedhaCausingPlanet || null,
+      vedhaCausingPlanetEn: vedhaPlanetInfo?.en || vedhaCausingPlanet || null,
       savBindus,
       bavBindus,
       statusBadgeTa,

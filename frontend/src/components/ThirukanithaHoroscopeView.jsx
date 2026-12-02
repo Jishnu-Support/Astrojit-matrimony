@@ -1195,6 +1195,7 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
                       <tr className="border-b border-amber-900/15 bg-amber-50/60 dark:bg-stone-800/50 font-bold text-stone-800 dark:text-stone-200">
                         <th className="py-1.5 px-2">{isTamil ? 'கிரகம்' : 'Planet'}</th>
                         <th className="py-1.5 px-2">{isTamil ? 'கோச்சார ராசி' : 'Transit Sign'}</th>
+                        <th className="py-1.5 px-2">{isTamil ? 'நட்சத்திரம் (பாதம்)' : 'Nakshatra (Pada)'}</th>
                         <th className="py-1.5 px-2 text-center">{isTamil ? 'சந்திரனில் இருந்து' : 'From Moon'}</th>
                         <th className="py-1.5 px-2 text-center">{isTamil ? 'லக்னத்தில் இருந்து' : 'From Lagna'}</th>
                         <th className="py-1.5 px-2 text-center">{isTamil ? 'நிலை' : 'Status'}</th>
@@ -1210,6 +1211,10 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
                           </td>
                           <td className="py-1.5 px-2 font-semibold text-stone-800 dark:text-stone-200 whitespace-nowrap">
                             {isTamil ? p.transitRasiTa : p.transitRasiEn} <span className="font-mono text-[10px] text-stone-500 font-normal">({p.degInSign})</span>
+                          </td>
+                          <td className="py-1.5 px-2 text-stone-700 dark:text-stone-300 whitespace-nowrap">
+                            {isTamil ? (p.nakshatraTa || '—') : (p.nakshatraEn || '—')}
+                            {p.pada ? <span className="font-mono text-[10px] text-amber-800 dark:text-amber-300 ml-1">({isTamil ? `பா ${p.pada}` : `Pd ${p.pada}`})</span> : null}
                           </td>
                           <td className="py-1.5 px-2 text-center font-mono font-bold text-amber-900 dark:text-amber-300 whitespace-nowrap">
                             {isTamil ? `${p.houseFromMoon}-ம் இடம்` : `House ${p.houseFromMoon}`}
@@ -3289,6 +3294,7 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
                       <tr className="bg-amber-100/80 dark:bg-amber-950/40 text-[#7A1A22] dark:text-amber-200 font-bold border-b border-amber-900/15 text-[11px]">
                         <th className="py-2.5 px-2.5">{isTamil ? 'கிரகம்' : 'Planet'}</th>
                         <th className="py-2.5 px-2.5">{isTamil ? 'கோச்சார ராசி' : 'Transit Sign'}</th>
+                        <th className="py-2.5 px-2.5">{isTamil ? 'நட்சத்திரம் & பாதம்' : 'Nakshatra & Pada'}</th>
                         <th className="py-2.5 px-2 text-center">{isTamil ? 'சந்திரனில் ஸ்தானம்' : 'House from Moon'}</th>
                         <th className="py-2.5 px-2 text-center">{isTamil ? 'லக்னத்தில் ஸ்தானம்' : 'House from Lagna'}</th>
                         <th className="py-2.5 px-2 text-center">{isTamil ? 'நிலை & வேதை' : 'Status & Vedha'}</th>
@@ -3322,6 +3328,16 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
                               </div>
                               <div className="text-[10px] text-stone-500 font-mono">{p.degInSign}</div>
                             </td>
+                            <td className="py-2 px-2.5 whitespace-nowrap">
+                              <div className="font-semibold text-stone-800 dark:text-stone-200">
+                                {isTamil ? (p.nakshatraTa || '—') : (p.nakshatraEn || '—')}
+                              </div>
+                              {p.pada ? (
+                                <div className="text-[10px] text-amber-800 dark:text-amber-300 font-mono">
+                                  {isTamil ? `பாதம் ${p.pada}` : `Pada ${p.pada}`}
+                                </div>
+                              ) : null}
+                            </td>
                             <td className="py-2 px-2 text-center font-bold text-amber-900 dark:text-amber-200">
                               {isTamil ? `${p.houseFromMoon}-ஆம் இடம்` : `House ${p.houseFromMoon}`}
                             </td>
@@ -3334,7 +3350,7 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
                               </span>
                               {p.vedhaOccurred && (
                                 <div className="text-[9.5px] text-rose-600 dark:text-rose-400 mt-0.5">
-                                  {isTamil ? `(${p.vedhaCausingPlanet} வேதை)` : `(${p.vedhaCausingPlanet} Vedha)`}
+                                  {isTamil ? `(${p.vedhaCausingPlanetTa || p.vedhaCausingPlanet} வேதை)` : `(${p.vedhaCausingPlanetEn || p.vedhaCausingPlanet} Vedha)`}
                                 </div>
                               )}
                             </td>
