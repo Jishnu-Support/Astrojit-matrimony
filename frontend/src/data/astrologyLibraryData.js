@@ -1,16 +1,10 @@
 // Bilingual (Tamil & English) Vedic & Tamil Astrology Library Master Data
 
 export const LIBRARY_CATEGORIES = [
-  { id: 'all', icon: '📚', en: 'All Topics', ta: 'அனைத்து தலைப்புகள்' },
+  { id: 'all', icon: '📚', en: 'All', ta: 'அனைத்தும்' },
   { id: 'vlogs', icon: '🎥', en: 'Astrologer Vlogs', ta: 'ஜோதிடர் வீடியோ & பதிவுகள்' },
   { id: 'books', icon: '📖', en: 'Books & PDFs', ta: 'நூல்கள் & PDF' },
   { id: 'videos', icon: '🎬', en: 'Video Lessons', ta: 'வீடியோ பாடங்கள்' },
-  { id: 'basics', icon: '♈', en: 'Rasi & Nakshatra', ta: 'ராசி & நட்சத்திரம்' },
-  { id: 'grahas', icon: '🪐', en: 'Grahas & Bhavas', ta: 'கிரகங்கள் & பாவங்கள்' },
-  { id: 'porutham', icon: '💍', en: 'Matchmaking Rules', ta: 'திருமணப் பொருத்த விதிகள்' },
-  { id: 'panchangam', icon: '📅', en: 'Panchangam & Muhurtham', ta: 'பஞ்சாங்கம் & முகூர்த்தம்' },
-  { id: 'remedies', icon: '🛕', en: 'Yogas, Doshas & Temples', ta: 'யோகங்கள், தோஷம் & பரிகாரம்' },
-  { id: 'mantras', icon: '🕉️', en: 'Mantras & Sankalpam', ta: 'மந்திரங்கள் & சங்கல்பம்' },
 ];
 
 export const LIBRARY_BOOKS = [

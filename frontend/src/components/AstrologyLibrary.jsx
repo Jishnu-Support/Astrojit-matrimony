@@ -29,10 +29,6 @@ import {
   LIBRARY_CATEGORIES,
   LIBRARY_BOOKS,
   LIBRARY_VIDEOS,
-  RASI_REFERENCE,
-  NAKSHATRA_REFERENCE,
-  GRAHA_REFERENCE,
-  LIBRARY_ARTICLES,
 } from '../data/astrologyLibraryData';
 
 function toYoutubeEmbed(url) {
@@ -253,42 +249,6 @@ export default function AstrologyLibrary({ onNavigate }) {
 
   const q = searchQuery.trim().toLowerCase();
 
-  const filteredRasis = useMemo(() => {
-    if (category !== 'all' && category !== 'basics') return [];
-    if (!q) return RASI_REFERENCE;
-    return RASI_REFERENCE.filter(
-      (r) => r.en.toLowerCase().includes(q) || r.ta.includes(q) || r.lordEn.toLowerCase().includes(q) || r.lordTa.includes(q)
-    );
-  }, [category, q]);
-
-  const filteredNakshatras = useMemo(() => {
-    if (category !== 'all' && category !== 'basics') return [];
-    if (!q) return NAKSHATRA_REFERENCE;
-    return NAKSHATRA_REFERENCE.filter(
-      (n) =>
-        n.en.toLowerCase().includes(q) ||
-        n.ta.includes(q) ||
-        n.lordEn.toLowerCase().includes(q) ||
-        n.lordTa.includes(q) ||
-        n.syllablesEn.toLowerCase().includes(q) ||
-        n.syllablesTa.includes(q)
-    );
-  }, [category, q]);
-
-  const filteredGrahas = useMemo(() => {
-    if (category !== 'all' && category !== 'grahas') return [];
-    if (!q) return GRAHA_REFERENCE;
-    return GRAHA_REFERENCE.filter(
-      (g) =>
-        g.nameEn.toLowerCase().includes(q) ||
-        g.nameTa.includes(q) ||
-        g.karakaEn.toLowerCase().includes(q) ||
-        g.karakaTa.includes(q) ||
-        g.templeEn.toLowerCase().includes(q) ||
-        g.templeTa.includes(q)
-    );
-  }, [category, q]);
-
   const filteredVlogs = useMemo(() => {
     if (category !== 'all' && category !== 'vlogs') return [];
     return vlogs.filter((v) => {
@@ -338,23 +298,6 @@ export default function AstrologyLibrary({ onNavigate }) {
     });
   }, [category, customVideos, bookmarksOnly, bookmarks, q]);
 
-  const filteredArticles = useMemo(() => {
-    return LIBRARY_ARTICLES.filter((a) => {
-      if (category !== 'all' && a.category !== category) return false;
-      if (bookmarksOnly && !bookmarks.includes(a.id)) return false;
-      if (!q) return true;
-      return (
-        a.titleEn.toLowerCase().includes(q) ||
-        a.titleTa.includes(q) ||
-        a.summaryEn.toLowerCase().includes(q) ||
-        a.summaryTa.includes(q) ||
-        a.contentEn.toLowerCase().includes(q) ||
-        a.contentTa.includes(q) ||
-        a.tags.some((t) => t.includes(q))
-      );
-    });
-  }, [category, bookmarksOnly, bookmarks, q]);
-
   const sankalpamText = useMemo(() => {
     if (!todayPanchang) return '';
     const tithi = todayPanchang?.tithi?.name || 'Shukla/Krishna Tithi';
@@ -394,12 +337,6 @@ export default function AstrologyLibrary({ onNavigate }) {
             <h2 className="mt-1.5 text-lg sm:text-xl font-black text-slate-900 dark:text-stone-100">
               {tr('AstroJit Reference Library', 'ஆஸ்ட்ரோஜித் ஜோதிட நூலகம்')}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-stone-400">
-              {tr(
-                'Rasis, 27 Nakshatras & Naming Syllables, Navagrahas, Porutham Rules, Yogas, Remedies & Daily Sankalpam.',
-                'ராசிகள், 27 நட்சத்திரங்கள் & பெயர் எழுத்துக்கள், நவக்கிரகங்கள், பொருத்த விதிகள், யோகங்கள், பரிகாரம் & தினசரி சங்கல்பம்.'
-              )}
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 no-print">
@@ -453,29 +390,6 @@ export default function AstrologyLibrary({ onNavigate }) {
 
       <AdBannerSlot placement="library" />
 
-      {/* Live Auto-Sankalpam Card */}
-      {(category === 'all' || category === 'mantras') && sankalpamText && (
-        <div className="bg-gradient-to-r from-amber-50 via-white to-rose-50/70 dark:from-amber-950/35 dark:via-[#1E1815] dark:to-rose-950/25 border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 shadow-2xs space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>{tr("Today's Auto-Generated Daily Sankalpam", 'இன்றைய தினசரி சுப சங்கல்பம் (தானியங்கி)')}</span>
-            </h3>
-            <button
-              type="button"
-              onClick={handleCopySankalpam}
-              className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-amber-300 dark:border-stone-700 text-[11px] font-bold text-[#7A1A22] dark:text-amber-300 flex items-center gap-1 cursor-pointer no-print"
-            >
-              {copiedSankalpam ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedSankalpam ? tr('Copied', 'நகலெடுக்கப்பட்டது') : tr('Copy', 'நகலெடு')}</span>
-            </button>
-          </div>
-          <p className="text-xs text-slate-800 dark:text-stone-200 leading-relaxed font-medium">
-            {sankalpamText}
-          </p>
-        </div>
-      )}
-
       {/* ASTROLOGER VLOGS, VIDEOS & INSIGHTS FEED */}
       {(category === 'all' || category === 'vlogs') && (
         <div className="bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-stone-700 rounded-2xl p-4 shadow-2xs space-y-3.5">
@@ -485,12 +399,6 @@ export default function AstrologyLibrary({ onNavigate }) {
                 <Video className="w-4 h-4 text-amber-600" />
                 <span>{tr('Astrologer Vlogs, Videos & Insights', 'ஜோதிடர் வீடியோ பதிவுகள் & விளக்கங்கள்')}</span>
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-stone-400">
-                {tr(
-                  'Verified AstroJit astrologers share Rasi Palan, Peyarchi updates, Porutham tips & spiritual guidance.',
-                  'ஆஸ்ட்ரோஜித் ஜோதிடர்களின் ராசி பலன், பெயர்ச்சி, பொருத்தம் & ஆன்மீகப் பதிவுகள்.'
-                )}
-              </p>
             </div>
 
             {canPublishVlog && (
@@ -1078,183 +986,6 @@ export default function AstrologyLibrary({ onNavigate }) {
               })}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Articles & Rulebook Cards */}
-      {filteredArticles.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {filteredArticles.map((art) => {
-            const isSaved = bookmarks.includes(art.id);
-            return (
-              <div
-                key={art.id}
-                className="bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-stone-700 rounded-2xl p-4 shadow-2xs flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-black text-[#7A1A22] dark:text-amber-300">
-                      {isTa ? art.titleTa : art.titleEn}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => toggleBookmark(art.id)}
-                      className={`p-1.5 rounded-lg border cursor-pointer shrink-0 no-print ${
-                        isSaved
-                          ? 'bg-amber-100 border-amber-400 text-amber-800'
-                          : 'bg-slate-50 dark:bg-stone-900 border-slate-200 dark:border-stone-700 text-slate-400'
-                      }`}
-                      title={tr('Bookmark', 'சேமி')}
-                    >
-                      <Bookmark className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-400">
-                    {isTa ? art.summaryTa : art.summaryEn}
-                  </p>
-                  <p className="text-xs text-slate-700 dark:text-stone-300 leading-relaxed">
-                    {isTa ? art.contentTa : art.contentEn}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-100 dark:border-stone-800 no-print">
-                  {onNavigate && art.actionTab ? (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate(art.actionTab)}
-                      className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      <span>{tr('Open in Tool', 'கருவியில் திற')}</span>
-                    </button>
-                  ) : <span />}
-                  <button
-                    type="button"
-                    onClick={() => handleShareArticle(art)}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <Share2 className="w-3 h-3" />
-                    <span>WhatsApp</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* 12 Rasis Reference Table */}
-      {filteredRasis.length > 0 && !bookmarksOnly && (
-        <div className="bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-stone-700 rounded-2xl overflow-hidden shadow-2xs">
-          <div className="bg-amber-100/80 dark:bg-stone-800 px-4 py-2.5 font-black text-xs sm:text-sm text-[#7A1A22] dark:text-amber-300 border-b border-amber-200 dark:border-stone-700">
-            {tr('12 Rasis (Zodiac Signs) — Lords, Elements, Directions & Gems', '12 ராசிகள் — அதிபதி, தத்துவம், திசை & ரத்தினம்')}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-stone-900 border-b border-slate-200 dark:border-stone-700 text-left font-bold">
-                  <th className="px-3 py-2">#</th>
-                  <th className="px-3 py-2">{tr('Rasi', 'ராசி')}</th>
-                  <th className="px-3 py-2">{tr('Lord', 'அதிபதி')}</th>
-                  <th className="px-3 py-2">{tr('Element', 'தத்துவம்')}</th>
-                  <th className="px-3 py-2">{tr('Direction', 'திசை')}</th>
-                  <th className="px-3 py-2">{tr('Gemstone', 'ரத்தினம்')}</th>
-                  <th className="px-3 py-2">{tr('Lucky Color', 'நிறம்')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRasis.map((r) => (
-                  <tr key={r.num} className="border-b border-slate-100 dark:border-stone-800 hover:bg-amber-50/40 dark:hover:bg-stone-800/40">
-                    <td className="px-3 py-2 font-bold text-slate-500">{r.num}</td>
-                    <td className="px-3 py-2 font-black text-[#7A1A22] dark:text-amber-300">{isTa ? r.ta : r.en}</td>
-                    <td className="px-3 py-2 font-semibold">{isTa ? r.lordTa : r.lordEn}</td>
-                    <td className="px-3 py-2">{isTa ? r.elemTa : r.elemEn}</td>
-                    <td className="px-3 py-2">{isTa ? r.dirTa : r.dirEn}</td>
-                    <td className="px-3 py-2">{isTa ? r.gemTa : r.gemEn}</td>
-                    <td className="px-3 py-2">{isTa ? r.colorTa : r.colorEn}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* 27 Nakshatras & Baby Naming Syllables Table */}
-      {filteredNakshatras.length > 0 && !bookmarksOnly && (
-        <div className="bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-stone-700 rounded-2xl overflow-hidden shadow-2xs">
-          <div className="bg-amber-100/80 dark:bg-stone-800 px-4 py-2.5 font-black text-xs sm:text-sm text-[#7A1A22] dark:text-amber-300 border-b border-amber-200 dark:border-stone-700">
-            {tr('27 Nakshatras — Lords, Gana, Yoni, Nadi, Rajju, Nokku Naal & Naming Syllables', '27 நட்சத்திரங்கள் — அதிபதி, கணம், யோனி, நாடி, ரஜ்ஜு, நோக்கு & பெயர் எழுத்துக்கள்')}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-stone-900 border-b border-slate-200 dark:border-stone-700 text-left font-bold">
-                  <th className="px-2.5 py-2">#</th>
-                  <th className="px-2.5 py-2">{tr('Nakshatra', 'நட்சத்திரம்')}</th>
-                  <th className="px-2.5 py-2">{tr('Lord', 'அதிபதி')}</th>
-                  <th className="px-2.5 py-2">{tr('Gana', 'கணம்')}</th>
-                  <th className="px-2.5 py-2">{tr('Yoni', 'யோனி')}</th>
-                  <th className="px-2.5 py-2">{tr('Nadi', 'நாடி')}</th>
-                  <th className="px-2.5 py-2">{tr('Rajju', 'ரஜ்ஜு')}</th>
-                  <th className="px-2.5 py-2">{tr('Nokku', 'நோக்கு')}</th>
-                  <th className="px-2.5 py-2">{tr('4-Pada Aksharas', 'பாத எழுத்துக்கள்')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredNakshatras.map((n) => (
-                  <tr key={n.num} className="border-b border-slate-100 dark:border-stone-800 hover:bg-amber-50/40 dark:hover:bg-stone-800/40">
-                    <td className="px-2.5 py-1.5 font-bold text-slate-500">{n.num}</td>
-                    <td className="px-2.5 py-1.5 font-black text-[#7A1A22] dark:text-amber-300">{isTa ? n.ta : n.en}</td>
-                    <td className="px-2.5 py-1.5 font-semibold">{isTa ? n.lordTa : n.lordEn}</td>
-                    <td className="px-2.5 py-1.5">{isTa ? n.ganaTa : n.ganaEn}</td>
-                    <td className="px-2.5 py-1.5">{isTa ? n.yoniTa : n.yoniEn}</td>
-                    <td className="px-2.5 py-1.5">{isTa ? n.nadiTa : n.nadiEn}</td>
-                    <td className="px-2.5 py-1.5">{isTa ? n.rajjuTa : n.rajjuEn}</td>
-                    <td className="px-2.5 py-1.5">{isTa ? n.nokkuTa : n.nokkuEn}</td>
-                    <td className="px-2.5 py-1.5 font-mono text-[11px] font-bold text-indigo-800 dark:text-amber-200">{isTa ? n.syllablesTa : n.syllablesEn}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* 9 Grahas & Navagraha Temples Table */}
-      {filteredGrahas.length > 0 && !bookmarksOnly && (
-        <div className="bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-stone-700 rounded-2xl overflow-hidden shadow-2xs">
-          <div className="bg-amber-100/80 dark:bg-stone-800 px-4 py-2.5 font-black text-xs sm:text-sm text-[#7A1A22] dark:text-amber-300 border-b border-amber-200 dark:border-stone-700">
-            {tr('9 Grahas — Own, Exaltation, Debilitation, Dasha Years & Parihara Temples', 'நவக்கிரகங்கள் — ஆட்சி, உச்சம், நீசம், தசை ஆண்டுகள் & பரிகார தலங்கள்')}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-stone-900 border-b border-slate-200 dark:border-stone-700 text-left font-bold">
-                  <th className="px-3 py-2">{tr('Planet', 'கிரகம்')}</th>
-                  <th className="px-3 py-2">{tr('Dasha', 'தசை')}</th>
-                  <th className="px-3 py-2">{tr('Own Sign', 'ஆட்சி')}</th>
-                  <th className="px-3 py-2">{tr('Exaltation', 'உச்சம்')}</th>
-                  <th className="px-3 py-2">{tr('Debilitation', 'நீசம்')}</th>
-                  <th className="px-3 py-2">{tr('Karakatvas', 'காரகத்துவம்')}</th>
-                  <th className="px-3 py-2">{tr('Navagraha Temple', 'நவக்கிரக தலம்')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredGrahas.map((g, idx) => (
-                  <tr key={idx} className="border-b border-slate-100 dark:border-stone-800 hover:bg-amber-50/40 dark:hover:bg-stone-800/40">
-                    <td className="px-3 py-2 font-black text-[#7A1A22] dark:text-amber-300">{isTa ? g.nameTa : g.nameEn}</td>
-                    <td className="px-3 py-2 font-bold">{g.dashaYrs} {tr('yrs', 'ஆ')}</td>
-                    <td className="px-3 py-2">{isTa ? g.ownTa : g.ownEn}</td>
-                    <td className="px-3 py-2 text-emerald-700 dark:text-emerald-300 font-semibold">{isTa ? g.exaltTa : g.exaltEn}</td>
-                    <td className="px-3 py-2 text-rose-700 dark:text-rose-300 font-semibold">{isTa ? g.debilTa : g.debilEn}</td>
-                    <td className="px-3 py-2">{isTa ? g.karakaTa : g.karakaEn}</td>
-                    <td className="px-3 py-2 font-semibold">{isTa ? g.templeTa : g.templeEn}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </div>
       )}
 
