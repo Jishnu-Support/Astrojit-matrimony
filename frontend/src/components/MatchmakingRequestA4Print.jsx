@@ -24,33 +24,49 @@ function PrintMiniRasiChart({ chartCells = [], title, subtitle, isTa }) {
     bySign[c.signIdx] = c;
   });
 
+  const formatOcc = (o) => {
+    if (typeof o === 'string') return o;
+    if (o.code && o.code.includes('/')) {
+      const [taPart, enPart] = o.code.split('/').map((s) => s.trim());
+      if (isTa) return taPart === 'ASC' ? 'லக்' : taPart;
+      return enPart === 'ல' ? 'Asc' : enPart;
+    }
+    return isTa ? (o.ta || o.shortTa || o.name || o.en || '') : (o.en || o.shortEn || o.name || o.ta || '');
+  };
+
   return (
     <div className="border border-[#7A1A22] bg-white rounded-[2px] overflow-hidden">
-      <div className="bg-[#7A1A22] text-amber-100 text-[9.5px] font-bold text-center py-0.5 px-1">
+      <div className="bg-[#7A1A22] text-amber-100 text-[11px] font-bold text-center py-0.5 px-1">
         {title}
       </div>
-      <div className="grid grid-cols-4 grid-rows-4 h-[44mm] relative">
+      <div className="grid grid-cols-4 grid-rows-4 h-[52mm] relative">
         {SOUTH_CELLS.map((cell) => {
           const c = bySign[cell.rasi] || {};
           const occ = c.occupants || c.planets || [];
-          const isAfflicted = Boolean(c.isAfflicted || c.hasDosha || c.highlight);
+          const hasDoshaOcc = occ.some((o) => o?.isDoshaHouse);
+          const hasLagnaOcc = occ.some((o) => o?.isLagna);
+          const isAfflicted = Boolean(c.isAfflicted || c.hasDosha || c.highlight || hasDoshaOcc);
           return (
             <div
               key={cell.rasi}
               style={{ gridRowStart: cell.row + 1, gridColumnStart: cell.col + 1 }}
-              className={`border border-stone-300 p-0.5 flex flex-col justify-between text-[7.5px] leading-tight ${
-                isAfflicted ? 'bg-rose-50' : c.isLagna ? 'bg-amber-50' : 'bg-white'
+              className={`border border-stone-300 p-1 flex flex-col justify-between text-[9.5px] leading-tight ${
+                isAfflicted ? 'bg-rose-50' : (c.isLagna || hasLagnaOcc) ? 'bg-amber-50' : 'bg-white'
               }`}
             >
-              <span className="text-[6.8px] text-stone-400">
+              <span className="text-[8.5px] text-stone-400">
                 {isTa ? (c.signTamil || '').slice(0, 3) : (c.signName || '').slice(0, 3)}
               </span>
-              <div className="flex flex-wrap gap-x-0.5 justify-center items-center font-bold text-stone-900">
-                {occ.map((o, idx) => (
-                  <span key={idx} className={/mar|செவ்|rah|ராகு|ket|கேது/i.test(String(o.en || o.ta || o)) ? 'text-[#7A1A22]' : ''}>
-                    {typeof o === 'string' ? o : isTa ? (o.ta || o.shortTa || o.en) : (o.en || o.shortEn || o.ta)}
-                  </span>
-                ))}
+              <div className="flex flex-wrap gap-x-1 gap-y-0.5 justify-center items-center font-bold text-stone-900 my-auto">
+                {occ.map((o, idx) => {
+                  const lbl = formatOcc(o);
+                  const isKeyPlanet = Boolean(o?.isMars || o?.isRahu || o?.isKetu || o?.isLagna || /mar|செவ்|rah|ராகு|ket|கேது|asc|ல/i.test(lbl));
+                  return (
+                    <span key={idx} className={isKeyPlanet ? 'text-[#7A1A22] font-black' : ''}>
+                      {lbl}
+                    </span>
+                  );
+                })}
               </div>
             </div>
           );
@@ -59,8 +75,8 @@ function PrintMiniRasiChart({ chartCells = [], title, subtitle, isTa }) {
           style={{ gridRowStart: 2, gridRowEnd: 4, gridColumnStart: 2, gridColumnEnd: 4 }}
           className="border border-stone-300 bg-[#FDF9F0] flex flex-col items-center justify-center p-1 text-center"
         >
-          <span className="text-[9px] font-black text-[#7A1A22]">{title}</span>
-          {subtitle && <span className="text-[7.5px] text-stone-600 font-semibold mt-0.5">{subtitle}</span>}
+          <span className="text-[11px] font-black text-[#7A1A22]">{title}</span>
+          {subtitle && <span className="text-[9.5px] text-stone-600 font-semibold mt-0.5">{subtitle}</span>}
         </div>
       </div>
     </div>
@@ -225,9 +241,9 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
   };
 
   const sectionHeader = (num, en, ta, badge = '') => (
-    <div className="bg-[#7A1A22] text-amber-100 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide flex justify-between items-center">
+    <div className="bg-[#7A1A22] text-amber-100 px-2.5 py-1 text-[12px] font-black uppercase tracking-wide flex justify-between items-center">
       <span>{num}. {isTa ? ta : en}</span>
-      {badge && <span className="font-mono text-[9.5px] bg-black/20 px-1.5 py-0.2 rounded">{badge}</span>}
+      {badge && <span className="font-mono text-[11px] bg-black/20 px-1.5 py-0.2 rounded">{badge}</span>}
     </div>
   );
 
@@ -258,16 +274,16 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
     >
       {/* Letterhead */}
       <div className="border-b-2 border-[#7A1A22] pb-2 break-inside-avoid">
-        <div className="text-center text-[10px] font-bold text-amber-800 tracking-widest uppercase">
+        <div className="text-center text-[11.5px] font-bold text-amber-800 tracking-widest uppercase">
           {invocationText}
         </div>
         <div className="flex items-center justify-between gap-3 mt-1">
           <img src="/astrojit-logo.webp" alt="AstroJit" className="h-11 w-auto object-contain shrink-0" onError={(e) => { e.target.style.display = 'none'; }} />
           <div className="text-center flex-1">
-            <h1 className="text-[16px] font-black text-[#7A1A22] uppercase leading-tight">{cleanTitle}</h1>
-            {cleanSubTitle && <div className="text-[11px] font-bold text-stone-700">{cleanSubTitle}</div>}
-            {astrologerAddress && <div className="text-[9.5px] text-stone-600">{astrologerAddress}</div>}
-            {astrologerContact && <div className="text-[9.5px] font-mono text-stone-700">{astrologerContact}</div>}
+            <h1 className="text-[18px] font-black text-[#7A1A22] uppercase leading-tight">{cleanTitle}</h1>
+            {cleanSubTitle && <div className="text-[12.5px] font-bold text-stone-700">{cleanSubTitle}</div>}
+            {astrologerAddress && <div className="text-[11px] text-stone-600">{astrologerAddress}</div>}
+            {astrologerContact && <div className="text-[11px] font-mono text-stone-700">{astrologerContact}</div>}
           </div>
           {(letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo) && (
             <img
@@ -283,15 +299,15 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       {/* Report Title & Client Metadata */}
       <div className="space-y-2 break-inside-avoid">
         <div className="bg-[#7A1A22] text-amber-100 px-3 py-1.5 rounded-sm flex items-center justify-between">
-          <span className="text-[12px] font-black uppercase tracking-wide">
+          <span className="text-[13.5px] font-black uppercase tracking-wide">
             {isTa ? 'திருமணப் பொருத்த முழு ஆய்வு அறிக்கை (12 பிரிவுகள்)' : 'COMPLETE VEDIC MARRIAGE MATCHMAKING REPORT (ALL 12 SECTIONS)'}
           </span>
-          <span className="text-[10px] font-mono">
+          <span className="text-[11.5px] font-mono">
             {req.createdAt ? formatDobDDMMYYYY(req.createdAt.slice(0, 10)) : formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}
           </span>
         </div>
 
-        <div className="border border-amber-300 bg-[#FAF3E0]/70 px-3 py-1.5 rounded-sm text-[10.5px] flex flex-wrap justify-between gap-2">
+        <div className="border border-amber-300 bg-[#FAF3E0]/70 px-3 py-1.5 rounded-sm text-[12px] flex flex-wrap justify-between gap-2">
           <div><strong>{isTa ? 'வாடிக்கையாளர்:' : 'Client:'}</strong> {req.clientName || '---'} ({req.clientMobile || '---'})</div>
           <div><strong>{isTa ? 'நிலை:' : 'Status:'}</strong> <span className="uppercase font-bold text-[#7A1A22]">{req.status || 'completed'}</span></div>
           {req.clientQuery && (
@@ -303,9 +319,9 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       </div>
 
       {/* Bride & Groom Birth + Vedic Profile Details */}
-      <div className="grid grid-cols-2 gap-3 text-[10px] break-inside-avoid">
+      <div className="grid grid-cols-2 gap-3 text-[11.5px] break-inside-avoid">
         <div className="border border-rose-300 rounded-sm overflow-hidden">
-          <div className="bg-rose-900 text-amber-50 px-2.5 py-1 font-black text-[10.5px] uppercase">
+          <div className="bg-rose-900 text-amber-50 px-2.5 py-1 font-black text-[12px] uppercase">
             {isTa ? 'மணமகள் விவரம் (Bride)' : 'Bride (Female) Birth & Vedic Profile'}
           </div>
           <table className="w-full border-collapse">
@@ -322,7 +338,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         </div>
 
         <div className="border border-indigo-300 rounded-sm overflow-hidden">
-          <div className="bg-indigo-900 text-amber-50 px-2.5 py-1 font-black text-[10.5px] uppercase">
+          <div className="bg-indigo-900 text-amber-50 px-2.5 py-1 font-black text-[12px] uppercase">
             {isTa ? 'மணமகன் விவரம் (Groom)' : 'Groom (Male) Birth & Vedic Profile'}
           </div>
           <table className="w-full border-collapse">
@@ -341,17 +357,17 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
 
       {/* Overall Compatibility Summary */}
       {report.totalScore !== undefined && (
-        <div className="border border-[#7A1A22] bg-[#FAF3E0] rounded-sm p-2 flex items-center justify-between text-[11px] break-inside-avoid">
+        <div className="border border-[#7A1A22] bg-[#FAF3E0] rounded-sm p-2 flex items-center justify-between text-[12.5px] break-inside-avoid">
           <div>
-            <div className="font-black text-[#7A1A22] text-[12px]">{isTa ? 'மொத்த பொருத்த மதிப்பீடு' : 'Overall Compatibility Summary'}</div>
+            <div className="font-black text-[#7A1A22] text-[13.5px]">{isTa ? 'மொத்த பொருத்த மதிப்பீடு' : 'Overall Compatibility Summary'}</div>
             <div className="text-stone-800 font-semibold">
               {report.compatibility} ({report.percentage}%)
               {tp.totalScore !== undefined ? ` • ${isTa ? 'தமிழ் பொருத்தம்' : 'Tamil Porutham'}: ${tp.totalScore}/${tp.maxScore || 10}` : ''}
             </div>
           </div>
           <div className="text-right">
-            <div className="text-[17px] font-black text-[#7A1A22]">{report.totalScore} / 36</div>
-            <div className="text-[9.5px] text-stone-600">{isTa ? 'அஷ்டகூட குணங்கள்' : 'Ashtakoota Gunas'}</div>
+            <div className="text-[19px] font-black text-[#7A1A22]">{report.totalScore} / 36</div>
+            <div className="text-[11px] text-stone-600">{isTa ? 'அஷ்டகூட குணங்கள்' : 'Ashtakoota Gunas'}</div>
           </div>
         </div>
       )}
@@ -360,7 +376,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       {poruthams.length > 0 && (
         <div className="border border-stone-400 rounded-sm overflow-hidden break-inside-avoid">
           {sectionHeader(1, 'Tamil 10 / 12 Classical Poruthams', 'தமிழ் தசப் பொருத்தம் (12 பொருத்தங்கள்)', `${tp.totalScore ?? 0} / ${tp.maxScore ?? 10}`)}
-          <table className="w-full border-collapse text-[9.8px]">
+          <table className="w-full border-collapse text-[11.2px]">
             <thead>
               <tr className="bg-[#FAF3E0] border-b border-stone-300 text-[#7A1A22] font-black text-left">
                 <th className="py-1 px-2">#</th>
@@ -385,7 +401,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
               })}
             </tbody>
           </table>
-          <div className="bg-[#FDFBF7] border-t border-stone-300 px-2.5 py-1.5 text-[9.8px] grid grid-cols-3 gap-2">
+          <div className="bg-[#FDFBF7] border-t border-stone-300 px-2.5 py-1.5 text-[11.2px] grid grid-cols-3 gap-2">
             <div><strong>{isTa ? 'ரஜ்ஜு ஆய்வு:' : 'Rajju:'}</strong> {tp.rajjuAnalysis?.hasDosha ? `${isTa ? 'தோஷம்' : 'Dosha'} (${tp.rajjuAnalysis.limbAfflicted})` : (isTa ? 'சுபம் (இல்லை)' : 'Clear (No Dosha)')}</div>
             <div><strong>{isTa ? 'வேதை ஆய்வு:' : 'Vedha:'}</strong> {tp.vedhaAnalysis?.hasVedha ? (isTa ? 'வேதை உள்ளது' : 'Vedha Present') : (isTa ? 'சுபம் (இல்லை)' : 'Clear (No Vedha)')}</div>
             <div><strong>{isTa ? 'சுப ஷஷ்டாஷ்டகம்:' : 'Subha 6/8:'}</strong> {tp.subhaShashtashtakam?.isSubhaShashtashtakam ? (isTa ? 'உள்ளது' : 'Yes') : (isTa ? 'இல்லை' : 'No')}</div>
@@ -397,7 +413,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       {kootas.length > 0 && (
         <div className="border border-stone-400 rounded-sm overflow-hidden break-inside-avoid">
           {sectionHeader(2, 'Ashtakoota Guna Milan Matrix (36 Points)', 'அஷ்டகூட குண மிலன் (36 புள்ளிகள்)', `${report.totalScore} / 36`)}
-          <table className="w-full border-collapse text-[9.8px]">
+          <table className="w-full border-collapse text-[11.2px]">
             <thead>
               <tr className="bg-[#FAF3E0] border-b border-stone-300 text-[#7A1A22] font-black text-left">
                 <th className="py-1 px-2">{isTa ? 'கூடம்' : 'Koota'}</th>
@@ -421,7 +437,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       {/* 3. Guja (Chevvai) Dosha & Dasha Sandhi Complete Section */}
       <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
         {sectionHeader(3, 'Chevvai (Guja) Dosha & Dasha Analysis', 'செவ்வாய் தோஷம் & தசா ஆய்வு', isTa ? guja?.doshaSamyam?.verdictTamil : guja?.doshaSamyam?.verdict)}
-        <div className="p-2.5 space-y-2 text-[9.8px]">
+        <div className="p-2.5 space-y-2 text-[11.2px]">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <div className="font-black text-rose-900">{isTa ? 'மணமகள் (Bride)' : 'Bride (Female)'}: {isTa ? guja?.girl?.verdictTamil : guja?.girl?.verdict}</div>
@@ -460,7 +476,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       {/* 4. Rahu - Ketu Dosha Complete Section */}
       <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
         {sectionHeader(4, 'Rahu – Ketu Sarpa Dosha Analysis', 'ராகு – கேது சர்ப்ப தோஷ ஆய்வு', isTa ? rk?.doshaSamyam?.verdictTamil : rk?.doshaSamyam?.verdict)}
-        <div className="p-2.5 space-y-2 text-[9.8px]">
+        <div className="p-2.5 space-y-2 text-[11.2px]">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <div className="font-black text-rose-900">{isTa ? 'மணமகள் (Bride)' : 'Bride (Female)'}: {isTa ? rk?.girl?.verdictTamil : rk?.girl?.verdict}</div>
@@ -497,7 +513,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       {/* 5. Puthrasthanam (5th House Progeny) */}
       <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
         {sectionHeader(5, 'Puthrasthanam (5th House Progeny & Saptamsa D7)', 'புத்திர ஸ்தானம் (5-ம் பாவம் & சப்தாம்சம் D7)', `${puthra?.combinedScore ?? '-'}/100`)}
-        <div className="p-2.5 text-[9.8px] space-y-1.5">
+        <div className="p-2.5 text-[11.2px] space-y-1.5">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-0.5">
               <div className="font-black text-rose-900">{isTa ? 'மணமகள் (Bride)' : 'Bride'}: {isTa ? puthra?.girl?.statusTa : puthra?.girl?.status} ({puthra?.girl?.score ?? '-'}/100)</div>
@@ -517,7 +533,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       </div>
 
       {/* 6. Paksha Match & 7. Mars-Venus Harmony */}
-      <div className="grid grid-cols-2 gap-3 text-[9.8px] break-inside-avoid">
+      <div className="grid grid-cols-2 gap-3 text-[11.2px] break-inside-avoid">
         <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
           {sectionHeader(6, 'Paksha Match (Lunar Phase)', 'பக்ஷ பொருத்தம்', isTa ? paksha?.statusTa : paksha?.status)}
           <div className="p-2 space-y-1">
@@ -538,7 +554,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       </div>
 
       {/* 8. Shashtashtagam & 9. Chandran Match */}
-      <div className="grid grid-cols-2 gap-3 text-[9.8px] break-inside-avoid">
+      <div className="grid grid-cols-2 gap-3 text-[11.2px] break-inside-avoid">
         <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
           {sectionHeader(8, 'Shashtashtagam (6/8 Check)', 'ஷஷ்டாஷ்டகம் 6/8 ஆய்வு', `${shasht?.score ?? '-'}/100`)}
           <div className="p-2 space-y-1">
@@ -563,7 +579,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       </div>
 
       {/* 10. Guru Blessing & 11. Dasa Sandhi */}
-      <div className="grid grid-cols-2 gap-3 text-[9.8px] break-inside-avoid">
+      <div className="grid grid-cols-2 gap-3 text-[11.2px] break-inside-avoid">
         <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7]">
           {sectionHeader(10, 'Guru (Jupiter) Blessing Match', 'குரு பலம் & ஆசி', `${guru?.combinedScore ?? '-'}/100`)}
           <div className="p-2 space-y-1">
@@ -588,7 +604,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       {/* 12. Matching Nakshatras (Full 27-Star Breakdown) */}
       <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
         {sectionHeader(12, 'Matching Nakshatras (Complete 27-Star Compatibility)', 'பொருந்தும் நட்சத்திரங்கள் (முழு 27 நட்சத்திரப் பட்டியல்)')}
-        <div className="p-2.5 grid grid-cols-2 gap-3 text-[9.5px]">
+        <div className="p-2.5 grid grid-cols-2 gap-3 text-[11px]">
           <div className="space-y-1">
             <div className="font-black text-rose-900 border-b border-rose-200 pb-0.5">
               {isTa ? `மணமகள் (${girlNakStr}) பொருந்தும் நட்சத்திரங்கள்` : `Compatible Stars for Bride (${girlNakStr})`}
@@ -610,7 +626,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
 
       {/* Astrologer Official Verdict, Suggestions & Remedies */}
       {activeReview && (
-        <div className="border-2 border-[#7A1A22] rounded-sm p-2.5 bg-[#FAF3E0]/50 space-y-1 text-[10.5px] break-inside-avoid">
+        <div className="border-2 border-[#7A1A22] rounded-sm p-2.5 bg-[#FAF3E0]/50 space-y-1 text-[12px] break-inside-avoid">
           <div className="font-black text-[#7A1A22] text-[11.5px] uppercase border-b border-amber-300 pb-0.5">
             {isTa ? 'ஜோதிடர் அதிகாரப்பூர்வ தீர்ப்பு & பரிகாரங்கள்' : 'Astrologer Official Verdict & Remedies'}
           </div>
@@ -621,7 +637,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       )}
 
       {/* Footer */}
-      <div className="border-t border-amber-400/70 pt-1.5 flex justify-between items-center text-[9.5px] text-stone-600 font-mono">
+      <div className="border-t border-amber-400/70 pt-1.5 flex justify-between items-center text-[11px] text-stone-600 font-mono">
         <span>{formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))} • Thirukanitha Ephemeris (Lahiri)</span>
         <span>AstroJit • Official A4 Matchmaking Report</span>
       </div>
