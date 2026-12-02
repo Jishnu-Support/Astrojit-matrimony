@@ -50,7 +50,7 @@ const SIGN_NAMES = [
 ];
 
 const PLANET_SHORT_EN = {
-  lagna: 'Asc', sun: 'Sun', moon: 'Moo', mars: 'Mar',
+  lagna: 'Lag', sun: 'Sun', moon: 'Moo', mars: 'Mar',
   mercury: 'Mer', jupiter: 'Jup', venus: 'Ven', saturn: 'Sat',
   rahu: 'Rah', ketu: 'Ket', mandi: 'Man'
 };
@@ -216,6 +216,28 @@ const HOROSCOPE_38_SECTIONS = [
 
 // Compact South Indian Chart for Half-A4 Booklet
 function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]', compact = false }) {
+  const getItemsForRasi = (rasi) => {
+    const rawCell = Array.isArray(chartData)
+      ? chartData.find(c => c.rasi === rasi) || chartData[rasi]
+      : chartData?.[rasi];
+    return Array.isArray(rawCell)
+      ? rawCell
+      : Array.isArray(rawCell?.occupants)
+        ? rawCell.occupants
+        : [];
+  };
+
+  let effectiveLagnaRasi = lagnaRasi;
+  if (chartData) {
+    for (let r = 0; r < 12; r++) {
+      const arr = getItemsForRasi(r);
+      if (arr.some(it => (typeof it === 'string' ? it : it?.id) === 'lagna')) {
+        effectiveLagnaRasi = r;
+        break;
+      }
+    }
+  }
+
   return (
     <div className={`border border-[#7A1A22] bg-white flex flex-col rounded-[2px] overflow-hidden ${sizeClass}`}>
       <div className={`bg-[#7A1A22] text-amber-100 font-bold text-center tracking-wide uppercase truncate px-1.5 ${compact ? 'text-[10px] py-[2px]' : 'text-[13.5px] py-[3px]'}`}>
@@ -223,15 +245,8 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
       </div>
       <div className="grid grid-cols-4 grid-rows-4 flex-1 relative">
         {SOUTH_INDIAN_CELLS.map((cell) => {
-          const rawCell = Array.isArray(chartData)
-            ? chartData.find(c => c.rasi === cell.rasi) || chartData[cell.rasi]
-            : chartData?.[cell.rasi];
-          const items = Array.isArray(rawCell)
-            ? rawCell
-            : Array.isArray(rawCell?.occupants)
-              ? rawCell.occupants
-              : [];
-          const isLagna = cell.rasi === lagnaRasi;
+          const items = getItemsForRasi(cell.rasi);
+          const isLagna = cell.rasi === effectiveLagnaRasi;
           const sign = SIGN_NAMES[cell.rasi];
           return (
             <div
@@ -247,14 +262,18 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
                 </span>
                 {isLagna && (
                   <span className={`${compact ? 'text-[8px]' : 'text-[10.5px]'} font-black text-[#7A1A22]`}>
-                    {isTa ? 'லக்' : 'Asc'}
+                    {isTa ? 'லக்' : 'Lag'}
                   </span>
                 )}
               </div>
               <div className={`flex flex-wrap gap-x-1 leading-[1.12] items-center justify-center my-auto`}>
+                {isLagna && !items.some((it) => (typeof it === 'string' ? it : it?.id) === 'lagna') && (
+                  <span className={`${compact ? 'text-[9.5px]' : 'text-[13px]'} font-black text-[#7A1A22]`}>
+                    {isTa ? 'லக்' : 'Lag'}
+                  </span>
+                )}
                 {items.map((item, idx) => {
                   const id = typeof item === 'string' ? item : item?.id;
-                  if (id === 'lagna') return null;
                   const lbl = isTa
                     ? (PLANET_SHORT_TA[id] || item?.shortTa || item?.labelTa || id)
                     : (PLANET_SHORT_EN[id] || item?.shortEn || item?.labelEn || id);
@@ -262,8 +281,8 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
                   return (
                     <span
                       key={idx}
-                      className={`${compact ? 'text-[9.5px]' : 'text-[13px]'} font-bold ${
-                        id === 'moon' ? 'text-indigo-800' : 'text-stone-900'
+                      className={`${compact ? 'text-[9.5px]' : 'text-[13px]'} ${
+                        id === 'lagna' ? 'font-black text-[#7A1A22]' : id === 'moon' ? 'font-bold text-indigo-800' : 'font-bold text-stone-900'
                       }`}
                     >
                       {lbl}{isRetro ? (isTa ? '(வ)' : '(R)') : ''}
@@ -286,9 +305,9 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
             className="pointer-events-none select-none absolute inset-0 m-auto w-[84%] h-[84%] object-contain opacity-[0.14]"
           />
           <span className={`relative z-10 ${compact ? 'text-[10px]' : 'text-[14.5px]'} font-black text-[#7A1A22] leading-tight`}>{title}</span>
-          {typeof lagnaRasi === 'number' && (
+          {typeof effectiveLagnaRasi === 'number' && (
             <span className={`relative z-10 ${compact ? 'text-[8.5px]' : 'text-[12px]'} text-stone-600 font-semibold mt-0.5`}>
-              {isTa ? SIGN_NAMES[lagnaRasi]?.ta : SIGN_NAMES[lagnaRasi]?.en}
+              {isTa ? SIGN_NAMES[effectiveLagnaRasi]?.ta : SIGN_NAMES[effectiveLagnaRasi]?.en}
             </span>
           )}
         </div>
@@ -320,6 +339,7 @@ function A5SectionBanner({ num, titleEn, titleTa, badge, isTa }) {
 
 export default function HoroscopeMultiPagePrint({
   birthData,
+  horoscopeData = null,
   onSwitchToScreen,
   onSwitchToOnePage
 }) {
@@ -371,8 +391,8 @@ export default function HoroscopeMultiPagePrint({
   }, [birthData?.chartStyle]);
 
   const horoscope = useMemo(() => {
-    return calculateThirukanithaHoroscope(birthData || {});
-  }, [birthData]);
+    return horoscopeData || calculateThirukanithaHoroscope(birthData || {});
+  }, [horoscopeData, birthData]);
 
   // Letterhead Branding
   const astrologerTitle =

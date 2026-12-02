@@ -18,6 +18,7 @@ import {
 import { COUNTRIES, GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
 import ShadbalaBarChart from './ShadbalaBarChart';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
+import VarshaPalanSection from './VarshaPalanSection';
 
 // South Indian Chart Fixed Sign Layout (4x4 Grid)
 // [Pisces(11), Aries(0),   Taurus(1),  Gemini(2) ]
@@ -96,7 +97,7 @@ const HOURS_12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '1
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const SECONDS_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
-export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwitchToPrint }) {
+export default function ThirukanithaHoroscopeView({ initialData, initialHoroscope = null, onClose, onSwitchToPrint }) {
   const { lang } = useLang();
   const { theme, isDark } = useTheme();
   const isTamil = lang === 'ta';
@@ -221,11 +222,11 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
       notifyDetailsRequired();
       return;
     }
-    setOpenSections({ 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true });
+    setOpenSections({ 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true });
   };
 
   const collapseAllSections = () => {
-    setOpenSections({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false, 11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false });
+    setOpenSections({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false, 11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false, 21: false });
   };
 
   const jumpToSection = (secNum) => {
@@ -277,13 +278,17 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
   const [section20Tab, setSection20Tab] = useState('phalam'); // 'phalam' | 'timeline'
   const [gocharaDate, setGocharaDate] = useState(() => new Date().toISOString().split('T')[0]);
 
-  // Compute Horoscope (All client-side)
+  // Compute Horoscope (All client-side, synchronized with shared initialHoroscope when using default transit date)
+  const todayIso = new Date().toISOString().split('T')[0];
   const horoscope = useMemo(() => {
+    if (initialHoroscope && gocharaDate === todayIso) {
+      return initialHoroscope;
+    }
     return calculateThirukanithaHoroscope({
       ...form,
       transitDate: gocharaDate
     });
-  }, [form, gocharaDate]);
+  }, [initialHoroscope, gocharaDate, todayIso, form]);
 
   // Labels Dictionary
   const T = {
@@ -442,7 +447,7 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
               <option value="">
                 {isBirthDetailsEmpty
                   ? (isTamil ? '🔒 20 பிரிவுகள் (விவரங்கள் உள்ளிட்ட பின் திறக்கப்படும்)' : '🔒 20 Sections (Enter details above to unlock)')
-                  : (isTamil ? '-- 20 பிரிவுகள் பட்டியல் (தேர்வு செய்க) --' : '-- Select Section to Jump (1 to 20) --')}
+                  : (isTamil ? '-- 21 பிரிவுகள் பட்டியல் (தேர்வு செய்க) --' : '-- Select Section to Jump (1 to 21) --')}
               </option>
               <option value="1">{isTamil ? '1. ஜனன விவரக் குறிப்பு' : '1. Birth Summary Details'}</option>
               <option value="2">{isTamil ? '2. வர்க்கச் சக்கரங்கள்' : '2. Divisional Charts'}</option>
@@ -464,6 +469,7 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
               <option value="18">{isTamil ? '18. எண் கணிதம் (நியூமராலஜி - சாலடியன் முறை).' : '18. Astro-Numerology (Chaldean System)'}</option>
               <option value="19">{isTamil ? '19. ஜாதக யோகங்கள் (16 யோகங்கள்)' : '19. Jathaga Yogas (16 Classical Combinations)'}</option>
               <option value="20">{isTamil ? '20. விம்சோத்தரி மகாதிசைகள் & பலன்கள்' : '20. Vimshottari Maha Dashas & Significations'}</option>
+              <option value="21">{isTamil ? '21. வருஷ பலன் (தாஜிக முறை)' : '21. Varsha Palan (Tajika Annual Horoscope)'}</option>
             </select>
           </div>
 
@@ -7171,6 +7177,42 @@ export default function ThirukanithaHoroscopeView({ initialData, onClose, onSwit
           )}
         </div>
 
+        {/* ======================================================== */}
+        {/* SECTION 21: வருஷ பலன் (தாஜிக முறை) (VARSHA PALAN / TAJIKA) */}
+        {/* ======================================================== */}
+        <div id="horoscope-section-21" className="bg-white/80 dark:bg-[#251E1A] rounded-2xl border border-amber-900/15 dark:border-amber-500/20 shadow-xs overflow-hidden transition-all">
+          <button
+            type="button"
+            onClick={() => toggleSection(21)}
+            className="w-full p-4 sm:p-5 flex items-center justify-between text-left hover:bg-amber-50/50 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-900/10 dark:bg-amber-500/15 text-[#7A1A22] dark:text-amber-300 font-bold flex items-center justify-center text-xs sm:text-sm shrink-0 font-mono">
+                21
+              </span>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-[#7A1A22] dark:text-[#E8838B] flex items-center gap-2">
+                  <span>☀️</span>
+                  <span>{isTamil ? '21. வருஷ பலன் (தாஜிக முறை)' : '21. Varsha Palan (Tajika Annual Horoscope)'}</span>
+                </h2>
+                <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5 line-clamp-1">
+                  {isTamil
+                    ? 'வருஷ பிரவேசம், வருஷ லக்னம், முன்தா, வருஷாதிபதி & 1-ஆண்டு முத்தா தசை'
+                    : 'Solar Return (Varsha Pravesh), Varsha Lagna, Muntha, Varshesh & 1-Year Mudda Dasha'}
+                </p>
+              </div>
+            </div>
+            <span className={`w-6 h-6 rounded-lg bg-amber-900/10 dark:bg-stone-800 text-[#7A1A22] dark:text-amber-200 flex items-center justify-center text-xs transition-transform duration-200 print:hidden ${openSections[21] ? 'rotate-180' : 'rotate-0'}`}>
+              ▼
+            </span>
+          </button>
+
+          {openSections[21] && (
+            <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15">
+              <VarshaPalanSection horoscope={horoscope} isTamil={isTamil} />
+            </div>
+          )}
+        </div>
 
         <div className="text-center text-[11px] text-stone-500 py-3 border-t border-amber-900/10 font-serif">
           Astrojit • {isTamil ? 'அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை' : 'All rights reserved'}

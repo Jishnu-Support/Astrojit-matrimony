@@ -38,6 +38,7 @@ export default function HoroscopeHub({
     clientData,
     updateField,
     activeBirthData,
+    calculatedHoroscope,
     calcKey,
     selectClient,
     refreshCalculations
@@ -75,7 +76,10 @@ export default function HoroscopeHub({
           <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900/80 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-2xs">
             <button
               type="button"
-              onClick={() => setHoroscopeMode('screen')}
+              onClick={() => {
+                refreshCalculations();
+                setHoroscopeMode('screen');
+              }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 horoscopeMode === 'screen'
                   ? 'bg-gradient-to-r from-[#7A1A22] to-[#99222C] text-amber-100 shadow-sm'
@@ -88,7 +92,10 @@ export default function HoroscopeHub({
 
             <button
               type="button"
-              onClick={() => setHoroscopeMode('print')}
+              onClick={() => {
+                refreshCalculations();
+                setHoroscopeMode('print');
+              }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 horoscopeMode === 'print'
                   ? 'bg-gradient-to-r from-[#7A1A22] to-[#99222C] text-amber-100 shadow-sm'
@@ -122,8 +129,10 @@ export default function HoroscopeHub({
             <ThirukanithaHoroscopeView
               key={`horo-${calcKey}`}
               initialData={activeBirthData}
+              initialHoroscope={calculatedHoroscope}
               onClose={onClose}
               onSwitchToPrint={() => {
+                refreshCalculations();
                 setHoroscopeMode('print');
               }}
             />
@@ -164,16 +173,33 @@ export default function HoroscopeHub({
             </div>
           </div>
 
-          {printFormat === 'onepage' ? (
+          {!activeBirthData?.name?.trim() || !activeBirthData?.dob?.trim() ? (
+            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-6 text-center space-y-2">
+              <p className="text-sm font-bold text-[#7A1A22] dark:text-amber-300">
+                {isTa
+                  ? '⚠️ அச்சு எடுப்பதற்கு முன் பெயர் மற்றும் பிறந்த தேதியை உள்ளிடவும்.'
+                  : '⚠️ Please enter Name & Date of Birth in Screen View before printing.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setHoroscopeMode('screen')}
+                className="px-4 py-2 rounded-xl bg-[#7A1A22] text-white text-xs font-bold cursor-pointer"
+              >
+                {isTa ? 'திரை பார்வைக்குச் செல்லவும்' : 'Go to Screen View'}
+              </button>
+            </div>
+          ) : printFormat === 'onepage' ? (
             <HoroscopeA4PatrikaPrint
               key={`print-a4-${calcKey}`}
               birthData={activeBirthData}
+              horoscopeData={calculatedHoroscope}
               onSwitchToScreen={() => setHoroscopeMode('screen')}
             />
           ) : (
             <HoroscopeMultiPagePrint
               key={`print-a5-${calcKey}`}
               birthData={activeBirthData}
+              horoscopeData={calculatedHoroscope}
               onSwitchToScreen={() => setHoroscopeMode('screen')}
               onSwitchToOnePage={() => setPrintFormat('onepage')}
             />

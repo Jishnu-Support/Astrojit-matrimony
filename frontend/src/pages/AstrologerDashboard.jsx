@@ -53,6 +53,7 @@ import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import DailyPanchangam from '../components/DailyPanchangam';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
+import PrasannamView from '../components/PrasannamView';
 import MatchmakingRequestA4Print from '../components/MatchmakingRequestA4Print';
 import { printElementById } from '../utils/printHelper';
 import ConsultationRoomModal from '../components/ConsultationRoomModal';
@@ -4024,6 +4025,9 @@ Shubham Bhavatu! 🙏`;
 
       {/* TAB: Private Feedback & Support */}
       {activeTab === 'feedback' && <FeedbackDesk />}
+
+      {/* TAB: Prasannam (Horary) */}
+      {activeTab === 'prasannam' && <PrasannamView />}
 
       {/* TAB 4: Astrologer Profile & 1-Pager Letterhead Branding Settings */}
       {activeTab === 'profile' && (

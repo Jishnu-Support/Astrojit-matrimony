@@ -13,6 +13,7 @@ import HoroscopePagerView from '../components/HoroscopePagerView';
 import ConsultationRoomModal from '../components/ConsultationRoomModal';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
+import PrasannamView from '../components/PrasannamView';
 
 export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -421,6 +422,9 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
 
       {/* Tab: Private Feedback & Support */}
       {activeTab === 'feedback' && <FeedbackDesk />}
+
+      {/* Tab: Prasannam (Horary) */}
+      {activeTab === 'prasannam' && <PrasannamView />}
 
       {/* Tab 4: Marketplace */}
       {activeTab === 'marketplace' && (

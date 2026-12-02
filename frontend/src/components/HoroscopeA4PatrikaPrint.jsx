@@ -156,6 +156,7 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
 
 export default function HoroscopeA4PatrikaPrint({
   birthData,
+  horoscopeData = null,
   onSwitchToScreen
 }) {
   const { lang } = useLang();
@@ -177,8 +178,8 @@ export default function HoroscopeA4PatrikaPrint({
   }, [birthData?.chartStyle]);
 
   const horoscope = useMemo(() => {
-    return calculateThirukanithaHoroscope(birthData || {});
-  }, [birthData]);
+    return horoscopeData || calculateThirukanithaHoroscope(birthData || {});
+  }, [horoscopeData, birthData]);
 
   const summary = horoscope?.summary || {};
   const planets = horoscope?.planets || [];

@@ -64,6 +64,7 @@ export default function Sidebar({
         return [
           { id: 'panchangam', label: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'), icon: Calendar, badge: 'Live' },
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
+          { id: 'prasannam', label: tr('Prasannam (Horary)', 'பிரசன்ன ஜாதகம்'), icon: Sparkles, badge: 'NEW' },
           { id: 'search', label: tr('Client Horoscope History', 'வாடிக்கையாளர் ஜாதக வரலாறு'), icon: Search },
           { id: 'matchmaking', label: tr('Matchmaking Requests', 'பொருத்த ஆய்வுக் கோரிக்கைகள்'), icon: HeartHandshake, badge: 'Active' },
           { id: 'appointments', label: tr('Consultations & Appointments', 'ஆலோசனை & முன்பதிவுகள்'), icon: Clock },
@@ -82,6 +83,7 @@ export default function Sidebar({
         return [
           { id: 'panchangam', label: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'), icon: Calendar, badge: 'Live' },
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
+          { id: 'prasannam', label: tr('Prasannam (Horary)', 'பிரசன்ன ஜாதகம்'), icon: Sparkles, badge: 'NEW' },
           { id: 'matchmaking', label: tr('Marriage Compatibility', 'திருமணப் பொருத்தம்'), icon: HeartHandshake },
           { id: 'matrimony', label: tr('Vedic Matrimony Portal', 'வைதீக மேட்ரிமோனி'), icon: Heart, badge: 'NEW', isMatrimonyPage: true },
           { id: 'shop', label: tr('Puja & Spiritual Shop', 'பூஜைப் பொருட்கள் அங்காடி'), icon: ShoppingBag },

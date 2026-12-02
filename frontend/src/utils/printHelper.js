@@ -150,14 +150,29 @@ export function printElementById(elementId, customTitle = 'Astrojit_Document', o
   `);
   iframeDoc.close();
 
+  const safeTitle = String(customTitle || 'Astrojit_Document')
+    .replace(/[\\/:*?"<>|]+/g, '_')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '') || 'Astrojit_Document';
+
   // Allow styles, images, and fonts to load before triggering native print dialog on iframe
   const triggerPrint = () => {
+    const prevTitle = document.title;
+    document.title = safeTitle;
+    const restoreTitle = () => {
+      document.title = prevTitle;
+    };
     try {
+      iframe.contentWindow.addEventListener('afterprint', restoreTitle, { once: true });
+      window.addEventListener('afterprint', restoreTitle, { once: true });
       iframe.contentWindow.focus();
       iframe.contentWindow.print();
     } catch (e) {
       console.warn('Iframe print failed, falling back to window.print():', e);
       window.print();
+    } finally {
+      setTimeout(restoreTitle, 3000);
     }
   };
 
