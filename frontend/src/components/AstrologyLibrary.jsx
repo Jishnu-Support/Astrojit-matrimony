@@ -24,6 +24,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
 import ProtectedBookReaderModal from './ProtectedBookReaderModal';
+import AdBannerSlot from './AdBannerSlot';
 import {
   LIBRARY_CATEGORIES,
   LIBRARY_BOOKS,
@@ -449,6 +450,8 @@ export default function AstrologyLibrary({ onNavigate }) {
           </div>
         </div>
       </div>
+
+      <AdBannerSlot placement="library" />
 
       {/* Live Auto-Sankalpam Card */}
       {(category === 'all' || category === 'mantras') && sankalpamText && (

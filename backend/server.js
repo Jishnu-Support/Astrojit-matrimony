@@ -4507,6 +4507,147 @@ app.get('/api/health', (req, res) => {
 });
 
 // --------------------------------------------------------------------------
+// SPONSORED ADS & ADMIN AD MANAGER
+// --------------------------------------------------------------------------
+app.get('/api/ads', (req, res) => {
+  try {
+    const db = readDb();
+    let ads = Array.isArray(db.ads) ? db.ads.filter((a) => a.isActive !== false) : [];
+    const { placement, role } = req.query || {};
+    if (placement && placement !== 'all') {
+      ads = ads.filter((a) => a.placement === 'all' || a.placement === placement);
+    }
+    if (role && role !== 'all') {
+      ads = ads.filter((a) => a.targetRole === 'all' || a.targetRole === role);
+    }
+    res.json({ ads });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to load ads' });
+  }
+});
+
+app.post('/api/ads/:id/track', (req, res) => {
+  try {
+    const { type } = req.body || {};
+    const db = readDb();
+    if (!Array.isArray(db.ads)) return res.json({ ok: true });
+    const idx = db.ads.findIndex((a) => a.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Ad not found' });
+    if (type === 'click') db.ads[idx].clicks = (db.ads[idx].clicks || 0) + 1;
+    else db.ads[idx].impressions = (db.ads[idx].impressions || 0) + 1;
+    writeDb(db);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to track ad' });
+  }
+});
+
+app.get('/api/company/ads', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  res.json({ ads: Array.isArray(db.ads) ? db.ads : [] });
+});
+
+app.post('/api/company/ads', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  try {
+    const { db } = authCtx;
+    const {
+      title,
+      subtitle = '',
+      ctaText = 'Learn More',
+      targetUrl = '#',
+      placement = 'all',
+      targetRole = 'all',
+      category = 'Partner Sponsor',
+      imageUrl = '',
+      isActive = true,
+    } = req.body || {};
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ error: 'Ad title is required' });
+    }
+    if (!Array.isArray(db.ads)) db.ads = [];
+    const ad = {
+      id: `ad_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: String(title).trim(),
+      subtitle: String(subtitle).trim(),
+      ctaText: String(ctaText || 'Learn More').trim(),
+      targetUrl: String(targetUrl || '#').trim(),
+      placement: String(placement || 'all'),
+      targetRole: String(targetRole || 'all'),
+      category: String(category || 'Partner Sponsor'),
+      imageUrl: String(imageUrl || '').trim(),
+      isActive: Boolean(isActive),
+      impressions: 0,
+      clicks: 0,
+      createdAt: new Date().toISOString(),
+    };
+    db.ads.unshift(ad);
+    logActivity({
+      actorId: req.user.id,
+      actorName: req.user.name || 'Admin',
+      actorRole: req.user.role,
+      action: 'CREATE_AD',
+      module: 'admin',
+      severity: 'info',
+      targetId: ad.id,
+      summary: `Created ad "${ad.title}" for placement: ${ad.placement}`,
+      ip: req.ip,
+    }, db);
+    writeDb(db);
+    res.status(201).json({ ad });
+  } catch {
+    res.status(500).json({ error: 'Failed to create ad' });
+  }
+});
+
+app.patch('/api/company/ads/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  try {
+    const { db } = authCtx;
+    if (!Array.isArray(db.ads)) db.ads = [];
+    const idx = db.ads.findIndex((a) => a.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Ad not found' });
+    const allowed = ['title', 'subtitle', 'ctaText', 'targetUrl', 'placement', 'targetRole', 'category', 'imageUrl', 'isActive'];
+    allowed.forEach((k) => {
+      if (req.body && req.body[k] !== undefined) db.ads[idx][k] = req.body[k];
+    });
+    writeDb(db);
+    res.json({ ad: db.ads[idx] });
+  } catch {
+    res.status(500).json({ error: 'Failed to update ad' });
+  }
+});
+
+app.delete('/api/company/ads/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  try {
+    const { db } = authCtx;
+    if (!Array.isArray(db.ads)) db.ads = [];
+    db.ads = db.ads.filter((a) => a.id !== req.params.id);
+    logActivity({
+      actorId: req.user.id,
+      actorName: req.user.name || 'Admin',
+      actorRole: req.user.role,
+      action: 'DELETE_AD',
+      module: 'admin',
+      severity: 'warning',
+      targetId: req.params.id,
+      summary: `Deleted ad (${req.params.id})`,
+      ip: req.ip,
+    }, db);
+    writeDb(db);
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete ad' });
+  }
+});
+
+// --------------------------------------------------------------------------
 // PRIVATE PLATFORM FEEDBACK & SUPPORT DESK (User <-> Astrojit Admins Only)
 // --------------------------------------------------------------------------
 app.get('/api/feedback', authenticate, (req, res) => {

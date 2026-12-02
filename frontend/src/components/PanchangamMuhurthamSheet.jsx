@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { API } from '../api';
 import LocationHierarchyInput from './LocationHierarchyInput';
+import AdBannerSlot from './AdBannerSlot';
 import { lookupCoordinates } from '../data/geoCoordinates';
 import { printElementById } from '../utils/printHelper';
 import {
@@ -1439,6 +1440,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
           </div>
         </div>
       )}
+      <AdBannerSlot placement="muhurtham" />
     </div>
   );
 }

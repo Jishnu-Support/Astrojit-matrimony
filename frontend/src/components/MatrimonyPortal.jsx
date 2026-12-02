@@ -12,6 +12,7 @@ import { formatNakshatra, formatRasi, formatDosha, formatMaritalStatus } from '.
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import MarriageBiodataModal from './MarriageBiodataModal';
+import AdBannerSlot from './AdBannerSlot';
 import AstrologerConsultationModal from './AstrologerConsultationModal';
 
 const NAKSHATRA_OPTIONS = [
@@ -3257,6 +3258,8 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
           </div>
         </div>
       )}
+
+      <AdBannerSlot placement="matrimony" className="mt-4" />
 
       {/* MODAL: TRADITIONAL VEDIC MARRIAGE BIO-DATA */}
       {biodataModalProfile && (

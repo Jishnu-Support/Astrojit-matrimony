@@ -14,6 +14,7 @@ import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
 import FeedbackDesk from '../components/FeedbackDesk';
 import ActivityLogsPanel from '../components/ActivityLogsPanel';
+import AdManagerPanel from '../components/AdManagerPanel';
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -614,6 +615,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
           {/* TAB: PORTAL ACTIVITY LOGS */}
           {activeTab === 'activity_logs' && <ActivityLogsPanel />}
+
+          {/* TAB: SPONSORED AD MANAGER */}
+          {activeTab === 'ads' && <AdManagerPanel />}
 
           {/* TAB 2: CLIENTS */}
           {activeTab === 'clients' && (

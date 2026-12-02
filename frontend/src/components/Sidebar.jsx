@@ -3,7 +3,7 @@ import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -48,6 +48,7 @@ export default function Sidebar({
           { id: 'matrimony', label: tr('Matrimony Hub', 'திருமண மையம்'), icon: HeartHandshake, isMatrimonyTab: true },
           { id: 'feedback', label: tr('User Feedback', 'பயனர் கருத்துக்கள்'), icon: MessageSquare, badge: 'Admin' },
           { id: 'activity_logs', label: tr('Activity Logs', 'செயல்பாட்டுப் பதிவுகள்'), icon: Activity, badge: 'Audit' },
+          { id: 'ads', label: tr('Ad Manager', 'விளம்பர மேலாண்மை'), icon: Megaphone, badge: 'Ads' },
         ];
         if (isSuperAdmin) {
           companyModules.splice(1, 0, {

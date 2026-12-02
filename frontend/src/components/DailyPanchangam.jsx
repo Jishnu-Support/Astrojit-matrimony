@@ -6,6 +6,7 @@ import { GEO_DATA, parseCoordinateToDec } from '../data/geoCoordinates';
 import { printElementById } from '../utils/printHelper';
 import CelestialDayBackdrop from './CelestialDayBackdrop';
 import AlertsSubscriptionModal from './AlertsSubscriptionModal';
+import AdBannerSlot from './AdBannerSlot';
 import {
   NAKSHATRA_LIST,
   RASI_LIST,
@@ -1657,6 +1658,7 @@ export default function DailyPanchangam() {
       ) : null}
 
       <AlertsSubscriptionModal isOpen={showAlertModal} onClose={() => setShowAlertModal(false)} panchang={panchang} />
+      <AdBannerSlot placement="panchangam" />
     </div>
   );
 }

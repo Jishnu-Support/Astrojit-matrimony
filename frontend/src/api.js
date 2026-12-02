@@ -201,4 +201,15 @@ export const API = {
     const q = new URLSearchParams(params).toString();
     return apiRequest(`/company/activity-logs${q ? `?${q}` : ''}`, 'GET');
   },
+
+  // Sponsored Ads & Ad Manager
+  getAds: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return apiRequest(`/ads${q ? `?${q}` : ''}`, 'GET');
+  },
+  trackAdEvent: (id, type = 'impression') => apiRequest(`/ads/${id}/track`, 'POST', { type }),
+  getCompanyAds: () => apiRequest('/company/ads', 'GET'),
+  createCompanyAd: (data) => apiRequest('/company/ads', 'POST', data),
+  updateCompanyAd: (id, data) => apiRequest(`/company/ads/${id}`, 'PATCH', data),
+  deleteCompanyAd: (id) => apiRequest(`/company/ads/${id}`, 'DELETE'),
 };
