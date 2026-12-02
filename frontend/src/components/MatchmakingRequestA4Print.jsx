@@ -84,8 +84,17 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       : user?.name
       ? `${isTa ? 'ஜோதிடர்' : 'Astrologer'}: ${user.name}`
       : '';
-  const astrologerAddress = [letterhead?.address1, letterhead?.address2].filter(Boolean).join(' • ');
-  const astrologerContact = letterhead?.phoneEmail || [user?.phone, user?.email].filter(Boolean).join(' | ');
+  const cleanEnLetterhead = (s = '') =>
+    isTa
+      ? s
+      : String(s || '')
+          .replace(/தொலைபேசி:/g, 'Phone:')
+          .replace(/மின்னஞ்சல்:/g, 'Email:')
+          .replace(/சென்னை\s*&\s*பெங்களூரு\s*கிளைகள்/g, 'Chennai & Bengaluru Branches')
+          .replace(/தமிழ்நாடு/g, 'Tamil Nadu');
+
+  const astrologerAddress = cleanEnLetterhead([letterhead?.address1, letterhead?.address2].filter(Boolean).join(' • '));
+  const astrologerContact = cleanEnLetterhead(letterhead?.phoneEmail || [user?.phone, user?.email].filter(Boolean).join(' | '));
   const invocationText =
     letterhead?.invocation !== undefined
       ? letterhead.invocation
@@ -139,6 +148,78 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         : (v.en || v.labelEn || v.verdictEn || v.ta || v.labelTa || v.verdictTa || '');
     }
     return '';
+  };
+
+  const getPoruthamRule = (p) => {
+    if (isTa) return p.rule || p.desc || '---';
+    const n = String(p.name || '').toLowerCase();
+    const st = String(p.status || '').toLowerCase();
+    const isUttamam = st.includes('uttamam');
+    const isMadhyamam = st.includes('madhyamam');
+    if (n.includes('dina')) {
+      return isUttamam
+        ? 'Auspicious Tarabalam count; bestows longevity, health, and mutual well-being.'
+        : 'Inauspicious Tarabalam count from Bride to Groom Nakshatra.';
+    }
+    if (n.includes('gana')) {
+      if (isUttamam) return 'Same Gana alignment; ensures natural affection and temperamental harmony.';
+      if (isMadhyamam) return 'Moderate Gana compatibility or >14 stars distance classical cancellation applies.';
+      return 'Gana mismatch without classical distance cancellation.';
+    }
+    if (n.includes('mahendra')) {
+      return p.points > 0
+        ? 'Auspicious Mahendra star interval; promotes progeny, wealth, and family growth.'
+        : 'Mahendra Porutham not formed (star count outside 4, 7, 10, 13, 16, 19, 22, 25).';
+    }
+    if (n.includes('stree')) {
+      return p.points > 0
+        ? 'Favorable star distance (>7 / >13 stars); confers enduring prosperity and auspiciousness.'
+        : 'Stree Deergham not formed (star interval below classical threshold).';
+    }
+    if (n.includes('yoni')) {
+      if (isUttamam) return 'Compatible Yoni pairing; supports physical, emotional, and domestic harmony.';
+      if (isMadhyamam) return 'Neutral / same-sex Yoni pairing; moderate compatibility.';
+      return 'Hostile Yoni animals; requires remedial care.';
+    }
+    if (n.includes('rasi adhipathi') || n.includes('adhipathi')) {
+      if (isUttamam) return 'Rasi lords are same or mutual friends; strengthens lifelong understanding.';
+      if (isMadhyamam) return 'Rasi lords share neutral planetary relationship.';
+      return 'Rasi lords are mutual enemies.';
+    }
+    if (n.includes('rasi')) {
+      if (isUttamam) return 'Favorable Rasi distance (7, 3, 4, 10, 11, or Subha 6/8); supports family harmony.';
+      if (isMadhyamam) return 'Moderate Rasi alignment.';
+      return 'Unfavorable Rasi count between Bride and Groom Moon signs.';
+    }
+    if (n.includes('vashya')) {
+      return p.points > 0
+        ? 'Mutual Vashya attraction present between Moon signs.'
+        : 'No direct Vashya attraction between Moon signs.';
+    }
+    if (n.includes('rajju')) {
+      if (tp.rajjuAnalysis?.isArohaAvarohaException) {
+        return 'Same Rajju limb, but opposite Aroha/Avaroha motion cancels Rajju Dosha into Uttamam.';
+      }
+      return isUttamam
+        ? 'Different Rajju limbs; ensures Mangalya strength and longevity.'
+        : `Same Rajju limb (${tp.rajjuAnalysis?.limbAfflicted || 'afflicted'}) with identical motion; Rajju Dosha present.`;
+    }
+    if (n.includes('vedha')) {
+      return p.points > 0
+        ? 'No Vedha (mutual obstruction) between Nakshatras; auspicious alignment.'
+        : 'Vedha pair present between Nakshatras.';
+    }
+    if (n.includes('nadi')) {
+      return p.points > 0
+        ? 'Distinct Nadis (Vata/Pitta/Kapha); favorable for vitality and progeny.'
+        : 'Same Nadi; Nadi Porutham not formed.';
+    }
+    if (n.includes('vriksha')) {
+      return p.points > 0
+        ? 'Favorable Vriksha (Tree) classification; supportive for progeny and lineage.'
+        : 'Non-milky / dry Vriksha pair.';
+    }
+    return p.desc || (isTa ? p.rule : '') || '---';
   };
 
   const sectionHeader = (num, en, ta, badge = '') => (
@@ -296,7 +377,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
                     <td className="py-1 px-2 font-bold text-[#7A1A22]">{isTa ? (p.nameTamil || p.name) : (p.name || p.nameTamil)}</td>
                     <td className={`py-1 px-2 font-bold ${isGood ? 'text-emerald-700' : 'text-rose-700'}`}>{isTa ? (p.statusTamil || p.status) : (p.status || p.statusTamil)}</td>
                     <td className="py-1 px-2 text-center font-mono font-bold">{p.points ?? 0}/{p.maxPoints ?? 1}</td>
-                    <td className="py-1 px-2 text-stone-700 leading-snug">{p.rule || p.desc || '---'}</td>
+                    <td className="py-1 px-2 text-stone-700 leading-snug">{getPoruthamRule(p)}</td>
                   </tr>
                 );
               })}
