@@ -1,13 +1,136 @@
-import React, { useRef } from 'react';
-import { Printer, Download, Share2, X, Sparkles, MapPin, Phone, Mail, Award, CheckCircle2, Heart } from 'lucide-react';
+import React, { useRef, useState, useMemo } from 'react';
+import { Printer, Download, Share2, X, Sparkles, MapPin, Phone, Mail, Award, CheckCircle2, Heart, BookOpen } from 'lucide-react';
 import { useLang } from '../i18n';
 import { formatNakshatra, formatRasi, formatDosha } from '../matrimonyLocalization';
 import { printElementById } from '../utils/printHelper';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
+import { lookupCoordinates } from '../data/geoCoordinates';
+
+const SOUTH_INDIAN_GRID = [
+  { row: 0, col: 0, rasi: 11, ta: 'மீனம்', en: 'Pis' },
+  { row: 0, col: 1, rasi: 0, ta: 'மேஷம்', en: 'Ari' },
+  { row: 0, col: 2, rasi: 1, ta: 'ரிஷபம்', en: 'Tau' },
+  { row: 0, col: 3, rasi: 2, ta: 'மிதுனம்', en: 'Gem' },
+  { row: 1, col: 3, rasi: 3, ta: 'கடகம்', en: 'Can' },
+  { row: 2, col: 3, rasi: 4, ta: 'சிம்மம்', en: 'Leo' },
+  { row: 3, col: 3, rasi: 5, ta: 'கன்னி', en: 'Vir' },
+  { row: 3, col: 2, rasi: 6, ta: 'துலாம்', en: 'Lib' },
+  { row: 3, col: 1, rasi: 7, ta: 'விருச்சிகம்', en: 'Sco' },
+  { row: 3, col: 0, rasi: 8, ta: 'தனுசு', en: 'Sag' },
+  { row: 2, col: 0, rasi: 9, ta: 'மகரம்', en: 'Cap' },
+  { row: 1, col: 0, rasi: 10, ta: 'கும்பம்', en: 'Aqu' },
+];
+
+const SHORT_PLANET_TA = { lagna: 'லக்', sun: 'சூரி', moon: 'சந்', mars: 'செவ்', mercury: 'புத', jupiter: 'குரு', venus: 'சுக்', saturn: 'சனி', rahu: 'ராகு', ketu: 'கேது' };
+const SHORT_PLANET_EN = { lagna: 'Asc', sun: 'Sun', moon: 'Moo', mars: 'Mar', mercury: 'Mer', jupiter: 'Jup', venus: 'Ven', saturn: 'Sat', rahu: 'Rah', ketu: 'Ket' };
+
+function normalizeDobForEngine(raw) {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  return null;
+}
+
+function normalizeTimeForEngine(raw) {
+  if (!raw) return '12:00';
+  const s = String(raw).trim();
+  const ampm = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (ampm) {
+    let h = parseInt(ampm[1], 10);
+    const m = ampm[2];
+    const ap = ampm[3].toUpperCase();
+    if (ap === 'PM' && h < 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${m}`;
+  }
+  if (/^\d{1,2}:\d{2}/.test(s)) return s.slice(0, 5);
+  return '12:00';
+}
+
+function MiniKundliBox({ titleTa, titleEn, centerTa, centerEn, planets = [], useNavamsa = false, isTa = false }) {
+  const byRasi = Array.from({ length: 12 }, () => []);
+  planets.forEach((p) => {
+    if (p.isMandi) return;
+    const r = useNavamsa ? p.navamsaRasi : p.rasi;
+    if (r >= 0 && r < 12) byRasi[r].push(p);
+  });
+
+  return (
+    <div className="bg-white border border-amber-300 rounded-xl p-2.5">
+      <div className="text-[11px] font-black text-amber-950 uppercase tracking-wider border-b border-amber-200 pb-1 mb-2 flex items-center justify-between">
+        <span>{isTa ? titleTa : titleEn}</span>
+        <span className="text-[9.5px] text-amber-700 font-normal">Thirukanitha</span>
+      </div>
+      <div className="grid grid-cols-4 grid-rows-4 gap-0.5 text-[9.5px] font-bold text-center h-44 border-2 border-amber-700/80 bg-amber-50/20 p-0.5 rounded">
+        {SOUTH_INDIAN_GRID.map((cell) => {
+          const occ = byRasi[cell.rasi] || [];
+          const hasLagna = occ.some((p) => p.id === 'lagna');
+          return (
+            <div
+              key={cell.rasi}
+              style={{ gridRowStart: cell.row + 1, gridColumnStart: cell.col + 1 }}
+              className={`border border-amber-300 flex flex-col justify-between p-0.5 overflow-hidden ${hasLagna ? 'bg-amber-50' : 'bg-white'}`}
+            >
+              <span className="text-[7.5px] text-slate-400 leading-none text-left">{isTa ? cell.ta : cell.en}</span>
+              <div className="flex flex-wrap justify-center gap-x-1 leading-tight my-auto">
+                {occ.map((p) => {
+                  const lbl = isTa ? (SHORT_PLANET_TA[p.id] || p.id) : (SHORT_PLANET_EN[p.id] || p.id);
+                  const retro = p.isRetrograde ? (isTa ? '(வ)' : '(R)') : '';
+                  return (
+                    <span key={p.id} className={p.id === 'lagna' ? 'text-rose-800 font-black' : p.id === 'moon' ? 'text-indigo-800' : 'text-slate-900'}>
+                      {lbl}{retro}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        <div
+          style={{ gridRowStart: 2, gridRowEnd: 4, gridColumnStart: 2, gridColumnEnd: 4 }}
+          className="relative overflow-hidden border-2 border-amber-600 bg-amber-100/50 flex flex-col items-center justify-center p-1 text-center"
+        >
+          <img
+            src="/sri-yantra-center.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-0 m-auto w-[84%] h-[84%] object-contain opacity-[0.14]"
+          />
+          <span className="relative z-10 text-xs font-black text-rose-800">{isTa ? centerTa : centerEn}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
   const { lang, t } = useLang();
   const printRef = useRef(null);
+  const [includeHoroscope, setIncludeHoroscope] = useState(true);
+
+  const horoscopeData = useMemo(() => {
+    if (!profile) return null;
+    const dob = normalizeDobForEngine(profile.dob);
+    if (!dob) return null;
+    try {
+      const dobTime = normalizeTimeForEngine(profile.dobTime || profile.birthTime);
+      const place = profile.dobPlace || profile.birthPlace || profile.city || 'Chennai';
+      const coords = lookupCoordinates(place, profile.state || 'Tamil Nadu', profile.country || 'India');
+      return calculateThirukanithaHoroscope({
+        name: profile.fullName || profile.name || 'Candidate',
+        dob,
+        dobTime,
+        lat: parseFloat(profile.lat) || coords?.latDec || 13.0827,
+        lon: parseFloat(profile.lon) || coords?.lonDec || 80.2707,
+        utcOffset: parseFloat(profile.utcOffset) || coords?.tz || 5.5,
+      });
+    } catch {
+      return null;
+    }
+  }, [profile]);
 
   if (!isOpen || !profile) return null;
 
@@ -60,7 +183,21 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {horoscopeData && (
+              <button
+                type="button"
+                onClick={() => setIncludeHoroscope((prev) => !prev)}
+                className={`font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer ${
+                  includeHoroscope
+                    ? 'bg-amber-300 text-amber-950 hover:bg-amber-200'
+                    : 'bg-white/15 text-white hover:bg-white/25 border border-white/30'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>{includeHoroscope ? tr('Biodata + Horoscope PDF', 'பயோடேட்டா + ஜாதகம் PDF') : tr('Biodata Only', 'பயோடேட்டா மட்டும்')}</span>
+              </button>
+            )}
             <button
               onClick={handlePrint}
               className="bg-white dark:bg-[#1E1815] text-rose-800 dark:text-rose-300 hover:bg-amber-50 dark:hover:bg-stone-800/70 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
@@ -188,6 +325,17 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
             </div>
 
             {/* Box 2: South Indian Traditional Rasi Kattam (Chart) */}
+            {horoscopeData?.planets?.length ? (
+              <MiniKundliBox
+                titleTa="ராசிக் கட்டம் (தென்னிந்திய முறை)"
+                titleEn="South Indian Rasi Chart (D1)"
+                centerTa="ராசி"
+                centerEn="RASI (D1)"
+                planets={horoscopeData.planets}
+                useNavamsa={false}
+                isTa={lang === 'ta'}
+              />
+            ) : (
             <div className="bg-white border border-amber-300 rounded-xl p-3 space-y-2">
               <h3 className="text-xs font-black text-amber-950 uppercase tracking-wider border-b border-amber-200 pb-1 flex items-center justify-between">
                 <span>{tr('South Indian Rasi Chart', 'ராசிக் கட்டம் (தென்னிந்திய முறை)')}</span>
@@ -264,6 +412,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           {/* Box 3: Family Details & Background */}
@@ -318,6 +467,115 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
           <div className="text-center pt-2 text-[10px] text-amber-900/80 font-serif italic border-t border-amber-200">
             || சுபமஸ்து • கல்யாண ப்ராப்திரஸ்து • சர்வ மங்களா மாங்கல்யே சிவே சர்வார்த்த சாதிகே ||
           </div>
+
+          {/* PAGE 2: COMBINED HOROSCOPE SUMMARY (PRINT-READY A4 PAGE) */}
+          {includeHoroscope && horoscopeData && (
+            <div className="pt-6 mt-6 border-t-4 border-double border-amber-400 space-y-4 print:break-before-page print:pt-2 print:mt-0 print:border-t-0">
+              <div className="text-center border-b-2 border-amber-300 pb-2">
+                <div className="text-xs font-serif font-bold text-rose-800">
+                  || ஸ்ரீ மஹா கணபதியே நம: ||
+                </div>
+                <h2 className="text-base sm:text-lg font-black uppercase text-slate-900 tracking-tight">
+                  {tr(`Thirukanitha Horoscope Summary — ${displayName}`, `திருக்கணித ஜாதக சுருக்கம் — ${displayName}`)}
+                </h2>
+                <p className="text-[10.5px] text-amber-900 font-semibold">
+                  {tr('DOB', 'பிறந்த தேதி')}: {formatDobDDMMYYYY(profile.dob)} • {tr('Time', 'நேரம்')}: {profile.dobTime || profile.birthTime || '12:00'} • {tr('Place', 'இடம்')}: {profile.dobPlace || profile.birthPlace || profile.city || 'Chennai'}
+                </p>
+              </div>
+
+              {/* Rasi (D1) & Navamsa (D9) Side-by-Side */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <MiniKundliBox
+                  titleTa="ராசி கட்டம் (D1)"
+                  titleEn="Rasi Chart (D1)"
+                  centerTa="ராசி"
+                  centerEn="RASI (D1)"
+                  planets={horoscopeData.planets || []}
+                  useNavamsa={false}
+                  isTa={lang === 'ta'}
+                />
+                <MiniKundliBox
+                  titleTa="நவாம்ச கட்டம் (D9)"
+                  titleEn="Navamsa Chart (D9)"
+                  centerTa="நவாம்சம்"
+                  centerEn="NAVAMSA (D9)"
+                  planets={horoscopeData.planets || []}
+                  useNavamsa={true}
+                  isTa={lang === 'ta'}
+                />
+              </div>
+
+              {/* Planetary Positions Table */}
+              <div className="bg-white border border-amber-300 rounded-xl overflow-hidden">
+                <div className="bg-amber-100/80 px-3 py-1.5 text-[11px] font-black text-amber-950 uppercase border-b border-amber-200">
+                  {tr('Planetary Longitudes & Star Positions (Nirayana)', 'கிரக பாதசாரம் & நட்சத்திர நிலை')}
+                </div>
+                <table className="w-full text-[10.5px] border-collapse">
+                  <thead>
+                    <tr className="bg-amber-50/70 text-amber-950 font-bold border-b border-amber-200 text-left">
+                      <th className="py-1 px-2">{tr('Planet', 'கிரகம்')}</th>
+                      <th className="py-1 px-2">{tr('Rasi', 'ராசி')}</th>
+                      <th className="py-1 px-2">{tr('Degree', 'பாகை')}</th>
+                      <th className="py-1 px-2">{tr('Nakshatra & Pada', 'நட்சத்திரம் & பாதம்')}</th>
+                      <th className="py-1 px-2">{tr('Status', 'நிலை')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(horoscopeData.planets || []).filter((p) => !p.isMandi).map((p) => {
+                      const rInfo = RASHIS[p.rasi];
+                      const nInfo = (p.nakshatra !== undefined && p.nakshatra !== null) ? NAKSHATRAS[p.nakshatra] : p.nakshatraInfo;
+                      return (
+                        <tr key={p.id} className="border-b border-amber-100 text-slate-800">
+                          <td className="py-1 px-2 font-bold">
+                            {lang === 'ta' ? (p.info?.ta || p.id) : (p.info?.en || p.id)}
+                            {p.isRetrograde ? (lang === 'ta' ? ' (வ)' : ' (R)') : ''}
+                          </td>
+                          <td className="py-1 px-2">{lang === 'ta' ? (rInfo?.ta || '') : (rInfo?.en || '')}</td>
+                          <td className="py-1 px-2 font-mono text-[10px]">{p.degInSign || '—'}</td>
+                          <td className="py-1 px-2">
+                            {lang === 'ta' ? (nInfo?.ta || '—') : (nInfo?.en || '—')} ({lang === 'ta' ? `பா ${p.pada || 1}` : `Pd ${p.pada || 1}`})
+                          </td>
+                          <td className="py-1 px-2">
+                            {p.isRetrograde ? (
+                              <span className="text-amber-800 font-semibold">{tr('Retrograde', 'வக்ரம்')}</span>
+                            ) : p.id === 'lagna' ? (
+                              <span className="text-rose-800 font-semibold">{tr('Ascendant', 'லக்னம்')}</span>
+                            ) : (
+                              <span className="text-slate-600">{tr('Direct', 'நேர்கதி')}</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Dasha Balance & Mahadasha Timeline */}
+              {horoscopeData.dashaTimeline?.length > 0 && (
+                <div className="bg-amber-50/50 border border-amber-300 rounded-xl p-2.5 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-1">
+                    <span className="text-[11px] font-black text-amber-950 uppercase">
+                      {tr('Vimshottari Mahadasha Periods', 'விம்சோத்தரி மகா தசை விவரம்')}
+                    </span>
+                    {horoscopeData.dashaBalance && (
+                      <span className="text-[10px] font-bold text-rose-800">
+                        {tr('Birth Dasha Balance', 'ஜனன தசை இருப்பு')}: {lang === 'ta' ? horoscopeData.dashaBalance.lordTa : horoscopeData.dashaBalance.lordEn} ({horoscopeData.dashaBalance.years}y {horoscopeData.dashaBalance.months}m {horoscopeData.dashaBalance.days}d)
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+                    {horoscopeData.dashaTimeline.slice(0, 9).map((d, idx) => (
+                      <div key={idx} className="bg-white border border-amber-200 rounded px-2 py-1 flex items-center justify-between">
+                        <span className="font-bold text-slate-900">{lang === 'ta' ? (d.lordTa || d.lord) : (d.lordEn || d.lord)}</span>
+                        <span className="font-mono text-[9.5px] text-slate-600">{d.startDate} – {d.endDate}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -6,6 +6,14 @@ import { GEO_DATA, parseCoordinateToDec } from '../data/geoCoordinates';
 import { printElementById } from '../utils/printHelper';
 import CelestialDayBackdrop from './CelestialDayBackdrop';
 import AlertsSubscriptionModal from './AlertsSubscriptionModal';
+import {
+  NAKSHATRA_LIST,
+  RASI_LIST,
+  resolveNakshatraIndex,
+  resolveRasiIndex,
+  computeTaraBalam,
+  computeChandrabalam,
+} from '../utils/taraChandrabalam';
 
 // Localization lookup dictionaries
 const VAARA_NAMES = {
@@ -770,6 +778,41 @@ export default function DailyPanchangam() {
   const yogaData = getYogaDetails();
   const karanaData = getKaranaDetails();
 
+  const [janmaNakIdx, setJanmaNakIdx] = useState(() => {
+    const saved = localStorage.getItem('astrojit_janma_nak');
+    return saved !== null && saved !== '' ? Number(saved) : -1;
+  });
+  const [janmaRasiIdx, setJanmaRasiIdx] = useState(() => {
+    const saved = localStorage.getItem('astrojit_janma_rasi');
+    return saved !== null && saved !== '' ? Number(saved) : -1;
+  });
+
+  const handleJanmaNakSelect = (val) => {
+    const idx = Number(val);
+    setJanmaNakIdx(idx);
+    if (idx >= 0) localStorage.setItem('astrojit_janma_nak', String(idx));
+    else localStorage.removeItem('astrojit_janma_nak');
+  };
+
+  const handleJanmaRasiSelect = (val) => {
+    const idx = Number(val);
+    setJanmaRasiIdx(idx);
+    if (idx >= 0) localStorage.setItem('astrojit_janma_rasi', String(idx));
+    else localStorage.removeItem('astrojit_janma_rasi');
+  };
+
+  const personalTaraChandra = useMemo(() => {
+    if (!panchang) return null;
+    const todayNakIdx = resolveNakshatraIndex(panchang?.nakshatra?.name || nakshatraData?.name);
+    const todayMoonRasiIdx = resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name) >= 0
+      ? resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name)
+      : (todayNakIdx >= 0 ? NAKSHATRA_LIST[todayNakIdx]?.rasiIdx ?? -1 : -1);
+
+    const tara = janmaNakIdx >= 0 && todayNakIdx >= 0 ? computeTaraBalam(janmaNakIdx, todayNakIdx) : null;
+    const chandra = janmaRasiIdx >= 0 && todayMoonRasiIdx >= 0 ? computeChandrabalam(janmaRasiIdx, todayMoonRasiIdx) : null;
+    return { tara, chandra, todayNakIdx, todayMoonRasiIdx };
+  }, [panchang, nakshatraData, janmaNakIdx, janmaRasiIdx]);
+
   const lordLabel = lang === 'ta' ? 'அதிபதி:' : lang === 'kn' ? 'ಅಧಿಪತಿ:' : lang === 'hi' ? 'स्वामी:' : 'Lord:';
   const deityLabel = lang === 'ta' ? 'தெய்வம்:' : lang === 'kn' ? 'ದೇವತೆ:' : lang === 'hi' ? 'देवता:' : 'Deity:';
 
@@ -1503,6 +1546,105 @@ export default function DailyPanchangam() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Personalized Tara Balam & Chandrabalam Check */}
+          <div className="bg-white dark:bg-[#1E1815] border border-amber-300/80 dark:border-amber-800/60 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/70 dark:border-stone-800 pb-2.5">
+              <div>
+                <h3 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 uppercase tracking-wider flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-amber-600" />
+                  <span>{lang === 'ta' ? 'தனிப்பட்ட தாரா பலம் & சந்திராஷ்டம சோதனை' : 'Personalized Tara Balam & Chandrabalam Check'}</span>
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-0.5">
+                  {lang === 'ta'
+                    ? 'உங்கள் ஜென்ம நட்சத்திரம் மற்றும் ராசியைத் தேர்ந்தெடுத்து இன்றைய நாள் உங்களுக்கு சுபமா எனப் பார்க்கவும்.'
+                    : 'Select your Janma Nakshatra & Rasi to check if today is auspicious for you or has Chandrashtamam.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 no-print">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-stone-400 mb-1">
+                  {lang === 'ta' ? 'உங்கள் ஜென்ம நட்சத்திரம்' : 'Your Janma Nakshatra'}
+                </label>
+                <select
+                  value={janmaNakIdx}
+                  onChange={(e) => handleJanmaNakSelect(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-[#16110E] text-xs font-bold text-slate-900 dark:text-stone-100 cursor-pointer"
+                >
+                  <option value={-1}>{lang === 'ta' ? '-- நட்சத்திரம் தேர்வு செய்க --' : '-- Select Janma Nakshatra --'}</option>
+                  {NAKSHATRA_LIST.map((n) => (
+                    <option key={n.idx} value={n.idx}>{lang === 'ta' ? n.ta : n.en}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-stone-400 mb-1">
+                  {lang === 'ta' ? 'உங்கள் ஜென்ம ராசி' : 'Your Janma Rasi'}
+                </label>
+                <select
+                  value={janmaRasiIdx}
+                  onChange={(e) => handleJanmaRasiSelect(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-[#16110E] text-xs font-bold text-slate-900 dark:text-stone-100 cursor-pointer"
+                >
+                  <option value={-1}>{lang === 'ta' ? '-- ராசி தேர்வு செய்க --' : '-- Select Janma Rasi --'}</option>
+                  {RASI_LIST.map((r) => (
+                    <option key={r.idx} value={r.idx}>{lang === 'ta' ? r.ta : r.en}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {(personalTaraChandra?.tara || personalTaraChandra?.chandra) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                {personalTaraChandra.tara && (
+                  <div className={`p-3 rounded-xl border ${
+                    personalTaraChandra.tara.quality === 'good'
+                      ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200'
+                      : personalTaraChandra.tara.quality === 'avoid'
+                      ? 'bg-rose-50/80 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200'
+                      : 'bg-amber-50/80 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200'
+                  }`}>
+                    <div className="text-[10px] font-bold uppercase tracking-wider opacity-75">
+                      {lang === 'ta' ? 'தாரா பலம் (Tara Balam)' : 'Tara Balam'}
+                    </div>
+                    <div className="text-sm font-black mt-0.5">
+                      {lang === 'ta' ? personalTaraChandra.tara.ta : `${personalTaraChandra.tara.en} (${personalTaraChandra.tara.num}/9)`}
+                    </div>
+                    <div className="text-[11px] font-medium mt-0.5">
+                      {lang === 'ta' ? personalTaraChandra.tara.descTa : personalTaraChandra.tara.descEn}
+                    </div>
+                  </div>
+                )}
+
+                {personalTaraChandra.chandra && (
+                  <div className={`p-3 rounded-xl border ${
+                    personalTaraChandra.chandra.isChandrashtamam
+                      ? 'bg-rose-600 text-white border-rose-700'
+                      : personalTaraChandra.chandra.quality === 'good'
+                      ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200'
+                      : 'bg-slate-50 dark:bg-stone-900/60 border-slate-200 dark:border-stone-700 text-slate-800 dark:text-stone-200'
+                  }`}>
+                    <div className="text-[10px] font-bold uppercase tracking-wider opacity-75">
+                      {lang === 'ta' ? 'சந்திர பலம் (Chandrabalam)' : 'Chandrabalam'}
+                    </div>
+                    <div className="text-sm font-black mt-0.5">
+                      {lang === 'ta' ? personalTaraChandra.chandra.labelTa : personalTaraChandra.chandra.labelEn}
+                    </div>
+                    {personalTaraChandra.chandra.isChandrashtamam && (
+                      <div className="text-[11px] font-semibold mt-0.5 opacity-95">
+                        {lang === 'ta'
+                          ? 'இன்று சந்திராஷ்டமம் என்பதால் முக்கிய முடிவுகள் & சுப காரியங்களைத் தவிர்க்கவும்.'
+                          : 'Moon transits your 8th house today. Avoid major decisions, travel & auspicious starts.'}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-xl p-3 text-xs flex flex-wrap justify-between items-center gap-3 text-slate-600 dark:text-stone-400">

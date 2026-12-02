@@ -165,4 +165,40 @@ export const API = {
   toggleMatrimonyShortlist: (data) => apiRequest('/matrimony/shortlists/toggle', 'POST', data),
   getMatrimonyShortlists: () => apiRequest('/matrimony/shortlists', 'GET'),
   getPanchangamMuhurthamSheet: (data) => apiRequest('/panchangam-muhurtham/sheet', 'POST', data),
+
+  // Astrologer Vlogs & Insights
+  getVlogs: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return apiRequest(`/vlogs${q ? `?${q}` : ''}`, 'GET');
+  },
+  uploadVlogVideo: async (file) => {
+    const token = localStorage.getItem('astrojit_token');
+    const res = await fetch('/api/vlogs/upload-video', {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || 'video/mp4',
+        'X-Filename': encodeURIComponent(file.name || 'vlog.mp4'),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: file,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Video upload failed');
+    return data;
+  },
+  createVlog: (data) => apiRequest('/vlogs', 'POST', data),
+  toggleVlogLike: (id) => apiRequest(`/vlogs/${id}/like`, 'POST'),
+  deleteVlog: (id) => apiRequest(`/vlogs/${id}`, 'DELETE'),
+
+  // Private Platform Feedback & Support
+  getFeedback: () => apiRequest('/feedback', 'GET'),
+  createFeedback: (data) => apiRequest('/feedback', 'POST', data),
+  replyFeedback: (id, data) => apiRequest(`/feedback/${id}/reply`, 'POST', data),
+  updateFeedbackStatus: (id, status) => apiRequest(`/feedback/${id}/status`, 'PATCH', { status }),
+
+  // Company Admin / Super Admin Activity Logs
+  getActivityLogs: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return apiRequest(`/company/activity-logs${q ? `?${q}` : ''}`, 'GET');
+  },
 };

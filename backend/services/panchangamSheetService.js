@@ -135,10 +135,15 @@ function getAyanamshaAndTilt(utcMs) {
   return { t, T, tilt, ay };
 }
 
-function getSiderealSunMoonYoga(utcMs) {
+function getSiderealSunMoonYoga(utcMs, reckoning = 'thirukanitha') {
   const { t, ay } = getAyanamshaAndTilt(utcMs);
-  const sunLon = norm(Astronomy.SunPosition(t).elon - ay);
-  const moonLon = norm(Astronomy.EclipticGeoMoon(t).lon - ay);
+  let sunLon = norm(Astronomy.SunPosition(t).elon - ay);
+  let moonLon = norm(Astronomy.EclipticGeoMoon(t).lon - ay);
+  if (reckoning === 'vakya') {
+    // Tamil Vakya Ephemeris traditional mean-motion offset (~ -0.32 deg Sun / -0.45 deg Moon)
+    sunLon = norm(sunLon - 0.32);
+    moonLon = norm(moonLon - 0.45);
+  }
   const diff = norm(moonLon - sunLon);
   const yogaSum = norm(sunLon + moonLon);
   return { sunLon, moonLon, diff, yogaSum, ay };
@@ -388,6 +393,7 @@ function resolveTamilMonthDates(year, tamilMonthIndex, lat, lon, utcOffset) {
  */
 function generatePanchangamMuhurthamSheet(options = {}) {
   const startedAt = Date.now();
+  const reckoning = String(options.reckoning || 'thirukanitha').toLowerCase() === 'vakya' ? 'vakya' : 'thirukanitha';
   const year = parseInt(options.year, 10) || new Date().getFullYear();
   const tamilMonthIndex = Number.isFinite(parseInt(options.tamilMonthIndex, 10))
     ? Math.max(0, Math.min(11, parseInt(options.tamilMonthIndex, 10)))
@@ -471,7 +477,7 @@ function generatePanchangamMuhurthamSheet(options = {}) {
     md.nextSunriseUtcMs = Date.UTC(y, m - 1, d + 1, 0, 0, 0) + (computeSunTimesDecimal(y, m, d + 1, lat, lon, utcOffset).tSunrise - utcOffset) * 3600000;
 
     const evalAtMs = (targetMs, refDow = dow) => {
-      const { sunLon, moonLon, diff, yogaSum } = getSiderealSunMoonYoga(targetMs);
+      const { sunLon, moonLon, diff, yogaSum } = getSiderealSunMoonYoga(targetMs, reckoning);
       const tIdx = Math.floor(diff / 12) % 30;
       const tRaw = tIdx + 1;
       const valarpirai = tIdx < 15;
@@ -480,8 +486,8 @@ function generatePanchangamMuhurthamSheet(options = {}) {
       const nyIdx = Math.floor(yogaSum / (360 / 27)) % 27;
       const kIdx = Math.floor(diff / 6) % 60;
       const tdYoga = getAmirthathiYogamForStar(refDow, nIdx);
-      const tEnds = findAngaCrossTime12(targetMs, diff, norm((tIdx + 1) * 12), 12.1907, (ms) => getSiderealSunMoonYoga(ms).diff, utcOffset);
-      const nEnds = findAngaCrossTime12(targetMs, moonLon, norm((nIdx + 1) * (360 / 27)), 13.1764, (ms) => getSiderealSunMoonYoga(ms).moonLon, utcOffset);
+      const tEnds = findAngaCrossTime12(targetMs, diff, norm((tIdx + 1) * 12), 12.1907, (ms) => getSiderealSunMoonYoga(ms, reckoning).diff, utcOffset);
+      const nEnds = findAngaCrossTime12(targetMs, moonLon, norm((nIdx + 1) * (360 / 27)), 13.1764, (ms) => getSiderealSunMoonYoga(ms, reckoning).moonLon, utcOffset);
       return {
         tithiIdx: tIdx,
         tithiRaw: tRaw,
@@ -969,8 +975,9 @@ function generatePanchangamMuhurthamSheet(options = {}) {
 
   return {
     config: {
-      method: 'Thirukanitha (Drik) • Pushkara Navamsam',
-      ayanamsa: 'Lahiri / Chitrapaksha',
+      reckoning,
+      method: reckoning === 'vakya' ? 'Tamil Ephemeris (Vakya) • Pushkara Navamsam' : 'Thirukanitha (Drik) • Pushkara Navamsam',
+      ayanamsa: reckoning === 'vakya' ? 'Tamil Vakya Panchangam' : 'Lahiri / Chitrapaksha',
       zodiac: 'Sidereal / Nirayana',
       year,
       tamilMonthIndex,

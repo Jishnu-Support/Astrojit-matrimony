@@ -11,6 +11,8 @@ import HoroscopeHub from '../components/HoroscopeHub';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
 import ConsultationRoomModal from '../components/ConsultationRoomModal';
+import AstrologyLibrary from '../components/AstrologyLibrary';
+import FeedbackDesk from '../components/FeedbackDesk';
 
 export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -413,6 +415,12 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
 
       {/* Tab 3: Kundli Matchmaking */}
       {activeTab === 'matchmaking' && <KundliMatchmaking />}
+
+      {/* Tab: Astrology Library */}
+      {activeTab === 'library' && <AstrologyLibrary onNavigate={setActiveTab} />}
+
+      {/* Tab: Private Feedback & Support */}
+      {activeTab === 'feedback' && <FeedbackDesk />}
 
       {/* Tab 4: Marketplace */}
       {activeTab === 'marketplace' && (

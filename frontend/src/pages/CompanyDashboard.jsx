@@ -12,6 +12,8 @@ import { useLang } from '../i18n';
 import HoroscopeHub from '../components/HoroscopeHub';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
+import FeedbackDesk from '../components/FeedbackDesk';
+import ActivityLogsPanel from '../components/ActivityLogsPanel';
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -606,6 +608,12 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
               initialSubView={activeTab === 'horoscope_pagers' || activeTab === 'pager' ? 'print' : 'screen'}
             />
           )}
+
+          {/* TAB: USER FEEDBACK INBOX */}
+          {activeTab === 'feedback' && <FeedbackDesk />}
+
+          {/* TAB: PORTAL ACTIVITY LOGS */}
+          {activeTab === 'activity_logs' && <ActivityLogsPanel />}
 
           {/* TAB 2: CLIENTS */}
           {activeTab === 'clients' && (

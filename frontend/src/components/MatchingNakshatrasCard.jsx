@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { Star, Search, CheckCircle2, AlertTriangle, XCircle, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
+import { Star, Search, CheckCircle2, AlertTriangle, XCircle, Sparkles, ChevronDown, ChevronUp, Printer } from 'lucide-react';
 import { useLang } from '../i18n';
+import { printElementById } from '../utils/printHelper';
+import { getInitialLetterhead } from './LetterheadBrandingModal';
 
 function NakshatraResultTile({ item, isTa, isExpanded, onToggle }) {
   const tierStyles =
@@ -154,33 +156,43 @@ export default function MatchingNakshatrasCard({ matchReport, standaloneData = n
           </p>
         </div>
 
-        {/* Toggle Bride vs Groom (when full matchReport exists and not standalone) */}
-        {!standaloneData && pairAnalysis && (
-          <div className="inline-flex rounded-lg bg-stone-100 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 p-0.5 self-start sm:self-center shrink-0">
-            <button
-              type="button"
-              onClick={() => { setTargetSide('forGirl'); setExpandedKey(null); }}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
-                targetSide === 'forGirl'
-                  ? 'bg-[#7A1A22] text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-              }`}
-            >
-              {isTa ? 'மணமகளுக்கான வரன்கள்' : 'For Bride (Find Groom)'}
-            </button>
-            <button
-              type="button"
-              onClick={() => { setTargetSide('forBoy'); setExpandedKey(null); }}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
-                targetSide === 'forBoy'
-                  ? 'bg-[#7A1A22] text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-              }`}
-            >
-              {isTa ? 'மணமகனுக்கான வரன்கள்' : 'For Groom (Find Bride)'}
-            </button>
-          </div>
-        )}
+        {/* Toggle Bride vs Groom + Print Sheet Button */}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+          {!standaloneData && pairAnalysis && (
+            <div className="inline-flex rounded-lg bg-stone-100 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 p-0.5">
+              <button
+                type="button"
+                onClick={() => { setTargetSide('forGirl'); setExpandedKey(null); }}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                  targetSide === 'forGirl'
+                    ? 'bg-[#7A1A22] text-white shadow-xs'
+                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                }`}
+              >
+                {isTa ? 'மணமகளுக்கான வரன்கள்' : 'For Bride (Find Groom)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setTargetSide('forBoy'); setExpandedKey(null); }}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                  targetSide === 'forBoy'
+                    ? 'bg-[#7A1A22] text-white shadow-xs'
+                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                }`}
+              >
+                {isTa ? 'மணமகனுக்கான வரன்கள்' : 'For Groom (Find Bride)'}
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => printElementById('printable-matching-nakshatras-sheet', `Matching_Nakshatras_${source.name || 'Finder'}`, { pageSize: 'A4 portrait', pageMargin: '8mm' })}
+            className="px-3 py-1.5 rounded-lg bg-[#7A1A22] hover:bg-[#5E1219] text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>{isTa ? 'அச்சு / PDF பட்டியல்' : 'Print / Save A4 Sheet'}</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Tier Summary Cards & Search Bar */}
@@ -278,6 +290,132 @@ export default function MatchingNakshatrasCard({ matchReport, standaloneData = n
             : 'Click any Nakshatra card to expand its 10-Porutham breakdown. Uttamam matches satisfy Rajju & Vedha clearance with ≥ 7/10 Poruthams (split by Pada where a star spans two Rasis).'}
         </div>
       </div>
+
+      {/* 5. Dedicated A4 Printable Matching Nakshatras & Rasi Finder Sheet */}
+      {(() => {
+        const lh = getInitialLetterhead();
+        const allSlots = activeData.allSlots || [];
+        const uttamamList = allSlots.filter((x) => x.tier === 'uttamam');
+        const madhyamamList = allSlots.filter((x) => x.tier === 'madhyamam');
+        const avoidList = allSlots.filter((x) => x.tier === 'avoid');
+
+        return (
+          <div id="printable-matching-nakshatras-sheet" className="hidden print:block bg-white text-black p-4 space-y-3 text-[11px]">
+            {/* Letterhead Header */}
+            <div className="text-center border-b-2 border-[#7A1A22] pb-2">
+              <div className="text-[10px] font-bold text-[#7A1A22] tracking-widest">|| ஸ்ரீ கணேசாய நமஹ ||</div>
+              <div className="text-base font-black uppercase text-[#7A1A22]">{lh.centerName || 'ASTROJIT VEDIC MATCHMAKING'}</div>
+              {lh.tagline && <div className="text-[10px] text-stone-600">{lh.tagline}</div>}
+              <h1 className="text-sm font-black uppercase mt-1 text-black">
+                {isFindingGroomStars
+                  ? (isTa ? 'மணமகளுக்குப் பொருந்தும் மணமகன் நட்சத்திரம் & ராசி பட்டியல்' : 'COMPATIBLE GROOM NAKSHATRA & RASI FINDER SHEET')
+                  : (isTa ? 'மணமகனுக்குப் பொருந்தும் மணமகள் நட்சத்திரம் & ராசி பட்டியல்' : 'COMPATIBLE BRIDE NAKSHATRA & RASI FINDER SHEET')}
+              </h1>
+            </div>
+
+            {/* Source Profile Summary */}
+            <div className="border border-stone-400 rounded p-2 bg-amber-50/40 flex flex-wrap justify-between gap-2 text-[11px]">
+              <div>
+                <strong>{isTa ? 'ஜாதகர் பெயர்:' : 'Name:'}</strong> {source.name}
+              </div>
+              <div>
+                <strong>{isTa ? 'ஜென்ம நட்சத்திரம்:' : 'Birth Star:'}</strong> {isTa ? source.starTamil : source.starName} ({isTa ? `${source.pada}-ம் பாதம்` : `Pada ${source.pada}`})
+              </div>
+              <div>
+                <strong>{isTa ? 'ராசி:' : 'Rasi:'}</strong> {isTa ? source.rasiTamil : source.rasiName}
+              </div>
+            </div>
+
+            {/* Uttamam Matches */}
+            <div>
+              <h2 className="text-xs font-black bg-emerald-100 text-emerald-950 px-2 py-1 border border-emerald-400">
+                {isTa ? `1. உத்தமம் (மிகச் சிறந்த பொருத்தம் — ${uttamamList.length})` : `1. UTTAMAM / BEST MATCHES (${uttamamList.length})`}
+              </h2>
+              <table className="w-full border-collapse text-[10px] border border-stone-400">
+                <thead>
+                  <tr className="bg-stone-100 border-b border-stone-400 text-left">
+                    <th className="p-1 border-r border-stone-300">#</th>
+                    <th className="p-1 border-r border-stone-300">{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</th>
+                    <th className="p-1 border-r border-stone-300">{isTa ? 'ராசி' : 'Rasi'}</th>
+                    <th className="p-1 border-r border-stone-300">{isTa ? 'பாதம்' : 'Pada'}</th>
+                    <th className="p-1 border-r border-stone-300 text-center">{isTa ? 'மதிப்பெண்' : 'Score'}</th>
+                    <th className="p-1">{isTa ? 'குறிப்பு' : 'Notes'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {uttamamList.map((item, idx) => (
+                    <tr key={item.key} className="border-b border-stone-300">
+                      <td className="p-1 border-r border-stone-300">{idx + 1}</td>
+                      <td className="p-1 border-r border-stone-300 font-bold">{isTa ? item.starTamil : item.starName}</td>
+                      <td className="p-1 border-r border-stone-300">{isTa ? item.rasiTamil : item.rasiName}</td>
+                      <td className="p-1 border-r border-stone-300">{isTa ? item.padaLabelTa : item.padaLabelEn}</td>
+                      <td className="p-1 border-r border-stone-300 text-center font-black">{item.totalScore}/10</td>
+                      <td className="p-1">
+                        {[
+                          item.subha68 ? (isTa ? 'சுப 6/8' : 'Subha 6/8') : null,
+                          item.rajjuExempt ? (isTa ? 'ஆரோக-அவரோக' : 'Aroha-Avaroha') : null,
+                        ].filter(Boolean).join(', ') || (isTa ? 'ரஜ்ஜு & வேதை சுத்தம்' : 'Rajju & Vedha Clear')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Madhyamam Matches */}
+            {madhyamamList.length > 0 && (
+              <div>
+                <h2 className="text-xs font-black bg-amber-100 text-amber-950 px-2 py-1 border border-amber-400">
+                  {isTa ? `2. மத்திமம் (ஏற்கத்தக்க பொருத்தம் — ${madhyamamList.length})` : `2. MADHYAMAM / ACCEPTABLE MATCHES (${madhyamamList.length})`}
+                </h2>
+                <table className="w-full border-collapse text-[10px] border border-stone-400">
+                  <thead>
+                    <tr className="bg-stone-100 border-b border-stone-400 text-left">
+                      <th className="p-1 border-r border-stone-300">#</th>
+                      <th className="p-1 border-r border-stone-300">{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</th>
+                      <th className="p-1 border-r border-stone-300">{isTa ? 'ராசி' : 'Rasi'}</th>
+                      <th className="p-1 border-r border-stone-300">{isTa ? 'பாதம்' : 'Pada'}</th>
+                      <th className="p-1 text-center">{isTa ? 'மதிப்பெண்' : 'Score'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {madhyamamList.map((item, idx) => (
+                      <tr key={item.key} className="border-b border-stone-300">
+                        <td className="p-1 border-r border-stone-300">{idx + 1}</td>
+                        <td className="p-1 border-r border-stone-300 font-bold">{isTa ? item.starTamil : item.starName}</td>
+                        <td className="p-1 border-r border-stone-300">{isTa ? item.rasiTamil : item.rasiName}</td>
+                        <td className="p-1 border-r border-stone-300">{isTa ? item.padaLabelTa : item.padaLabelEn}</td>
+                        <td className="p-1 text-center font-bold">{item.totalScore}/10</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Avoid List Compact */}
+            {avoidList.length > 0 && (
+              <div className="border border-rose-300 rounded p-2 bg-rose-50/40">
+                <div className="font-black text-rose-900 text-[10.5px] mb-1">
+                  {isTa ? `3. தவிர்க்க வேண்டிய நட்சத்திரங்கள் (${avoidList.length})` : `3. AVOID / DOSHA STARS (${avoidList.length})`}
+                </div>
+                <div className="text-[9.5px] leading-relaxed">
+                  {avoidList.map((item) => (
+                    <span key={item.key} className="inline-block mr-3">
+                      <strong>{isTa ? item.starTamil : item.starName}</strong> ({isTa ? item.rasiTamil : item.rasiName}, {item.totalScore}/10
+                      {(isTa ? item.failReasonsTa : item.failReasonsEn)?.length ? ` — ${(isTa ? item.failReasonsTa : item.failReasonsEn).join('/')}` : ''})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="text-center text-[9.5px] text-stone-600 border-t border-stone-300 pt-1.5">
+              {lh.phone ? `${lh.phone} • ` : ''}Generated by AstroJit Vedic Matchmaking System
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

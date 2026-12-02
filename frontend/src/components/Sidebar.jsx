@@ -3,7 +3,7 @@ import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -46,6 +46,8 @@ export default function Sidebar({
           { id: 'vendors', label: tr('Certified Vendors', 'வணிகர்கள்'), icon: Store },
           { id: 'products', label: tr('Marketplace Inventory', 'சந்தை இருப்பு'), icon: ShoppingBag },
           { id: 'matrimony', label: tr('Matrimony Hub', 'திருமண மையம்'), icon: HeartHandshake, isMatrimonyTab: true },
+          { id: 'feedback', label: tr('User Feedback', 'பயனர் கருத்துக்கள்'), icon: MessageSquare, badge: 'Admin' },
+          { id: 'activity_logs', label: tr('Activity Logs', 'செயல்பாட்டுப் பதிவுகள்'), icon: Activity, badge: 'Audit' },
         ];
         if (isSuperAdmin) {
           companyModules.splice(1, 0, {
@@ -65,11 +67,14 @@ export default function Sidebar({
           { id: 'matchmaking', label: tr('Matchmaking Requests', 'பொருத்த ஆய்வுக் கோரிக்கைகள்'), icon: HeartHandshake, badge: 'Active' },
           { id: 'appointments', label: tr('Consultations & Appointments', 'ஆலோசனை & முன்பதிவுகள்'), icon: Clock },
           { id: 'muhurtham', label: tr('Panchangam - Muhurtham', 'பஞ்சாங்கம் - முகூர்த்தம்'), icon: Sparkles },
+          { id: 'library', label: tr('Astrology Library', 'ஜோதிட நூலகம்'), icon: BookOpen, badge: 'NEW' },
+          { id: 'feedback', label: tr('Feedback & Support', 'கருத்து & உதவி'), icon: MessageSquare },
         ];
       case 'vendor':
         return [
           { id: 'catalog', label: tr('Products & Inventory', 'பொருட்கள் & இருப்பு'), icon: Store },
           { id: 'orders', label: tr('Customer Orders', 'ஆர்டர்கள்'), icon: ShoppingBag },
+          { id: 'feedback', label: tr('Feedback & Support', 'கருத்து & உதவி'), icon: MessageSquare },
         ];
       case 'client':
       default:
@@ -80,6 +85,8 @@ export default function Sidebar({
           { id: 'matrimony', label: tr('Vedic Matrimony Portal', 'வைதீக மேட்ரிமோனி'), icon: Heart, badge: 'NEW', isMatrimonyPage: true },
           { id: 'shop', label: tr('Puja & Spiritual Shop', 'பூஜைப் பொருட்கள் அங்காடி'), icon: ShoppingBag },
           { id: 'appointments', label: tr('My Appointments', 'எனது முன்பதிவுகள்'), icon: Clock },
+          { id: 'library', label: tr('Astrology Library', 'ஜோதிட நூலகம்'), icon: BookOpen, badge: 'NEW' },
+          { id: 'feedback', label: tr('Feedback & Support', 'கருத்து & உதவி'), icon: MessageSquare },
         ];
     }
   };

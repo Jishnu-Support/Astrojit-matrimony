@@ -163,9 +163,66 @@ function authenticate(req, res, next) {
   }
 }
 
+// Activity Log helper (caps at 2000 newest entries)
+function logActivity({
+  actorId = '',
+  actorName = 'System',
+  actorRole = 'system',
+  action = 'event',
+  module = 'general',
+  severity = 'info',
+  targetId = '',
+  summary = '',
+  ip = '',
+}, existingDb = null) {
+  try {
+    const db = existingDb || readDb();
+    if (!Array.isArray(db.activityLogs)) db.activityLogs = [];
+    db.activityLogs.unshift({
+      id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toISOString(),
+      actorId: String(actorId || ''),
+      actorName: String(actorName || 'System'),
+      actorRole: String(actorRole || 'system'),
+      action: String(action),
+      module: String(module),
+      severity: ['info', 'success', 'warning', 'critical'].includes(severity) ? severity : 'info',
+      targetId: String(targetId || ''),
+      summary: String(summary || ''),
+      ip: String(ip || ''),
+    });
+    if (db.activityLogs.length > 2000) {
+      db.activityLogs.length = 2000;
+    }
+    if (!existingDb) {
+      writeDb(db);
+    }
+  } catch {
+    // Never fail primary request due to logging
+  }
+}
+
 // --------------------------------------------------------------------------
 // 0. HEALTH & DATABASE STATUS ENDPOINTS
 // --------------------------------------------------------------------------
+// Company Admin / Super Admin: Activity Logs
+app.get('/api/company/activity-logs', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  try {
+    const { db } = authCtx;
+    let logs = Array.isArray(db.activityLogs) ? db.activityLogs : [];
+    const { module, role, severity, limit = 300 } = req.query || {};
+    if (module && module !== 'all') logs = logs.filter((l) => l.module === module);
+    if (role && role !== 'all') logs = logs.filter((l) => l.actorRole === role);
+    if (severity && severity !== 'all') logs = logs.filter((l) => l.severity === severity);
+    const max = Math.min(1000, Math.max(10, parseInt(limit, 10) || 300));
+    res.json({ logs: logs.slice(0, max), total: logs.length });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to load activity logs' });
+  }
+});
+
 app.get('/api/health', (req, res) => {
   const dbStatus = getPgStatus();
   return res.json({
@@ -696,9 +753,29 @@ app.post('/api/auth/login', (req, res) => {
         }
         const isMatch = bcrypt.compareSync(password, companyAdmin.passwordHash) || isOtpMatch;
         if (!isMatch) {
+          logActivity({
+            actorId: companyAdmin.id,
+            actorName: companyAdmin.name || cleanMobile,
+            actorRole: 'company',
+            action: 'LOGIN_FAILED',
+            module: 'auth',
+            severity: 'warning',
+            summary: `Failed login attempt for Company Admin (${cleanMobile})`,
+            ip: req.ip,
+          });
           return res.status(401).json({ error: 'Invalid username and password.' });
         }
 
+        logActivity({
+          actorId: companyAdmin.id,
+          actorName: companyAdmin.name || cleanMobile,
+          actorRole: 'company',
+          action: 'LOGIN_SUCCESS',
+          module: 'auth',
+          severity: 'success',
+          summary: `${companyAdmin.adminLevel === 'super_admin' ? 'Super Admin' : 'Admin'} signed in`,
+          ip: req.ip,
+        });
         const token = generateToken(companyAdmin, 'company');
         return res.json({
           message: `${companyAdmin.adminLevel === 'super_admin' ? 'Company Super Admin' : 'Company Admin'} login successful`,
@@ -3199,6 +3276,17 @@ app.delete('/api/company/clients/:id', authenticate, (req, res) => {
   const { db } = authCtx;
   const { id } = req.params;
   db.clients = (db.clients || []).filter(c => c.id !== id && c.mobile !== id);
+  logActivity({
+    actorId: req.user.id,
+    actorName: req.user.name || 'Super Admin',
+    actorRole: req.user.role,
+    action: 'DELETE_CLIENT',
+    module: 'admin',
+    severity: 'critical',
+    targetId: id,
+    summary: `Deleted client record (${id})`,
+    ip: req.ip,
+  }, db);
   writeDb(db);
   res.json({ message: 'Client deleted successfully' });
 });
@@ -4161,8 +4249,400 @@ app.post('/api/matrimony/shortlists/toggle', (req, res) => {
   }
 });
 
+const PROTECTED_LIBRARY_BOOKS = {
+  'astrojit-hora-shastra': 'astrojit-hora-shastra.pdf',
+  'astrojit-phaladeepika': 'astrojit-phaladeepika.pdf',
+  'astrojit-brihat-jataka': 'astrojit-brihat-jataka.pdf',
+  'astrojit-pada-analysis': 'astrojit-pada-analysis.pdf',
+};
+
+app.get('/api/library/books/:bookId', authenticate, (req, res) => {
+  const filename = PROTECTED_LIBRARY_BOOKS[req.params.bookId];
+  if (!filename) {
+    return res.status(404).json({ error: 'Book not found' });
+  }
+  const filePath = path.join(__dirname, 'protected_books', filename);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: 'Book file missing on server' });
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  logActivity({
+    actorId: req.user.id,
+    actorName: req.user.name || 'Member',
+    actorRole: req.user.role,
+    action: 'OPEN_PROTECTED_BOOK',
+    module: 'library',
+    severity: 'info',
+    targetId: req.params.bookId,
+    summary: `Opened protected library book: ${req.params.bookId}`,
+    ip: req.ip,
+  });
+  return fs.createReadStream(filePath).pipe(res);
+});
+
+// --------------------------------------------------------------------------
+// ASTROLOGER VLOGS, VIDEOS & INSIGHTS FEED
+// --------------------------------------------------------------------------
+const VLOG_UPLOAD_DIR = path.join(__dirname, 'uploads', 'vlogs');
+if (!fs.existsSync(VLOG_UPLOAD_DIR)) {
+  fs.mkdirSync(VLOG_UPLOAD_DIR, { recursive: true });
+}
+
+app.post(
+  '/api/vlogs/upload-video',
+  authenticate,
+  express.raw({ type: ['video/*', 'application/octet-stream'], limit: '100mb' }),
+  (req, res) => {
+    if (req.user.role !== 'astrologer' && req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only astrologers or admins can upload videos' });
+    }
+    try {
+      const buf = req.body;
+      if (!Buffer.isBuffer(buf) || buf.length === 0) {
+        return res.status(400).json({ error: 'Empty video file' });
+      }
+      const origName = String(req.headers['x-filename'] || 'vlog.mp4').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const ext = path.extname(origName).toLowerCase();
+      const allowedExt = ['.mp4', '.webm', '.ogg', '.mov', '.m4v'];
+      const safeExt = allowedExt.includes(ext) ? ext : '.mp4';
+      const storedName = `vlog_${Date.now()}_${Math.random().toString(36).slice(2, 7)}${safeExt}`;
+      fs.writeFileSync(path.join(VLOG_UPLOAD_DIR, storedName), buf);
+      return res.status(201).json({
+        videoUrl: `/api/vlogs/media/${storedName}`,
+        filename: storedName,
+        sizeBytes: buf.length,
+      });
+    } catch (error) {
+      return res.status(500).json({ error: 'Failed to save uploaded video' });
+    }
+  }
+);
+
+app.get('/api/vlogs/media/:filename', (req, res) => {
+  const safeName = path.basename(req.params.filename || '');
+  const filePath = path.join(VLOG_UPLOAD_DIR, safeName);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: 'Video not found' });
+  }
+  const stat = fs.statSync(filePath);
+  const fileSize = stat.size;
+  const ext = path.extname(safeName).toLowerCase();
+  const mime =
+    ext === '.webm' ? 'video/webm' : ext === '.ogg' ? 'video/ogg' : ext === '.mov' ? 'video/quicktime' : 'video/mp4';
+
+  const range = req.headers.range;
+  if (range) {
+    const parts = range.replace(/bytes=/, '').split('-');
+    const start = parseInt(parts[0], 10);
+    const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+    const chunkSize = end - start + 1;
+    res.writeHead(206, {
+      'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': chunkSize,
+      'Content-Type': mime,
+    });
+    return fs.createReadStream(filePath, { start, end }).pipe(res);
+  }
+  res.writeHead(200, {
+    'Content-Length': fileSize,
+    'Content-Type': mime,
+    'Accept-Ranges': 'bytes',
+  });
+  return fs.createReadStream(filePath).pipe(res);
+});
+
+app.get('/api/vlogs', (req, res) => {
+  try {
+    const db = readDb();
+    let vlogs = Array.isArray(db.vlogs) ? db.vlogs : [];
+    const { category, authorId } = req.query || {};
+    if (category && category !== 'all') {
+      vlogs = vlogs.filter((v) => v.category === category);
+    }
+    if (authorId) {
+      vlogs = vlogs.filter((v) => v.authorId === authorId);
+    }
+    const sorted = [...vlogs].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    res.json({ vlogs: sorted });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to load vlogs' });
+  }
+});
+
+app.post('/api/vlogs', authenticate, (req, res) => {
+  if (req.user.role !== 'astrologer' && req.user.role !== 'company') {
+    return res.status(403).json({ error: 'Only astrologers or admins can publish vlogs' });
+  }
+  try {
+    const {
+      title,
+      titleTa,
+      description,
+      descriptionTa,
+      category = 'general',
+      postType = 'video',
+      videoUrl = '',
+      duration = '',
+      language = 'Both',
+      targetRasi = 'All',
+    } = req.body || {};
+
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ error: 'Title is required' });
+    }
+    if (!description || !String(description).trim()) {
+      return res.status(400).json({ error: 'Description is required' });
+    }
+
+    const db = readDb();
+    if (!Array.isArray(db.vlogs)) db.vlogs = [];
+
+    const author = (db.users || []).find((u) => u.id === req.user.id);
+    const vlog = {
+      id: `vlog_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      title: String(title).trim(),
+      titleTa: String(titleTa || title).trim(),
+      description: String(description).trim(),
+      descriptionTa: String(descriptionTa || description).trim(),
+      category: String(category).trim(),
+      postType: postType === 'article' ? 'article' : 'video',
+      videoUrl: String(videoUrl || '').trim(),
+      duration: String(duration || '').trim(),
+      language: String(language || 'Both'),
+      targetRasi: String(targetRasi || 'All'),
+      authorId: req.user.id,
+      authorName: author?.name || req.user.name || 'AstroJit Astrologer',
+      authorCity: author?.city || 'Tamil Nadu',
+      likedBy: [],
+      likes: 0,
+      createdAt: new Date().toISOString(),
+    };
+
+    db.vlogs.unshift(vlog);
+    logActivity({
+      actorId: req.user.id,
+      actorName: vlog.authorName,
+      actorRole: req.user.role,
+      action: 'PUBLISH_VLOG',
+      module: 'vlogs',
+      severity: 'success',
+      targetId: vlog.id,
+      summary: `Published ${vlog.postType}: "${vlog.title}"`,
+      ip: req.ip,
+    }, db);
+    writeDb(db);
+    res.status(201).json({ vlog });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to publish vlog' });
+  }
+});
+
+app.post('/api/vlogs/:id/like', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    if (!Array.isArray(db.vlogs)) db.vlogs = [];
+    const idx = db.vlogs.findIndex((v) => v.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Vlog not found' });
+
+    const vlog = db.vlogs[idx];
+    if (!Array.isArray(vlog.likedBy)) vlog.likedBy = [];
+    const userIdx = vlog.likedBy.indexOf(req.user.id);
+    if (userIdx === -1) {
+      vlog.likedBy.push(req.user.id);
+    } else {
+      vlog.likedBy.splice(userIdx, 1);
+    }
+    vlog.likes = vlog.likedBy.length;
+    writeDb(db);
+    res.json({ vlog });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to toggle like' });
+  }
+});
+
+app.delete('/api/vlogs/:id', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    if (!Array.isArray(db.vlogs)) db.vlogs = [];
+    const idx = db.vlogs.findIndex((v) => v.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Vlog not found' });
+
+    const vlog = db.vlogs[idx];
+    if (vlog.authorId !== req.user.id && req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Not authorized to delete this post' });
+    }
+    db.vlogs.splice(idx, 1);
+    writeDb(db);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete vlog' });
+  }
+});
+
+// Company Admin / Super Admin: Activity Logs
+app.get('/api/company/activity-logs', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  try {
+    const { db } = authCtx;
+    let logs = Array.isArray(db.activityLogs) ? db.activityLogs : [];
+    const { module, role, severity, limit = 300 } = req.query || {};
+    if (module && module !== 'all') logs = logs.filter((l) => l.module === module);
+    if (role && role !== 'all') logs = logs.filter((l) => l.actorRole === role);
+    if (severity && severity !== 'all') logs = logs.filter((l) => l.severity === severity);
+    const max = Math.min(1000, Math.max(10, parseInt(limit, 10) || 300));
+    res.json({ logs: logs.slice(0, max), total: logs.length });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to load activity logs' });
+  }
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', platform: 'Astrojit', timestamp: new Date().toISOString() });
+});
+
+// --------------------------------------------------------------------------
+// PRIVATE PLATFORM FEEDBACK & SUPPORT DESK (User <-> Astrojit Admins Only)
+// --------------------------------------------------------------------------
+app.get('/api/feedback', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const all = Array.isArray(db.feedbacks) ? db.feedbacks : [];
+    const isCompanyAdmin = req.user.role === 'company';
+    const visible = isCompanyAdmin ? all : all.filter((f) => f.userId === req.user.id);
+    const sorted = [...visible].sort(
+      (a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt)
+    );
+    res.json({ feedbacks: sorted });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to load feedback' });
+  }
+});
+
+app.post('/api/feedback', authenticate, (req, res) => {
+  try {
+    const { category = 'issue', module = 'general', subject, message } = req.body || {};
+    if (!subject || !String(subject).trim()) {
+      return res.status(400).json({ error: 'Subject is required' });
+    }
+    if (!message || !String(message).trim()) {
+      return res.status(400).json({ error: 'Feedback message is required' });
+    }
+    const db = readDb();
+    if (!Array.isArray(db.feedbacks)) db.feedbacks = [];
+    const userObj = (db.users || []).find((u) => u.id === req.user.id);
+    const now = new Date().toISOString();
+    const ticket = {
+      id: `fb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      userId: req.user.id,
+      userName: userObj?.name || req.user.name || 'AstroJit User',
+      userRole: req.user.role,
+      userEmail: userObj?.email || '',
+      userMobile: userObj?.mobile || '',
+      category: String(category),
+      module: String(module),
+      subject: String(subject).trim(),
+      message: String(message).trim(),
+      status: 'open',
+      replies: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.feedbacks.unshift(ticket);
+    logActivity({
+      actorId: req.user.id,
+      actorName: ticket.userName,
+      actorRole: req.user.role,
+      action: 'SUBMIT_FEEDBACK',
+      module: 'feedback',
+      severity: 'info',
+      targetId: ticket.id,
+      summary: `Submitted feedback: "${ticket.subject}"`,
+      ip: req.ip,
+    }, db);
+    writeDb(db);
+    res.status(201).json({ feedback: ticket });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to submit feedback' });
+  }
+});
+
+app.post('/api/feedback/:id/reply', authenticate, (req, res) => {
+  try {
+    const { message, status } = req.body || {};
+    if (!message || !String(message).trim()) {
+      return res.status(400).json({ error: 'Reply message is required' });
+    }
+    const db = readDb();
+    if (!Array.isArray(db.feedbacks)) db.feedbacks = [];
+    const idx = db.feedbacks.findIndex((f) => f.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Feedback not found' });
+
+    const ticket = db.feedbacks[idx];
+    const isCompanyAdmin = req.user.role === 'company';
+    if (!isCompanyAdmin && ticket.userId !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    if (!Array.isArray(ticket.replies)) ticket.replies = [];
+    const reply = {
+      id: `fbr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      senderRole: isCompanyAdmin ? 'astrojit' : req.user.role,
+      senderName: isCompanyAdmin ? 'Astrojit' : (ticket.userName || 'You'),
+      message: String(message).trim(),
+      createdAt: new Date().toISOString(),
+    };
+    ticket.replies.push(reply);
+    if (isCompanyAdmin && status && ['open', 'in_progress', 'resolved'].includes(status)) {
+      ticket.status = status;
+    } else if (isCompanyAdmin && ticket.status === 'open') {
+      ticket.status = 'in_progress';
+    }
+    ticket.updatedAt = new Date().toISOString();
+    logActivity({
+      actorId: req.user.id,
+      actorName: isCompanyAdmin ? 'Astrojit' : ticket.userName,
+      actorRole: req.user.role,
+      action: isCompanyAdmin ? 'ADMIN_REPLY_FEEDBACK' : 'USER_REPLY_FEEDBACK',
+      module: 'feedback',
+      severity: 'success',
+      targetId: ticket.id,
+      summary: `${isCompanyAdmin ? 'Astrojit replied to' : 'User replied on'} "${ticket.subject}"`,
+      ip: req.ip,
+    }, db);
+    writeDb(db);
+    res.json({ feedback: ticket });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to send reply' });
+  }
+});
+
+app.patch('/api/feedback/:id/status', authenticate, (req, res) => {
+  if (req.user.role !== 'company') {
+    return res.status(403).json({ error: 'Only company admins or super admins can update status' });
+  }
+  try {
+    const { status } = req.body || {};
+    if (!['open', 'in_progress', 'resolved'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+    const db = readDb();
+    if (!Array.isArray(db.feedbacks)) db.feedbacks = [];
+    const idx = db.feedbacks.findIndex((f) => f.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Feedback not found' });
+
+    db.feedbacks[idx].status = status;
+    db.feedbacks[idx].updatedAt = new Date().toISOString();
+    writeDb(db);
+    res.json({ feedback: db.feedbacks[idx] });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update status' });
+  }
 });
 
 // Serve frontend static build in production

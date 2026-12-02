@@ -10,11 +10,32 @@ import {
   Clock,
   X,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import { API } from '../api';
 import LocationHierarchyInput from './LocationHierarchyInput';
 import { lookupCoordinates } from '../data/geoCoordinates';
 import { printElementById } from '../utils/printHelper';
+import {
+  NAKSHATRA_LIST,
+  RASI_LIST,
+  resolveNakshatraIndex,
+  computeTaraBalam,
+  computeChandrabalam,
+} from '../utils/taraChandrabalam';
+
+const MUHURTHAM_FILTERS = [
+  { id: 'all', en: 'All Muhurthams (Full Sheet)', ta: 'அனைத்து முகூர்த்தங்கள்' },
+  { id: 'marriage', en: 'Marriage', ta: 'திருமணம்' },
+  { id: 'grihapravesam', en: 'Griha Pravesham (Housewarming)', ta: 'கிரகப்பிரவேசம்' },
+  { id: 'naming', en: 'Naming / Ear Piercing', ta: 'நாமகரணம் / காது குத்து' },
+  { id: 'vehicle', en: 'New Vehicle', ta: 'புது வாகனம்' },
+  { id: 'business', en: 'Business / Career Start', ta: 'தொழில் / வியாபாரம்' },
+  { id: 'homam', en: 'Homam & Pariharam', ta: 'ஹோமம் & பரிகாரம்' },
+];
 
 const TAMIL_MONTH_OPTIONS = [
   { index: 0, en: 'Chithirai (Apr–May)', ta: 'சித்திரை (ஏப்–மே)' },
@@ -93,6 +114,42 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
   const [error, setError] = useState('');
   const [sheet, setSheet] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [viewMode, setViewMode] = useState('topics'); // 'topics' | 'sheet'
+  const [expandedTopics, setExpandedTopics] = useState({});
+  const [reckoning, setReckoning] = useState('thirukanitha');
+  const toggleTopic = (id) => setExpandedTopics((prev) => ({ ...prev, [id]: !prev[id] }));
+  const [janmaNakIdx, setJanmaNakIdx] = useState(() => {
+    const saved = localStorage.getItem('astrojit_janma_nak');
+    return saved !== null && saved !== '' ? Number(saved) : -1;
+  });
+  const [janmaRasiIdx, setJanmaRasiIdx] = useState(() => {
+    const saved = localStorage.getItem('astrojit_janma_rasi');
+    return saved !== null && saved !== '' ? Number(saved) : -1;
+  });
+
+  const handleJanmaNakChange = (val) => {
+    const idx = Number(val);
+    setJanmaNakIdx(idx);
+    if (idx >= 0) localStorage.setItem('astrojit_janma_nak', String(idx));
+    else localStorage.removeItem('astrojit_janma_nak');
+  };
+
+  const handleJanmaRasiChange = (val) => {
+    const idx = Number(val);
+    setJanmaRasiIdx(idx);
+    if (idx >= 0) localStorage.setItem('astrojit_janma_rasi', String(idx));
+    else localStorage.removeItem('astrojit_janma_rasi');
+  };
+
+  const getPersonalBadge = useCallback((row) => {
+    if (janmaNakIdx < 0 && janmaRasiIdx < 0) return null;
+    const dayNakIdx = resolveNakshatraIndex(row?.nakEn || row?.nakTa);
+    const tara = janmaNakIdx >= 0 && dayNakIdx >= 0 ? computeTaraBalam(janmaNakIdx, dayNakIdx) : null;
+    const dayRasiIdx = dayNakIdx >= 0 ? NAKSHATRA_LIST[dayNakIdx]?.rasiIdx ?? -1 : -1;
+    const chandra = janmaRasiIdx >= 0 && dayRasiIdx >= 0 ? computeChandrabalam(janmaRasiIdx, dayRasiIdx) : null;
+    return { tara, chandra };
+  }, [janmaNakIdx, janmaRasiIdx]);
 
   const loadSheet = useCallback(async (override = null) => {
     setLoading(true);
@@ -110,6 +167,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
         lon: parseFloat(override?.lon ?? lon) || 80.2707,
         utcOffset: Number(override?.utcOffset ?? utcOffset) || 5.5,
         timezone: override?.timezone ?? timezone,
+        reckoning: override?.reckoning ?? reckoning,
       };
       const data = await API.getPanchangamMuhurthamSheet(payload);
       setSheet(data);
@@ -217,7 +275,9 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
                 <Sparkles className="w-3.5 h-3.5" />
-                {tr('Thirukanitha (Drik) • Pushkara Navamsam', 'திருக்கணிதம் (திருக்) • புஷ்கர நவாம்சம்')}
+                {reckoning === 'vakya'
+                  ? tr('Tamil Ephemeris (Vakya) • Pushkara Navamsam', 'தமிழ் வாக்கிய பஞ்சாங்கம் • புஷ்கர நவாம்சம்')
+                  : tr('Thirukanitha (Drik) • Pushkara Navamsam', 'திருக்கணிதம் (திருக்) • புஷ்கர நவாம்சம்')}
               </span>
               {sheet?.config?.fromDate && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300">
@@ -233,6 +293,29 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
 
           {sheet && (
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = reckoning === 'vakya' ? 'thirukanitha' : 'vakya';
+                  setReckoning(next);
+                  loadSheet({ reckoning: next });
+                }}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-slate-700 dark:text-stone-300 text-xs font-bold cursor-pointer"
+              >
+                {reckoning === 'vakya'
+                  ? tr('Switch to Thirukanitha', 'திருக்கணிதத்திற்கு மாற்று')
+                  : tr('Switch to Tamil Ephemeris', 'தமிழ் வாக்கியத்திற்கு மாற்று')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode((v) => (v === 'topics' ? 'sheet' : 'topics'))}
+                className="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-[#7A1A22] dark:text-amber-300 text-xs font-bold cursor-pointer flex items-center gap-1.5"
+              >
+                {viewMode === 'topics' ? <LayoutGrid className="w-3.5 h-3.5" /> : <List className="w-3.5 h-3.5" />}
+                {viewMode === 'topics'
+                  ? tr('Classic 3-Col Sheet', 'முழு 3-நெடுவரிசை அட்டவணை')
+                  : tr('Separate Topics View', 'தனித்தனி தலைப்பு பார்வை')}
+              </button>
               <button type="button" onClick={handlePrint} className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5">
                 <Download className="w-3.5 h-3.5" />
                 {tr('Download PDF', 'PDF பதிவிறக்கம்')}
@@ -337,11 +420,548 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
             {error}
           </div>
         )}
+
+        {/* Muhurtham Category Filters & Personalized Tara/Chandrabalam Bar */}
+        {sheet && (
+          <div className="pt-3 border-t border-slate-200 dark:border-stone-800 space-y-3 print:hidden">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold uppercase text-slate-500 dark:text-stone-400 mr-1">
+                {tr('Muhurtham Filter:', 'முகூர்த்த வகை:')}
+              </span>
+              {MUHURTHAM_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    categoryFilter === f.id
+                      ? 'bg-[#7A1A22] text-white border-[#7A1A22] shadow-xs'
+                      : 'bg-slate-50 dark:bg-stone-900 text-slate-700 dark:text-stone-300 border-slate-200 dark:border-stone-700 hover:bg-amber-50 dark:hover:bg-stone-800'
+                  }`}
+                >
+                  {isTa ? f.ta : f.en}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/50 rounded-xl p-2.5">
+              <div className="lg:col-span-4 flex items-center gap-2 text-xs font-black text-amber-950 dark:text-amber-200">
+                <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>{tr('Personalized Tara Balam & Chandrabalam Check', 'தனிப்பட்ட தாரா பலம் & சந்திரபலம் சோதனை')}</span>
+              </div>
+              <div className="lg:col-span-4">
+                <select
+                  value={janmaNakIdx}
+                  onChange={(e) => handleJanmaNakChange(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer"
+                >
+                  <option value={-1}>{tr('-- Select Your Janma Nakshatra --', '-- உங்கள் ஜென்ம நட்சத்திரம் தேர்வு செய்க --')}</option>
+                  {NAKSHATRA_LIST.map((n) => (
+                    <option key={n.idx} value={n.idx}>{isTa ? n.ta : n.en}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="lg:col-span-4">
+                <select
+                  value={janmaRasiIdx}
+                  onChange={(e) => handleJanmaRasiChange(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer"
+                >
+                  <option value={-1}>{tr('-- Select Your Janma Rasi --', '-- உங்கள் ஜென்ம ராசி தேர்வு செய்க --')}</option>
+                  {RASI_LIST.map((r) => (
+                    <option key={r.idx} value={r.idx}>{isTa ? r.ta : r.en}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* TRADITIONAL 3-COLUMN PANCHANGAM SHEET */}
-      {sheet && (
-        <div id="printable-panchangam-sheet" className="bg-white dark:bg-[#1A1512] border-2 border-slate-700 dark:border-stone-600 rounded-xl overflow-hidden shadow-md text-[11px] text-slate-900 dark:text-stone-100">
+      {/* FILTERED MUHURTHAM CATEGORY VIEW */}
+      {sheet && categoryFilter !== 'all' && (() => {
+        const filterMap = {
+          marriage: {
+            titleEn: 'Marriage Muhurtham Dates',
+            titleTa: 'திருமண முகூர்த்த நாட்கள்',
+            rows: sheet.tables?.marriage || [],
+          },
+          grihapravesam: {
+            titleEn: 'Griha Pravesham (Housewarming) Muhurthams',
+            titleTa: 'கிரகப்பிரவேசம் (புதுமனை புகுவிழா) முகூர்த்த நாட்கள்',
+            rows: sheet.tables?.grihapravesam || [],
+          },
+          naming: {
+            titleEn: 'Naming Ceremony (Namakaranam) & Ear Piercing (Kaathu Kuthu)',
+            titleTa: 'நாமகரணம் (பெயர் சூட்டு விழா) & காது குத்து முகூர்த்த நாட்கள்',
+            rows: sheet.tables?.kathuKuthu || [],
+          },
+          vehicle: {
+            titleEn: 'New Vehicle Purchase & First Drive Muhurthams',
+            titleTa: 'புது வாகனம் வாங்க & பூஜை செய்ய முகூர்த்த நாட்கள்',
+            rows: sheet.tables?.vehicle || [],
+          },
+          business: {
+            titleEn: 'Business, Shop Opening & Career Start Muhurthams',
+            titleTa: 'தொழில், கடை திறப்பு & வியாபார தொடக்க முகூர்த்த நாட்கள்',
+            rows: [...(sheet.tables?.marriage || []), ...(sheet.tables?.vehicle || [])].filter(
+              (r, idx, arr) => arr.findIndex((x) => x.isoDate === r.isoDate) === idx
+            ),
+          },
+          homam: {
+            titleEn: 'Ganapathi, Sudarshana, Dosha Parihara & Thila Homam Dates',
+            titleTa: 'கணபதி, சுதர்ஸன, தோஷ பரிகார & திலஹோமம் நாட்கள்',
+            rows: [
+              ...(sheet.tables?.ganapathiHomam || []).map((r) => ({ ...r, _subTa: 'கணபதி ஹோமம்', _subEn: 'Ganapathi Homam' })),
+              ...(sheet.tables?.sudarshanaHomam || []).map((r) => ({ ...r, _subTa: 'சுதர்ஸன ஹோமம்', _subEn: 'Sudarshana Homam' })),
+              ...(sheet.tables?.doshaParihara || []).map((r) => ({ ...r, _subTa: 'தோஷ பரிகார சாந்தி', _subEn: 'Dosha Parihara' })),
+              ...(sheet.tables?.thilaHomam || []).map((r) => ({ ...r, _subTa: 'திலஹோமம் / பித்ரு பூஜை', _subEn: 'Thila Homam' })),
+            ],
+          },
+        };
+        const activeFilter = filterMap[categoryFilter];
+        if (!activeFilter) return null;
+
+        return (
+          <div id="printable-panchangam-sheet" className="bg-white dark:bg-[#1A1512] border-2 border-amber-700/60 dark:border-stone-600 rounded-xl overflow-hidden shadow-md text-xs text-slate-900 dark:text-stone-100">
+            <div className="bg-amber-100/90 dark:bg-stone-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 dark:border-stone-600">
+              <div>
+                <h3 className="font-black text-sm text-[#7A1A22] dark:text-amber-300">
+                  {isTa ? activeFilter.titleTa : activeFilter.titleEn}
+                </h3>
+                <p className="text-[11px] text-stone-600 dark:text-stone-400">{monthTitle}</p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-white dark:bg-stone-900 border border-amber-300 dark:border-stone-700 font-bold text-[11px]">
+                {activeFilter.rows.length} {tr('Auspicious Days', 'சுப நாட்கள்')}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-100 dark:bg-stone-900 border-b border-slate-300 dark:border-stone-700 font-bold text-left">
+                    <th className="px-3 py-2">{tr('Tamil Date', 'தமிழ் தேதி')}</th>
+                    <th className="px-3 py-2">{tr('English Date', 'ஆங்கில தேதி')}</th>
+                    <th className="px-3 py-2">{tr('Day', 'கிழமை')}</th>
+                    <th className="px-3 py-2">{tr('Tithi', 'திதி')}</th>
+                    <th className="px-3 py-2">{tr('Star', 'நட்சத்திரம்')}</th>
+                    <th className="px-3 py-2">{tr('Yoga', 'யோகம்')}</th>
+                    <th className="px-3 py-2">{tr('Time / Lagna', 'முகூர்த்த நேரம் / லக்னம்')}</th>
+                    {(janmaNakIdx >= 0 || janmaRasiIdx >= 0) && (
+                      <th className="px-3 py-2">{tr('Personal Tara / Chandra', 'உங்கள் தாரா / சந்திர பலம்')}</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeFilter.rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-6 text-center text-slate-500 italic">
+                        {tr('No Muhurthams found for this category in the selected month.', 'இந்த மாதத்தில் இப் பிரிவிற்கான முகூர்த்த நாட்கள் இல்லை.')}
+                      </td>
+                    </tr>
+                  ) : (
+                    activeFilter.rows.map((r, i) => {
+                      const pb = getPersonalBadge(r);
+                      return (
+                        <tr
+                          key={`${r.isoDate}-${i}`}
+                          onClick={() => setSelectedRow(r)}
+                          className="border-b border-slate-200 dark:border-stone-800 hover:bg-amber-50/70 dark:hover:bg-stone-800/60 cursor-pointer"
+                        >
+                          <td className="px-3 py-2 font-black text-[#7A1A22] dark:text-amber-300">
+                            {isTa ? (r.tamilDateTa || r.tamilDayStr) : (r.tamilDateEn || r.tamilDayStr)}
+                            {r._subTa && (
+                              <div className="text-[10px] font-semibold text-stone-500">{isTa ? r._subTa : r._subEn}</div>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">{isTa ? r.engDateTa : r.engDateEn}</td>
+                          <td className="px-3 py-2">{isTa ? r.weekdayTa : r.weekdayEn}</td>
+                          <td className="px-3 py-2">{isTa ? (r.tithiShortTa || r.tithiTa) : r.tithiEn}</td>
+                          <td className="px-3 py-2 font-semibold">{isTa ? (r.nakTa || r.nakShortTa) : r.nakEn}</td>
+                          <td className="px-3 py-2">{isTa ? (r.tamilYogaTa || r.tamilYogaShortTa) : r.tamilYogaEn}</td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            {r.thaliWindow ? (
+                              <span className="font-bold text-indigo-800 dark:text-amber-300">
+                                {r.thaliWindow} ({isTa ? r.lagnaTa : r.lagnaEn})
+                              </span>
+                            ) : (
+                              <span className="text-stone-500">{tr('Morning / Sunrise', 'காலை')}</span>
+                            )}
+                          </td>
+                          {(janmaNakIdx >= 0 || janmaRasiIdx >= 0) && (
+                            <td className="px-3 py-2">
+                              <div className="flex flex-wrap gap-1">
+                                {pb?.tara && (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    pb.tara.quality === 'good'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : pb.tara.quality === 'avoid'
+                                      ? 'bg-rose-100 text-rose-800'
+                                      : 'bg-amber-100 text-amber-800'
+                                  }`}>
+                                    {isTa ? pb.tara.ta : pb.tara.en}
+                                  </span>
+                                )}
+                                {pb?.chandra && (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    pb.chandra.isChandrashtamam
+                                      ? 'bg-rose-600 text-white'
+                                      : pb.chandra.quality === 'good'
+                                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                      : 'bg-slate-100 text-slate-700'
+                                  }`}>
+                                    {isTa ? pb.chandra.labelTa : pb.chandra.labelEn}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* NUMBERED SEPARATE TOPIC ACCORDION CARDS (DEFAULT VIEW) */}
+      {sheet && categoryFilter === 'all' && viewMode === 'topics' && (() => {
+        const renderMuhurthamTable = (rows, showLagna = true) => (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="bg-amber-50/80 dark:bg-stone-900 border-b border-amber-200 dark:border-stone-700 font-bold text-left text-stone-700 dark:text-stone-300">
+                  <th className="px-3 py-2">{tr('Tamil Date', 'தமிழ் தேதி')}</th>
+                  <th className="px-3 py-2">{tr('Eng Date', 'ஆங்கில தேதி')}</th>
+                  <th className="px-3 py-2">{tr('Day', 'கிழமை')}</th>
+                  <th className="px-3 py-2">{tr('Tithi', 'திதி')}</th>
+                  <th className="px-3 py-2">{tr('Star', 'நட்சத்திரம்')}</th>
+                  <th className="px-3 py-2">{tr('Yoga', 'யோகம்')}</th>
+                  <th className="px-3 py-2">{tr('Nokku / Soolam', 'நோக்கு / சூலம்')}</th>
+                  <th className="px-3 py-2">{tr('Time Window', 'சுப நேரம்')}</th>
+                  {showLagna && <th className="px-3 py-2">{tr('Lagna', 'லக்னம்')}</th>}
+                  {(janmaNakIdx >= 0 || janmaRasiIdx >= 0) && (
+                    <th className="px-3 py-2">{tr('Personal Tara / Chandra', 'உங்கள் தாரா / சந்திர பலம்')}</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="px-4 py-4 text-center text-slate-500 italic">
+                      {tr('No auspicious dates in this month.', 'இந்த மாதத்தில் சுப நாட்கள் இல்லை.')}
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((r, idx) => {
+                    const pb = getPersonalBadge(r);
+                    return (
+                      <tr
+                        key={`${r.isoDate}-${idx}`}
+                        onClick={() => setSelectedRow(r)}
+                        className="border-b border-stone-200 dark:border-stone-800 hover:bg-amber-50/70 dark:hover:bg-stone-800/60 cursor-pointer"
+                      >
+                        <td className="px-3 py-2 font-black text-[#7A1A22] dark:text-amber-300">{r.tamilDayStr || (isTa ? r.tamilDateTa : r.tamilDateEn)}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{isTa ? r.engDateTa : r.engDateEn}</td>
+                        <td className="px-3 py-2">{isTa ? r.weekdayTa : r.weekdayEn}</td>
+                        <td className="px-3 py-2">{isTa ? (r.tithiShortTa || r.tithiTa) : r.tithiEn}</td>
+                        <td className="px-3 py-2 font-semibold">{isTa ? (r.nakTa || r.nakShortTa) : r.nakEn}</td>
+                        <td className="px-3 py-2">{isTa ? (r.tamilYogaTa || r.tamilYogaShortTa) : r.tamilYogaEn}</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-[11px]">
+                          {isTa ? `${r.nokkuShortTa || ''} / ${(r.soolamDirTa || '').slice(0, 2)}` : `${(r.nokkuEn || '').split(' ')[0]} / ${(r.soolamDirEn || '').slice(0, 1)}`}
+                        </td>
+                        <td className="px-3 py-2 font-bold text-indigo-800 dark:text-amber-300 whitespace-nowrap">{r.thaliWindow || (isTa ? r.spanTa : r.spanEn)}</td>
+                        {showLagna && (
+                          <td className="px-3 py-2 whitespace-nowrap font-semibold">
+                            {isTa ? (r.lagnaTa || r.pushkaraDetail?.rasiShortTa || '—') : (r.lagnaEn || r.pushkaraDetail?.rasiEn || '—')}
+                          </td>
+                        )}
+                        {(janmaNakIdx >= 0 || janmaRasiIdx >= 0) && (
+                          <td className="px-3 py-2">
+                            <div className="flex flex-wrap gap-1">
+                              {pb?.tara && (
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  pb.tara.quality === 'good'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : pb.tara.quality === 'avoid'
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}>
+                                  {isTa ? pb.tara.ta : pb.tara.en}
+                                </span>
+                              )}
+                              {pb?.chandra && (
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  pb.chandra.isChandrashtamam
+                                    ? 'bg-rose-600 text-white'
+                                    : pb.chandra.quality === 'good'
+                                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}>
+                                  {isTa ? pb.chandra.labelTa : pb.chandra.labelEn}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        );
+
+        const topics = [
+          {
+            id: 'marriage',
+            num: 1,
+            icon: '💍',
+            titleEn: '1. Marriage & Auspicious Ceremonies',
+            titleTa: '1. திருமணம் & சுப காரிய முகூர்த்தம்',
+            subEn: 'Marriage, Seemantham, Upanayanam, Vasalkal, Griharambam, Business Start & Vidyarambam',
+            subTa: 'திருமணம், சீமந்தம், உபநயனம், வாசல்கால், கிரக ஆரம்பம், தொழில் தொடங்க & வித்யாரம்பம்',
+            count: (sheet.tables?.marriage || []).length,
+            render: () => (
+              <div className="space-y-2">
+                {sheet.agniNakshatram?.activeInMonth && (
+                  <div className="px-3 py-2 text-xs font-semibold bg-rose-50 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 border border-rose-200 dark:border-rose-800/50 rounded-xl">
+                    {tr(
+                      `Agni Nakshatram begins ${sheet.agniNakshatram.start.ddMmYyyy}; avoid Griharambam, Grihapravesam, Kumbabhishekam & Vasalkal during Kathiri.`,
+                      `அக்னி நட்சத்திரம் ${sheet.agniNakshatram.start.tamilMonthTa} ${sheet.agniNakshatram.start.tamilDay} முதல் ஆரம்பமாவதால் அக்காலத்தில் கிரகாரம்பம், கிரகப்பிரவேசம், கும்பாபிஷேகம், வாசல்கால் வைப்பதைத் தவிர்க்கவும்.`
+                    )}
+                  </div>
+                )}
+                {renderMuhurthamTable(sheet.tables?.marriage || [], true)}
+              </div>
+            ),
+          },
+          {
+            id: 'shanthi',
+            num: 2,
+            icon: '🌙',
+            titleEn: '2. Shanthi Muhurtham (Night)',
+            titleTa: '2. சாந்தி முகூர்த்தம் (இரவு)',
+            subEn: 'Auspicious night lagna & Pushkara intervals for Shanthi Muhurtham',
+            subTa: 'சாந்தி முகூர்த்தத்திற்கான சுப இரவு லக்னம் & புஷ்கர நேரம்',
+            count: (sheet.tables?.shanthi || []).length,
+            render: () => renderMuhurthamTable(sheet.tables?.shanthi || [], true),
+          },
+          {
+            id: 'grihapravesam',
+            num: 3,
+            icon: '🏠',
+            titleEn: '3. Grihapravesam (Housewarming)',
+            titleTa: '3. கிரகப்பிரவேசம் (புதுமனை புகுவிழா)',
+            subEn: 'Early morning auspicious Muhurtham dates, Tithi, Star & Lagna',
+            subTa: 'அதிகாலை கிரகப்பிரவேச சுப முகூர்த்த நாட்கள், திதி, நட்சத்திரம் & லக்னம்',
+            count: (sheet.tables?.grihapravesam || []).length,
+            render: () => renderMuhurthamTable(sheet.tables?.grihapravesam || [], true),
+          },
+          {
+            id: 'kumbabhishekam',
+            num: 4,
+            icon: '🛕',
+            titleEn: '4. Kumbabhishekam',
+            titleTa: '4. கும்பாபிஷேகம் (காலை)',
+            subEn: 'Morning temple consecration & sacred installation Muhurthams',
+            subTa: 'ஆலய கும்பாபிஷேக காலை சுப முகூர்த்த நாட்கள்',
+            count: (sheet.tables?.kumbabhishekam || []).length,
+            render: () => renderMuhurthamTable(sheet.tables?.kumbabhishekam || [], true),
+          },
+          {
+            id: 'kathuKuthu',
+            num: 5,
+            icon: '👂',
+            titleEn: '5. Ear Piercing (Kaathu Kuthu) & Naming',
+            titleTa: '5. காது குத்து & நாமகரணம் (பெயர் சூட்டு விழா)',
+            subEn: 'Morning Muhurthams for Kaathu Kuthu and Namakaranam ceremonies',
+            subTa: 'காது குத்த மற்றும் குழந்தைக்குப் பெயர் சூட்ட உகந்த காலை முகூர்த்த நாட்கள்',
+            count: (sheet.tables?.kathuKuthu || []).length,
+            render: () => renderMuhurthamTable(sheet.tables?.kathuKuthu || [], false),
+          },
+          {
+            id: 'vehicle',
+            num: 6,
+            icon: '🚗',
+            titleEn: '6. New Vehicle Purchase & Puja',
+            titleTa: '6. புது வாகனம் வாங்க & பூஜை செய்ய',
+            subEn: 'Auspicious morning timings for vehicle delivery & first drive',
+            subTa: 'புதிய வாகனம் வாங்க, பூஜை செய்ய & ஓட்ட உகந்த காலை சுப நேரம்',
+            count: (sheet.tables?.vehicle || []).length,
+            render: () => renderMuhurthamTable(sheet.tables?.vehicle || [], false),
+          },
+          {
+            id: 'debtRepay',
+            num: 7,
+            icon: '💰',
+            titleEn: '7. Debt Repayment (Kadan Theerka)',
+            titleTa: '7. கடன் தீர்க்க (மதிய சுப நேரம்)',
+            subEn: 'Midday auspicious dates for settling debts & financial closure',
+            subTa: 'கடன் அடைக்க & நிதிப் பிரச்சனை தீர உகந்த மதிய நாட்கள்',
+            count: (sheet.tables?.debtRepay || []).length,
+            render: () => renderMuhurthamTable(sheet.tables?.debtRepay || [], false),
+          },
+          {
+            id: 'delivery',
+            num: 8,
+            icon: '👶',
+            titleEn: '8. Elective Delivery (Childbirth Muhurtham)',
+            titleTa: '8. சுப பிரசவம் (ஆபரேஷன் செய்து குழந்தை பெற)',
+            subEn: 'Auspicious Lagna & Nakshatra windows for elective childbirth',
+            subTa: 'சுப லக்னம் மற்றும் நட்சத்திரத்துடன் கூடிய பிரசவ முகூர்த்த நேரங்கள்',
+            count: (sheet.tables?.delivery || []).length,
+            render: () => renderMuhurthamTable(sheet.tables?.delivery || [], true),
+          },
+          {
+            id: 'homam',
+            num: 9,
+            icon: '🔥',
+            titleEn: '9. Homam, Dosha Pariharam & Vastu Day',
+            titleTa: '9. ஹோமம், தோஷ பரிகாரம் & வாஸ்து நாள்',
+            subEn: 'Ganapathi Homam, Sudarshana Homam, Dosha Parihara Shanthi, Thila Homam & Vastu timing',
+            subTa: 'கணபதி ஹோமம், சுதர்ஸன ஹோமம், தோஷ பரிகாரம், திலஹோமம் & வாஸ்து நாள்',
+            count: (sheet.tables?.ganapathiHomam || []).length + (sheet.tables?.sudarshanaHomam || []).length,
+            render: () => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                {[
+                  { titleEn: 'Ganapathi Homam', titleTa: 'கணபதி ஹோமம்', list: sheet.tables?.ganapathiHomam || [] },
+                  { titleEn: 'Sudarshana Homam', titleTa: 'சுதர்ஸன ஹோமம்', list: sheet.tables?.sudarshanaHomam || [] },
+                  { titleEn: 'Dosha Parihara Shanthi', titleTa: 'தோஷ பரிகார சாந்தி', list: sheet.tables?.doshaParihara || [] },
+                  { titleEn: 'Thila Homam / Pitru Puja', titleTa: 'திலஹோமம் / பித்ரு பூஜை', list: sheet.tables?.thilaHomam || [] },
+                ].map((box, bIdx) => (
+                  <div key={bIdx} className="p-3 rounded-xl border border-amber-200 dark:border-stone-700 bg-amber-50/40 dark:bg-stone-900/50 space-y-1">
+                    <div className="font-black text-[#7A1A22] dark:text-amber-300 border-b border-amber-200 dark:border-stone-700 pb-1">
+                      {isTa ? box.titleTa : box.titleEn}
+                    </div>
+                    {box.list.map((d) => (
+                      <div key={d.isoDate} onClick={() => setSelectedRow(d)} className="cursor-pointer hover:underline text-stone-700 dark:text-stone-300">
+                        {isTa ? `${d.tamilDateTa} · ${d.engDateTa} (${d.weekdayTa})` : `${d.tamilDateEn} · ${d.engDateEn} (${d.weekdayEn})`}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+                {sheet.vastuInfo && (
+                  <div className="sm:col-span-2 lg:col-span-4 p-3 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-black text-emerald-900 dark:text-emerald-200">
+                      {tr('Vastu Day:', 'வாஸ்து நாள்:')}{' '}
+                      {isTa
+                        ? `${sheet.vastuInfo.tamilMonthTa} ${sheet.vastuInfo.tamilDay} (${sheet.vastuInfo.gregorianDDMMYYYY}) ${sheet.vastuInfo.weekdayTa}`
+                        : `${sheet.vastuInfo.tamilMonthEn} ${sheet.vastuInfo.tamilDay} (${sheet.vastuInfo.gregorianDDMMYYYY}) ${sheet.vastuInfo.weekdayEn}`}
+                    </span>
+                    <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                      {tr('Vastu Time:', 'வாஸ்து நேரம்:')} {isTa ? sheet.vastuInfo.timeTa : sheet.vastuInfo.timeEn}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ),
+          },
+          {
+            id: 'observances',
+            num: 10,
+            icon: '🪔',
+            titleEn: `10. ${sheet.config.tamilMonthEn} Special Observances & Festivals`,
+            titleTa: `10. ${sheet.config.tamilMonthTa} மாத முக்கிய விசேஷங்கள் & விரத நாட்கள்`,
+            subEn: 'Pradosham, Ekadashi, Pournami, Amavasya, Sankatahara Chaturthi & Solar Ingress',
+            subTa: 'பிரதோஷம், ஏகாதசி, பௌர்ணமி, அமாவாசை, சங்கடஹர சதுர்த்தி & மாதப் பிறப்பு',
+            count: (sheet.observances || []).length,
+            render: () => (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                {(sheet.observances || []).map((obs, idx) => (
+                  <div key={idx} className="p-3 rounded-xl border border-amber-200 dark:border-stone-700 bg-amber-50/30 dark:bg-stone-900/50">
+                    <div className="font-black text-[#7A1A22] dark:text-amber-300">{isTa ? obs.titleTa : obs.titleEn}</div>
+                    <div className="text-stone-700 dark:text-stone-300 mt-0.5 leading-relaxed">{isTa ? obs.descTa : obs.descEn}</div>
+                  </div>
+                ))}
+              </div>
+            ),
+          },
+          {
+            id: 'transits',
+            num: 11,
+            icon: '🪐',
+            titleEn: '11. Monthly Planetary Positions & Rasi Transits',
+            titleTa: '11. மாத கிரக நிலை & ராசி பெயர்ச்சி பலன்கள்',
+            subEn: 'Sun, Mars, Mercury, Jupiter, Venus & Saturn Rasi ingress dates in this month',
+            subTa: 'சூரியன், செவ்வாய், புதன், குரு, சுக்கிரன் & சனி மாதப் பெயர்ச்சி தேதிகள்',
+            count: (sheet.transits || []).length,
+            render: () => (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {(sheet.transits || []).length === 0 ? (
+                  <span className="text-stone-500 italic">{tr('No major planetary Rasi transits this month.', 'இம்மாதத்தில் முக்கிய கிரகப் பெயர்ச்சிகள் இல்லை.')}</span>
+                ) : (
+                  (sheet.transits || []).map((trItem, idx) => (
+                    <div key={idx} className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-stone-700 bg-amber-50/60 dark:bg-stone-900 font-bold text-stone-800 dark:text-stone-200">
+                      {isTa ? trItem.labelTa : trItem.labelEn}
+                    </div>
+                  ))
+                )}
+              </div>
+            ),
+          },
+        ];
+
+        return (
+          <div className="space-y-3 print:hidden">
+            {topics.map((topic) => {
+              const isOpen = Boolean(expandedTopics[topic.id]);
+              return (
+                <div
+                  key={topic.id}
+                  className="bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-stone-700 rounded-2xl shadow-2xs overflow-hidden transition-all"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleTopic(topic.id)}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-amber-50/50 dark:hover:bg-stone-800/40 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <span className="w-8 h-8 rounded-full bg-amber-100/80 dark:bg-stone-800 border border-amber-200 dark:border-stone-700 flex items-center justify-center text-xs font-black text-[#7A1A22] dark:text-amber-300 shrink-0">
+                        {topic.num}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 font-black text-sm text-[#7A1A22] dark:text-amber-300 truncate">
+                          <span>{topic.icon}</span>
+                          <span className="truncate">{isTa ? topic.titleTa : topic.titleEn}</span>
+                        </div>
+                        <div className="text-[11.5px] text-stone-500 dark:text-stone-400 truncate mt-0.5">
+                          {isTa ? topic.subTa : topic.subEn}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-800 text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                        {topic.count} {tr('Dates', 'நாட்கள்')}
+                      </span>
+                      {isOpen ? (
+                        <ChevronUp className="w-4 h-4 text-stone-500 dark:text-stone-400" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-stone-500 dark:text-stone-400" />
+                      )}
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <div className="px-4 pb-4 pt-2 border-t border-amber-100 dark:border-stone-800 bg-white dark:bg-[#1A1512]">
+                      {topic.render()}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
+
+      {/* TRADITIONAL 3-COLUMN PANCHANGAM SHEET (Shown in Classic Sheet View OR when Printing) */}
+      {sheet && categoryFilter === 'all' && (
+        <div id="printable-panchangam-sheet" className={`${viewMode === 'topics' ? 'hidden print:block' : ''} bg-white dark:bg-[#1A1512] border-2 border-slate-700 dark:border-stone-600 rounded-xl overflow-hidden shadow-md text-[11px] text-slate-900 dark:text-stone-100`}>
           <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x-2 divide-slate-700 dark:divide-stone-600">
             {/* ==================== LEFT PANEL (6 cols -> 9-Column Muhurtham + Homam Lists) ==================== */}
             <div className="lg:col-span-6 flex flex-col justify-between divide-y divide-slate-700 dark:divide-stone-600 min-w-0">

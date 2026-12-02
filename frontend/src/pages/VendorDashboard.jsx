@@ -3,6 +3,7 @@ import { Store, Plus, Trash2, Tag, CheckCircle2, ShieldCheck, MapPin, Phone, Cre
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
+import FeedbackDesk from '../components/FeedbackDesk';
 
 export default function VendorDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -303,6 +304,8 @@ export default function VendorDashboard({ activeTab: propTab, onTabChange }) {
           </div>
         </div>
       )}
+
+      {activeTab === 'feedback' && <FeedbackDesk />}
     </div>
   );
 }
