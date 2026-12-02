@@ -5,6 +5,7 @@
  */
 
 const Astronomy = require('astronomy-engine');
+const { computeTamilPanchangamExtras } = require('./services/tamilPanchangamExtrasService');
 
 // 27 Nakshatras with ruling planets and deities
 const NAKSHATRAS = [
@@ -3654,6 +3655,13 @@ function getDailyPanchangam(dateStr, options = {}) {
   const ritu = rituNames[Math.floor(sunLong / 60) % 6];
 
   const tamilDate = computePanchangTamilDate(year, month, day, lat, lon, utcOffset);
+  const tamilExtras = computeTamilPanchangamExtras({
+    weekdayIdx: weekdayIndex,
+    nakIdx0: nakshatraIndex,
+    nakStartTime: nakWin.startTime,
+    nakEndTime: nakWin.endTime,
+    sunriseStr: formatTime12Hr(tSunrise),
+  });
   const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const formattedDate = new Date(year, month - 1, day).toLocaleDateString('en-US', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
@@ -3671,6 +3679,9 @@ function getDailyPanchangam(dateStr, options = {}) {
     nakshatra: { name: nakshatra.name, lord: nakshatra.lord, deity: nakshatra.deity, index: nakshatraIndex + 1, startTime: nakWin.startTime, endTime: nakWin.endTime },
     yoga: { name: yogaName, nature: inauspiciousYogas.has(yogaName) ? 'Inauspicious' : 'Auspicious', index: yogaIndex + 1, startTime: yogaWin.startTime, endTime: yogaWin.endTime },
     karana: { name: karanaName, type: karanaType, index: karanaIndex + 1, startTime: karanaWin.startTime, endTime: karanaWin.endTime },
+    soolam: tamilExtras.soolam,
+    nokkuNaal: tamilExtras.nokkuNaal,
+    amirthathiYogam: tamilExtras.amirthathiYogam,
     rahuKalam,
     yamagandam,
     gulikaKalam,

@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Sun, Moon, ShieldAlert, Award, ChevronLeft, ChevronRight, Sparkles, MessageCircle, MapPin, Search, X } from 'lucide-react';
+import { Sun, Moon, ShieldAlert, Award, ChevronLeft, ChevronRight, Sparkles, MessageCircle, MapPin, Search, X, Printer } from 'lucide-react';
 import { useLang } from '../i18n';
 import { API } from '../api';
 import { GEO_DATA, parseCoordinateToDec } from '../data/geoCoordinates';
+import { printElementById } from '../utils/printHelper';
 import CelestialDayBackdrop from './CelestialDayBackdrop';
 import AlertsSubscriptionModal from './AlertsSubscriptionModal';
 
@@ -666,7 +667,7 @@ export default function DailyPanchangam() {
     // Meaning & deity
     const meaningObj = TITHI_MEANING[cleanName] || {};
     const localizedMeaning = TITHI_MEANING_DICT[lang]?.[cleanName] || meaningObj.meaning || '';
-    const deity = meaningObj.deity || '';
+    const deity = (lang !== 'en' && DEITY_NAMES[lang]?.[meaningObj.deity]) || meaningObj.deity || '';
 
     const progressStr = panchang.tithi.progress || '';
     const localizedProgress = lang === 'ta'
@@ -1270,14 +1271,24 @@ export default function DailyPanchangam() {
           <p className="text-slate-500 dark:text-stone-400 text-xs">Calculating Tithi & Ephemeris...</p>
         </div>
       ) : panchang ? (
-        <div className="space-y-4 sm:space-y-6">
+        <div id="printable-daily-panchangam" className="space-y-4 sm:space-y-6">
+          <div className="flex justify-end no-print">
+            <button
+              type="button"
+              onClick={() => printElementById('printable-daily-panchangam', `Daily_Panchangam_${selectedDate}`, { pageSize: 'A4 portrait', pageMargin: '10mm' })}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/40 hover:bg-amber-200 text-[#7A1A22] dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>{lang === 'ta' ? 'A4 அச்சு / PDF' : 'Print / Save PDF'}</span>
+            </button>
+          </div>
           {/* 5 Angas */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all">
               <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">1. {t('vaar')}</span>
               <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">{vaarData.name}</h4>
               <p className="text-xs text-amber-700 dark:text-amber-400 font-semibold mt-0.5">{lordLabel} {vaarData.lord}</p>
-              <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1.5 line-clamp-2 leading-tight">{vaarData.nature}</p>
+              <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1.5 leading-snug">{vaarData.nature}</p>
             </div>
 
             <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all flex flex-col justify-between">
@@ -1294,7 +1305,7 @@ export default function DailyPanchangam() {
                   </p>
                 )}
                 {tithiData.meaning && (
-                  <p className="mt-1 text-[10px] text-slate-500 dark:text-stone-400 leading-tight line-clamp-2">{tithiData.meaning}</p>
+                  <p className="mt-1 text-[10.5px] text-slate-500 dark:text-stone-400 leading-snug">{tithiData.meaning}</p>
                 )}
               </div>
               {(tithiData.startTime || tithiData.endTime) && (
@@ -1344,7 +1355,7 @@ export default function DailyPanchangam() {
               <div>
                 <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">5. {t('karana')}</span>
                 <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">{karanaData.name}</h4>
-                <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1 line-clamp-2 leading-tight">{karanaData.type}</p>
+                <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1 leading-snug">{karanaData.type}</p>
               </div>
               {(karanaData.startTime || karanaData.endTime) && (
                 <div className="mt-2 pt-1.5 border-t border-amber-100 dark:border-stone-800 text-[10.5px] text-slate-600 dark:text-stone-300 space-y-0.5 font-mono">
@@ -1354,6 +1365,76 @@ export default function DailyPanchangam() {
               )}
             </div>
           </div>
+
+          {/* Additional Tamil Panchangam Calculations: Soolam, Nokku Naal, Amirthathi Yogam */}
+          {(panchang.soolam || panchang.nokkuNaal || panchang.amirthathiYogam) && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {/* 1. Soolam */}
+              {panchang.soolam && (
+                <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">
+                    {lang === 'ta' ? 'சூலம் & பரிகாரம்' : 'Soolam & Pariharam'}
+                  </span>
+                  <h4 className="text-base font-bold text-slate-900 dark:text-stone-100">
+                    {lang === 'ta' ? panchang.soolam.directionTa : panchang.soolam.directionEn}
+                  </h4>
+                  <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+                    {lang === 'ta' ? `பரிகாரம்: ${panchang.soolam.pariharamTa}` : `Remedy: ${panchang.soolam.pariharamEn}`}
+                  </p>
+                </div>
+              )}
+
+              {/* 2. Nokku Naal */}
+              {panchang.nokkuNaal && (
+                <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">
+                    {lang === 'ta' ? 'நோக்கு நாள் (நட்சத்திர அடிப்படை)' : 'Nokku Naal (Nakshatra-Based)'}
+                  </span>
+                  <h4 className="text-base font-bold text-slate-900 dark:text-stone-100">
+                    {lang === 'ta' ? panchang.nokkuNaal.ta : panchang.nokkuNaal.en}
+                  </h4>
+                  <p className="text-[11px] text-slate-600 dark:text-stone-300 leading-snug">
+                    {lang === 'ta' ? panchang.nokkuNaal.descTa : panchang.nokkuNaal.descEn}
+                  </p>
+                  {panchang.nokkuNaal.next && panchang.nokkuNaal.endTime && (
+                    <p className="text-[10.5px] font-mono text-indigo-700 dark:text-amber-300 pt-1 border-t border-amber-100 dark:border-stone-800">
+                      {lang === 'ta'
+                        ? `${panchang.nokkuNaal.endTime} பிறகு: ${panchang.nokkuNaal.next.ta} (${panchang.nokkuNaal.next.nakNameTa})`
+                        : `After ${panchang.nokkuNaal.endTime}: ${panchang.nokkuNaal.next.en} (${panchang.nokkuNaal.next.nakNameEn})`}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* 3. Amirthathi Yogam (Separate from 27 Nithya Yogas) */}
+              {panchang.amirthathiYogam && (
+                <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs space-y-1.5">
+                  <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">
+                    {lang === 'ta' ? 'அமிர்தாதி யோகம் (வாரம் × நட்சத்திரம்)' : 'Amirthathi Yogam (Weekday × Star)'}
+                  </span>
+                  <div className="space-y-1.5">
+                    {(panchang.amirthathiYogam.periods || [panchang.amirthathiYogam]).map((per, pIdx) => (
+                      <div key={pIdx} className={`text-[11px] rounded-lg px-2 py-1 border ${
+                        per.isAuspicious
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200'
+                          : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200'
+                      }`}>
+                        <div className="font-bold flex justify-between items-center gap-1">
+                          <span>{lang === 'ta' ? per.ta : per.en}</span>
+                          <span className="text-[10px] font-semibold opacity-80">{lang === 'ta' ? per.nakNameTa : per.nakNameEn}</span>
+                        </div>
+                        {(per.startTime || per.endTime) && (
+                          <div className="text-[10px] font-mono opacity-90">
+                            {per.startTime} → {per.endTime === 'Next Sunrise' && lang === 'ta' ? 'மறுநாள் உதயம்' : per.endTime}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Sun & Moon Timings */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-amber-50/50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3 text-center">

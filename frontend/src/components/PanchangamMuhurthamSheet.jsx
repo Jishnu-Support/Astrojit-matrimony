@@ -362,6 +362,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                         <th className="px-0.5 py-1 border-r border-slate-400 dark:border-stone-700">{tr('Tithi', 'திதி')}</th>
                         <th className="px-0.5 py-1 border-r border-slate-400 dark:border-stone-700">{tr('Star', 'நட்')}</th>
                         <th className="px-0.5 py-1 border-r border-slate-400 dark:border-stone-700">{tr('Yoga', 'யோகம்')}</th>
+                        <th className="px-0.5 py-1 border-r border-slate-400 dark:border-stone-700">{tr('Nokku/Sool', 'நோக்கு/சூலம்')}</th>
                         <th className="px-0.5 py-1 border-r border-slate-400 dark:border-stone-700">{tr('Span', 'நேரம்')}</th>
                         <th className="px-0.5 py-1 border-r border-slate-400 dark:border-stone-700 text-indigo-800 dark:text-amber-300">{tr('Thali / Pushkara', 'தாலி கட்ட நேரம்')}</th>
                         <th className="px-0.5 py-1">{tr('Lagna', 'லக்னம்')}</th>
@@ -370,7 +371,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                     <tbody>
                       {/* Sub-header 1: Marriage & Auspicious */}
                       <tr>
-                        <td colSpan={9} className="px-2 py-1 font-black bg-emerald-50/90 dark:bg-emerald-950/30 border-b border-slate-400 dark:border-stone-700 text-emerald-950 dark:text-emerald-200 leading-snug">
+                        <td colSpan={10} className="px-2 py-1 font-black bg-emerald-50/90 dark:bg-emerald-950/30 border-b border-slate-400 dark:border-stone-700 text-emerald-950 dark:text-emerald-200 leading-snug">
                           {tr(
                             'Marriage / Seemantham / Upanayanam / Vasalkal / Griharambam / Mangalya Gold Melting / New Vehicle / Vidyarambam / Business Start / Borrowing',
                             'திருமணம் / சீமந்தம் / உபநயனம் / வாசல்கால் வைக்க / கிரக ஆரம்பம் / மாங்கல்யப் பொன் உருக்கு / புது வண்டி வாங்க / வித்யாரம்பம் / தொழில் தொடங்க / கடன் வாங்க'
@@ -378,7 +379,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                         </td>
                       </tr>
                       {sheet.tables.marriage.length === 0 ? (
-                        <tr><td colSpan={9} className="px-2 py-2 text-center text-slate-400 italic">{tr('No Marriage Muhurthams in this month', 'இம்மாதத்தில் திருமண முகூர்த்தம் இல்லை')}</td></tr>
+                        <tr><td colSpan={10} className="px-2 py-2 text-center text-slate-400 italic">{tr('No Marriage Muhurthams in this month', 'இம்மாதத்தில் திருமண முகூர்த்தம் இல்லை')}</td></tr>
                       ) : (
                         sheet.tables.marriage.map((r) => (
                           <tr key={`mar-${r.isoDate}`} onClick={() => setSelectedRow(r)} className="hover:bg-amber-50/70 dark:hover:bg-stone-800/70 cursor-pointer border-b border-slate-200 dark:border-stone-800 text-center">
@@ -388,6 +389,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.tithiShortTa : r.tithiEn.split(' ')[0]}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.nakShortTa : r.nakEn.slice(0, 4)}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.tamilYogaShortTa : r.tamilYogaEn.slice(0, 5)}</td>
+                            <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 whitespace-nowrap text-[10px]">{isTa ? `${r.nokkuShortTa || ''}/${(r.soolamDirTa || '').slice(0, 2)}` : `${(r.nokkuEn || '').split(' ')[0]}/${(r.soolamDirEn || '').slice(0, 1)}`}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 whitespace-nowrap">{(isTa ? r.spanTa : r.spanEn).replace(/^(காலை |Morning )/, '')}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 font-black text-indigo-700 dark:text-amber-300 whitespace-nowrap">{r.thaliWindow}</td>
                             <td className="px-1 py-1 whitespace-nowrap font-bold">{isTa ? r.lagnaTa : r.lagnaEn}</td>
@@ -398,7 +400,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                       {/* Agni Warning Footnote */}
                       {sheet.agniNakshatram?.activeInMonth && (
                         <tr>
-                          <td colSpan={9} className="px-2 py-1 text-[10px] font-semibold bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 border-b border-slate-400 dark:border-stone-700">
+                          <td colSpan={10} className="px-2 py-1 text-[10px] font-semibold bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 border-b border-slate-400 dark:border-stone-700">
                             {tr(
                               `(Agni Nakshatram begins ${sheet.agniNakshatram.start.ddMmYyyy}; avoid Griharambam, Grihapravesam, Kumbabhishekam & Vasalkal during Kathiri.)`,
                               `(அக்னி நட்சத்திரம் ${sheet.agniNakshatram.start.tamilMonthTa} ${sheet.agniNakshatram.start.tamilDay} முதல் ஆரம்பமாவதால் அக்காலத்தில் கிரகாரம்பம், கிரகப்பிரவேசம், கும்பாபிஷேகம், வாசல்கால் வைப்பதைத் தவிர்ப்பது நல்லது.)`
@@ -409,7 +411,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
 
                       {/* Sub-header 2: Shanthi Muhurtham */}
                       <tr>
-                        <td colSpan={6} className="px-2 py-1 font-black bg-slate-100/90 dark:bg-stone-800/80 border-b border-slate-400 dark:border-stone-700">
+                        <td colSpan={7} className="px-2 py-1 font-black bg-slate-100/90 dark:bg-stone-800/80 border-b border-slate-400 dark:border-stone-700">
                           {tr('Shanthi Muhurtham', 'சாந்தி முகூர்த்தம்')}
                         </td>
                         <td colSpan={3} className="px-2 py-1 font-bold text-center bg-slate-100/90 dark:bg-stone-800/80 border-b border-slate-400 dark:border-stone-700">
@@ -424,6 +426,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                           <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.tithiShortTa : r.tithiEn.split(' ')[0]}</td>
                           <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.nakShortTa : r.nakEn.slice(0, 4)}</td>
                           <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.tamilYogaShortTa : r.tamilYogaEn.slice(0, 5)}</td>
+                          <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 whitespace-nowrap text-[10px]">{isTa ? `${r.nokkuShortTa || ''}/${(r.soolamDirTa || '').slice(0, 2)}` : `${(r.nokkuEn || '').split(' ')[0]}/${(r.soolamDirEn || '').slice(0, 1)}`}</td>
                           <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 whitespace-nowrap">{(isTa ? r.spanTa : r.spanEn).replace(/^(இரவு |Night )/, '')}</td>
                           <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 font-black text-indigo-700 dark:text-amber-300 whitespace-nowrap">{r.thaliWindow}</td>
                           <td className="px-1 py-1 whitespace-nowrap font-semibold">{isTa ? r.lagnaTa : r.lagnaEn}</td>
@@ -432,7 +435,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
 
                       {/* Sub-header 3: Grihapravesam */}
                       <tr>
-                        <td colSpan={6} className="px-2 py-1 font-black bg-slate-100/90 dark:bg-stone-800/80 border-b border-slate-400 dark:border-stone-700">
+                        <td colSpan={7} className="px-2 py-1 font-black bg-slate-100/90 dark:bg-stone-800/80 border-b border-slate-400 dark:border-stone-700">
                           {tr('Grihapravesam (Housewarming)', 'கிரகப்பிரவேசம்')}
                         </td>
                         <td colSpan={3} className="px-2 py-1 font-bold text-center bg-slate-100/90 dark:bg-stone-800/80 border-b border-slate-400 dark:border-stone-700">
@@ -440,7 +443,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                         </td>
                       </tr>
                       {sheet.tables.grihapravesam.length === 0 ? (
-                        <tr><td colSpan={9} className="px-2 py-1 text-center text-slate-400 italic">—</td></tr>
+                        <tr><td colSpan={10} className="px-2 py-1 text-center text-slate-400 italic">—</td></tr>
                       ) : (
                         sheet.tables.grihapravesam.map((r) => (
                           <tr key={`gri-${r.isoDate}`} onClick={() => setSelectedRow(r)} className="hover:bg-amber-50/70 dark:hover:bg-stone-800/70 cursor-pointer border-b border-slate-200 dark:border-stone-800 text-center">
@@ -450,6 +453,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.tithiShortTa : r.tithiEn.split(' ')[0]}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.nakShortTa : r.nakEn.slice(0, 4)}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.tamilYogaShortTa : r.tamilYogaEn.slice(0, 5)}</td>
+                            <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 whitespace-nowrap text-[10px]">{isTa ? `${r.nokkuShortTa || ''}/${(r.soolamDirTa || '').slice(0, 2)}` : `${(r.nokkuEn || '').split(' ')[0]}/${(r.soolamDirEn || '').slice(0, 1)}`}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 whitespace-nowrap">{(isTa ? r.spanTa : r.spanEn).replace(/^(அதிகாலை |Early Morning )/, '')}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 font-black text-indigo-700 dark:text-amber-300 whitespace-nowrap">{r.thaliWindow}</td>
                             <td className="px-1 py-1 whitespace-nowrap font-semibold">{isTa ? r.lagnaTa : r.lagnaEn}</td>
@@ -459,7 +463,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
 
                       {/* Sub-header 4: Kumbabhishekam */}
                       <tr>
-                        <td colSpan={6} className="px-2 py-1 font-black bg-slate-100/90 dark:bg-stone-800/80 border-b border-slate-400 dark:border-stone-700">
+                        <td colSpan={7} className="px-2 py-1 font-black bg-slate-100/90 dark:bg-stone-800/80 border-b border-slate-400 dark:border-stone-700">
                           {tr('Kumbabhishekam', 'கும்பாபிஷேகம்')}
                         </td>
                         <td colSpan={3} className="px-2 py-1 font-bold text-center bg-slate-100/90 dark:bg-stone-800/80 border-b border-slate-400 dark:border-stone-700">
@@ -467,7 +471,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                         </td>
                       </tr>
                       {sheet.tables.kumbabhishekam.length === 0 ? (
-                        <tr><td colSpan={9} className="px-2 py-1 text-center text-slate-400 italic">—</td></tr>
+                        <tr><td colSpan={10} className="px-2 py-1 text-center text-slate-400 italic">—</td></tr>
                       ) : (
                         sheet.tables.kumbabhishekam.map((r) => (
                           <tr key={`kum-${r.isoDate}`} onClick={() => setSelectedRow(r)} className="hover:bg-amber-50/70 dark:hover:bg-stone-800/70 cursor-pointer border-b border-slate-200 dark:border-stone-800 text-center">
@@ -477,6 +481,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.tithiShortTa : r.tithiEn.split(' ')[0]}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.nakShortTa : r.nakEn.slice(0, 4)}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700">{isTa ? r.tamilYogaShortTa : r.tamilYogaEn.slice(0, 5)}</td>
+                            <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 whitespace-nowrap text-[10px]">{isTa ? `${r.nokkuShortTa || ''}/${(r.soolamDirTa || '').slice(0, 2)}` : `${(r.nokkuEn || '').split(' ')[0]}/${(r.soolamDirEn || '').slice(0, 1)}`}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 whitespace-nowrap">{(isTa ? r.spanTa : r.spanEn).replace(/^(காலை |Morning )/, '')}</td>
                             <td className="px-1 py-1 border-r border-slate-300 dark:border-stone-700 font-black text-indigo-700 dark:text-amber-300 whitespace-nowrap">{r.thaliWindow}</td>
                             <td className="px-1 py-1 whitespace-nowrap font-semibold">{isTa ? r.lagnaTa : r.lagnaEn}</td>
@@ -769,8 +774,16 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   <div className="text-[10px] text-indigo-700 dark:text-amber-300 flex items-center gap-1"><Clock className="w-3 h-3" /> {formatLocalizedTime(selectedRow.nakEnds, isTa)}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-200 dark:border-stone-800">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">{tr('Daily Yoga', 'தின யோகம்')}</div>
+                  <div className="text-[10px] font-bold uppercase text-slate-500">{tr('Amirthathi Yogam', 'அமிர்தாதி யோகம்')}</div>
                   <div className="font-bold mt-0.5">{isTa ? selectedRow.tamilYogaTa : selectedRow.tamilYogaEn}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-200 dark:border-stone-800">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">{tr('Soolam & Pariharam', 'சூலம் & பரிகாரம்')}</div>
+                  <div className="font-bold mt-0.5">{isTa ? selectedRow.soolamTa : selectedRow.soolamEn}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-200 dark:border-stone-800">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">{tr('Nokku Naal', 'நோக்கு நாள்')}</div>
+                  <div className="font-bold mt-0.5">{isTa ? selectedRow.nokkuTa : selectedRow.nokkuEn}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-200 dark:border-stone-800">
                   <div className="text-[10px] font-bold uppercase text-slate-500">{tr('Sun Times', 'சூரிய நேரம்')}</div>

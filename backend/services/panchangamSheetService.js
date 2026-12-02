@@ -7,6 +7,7 @@
  */
 
 const Astronomy = require('astronomy-engine');
+const { getSoolam, getNokkuNaalForStar, getAmirthathiYogamForStar } = require('./tamilPanchangamExtrasService');
 const astro = require('../astroEngine');
 
 const { RASHIS, TAMIL_STARS, TITHIS, YOGAS, NAKSHATRAS } = astro;
@@ -478,7 +479,7 @@ function generatePanchangamMuhurthamSheet(options = {}) {
       const pNum = (Math.floor((moonLon % (360 / 27)) / (360 / 108)) % 4) + 1;
       const nyIdx = Math.floor(yogaSum / (360 / 27)) % 27;
       const kIdx = Math.floor(diff / 6) % 60;
-      const tdYoga = getDailyTamilYoga(refDow, nIdx);
+      const tdYoga = getAmirthathiYogamForStar(refDow, nIdx);
       const tEnds = findAngaCrossTime12(targetMs, diff, norm((tIdx + 1) * 12), 12.1907, (ms) => getSiderealSunMoonYoga(ms).diff, utcOffset);
       const nEnds = findAngaCrossTime12(targetMs, moonLon, norm((nIdx + 1) * (360 / 27)), 13.1764, (ms) => getSiderealSunMoonYoga(ms).moonLon, utcOffset);
       return {
@@ -565,6 +566,8 @@ function generatePanchangamMuhurthamSheet(options = {}) {
       const pShort = anga.isValarpirai ? 'வ' : 'தே';
       const pLabelTa = anga.isValarpirai ? 'வளர்' : 'தேய்';
       const pEn = anga.isValarpirai ? 'Valarpirai (Shukla)' : 'Theipirai (Krishna)';
+      const daySoolam = getSoolam(dow);
+      const dayNokku = getNokkuNaalForStar(anga.nakIdx);
       return {
         isoDate,
         tamilDay: tamilDate.day,
@@ -592,6 +595,15 @@ function generatePanchangamMuhurthamSheet(options = {}) {
         tamilYogaShortTa: anga.tamilDailyYoga.shortTa,
         tamilYogaEn: anga.tamilDailyYoga.en,
         tamilYogaTa: anga.tamilDailyYoga.ta,
+        soolamEn: daySoolam.labelEn,
+        soolamTa: daySoolam.labelTa,
+        soolamDirEn: daySoolam.directionEn,
+        soolamDirTa: daySoolam.directionTa,
+        soolamPariharamEn: daySoolam.pariharamEn,
+        soolamPariharamTa: daySoolam.pariharamTa,
+        nokkuEn: dayNokku.en,
+        nokkuTa: dayNokku.ta,
+        nokkuShortTa: dayNokku.shortTa,
         spanTa: `${spanPrefixTa} ${spanWindowTa}`,
         spanEn: `${spanPrefixEn} ${spanWindowEn}`,
         thaliWindow: pushkaraWin ? `${pushkaraWin.startShort} - ${pushkaraWin.endShort}` : '',
