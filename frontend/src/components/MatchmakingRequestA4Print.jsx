@@ -95,6 +95,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
 
   const astrologerAddress = cleanEnLetterhead([letterhead?.address1, letterhead?.address2].filter(Boolean).join(' • '));
   const astrologerContact = cleanEnLetterhead(letterhead?.phoneEmail || [user?.phone, user?.email].filter(Boolean).join(' | '));
+  const cleanTitle = cleanEnLetterhead(astrologerTitle);
+  const cleanSubTitle = cleanEnLetterhead(astrologerSubTitle);
   const invocationText =
     letterhead?.invocation !== undefined
       ? letterhead.invocation
@@ -262,8 +264,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         <div className="flex items-center justify-between gap-3 mt-1">
           <img src="/astrojit-logo.webp" alt="AstroJit" className="h-11 w-auto object-contain shrink-0" onError={(e) => { e.target.style.display = 'none'; }} />
           <div className="text-center flex-1">
-            <h1 className="text-[16px] font-black text-[#7A1A22] uppercase leading-tight">{astrologerTitle}</h1>
-            {astrologerSubTitle && <div className="text-[11px] font-bold text-stone-700">{astrologerSubTitle}</div>}
+            <h1 className="text-[16px] font-black text-[#7A1A22] uppercase leading-tight">{cleanTitle}</h1>
+            {cleanSubTitle && <div className="text-[11px] font-bold text-stone-700">{cleanSubTitle}</div>}
             {astrologerAddress && <div className="text-[9.5px] text-stone-600">{astrologerAddress}</div>}
             {astrologerContact && <div className="text-[9.5px] font-mono text-stone-700">{astrologerContact}</div>}
           </div>
