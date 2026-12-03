@@ -1492,6 +1492,9 @@ export default function DailyPanchangam() {
                 </div>
               ) : (
                 <div className="relative flex flex-col items-center justify-center">
+                  <span className="mb-1 whitespace-nowrap rounded-full bg-slate-950/80 border border-indigo-400/25 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-100 shadow-xs">
+                    {moonCycle.label}
+                  </span>
                   <div className="relative flex items-center justify-center">
                     <div className="absolute w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-indigo-200/25 blur-sm" />
                     <svg width="32" height="32" viewBox="0 0 36 36" className="relative drop-shadow-[0_0_10px_rgba(224,231,255,0.8)]">
@@ -1520,9 +1523,6 @@ export default function DailyPanchangam() {
                       )}
                     </svg>
                   </div>
-                  <span className="mt-0.5 whitespace-nowrap rounded-full bg-slate-950/75 border border-indigo-400/25 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-100">
-                    {moonCycle.label}
-                  </span>
                 </div>
               )}
             </div>
