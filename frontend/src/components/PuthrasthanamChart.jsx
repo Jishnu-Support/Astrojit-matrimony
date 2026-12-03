@@ -11,10 +11,27 @@ const SOUTH_CELLS = [
 const RASI_SHORT_TA = ['மேஷ', 'ரிஷ', 'மிது', 'கட', 'சிம்', 'கன்', 'துலா', 'விரு', 'தனு', 'மக', 'கும்', 'மீன'];
 const RASI_SHORT_EN = ['Ari', 'Tau', 'Gem', 'Can', 'Leo', 'Vir', 'Lib', 'Sco', 'Sag', 'Cap', 'Aqu', 'Pis'];
 
+const PLANET_SHORT = {
+  lagna: { en: 'Asc', ta: 'லக்' },
+  ascendant: { en: 'Asc', ta: 'லக்' },
+  sun: { en: 'Sun', ta: 'சூரி' },
+  moon: { en: 'Moo', ta: 'சந்' },
+  mars: { en: 'Mar', ta: 'செவ்' },
+  mercury: { en: 'Mer', ta: 'புத' },
+  jupiter: { en: 'Jup', ta: 'குரு' },
+  venus: { en: 'Ven', ta: 'சுக்' },
+  saturn: { en: 'Sat', ta: 'சனி' },
+  rahu: { en: 'Rah', ta: 'ராகு' },
+  ketu: { en: 'Ket', ta: 'கேது' },
+};
+
 function PuthrasthanamMiniChart({ person, title, isBride, isTa }) {
   const byRasi = {};
   (person?.chartBoxes || []).forEach(b => {
-    byRasi[b.rasi] = b.occupants || [];
+    const rIdx = b.rasi ?? b.signIdx;
+    if (rIdx !== undefined && rIdx !== null) {
+      byRasi[rIdx] = b.occupants || [];
+    }
   });
 
   return (
@@ -73,20 +90,29 @@ function PuthrasthanamMiniChart({ person, title, isBride, isTa }) {
                 }`}
               >
                 <div className="flex flex-wrap gap-0.5">
-                  {occupants.map((o, idx) => (
-                    <span
-                      key={idx}
-                      className={`px-0.5 rounded font-bold ${
-                        o.id === 'jupiter'
-                          ? 'bg-amber-600 text-white'
-                          : o.id === 'ascendant'
-                          ? 'bg-stone-800 text-white'
-                          : 'text-stone-800 dark:text-stone-200'
-                      }`}
-                    >
-                      {isTa ? (o.ta || o.short) : (o.short || o.en)}
-                    </span>
-                  ))}
+                  {occupants.map((o, idx) => {
+                    const key = (o.id || o.name || '').toLowerCase();
+                    const mapped = PLANET_SHORT[key];
+                    const label = isTa
+                      ? (o.ta || mapped?.ta || o.short || o.name)
+                      : (o.short || mapped?.en || o.en || o.name);
+                    const isJup = o.isJupiter || key === 'jupiter';
+                    const isAsc = o.isLagna || key === 'ascendant' || key === 'lagna';
+                    return (
+                      <span
+                        key={idx}
+                        className={`px-0.5 rounded font-bold ${
+                          isJup
+                            ? 'bg-amber-600 text-white'
+                            : isAsc
+                            ? 'bg-stone-800 text-white'
+                            : 'text-stone-800 dark:text-stone-200'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    );
+                  })}
                 </div>
                 <div className="text-[7px] text-stone-400 text-right leading-none">
                   {is5th ? (isTa ? '5-வீடு' : '5H') : (isTa ? RASI_SHORT_TA[cell.rasi] : RASI_SHORT_EN[cell.rasi])}

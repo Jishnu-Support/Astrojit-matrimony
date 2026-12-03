@@ -833,7 +833,20 @@ export default function DailyPanchangam() {
       periodTa = 'பின்இரவு'; periodEn = 'Late Night';
     }
 
-    return { ...hora, slotLabel, periodTa, periodEn };
+    const buildSlot = (i) => {
+      const h24 = (6 + i) % 24;
+      const n24 = (h24 + 1) % 24;
+      const ap1 = h24 >= 12 ? 'PM' : 'AM';
+      const ap2 = n24 >= 12 ? 'PM' : 'AM';
+      const label = `${fmtHour(h24)}–${fmtHour(n24)} ${ap1 === ap2 ? ap1 : `${ap1}/${ap2}`}`;
+      const item = HORA_CYCLE[(WEEKDAY_START[dow] + i) % 7];
+      return { ...item, slotIdx: i, label, isCurrent: i === slotIdx };
+    };
+
+    const dayHoras = Array.from({ length: 12 }, (_, i) => buildSlot(i));
+    const nightHoras = Array.from({ length: 12 }, (_, i) => buildSlot(i + 12));
+
+    return { ...hora, slotLabel, periodTa, periodEn, dayHoras, nightHoras };
   }, [selectedDate, currentHour]);
 
   // Subha Neram (சுபஹோரைகள்) & Gowri Nalla Neram (கௌரி பஞ்சாங்கம்) - Page 151 Reference
@@ -1894,6 +1907,45 @@ export default function DailyPanchangam() {
                 </p>
               </div>
             </div>
+          </div>
+
+          {/* Full Day & Night Graha Horai Schedule for Selected Date */}
+          <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 print:gap-2.5">
+            {[
+              { titleTa: 'பகல் கிரக ஹோரை (6 AM – 6 PM)', titleEn: 'Day Graha Horai (6 AM – 6 PM)', list: currentHora.dayHoras, icon: '☀️' },
+              { titleTa: 'இரவு கிரக ஹோரை (6 PM – 6 AM)', titleEn: 'Night Graha Horai (6 PM – 6 AM)', list: currentHora.nightHoras, icon: '🌙' },
+            ].map((col, cIdx) => (
+              <div key={cIdx} className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-stone-700 rounded-2xl p-4 shadow-2xs space-y-2.5">
+                <div className="flex items-center justify-between pb-2 border-b border-amber-100 dark:border-stone-800">
+                  <h3 className="text-xs sm:text-sm font-bold text-[#7A1A22] dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <span>{col.icon}</span>
+                    <span>{lang === 'ta' ? col.titleTa : col.titleEn}</span>
+                  </h3>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-stone-800 text-amber-800 dark:text-amber-300">
+                    {lang === 'ta' ? subhaNeram.dayTa : subhaNeram.dayEn}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                  {col.list.map((slot) => (
+                    <div
+                      key={slot.slotIdx}
+                      className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-1 ${
+                        slot.isCurrent
+                          ? 'bg-[#7A1A22] text-white border-[#7A1A22] font-black shadow-2xs'
+                          : slot.auspicious
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-800/40 text-emerald-950 dark:text-emerald-200'
+                          : 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-800/40 text-stone-800 dark:text-stone-200'
+                      }`}
+                    >
+                      <span className="font-mono text-[10.5px] opacity-90">{slot.label}</span>
+                      <span className="font-bold truncate">
+                        {lang === 'ta' ? slot.ta : slot.en}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
 
           {/* Subha Neram (சுபஹோரைகள்) & Gowri Nalla Neram (கௌரி நல்ல நேரம்) */}

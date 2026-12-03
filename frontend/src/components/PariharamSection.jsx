@@ -68,7 +68,7 @@ const PLANET_PARIHARAM = {
   rahu: {
     ta: 'ராகு', en: 'Rahu',
     deityTa: 'ஸ்ரீ துர்கை அம்மன் / நாகராஜா', deityEn: 'Goddess Durga / Nagaraja',
-    templeTa: 'திருநாகேஸ்வரம் நாகநாதசுவாமி கோவில்', templeEn: 'Thirunageswaram Naganathaswamy Temple',
+    templeTa: 'திருப்பாம்புரம் ஸ்ரீ சேஷபுரீஸ்வரர் / திருநாகேஸ்வரம்', templeEn: 'Thirupampuram Sri Seshapureeswarar / Thirunageswaram',
     dayTa: 'செவ்வாய் / ஞாயிறு (ராகு காலம்)', dayEn: 'Tuesday / Sunday (Rahu Kalam)',
     danamTa: 'உளுந்து, எலுமிச்சை தீபம், அன்னதானம்', danamEn: 'Black Gram (Urad), Lemon Lamp, Food Charity',
     slokaTa: 'துர்கா சப்தசதி / ஓம் ராஹவே நம:', slokaEn: 'Durga Kavacham / Om Rahave Namah',
@@ -77,7 +77,7 @@ const PLANET_PARIHARAM = {
   ketu: {
     ta: 'கேது', en: 'Ketu',
     deityTa: 'ஸ்ரீ மஹா கணபதி / சித்ரகுப்தர்', deityEn: 'Lord Ganesha / Chitragupta',
-    templeTa: 'கீழப்பெரும்பள்ளம் நாகநாதசுவாமி கோவில்', templeEn: 'Keezhperumpallam Ketu Sthalam',
+    templeTa: 'கீழப்பெரும்பள்ளம் / திருப்பாம்புரம் ஸ்ரீ சேஷபுரீஸ்வரர்', templeEn: 'Keezhperumpallam / Thirupampuram Sri Seshapureeswarar',
     dayTa: 'செவ்வாய் / வியாழன்', dayEn: 'Tuesday / Thursday',
     danamTa: 'கொள்ளு, பலவண்ண போர்வை, நாய்களுக்கு உணவு', danamEn: 'Horse Gram, Multi-color Blanket, Feeding Strays',
     slokaTa: 'விநாயகர் அகவல் / ஓம் கேதவே நம:', slokaEn: 'Ganesha Atharvashirsha / Om Ketave Namah',
@@ -156,8 +156,8 @@ export default function PariharamSection({ horoscope, isTamil }) {
         doshas.push({
           titleTa: `ராகு-கேது பரிகாரம் (ராகு ${rh}-ம் பாவம்)`,
           titleEn: `Rahu–Ketu Pariharam (Rahu in House ${rh})`,
-          descTa: 'ஞாயிறு / செவ்வாய் ராகு காலத்தில் துர்கை அம்மனுக்கு எலுமிச்சை தீபம் ஏற்றி வழிபடவும்; திருநாகேஸ்வரம் / காளஹஸ்தி தரிசனம் சிறப்பு.',
-          descEn: 'Light a lemon ghee lamp for Goddess Durga during Rahu Kalam on Sundays/Tuesdays; visiting Thirunageswaram or Kalahasti is auspicious.',
+          descTa: 'ஞாயிறு / செவ்வாய் ராகு காலத்தில் துர்கை அம்மனுக்கு எலுமிச்சை தீபம் ஏற்றி வழிபடவும்; திருப்பாம்புரம் / திருநாகேஸ்வரம் / காளஹஸ்தி தரிசனம் சிறப்பு.',
+          descEn: 'Light a lemon ghee lamp for Goddess Durga during Rahu Kalam on Sundays/Tuesdays; visiting Thirupampuram, Thirunageswaram, or Kalahasti is auspicious.',
         });
       }
     }

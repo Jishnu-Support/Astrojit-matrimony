@@ -6011,6 +6011,64 @@ export function computeChaldeanNumerology(name = '', dob = '2026-11-05') {
   const pNameObj = planetMap[nameSingle] || {};
   const pDateObj = planetMap[dateNum] || {};
 
+  const spiritualMap = {
+    1: {
+      deityTa: 'ஸ்ரீ சூரிய நாராயணர், சிவன்',
+      deityEn: 'Lord Surya Narayana, Lord Shiva',
+      templesTa: 'சூரியனார் கோவில், ராமேஸ்வரம்',
+      templesEn: 'Suryanar Koil, Rameswaram',
+    },
+    2: {
+      deityTa: 'ஸ்ரீ பார்வதி தேவி, காமாட்சி அம்மன்',
+      deityEn: 'Goddess Parvati, Kamakshi Amman',
+      templesTa: 'திங்களூர் கைலாசநாதர், காஞ்சிபுரம் காமாட்சி அம்மன்',
+      templesEn: 'Thingalur Kailasanathar, Kanchipuram Kamakshi Amman',
+    },
+    3: {
+      deityTa: 'ஸ்ரீ தட்சிணாமூர்த்தி, முருகன்',
+      deityEn: 'Lord Dakshinamurthy, Lord Murugan',
+      templesTa: 'ஆலங்குடி, திருச்செந்தூர்',
+      templesEn: 'Alangudi, Tiruchendur',
+    },
+    4: {
+      deityTa: 'ஸ்ரீ துர்கை அம்மன், நாகராஜா',
+      deityEn: 'Goddess Durga, Nagaraja',
+      templesTa: 'திருப்பாம்புரம் ஸ்ரீ சேஷபுரீஸ்வரர், திருநாகேஸ்வரம்',
+      templesEn: 'Thirupampuram Sri Seshapureeswarar, Thirunageswaram',
+    },
+    5: {
+      deityTa: 'ஸ்ரீ மகாவிஷ்ணு, ஹயக்ரீவர்',
+      deityEn: 'Lord Maha Vishnu, Hayagriva',
+      templesTa: 'திருவெண்காடு, ஸ்ரீரங்கம் ரங்கநாதசுவாமி',
+      templesEn: 'Thiruvenkadu, Srirangam Ranganathaswamy',
+    },
+    6: {
+      deityTa: 'ஸ்ரீ மகாலட்சுமி, மீனாட்சி அம்மன்',
+      deityEn: 'Goddess Mahalakshmi, Meenakshi Amman',
+      templesTa: 'கஞ்சனூர், மதுரை மீனாட்சி சுந்தரேஸ்வரர்',
+      templesEn: 'Kanjanur, Madurai Meenakshi Sundareswarar',
+    },
+    7: {
+      deityTa: 'ஸ்ரீ விநாயகர், சித்ரகுப்தர்',
+      deityEn: 'Lord Ganesha, Chitragupta',
+      templesTa: 'கீழப்பெரும்பள்ளம், திருப்பாம்புரம், பிள்ளையார்பட்டி',
+      templesEn: 'Keezhperumpallam, Thirupampuram, Pillayarpatti',
+    },
+    8: {
+      deityTa: 'ஸ்ரீ வெங்கடாசலபதி, சனி பகவான்',
+      deityEn: 'Lord Venkateshwara, Lord Shani',
+      templesTa: 'திருநள்ளாறு, திருப்பதி வெங்கடாசலபதி',
+      templesEn: 'Thirunallar, Tirupati Venkateshwara',
+    },
+    9: {
+      deityTa: 'ஸ்ரீ முருகப்பெருமான், ஆஞ்சநேயர்',
+      deityEn: 'Lord Murugan, Hanuman',
+      templesTa: 'வைத்தீஸ்வரன் கோவில், பழனி முருகன்',
+      templesEn: 'Vaitheeswaran Koil, Palani Murugan',
+    },
+  };
+  const spData = spiritualMap[lifeNum] || spiritualMap[1];
+
   return {
     name: name || 'Native',
     engSum: cleanName ? `${letterBreakdown.slice(0, 8).join('+')}... = ${nameSum} = ${nameSingle} (${pNameObj.ta || ''})` : '',
@@ -6038,12 +6096,12 @@ export function computeChaldeanNumerology(name = '', dob = '2026-11-05') {
     luckyStones: pData.stoneTa,
     luckyStonesTa: pData.stoneTa,
     luckyStonesEn: pData.stoneEn,
-    deity: lifeNum === 5 ? 'ஸ்ரீ மகாவிஷ்ணு' : lifeNum === 8 ? 'ஸ்ரீ வெங்கடாசலபதி / சனி பகவான்' : lifeNum === 3 ? 'ஸ்ரீ தட்சிணாமூர்த்தி' : 'ஸ்ரீ விநாயகர்',
-    deityTa: lifeNum === 5 ? 'ஸ்ரீ மகாவிஷ்ணு' : lifeNum === 8 ? 'ஸ்ரீ வெங்கடாசலபதி / சனி பகவான்' : lifeNum === 3 ? 'ஸ்ரீ தட்சிணாமூர்த்தி' : 'ஸ்ரீ விநாயகர்',
-    deityEn: lifeNum === 5 ? 'Lord Maha Vishnu' : lifeNum === 8 ? 'Lord Venkateshwara / Saturn' : lifeNum === 3 ? 'Lord Dakshinamurthy' : 'Lord Ganesha',
-    temples: 'திருப்பதி வெங்கடாசலபதி, மதுரை மீனாட்சி சுந்தரேஸ்வரர், திருநள்ளாறு',
-    templesTa: 'திருப்பதி வெங்கடாசலபதி, மதுரை மீனாட்சி சுந்தரேஸ்வரர், திருநள்ளாறு',
-    templesEn: 'Tirupati Venkateshwara, Madurai Meenakshi Sundareswarar, Thirunallar',
+    deity: spData.deityTa,
+    deityTa: spData.deityTa,
+    deityEn: spData.deityEn,
+    temples: spData.templesTa,
+    templesTa: spData.templesTa,
+    templesEn: spData.templesEn,
     letters: alphabetRow,
     subham: 'சுபம்.',
     subhamTa: 'சுபம்.',
