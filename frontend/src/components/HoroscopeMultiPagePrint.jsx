@@ -641,7 +641,7 @@ export default function HoroscopeMultiPagePrint({
       render: () => (
         <div className="h-full flex flex-col justify-between">
           <A5SectionBanner num="🏛️" titleEn="Astrologer & AstroJit Platform Details" titleTa="ஜோதிடர் & ஆஸ்ட்ரோஜித் நிறுவன விவரங்கள்" isTa={isTa} />
-          <div className="grid grid-cols-2 gap-3 flex-1 my-1">
+          <div className="grid grid-cols-1 gap-2.5 flex-1 my-1">
             {/* Astrologer Details (Editable by Astrologer) */}
             <div className="border border-[#7A1A22]/60 rounded-sm bg-[#FDFBF7] flex flex-col overflow-hidden">
               <div className="bg-[#7A1A22] text-amber-100 px-2.5 py-1 text-[12px] font-black uppercase tracking-wide flex items-center justify-between">
@@ -690,7 +690,7 @@ export default function HoroscopeMultiPagePrint({
                     <div className="text-[10.8px] font-semibold text-stone-700">{companyBranding?.poweredBy || 'Jishnu Infotech Private Limited'}</div>
                     {companyBranding?.tagline && <div className="text-[10.2px] text-stone-600 mt-0.5 leading-snug">{companyBranding.tagline}</div>}
                   </div>
-                  <div className="border-t border-amber-200 pt-1 grid grid-cols-1 gap-0.5 text-[10.8px]">
+                  <div className="border-t border-amber-200 pt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-[10.8px]">
                     <div><strong>{isTa ? 'இணையம்:' : 'Web:'}</strong> {companyBranding?.website || '---'}</div>
                     <div><strong>{isTa ? 'மின்னஞ்சல்:' : 'Email:'}</strong> {companyBranding?.email || '---'}</div>
                     <div><strong>{isTa ? 'தொலைபேசி:' : 'Phone:'}</strong> <span className="font-mono">{companyBranding?.phone || '---'}</span></div>

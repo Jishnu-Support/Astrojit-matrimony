@@ -54,6 +54,7 @@ import DailyPanchangam from '../components/DailyPanchangam';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
 import PrasannamView from '../components/PrasannamView';
+import BabyNamingView from '../components/BabyNamingView';
 import MatchmakingRequestA4Print from '../components/MatchmakingRequestA4Print';
 import { printElementById } from '../utils/printHelper';
 import ConsultationRoomModal from '../components/ConsultationRoomModal';
@@ -4028,6 +4029,9 @@ Shubham Bhavatu! 🙏`;
 
       {/* TAB: Prasannam (Horary) */}
       {activeTab === 'prasannam' && <PrasannamView />}
+
+      {/* TAB: Kuzhandhai Jathagam / Baby Naming */}
+      {activeTab === 'baby-naming' && <BabyNamingView />}
 
       {/* TAB 4: Astrologer Profile & 1-Pager Letterhead Branding Settings */}
       {activeTab === 'profile' && (

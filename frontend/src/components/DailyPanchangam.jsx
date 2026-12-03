@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Sun, Moon, ShieldAlert, Award, ChevronLeft, ChevronRight, Sparkles, MessageCircle, MapPin, Search, X, Printer } from 'lucide-react';
+import { Sun, Moon, ShieldAlert, Award, ChevronLeft, ChevronRight, Sparkles, MessageCircle, MapPin, Search, X, Printer, Clock } from 'lucide-react';
 import { useLang } from '../i18n';
 import { API } from '../api';
 import { GEO_DATA, parseCoordinateToDec } from '../data/geoCoordinates';
@@ -779,6 +779,196 @@ export default function DailyPanchangam() {
   const yogaData = getYogaDetails();
   const karanaData = getKaranaDetails();
 
+  // Current Graha Horai (ஹோரை கணிதம் - Reference table: 6 AM to 6 AM hourly slots)
+  const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const h = new Date().getHours();
+      setCurrentHour((prev) => (prev !== h ? h : prev));
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const currentHora = useMemo(() => {
+    // 7-planet Chaldean sequence matching reference table
+    const HORA_CYCLE = [
+      { key: 'Sun', ta: 'சூரியன்', taHora: 'சூரிய ஹோரை', en: 'Sun', auspicious: false, noteTa: 'அரசு / தந்தை வழி / அதிகாரப் பணிகள்', noteEn: 'Authority & leadership tasks; avoid new deals' },
+      { key: 'Venus', ta: 'சுக்கிரன்', taHora: 'சுக்கிர ஹோரை', en: 'Venus', auspicious: true, noteTa: 'சுப காரியங்கள், ஆடை ஆபரணம், கலை, நிதி', noteEn: 'Auspicious for marriage, arts, luxury & finance' },
+      { key: 'Mercury', ta: 'புதன்', taHora: 'புத ஹோரை', en: 'Mercury', auspicious: true, noteTa: 'கல்வி, வியாபாரம், எழுத்து, கணக்கு, பயணம்', noteEn: 'Auspicious for study, trade, writing & travel' },
+      { key: 'Moon', ta: 'சந்திரன்', taHora: 'சந்திர ஹோரை', en: 'Moon', auspicious: true, noteTa: 'மன அமைதி, பயணம், புதிய முயற்சிகள், நீர் சார்ந்தவை', noteEn: 'Auspicious for travel, new starts & peace' },
+      { key: 'Saturn', ta: 'சனி', taHora: 'சனி ஹோரை', en: 'Saturn', auspicious: false, noteTa: 'கவனமாக இருக்கவும்; கடின உழைப்பு, இரும்பு/நிலம்', noteEn: 'Caution for auspicious starts; good for steady labour' },
+      { key: 'Jupiter', ta: 'குரு', taHora: 'குரு ஹோரை', en: 'Jupiter', auspicious: true, noteTa: 'அனைத்து சுப காரியங்கள், வழிபாடு, ஆலோசனை', noteEn: 'Highly auspicious for all good deeds & worship' },
+      { key: 'Mars', ta: 'செவ்வாய்', taHora: 'செவ்வாய் ஹோரை', en: 'Mars', auspicious: false, noteTa: 'கவனமாக இருக்கவும்; தைரியம், சொத்து, மருத்துவம்', noteEn: 'Caution for calm talks; suited for bold action' },
+    ];
+    // Weekday 6–7 AM starting index in HORA_CYCLE: Sun(0)->0, Mon(1)->3, Tue(2)->6, Wed(3)->2, Thu(4)->5, Fri(5)->1, Sat(6)->4
+    const WEEKDAY_START = [0, 3, 6, 2, 5, 1, 4];
+
+    const parsedDate = selectedDate ? new Date(`${selectedDate}T00:00:00`) : new Date();
+    const dow = Number.isNaN(parsedDate.getTime()) ? new Date().getDay() : parsedDate.getDay();
+    const slotIdx = (currentHour - 6 + 24) % 24;
+    const hora = HORA_CYCLE[(WEEKDAY_START[dow] + slotIdx) % 7];
+
+    const fmtHour = (h) => {
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12}`;
+    };
+    const nextHour = (currentHour + 1) % 24;
+    const amPmStart = currentHour >= 12 ? 'PM' : 'AM';
+    const amPmEnd = nextHour >= 12 ? 'PM' : 'AM';
+    const slotLabel = `${fmtHour(currentHour)}:00 ${amPmStart} – ${fmtHour(nextHour)}:00 ${amPmEnd}`;
+
+    let periodTa = 'காலை';
+    let periodEn = 'Morning';
+    if (currentHour >= 6 && currentHour < 12) {
+      periodTa = 'காலை'; periodEn = 'Morning';
+    } else if (currentHour >= 12 && currentHour < 15) {
+      periodTa = 'பகல்'; periodEn = 'Midday';
+    } else if (currentHour >= 15 && currentHour < 18) {
+      periodTa = 'பிற்பகல்'; periodEn = 'Afternoon';
+    } else if (currentHour >= 18 && currentHour < 21) {
+      periodTa = 'மாலை'; periodEn = 'Evening';
+    } else if (currentHour >= 21 || currentHour < 3) {
+      periodTa = 'இரவு'; periodEn = 'Night';
+    } else {
+      periodTa = 'பின்இரவு'; periodEn = 'Late Night';
+    }
+
+    return { ...hora, slotLabel, periodTa, periodEn };
+  }, [selectedDate, currentHour]);
+
+  // Subha Neram (சுபஹோரைகள்) & Gowri Nalla Neram (கௌரி பஞ்சாங்கம்) - Page 151 Reference
+  const [currentMinute, setCurrentMinute] = useState(() => new Date().getMinutes());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = new Date();
+      setCurrentMinute(now.getMinutes());
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const subhaNeram = useMemo(() => {
+    const SUBHA_TABLE = [
+      {
+        dayTa: 'ஞாயிறு', dayEn: 'Sunday',
+        morningTa: '7:30 – 10:00', morningEn: '7:30 AM – 10:00 AM',
+        afternoonTa: '2:00 – 4:30', afternoonEn: '2:00 PM – 4:30 PM',
+        nightTa: '9:00 – 12:00', nightEn: '9:00 PM – 12:00 AM',
+        actTa: 'மருந்து உண்ண, மேலானோர் பேட்டி காண, பிரயாணம் செய்ய',
+        actEn: 'Taking medicine, meeting elders/authorities, travelling',
+      },
+      {
+        dayTa: 'திங்கள்', dayEn: 'Monday',
+        morningTa: '6:00 – 7:00', morningEn: '6:00 AM – 7:00 AM',
+        afternoonTa: '12:00 – 2:00', afternoonEn: '12:00 PM – 2:00 PM',
+        nightTa: '6:00 – 9:00, 10:00 – 11:00', nightEn: '6:00 PM – 9:00 PM, 10:00 PM – 11:00 PM',
+        actTa: 'புதுநகை வாங்க, ஆடை உடுத்த, புதுக்கடை திறக்க',
+        actEn: 'Buying new jewelry, wearing new clothes, opening new shop',
+      },
+      {
+        dayTa: 'செவ்வாய்', dayEn: 'Tuesday',
+        morningTa: '10:30 – 11:00', morningEn: '10:30 AM – 11:00 AM',
+        afternoonTa: '12:00 – 1:00, 4:30 – 6:00', afternoonEn: '12:00 PM – 1:00 PM, 4:30 PM – 6:00 PM',
+        nightTa: '7:00 – 8:00, 10:00 – 12:00', nightEn: '7:00 PM – 8:00 PM, 10:00 PM – 12:00 AM',
+        actTa: 'ஆபரேஷன் சிகிச்சை செய்ய, ஆயுதஞ் செய்ய, யந்திரம் தயாரிக்க',
+        actEn: 'Medical/surgical treatment, making tools, preparing yantras',
+      },
+      {
+        dayTa: 'புதன்', dayEn: 'Wednesday',
+        morningTa: '9:00 – 10:00', morningEn: '9:00 AM – 10:00 AM',
+        afternoonTa: '1:30 – 3:00, 4:00 – 5:00', afternoonEn: '1:30 PM – 3:00 PM, 4:00 PM – 5:00 PM',
+        nightTa: '7:00 – 10:00, 11:00 – 12:00', nightEn: '7:00 PM – 10:00 PM, 11:00 PM – 12:00 AM',
+        actTa: 'கலை பயில, கணிதாரம்பம் செய்ய, பொன் உருக்க, வியாபாரம் செய்ய',
+        actEn: 'Learning arts, starting accounts/math, melting gold, trade & business',
+      },
+      {
+        dayTa: 'வியாழன்', dayEn: 'Thursday',
+        morningTa: '9:00 – 10:30', morningEn: '9:00 AM – 10:30 AM',
+        afternoonTa: '1:00 – 1:30, 4:30 – 6:00', afternoonEn: '1:00 PM – 1:30 PM, 4:30 PM – 6:00 PM',
+        nightTa: '6:00 – 7:00, 8:00 – 9:00', nightEn: '6:00 PM – 7:00 PM, 8:00 PM – 9:00 PM',
+        actTa: 'மேலோர் கண் காண, கடன் தீர்க்க, புதுவஸ்திரம் வாங்க',
+        actEn: 'Meeting elders/authorities, clearing debts, buying new clothes',
+      },
+      {
+        dayTa: 'வெள்ளி', dayEn: 'Friday',
+        morningTa: '6:00 – 9:00', morningEn: '6:00 AM – 9:00 AM',
+        afternoonTa: '1:00 – 1:30, 5:00 – 6:00', afternoonEn: '1:00 PM – 1:30 PM, 5:00 PM – 6:00 PM',
+        nightTa: '8:00 – 9:00, 10:30 – 11:00', nightEn: '8:00 PM – 9:00 PM, 10:30 PM – 11:00 PM',
+        actTa: 'ஆபரணம் அணிய, தொழில் தொடங்க, சுபம் பேச',
+        actEn: 'Wearing jewelry, starting business/work, auspicious talks',
+      },
+      {
+        dayTa: 'சனி', dayEn: 'Saturday',
+        morningTa: '7:00 – 7:30, 10:30 – 12:00', morningEn: '7:00 AM – 7:30 AM, 10:30 AM – 12:00 PM',
+        afternoonTa: '12:00 – 1:00, 5:00 – 6:00', afternoonEn: '12:00 PM – 1:00 PM, 5:00 PM – 6:00 PM',
+        nightTa: '6:00 – 7:30, 9:00 – 10:00', nightEn: '6:00 PM – 7:30 PM, 9:00 PM – 10:00 PM',
+        actTa: 'ஆயுதம் பழக, யாத்திரை போக, வாடகை செய்ய',
+        actEn: 'Practicing tools, going on pilgrimage/journey, renting/leasing',
+      },
+    ];
+    const parsedDate = selectedDate ? new Date(`${selectedDate}T00:00:00`) : new Date();
+    const dow = Number.isNaN(parsedDate.getTime()) ? new Date().getDay() : parsedDate.getDay();
+    return SUBHA_TABLE[dow];
+  }, [selectedDate]);
+
+  const gowriNallaNeram = useMemo(() => {
+    const GOWRI_META = {
+      Uthi: { ta: 'உத்தி', en: 'Uthi', auspicious: true },
+      Amirdham: { ta: 'அமுதம்', en: 'Amirdham', auspicious: true },
+      Rogam: { ta: 'ரோகம்', en: 'Rogam', auspicious: false },
+      Labam: { ta: 'லாபம்', en: 'Labam', auspicious: true },
+      Dhanam: { ta: 'தனம்', en: 'Dhanam', auspicious: true },
+      Sugam: { ta: 'சுகம்', en: 'Sugam', auspicious: true },
+      Soram: { ta: 'சோரம்', en: 'Soram', auspicious: false },
+      Visham: { ta: 'விஷம்', en: 'Visham', auspicious: false },
+    };
+    const DAY_SLOTS = [
+      '6:00 – 7:30 AM', '7:30 – 9:00 AM', '9:00 – 10:30 AM', '10:30 – 12:00 PM',
+      '12:00 – 1:30 PM', '1:30 – 3:00 PM', '3:00 – 4:30 PM', '4:30 – 6:00 PM',
+    ];
+    const NIGHT_SLOTS = [
+      '6:00 – 7:30 PM', '7:30 – 9:00 PM', '9:00 – 10:30 PM', '10:30 – 12:00 AM',
+      '12:00 – 1:30 AM', '1:30 – 3:00 AM', '3:00 – 4:30 AM', '4:30 – 6:00 AM',
+    ];
+    // Exact Gowri Panchangam table (Sunday=0 .. Saturday=6)
+    const GOWRI_DAY = [
+      ['Uthi', 'Amirdham', 'Rogam', 'Labam', 'Dhanam', 'Sugam', 'Soram', 'Visham'],
+      ['Amirdham', 'Visham', 'Soram', 'Labam', 'Dhanam', 'Uthi', 'Soram', 'Uthi'],
+      ['Rogam', 'Labam', 'Visham', 'Sugam', 'Amirdham', 'Soram', 'Uthi', 'Dhanam'],
+      ['Labam', 'Uthi', 'Sugam', 'Rogam', 'Sugam', 'Labam', 'Dhanam', 'Amirdham'],
+      ['Dhanam', 'Sugam', 'Soram', 'Visham', 'Uthi', 'Amirdham', 'Rogam', 'Labam'],
+      ['Sugam', 'Soram', 'Visham', 'Uthi', 'Amirdham', 'Rogam', 'Labam', 'Dhanam'],
+      ['Soram', 'Visham', 'Uthi', 'Amirdham', 'Rogam', 'Labam', 'Dhanam', 'Sugam'],
+    ];
+    const GOWRI_NIGHT = [
+      ['Dhanam', 'Sugam', 'Soram', 'Visham', 'Uthi', 'Amirdham', 'Rogam', 'Labam'],
+      ['Soram', 'Rogam', 'Uthi', 'Amirdham', 'Sugam', 'Visham', 'Labam', 'Amirdham'],
+      ['Uthi', 'Sugam', 'Labam', 'Soram', 'Visham', 'Dhanam', 'Amirdham', 'Rogam'],
+      ['Dhanam', 'Amirdham', 'Rogam', 'Visham', 'Dhanam', 'Visham', 'Soram', 'Sugam'],
+      ['Uthi', 'Soram', 'Amirdham', 'Labam', 'Rogam', 'Rogam', 'Labam', 'Sugam'],
+      ['Soram', 'Labam', 'Rogam', 'Dhanam', 'Amirdham', 'Labam', 'Dhanam', 'Amirdham'],
+      ['Labam', 'Sugam', 'Visham', 'Sugam', 'Soram', 'Uthi', 'Amirdham', 'Rogam'],
+    ];
+
+    const parsedDate = selectedDate ? new Date(`${selectedDate}T00:00:00`) : new Date();
+    const dow = Number.isNaN(parsedDate.getTime()) ? new Date().getDay() : parsedDate.getDay();
+
+    const dayList = GOWRI_DAY[dow].map((k, idx) => ({ time: DAY_SLOTS[idx], ...GOWRI_META[k] }));
+    const nightList = GOWRI_NIGHT[dow].map((k, idx) => ({ time: NIGHT_SLOTS[idx], ...GOWRI_META[k] }));
+
+    // Determine current 90-min slot index from 6:00 AM
+    const totalMinsFrom6AM = ((currentHour * 60 + currentMinute) - 360 + 1440) % 1440;
+    const gowriSlotIdx = Math.floor(totalMinsFrom6AM / 90); // 0..7 day, 8..15 night
+    const isDay = gowriSlotIdx < 8;
+    const current = isDay ? dayList[gowriSlotIdx] : nightList[gowriSlotIdx - 8];
+
+    return {
+      current,
+      isDay,
+      dayAuspicious: dayList.filter((s) => s.auspicious),
+      nightAuspicious: nightList.filter((s) => s.auspicious),
+    };
+  }, [selectedDate, currentHour, currentMinute]);
+
   const [janmaNakIdx, setJanmaNakIdx] = useState(() => {
     const saved = localStorage.getItem('astrojit_janma_nak');
     return saved !== null && saved !== '' ? Number(saved) : -1;
@@ -813,6 +1003,50 @@ export default function DailyPanchangam() {
     const chandra = janmaRasiIdx >= 0 && todayMoonRasiIdx >= 0 ? computeChandrabalam(janmaRasiIdx, todayMoonRasiIdx) : null;
     return { tara, chandra, todayNakIdx, todayMoonRasiIdx };
   }, [panchang, nakshatraData, janmaNakIdx, janmaRasiIdx]);
+
+  // Daily Chandrashtamam Rasi/Stars & Vratam / Special Days
+  const dailySpecialInfo = useMemo(() => {
+    if (!panchang) return null;
+    const todayNakIdx = resolveNakshatraIndex(panchang?.nakshatra?.name || nakshatraData?.name);
+    const todayMoonRasiIdx = resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name) >= 0
+      ? resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name)
+      : (todayNakIdx >= 0 ? NAKSHATRA_LIST[todayNakIdx]?.rasiIdx ?? -1 : -1);
+
+    let chandraRasi = null;
+    let chandraStars = [];
+    if (todayMoonRasiIdx >= 0) {
+      const chandraRasiIdx = (todayMoonRasiIdx + 5) % 12; // Moon is in 8th from this Janma Rasi
+      chandraRasi = RASI_LIST[chandraRasiIdx] || null;
+      chandraStars = NAKSHATRA_LIST.filter((n) => n.rasiIdx === chandraRasiIdx);
+    }
+
+    const tithiRaw = String(panchang?.tithi?.name || '').toLowerCase();
+    const pakshaRaw = String(panchang?.tithi?.paksha || '').toLowerCase();
+    const nakRaw = String(panchang?.nakshatra?.name || '').toLowerCase();
+    const isKrishna = pakshaRaw.includes('krishna') || pakshaRaw.includes('தேய்பிறை');
+    const isShukla = pakshaRaw.includes('shukla') || pakshaRaw.includes('வளர்பிறை');
+
+    const vratams = [];
+    if (tithiRaw.includes('amavasya')) vratams.push({ ta: 'அமாவாசை (பித்ரு தர்ப்பணம்)', en: 'Amavasai (Pitru Tarpanam)' });
+    if (tithiRaw.includes('purnima')) vratams.push({ ta: 'பௌர்ணமி விரதம் (சத்யநாராயண / தேவி பூஜை)', en: 'Pournami Vratam (Full Moon Puja)' });
+    if (tithiRaw.includes('ekadashi')) vratams.push({ ta: 'ஏகாதசி விரதம் (மஹா விஷ்ணு வழிபாடு)', en: 'Ekadashi Vratam (Lord Vishnu)' });
+    if (tithiRaw.includes('trayodashi')) vratams.push({ ta: 'பிரதோஷம் (சிவபெருமான் வழிபாடு)', en: 'Pradosham (Lord Shiva Worship)' });
+    if (tithiRaw.includes('chaturthi')) {
+      if (isKrishna) vratams.push({ ta: 'சங்கடஹர சதுர்த்தி (விநாயகர் விரதம்)', en: 'Sankatahara Chaturthi (Ganesha)' });
+      else if (isShukla) vratams.push({ ta: 'சதுர்த்தி விரதம் (விநாயகர் வழிபாடு)', en: 'Vinayaka Chaturthi Vratam' });
+    }
+    if (tithiRaw.includes('shashthi')) vratams.push({ ta: 'சஷ்டி விரதம் (முருகன் வழிபாடு)', en: 'Sashti Vratam (Lord Murugan)' });
+    if (tithiRaw.includes('chaturdashi') && isKrishna) vratams.push({ ta: 'மாத சிவராத்திரி', en: 'Masa Shivaratri' });
+    if (tithiRaw.includes('ashtami')) vratams.push({ ta: 'அஷ்டமி (பைரவர் வழிபாடு)', en: 'Ashtami (Bhairava Worship)' });
+    if (tithiRaw.includes('navami')) vratams.push({ ta: 'நவமி (தேவி / ஸ்ரீ ராமர் வழிபாடு)', en: 'Navami (Devi / Rama Worship)' });
+
+    if (nakRaw.includes('krittika')) vratams.push({ ta: 'கார்த்திகை நட்சத்திரம் (முருகன் வழிபாடு)', en: 'Krittigai Star (Lord Murugan)' });
+    if (nakRaw.includes('ardra')) vratams.push({ ta: 'திருவாதிரை (நடராஜர் வழிபாடு)', en: 'Thiruvadirai (Lord Nataraja)' });
+    if (nakRaw.includes('shravana')) vratams.push({ ta: 'திருவோணம் (பெருமாள் வழிபாடு)', en: 'Thiruvonam (Lord Perumal)' });
+    if (nakRaw.includes('rohini')) vratams.push({ ta: 'ரோகிணி (கிருஷ்ணர் வழிபாடு)', en: 'Rohini (Lord Krishna)' });
+
+    return { chandraRasi, chandraStars, vratams };
+  }, [panchang, nakshatraData]);
 
   const lordLabel = lang === 'ta' ? 'அதிபதி:' : lang === 'kn' ? 'ಅಧಿಪತಿ:' : lang === 'hi' ? 'स्वामी:' : 'Lord:';
   const deityLabel = lang === 'ta' ? 'தெய்வம்:' : lang === 'kn' ? 'ದೇವತೆ:' : lang === 'hi' ? 'देवता:' : 'Deity:';
@@ -1326,8 +1560,29 @@ export default function DailyPanchangam() {
               <span>{lang === 'ta' ? 'A4 அச்சு / PDF' : 'Print / Save PDF'}</span>
             </button>
           </div>
+
+          {/* Ganesha Icon & Invocation Sloka */}
+          <div className="bg-gradient-to-r from-amber-50/90 via-[#FFFDF8] to-amber-50/90 dark:from-[#231B16] dark:via-[#1E1815] dark:to-[#231B16] border border-amber-300/80 dark:border-amber-800/50 rounded-2xl px-4 py-3.5 shadow-2xs flex flex-col items-center text-center gap-2">
+            <img
+              src="/deity-ganesha.jpg"
+              alt={lang === 'ta' ? 'ஸ்ரீ மஹா கணபதி' : 'Lord Ganesha'}
+              className="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover border-2 border-amber-400 dark:border-amber-600 shadow-xs shrink-0"
+              onError={(e) => { e.target.style.display = 'none'; }}
+            />
+            <div className="min-w-0 max-w-2xl">
+              <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                {lang === 'ta' ? 'ॐ ஓம் ஸ்ரீ கணேசாய நம: · விநாயகர் துதி' : 'ॐ Om Sri Ganeshaya Namah · Ganesha Sloka'}
+              </div>
+              <p className="text-xs sm:text-[13px] font-bold text-[#7A1A22] dark:text-amber-100 leading-snug mt-0.5">
+                {lang === 'ta'
+                  ? 'சுக்லாம்பரதரம் விஷ்ணும் சசிவர்ணம் சதுர்புஜம் | ப்ரஸன்ன வதனம் த்யாயேத் ஸர்வ விக்னோப சாந்தயே ||'
+                  : 'Shuklambaradharam Vishnum Shashivarnam Chaturbhujam | Prasannavadanam Dhyayet Sarva Vighnopashantaye ||'}
+              </p>
+            </div>
+          </div>
+
           {/* 5 Angas */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 print:grid-cols-5 gap-3 print:gap-2">
             <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs hover:border-amber-400 transition-all">
               <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">1. {t('vaar')}</span>
               <h4 className="text-base font-bold text-slate-900 dark:text-stone-100 mt-0.5">{vaarData.name}</h4>
@@ -1410,9 +1665,57 @@ export default function DailyPanchangam() {
             </div>
           </div>
 
+          {/* Today's Chandrashtamam Alert & Vratam / Special Days */}
+          {dailySpecialInfo && (
+            <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-3 print:gap-2.5">
+              {/* Chandrashtamam Daily Alert */}
+              <div className="bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/60 rounded-xl p-3.5 shadow-xs space-y-1">
+                <span className="text-[10px] uppercase font-bold text-rose-800 dark:text-rose-300 tracking-wider block">
+                  {lang === 'ta' ? '🔴 இன்றைய சந்திராஷ்டமம் (Chandrashtamam)' : '🔴 Today’s Chandrashtamam Alert'}
+                </span>
+                {dailySpecialInfo.chandraRasi ? (
+                  <>
+                    <div className="text-sm sm:text-base font-black text-rose-900 dark:text-rose-200">
+                      {lang === 'ta' ? `${dailySpecialInfo.chandraRasi.ta} ராசி` : dailySpecialInfo.chandraRasi.en}
+                    </div>
+                    <p className="text-[11px] text-rose-800/90 dark:text-rose-300 font-medium">
+                      {lang === 'ta' ? 'நட்சத்திரங்கள்: ' : 'Affected Stars: '}
+                      {dailySpecialInfo.chandraStars.map((s) => (lang === 'ta' ? s.ta : s.en)).join(', ')}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500">—</p>
+                )}
+              </div>
+
+              {/* Today's Vratam / Special Days */}
+              <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 rounded-xl p-3.5 shadow-xs space-y-1.5">
+                <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 tracking-wider block">
+                  {lang === 'ta' ? '🙏 இன்றைய விரதம் / விசேஷ நாட்கள்' : '🙏 Today’s Vratam & Special Observances'}
+                </span>
+                {dailySpecialInfo.vratams.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {dailySpecialInfo.vratams.map((v, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-stone-900/70 border border-amber-300/80 dark:border-amber-700/60 text-[11px] font-bold text-[#7A1A22] dark:text-amber-200"
+                      >
+                        {lang === 'ta' ? v.ta : v.en}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs font-semibold text-stone-700 dark:text-stone-300">
+                    {lang === 'ta' ? 'இன்று பொதுவான சுப தினம் (வழக்கமான வழிபாடு உகந்தது)' : 'Regular Panchangam Day — suitable for daily prayers & routine work'}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Additional Tamil Panchangam Calculations: Soolam, Nokku Naal, Amirthathi Yogam */}
           {(panchang.soolam || panchang.nokkuNaal || panchang.amirthathiYogam) && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-3 print:gap-2">
               {/* 1. Soolam */}
               {panchang.soolam && (
                 <div className="bg-white dark:bg-[#1E1815] border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3.5 shadow-xs space-y-1">
@@ -1481,7 +1784,7 @@ export default function DailyPanchangam() {
           )}
 
           {/* Sun & Moon Timings */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-amber-50/50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-2.5 bg-amber-50/50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 rounded-xl p-3 text-center">
             <div className="flex flex-col items-center justify-center p-1.5">
               <Sun className="w-5 h-5 text-amber-600 mb-1" />
               <span className="text-[11px] text-slate-500 dark:text-stone-400 font-medium">{t('sunrise')}</span>
@@ -1505,7 +1808,7 @@ export default function DailyPanchangam() {
           </div>
 
           {/* Muhurats Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 print:gap-2.5">
             {/* Auspicious */}
             <div className="bg-white dark:bg-[#1E1815] border border-emerald-200 dark:border-emerald-800/50 rounded-2xl p-4 sm:p-5 shadow-2xs">
               <h3 className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2 mb-3 pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
@@ -1544,6 +1847,162 @@ export default function DailyPanchangam() {
                 <div className="flex justify-between items-center bg-rose-50/70 dark:bg-rose-950/30 p-2.5 rounded-xl border border-rose-100 dark:border-rose-900/40">
                   <span className="font-medium text-slate-700 dark:text-stone-300">{t('gulikaKalam')}:</span>
                   <span className="font-semibold text-slate-800 dark:text-stone-200">{panchang.timings?.gulikaKalam || '10:30 AM - 12:00 PM'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Current Graha Horai (நடப்பு கிரக ஹோரை) */}
+          <div className={`rounded-2xl p-4 sm:p-5 border shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            currentHora.auspicious
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60'
+              : 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/60'
+          }`}>
+            <div className="flex items-start gap-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                currentHora.auspicious
+                  ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
+              }`}>
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    {lang === 'ta' ? 'நடப்பு கிரக ஹோரை' : 'Current Graha Horai'}
+                  </span>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-stone-800/80 text-stone-700 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700/80">
+                    {lang === 'ta' ? currentHora.periodTa : currentHora.periodEn} · {currentHora.slotLabel}
+                  </span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                  <span className="text-base sm:text-lg font-extrabold text-stone-900 dark:text-stone-100">
+                    {lang === 'ta' ? currentHora.taHora : `${currentHora.en} Hora`}
+                  </span>
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
+                    currentHora.auspicious
+                      ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200'
+                      : 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200'
+                  }`}>
+                    {currentHora.auspicious
+                      ? (lang === 'ta' ? 'சுப ஹோரை' : 'Auspicious')
+                      : (lang === 'ta' ? 'கவன ஹோரை' : 'Caution')}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-600 dark:text-stone-300 mt-1">
+                  {lang === 'ta' ? currentHora.noteTa : currentHora.noteEn}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Subha Neram (சுபஹோரைகள்) & Gowri Nalla Neram (கௌரி நல்ல நேரம்) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 print:gap-2.5">
+            {/* 1. Subha Neram / Subha Horaikal */}
+            <div className="bg-white dark:bg-[#1E1815] border border-emerald-200 dark:border-emerald-800/50 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
+                <h3 className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-emerald-600" />
+                  {lang === 'ta' ? 'சுப நேரம் (சுபஹோரைகள்)' : 'Subha Neram (Subha Horaikal)'}
+                </h3>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
+                  {lang === 'ta' ? subhaNeram.dayTa : subhaNeram.dayEn}
+                </span>
+              </div>
+              <div className="space-y-2 text-xs">
+                <div className="flex justify-between items-center gap-2 bg-emerald-50/60 dark:bg-emerald-950/30 px-3 py-2 rounded-xl border border-emerald-100 dark:border-emerald-900/40">
+                  <span className="font-semibold text-slate-700 dark:text-stone-300">
+                    {lang === 'ta' ? 'காலை:' : 'Morning:'}
+                  </span>
+                  <span className="font-bold text-emerald-800 dark:text-emerald-300 text-right">
+                    {lang === 'ta' ? subhaNeram.morningTa : subhaNeram.morningEn}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center gap-2 bg-emerald-50/60 dark:bg-emerald-950/30 px-3 py-2 rounded-xl border border-emerald-100 dark:border-emerald-900/40">
+                  <span className="font-semibold text-slate-700 dark:text-stone-300">
+                    {lang === 'ta' ? 'பகல்:' : 'Afternoon:'}
+                  </span>
+                  <span className="font-bold text-emerald-800 dark:text-emerald-300 text-right">
+                    {lang === 'ta' ? subhaNeram.afternoonTa : subhaNeram.afternoonEn}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center gap-2 bg-emerald-50/60 dark:bg-emerald-950/30 px-3 py-2 rounded-xl border border-emerald-100 dark:border-emerald-900/40">
+                  <span className="font-semibold text-slate-700 dark:text-stone-300">
+                    {lang === 'ta' ? 'இரவு:' : 'Night:'}
+                  </span>
+                  <span className="font-bold text-emerald-800 dark:text-emerald-300 text-right">
+                    {lang === 'ta' ? subhaNeram.nightTa : subhaNeram.nightEn}
+                  </span>
+                </div>
+              </div>
+              <p className="text-[11.5px] text-slate-600 dark:text-stone-300 bg-stone-50 dark:bg-stone-900/50 rounded-xl px-3 py-2 border border-stone-200/70 dark:border-stone-800">
+                <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                  {lang === 'ta' ? 'சுப காரியங்கள்: ' : 'Best For: '}
+                </span>
+                {lang === 'ta' ? subhaNeram.actTa : subhaNeram.actEn}
+              </p>
+            </div>
+
+            {/* 2. Gowri Nalla Neram (கௌரி பஞ்சாங்கம்) */}
+            <div className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-amber-100 dark:border-amber-900/40">
+                <h3 className="text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider flex items-center gap-2">
+                  <Award className="w-4 h-4 text-amber-600" />
+                  {lang === 'ta' ? 'கௌரி நல்ல நேரம்' : 'Gowri Nalla Neram'}
+                </h3>
+                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  gowriNallaNeram.current.auspicious
+                    ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200'
+                    : 'bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200'
+                }`}>
+                  {lang === 'ta' ? 'இப்போது: ' : 'Now: '}
+                  {lang === 'ta' ? gowriNallaNeram.current.ta : gowriNallaNeram.current.en}
+                </span>
+              </div>
+
+              <div className={`text-xs rounded-xl px-3 py-2 border flex items-center justify-between gap-2 ${
+                gowriNallaNeram.current.auspicious
+                  ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200'
+              }`}>
+                <span className="font-semibold">
+                  {gowriNallaNeram.isDay
+                    ? (lang === 'ta' ? 'பகல் நடப்பு' : 'Current Day Slot')
+                    : (lang === 'ta' ? 'இரவு நடப்பு' : 'Current Night Slot')} ({gowriNallaNeram.current.time})
+                </span>
+                <span className="font-bold">
+                  {lang === 'ta' ? gowriNallaNeram.current.ta : gowriNallaNeram.current.en}
+                  {' · '}
+                  {gowriNallaNeram.current.auspicious
+                    ? (lang === 'ta' ? 'நல்ல நேரம்' : 'Auspicious')
+                    : (lang === 'ta' ? 'தவிர்க்கவும்' : 'Avoid')}
+                </span>
+              </div>
+
+              <div className="space-y-2 text-[11px]">
+                <div>
+                  <span className="font-bold text-slate-700 dark:text-stone-300 block mb-1">
+                    {lang === 'ta' ? 'பகல் கௌரி நல்ல நேரம்:' : 'Daytime Gowri Nalla Neram:'}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {gowriNallaNeram.dayAuspicious.map((slot, idx) => (
+                      <span key={idx} className="px-2 py-1 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200 font-medium">
+                        {slot.time} ({lang === 'ta' ? slot.ta : slot.en})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className="font-bold text-slate-700 dark:text-stone-300 block mb-1">
+                    {lang === 'ta' ? 'இரவு கௌரி நல்ல நேரம்:' : 'Nighttime Gowri Nalla Neram:'}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {gowriNallaNeram.nightAuspicious.map((slot, idx) => (
+                      <span key={idx} className="px-2 py-1 rounded-lg bg-amber-50/80 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 font-medium">
+                        {slot.time} ({lang === 'ta' ? slot.ta : slot.en})
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>

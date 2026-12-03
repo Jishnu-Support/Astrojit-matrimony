@@ -14,6 +14,7 @@ import ConsultationRoomModal from '../components/ConsultationRoomModal';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
 import PrasannamView from '../components/PrasannamView';
+import BabyNamingView from '../components/BabyNamingView';
 
 export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -425,6 +426,9 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
 
       {/* Tab: Prasannam (Horary) */}
       {activeTab === 'prasannam' && <PrasannamView />}
+
+      {/* Tab: Kuzhandhai Jathagam / Baby Naming */}
+      {activeTab === 'baby-naming' && <BabyNamingView />}
 
       {/* Tab 4: Marketplace */}
       {activeTab === 'marketplace' && (

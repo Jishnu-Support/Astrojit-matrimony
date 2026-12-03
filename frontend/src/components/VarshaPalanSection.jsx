@@ -79,24 +79,36 @@ export default function VarshaPalanSection({ horoscope, isTamil }) {
   const currentYear = new Date().getFullYear();
   const [targetYear, setTargetYear] = useState(currentYear);
 
-  const dobStr = horoscope?.birthDetails?.dob || '';
-  const birthYear = parseInt(dobStr.split('-')[0], 10) || currentYear - 25;
+  const meta = horoscope?.meta || horoscope?.birthDetails || {};
+  const dobStr = meta.dob || '';
+  const parsedDob = useMemo(() => {
+    if (!dobStr) return null;
+    const dp = String(dobStr).trim().split(/[-/.]/).map((s) => parseInt(s, 10));
+    if (dp.length !== 3 || dp.some((n) => Number.isNaN(n))) return null;
+    const [y, m, d] = dp[0] > 1000 ? dp : [dp[2], dp[1], dp[0]];
+    if (!y || !m || !d) return null;
+    return { y, m, d };
+  }, [dobStr]);
+
+  const birthYear = parsedDob?.y || currentYear - 25;
   const yearOptions = useMemo(() => {
     const startY = Math.max(birthYear, currentYear - 3);
     return Array.from({ length: 10 }, (_, i) => startY + i);
   }, [birthYear, currentYear]);
 
   const varshaData = useMemo(() => {
-    if (!horoscope?.planets?.length || !dobStr) return null;
+    if (!horoscope?.planets?.length || !parsedDob) return null;
     try {
       const natalSun = horoscope.planets.find((p) => p.id === 'sun');
       const natalLagna = horoscope.planets.find((p) => p.id === 'lagna');
       if (!natalSun || !natalLagna) return null;
 
-      const [, bM, bD] = dobStr.split('-').map(Number);
-      const lat = Number(horoscope.birthDetails?.lat) || 13.0827;
-      const lon = Number(horoscope.birthDetails?.lon) || 80.2707;
-      const utcOffset = Number(horoscope.birthDetails?.utcOffset) || 5.5;
+      const { m: bM, d: bD } = parsedDob;
+      const lat = Number(meta.lat) || 13.0827;
+      const lon = Number(meta.lon) || 80.2707;
+      const utcOffset = typeof meta.utcOffsetNum === 'number' && !Number.isNaN(meta.utcOffsetNum)
+        ? meta.utcOffsetNum
+        : (Number(meta.utcOffset) || 5.5);
 
       // Iteratively solve Solar Return (Varsha Pravesh) when Sidereal Sun == natalSun.longitude
       let estMs = Date.UTC(targetYear, (bM || 1) - 1, bD || 1, 12 - utcOffset, 0, 0);
@@ -184,7 +196,7 @@ export default function VarshaPalanSection({ horoscope, isTamil }) {
     } catch {
       return null;
     }
-  }, [horoscope, dobStr, birthYear, targetYear]);
+  }, [horoscope, parsedDob, meta, birthYear, targetYear]);
 
   if (!varshaData) {
     return (

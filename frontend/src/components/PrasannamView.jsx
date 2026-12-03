@@ -303,7 +303,7 @@ export default function PrasannamView() {
           <span>{useNavamsa ? tr('Prasanna Navamsa (D9)', 'பிரசன்ன நவாம்சம் (D9)') : tr('Prasanna Rasi (D1) — Udaya, Aruda & Kavippu', 'பிரசன்ன ராசி (D1) — உதயம், ஆரூடம் & கவிப்பு')}</span>
           <span className="text-[10px] font-normal text-amber-700 dark:text-amber-400">Thirukanitha</span>
         </div>
-        <div className="grid grid-cols-4 grid-rows-4 gap-0.5 text-[10px] font-bold text-center h-56 border-2 border-amber-700/80 bg-amber-50/20 dark:bg-stone-900 p-0.5 rounded">
+        <div className="grid grid-cols-4 grid-rows-4 gap-0.5 text-[10px] font-bold text-center aspect-square w-full border-2 border-amber-700/80 bg-amber-50/20 dark:bg-stone-900 p-0.5 rounded">
           {SOUTH_INDIAN_GRID.map((cell) => {
             const occ = byRasi[cell.rasi] || [];
             const isUdaya = !useNavamsa && cell.rasi === prasannaData.udayaRasi;
@@ -522,10 +522,11 @@ export default function PrasannamView() {
             </ul>
           </div>
 
-          {/* Rasi & Navamsa Charts */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {renderChart(false)}
-            {renderChart(true)}
+          {/* Prasanna Rasi (D1) Square Chart */}
+          <div className="flex justify-center">
+            <div className="w-full max-w-[440px]">
+              {renderChart(false)}
+            </div>
           </div>
 
           {/* JAMAKOL AARUDAM (DUAL-RING CHART & 8-JAMA ANALYSIS) */}
@@ -555,8 +556,8 @@ export default function PrasannamView() {
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 {/* Dual-Ring Jamakol Chart */}
-                <div className="lg:col-span-7">
-                  <div className="grid grid-cols-4 grid-rows-4 gap-0.5 text-[10px] font-bold text-center h-72 border-2 border-[#7A1A22] bg-amber-50/30 dark:bg-stone-900 p-0.5 rounded-lg">
+                <div className="lg:col-span-7 flex justify-center">
+                  <div className="grid grid-cols-4 grid-rows-4 gap-0.5 text-[10px] font-bold text-center aspect-square w-full max-w-[440px] border-2 border-[#7A1A22] bg-amber-50/30 dark:bg-stone-900 p-0.5 rounded-lg">
                     {SOUTH_INDIAN_GRID.map((cell) => {
                       const innerOcc = prasannaData.planets.filter((p) => p.rasi === cell.rasi);
                       const outerOcc = prasannaData.jamakol.outerByRasi[cell.rasi] || [];

@@ -19,6 +19,7 @@ import { COUNTRIES, GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
 import ShadbalaBarChart from './ShadbalaBarChart';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import VarshaPalanSection from './VarshaPalanSection';
+import PariharamSection from './PariharamSection';
 
 // South Indian Chart Fixed Sign Layout (4x4 Grid)
 // [Pisces(11), Aries(0),   Taurus(1),  Gemini(2) ]
@@ -145,7 +146,7 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
       if (isNowEmpty) {
         setOpenSections({
           1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false,
-          11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false
+          11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false, 21: false, 22: false
         });
       }
     }
@@ -159,7 +160,7 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
     if (isBirthDetailsEmpty) {
       setOpenSections({
         1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false,
-        11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false
+        11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false, 21: false, 22: false
       });
     }
   }, [isBirthDetailsEmpty]);
@@ -184,12 +185,12 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
     if (isInitEmpty) {
       return {
         1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false,
-        11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false
+        11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false, 21: false, 22: false
       };
     }
     return {
       1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true,
-      11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true
+      11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true
     };
   });
 
@@ -222,11 +223,11 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
       notifyDetailsRequired();
       return;
     }
-    setOpenSections({ 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true });
+    setOpenSections({ 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true });
   };
 
   const collapseAllSections = () => {
-    setOpenSections({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false, 11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false, 21: false });
+    setOpenSections({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false, 11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false, 21: false, 22: false });
   };
 
   const jumpToSection = (secNum) => {
@@ -446,8 +447,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
             >
               <option value="">
                 {isBirthDetailsEmpty
-                  ? (isTamil ? '🔒 20 பிரிவுகள் (விவரங்கள் உள்ளிட்ட பின் திறக்கப்படும்)' : '🔒 20 Sections (Enter details above to unlock)')
-                  : (isTamil ? '-- 21 பிரிவுகள் பட்டியல் (தேர்வு செய்க) --' : '-- Select Section to Jump (1 to 21) --')}
+                  ? (isTamil ? '🔒 22 பிரிவுகள் (விவரங்கள் உள்ளிட்ட பின் திறக்கப்படும்)' : '🔒 22 Sections (Enter details above to unlock)')
+                  : (isTamil ? '-- 22 பிரிவுகள் பட்டியல் (தேர்வு செய்க) --' : '-- Select Section to Jump (1 to 22) --')}
               </option>
               <option value="1">{isTamil ? '1. ஜனன விவரக் குறிப்பு' : '1. Birth Summary Details'}</option>
               <option value="2">{isTamil ? '2. வர்க்கச் சக்கரங்கள்' : '2. Divisional Charts'}</option>
@@ -470,6 +471,7 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
               <option value="19">{isTamil ? '19. ஜாதக யோகங்கள் (16 யோகங்கள்)' : '19. Jathaga Yogas (16 Classical Combinations)'}</option>
               <option value="20">{isTamil ? '20. விம்சோத்தரி மகாதிசைகள் & பலன்கள்' : '20. Vimshottari Maha Dashas & Significations'}</option>
               <option value="21">{isTamil ? '21. வருஷ பலன் (தாஜிக முறை)' : '21. Varsha Palan (Tajika Annual Horoscope)'}</option>
+              <option value="22">{isTamil ? '22. பரிகாரம், ஆலயம் & வழிபாடு' : '22. Personalized Pariharam, Temple & Worship'}</option>
             </select>
           </div>
 
@@ -6604,15 +6606,6 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                   </table>
                 </div>
               </div>
-
-              {/* Subham auspicious footer */}
-              <div className="pt-2 text-center">
-                <div className="inline-block px-6 py-2 rounded-2xl bg-amber-100/80 dark:bg-stone-800 border border-amber-900/20 dark:border-amber-500/30 shadow-xs">
-                  <span className="text-sm font-black tracking-widest text-[#7A1A22] dark:text-amber-300">
-                    {isTamil ? (horoscope?.numerologyData?.subham || 'சுபம்.') : (horoscope?.numerologyData?.subhamEn || 'Subham (Auspicious).')}
-                  </span>
-                </div>
-              </div>
             </div>
           )}
         </div>
@@ -7202,9 +7195,11 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                 </p>
               </div>
             </div>
-            <span className={`w-6 h-6 rounded-lg bg-amber-900/10 dark:bg-stone-800 text-[#7A1A22] dark:text-amber-200 flex items-center justify-center text-xs transition-transform duration-200 print:hidden ${openSections[21] ? 'rotate-180' : 'rotate-0'}`}>
-              ▼
-            </span>
+            {renderSectionBadge(21, (
+              <span className="px-2.5 py-1 rounded-lg bg-amber-100/70 dark:bg-amber-950/40 text-[11px] font-bold text-[#7A1A22] dark:text-amber-300">
+                {isTamil ? 'தாஜிக முறை' : 'Tajika Annual'}
+              </span>
+            ))}
           </button>
 
           {openSections[21] && (
@@ -7213,6 +7208,56 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
             </div>
           )}
         </div>
+
+        {/* ======================================================== */}
+        {/* SECTION 22: பரிகாரம், ஆலயம் & வழிபாடு (PARIHARAM & REMEDIES) */}
+        {/* ======================================================== */}
+        <div id="horoscope-section-22" className="bg-white/80 dark:bg-[#251E1A] rounded-2xl border border-amber-900/15 dark:border-amber-500/20 shadow-xs overflow-hidden transition-all">
+          <button
+            type="button"
+            onClick={() => toggleSection(22)}
+            className="w-full p-4 sm:p-5 flex items-center justify-between text-left hover:bg-amber-50/50 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-900/10 dark:bg-amber-500/15 text-[#7A1A22] dark:text-amber-300 font-bold flex items-center justify-center text-xs sm:text-sm shrink-0 font-mono">
+                22
+              </span>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-[#7A1A22] dark:text-[#E8838B] flex items-center gap-2">
+                  <span>🛕</span>
+                  <span>{isTamil ? '22. பரிகாரம், ஆலயம் & வழிபாடு' : '22. Personalized Pariharam, Temple & Worship'}</span>
+                </h2>
+                <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5 line-clamp-1">
+                  {isTamil
+                    ? 'நடப்பு தசை பரிகாரம், நட்சத்திர ஸ்தலம், ஸ்லோகம் & தானம்'
+                    : 'Active Dasha Remedies, Birth Star Temple, Sloka & Charity'}
+                </p>
+              </div>
+            </div>
+            {renderSectionBadge(22, (
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-100/70 dark:bg-emerald-950/40 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                {isTamil ? 'வழிபாடு & பரிகாரம்' : 'Remedies'}
+              </span>
+            ))}
+          </button>
+
+          {openSections[22] && (
+            <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15">
+              <PariharamSection horoscope={horoscope} isTamil={isTamil} />
+            </div>
+          )}
+        </div>
+
+        {/* Subham auspicious footer (always at the end after all sections) */}
+        {!isBirthDetailsEmpty && (
+          <div className="pt-2 text-center">
+            <div className="inline-block px-6 py-2 rounded-2xl bg-amber-100/80 dark:bg-stone-800 border border-amber-900/20 dark:border-amber-500/30 shadow-xs">
+              <span className="text-sm font-black tracking-widest text-[#7A1A22] dark:text-amber-300">
+                {isTamil ? (horoscope?.numerologyData?.subham || 'சுபம்.') : (horoscope?.numerologyData?.subhamEn || 'Subham (All Auspiciousness).')}
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="text-center text-[11px] text-stone-500 py-3 border-t border-amber-900/10 font-serif">
           Astrojit • {isTamil ? 'அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை' : 'All rights reserved'}

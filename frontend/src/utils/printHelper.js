@@ -141,6 +141,15 @@ export function printElementById(elementId, customTitle = 'Astrojit_Document', o
             flex-direction: column !important;
             justify-content: space-between !important;
           }
+          .break-inside-avoid,
+          #printable-daily-panchangam .rounded-xl,
+          #printable-daily-panchangam .rounded-2xl {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
+          #printable-daily-panchangam > * + * {
+            margin-top: 10px !important;
+          }
         </style>
       </head>
       <body>
