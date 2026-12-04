@@ -6554,6 +6554,19 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                           {(isTamil ? (horoscope?.numerologyData?.templesTa || horoscope?.numerologyData?.temples) : (horoscope?.numerologyData?.templesEn || horoscope?.numerologyData?.temples)) || '---'}
                         </td>
                       </tr>
+                      <tr className="hover:bg-amber-50/40 dark:hover:bg-stone-800/30 transition-colors">
+                        <td className="p-2.5 sm:p-3 font-bold text-stone-800 dark:text-stone-200 bg-amber-50/30 dark:bg-stone-900/40 border-r border-amber-900/10 dark:border-amber-500/10">
+                          {isTamil ? 'நட்சத்திர நாம எழுத்துக்கள்' : 'Nakshatra Syllables'}
+                        </td>
+                        <td className="p-2.5 sm:p-3 font-bold text-[#7A1A22] dark:text-amber-300">
+                          {(() => {
+                            const nakIdx = horoscope?.summary?.moonNak ?? horoscope?.planets?.find((p) => p.id === 'moon')?.nakshatra ?? 0;
+                            const sylTa = ['சு, சே, சோ, லா', 'லி, லு, லே, லோ', 'அ, இ, உ, எ', 'ஒ, வா, வி, வு', 'வே, வோ, கா, கி', 'கு, க, ஞ, ச', 'கே, கோ, ஹா, ஹி', 'ஹு, ஹே, ஹோ, டா', 'டி, டு, டே, டோ', 'மா, மி, மு, மே', 'மோ, டா, டி, டு', 'டே, டோ, பா, பி', 'பூ, ஷ, ண, தா', 'பே, போ, ரா, ரி', 'ரு, ரே, ரோ, தா', 'தி, து, தே, தோ', 'நா, நி, நு, நே', 'நோ, யா, யி, யு', 'யே, யோ, பா, பீ', 'பூ, தா, பா, டா', 'பே, போ, ஜா, ஜி', 'ஜு, ஜே, ஜோ, கோ', 'கா, கி, கு, கே', 'கோ, சா, சி, சு', 'சே, சோ, தா, தி', 'து, த, ஞ, தா', 'தே, தோ, சா, சி'];
+                            const sylEn = ['Chu, Che, Cho, La', 'Li, Lu, Le, Lo', 'A, I, U, E', 'O, Va, Vi, Vu', 'Ve, Vo, Ka, Ki', 'Ku, Gha, Ng, Chha', 'Ke, Ko, Ha, Hi', 'Hu, He, Ho, Da', 'Di, Du, De, Do', 'Ma, Mi, Mu, Me', 'Mo, Ta, Ti, Tu', 'Te, To, Pa, Pi', 'Pu, Sha, Na, Tha', 'Pe, Po, Ra, Ri', 'Ru, Re, Ro, Ta', 'Ti, Tu, Te, To', 'Na, Ni, Nu, Ne', 'No, Ya, Yi, Yu', 'Ye, Yo, Bha, Bhi', 'Bhu, Dha, Pha, Dha', 'Bhe, Bho, Ja, Ji', 'Ju, Je, Jo, Gha', 'Ga, Gi, Gu, Ge', 'Go, Sa, Si, Su', 'Se, So, Da, Di', 'Du, Tha, Jha, Da', 'De, Do, Cha, Chi'];
+                            return isTamil ? (sylTa[nakIdx] || '---') : (sylEn[nakIdx] || '---');
+                          })()}
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>

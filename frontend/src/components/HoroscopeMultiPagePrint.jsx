@@ -183,7 +183,7 @@ const HOROSCOPE_38_SECTIONS = [
   { id: 7, titleEn: '7. Ashtamsa (D8) & Dasamsa (D10)', titleTa: '7. அஷ்டாம்சம் (D8) & தசாம்சம் (D10)' },
   { id: 8, titleEn: '8. Dwadasamsa (D12) & Shodasamsa (D16)', titleTa: '8. துவாதசாம்சம் (D12) & ஷோடசாம்சம் (D16)' },
   { id: 9, titleEn: '9. Vimsamsa (D20) & Chaturvimsamsa (D24)', titleTa: '9. விம்சாம்சம் (D20) & சதுர்விம்சாம்சம் (D24)' },
-  { id: 10, titleEn: '10. Bhamsa (D27) & Trimsamsa (D30)', titleTa: '10. பாம்சம் (D27) & திரிம்சாம்சம் (D30)' },
+  { id: 10, titleEn: '10. Saptavimsamsa (D27) & Trimsamsa (D30)', titleTa: '10. சப்தவிம்சாம்சம் (D27) & திரிம்சாம்சம் (D30)' },
   { id: 11, titleEn: '11. Khavedamsa (D40) & Akshavedamsa (D45)', titleTa: '11. கவேதாம்சம் (D40) & அக்ஷவேதாம்சம் (D45)' },
   { id: 12, titleEn: '12. Shashtiamsa (D60)', titleTa: '12. ஷஷ்டியாம்சம் (D60)' },
   { id: 13, titleEn: '13. Vimshottari Dasha, Bhuktis & 9 Antaras (120 Yrs)', titleTa: '13. விம்சோத்தரி திசை, புக்தி & 9 அந்தரங்கள் (120 ஆ)' },
@@ -240,7 +240,7 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
 
   return (
     <div className={`border border-[#7A1A22] bg-white flex flex-col rounded-[2px] overflow-hidden ${sizeClass}`}>
-      <div className={`bg-[#7A1A22] text-amber-100 font-bold text-center tracking-wide uppercase truncate px-1.5 ${compact ? 'text-[10px] py-[2px]' : 'text-[13.5px] py-[3px]'}`}>
+      <div className={`bg-[#7A1A22] text-amber-100 font-bold text-center tracking-wide uppercase truncate px-1.5 shrink-0 ${compact ? 'text-[10px] py-[2px]' : 'text-[13.5px] py-[3px]'}`}>
         {title}
       </div>
       <div className="grid grid-cols-4 grid-rows-4 flex-1 relative">
@@ -278,10 +278,11 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
                     ? (PLANET_SHORT_TA[id] || item?.shortTa || item?.labelTa || id)
                     : (PLANET_SHORT_EN[id] || item?.shortEn || item?.labelEn || id);
                   const isRetro = item?.isRetrograde;
+                  const isLongLabel = String(lbl || '').length > 5;
                   return (
                     <span
                       key={idx}
-                      className={`${compact ? 'text-[9.5px]' : 'text-[13px]'} ${
+                      className={`${compact ? (isLongLabel ? 'text-[7.5px]' : 'text-[9.5px]') : 'text-[13px]'} ${
                         id === 'lagna' ? 'font-black text-[#7A1A22]' : id === 'moon' ? 'font-bold text-indigo-800' : 'font-bold text-stone-900'
                       }`}
                     >
@@ -847,15 +848,19 @@ export default function HoroscopeMultiPagePrint({
           <div className="h-full flex flex-col">
             <A5SectionBanner num="3" titleEn="Nirayana Planetary Positions" titleTa="நிராயண கிரக நிலைகள் அட்டவணை" badge={`Lahiri ${summary?.ayanamshaDMS || ''}`} isTa={isTa} />
             <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-              <table className="w-full border-collapse text-[10.5px] leading-tight">
+              <table className="w-full border-collapse text-[10px] leading-tight">
                 <thead>
                   <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
                     <th className="py-1 px-1">{isTa ? 'கிரகம்' : 'Planet'}</th>
                     <th className="py-1 px-1">{isTa ? 'நிராயண பாகை' : 'Longitude'}</th>
-                    <th className="py-1 px-1">{isTa ? 'நட்சத்திரம் (பா)' : 'Nakshatra (Pd)'}</th>
-                    <th className="py-1 px-1">{isTa ? 'ராசி & பாகை' : 'Rasi & Deg'}</th>
-                    <th className="py-1 px-1 text-center">D9 / {isTa ? 'பா' : 'Bh'}</th>
-                    <th className="py-1 px-1">{isTa ? 'நிலை' : 'Status'}</th>
+                    <th className="py-1 px-1">{isTa ? 'ராசி பாகை' : 'Deg in Sign'}</th>
+                    <th className="py-1 px-1">{isTa ? 'ராசி' : 'Sign (Rasi)'}</th>
+                    <th className="py-1 px-1">{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</th>
+                    <th className="py-1 px-0.5 text-center">{isTa ? 'பா' : 'Pd'}</th>
+                    <th className="py-1 px-1">{isTa ? 'நட்சத்திர அதிபதி' : 'Nak. Lord'}</th>
+                    <th className="py-1 px-1 text-center">D9</th>
+                    <th className="py-1 px-1">{isTa ? 'நிலை' : 'Dignity'}</th>
+                    <th className="py-1 px-0.5 text-center">{isTa ? 'பாவம்' : 'Bh'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-200">
@@ -868,19 +873,15 @@ export default function HoroscopeMultiPagePrint({
                         <td className="py-[2.5px] px-1 font-bold text-[#7A1A22]">
                           {isTa ? (p.info?.ta || '---') : (p.info?.en || '---')}{p.isRetrograde ? (isTa ? ' (வ)' : ' (R)') : ''}
                         </td>
-                        <td className="py-[2.5px] px-1 font-mono text-[10px]">{p.dms || '---'}</td>
-                        <td className="py-[2.5px] px-1">
-                          <span className="font-semibold">{isTa ? (nakObj?.ta || '---') : (nakObj?.en || '---')}</span> ({p.pada || 1}){' '}
-                          <span className="text-[9.5px] text-stone-500">({isTa ? (NAK_LORD_TA[nakObj?.lord] || nakObj?.lord || '---') : (nakObj?.lord || '---')})</span>
-                        </td>
-                        <td className="py-[2.5px] px-1">
-                          <span className="font-semibold">{isTa ? (rasiObj?.ta || '---') : (rasiObj?.en || '---')}</span>{' '}
-                          <span className="font-mono text-[9.5px] text-stone-600">{p.degInSign || ''}</span>
-                        </td>
-                        <td className="py-[2.5px] px-1 text-center text-[10px]">
-                          {isTa ? (navObj?.shortTa || '-') : (navObj?.shortEn || '-')} / {p.bhava || 1}
-                        </td>
-                        <td className="py-[2.5px] px-1 text-[10px] font-semibold">{isTa ? (p.dignityTa || '---') : (p.dignityEn || '---')}</td>
+                        <td className="py-[2.5px] px-1 font-mono text-[9.5px]">{p.dms || '---'}</td>
+                        <td className="py-[2.5px] px-1 font-mono text-[9.5px] text-stone-700">{p.degInSign || '---'}</td>
+                        <td className="py-[2.5px] px-1 font-semibold">{isTa ? (rasiObj?.ta || '---') : (rasiObj?.en || '---')}</td>
+                        <td className="py-[2.5px] px-1 font-semibold">{isTa ? (nakObj?.ta || '---') : (nakObj?.en || '---')}</td>
+                        <td className="py-[2.5px] px-0.5 text-center font-mono">{p.pada || 1}</td>
+                        <td className="py-[2.5px] px-1 text-stone-700">{isTa ? (NAK_LORD_TA[nakObj?.lord] || nakObj?.lord || '---') : (nakObj?.lord || '---')}</td>
+                        <td className="py-[2.5px] px-1 text-center text-[9.5px]">{isTa ? (navObj?.shortTa || '-') : (navObj?.shortEn || '-')}</td>
+                        <td className="py-[2.5px] px-1 text-[9.5px] font-semibold">{isTa ? (p.dignityTa || '---') : (p.dignityEn || '---')}</td>
+                        <td className="py-[2.5px] px-0.5 text-center font-mono">{p.bhava || 1}</td>
                       </tr>
                     );
                   })}
@@ -932,8 +933,8 @@ export default function HoroscopeMultiPagePrint({
       ]);
     }
     if (has(10)) {
-      renderDivisionalPairPage(10, 'sec-10', 'Bhamsa (D27) & Trimsamsa (D30)', 'பாம்சம் (D27) & திரிம்சாம்சம் (D30)', [
-        [isTa ? 'பாம்சம் (D27)' : 'Bhamsa (D27)', 'D27', lagnaRasi],
+      renderDivisionalPairPage(10, 'sec-10', 'Saptavimsamsa (D27) & Trimsamsa (D30)', 'சப்தவிம்சாம்சம் (D27) & திரிம்சாம்சம் (D30)', [
+        [isTa ? 'சப்தவிம்சாம்சம் (D27)' : 'Saptavimsamsa (D27)', 'D27', lagnaRasi],
         [isTa ? 'திரிம்சாம்சம் (D30)' : 'Trimsamsa (D30)', 'D30', lagnaRasi]
       ]);
     }
@@ -1267,37 +1268,45 @@ export default function HoroscopeMultiPagePrint({
             <div className="h-full flex flex-col">
               <A5SectionBanner num="17" titleEn="Dasavarga & Dignity Strength Matrix" titleTa="கிரகங்களின் தசவர்க்கமும் பலமும்" isTa={isTa} />
             <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-              <table className="w-full border-collapse text-[10.8px]">
+              <table className="w-full border-collapse text-[10.5px]">
                 <thead>
                   <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black">
                     <th className="py-1 px-1 text-left">{isTa ? 'வர்க்கம்' : 'Varga'}</th>
                     {headers.map((h, i) => <th key={i} className="py-1 px-0.5 text-center">{h}</th>)}
-                    <th className="py-1 px-0.5 text-center">{isTa ? 'சுப' : 'Sub'}</th>
+                    <th className="py-1 px-1 text-center bg-emerald-50 text-emerald-800">{isTa ? 'சுப' : 'Subha'}</th>
+                    <th className="py-1 px-1 text-center bg-rose-50 text-rose-800">{isTa ? 'அசுப' : 'Asubha'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-200">
                   {rows.map((r, idx) => (
                     <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                      <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{r.key} ({isTa ? r.nameTa : r.nameEn})</td>
+                      <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{isTa ? r.nameTa : r.nameEn}</td>
                       {(r.dignities || []).map((dg, j) => {
-                        const sShort = isTa ? r.signsTa?.[j] : r.signsEn?.[j];
                         const digLabel = isTa
                           ? dg
                           : (dg === 'உ' ? 'Ex' : dg === 'ஆ' ? 'Own' : dg === 'ந' ? 'Fr' : dg === 'ச' ? 'Neu' : dg === 'ப' ? 'En' : dg === 'நீ' ? 'Db' : dg);
                         return (
-                          <td key={j} className="py-0.5 px-0.5 text-center font-semibold">
-                            {sShort ? `${sShort}(${digLabel})` : digLabel}
+                          <td key={j} className="py-0.5 px-0.5 text-center font-bold">
+                            {digLabel}
                           </td>
                         );
                       })}
-                      <td className="py-0.5 px-0.5 text-center font-mono font-bold text-emerald-700">{r.subha}</td>
+                      <td className="py-0.5 px-1 text-center font-mono font-bold text-emerald-700 bg-emerald-50/40">{r.subha}</td>
+                      <td className="py-0.5 px-1 text-center font-mono font-bold text-rose-700 bg-rose-50/40">{r.asubha ?? (10 - (Number(r.subha) || 0))}</td>
                     </tr>
                   ))}
                   {dv.subhaTotals && (
-                    <tr className="bg-amber-50 border-t border-stone-400 font-black">
-                      <td className="py-1 px-1 text-[#7A1A22]">{isTa ? 'சுப / அசுப கூட்டு' : 'Benefic Totals'}</td>
-                      {dv.subhaTotals.slice(0, 10).map((t, j) => <td key={j} className="py-1 px-0.5 text-center font-mono">{t}</td>)}
-                      <td className="py-1 px-0.5 text-center font-mono text-[#7A1A22]">{dv.grandSubha}/{dv.grandTotal}</td>
+                    <tr className="bg-emerald-50 border-t border-stone-400 font-black">
+                      <td className="py-1 px-1 text-emerald-900">{isTa ? 'சுப பலம் (Subha)' : 'Subha Points'}</td>
+                      {dv.subhaTotals.slice(0, 10).map((t, j) => <td key={j} className="py-1 px-0.5 text-center font-mono text-emerald-800">{t}</td>)}
+                      <td colSpan={2} className="py-1 px-1 text-center font-mono text-emerald-900">{dv.grandSubha}</td>
+                    </tr>
+                  )}
+                  {dv.asubhaTotals && (
+                    <tr className="bg-rose-50 border-t border-stone-300 font-black">
+                      <td className="py-1 px-1 text-rose-900">{isTa ? 'அசுப பலம் (Asubha)' : 'Asubha Points'}</td>
+                      {dv.asubhaTotals.slice(0, 10).map((t, j) => <td key={j} className="py-1 px-0.5 text-center font-mono text-rose-800">{t}</td>)}
+                      <td colSpan={2} className="py-1 px-1 text-center font-mono text-rose-900">{dv.grandAsubha}</td>
                     </tr>
                   )}
                 </tbody>
@@ -1315,10 +1324,11 @@ export default function HoroscopeMultiPagePrint({
             <div className="h-full flex flex-col">
               <A5SectionBanner num="18" titleEn="Shodashavarga 16-Division Sign Matrix" titleTa="ஷோடசவர்க்க 16 பிரிவு ராசி அட்டவணை" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-                <table className="w-full border-collapse text-[10px]">
+                <table className="w-full border-collapse text-[9.2px]">
                   <thead>
                     <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black">
                       <th className="py-1 px-1 text-left">{isTa ? 'வர்க்கம்' : 'Varga'}</th>
+                      <th className="py-1 px-1 text-left">{isTa ? 'காரகத்துவம்' : 'Domain'}</th>
                       {shodaKeys.map(k => (
                         <th key={k} className="py-1 px-0.5 text-center">{isTa ? PLANET_SHORT_TA[k] : PLANET_SHORT_EN[k]}</th>
                       ))}
@@ -1327,11 +1337,12 @@ export default function HoroscopeMultiPagePrint({
                   <tbody className="divide-y divide-stone-200">
                     {shoda.map((sv, idx) => (
                       <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                        <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{sv.key}</td>
+                        <td className="py-[2px] px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? (sv.nameTa || sv.key) : (sv.nameEn || sv.key)}</td>
+                        <td className="py-[2px] px-1 text-stone-600 text-[8.5px] leading-tight">{isTa ? (sv.domainTa || '---') : (sv.domainEn || '---')}</td>
                         {shodaKeys.map(k => {
                           const cell = sv.planets?.[k];
                           return (
-                            <td key={k} className="py-0.5 px-0.5 text-center font-semibold">
+                            <td key={k} className="py-[2px] px-0.5 text-center font-semibold">
                               {isTa ? (cell?.signShortTa || '-') : (cell?.signShortEn || '-')}
                             </td>
                           );
@@ -1356,8 +1367,8 @@ export default function HoroscopeMultiPagePrint({
       const av = horoscope?.ashtakavarga || {};
       const sav = av.savPoints || [];
       const bavPlanets = av.bavPlanets || [];
-      const pindas = av.pindas || [];
       const shodList = av.shodhana || [];
+      const pindas = av.pindas?.length ? av.pindas : shodList;
 
       if (has(19)) {
         pages.push({
@@ -1385,6 +1396,16 @@ export default function HoroscopeMultiPagePrint({
                           <td className="py-0.5 px-1 text-center font-mono font-black bg-amber-50/70">{sav[rIdx] ?? '-'}</td>
                         </tr>
                       ))}
+                      <tr className="bg-[#FAF3E0] border-t-2 border-stone-400 font-black">
+                        <td className="py-1 px-1 text-[#7A1A22]">{isTa ? 'மொத்தம்' : 'Total'}</td>
+                        {bavPlanets.map((bp, j) => {
+                          const pSum = bp.total ?? (bp.points || []).reduce((acc, v) => acc + (Number(v) || 0), 0);
+                          return <td key={j} className="py-1 px-0.5 text-center font-mono text-[#7A1A22]">{pSum}</td>;
+                        })}
+                        <td className="py-1 px-1 text-center font-mono bg-[#7A1A22] text-amber-100">
+                          {sav.reduce((acc, v) => acc + (Number(v) || 0), 0) || 337}
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -1467,43 +1488,56 @@ export default function HoroscopeMultiPagePrint({
       }
 
       if (has(20) && pindas.length > 0) {
+        const grahasOnly = pindas.filter((s) => s.key !== 'lagna');
         pages.push({
           key: 'sec-20',
           render: () => (
             <div className="h-full flex flex-col justify-between">
               <div>
-                <A5SectionBanner num="20" titleEn="Ashtakavarga Shodhana & Shodhya Pindas" titleTa="அஷ்டகவர்க்க சோதனை & சோதன பிண்டங்கள்" isTa={isTa} />
+                <A5SectionBanner num="20" titleEn="Ashtakavarga Shodhana & Shodhya Pindas" titleTa="அஷ்டவர்க்கச் சோதனை & சோத்ய பிண்டம்" isTa={isTa} />
                 <div className="border border-stone-400 rounded-sm overflow-hidden mb-1.5">
-                  <table className="w-full border-collapse text-[10.8px]">
+                  <table className="w-full border-collapse text-[9.5px]">
                     <thead>
                       <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
                         <th className="py-1 px-1">{isTa ? 'கிரகம்' : 'Planet'}</th>
-                        <th className="py-1 px-1 text-center">{isTa ? 'மொத்த' : 'Raw'}</th>
+                        <th className="py-1 px-1 text-center">{isTa ? 'மூல பரல்' : 'Raw BAV'}</th>
                         <th className="py-1 px-1 text-center">{isTa ? 'திரிகோண' : 'Trikona'}</th>
-                        <th className="py-1 px-1 text-center">{isTa ? 'ஏகாதி' : 'Ekadhi'}</th>
-                        <th className="py-1 px-1 text-center">{isTa ? 'ராசி' : 'Rasi P'}</th>
-                        <th className="py-1 px-1 text-center">{isTa ? 'கிரக' : 'Graha P'}</th>
-                        <th className="py-1 px-1 text-center bg-amber-100">{isTa ? 'சோதன பிண்டம்' : 'Shodhya'}</th>
+                        <th className="py-1 px-1 text-center">{isTa ? 'சோதித்த' : 'Shodhita'}</th>
+                        <th className="py-1 px-1 text-center">{isTa ? 'ராசி பிண்டம்' : 'Rasi P'}</th>
+                        <th className="py-1 px-1 text-center">{isTa ? 'கிரக பிண்டம்' : 'Graha P'}</th>
+                        <th className="py-1 px-1 text-center bg-amber-100">{isTa ? 'சோத்திய பிண்டம்' : 'Shodhya'}</th>
+                        <th className="py-1 px-1">{isTa ? 'முக்கிய காரகத்துவம்' : 'Primary Domain'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-200">
                       {pindas.map((pd, i) => (
                         <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                          <td className="py-1 px-1 font-bold text-[#7A1A22]">{isTa ? pd.nameTa : pd.nameEn}</td>
-                          <td className="py-1 px-1 text-center font-mono">{pd.rawTotal}</td>
-                          <td className="py-1 px-1 text-center font-mono">{pd.trikonaTotal}</td>
-                          <td className="py-1 px-1 text-center font-mono">{pd.ekadhipatyaTotal}</td>
-                          <td className="py-1 px-1 text-center font-mono">{pd.rasiPinda}</td>
-                          <td className="py-1 px-1 text-center font-mono">{pd.grahaPinda}</td>
-                          <td className="py-1 px-1 text-center font-mono font-black bg-amber-50 text-[#7A1A22]">{pd.shodhyaPinda}</td>
+                          <td className="py-0.5 px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? pd.nameTa : pd.nameEn}</td>
+                          <td className="py-0.5 px-1 text-center font-mono">{pd.rawTotal}</td>
+                          <td className="py-0.5 px-1 text-center font-mono">{pd.trikonaTotal}</td>
+                          <td className="py-0.5 px-1 text-center font-mono font-bold text-emerald-700">{pd.ekadhipatyaTotal}</td>
+                          <td className="py-0.5 px-1 text-center font-mono">{pd.rasiPinda}</td>
+                          <td className="py-0.5 px-1 text-center font-mono">{pd.grahaPinda}</td>
+                          <td className="py-0.5 px-1 text-center font-mono font-black bg-amber-50 text-[#7A1A22]">{pd.shodhyaPinda}</td>
+                          <td className="py-0.5 px-1 text-[8.5px] text-stone-700 leading-tight">{isTa ? (pd.domainTa || '-') : (pd.domainEn || '-')}</td>
                         </tr>
                       ))}
+                      <tr className="bg-[#FAF3E0] border-t-2 border-stone-400 font-black text-[#7A1A22]">
+                        <td className="py-1 px-1 whitespace-nowrap">{isTa ? '7 கிரகங்களின் கூடுதல்' : '7 Grahas Total'}</td>
+                        <td className="py-1 px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.rawTotal) || 0), 0)}</td>
+                        <td className="py-1 px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.trikonaTotal) || 0), 0)}</td>
+                        <td className="py-1 px-1 text-center font-mono text-emerald-800">{grahasOnly.reduce((s, x) => s + (Number(x.ekadhipatyaTotal) || 0), 0)}</td>
+                        <td className="py-1 px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.rasiPinda) || 0), 0)}</td>
+                        <td className="py-1 px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.grahaPinda) || 0), 0)}</td>
+                        <td className="py-1 px-1 text-center font-mono bg-[#7A1A22] text-amber-100">{grahasOnly.reduce((s, x) => s + (Number(x.shodhyaPinda) || 0), 0)}</td>
+                        <td className="py-1 px-1 text-[8.5px] text-stone-600">{isTa ? '337 பரல்களின் தூய பிண்ட பலம்' : 'Purified Potency of 337 Bindus'}</td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
                 {shodList.length > 0 && (
-                  <div className="border border-amber-300 bg-[#FAF3E0]/70 p-1.5 rounded-sm space-y-0.5 text-[10px] leading-tight">
-                    <div className="font-black text-[#7A1A22] text-[11px]">{isTa ? 'சோத்திய பிண்ட பலன் குறிப்புகள்' : 'Shodhya Pinda Domain & Transit Insights'}</div>
+                  <div className="border border-amber-300 bg-[#FAF3E0]/70 p-1.5 rounded-sm space-y-0.5 text-[8.8px] leading-tight">
+                    <div className="font-black text-[#7A1A22] text-[9.5px]">{isTa ? 'சோத்திய பிண்ட பலன் & கோசார விதி' : 'Shodhya Pinda Astrological Insights'}</div>
                     {shodList.map((sh, i) => (
                       <div key={i}><strong>{isTa ? sh.nameTa : sh.nameEn} ({sh.shodhyaPinda}):</strong> {isTa ? sh.insightTa : sh.insightEn}</div>
                     ))}
@@ -1516,36 +1550,63 @@ export default function HoroscopeMultiPagePrint({
       }
 
       if (has(21) && shodList.length > 0) {
-        pages.push({
-          key: 'sec-21',
+        const chunkA = shodList.slice(0, 4);
+        const chunkB = shodList.slice(4);
+        const renderReductionChunk = (chunk, pageKey, badgeStr) => ({
+          key: pageKey,
           render: () => (
             <div className="h-full flex flex-col">
-              <A5SectionBanner num="21" titleEn="12-Sign Trikona & Ekadhipatya Reductions" titleTa="12 ராசி திரிகோண & ஏகாதிபத்திய சோதனை படிகள்" isTa={isTa} />
-              <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-                <table className="w-full border-collapse text-[10px]">
-                  <thead>
-                    <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
-                      <th className="py-1 px-1">{isTa ? 'கிரகம்' : 'Entity'}</th>
-                      <th className="py-1 px-1">{isTa ? 'அசல் (Ari–Pis)' : 'Raw (12 Signs)'}</th>
-                      <th className="py-1 px-1">{isTa ? 'திரிகோண சோதனை' : 'Trikona Reduced'}</th>
-                      <th className="py-1 px-1">{isTa ? 'ஏகாதிபத்திய சோதனை' : 'Ekadhipatya'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-200">
-                    {shodList.map((sh, i) => (
-                      <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                        <td className="py-1 px-1 font-bold text-[#7A1A22]">{isTa ? sh.nameTa : sh.nameEn}</td>
-                        <td className="py-1 px-1 font-mono">{(sh.rawPoints || []).join(',')}</td>
-                        <td className="py-1 px-1 font-mono text-indigo-800">{(sh.trikona || []).join(',')}</td>
-                        <td className="py-1 px-1 font-mono text-emerald-800 font-bold">{(sh.ekadhipatya || []).join(',')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <A5SectionBanner num="21" titleEn="12-Sign Step-by-Step Reduction Breakdown" titleTa="12 ராசி அஷ்டவர்க்க சோதனைப் படிகள்" badge={badgeStr} isTa={isTa} />
+              <div className="space-y-1.5 flex-1">
+                {chunk.map((sh, idx) => (
+                  <div key={idx} className="border border-stone-400 rounded-sm overflow-hidden">
+                    <div className="bg-[#FAF3E0] border-b border-stone-300 px-1.5 py-0.5 flex justify-between items-center text-[9.5px]">
+                      <span className="font-black text-[#7A1A22]">{isTa ? sh.nameTa : sh.nameEn}</span>
+                      <span className="font-mono font-bold text-stone-700">
+                        {isTa ? `ராசி: ${sh.rasiPinda} • கிரக: ${sh.grahaPinda} • சோத்திய: ${sh.shodhyaPinda}` : `Rasi Pinda: ${sh.rasiPinda} • Graha Pinda: ${sh.grahaPinda} • Shodhya: ${sh.shodhyaPinda}`}
+                      </span>
+                    </div>
+                    <table className="w-full border-collapse text-[8.5px] text-center">
+                      <thead>
+                        <tr className="bg-stone-50 border-b border-stone-300 text-[#7A1A22] font-bold">
+                          <th className="py-0.5 px-1 text-left w-28">{isTa ? 'படிநிலை' : 'Step'}</th>
+                          {SIGN_NAMES.map((s, si) => (
+                            <th key={si} className="py-0.5 px-0.5">{isTa ? s.shortTa : s.shortEn}</th>
+                          ))}
+                          <th className="py-0.5 px-1 bg-amber-50">{isTa ? 'மொத்தம்' : 'Total'}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-200 font-mono">
+                        <tr className="bg-white">
+                          <td className="py-[1.5px] px-1 text-left font-sans font-bold text-stone-800">{isTa ? '1. மூல பரல்' : '1. Raw Bindus'}</td>
+                          {(sh.rawPoints || []).map((v, si) => <td key={si} className="py-[1.5px] px-0.5">{v}</td>)}
+                          <td className="py-[1.5px] px-1 font-bold bg-amber-50/50">{sh.rawTotal}</td>
+                        </tr>
+                        <tr className="bg-stone-50/50">
+                          <td className="py-[1.5px] px-1 text-left font-sans font-bold text-stone-700">{isTa ? '2. திரிகோண சோதனை' : '2. Trikona'}</td>
+                          {(sh.trikona || []).map((v, si) => <td key={si} className="py-[1.5px] px-0.5">{v}</td>)}
+                          <td className="py-[1.5px] px-1 font-bold bg-amber-50/50">{sh.trikonaTotal}</td>
+                        </tr>
+                        <tr className="bg-emerald-50/50">
+                          <td className="py-[1.5px] px-1 text-left font-sans font-bold text-emerald-800">{isTa ? '3. சோதித்த பரல்' : '3. Shodhita'}</td>
+                          {(sh.ekadhipatya || []).map((v, si) => <td key={si} className="py-[1.5px] px-0.5 font-bold text-emerald-800">{v}</td>)}
+                          <td className="py-[1.5px] px-1 font-black text-emerald-900 bg-emerald-100/60">{sh.ekadhipatyaTotal}</td>
+                        </tr>
+                        <tr className="bg-white">
+                          <td className="py-[1.5px] px-1 text-left font-sans font-bold text-stone-600">{isTa ? '4. ராசி பெருக்கல்' : '4. Rasi × Gunaka'}</td>
+                          {(sh.rasiProducts || []).map((v, si) => <td key={si} className="py-[1.5px] px-0.5">{v}</td>)}
+                          <td className="py-[1.5px] px-1 font-bold bg-amber-50/50">{sh.rasiPinda}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
               </div>
             </div>
           )
         });
+        if (chunkA.length > 0) pages.push(renderReductionChunk(chunkA, 'sec-21a', chunkB.length > 0 ? '1/2' : ''));
+        if (chunkB.length > 0) pages.push(renderReductionChunk(chunkB, 'sec-21b', '2/2'));
       }
     }
 
@@ -1559,64 +1620,60 @@ export default function HoroscopeMultiPagePrint({
       const bSun = orai?.birthSunriseSunset || {};
       const tSun = orai?.todaySunriseSunset || {};
 
-      pages.push({
-        key: 'sec-22',
+      const renderHoraPage = (list, keySuffix, badgeStr, subTitleEn, subTitleTa, includeBirthBanner) => ({
+        key: `sec-22-${keySuffix}`,
         render: () => (
           <div className="h-full flex flex-col">
             <A5SectionBanner
               num="22"
-              titleEn="Birth Date Planetary Horas (Orai)"
-              titleTa="ஜனன தின ஹோரை (ஓரை) அட்டவணை"
+              titleEn={`Birth Date Planetary Horas — ${subTitleEn}`}
+              titleTa={`ஜனன தின ஹோரை — ${subTitleTa}`}
+              badge={badgeStr}
               isTa={isTa}
             />
-            <div className="border border-amber-300 bg-[#FAF3E0] p-1.5 rounded-sm mb-1.5 text-[11px]">
-              <div className="flex justify-between font-black text-[#7A1A22]">
-                <span>{isTa ? 'ஜனன ஹோரை:' : 'Birth Hora:'} {isTa ? bh.nameTa : bh.nameEn} ({bh.timeText})</span>
-                <span className="font-mono">{bSun.sunriseFormatted} – {bSun.sunsetFormatted}</span>
-              </div>
-              <div className="text-stone-700">
-                <strong>{isTa ? 'தன்மை:' : 'Nature:'}</strong> {isTa ? bh.natureTa : bh.natureEn}
-                {bSun.dinamanaFormatted ? ` • ${isTa ? 'தினமானம்' : 'Day'}: ${bSun.dinamanaFormatted}` : ''}
-              </div>
-              <div className="text-stone-800 leading-tight"><strong>{isTa ? 'உகந்தது:' : 'Suitable:'}</strong> {isTa ? bh.info?.suitableTa : bh.info?.suitableEn}</div>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 flex-1">
-              <div className="border border-stone-400 rounded-sm overflow-hidden">
-                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 font-black text-[11px] text-[#7A1A22]">
-                  {isTa ? 'பகல் ஹோரைகள் (1–12)' : 'Birth Day Horas (1–12)'}
+            {includeBirthBanner && (
+              <div className="border border-amber-300 bg-[#FAF3E0] p-1.5 rounded-sm mb-1.5 text-[10.5px]">
+                <div className="flex justify-between font-black text-[#7A1A22]">
+                  <span>{isTa ? 'ஜனன ஹோரை:' : 'Birth Hora:'} {isTa ? bh.nameTa : bh.nameEn} ({bh.timeText})</span>
+                  <span className="font-mono">{bSun.sunriseFormatted} – {bSun.sunsetFormatted}</span>
                 </div>
-                <table className="w-full border-collapse text-[10.5px]">
-                  <tbody className="divide-y divide-stone-200">
-                    {(orai.birthDayHoras || []).map((hr, i) => (
-                      <tr key={i}>
-                        <td className="py-0.5 px-1 font-mono font-bold w-4">{hr.num}</td>
-                        <td className="py-0.5 px-1 font-semibold">{isTa ? hr.info?.ta : hr.info?.en}</td>
-                        <td className="py-0.5 px-1 font-mono text-right">{hr.startFormatted}–{hr.endFormatted}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="border border-stone-400 rounded-sm overflow-hidden">
-                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 font-black text-[11px] text-[#7A1A22]">
-                  {isTa ? 'இரவு ஹோரைகள் (1–12)' : 'Birth Night Horas (1–12)'}
+                <div className="text-stone-700">
+                  <strong>{isTa ? 'தன்மை:' : 'Nature:'}</strong> {isTa ? bh.natureTa : bh.natureEn}
+                  {bSun.dinamanaFormatted ? ` • ${isTa ? 'தினமானம்' : 'Day'}: ${bSun.dinamanaFormatted}` : ''}
                 </div>
-                <table className="w-full border-collapse text-[10.5px]">
-                  <tbody className="divide-y divide-stone-200">
-                    {(orai.birthNightHoras || []).map((hr, i) => (
-                      <tr key={i}>
-                        <td className="py-0.5 px-1 font-mono font-bold w-4">{hr.num}</td>
-                        <td className="py-0.5 px-1 font-semibold">{isTa ? hr.info?.ta : hr.info?.en}</td>
-                        <td className="py-0.5 px-1 font-mono text-right">{hr.startFormatted}–{hr.endFormatted}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="text-stone-800 leading-tight"><strong>{isTa ? 'உகந்தது:' : 'Suitable:'}</strong> {isTa ? bh.info?.suitableTa : bh.info?.suitableEn}</div>
               </div>
+            )}
+            <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
+              <table className="w-full border-collapse text-[9.5px] leading-tight">
+                <thead>
+                  <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
+                    <th className="py-1 px-1 w-5 text-center">#</th>
+                    <th className="py-1 px-1 whitespace-nowrap">{isTa ? 'காலம் (Time)' : 'Time Range'}</th>
+                    <th className="py-1 px-1 whitespace-nowrap">{isTa ? 'ஹோராதிபதி' : 'Hora Lord'}</th>
+                    <th className="py-1 px-1 whitespace-nowrap">{isTa ? 'தன்மை (Nature)' : 'Nature'}</th>
+                    <th className="py-1 px-1">{isTa ? 'உகந்த நற்செயல்கள் (Best Activities)' : 'Recommended Tasks'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200">
+                  {list.map((hr, i) => (
+                    <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
+                      <td className="py-1 px-1 text-center font-mono font-bold">{hr.num}</td>
+                      <td className="py-1 px-1 font-mono whitespace-nowrap">{hr.startFormatted}–{hr.endFormatted}</td>
+                      <td className="py-1 px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? hr.info?.ta : hr.info?.en}</td>
+                      <td className="py-1 px-1 font-semibold whitespace-nowrap">{isTa ? (hr.info?.natureTa || '-') : (hr.info?.natureEn || '-')}</td>
+                      <td className="py-1 px-1 text-stone-700 leading-tight">{isTa ? (hr.info?.suitableTa || '-') : (hr.info?.suitableEn || '-')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         )
       });
+
+      pages.push(renderHoraPage(orai.birthDayHoras || [], 'day', '1/2', 'Day Horas (1–12)', 'பகல் ஹோரைகள் (1–12)', true));
+      pages.push(renderHoraPage(orai.birthNightHoras || [], 'night', '2/2', 'Night Horas (1–12)', 'இரவு ஹோரைகள் (1–12)', false));
     }
 
     // =========================================================================
@@ -1635,8 +1692,8 @@ export default function HoroscopeMultiPagePrint({
               <div>
                 <A5SectionBanner num="23" titleEn="Upagrahas Chart & Gulikadi Five" titleTa="உபகிரக சக்கரம் & குளிகாதி ஐவர்" isTa={isTa} />
               <div className="grid grid-cols-12 gap-2 mb-1.5 items-center">
-                <div className="col-span-6">
-                  {renderChart(isTa ? 'உபகிரக சக்கரம்' : 'Upagrahas Chart', 'Upagrahas', lagnaRasi, 'h-[45mm]', true)}
+                <div className="col-span-6 flex justify-center">
+                  {renderChart(isTa ? 'உபகிரக சக்கரம்' : 'Upagrahas Chart', 'Upagrahas', lagnaRasi, 'w-[66mm] h-[71mm]', true)}
                 </div>
                 <div className="col-span-6 border border-amber-300 bg-[#FAF3E0]/80 p-1.5 rounded-sm text-[10.8px] leading-snug space-y-1">
                   <div className="font-black text-[#7A1A22]">{isTa ? 'குளிகாதி கணித விதி' : 'Gulikadi Parashara & Kalidasa Rule'}</div>
@@ -1733,34 +1790,48 @@ export default function HoroscopeMultiPagePrint({
             <div className="h-full flex flex-col">
               <A5SectionBanner num="25" titleEn="Special Lagnas & Auspicious Sphutas" titleTa="சிறப்பு லக்னங்கள் & சுப ஸ்புடங்கள்" isTa={isTa} />
             <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-              <table className="w-full border-collapse text-[11px]">
+              <table className="w-full border-collapse text-[9.5px] leading-tight">
                 <thead>
                   <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
-                    <th className="py-1 px-1.5">{isTa ? 'ஸ்புடம் / லக்னம்' : 'Special Point'}</th>
+                    <th className="py-1 px-1">{isTa ? 'ஸ்புடம் / லக்னம்' : 'Special Point'}</th>
+                    <th className="py-1 px-1">{isTa ? 'அதிபதி' : 'Lord'}</th>
                     <th className="py-1 px-1">{isTa ? 'ராசி & பாகை' : 'Rasi & Deg'}</th>
                     <th className="py-1 px-1">{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</th>
+                    <th className="py-1 px-1">{isTa ? 'முக்கியத்துவம் & பலன்கள்' : 'Significance & Effects'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-200">
-                  {page12List.map((item, i) => (
-                    <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                      <td className="py-0.5 px-1.5 font-bold text-[#7A1A22]">
-                        {isTa ? (item.nameTa || item.labelTa || item.id) : (item.nameEn || item.labelEn || item.id)}
-                        {(item.formulaTa || item.formulaEn) && (
-                          <span className="block text-[11px] text-stone-500 font-normal">{isTa ? item.formulaTa : item.formulaEn}</span>
-                        )}
-                      </td>
-                      <td className="py-0.5 px-1 font-semibold">
-                        {isTa ? (item.rasiTa || item.planetTa || (item.subhaBalam ? `சுப: ${item.subhaBalam}` : '---')) : (item.rasiEn || item.planetEn || (item.subhaBalam ? `Subha: ${item.subhaBalam}` : '---'))}{' '}
-                        <span className="font-mono text-[11.2px]">{item.degDMS || ''}</span>
-                      </td>
-                      <td className="py-0.5 px-1 leading-tight">
-                        {item.nakTa || item.nakEn
-                          ? `${isTa ? item.nakTa : item.nakEn}${item.pada ? ` (${item.pada})` : ''}`
-                          : (isTa ? (item.ratioTa || item.notesTa || item.purposeTa || '---') : (item.ratioEn || item.notesEn || item.purposeEn || '---'))}
-                      </td>
-                    </tr>
-                  ))}
+                  {page12List.map((item, i) => {
+                    const rasiStr = isTa
+                      ? (item.rasiTa || item.planetTa || (item.subhaBalam ? `சுப: ${item.subhaBalam}` : '---'))
+                      : (item.rasiEn || item.planetEn || (item.subhaBalam ? `Subha: ${item.subhaBalam}` : '---'));
+                    const rawDeg = isTa ? (item.degDMSTa || item.degDMS || '') : (item.degDMSEn || item.degDMS || '');
+                    const degStr = rawDeg && rasiStr && rawDeg.toLowerCase().startsWith(String(rasiStr).toLowerCase())
+                      ? rawDeg.slice(String(rasiStr).length).trim()
+                      : rawDeg;
+                    return (
+                      <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
+                        <td className="py-[2.5px] px-1 font-bold text-[#7A1A22] whitespace-nowrap">
+                          {isTa ? (item.nameTa || item.labelTa || item.id) : (item.nameEn || item.labelEn || item.id)}
+                        </td>
+                        <td className="py-[2.5px] px-1 font-semibold whitespace-nowrap">
+                          {isTa ? (item.lordTa || '-') : (item.lordEn || '-')}
+                        </td>
+                        <td className="py-[2.5px] px-1 whitespace-nowrap">
+                          <span className="font-semibold">{rasiStr}</span>{' '}
+                          {degStr && <span className="font-mono text-[8.8px] text-stone-700">{degStr}</span>}
+                        </td>
+                        <td className="py-[2.5px] px-1 whitespace-nowrap">
+                          {item.nakTa || item.nakEn
+                            ? `${isTa ? item.nakTa : item.nakEn}${item.pada ? ` (${item.pada})` : ''}`
+                            : '-'}
+                        </td>
+                        <td className="py-[2.5px] px-1 text-stone-700 leading-tight text-[9px]">
+                          {isTa ? (item.purposeTa || item.notesTa || item.ratioTa || '---') : (item.purposeEn || item.notesEn || item.ratioEn || '---')}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1822,35 +1893,51 @@ export default function HoroscopeMultiPagePrint({
           render: () => (
             <div className="h-full flex flex-col">
               <A5SectionBanner num="27" titleEn="Naisargika & Tatkalika Friendships" titleTa="நைசர்கிக & தற்கால நட்பு நிலைகள்" isTa={isTa} />
-            <div className="grid grid-cols-2 gap-1.5 flex-1">
+            <div className="space-y-1.5 flex-1">
               <div className="border border-stone-400 rounded-sm overflow-hidden">
-                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[11px] font-black text-[#7A1A22]">
-                  {isTa ? 'நைசர்கிக (இயற்கை) நட்பு' : 'Naisargika (Natural)'}
+                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[10px] font-black text-[#7A1A22]">
+                  {isTa ? 'நைசர்கிக (நிலையான) நட்பு & கிரக நிலைகள்' : 'Naisargika (Natural) Friendships & Planetary Dignities'}
                 </div>
-                <table className="w-full border-collapse text-[11.2px]">
+                <table className="w-full border-collapse text-[8.8px] leading-tight">
+                  <thead>
+                    <tr className="bg-stone-50 border-b border-stone-300 text-[#7A1A22] font-bold text-left">
+                      <th className="py-0.5 px-1">{isTa ? 'கிரகம்' : 'Planet'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'மூலத்திரிகோணம்' : 'Moolatrikona'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'உச்ச வீடு' : 'Exaltation'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'நீச வீடு' : 'Debilitation'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'ஆட்சி வீடு' : 'Own Sign'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'மித்துரு (நண்பர்கள்)' : 'Friends'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'சமம்' : 'Neutral'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'சத்துரு (பகைவர்கள்)' : 'Enemies'}</th>
+                    </tr>
+                  </thead>
                   <tbody className="divide-y divide-stone-200">
                     {naisargika.map((n, i) => (
-                      <tr key={i}>
-                        <td className="py-0.5 px-1 font-bold text-[#7A1A22] w-11">{isTa ? n.nameTa : n.nameEn}</td>
-                        <td className="py-0.5 px-1"><strong>{isTa ? 'ந:' : 'F:'}</strong> {isTa ? n.friendsTa : n.friendsEn}</td>
-                        <td className="py-0.5 px-1"><strong>{isTa ? 'ச:' : 'N:'}</strong> {isTa ? n.neutralsTa : n.neutralsEn}</td>
-                        <td className="py-0.5 px-1"><strong>{isTa ? 'ப:' : 'E:'}</strong> {isTa ? n.enemiesTa : n.enemiesEn}</td>
+                      <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/50'}>
+                        <td className="py-[1.5px] px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? n.nameTa : n.nameEn}</td>
+                        <td className="py-[1.5px] px-1">{isTa ? (n.moolatrikonaTa || n.moolatrikona || '-') : (n.moolatrikonaEn || n.moolatrikona || '-')}</td>
+                        <td className="py-[1.5px] px-1">{isTa ? (n.exaltationTa || n.exaltation || '-') : (n.exaltationEn || n.exaltation || '-')}</td>
+                        <td className="py-[1.5px] px-1">{isTa ? (n.debilitationTa || n.debilitation || '-') : (n.debilitationEn || n.debilitation || '-')}</td>
+                        <td className="py-[1.5px] px-1">{isTa ? (n.ownTa || n.own || '-') : (n.ownEn || n.own || '-')}</td>
+                        <td className="py-[1.5px] px-1 text-emerald-800">{isTa ? n.friendsTa : n.friendsEn}</td>
+                        <td className="py-[1.5px] px-1">{isTa ? n.neutralsTa : n.neutralsEn}</td>
+                        <td className="py-[1.5px] px-1 text-rose-800">{isTa ? n.enemiesTa : n.enemiesEn}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <div className="border border-stone-400 rounded-sm overflow-hidden">
-                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[11px] font-black text-[#7A1A22]">
-                  {isTa ? 'தற்கால (ஜனன சக்கர) நட்பு' : 'Tatkalika (Temporal)'}
+                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[10px] font-black text-[#7A1A22]">
+                  {isTa ? 'தற்கால (ஜனன சக்கர) நட்பு' : 'Tatkalika (Temporal) Friendship'}
                 </div>
-                <table className="w-full border-collapse text-[11.2px]">
+                <table className="w-full border-collapse text-[9px] leading-tight">
                   <tbody className="divide-y divide-stone-200">
                     {tatkalika.map((tk, i) => (
-                      <tr key={i}>
-                        <td className="py-0.5 px-1 font-bold text-[#7A1A22] w-11">{isTa ? tk.nameTa : tk.nameEn}</td>
-                        <td className="py-0.5 px-1"><strong>{isTa ? 'மி:' : 'F:'}</strong> {isTa ? tk.friendsTa : tk.friendsEn}</td>
-                        <td className="py-0.5 px-1"><strong>{isTa ? 'ச:' : 'E:'}</strong> {isTa ? tk.enemiesTa : tk.enemiesEn}</td>
+                      <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/50'}>
+                        <td className="py-[1.5px] px-1 font-bold text-[#7A1A22] w-16 whitespace-nowrap">{isTa ? tk.nameTa : tk.nameEn}</td>
+                        <td className="py-[1.5px] px-1"><strong>{isTa ? 'மித்துரு:' : 'Friends:'}</strong> {isTa ? tk.friendsTa : tk.friendsEn}</td>
+                        <td className="py-[1.5px] px-1"><strong>{isTa ? 'சத்துரு:' : 'Enemies:'}</strong> {isTa ? tk.enemiesTa : tk.enemiesEn}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1902,10 +1989,11 @@ export default function HoroscopeMultiPagePrint({
             <div className="h-full flex flex-col">
               <A5SectionBanner num="29" titleEn="Planetary Avasthas & Mandala States" titleTa="கிரக அவஸ்தைகள் & மண்டல நிலைகள்" isTa={isTa} />
             <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-              <table className="w-full border-collapse text-[10px]">
+              <table className="w-full border-collapse text-[9.8px]">
                 <thead>
                   <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
                     <th className="py-1 px-1">{isTa ? 'கிரகம்' : 'Planet'}</th>
+                    <th className="py-1 px-1">{isTa ? 'ராசி & பாகை' : 'Rasi & Deg'}</th>
                     <th className="py-1 px-1">{isTa ? 'பாலாதி / ஜாக்ரதாதி' : 'Baladi / Jagradadi'}</th>
                     <th className="py-1 px-1">{isTa ? 'தீப்தாதி' : 'Deeptadi'}</th>
                     <th className="py-1 px-1">{isTa ? 'சயனாதி' : 'Shayanadi'}</th>
@@ -1915,8 +2003,12 @@ export default function HoroscopeMultiPagePrint({
                 <tbody className="divide-y divide-stone-200">
                   {avasthas.map((av, i) => (
                     <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                      <td className="py-1 px-1 font-bold text-[#7A1A22]">{isTa ? av.nameTa : av.nameEn}</td>
-                      <td className="py-1 px-1">{isTa ? `${av.baladi?.ta} (${av.baladi?.potency}) / ${av.jagradadi?.ta}` : `${av.baladi?.en} / ${av.jagradadi?.en}`}</td>
+                      <td className="py-1 px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? av.nameTa : av.nameEn}</td>
+                      <td className="py-1 px-1 font-semibold whitespace-nowrap">
+                        {isTa ? (av.rasiNameTa || av.rasiName || '-') : (av.rasiNameEn || av.rasiName || '-')}{' '}
+                        <span className="font-mono text-[9px] text-stone-600">{av.degInSignFormatted || ''}</span>
+                      </td>
+                      <td className="py-1 px-1">{isTa ? `${av.baladi?.ta} (${av.baladi?.potency}) / ${av.jagradadi?.ta}` : `${av.baladi?.en} (${av.baladi?.potency}) / ${av.jagradadi?.en}`}</td>
                       <td className="py-1 px-1">{isTa ? av.deeptadi?.ta : av.deeptadi?.en}</td>
                       <td className="py-1 px-1">{isTa ? av.shayanadi?.ta : av.shayanadi?.en}</td>
                       <td className="py-1 px-1">{isTa ? av.mandalam?.ta : av.mandalam?.en}</td>
@@ -1997,21 +2089,30 @@ export default function HoroscopeMultiPagePrint({
             <div className="h-full flex flex-col">
               <A5SectionBanner num="31" titleEn="Bhava-Graha Aspect Strength & Virupas" titleTa="பாவக-கிரக பார்வை கோணங்கள் & விருபா பலம்" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-                <table className="w-full border-collapse text-[10.5px]">
+                <table className="w-full border-collapse text-[9.5px]">
                   <thead>
                     <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
-                      <th className="py-1 px-1">{isTa ? 'பாவம்' : 'Bhava'}</th>
+                      <th className="py-1 px-1">{isTa ? 'பாவகம் & பாவ மத்தியம்' : 'Bhava & Madhya'}</th>
                       <th className="py-1 px-1">{isTa ? 'வலுவான சுப பார்வை' : 'Strong Benefic'}</th>
                       <th className="py-1 px-1">{isTa ? 'வலுவான பாப பார்வை' : 'Strong Malefic'}</th>
+                      <th className="py-1 px-1 text-center">{isTa ? 'சுப' : 'Subha'}</th>
+                      <th className="py-1 px-1 text-center">{isTa ? 'அசுப' : 'Asubha'}</th>
                       <th className="py-1 px-1 text-right">{isTa ? 'நிகர பலன்' : 'Verdict'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-200">
                     {bMatrix.map((bm, i) => (
                       <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                        <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{bm.bhavaNum}. {isTa ? bm.rasiNameTa : bm.rasiNameEn}</td>
+                        <td className="py-0.5 px-1 font-bold text-[#7A1A22] whitespace-nowrap">
+                          <div>{isTa ? (bm.nameTa || `${bm.bhavaNum}-ம் பாவம்`) : (bm.nameEn || `Bhava ${bm.bhavaNum}`)}</div>
+                          <div className="text-[8.5px] font-normal text-stone-600 font-mono">
+                            {isTa ? (bm.rasiNameTa || bm.rasiName) : (bm.rasiNameEn || bm.rasiName)} {bm.madhyaFormatted ? `• ${bm.madhyaFormatted}` : ''}
+                          </div>
+                        </td>
                         <td className="py-0.5 px-1 text-emerald-800">{isTa ? (bm.strongBeneficAspectsTa || '-') : (bm.strongBeneficAspectsEn || '-')}</td>
                         <td className="py-0.5 px-1 text-rose-800">{isTa ? (bm.strongMaleficAspectsTa || '-') : (bm.strongMaleficAspectsEn || '-')}</td>
+                        <td className="py-0.5 px-1 text-center font-mono font-bold text-emerald-800">{bm.totalSubhaVirupas ?? '-'}</td>
+                        <td className="py-0.5 px-1 text-center font-mono font-bold text-rose-800">{bm.totalAsubhaVirupas ?? '-'}</td>
                         <td className="py-0.5 px-1 font-semibold text-right">{isTa ? bm.verdictTa : bm.verdictEn}</td>
                       </tr>
                     ))}
@@ -2086,20 +2187,30 @@ export default function HoroscopeMultiPagePrint({
             <div className="h-full flex flex-col">
               <A5SectionBanner num="33" titleEn="Pancha Pakshi 7-Day Weekly Timings" titleTa="பஞ்ச பட்சி வார சுப & சாவு நேர அட்டவணை" isTa={isTa} />
               <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-                <table className="w-full border-collapse text-[10.8px]">
+                <table className="w-full border-collapse text-[8.8px] leading-tight">
                   <thead>
                     <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
                       <th className="py-1 px-1">{isTa ? 'கிழமை' : 'Day'}</th>
-                      <th className="py-1 px-1">{isTa ? 'பொன்னான சுப நேரங்கள் (அரசு/ஊண்)' : 'Golden Ruling / Feeding Hours'}</th>
-                      <th className="py-1 px-1">{isTa ? 'சாவு நேரம் (தவிர்க்க)' : 'Saavu (Avoid)'}</th>
+                      <th className="py-1 px-0.5 text-center">{isTa ? 'ஜாமம் 1' : 'Yamam 1'}<br/><span className="text-[7.5px] font-normal">06:00-08:24</span></th>
+                      <th className="py-1 px-0.5 text-center">{isTa ? 'ஜாமம் 2' : 'Yamam 2'}<br/><span className="text-[7.5px] font-normal">08:24-10:48</span></th>
+                      <th className="py-1 px-0.5 text-center">{isTa ? 'ஜாமம் 3' : 'Yamam 3'}<br/><span className="text-[7.5px] font-normal">10:48-13:12</span></th>
+                      <th className="py-1 px-0.5 text-center">{isTa ? 'ஜாமம் 4' : 'Yamam 4'}<br/><span className="text-[7.5px] font-normal">13:12-15:36</span></th>
+                      <th className="py-1 px-0.5 text-center">{isTa ? 'ஜாமம் 5' : 'Yamam 5'}<br/><span className="text-[7.5px] font-normal">15:36-18:00</span></th>
+                      <th className="py-1 px-1">{isTa ? 'பொன்னான சுப நேரங்கள்' : 'Golden Hours'}</th>
+                      <th className="py-1 px-1">{isTa ? 'சாவு நேரம்' : 'Saavu'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-200">
                     {weekly.map((w, i) => (
                       <tr key={i} className={w.isBadDay ? 'bg-rose-50/40' : i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                        <td className="py-1.5 px-1 font-bold text-[#7A1A22]">{isTa ? w.weekdayTa : w.weekdayEn}</td>
-                        <td className="py-1.5 px-1 text-emerald-800 leading-tight">{isTa ? w.goldenHoursTa : w.goldenHoursEn}</td>
-                        <td className="py-1.5 px-1 text-rose-700 leading-tight">{isTa ? w.saavuHoursTa : w.saavuHoursEn}</td>
+                        <td className="py-1 px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? w.weekdayTa : w.weekdayEn}</td>
+                        {(w.dayYamams || []).map((y, yi) => (
+                          <td key={yi} className="py-1 px-0.5 text-center font-semibold whitespace-nowrap">
+                            {isTa ? y.ta : y.en} ({y.potency})
+                          </td>
+                        ))}
+                        <td className="py-1 px-1 text-emerald-800 leading-tight font-mono text-[8.2px]">{isTa ? w.goldenHoursTa : w.goldenHoursEn}</td>
+                        <td className="py-1 px-1 text-rose-700 leading-tight font-mono text-[8.2px]">{isTa ? w.saavuHoursTa : w.saavuHoursEn}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2123,8 +2234,8 @@ export default function HoroscopeMultiPagePrint({
           <div className="h-full flex flex-col justify-between">
             <A5SectionBanner num="34" titleEn="Mahadasha Roles & 9 Tara Balas" titleTa="மகாதசை போதகங்கள் & 9 தாரா பலம் (27 நட்சத்திரம்)" isTa={isTa} />
             <div className="grid grid-cols-12 gap-1.5 flex-1">
-              <div className="col-span-6 border border-stone-400 rounded-sm overflow-hidden">
-                <table className="w-full border-collapse text-[11.2px]">
+              <div className="col-span-5 border border-stone-400 rounded-sm overflow-hidden">
+                <table className="w-full border-collapse text-[9.5px]">
                   <thead>
                     <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
                       <th className="py-1 px-1">{isTa ? 'தசை' : 'Dasha'}</th>
@@ -2147,26 +2258,40 @@ export default function HoroscopeMultiPagePrint({
                   </tbody>
                 </table>
               </div>
-              <div className="col-span-6 border border-stone-400 rounded-sm overflow-hidden">
-                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[10.8px] font-black text-[#7A1A22]">
+              <div className="col-span-7 border border-stone-400 rounded-sm overflow-hidden">
+                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[10px] font-black text-[#7A1A22]">
                   {isTa ? 'தாரா பலம் (9 தாரைகள் — 27 நட்சத்திரம்)' : 'Tara Bala (9 Taras — 27 Stars)'}
                 </div>
-                <table className="w-full border-collapse text-[11px]">
+                <table className="w-full border-collapse text-[8.8px] leading-tight">
+                  <thead>
+                    <tr className="bg-stone-50 border-b border-stone-300 text-[#7A1A22] font-bold text-left">
+                      <th className="py-0.5 px-1">{isTa ? 'தாரை பெயர்' : 'Tara Name'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'நட்சத்திரங்கள்' : '27 Stars'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'தன்மை' : 'Quality'}</th>
+                      <th className="py-0.5 px-1">{isTa ? 'ஜோதிடப் பலன் & வழிகாட்டுதல்' : 'Astrological Effect & Guidance'}</th>
+                    </tr>
+                  </thead>
                   <tbody className="divide-y divide-stone-200">
                     {tRows.map((tr, i) => (
                       <tr key={i}>
-                        <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{isTa ? tr.taraTa : tr.taraEn}</td>
-                        <td className="py-0.5 px-1">{isTa ? tr.starsListTa : tr.starsListEn}</td>
-                        <td className="py-0.5 px-1 font-semibold text-right">{isTa ? tr.qualityTa : tr.qualityEn}</td>
+                        <td className="py-[2px] px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? (tr.taraTa || tr.tara) : (tr.taraEn || tr.tara)}</td>
+                        <td className="py-[2px] px-1">{isTa ? tr.starsListTa : tr.starsListEn}</td>
+                        <td className="py-[2px] px-1 font-semibold whitespace-nowrap">{isTa ? (tr.qualityTa || tr.quality) : (tr.qualityEn || tr.quality)}</td>
+                        <td className="py-[2px] px-1 text-stone-700">{isTa ? (tr.effectTa || tr.effect || '-') : (tr.effectEn || tr.effect || '-')}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </div>
-            {(pbt.auspiciousNoteTa || pbt.auspiciousNoteEn) && (
-              <div className="mt-1 border border-amber-300 bg-[#FAF3E0]/70 px-2 py-0.5 rounded-sm text-[11.2px] text-stone-800 shrink-0">
-                <strong className="text-[#7A1A22]">{isTa ? 'தாரா பல குறிப்பு:' : 'Tara Bala Note:'}</strong> {isTa ? pbt.auspiciousNoteTa : pbt.auspiciousNoteEn}
+            {(pbt.auspiciousNoteTa || pbt.auspiciousNoteEn || pbt.inauspiciousNoteTa || pbt.inauspiciousNoteEn) && (
+              <div className="mt-1 border border-amber-300 bg-[#FAF3E0]/70 px-2 py-0.5 rounded-sm text-[9.5px] text-stone-800 shrink-0 space-y-0.5">
+                {(pbt.auspiciousNoteTa || pbt.auspiciousNoteEn) && (
+                  <div><strong className="text-emerald-800">{isTa ? 'சுப வழிகாட்டுதல்:' : 'Favorable Guidance:'}</strong> {isTa ? pbt.auspiciousNoteTa : pbt.auspiciousNoteEn}</div>
+                )}
+                {(pbt.inauspiciousNoteTa || pbt.inauspiciousNoteEn) && (
+                  <div><strong className="text-rose-800">{isTa ? 'தவிர்க்க வேண்டியவை:' : 'Inauspicious Guidance:'}</strong> {isTa ? pbt.inauspiciousNoteTa : pbt.inauspiciousNoteEn}</div>
+                )}
               </div>
             )}
           </div>
@@ -2252,6 +2377,7 @@ export default function HoroscopeMultiPagePrint({
         : (nakSylEn[moonNakIdx] || '---');
       const rows = [
         [isTa ? 'பெயர் எண் (சால்டியன்)' : 'Name Number (Chaldean)', (isTa ? (nm.engSumTa || nm.engSum) : (nm.engSumEn || nm.engSum)) || '---'],
+        [isTa ? 'பிறந்த தேதி & கிழமை' : 'Birth Date & Day', (isTa ? (nm.dobTa || summary?.dobFormatted) : (nm.dobEng || summary?.dobFormatted)) || '---'],
         [isTa ? 'பிறப்பு எண் (உடல் எண்)' : 'Birth Number (Psychic)', birthNumDisplay],
         [isTa ? 'விதி எண் (உயிர் எண்)' : 'Life Path Number', lifeNumDisplay],
         [isTa ? 'அதிர்ஷ்ட எண்கள் & தேதிகள்' : 'Lucky Numbers & Dates', `${nm.luckyNums || '---'} • ${nm.luckyDates || '---'}`],
