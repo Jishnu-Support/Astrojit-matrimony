@@ -15,6 +15,7 @@ import HoroscopePagerView from '../components/HoroscopePagerView';
 import FeedbackDesk from '../components/FeedbackDesk';
 import ActivityLogsPanel from '../components/ActivityLogsPanel';
 import AdManagerPanel from '../components/AdManagerPanel';
+import NumerologyView from '../components/NumerologyView';
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -609,6 +610,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
               initialSubView={activeTab === 'horoscope_pagers' || activeTab === 'pager' ? 'print' : 'screen'}
             />
           )}
+
+          {/* TAB: NUMEROLOGY */}
+          {activeTab === 'numerology' && <NumerologyView />}
 
           {/* TAB: USER FEEDBACK INBOX */}
           {activeTab === 'feedback' && <FeedbackDesk />}

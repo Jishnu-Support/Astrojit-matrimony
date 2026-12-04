@@ -15,6 +15,7 @@ import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
 import PrasannamView from '../components/PrasannamView';
 import BabyNamingView from '../components/BabyNamingView';
+import NumerologyView from '../components/NumerologyView';
 
 export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -429,6 +430,9 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
 
       {/* Tab: Kuzhandhai Jathagam / Baby Naming */}
       {activeTab === 'baby-naming' && <BabyNamingView />}
+
+      {/* Tab: Numerology (Child Naming, Vehicle, Business Title) */}
+      {activeTab === 'numerology' && <NumerologyView />}
 
       {/* Tab 4: Marketplace */}
       {activeTab === 'marketplace' && (

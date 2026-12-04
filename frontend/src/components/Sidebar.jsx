@@ -3,7 +3,7 @@ import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone, Baby
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone, Baby, Hash
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -43,6 +43,7 @@ export default function Sidebar({
           { id: 'clients', label: tr('All Clients', 'வாடிக்கையாளர்கள்'), icon: Users },
           { id: 'astrologers', label: tr('Astrologer Network', 'ஜோதிடர்கள்'), icon: Compass },
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
+          { id: 'numerology', label: tr('Numerology', 'எண் கணிதம்'), icon: Hash, badge: 'NEW' },
           { id: 'vendors', label: tr('Certified Vendors', 'வணிகர்கள்'), icon: Store },
           { id: 'products', label: tr('Marketplace Inventory', 'சந்தை இருப்பு'), icon: ShoppingBag },
           { id: 'matrimony', label: tr('Matrimony Hub', 'திருமண மையம்'), icon: HeartHandshake, isMatrimonyTab: true },
@@ -66,6 +67,7 @@ export default function Sidebar({
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
           { id: 'prasannam', label: tr('Prasannam (Horary)', 'பிரசன்ன ஜாதகம்'), icon: Sparkles, badge: 'NEW' },
           { id: 'baby-naming', label: tr('Baby Naming', 'குழந்தை பெயர் சூட்டல்'), icon: Baby, badge: 'NEW' },
+          { id: 'numerology', label: tr('Numerology', 'எண் கணிதம்'), icon: Hash, badge: 'NEW' },
           { id: 'search', label: tr('Client Horoscope History', 'வாடிக்கையாளர் ஜாதக வரலாறு'), icon: Search },
           { id: 'matchmaking', label: tr('Matchmaking Requests', 'பொருத்த ஆய்வுக் கோரிக்கைகள்'), icon: HeartHandshake, badge: 'Active' },
           { id: 'appointments', label: tr('Consultations & Appointments', 'ஆலோசனை & முன்பதிவுகள்'), icon: Clock },
@@ -86,6 +88,7 @@ export default function Sidebar({
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
           { id: 'prasannam', label: tr('Prasannam (Horary)', 'பிரசன்ன ஜாதகம்'), icon: Sparkles, badge: 'NEW' },
           { id: 'baby-naming', label: tr('Baby Naming', 'குழந்தை பெயர் சூட்டல்'), icon: Baby, badge: 'NEW' },
+          { id: 'numerology', label: tr('Numerology', 'எண் கணிதம்'), icon: Hash, badge: 'NEW' },
           { id: 'matchmaking', label: tr('Marriage Compatibility', 'திருமணப் பொருத்தம்'), icon: HeartHandshake },
           { id: 'matrimony', label: tr('Vedic Matrimony Portal', 'வைதீக மேட்ரிமோனி'), icon: Heart, badge: 'NEW', isMatrimonyPage: true },
           { id: 'shop', label: tr('Puja & Spiritual Shop', 'பூஜைப் பொருட்கள் அங்காடி'), icon: ShoppingBag },

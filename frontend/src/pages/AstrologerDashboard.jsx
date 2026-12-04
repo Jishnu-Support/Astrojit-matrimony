@@ -55,6 +55,7 @@ import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
 import PrasannamView from '../components/PrasannamView';
 import BabyNamingView from '../components/BabyNamingView';
+import NumerologyView from '../components/NumerologyView';
 import MatchmakingRequestA4Print from '../components/MatchmakingRequestA4Print';
 import { printElementById } from '../utils/printHelper';
 import ConsultationRoomModal from '../components/ConsultationRoomModal';
@@ -4032,6 +4033,9 @@ Shubham Bhavatu! 🙏`;
 
       {/* TAB: Kuzhandhai Jathagam / Baby Naming */}
       {activeTab === 'baby-naming' && <BabyNamingView />}
+
+      {/* TAB: Numerology (Child Naming, Vehicle, Business Title) */}
+      {activeTab === 'numerology' && <NumerologyView />}
 
       {/* TAB 4: Astrologer Profile & 1-Pager Letterhead Branding Settings */}
       {activeTab === 'profile' && (
