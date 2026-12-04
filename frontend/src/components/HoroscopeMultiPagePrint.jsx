@@ -69,18 +69,18 @@ const NAK_LORD_TA = {
 };
 
 const RASI_SYMBOLS = [
-  { glyph: '♈', emblemEn: 'Ram', emblemTa: 'ஆடு' },
-  { glyph: '♉', emblemEn: 'Bull', emblemTa: 'எருது' },
-  { glyph: '♊', emblemEn: 'Twins', emblemTa: 'இரட்டையர்' },
-  { glyph: '♋', emblemEn: 'Crab', emblemTa: 'நண்டு' },
-  { glyph: '♌', emblemEn: 'Lion', emblemTa: 'சிங்கம்' },
-  { glyph: '♍', emblemEn: 'Maiden', emblemTa: 'கன்னி' },
-  { glyph: '♎', emblemEn: 'Scales', emblemTa: 'துலாக்கோல்' },
-  { glyph: '♏', emblemEn: 'Scorpion', emblemTa: 'தேள்' },
-  { glyph: '♐', emblemEn: 'Bow', emblemTa: 'வில்' },
-  { glyph: '♑', emblemEn: 'Crocodile', emblemTa: 'மகரம்' },
-  { glyph: '♒', emblemEn: 'Water Pot', emblemTa: 'குடம்' },
-  { glyph: '♓', emblemEn: 'Twin Fish', emblemTa: 'இரட்டை மீன்' }
+  { glyph: '♈', emblemEn: 'Ram', emblemTa: 'ஆடு', img: '/rasi/aries.jpg' },
+  { glyph: '♉', emblemEn: 'Bull', emblemTa: 'எருது', img: '/rasi/taurus.svg' },
+  { glyph: '♊', emblemEn: 'Twins', emblemTa: 'இரட்டையர்', img: '/rasi/gemini.svg' },
+  { glyph: '♋', emblemEn: 'Crab', emblemTa: 'நண்டு', img: '/rasi/cancer.svg' },
+  { glyph: '♌', emblemEn: 'Lion', emblemTa: 'சிங்கம்', img: '/rasi/leo.svg' },
+  { glyph: '♍', emblemEn: 'Maiden', emblemTa: 'கன்னி', img: '/rasi/virgo.svg' },
+  { glyph: '♎', emblemEn: 'Scales', emblemTa: 'துலாக்கோல்', img: '/rasi/libra.jpg' },
+  { glyph: '♏', emblemEn: 'Scorpion', emblemTa: 'தேள்', img: '/rasi/scorpio.jpg' },
+  { glyph: '♐', emblemEn: 'Bow', emblemTa: 'வில்', img: '/rasi/sagittarius.jpg' },
+  { glyph: '♑', emblemEn: 'Crocodile', emblemTa: 'மகரம்', img: '/rasi/capricorn.jpg' },
+  { glyph: '♒', emblemEn: 'Water Pot', emblemTa: 'குடம்', img: '/rasi/aquarius.jpg' },
+  { glyph: '♓', emblemEn: 'Twin Fish', emblemTa: 'இரட்டை மீன்', img: '/rasi/pisces.jpg' }
 ];
 
 const BHUKTI_PHALAM_MAP = {
@@ -124,51 +124,23 @@ const BHUKTI_PHALAM_MAP = {
 
 function PanchaPakshiBirdSvg({ birdEn = '' }) {
   const key = String(birdEn || '').toLowerCase();
-  let accent = '#7A1A22';
-  let wing = '#D97706';
-  let crest = false;
-  let owl = false;
-  let peacock = false;
-  if (key.includes('peacock')) { accent = '#0F766E'; wing = '#0284C7'; peacock = true; }
-  else if (key.includes('owl')) { accent = '#78350F'; wing = '#B45309'; owl = true; }
-  else if (key.includes('cock') || key.includes('rooster')) { accent = '#B91C1C'; wing = '#EA580C'; crest = true; }
-  else if (key.includes('crow')) { accent = '#1F2937'; wing = '#4B5563'; }
+  let birdImg = '/pakshi/hawk.jpg';
+  if (key.includes('peacock')) birdImg = '/pakshi/peacock.jpg';
+  else if (key.includes('owl')) birdImg = '/pakshi/owl.jpg';
+  else if (key.includes('cock') || key.includes('rooster')) birdImg = '/pakshi/rooster.jpg';
+  else if (key.includes('crow')) birdImg = '/pakshi/crow.jpg';
 
   return (
-    <svg viewBox="0 0 96 96" className="w-16 h-16 shrink-0" aria-label={birdEn || 'Birth Bird'}>
-      <circle cx="48" cy="48" r="44" fill="#FFF8EB" stroke="#D97706" strokeWidth="2" strokeDasharray="3 2" />
-      {peacock && (
-        <>
-          <circle cx="26" cy="30" r="6" fill="#0D9488" opacity="0.85" />
-          <circle cx="38" cy="22" r="6" fill="#0284C7" opacity="0.85" />
-          <circle cx="52" cy="20" r="6" fill="#0D9488" opacity="0.85" />
-          <circle cx="20" cy="42" r="5" fill="#F59E0B" opacity="0.85" />
-        </>
-      )}
-      {owl ? (
-        <>
-          <ellipse cx="48" cy="54" rx="18" ry="22" fill={accent} />
-          <ellipse cx="48" cy="58" rx="11" ry="14" fill="#FDE68A" />
-          <circle cx="42" cy="39" r="6.5" fill="#FFFBEB" stroke={accent} strokeWidth="2" />
-          <circle cx="54" cy="39" r="6.5" fill="#FFFBEB" stroke={accent} strokeWidth="2" />
-          <circle cx="42" cy="39" r="2.5" fill="#1C1917" />
-          <circle cx="54" cy="39" r="2.5" fill="#1C1917" />
-          <polygon points="48,43 45,48 51,48" fill="#D97706" />
-        </>
-      ) : (
-        <>
-          <ellipse cx="47" cy="55" rx="19" ry="13" fill={accent} transform="rotate(-18 47 55)" />
-          <path d="M35,54 Q48,42 62,56 Q48,66 35,54 Z" fill={wing} />
-          <circle cx="63" cy="37" r="9.5" fill={accent} />
-          {crest && <path d="M58,28 Q62,20 66,26 Q70,21 71,29 Z" fill="#DC2626" />}
-          {peacock && <path d="M62,27 L60,19 M64,27 L65,19" stroke="#0F766E" strokeWidth="1.8" />}
-          <circle cx="66" cy="35" r="2" fill="#FFFBEB" />
-          <polygon points="71,36 81,39 71,41" fill="#F59E0B" />
-          <path d="M29,60 L18,68 L25,70 L34,63 Z" fill={accent} />
-          <path d="M44,68 L42,79 M52,67 L54,79" stroke="#92400E" strokeWidth="2.2" strokeLinecap="round" />
-        </>
-      )}
-    </svg>
+    <div className="w-20 h-20 rounded-full border-2 border-amber-500/80 bg-[#FFF8EB] shadow-md overflow-hidden shrink-0 flex items-center justify-center">
+      <img
+        src={birdImg}
+        alt={birdEn || 'Birth Bird'}
+        className="w-full h-full object-cover"
+        onError={(e) => {
+          e.currentTarget.style.display = 'none';
+        }}
+      />
+    </div>
   );
 }
 
@@ -542,8 +514,19 @@ export default function HoroscopeMultiPagePrint({
               <div className="text-[11px] font-black uppercase tracking-widest text-[#7A1A22] mb-1">
                 {isTa ? 'ஜன்ம ராசி சின்னம்' : 'Janma Rasi Symbol'}
               </div>
-              <div className="w-24 h-24 rounded-full border-2 border-[#7A1A22] bg-white shadow-inner flex flex-col items-center justify-center my-1">
-                <span className="text-[44px] leading-none text-[#7A1A22]" style={{ fontFamily: "'Segoe UI Symbol', 'Noto Sans Symbols', serif" }}>
+              <div className="w-28 h-28 rounded-full border-2 border-[#7A1A22] bg-[#FFFDF7] shadow-md overflow-hidden flex items-center justify-center my-1">
+                <img
+                  src={rasiMeta.img}
+                  alt={isTa ? rasiMeta.emblemTa : rasiMeta.emblemEn}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    if (e.currentTarget.nextElementSibling) {
+                      e.currentTarget.nextElementSibling.style.display = 'block';
+                    }
+                  }}
+                />
+                <span className="hidden text-[44px] leading-none text-[#7A1A22]" style={{ fontFamily: "'Segoe UI Symbol', 'Noto Sans Symbols', serif" }}>
                   {rasiMeta.glyph}
                 </span>
               </div>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="100%" stop-color="#F7EBD2"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="45%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#78350F"/>
+    </linearGradient>
+    <linearGradient id="maroon" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9F1239"/>
+      <stop offset="100%" stop-color="#4C0519"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#451A03" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+  <rect width="240" height="240" rx="120" fill="url(#bg)"/>
+  <circle cx="120" cy="120" r="102" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <circle cx="120" cy="120" r="93" fill="none" stroke="#7A1A22" stroke-width="1.5" opacity="0.45"/>
+  <g filter="url(#shadow)">
+    <!-- Halo -->
+    <circle cx="120" cy="82" r="26" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="4 3"/>
+    <!-- Maiden Silhouette & Drapery -->
+    <circle cx="120" cy="82" r="16" fill="url(#gold)" stroke="#78350F" stroke-width="2"/>
+    <path d="M108 72 Q120 56 132 72 Z" fill="url(#maroon)" stroke="#FDE68A" stroke-width="1.5"/>
+    <path d="M96 176 L106 104 C108 98, 132 98, 134 104 L144 176 Z" fill="url(#maroon)" stroke="url(#gold)" stroke-width="2.2"/>
+    <!-- Golden Wheat / Grain Sheaf (Left) -->
+    <path d="M84 146 L70 96 M84 146 L78 92 M84 146 L62 104" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="70" cy="96" rx="4" ry="8" transform="rotate(-15 70 96)" fill="#FDE68A"/>
+    <ellipse cx="78" cy="92" rx="4" ry="8" fill="#FDE68A"/>
+    <!-- Sacred Oil Lamp / Deepam (Right) -->
+    <path d="M148 134 Q162 144 176 134 L168 148 L156 148 Z" fill="url(#gold)" stroke="#78350F" stroke-width="1.5"/>
+    <path d="M162 114 Q168 124 162 132 Q156 124 162 114 Z" fill="#FBBF24" stroke="#EA580C" stroke-width="1.5"/>
+  </g>
+</svg>

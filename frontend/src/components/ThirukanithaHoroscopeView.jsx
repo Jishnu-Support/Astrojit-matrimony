@@ -5536,11 +5536,18 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
 
                   {/* Birth Bird Core Attributes Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    <div className="p-3 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50/60 dark:from-[#241B17] dark:to-[#1E1714] border border-amber-900/15 dark:border-amber-500/20">
-                      <div className="text-[10px] text-stone-500 dark:text-stone-400 font-medium">{isTamil ? 'ஜென்ம பட்சி' : 'Birth Bird'}</div>
-                      <div className="text-base sm:text-lg font-black text-[#7A1A22] dark:text-amber-400 mt-0.5 flex items-center gap-1.5">
-                        <span>🦅</span>
-                        <span>{isTamil ? horoscope?.panchaPakshiData?.birthBird?.ta : horoscope?.panchaPakshiData?.birthBird?.en}</span>
+                    <div className="p-3 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50/60 dark:from-[#241B17] dark:to-[#1E1714] border border-amber-900/15 dark:border-amber-500/20 flex items-center gap-3">
+                      <img
+                        src={`/pakshi/${horoscope?.panchaPakshiData?.birthBird?.id || 'hawk'}.jpg`}
+                        alt={horoscope?.panchaPakshiData?.birthBird?.en || 'Birth Bird'}
+                        className="w-12 h-12 rounded-full object-cover border-2 border-amber-500/80 shadow-sm shrink-0 bg-[#FFF8EB]"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                      <div>
+                        <div className="text-[10px] text-stone-500 dark:text-stone-400 font-medium">{isTamil ? 'ஜென்ம பட்சி' : 'Birth Bird'}</div>
+                        <div className="text-base sm:text-lg font-black text-[#7A1A22] dark:text-amber-400 mt-0.5">
+                          <span>{isTamil ? horoscope?.panchaPakshiData?.birthBird?.ta : horoscope?.panchaPakshiData?.birthBird?.en}</span>
+                        </div>
                       </div>
                     </div>
 

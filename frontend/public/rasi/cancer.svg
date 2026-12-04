@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="100%" stop-color="#F7EBD2"/>
+    </radialGradient>
+    <radialGradient id="shell" cx="42%" cy="38%" r="55%">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="50%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#78350F"/>
+    </radialGradient>
+    <linearGradient id="maroon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9F1239"/>
+      <stop offset="100%" stop-color="#4C0519"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#451A03" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+  <rect width="240" height="240" rx="120" fill="url(#bg)"/>
+  <circle cx="120" cy="120" r="102" fill="none" stroke="url(#shell)" stroke-width="5"/>
+  <circle cx="120" cy="120" r="93" fill="none" stroke="#7A1A22" stroke-width="1.5" opacity="0.45"/>
+  <g filter="url(#shadow)">
+    <!-- Crab Legs -->
+    <g stroke="url(#shell)" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M84 128 L56 118 L48 134"/>
+      <path d="M82 140 L52 142 L46 160"/>
+      <path d="M86 152 L60 164 L58 180"/>
+      <path d="M156 128 L184 118 L192 134"/>
+      <path d="M158 140 L188 142 L194 160"/>
+      <path d="M154 152 L180 164 L182 180"/>
+    </g>
+    <!-- Claws -->
+    <path d="M90 104 C72 88, 62 66, 78 52 C82 68, 92 70, 96 54 C106 72, 98 92, 96 102 Z" fill="url(#shell)" stroke="#78350F" stroke-width="2"/>
+    <path d="M150 104 C168 88, 178 66, 162 52 C158 68, 148 70, 144 54 C134 72, 142 92, 144 102 Z" fill="url(#shell)" stroke="#78350F" stroke-width="2"/>
+    <!-- Carapace Shell -->
+    <ellipse cx="120" cy="134" rx="42" ry="34" fill="url(#shell)" stroke="#78350F" stroke-width="2.5"/>
+    <ellipse cx="120" cy="136" rx="26" ry="20" fill="url(#maroon)" stroke="#FDE68A" stroke-width="1.8"/>
+    <!-- Eyes -->
+    <circle cx="106" cy="100" r="5" fill="#4C0519" stroke="#FDE68A" stroke-width="1.5"/>
+    <circle cx="134" cy="100" r="5" fill="#4C0519" stroke="#FDE68A" stroke-width="1.5"/>
+  </g>
+</svg>

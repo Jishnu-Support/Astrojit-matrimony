@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="100%" stop-color="#F7EBD2"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="45%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#78350F"/>
+    </linearGradient>
+    <linearGradient id="maroon" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9F1239"/>
+      <stop offset="100%" stop-color="#4C0519"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#451A03" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+  <rect width="240" height="240" rx="120" fill="url(#bg)"/>
+  <circle cx="120" cy="120" r="102" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <circle cx="120" cy="120" r="93" fill="none" stroke="#7A1A22" stroke-width="1.5" opacity="0.45"/>
+  <g filter="url(#shadow)">
+    <!-- Twin Pillars / Classical Gemini Arch -->
+    <path d="M72 64 Q120 46 168 64 L164 74 Q120 58 76 74 Z" fill="url(#gold)" stroke="#78350F" stroke-width="1.5"/>
+    <path d="M72 176 Q120 194 168 176 L164 166 Q120 182 76 166 Z" fill="url(#gold)" stroke="#78350F" stroke-width="1.5"/>
+    <!-- Left Twin -->
+    <circle cx="94" cy="96" r="17" fill="url(#gold)" stroke="#78350F" stroke-width="2"/>
+    <path d="M84 82 L94 70 L104 82 Z" fill="url(#maroon)" stroke="#FDE68A" stroke-width="1.5"/>
+    <path d="M78 164 L82 118 C82 112, 106 112, 106 118 L110 164 Z" fill="url(#maroon)" stroke="url(#gold)" stroke-width="2"/>
+    <!-- Right Twin -->
+    <circle cx="146" cy="96" r="17" fill="url(#gold)" stroke="#78350F" stroke-width="2"/>
+    <path d="M136 82 L146 70 L156 82 Z" fill="url(#maroon)" stroke="#FDE68A" stroke-width="1.5"/>
+    <path d="M130 164 L134 118 C134 112, 158 112, 158 118 L162 164 Z" fill="url(#maroon)" stroke="url(#gold)" stroke-width="2"/>
+    <!-- Central Sacred Lotus Bond -->
+    <circle cx="120" cy="128" r="12" fill="url(#gold)" stroke="#78350F" stroke-width="2"/>
+    <circle cx="120" cy="128" r="5" fill="#9F1239"/>
+  </g>
+</svg>

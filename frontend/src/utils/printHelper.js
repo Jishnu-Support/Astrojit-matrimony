@@ -40,6 +40,24 @@ export function printElementById(elementId, customTitle = 'Astrojit_Document', o
     .map((s) => s.outerHTML)
     .join('\n');
 
+  // Synchronously inline accessible CSSStyleSheet rules (covers Vite dev, adoptedStyleSheets, and Tailwind layers)
+  const inlinedCss = [];
+  const collectSheetRules = (sheet) => {
+    try {
+      if (sheet.cssRules) {
+        const rules = Array.from(sheet.cssRules).map((r) => r.cssText).join('\n');
+        if (rules) inlinedCss.push(rules);
+      }
+    } catch {
+      // Cross-origin stylesheets cannot have cssRules read; their <link> tag handles them.
+    }
+  };
+  Array.from(document.styleSheets || []).forEach(collectSheetRules);
+  Array.from(document.adoptedStyleSheets || []).forEach(collectSheetRules);
+  const inlinedStyleTag = inlinedCss.length
+    ? `<style id="astrojit-inlined-styles">\n${inlinedCss.join('\n')}\n</style>`
+    : '';
+
   iframeDoc.write(`
     <!DOCTYPE html>
     <html lang="en">
@@ -48,6 +66,7 @@ export function printElementById(elementId, customTitle = 'Astrojit_Document', o
         <base href="${window.location.origin}/" />
         <title>${customTitle}</title>
         ${styles}
+        ${inlinedStyleTag}
         <style>
           @page {
             size: ${pageSize};
@@ -186,24 +205,43 @@ export function printElementById(elementId, customTitle = 'Astrojit_Document', o
   };
 
   const pendingImages = Array.from(iframeDoc.images || []).filter((img) => !img.complete);
-  if (pendingImages.length === 0) {
-    setTimeout(triggerPrint, 350);
+  const pendingLinks = Array.from(iframeDoc.querySelectorAll('link[rel="stylesheet"]')).filter(
+    (link) => !link.sheet
+  );
+  const fontsReady =
+    iframeDoc.fonts && typeof iframeDoc.fonts.ready?.then === 'function'
+      ? iframeDoc.fonts.ready.catch(() => {})
+      : Promise.resolve();
+
+  let printed = false;
+  const runOnce = () => {
+    if (printed) return;
+    printed = true;
+    setTimeout(triggerPrint, 200);
+  };
+
+  if (pendingImages.length === 0 && pendingLinks.length === 0) {
+    fontsReady.then(runOnce);
+    setTimeout(runOnce, 600);
   } else {
-    let printed = false;
-    const runOnce = () => {
-      if (printed) return;
-      printed = true;
-      setTimeout(triggerPrint, 150);
-    };
-    Promise.all(
-      pendingImages.map(
+    const waiters = [
+      fontsReady,
+      ...pendingImages.map(
         (img) =>
           new Promise((resolve) => {
             img.addEventListener('load', resolve, { once: true });
             img.addEventListener('error', resolve, { once: true });
           })
-      )
-    ).then(runOnce);
-    setTimeout(runOnce, 1500);
+      ),
+      ...pendingLinks.map(
+        (link) =>
+          new Promise((resolve) => {
+            link.addEventListener('load', resolve, { once: true });
+            link.addEventListener('error', resolve, { once: true });
+          })
+      ),
+    ];
+    Promise.all(waiters).then(runOnce);
+    setTimeout(runOnce, 2000);
   }
 }
