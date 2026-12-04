@@ -1478,49 +1478,49 @@ export default function HoroscopeMultiPagePrint({
             <div className="h-full flex flex-col justify-between">
               <div>
                 <A5SectionBanner num="20" titleEn="Ashtakavarga Shodhana & Shodhya Pindas" titleTa="அஷ்டவர்க்கச் சோதனை & சோத்ய பிண்டம்" isTa={isTa} />
-                <div className="border border-stone-400 rounded-sm overflow-hidden mb-1.5">
-                  <table className="w-full border-collapse text-[10.2px]">
+                <div className="border border-stone-400 rounded-sm overflow-hidden mb-1">
+                  <table className="w-full border-collapse text-[10px]">
                     <thead>
                       <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
-                        <th className="py-1 px-1">{isTa ? 'கிரகம்' : 'Planet'}</th>
-                        <th className="py-1 px-1 text-center">{isTa ? 'மூல பரல்' : 'Raw BAV'}</th>
-                        <th className="py-1 px-1 text-center">{isTa ? 'திரிகோண' : 'Trikona'}</th>
-                        <th className="py-1 px-1 text-center">{isTa ? 'சோதித்த' : 'Shodhita'}</th>
-                        <th className="py-1 px-1 text-center">{isTa ? 'ராசி பிண்டம்' : 'Rasi P'}</th>
-                        <th className="py-1 px-1 text-center">{isTa ? 'கிரக பிண்டம்' : 'Graha P'}</th>
-                        <th className="py-1 px-1 text-center bg-amber-100">{isTa ? 'சோத்திய பிண்டம்' : 'Shodhya'}</th>
-                        <th className="py-1 px-1">{isTa ? 'முக்கிய காரகத்துவம்' : 'Primary Domain'}</th>
+                        <th className="py-[2px] px-1">{isTa ? 'கிரகம்' : 'Planet'}</th>
+                        <th className="py-[2px] px-1 text-center">{isTa ? 'மூல பரல்' : 'Raw BAV'}</th>
+                        <th className="py-[2px] px-1 text-center">{isTa ? 'திரிகோண' : 'Trikona'}</th>
+                        <th className="py-[2px] px-1 text-center">{isTa ? 'சோதித்த' : 'Shodhita'}</th>
+                        <th className="py-[2px] px-1 text-center">{isTa ? 'ராசி பிண்டம்' : 'Rasi P'}</th>
+                        <th className="py-[2px] px-1 text-center">{isTa ? 'கிரக பிண்டம்' : 'Graha P'}</th>
+                        <th className="py-[2px] px-1 text-center bg-amber-100">{isTa ? 'சோத்திய பிண்டம்' : 'Shodhya'}</th>
+                        <th className="py-[2px] px-1">{isTa ? 'முக்கிய காரகத்துவம்' : 'Primary Domain'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-200">
                       {pindas.map((pd, i) => (
                         <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                          <td className="py-0.5 px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? pd.nameTa : pd.nameEn}</td>
-                          <td className="py-0.5 px-1 text-center font-mono">{pd.rawTotal}</td>
-                          <td className="py-0.5 px-1 text-center font-mono">{pd.trikonaTotal}</td>
-                          <td className="py-0.5 px-1 text-center font-mono font-bold text-emerald-700">{pd.ekadhipatyaTotal}</td>
-                          <td className="py-0.5 px-1 text-center font-mono">{pd.rasiPinda}</td>
-                          <td className="py-0.5 px-1 text-center font-mono">{pd.grahaPinda}</td>
-                          <td className="py-0.5 px-1 text-center font-mono font-black bg-amber-50 text-[#7A1A22]">{pd.shodhyaPinda}</td>
-                          <td className="py-0.5 px-1 text-[9.5px] text-stone-700 leading-tight">{isTa ? (pd.domainTa || '-') : (pd.domainEn || '-')}</td>
+                          <td className="py-[1.5px] px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? pd.nameTa : pd.nameEn}</td>
+                          <td className="py-[1.5px] px-1 text-center font-mono">{pd.rawTotal}</td>
+                          <td className="py-[1.5px] px-1 text-center font-mono">{pd.trikonaTotal}</td>
+                          <td className="py-[1.5px] px-1 text-center font-mono font-bold text-emerald-700">{pd.ekadhipatyaTotal}</td>
+                          <td className="py-[1.5px] px-1 text-center font-mono">{pd.rasiPinda}</td>
+                          <td className="py-[1.5px] px-1 text-center font-mono">{pd.grahaPinda}</td>
+                          <td className="py-[1.5px] px-1 text-center font-mono font-black bg-amber-50 text-[#7A1A22]">{pd.shodhyaPinda}</td>
+                          <td className="py-[1.5px] px-1 text-[9.5px] text-stone-700 leading-tight">{isTa ? (pd.domainTa || '-') : (pd.domainEn || '-')}</td>
                         </tr>
                       ))}
                       <tr className="bg-[#FAF3E0] border-t-2 border-stone-400 font-black text-[#7A1A22]">
-                        <td className="py-1 px-1 whitespace-nowrap">{isTa ? '7 கிரகங்களின் கூடுதல்' : '7 Grahas Total'}</td>
-                        <td className="py-1 px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.rawTotal) || 0), 0)}</td>
-                        <td className="py-1 px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.trikonaTotal) || 0), 0)}</td>
-                        <td className="py-1 px-1 text-center font-mono text-emerald-800">{grahasOnly.reduce((s, x) => s + (Number(x.ekadhipatyaTotal) || 0), 0)}</td>
-                        <td className="py-1 px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.rasiPinda) || 0), 0)}</td>
-                        <td className="py-1 px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.grahaPinda) || 0), 0)}</td>
-                        <td className="py-1 px-1 text-center font-mono bg-[#7A1A22] text-amber-100">{grahasOnly.reduce((s, x) => s + (Number(x.shodhyaPinda) || 0), 0)}</td>
-                        <td className="py-1 px-1 text-[9.5px] text-stone-600">{isTa ? '337 பரல்களின் தூய பிண்ட பலம்' : 'Purified Potency of 337 Bindus'}</td>
+                        <td className="py-[2px] px-1 whitespace-nowrap">{isTa ? '7 கிரகங்களின் கூடுதல்' : '7 Grahas Total'}</td>
+                        <td className="py-[2px] px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.rawTotal) || 0), 0)}</td>
+                        <td className="py-[2px] px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.trikonaTotal) || 0), 0)}</td>
+                        <td className="py-[2px] px-1 text-center font-mono text-emerald-800">{grahasOnly.reduce((s, x) => s + (Number(x.ekadhipatyaTotal) || 0), 0)}</td>
+                        <td className="py-[2px] px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.rasiPinda) || 0), 0)}</td>
+                        <td className="py-[2px] px-1 text-center font-mono">{grahasOnly.reduce((s, x) => s + (Number(x.grahaPinda) || 0), 0)}</td>
+                        <td className="py-[2px] px-1 text-center font-mono bg-[#7A1A22] text-amber-100">{grahasOnly.reduce((s, x) => s + (Number(x.shodhyaPinda) || 0), 0)}</td>
+                        <td className="py-[2px] px-1 text-[9.5px] text-stone-600">{isTa ? '337 பரல்களின் தூய பிண்ட பலம்' : 'Purified Potency of 337 Bindus'}</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
                 {shodList.length > 0 && (
-                  <div className="border border-amber-300 bg-[#FAF3E0]/70 p-2 rounded-sm space-y-1 text-[11px] leading-snug">
-                    <div className="font-black text-[#7A1A22] text-[12px]">{isTa ? 'சோத்திய பிண்ட பலன் & கோசார விதி' : 'Shodhya Pinda Astrological Insights'}</div>
+                  <div className="border border-amber-300 bg-[#FAF3E0]/70 p-1.5 rounded-sm space-y-[2px] text-[10.2px] leading-[1.22]">
+                    <div className="font-black text-[#7A1A22] text-[11px]">{isTa ? 'சோத்திய பிண்ட பலன் & கோசார விதி' : 'Shodhya Pinda Astrological Insights'}</div>
                     {shodList.map((sh, i) => (
                       <div key={i}><strong>{isTa ? sh.nameTa : sh.nameEn} ({sh.shodhyaPinda}):</strong> {isTa ? sh.insightTa : sh.insightEn}</div>
                     ))}
