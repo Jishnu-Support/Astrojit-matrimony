@@ -121,9 +121,9 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     }
   }, [activeBirthData?.name, activeBirthData?.dob, activeBirthData?.gender]);
 
-  // Calculate live Thirukanitha Horoscope for Person 1 when in manual mode
+  // Calculate live Thirukanitha Horoscope for Person 1 only after all details are entered
   const manualPerson1Horoscope = React.useMemo(() => {
-    if (!manualPerson1Details.dob) return null;
+    if (!manualPerson1Details.name?.trim() || !manualPerson1Details.dob || !manualPerson1Details.dobPlace?.trim()) return null;
     try {
       const parts = String(manualPerson1Details.dob).split(/[-/.]/);
       if (parts.length !== 3) return null;
@@ -151,9 +151,9 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     lon: 80.2707
   });
 
-  // Calculate live Thirukanitha Horoscope for partner when DOB is entered
+  // Calculate live Thirukanitha Horoscope for partner only after all details are entered
   const partnerHoroscope = React.useMemo(() => {
-    if (!partnerDetails.dob) return null;
+    if (!partnerDetails.name?.trim() || !partnerDetails.dob || !partnerDetails.dobPlace?.trim()) return null;
     try {
       const parts = String(partnerDetails.dob).split(/[-/.]/);
       if (parts.length !== 3) return null;
@@ -850,11 +850,11 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     const isP1Manual = person1Mode === 'manual' || !(activeBirthData?.name && activeBirthData?.dob);
 
     if (isP1Manual) {
-      if (!manualPerson1Details.name?.trim() || !manualPerson1Details.dob?.trim()) {
+      if (!manualPerson1Details.name?.trim() || !manualPerson1Details.dob?.trim() || !manualPerson1Details.dobPlace?.trim()) {
         alert(
           lang === 'ta'
-            ? 'தயவுசெய்து பெயர் மற்றும் பிறந்த தேதியை உள்ளிடவும்.'
-            : 'Please enter Name and Birth Date.'
+            ? 'தயவுசெய்து பெயர், பிறந்த தேதி மற்றும் பிறந்த ஊர் அனைத்தையும் உள்ளிடவும்.'
+            : 'Please enter Name, Birth Date, and Birth City / Place.'
         );
         return;
       }
@@ -869,11 +869,11 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       }
     }
 
-    if (!partnerDetails.name?.trim() || !partnerDetails.dob?.trim()) {
+    if (!partnerDetails.name?.trim() || !partnerDetails.dob?.trim() || !partnerDetails.dobPlace?.trim()) {
       alert(
         lang === 'ta'
-          ? 'தயவுசெய்து வரனின் பெயர் மற்றும் பிறந்த தேதியை உள்ளிடவும்.'
-          : 'Please enter Partner Name and Birth Date.'
+          ? 'தயவுசெய்து துணைவரின் பெயர், பிறந்த தேதி மற்றும் பிறந்த ஊர் அனைத்தையும் உள்ளிடவும்.'
+          : 'Please enter Partner Name, Birth Date, and Birth City / Place.'
       );
       return;
     }
@@ -964,8 +964,8 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
 
   const handleFindMatchingStarsForPerson1 = async () => {
     const isP1Manual = person1Mode === 'manual' || !(activeBirthData?.name && activeBirthData?.dob);
-    if (isP1Manual && (!manualPerson1Details.name?.trim() || !manualPerson1Details.dob?.trim())) {
-      alert(lang === 'ta' ? 'பெயர் மற்றும் பிறந்த தேதியை உள்ளிடவும்.' : 'Please enter Person 1 Name and Birth Date.');
+    if (isP1Manual && (!manualPerson1Details.name?.trim() || !manualPerson1Details.dob?.trim() || !manualPerson1Details.dobPlace?.trim())) {
+      alert(lang === 'ta' ? 'பெயர், பிறந்த தேதி மற்றும் பிறந்த ஊரை உள்ளிடவும்.' : 'Please enter Person 1 Name, Birth Date, and Birth City / Place.');
       return;
     }
     if (!isP1Manual && (!activeBirthData?.name || !activeBirthData?.dob)) {
