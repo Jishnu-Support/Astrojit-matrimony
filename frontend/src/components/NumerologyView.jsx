@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Baby, Car, Briefcase, Hash, Printer, Sparkles, Plus, Trash2,
   CheckCircle2, AlertTriangle, XCircle, Grid3X3, Wand2, ArrowRight, RotateCcw,
-  Search, Users, X, Smartphone, Home, HeartHandshake, Bookmark, History, CalendarRange
+  Search, Users, X, Smartphone, Home, HeartHandshake, Bookmark, History, CalendarRange,
+  Compass, Award
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +20,9 @@ import {
   computeDobNumbers,
   computeLoShuGrid,
   computePersonalYear,
+  computePersonalMonthAndDay,
+  computeKuaNumber,
+  computePinnaclesAndChallenges,
   computeNineYearForecast,
   analyzeChaldeanText,
   generateSpellingOptimizations,
@@ -52,8 +56,14 @@ function DobAndLoShuPanel({ dob, isTa }) {
   const dobInfo = useMemo(() => computeDobNumbers(dob), [dob]);
   const loShu = useMemo(() => computeLoShuGrid(dob), [dob]);
   const personalYear = useMemo(() => computePersonalYear(dob), [dob]);
+  const monthDay = useMemo(() => computePersonalMonthAndDay(dob), [dob]);
+  const [kuaGender, setKuaGender] = useState('male');
+  const kuaInfo = useMemo(() => computeKuaNumber(dob, kuaGender), [dob, kuaGender]);
+  const pinnacles = useMemo(() => computePinnaclesAndChallenges(dob), [dob]);
   const nineYear = useMemo(() => computeNineYearForecast(dob), [dob]);
   const [showLoShu, setShowLoShu] = useState(false);
+  const [showKua, setShowKua] = useState(false);
+  const [showPinnacles, setShowPinnacles] = useState(false);
   const [showForecast, setShowForecast] = useState(false);
 
   if (!dobInfo?.valid) return null;
@@ -83,11 +93,16 @@ function DobAndLoShuPanel({ dob, isTa }) {
         {personalYear && (
           <div className="p-3 rounded-xl bg-white/80 dark:bg-[#1E1815] border border-amber-900/10 dark:border-amber-500/15">
             <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
-              {isTa ? `வருட எண் (${personalYear.year})` : `Personal Year (${personalYear.year})`}
+              {isTa ? `வருடம் / மாதம் / நாள்` : `Year / Month / Day`}
             </div>
             <div className="text-sm font-black text-[#7A1A22] dark:text-amber-400 mt-0.5">
-              {personalYear.num} <span className="text-xs font-bold text-stone-600 dark:text-stone-300">({isTa ? personalYear.planet?.ta : personalYear.planet?.en})</span>
+              {personalYear.num} / {monthDay?.personalMonth || '-'} / {monthDay?.personalDay || '-'}
             </div>
+            {monthDay?.dayPlanet && (
+              <div className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                {isTa ? `இன்று: ${monthDay.dayPlanet.ta}` : `Today: ${monthDay.dayPlanet.en}`}
+              </div>
+            )}
           </div>
         )}
         <div className="p-3 rounded-xl bg-white/80 dark:bg-[#1E1815] border border-amber-900/10 dark:border-amber-500/15">
@@ -243,6 +258,109 @@ function DobAndLoShuPanel({ dob, isTa }) {
           </div>
         )}
       </div>
+
+      {/* Kua / Gua Number & Lucky Directions */}
+      {kuaInfo && (
+        <div className="rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowKua((v) => !v)}
+            className="w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+          >
+            <span className="flex items-center gap-1.5">
+              <Compass className="w-4 h-4" />
+              <span>{isTa ? `குவா எண் (Kua ${kuaInfo.kua}) & அதிர்ஷ்ட திசைகள்` : `Kua Number (${kuaInfo.kua}) & Lucky Directions`}</span>
+            </span>
+            <span>{showKua ? '▲' : '▼'}</span>
+          </button>
+          {showKua && (
+            <div className="p-3 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-[#7A1A22] dark:text-amber-300">
+                  {isTa ? `குவா எண்: ${kuaInfo.kua} (${kuaInfo.groupTa})` : `Kua ${kuaInfo.kua} (${kuaInfo.groupEn})`}
+                </div>
+                <div className="flex gap-1.5">
+                  {['male', 'female'].map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setKuaGender(g)}
+                      className={`px-2.5 py-0.5 rounded-md border text-[11px] font-bold cursor-pointer ${
+                        kuaGender === g
+                          ? 'bg-[#7A1A22] text-amber-100 border-[#7A1A22]'
+                          : 'bg-white dark:bg-stone-900 border-stone-300 dark:border-stone-700 text-stone-600'
+                      }`}
+                    >
+                      {g === 'male' ? (isTa ? 'ஆண்' : 'Male') : (isTa ? 'பெண்' : 'Female')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800">
+                  <div className="font-black text-emerald-800 dark:text-emerald-300 mb-1">
+                    {isTa ? '4 அதிர்ஷ்ட திசைகள்' : '4 Favorable Directions'}
+                  </div>
+                  <div className="space-y-0.5 text-[11px] text-emerald-900 dark:text-emerald-200">
+                    {(isTa ? kuaInfo.luckyTa : kuaInfo.luckyEn).map((d) => <div key={d}>✓ {d}</div>)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800">
+                  <div className="font-black text-rose-800 dark:text-rose-300 mb-1">
+                    {isTa ? 'தவிர்க்க வேண்டிய திசைகள்' : '4 Directions to Avoid'}
+                  </div>
+                  <div className="space-y-0.5 text-[11px] text-rose-900 dark:text-rose-200">
+                    {(isTa ? kuaInfo.avoidTa : kuaInfo.avoidEn).map((d) => <div key={d}>✕ {d}</div>)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 4 Pinnacle Cycles & 4 Challenge Numbers */}
+      {pinnacles.length > 0 && (
+        <div className="rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowPinnacles((v) => !v)}
+            className="w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+          >
+            <span className="flex items-center gap-1.5">
+              <Award className="w-4 h-4" />
+              <span>{isTa ? '4 பருவ சிகரங்கள் (Pinnacles) & சவால் எண்கள்' : '4 Pinnacle Cycles & Challenge Numbers (Age-Wise)'}</span>
+            </span>
+            <span>{showPinnacles ? '▲' : '▼'}</span>
+          </button>
+          {showPinnacles && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-[11px] border-collapse">
+                <thead>
+                  <tr className="bg-stone-50 dark:bg-stone-900/60 border-b border-stone-200 dark:border-stone-800 text-left text-[#7A1A22] dark:text-amber-300 font-bold">
+                    <th className="py-1.5 px-2.5">{isTa ? 'பருவம்' : 'Cycle'}</th>
+                    <th className="py-1.5 px-2.5">{isTa ? 'வயது' : 'Age Span'}</th>
+                    <th className="py-1.5 px-2.5 text-center">{isTa ? 'சிகர எண்' : 'Pinnacle'}</th>
+                    <th className="py-1.5 px-2.5 text-center">{isTa ? 'சவால்' : 'Challenge'}</th>
+                    <th className="py-1.5 px-2.5">{isTa ? 'காலப் பலன்' : 'Life Phase Theme'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200 dark:divide-stone-800">
+                  {pinnacles.map((pc) => (
+                    <tr key={pc.cycle}>
+                      <td className="py-1.5 px-2.5 font-bold text-[#7A1A22] dark:text-amber-300">#{pc.cycle}</td>
+                      <td className="py-1.5 px-2.5 font-mono font-semibold">{isTa ? pc.ageTa : pc.ageEn}</td>
+                      <td className="py-1.5 px-2.5 text-center font-black">{pc.pinnacle} ({isTa ? pc.planet?.ta : pc.planet?.en})</td>
+                      <td className="py-1.5 px-2.5 text-center font-mono font-bold text-amber-700 dark:text-amber-400">{pc.challenge}</td>
+                      <td className="py-1.5 px-2.5 text-stone-700 dark:text-stone-300">{isTa ? pc.theme?.ta : pc.theme?.en}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -389,9 +507,11 @@ export default function NumerologyView() {
     } catch {}
   };
 
-  const corrOrigAnalysis = useMemo(() => analyzeChaldeanText(corrOriginal, corrDob), [corrOriginal, corrDob]);
+  const [numSystem, setNumSystem] = useState('chaldean'); // 'chaldean' | 'pythagorean'
+
+  const corrOrigAnalysis = useMemo(() => analyzeChaldeanText(corrOriginal, corrDob, numSystem), [corrOriginal, corrDob, numSystem]);
   const corrEditText = corrEdited || corrOriginal;
-  const corrEditAnalysis = useMemo(() => analyzeChaldeanText(corrEditText, corrDob), [corrEditText, corrDob]);
+  const corrEditAnalysis = useMemo(() => analyzeChaldeanText(corrEditText, corrDob, numSystem), [corrEditText, corrDob, numSystem]);
   const corrTargets = useMemo(() => getRecommendedCompoundTargets(corrDob, corrEditAnalysis.compound), [corrDob, corrEditAnalysis.compound]);
   const corrSuggestions = useMemo(
     () => generateTargetedCorrections(corrOriginal || corrEdited, corrDob, corrMode, corrBizCat),
@@ -513,8 +633,8 @@ export default function NumerologyView() {
   };
 
   const fullBizTitle = `${bizName} ${bizSuffix}`.trim();
-  const bizBrandOnly = useMemo(() => analyzeChaldeanText(bizName, bizDob), [bizName, bizDob]);
-  const bizFullAnalysis = useMemo(() => analyzeChaldeanText(fullBizTitle, bizDob), [fullBizTitle, bizDob]);
+  const bizBrandOnly = useMemo(() => analyzeChaldeanText(bizName, bizDob, numSystem), [bizName, bizDob, numSystem]);
+  const bizFullAnalysis = useMemo(() => analyzeChaldeanText(fullBizTitle, bizDob, numSystem), [fullBizTitle, bizDob, numSystem]);
   const bizPartnerCompat = useMemo(() => {
     const pInfo = computeDobNumbers(partnerDob);
     return pInfo.valid ? getCompatibilityWithDob(bizFullAnalysis.single, pInfo) : null;
@@ -526,11 +646,11 @@ export default function NumerologyView() {
   );
   const bizComparison = useMemo(() => {
     return savedTitles.map((title) => {
-      const res = analyzeChaldeanText(title, bizDob);
+      const res = analyzeChaldeanText(title, bizDob, numSystem);
       const industryAligned = activeCategory.idealNumbers.includes(res.single);
       return { title, ...res, industryAligned };
     });
-  }, [savedTitles, bizDob, activeCategory]);
+  }, [savedTitles, bizDob, activeCategory, numSystem]);
 
   const addBizCandidate = () => {
     const trimmed = fullBizTitle.trim();
@@ -564,6 +684,25 @@ export default function NumerologyView() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="inline-flex rounded-xl border border-amber-300 dark:border-amber-700 overflow-hidden bg-white dark:bg-stone-900">
+            {[
+              { id: 'chaldean', label: isTa ? 'சால்டியன் (1–8)' : 'Chaldean (1–8)' },
+              { id: 'pythagorean', label: isTa ? 'பைதாகரஸ் (1–9)' : 'Pythagorean (1–9)' }
+            ].map((sys) => (
+              <button
+                key={sys.id}
+                type="button"
+                onClick={() => setNumSystem(sys.id)}
+                className={`px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
+                  numSystem === sys.id
+                    ? 'bg-[#7A1A22] text-amber-100'
+                    : 'text-stone-600 dark:text-stone-400 hover:bg-amber-50 dark:hover:bg-stone-800'
+                }`}
+              >
+                {sys.label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={handleSaveCurrentCheck}
@@ -961,6 +1100,16 @@ export default function NumerologyView() {
                       </div>
                       <div className="flex flex-wrap gap-2 items-center">
                         <VerdictBadge compat={corrEditAnalysis.compat} isTa={isTa} />
+                        {corrEditAnalysis.masterMeta && (
+                          <span className="px-2 py-0.5 rounded border border-purple-300 bg-purple-100 text-purple-900 text-[11px] font-black">
+                            ★ {isTa ? corrEditAnalysis.masterMeta.ta : corrEditAnalysis.masterMeta.en}
+                          </span>
+                        )}
+                        {corrEditAnalysis.karmicMeta && (
+                          <span className="px-2 py-0.5 rounded border border-amber-400 bg-amber-100 text-amber-900 text-[11px] font-black">
+                            ⚠ {isTa ? corrEditAnalysis.karmicMeta.ta : corrEditAnalysis.karmicMeta.en}
+                          </span>
+                        )}
                         {corrMode === 'business' && corrBizCategoryObj.idealNumbers.includes(corrEditAnalysis.single) && (
                           <span className={`px-2 py-0.5 rounded border text-[11px] font-bold ${TONE_BADGE.emerald}`}>
                             {isTa ? 'துறைக்கு ஏற்றது ✓' : 'Industry Match ✓'}

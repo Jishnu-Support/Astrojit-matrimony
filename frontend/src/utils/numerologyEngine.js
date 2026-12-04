@@ -15,6 +15,31 @@ export const CHALDEAN_VALUES = {
   F: 8, P: 8
 };
 
+export const PYTHAGOREAN_VALUES = {
+  A: 1, J: 1, S: 1,
+  B: 2, K: 2, T: 2,
+  C: 3, L: 3, U: 3,
+  D: 4, M: 4, V: 4,
+  E: 5, N: 5, W: 5,
+  F: 6, O: 6, X: 6,
+  G: 7, P: 7, Y: 7,
+  H: 8, Q: 8, Z: 8,
+  I: 9, R: 9
+};
+
+export const MASTER_NUMBERS = {
+  11: { num: 11, en: 'Master 11 — Spiritual Illuminator, Intuition & Inspiration', ta: 'மாஸ்டர் 11 — மெய்ஞானம், உள்ளுணர்வு & வழிகாட்டுதல்' },
+  22: { num: 22, en: 'Master 22 — Master Builder, Grand Projects & Material Mastery', ta: 'மாஸ்டர் 22 — மாபெரும் சாதனை, நிர்வாகத் திறன்' },
+  33: { num: 33, en: 'Master 33 — Master Teacher, Compassion & Healing Service', ta: 'மாஸ்டர் 33 — குரு அருள், கருணை & சேவை' }
+};
+
+export const KARMIC_DEBT_NUMBERS = {
+  13: { num: 13, en: 'Karmic 13/4 — Success through persistent focus & discipline', ta: 'கர்ம எண் 13/4 — விடாமுயற்சி & ஒழுக்கத்தால் வெற்றி' },
+  14: { num: 14, en: 'Karmic 14/5 — Balance freedom with commitment; avoid excess', ta: 'கர்ம எண் 14/5 — சுயக்கட்டுப்பாடு & பொறுப்பு அவசியம்' },
+  16: { num: 16, en: 'Karmic 16/7 — Humility & inner wisdom overcome ego setbacks', ta: 'கர்ம எண் 16/7 — பணிவு & ஆன்மீகப் பார்வை காக்கும்' },
+  19: { num: 19, en: 'Karmic 19/1 — Independent leadership balanced with teamwork', ta: 'கர்ம எண் 19/1 — சுய முயற்சியுடன் பிறர் ஆதரவும் நலம்' }
+};
+
 const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
 
 export const PLANET_INFO = {
@@ -329,14 +354,15 @@ export function getCompoundMeaning(compound) {
   };
 }
 
-export function analyzeChaldeanText(rawText = '', dob = '') {
+export function analyzeChaldeanText(rawText = '', dob = '', system = 'chaldean') {
+  const table = system === 'pythagorean' ? PYTHAGOREAN_VALUES : CHALDEAN_VALUES;
   const clean = (rawText || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   let total = 0;
   let vowelSum = 0;
   let consonantSum = 0;
   const breakdown = [];
   for (const ch of clean) {
-    const val = /\d/.test(ch) ? parseInt(ch, 10) : (CHALDEAN_VALUES[ch] || 0);
+    const val = /\d/.test(ch) ? parseInt(ch, 10) : (table[ch] || 0);
     total += val;
     if (VOWELS.has(ch)) vowelSum += val;
     else if (/[A-Z]/.test(ch)) consonantSum += val;
@@ -346,14 +372,17 @@ export function analyzeChaldeanText(rawText = '', dob = '') {
   const soulUrge = reduceToSingleDigit(vowelSum);
   const personality = reduceToSingleDigit(consonantSum);
   const firstLetter = clean.match(/[A-Z]/)?.[0] || '';
-  const firstLetterVal = firstLetter ? (CHALDEAN_VALUES[firstLetter] || 0) : 0;
+  const firstLetterVal = firstLetter ? (table[firstLetter] || 0) : 0;
 
   const dobInfo = computeDobNumbers(dob);
   const compat = getCompatibilityWithDob(single, dobInfo);
   const planet = PLANET_INFO[single] || null;
   const compoundMeta = getCompoundMeaning(total);
+  const masterMeta = MASTER_NUMBERS[total] || null;
+  const karmicMeta = KARMIC_DEBT_NUMBERS[total] || null;
 
   return {
+    system,
     clean,
     breakdown,
     compound: total,
@@ -364,6 +393,8 @@ export function analyzeChaldeanText(rawText = '', dob = '') {
     firstLetterVal,
     planet,
     compoundMeta,
+    masterMeta,
+    karmicMeta,
     dobInfo,
     compat
   };
@@ -778,4 +809,87 @@ export function analyzePartnerNumerology(nameA = '', dobA = '', nameB = '', dobB
     overallEn,
     overallTa
   };
+}
+
+// 1. Kua / Gua Number & Lucky Directions (Feng Shui / Lo Shu)
+const KUA_DIRECTIONS = {
+  1: { groupEn: 'East Group', groupTa: 'கிழக்குப் பிரிவு', luckyEn: ['South-East (Wealth)', 'East (Health)', 'South (Love)', 'North (Stability)'], luckyTa: ['தென்கிழக்கு (செல்வம்)', 'கிழக்கு (ஆரோக்கியம்)', 'தெற்கு (அன்பு)', 'வடக்கு (நிலைத்தன்மை)'], avoidEn: ['West', 'North-West', 'North-East', 'South-West'], avoidTa: ['மேற்கு', 'வடமேற்கு', 'வடகிழக்கு', 'தென்மேற்கு'] },
+  2: { groupEn: 'West Group', groupTa: 'மேற்குப் பிரிவு', luckyEn: ['North-East (Wealth)', 'West (Health)', 'North-West (Love)', 'South-West (Stability)'], luckyTa: ['வடகிழக்கு (செல்வம்)', 'மேற்கு (ஆரோக்கியம்)', 'வடமேற்கு (அன்பு)', 'தென்மேற்கு (நிலைத்தன்மை)'], avoidEn: ['East', 'South-East', 'South', 'North'], avoidTa: ['கிழக்கு', 'தென்கிழக்கு', 'தெற்கு', 'வடக்கு'] },
+  3: { groupEn: 'East Group', groupTa: 'கிழக்குப் பிரிவு', luckyEn: ['South (Wealth)', 'North (Health)', 'South-East (Love)', 'East (Stability)'], luckyTa: ['தெற்கு (செல்வம்)', 'வடக்கு (ஆரோக்கியம்)', 'தென்கிழக்கு (அன்பு)', 'கிழக்கு (நிலைத்தன்மை)'], avoidEn: ['South-West', 'North-East', 'West', 'North-West'], avoidTa: ['தென்மேற்கு', 'வடகிழக்கு', 'மேற்கு', 'வடமேற்கு'] },
+  4: { groupEn: 'East Group', groupTa: 'கிழக்குப் பிரிவு', luckyEn: ['North (Wealth)', 'South (Health)', 'East (Love)', 'South-East (Stability)'], luckyTa: ['வடக்கு (செல்வம்)', 'தெற்கு (ஆரோக்கியம்)', 'கிழக்கு (அன்பு)', 'தென்கிழக்கு (நிலைத்தன்மை)'], avoidEn: ['North-West', 'West', 'South-West', 'North-East'], avoidTa: ['வடமேற்கு', 'மேற்கு', 'தென்மேற்கு', 'வடகிழக்கு'] },
+  6: { groupEn: 'West Group', groupTa: 'மேற்குப் பிரிவு', luckyEn: ['West (Wealth)', 'North-East (Health)', 'South-West (Love)', 'North-West (Stability)'], luckyTa: ['மேற்கு (செல்வம்)', 'வடகிழக்கு (ஆரோக்கியம்)', 'தென்மேற்கு (அன்பு)', 'வடமேற்கு (நிலைத்தன்மை)'], avoidEn: ['South-East', 'East', 'North', 'South'], avoidTa: ['தென்கிழக்கு', 'கிழக்கு', 'வடக்கு', 'தெற்கு'] },
+  7: { groupEn: 'West Group', groupTa: 'மேற்குப் பிரிவு', luckyEn: ['North-West (Wealth)', 'South-West (Health)', 'North-East (Love)', 'West (Stability)'], luckyTa: ['வடமேற்கு (செல்வம்)', 'தென்மேற்கு (ஆரோக்கியம்)', 'வடகிழக்கு (அன்பு)', 'மேற்கு (நிலைத்தன்மை)'], avoidEn: ['East', 'South-East', 'South', 'North'], avoidTa: ['கிழக்கு', 'தென்கிழக்கு', 'தெற்கு', 'வடக்கு'] },
+  8: { groupEn: 'West Group', groupTa: 'மேற்குப் பிரிவு', luckyEn: ['South-West (Wealth)', 'North-West (Health)', 'West (Love)', 'North-East (Stability)'], luckyTa: ['தென்மேற்கு (செல்வம்)', 'வடமேற்கு (ஆரோக்கியம்)', 'மேற்கு (அன்பு)', 'வடகிழக்கு (நிலைத்தன்மை)'], avoidEn: ['South', 'North', 'East', 'South-East'], avoidTa: ['தெற்கு', 'வடக்கு', 'கிழக்கு', 'தென்கிழக்கு'] },
+  9: { groupEn: 'East Group', groupTa: 'கிழக்குப் பிரிவு', luckyEn: ['East (Wealth)', 'South-East (Health)', 'North (Love)', 'South (Stability)'], luckyTa: ['கிழக்கு (செல்வம்)', 'தென்கிழக்கு (ஆரோக்கியம்)', 'வடக்கு (அன்பு)', 'தெற்கு (நிலைத்தன்மை)'], avoidEn: ['North-East', 'South-West', 'North-West', 'West'], avoidTa: ['வடகிழக்கு', 'தென்மேற்கு', 'வடமேற்கு', 'மேற்கு'] }
+};
+
+export function computeKuaNumber(dob = '', gender = 'male') {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
+  const year = parseInt(dob.split('-')[0], 10);
+  const lastTwo = year % 100;
+  const yrDigitSum = reduceToSingleDigit(lastTwo);
+  let kua;
+  if (gender === 'female') {
+    kua = year >= 2000 ? reduceToSingleDigit(yrDigitSum + 6) : reduceToSingleDigit(yrDigitSum + 4);
+    if (kua === 5) kua = 8;
+  } else {
+    kua = year >= 2000 ? reduceToSingleDigit(9 - yrDigitSum) : reduceToSingleDigit(10 - yrDigitSum);
+    if (kua === 0) kua = 9;
+    if (kua === 5) kua = 2;
+  }
+  return { kua, ...(KUA_DIRECTIONS[kua] || KUA_DIRECTIONS[1]) };
+}
+
+// 2. Personal Month & Personal Day (Daily Lucky Forecast)
+export function computePersonalMonthAndDay(dob = '', refDate = new Date()) {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
+  const pyObj = computePersonalYear(dob, refDate.getFullYear());
+  if (!pyObj) return null;
+  const curMonth = refDate.getMonth() + 1;
+  const curDay = refDate.getDate();
+  const personalMonth = reduceToSingleDigit(pyObj.num + curMonth);
+  const personalDay = reduceToSingleDigit(personalMonth + curDay);
+  const dobInfo = computeDobNumbers(dob);
+
+  return {
+    personalYear: pyObj.num,
+    personalMonth,
+    monthPlanet: PLANET_INFO[personalMonth],
+    monthTheme: PERSONAL_YEAR_THEMES[personalMonth],
+    personalDay,
+    dayPlanet: PLANET_INFO[personalDay],
+    dayTheme: PERSONAL_YEAR_THEMES[personalDay],
+    dayCompat: getCompatibilityWithDob(personalDay, dobInfo)
+  };
+}
+
+// 4. 4 Pinnacle Cycles & 4 Challenge Numbers (Age-Wise Life Phases)
+export function computePinnaclesAndChallenges(dob = '') {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return [];
+  const [y, m, d] = dob.split('-').map((v) => parseInt(v, 10));
+  const dobInfo = computeDobNumbers(dob);
+  const rM = reduceToSingleDigit(m);
+  const rD = reduceToSingleDigit(d);
+  const rY = reduceToSingleDigit(y);
+
+  const p1 = reduceToSingleDigit(rM + rD);
+  const p2 = reduceToSingleDigit(rD + rY);
+  const p3 = reduceToSingleDigit(p1 + p2);
+  const p4 = reduceToSingleDigit(rM + rY);
+
+  const c1 = Math.abs(rM - rD);
+  const c2 = Math.abs(rD - rY);
+  const c3 = Math.abs(c1 - c2);
+  const c4 = Math.abs(rM - rY);
+
+  const firstEnd = 36 - dobInfo.lifePathNum;
+  const secondEnd = firstEnd + 9;
+  const thirdEnd = secondEnd + 9;
+
+  return [
+    { cycle: 1, ageEn: `Age 0 – ${firstEnd}`, ageTa: `வயது 0 – ${firstEnd}`, pinnacle: p1, challenge: c1, planet: PLANET_INFO[p1], theme: PERSONAL_YEAR_THEMES[p1] },
+    { cycle: 2, ageEn: `Age ${firstEnd + 1} – ${secondEnd}`, ageTa: `வயது ${firstEnd + 1} – ${secondEnd}`, pinnacle: p2, challenge: c2, planet: PLANET_INFO[p2], theme: PERSONAL_YEAR_THEMES[p2] },
+    { cycle: 3, ageEn: `Age ${secondEnd + 1} – ${thirdEnd}`, ageTa: `வயது ${secondEnd + 1} – ${thirdEnd}`, pinnacle: p3, challenge: c3, planet: PLANET_INFO[p3], theme: PERSONAL_YEAR_THEMES[p3] },
+    { cycle: 4, ageEn: `Age ${thirdEnd + 1}+`, ageTa: `வயது ${thirdEnd + 1}+`, pinnacle: p4, challenge: c4, planet: PLANET_INFO[p4], theme: PERSONAL_YEAR_THEMES[p4] }
+  ];
 }
