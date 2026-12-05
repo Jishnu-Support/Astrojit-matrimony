@@ -16,6 +16,7 @@ import FeedbackDesk from '../components/FeedbackDesk';
 import ActivityLogsPanel from '../components/ActivityLogsPanel';
 import AdManagerPanel from '../components/AdManagerPanel';
 import NumerologyView from '../components/NumerologyView';
+import SubscriptionPlansPanel from '../components/SubscriptionPlansPanel';
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -619,6 +620,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
           {/* TAB: PORTAL ACTIVITY LOGS */}
           {activeTab === 'activity_logs' && <ActivityLogsPanel />}
+
+          {/* TAB: SUPER ADMIN EDITABLE SUBSCRIPTION PLANS */}
+          {activeTab === 'subscriptions' && isSuperAdmin && <SubscriptionPlansPanel />}
 
           {/* TAB: SPONSORED AD MANAGER */}
           {activeTab === 'ads' && <AdManagerPanel />}

@@ -16,16 +16,35 @@ export default function ActivityLogsPanel() {
   const tr = (en, ta) => (isTa ? ta : en);
 
   const [logs, setLogs] = useState([]);
+  const [sectionCounts, setSectionCounts] = useState({});
   const [loading, setLoading] = useState(true);
   const [moduleFilter, setModuleFilter] = useState('all');
   const [roleFilter, setRoleFilter] = useState('all');
   const [severityFilter, setSeverityFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const SECTION_TABS = [
+    { id: 'all', en: 'All Sections', ta: 'அனைத்து பிரிவுகள்' },
+    { id: 'auth', en: 'Auth & Logins', ta: 'உள்நுழைவு' },
+    { id: 'payments', en: 'Payments (HDFC)', ta: 'கட்டணங்கள்' },
+    { id: 'subscriptions', en: 'Subscriptions', ta: 'சந்தாத் திட்டங்கள்' },
+    { id: 'admin', en: 'Admin & RBAC', ta: 'நிர்வாகம்' },
+    { id: 'library', en: 'Library Books', ta: 'நூலகம்' },
+    { id: 'vlogs', en: 'Vlogs', ta: 'வீடியோக்கள்' },
+    { id: 'feedback', en: 'Feedback Desk', ta: 'கருத்துக்கள்' },
+    { id: 'horoscope', en: 'Horoscope', ta: 'ஜாதகம்' },
+    { id: 'matchmaking', en: 'Matchmaking', ta: 'பொருத்தம்' },
+    { id: 'appointments', en: 'Appointments', ta: 'முன்பதிவுகள்' },
+    { id: 'ads', en: 'Ad Manager', ta: 'விளம்பரம்' }
+  ];
+
   const loadLogs = () => {
     setLoading(true);
     API.getActivityLogs({ limit: 500 })
-      .then((res) => setLogs(res?.logs || []))
+      .then((res) => {
+        setLogs(res?.logs || []);
+        setSectionCounts(res?.sectionCounts || {});
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   };
@@ -113,6 +132,33 @@ export default function ActivityLogsPanel() {
           </div>
         </div>
 
+        {/* Separate Section Tabs for All Sections */}
+        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-amber-100 dark:border-stone-800">
+          {SECTION_TABS.map((sec) => {
+            const count = sec.id === 'all' ? logs.length : (sectionCounts[sec.id] ?? logs.filter((l) => l.module === sec.id).length);
+            const active = moduleFilter === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => setModuleFilter(sec.id)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#7A1A22] text-amber-100 border-[#7A1A22] shadow-xs'
+                    : 'bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:bg-amber-50 dark:hover:bg-stone-800'
+                }`}
+              >
+                <span>{tr(sec.en, sec.ta)}</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                  active ? 'bg-amber-200/20 text-amber-100' : 'bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400'
+                }`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Filters */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-amber-100 dark:border-stone-800 text-xs">
           <div className="relative">
@@ -127,12 +173,10 @@ export default function ActivityLogsPanel() {
           </div>
 
           <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-600 bg-slate-50 dark:bg-[#16110E] font-semibold">
-            <option value="all">{tr('All Modules', 'அனைத்து பிரிவுகள்')}</option>
-            <option value="auth">{tr('Auth & Login', 'உள்நுழைவு')}</option>
-            <option value="library">{tr('Protected Library Books', 'நூலகப் புத்தகங்கள்')}</option>
-            <option value="vlogs">{tr('Astrologer Vlogs', 'ஜோதிடர் வீடியோ')}</option>
-            <option value="feedback">{tr('Feedback Desk', 'கருத்துப் பெட்டி')}</option>
-            <option value="admin">{tr('Admin Actions', 'நிர்வாகச் செயல்கள்')}</option>
+            <option value="all">{tr('All Sections', 'அனைத்து பிரிவுகள்')}</option>
+            {SECTION_TABS.filter((s) => s.id !== 'all').map((s) => (
+              <option key={s.id} value={s.id}>{tr(s.en, s.ta)}</option>
+            ))}
           </select>
 
           <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-600 bg-slate-50 dark:bg-[#16110E] font-semibold">

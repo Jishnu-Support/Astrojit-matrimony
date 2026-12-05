@@ -16,6 +16,7 @@ const { v4: uuidv4 } = require('uuid');
 const { readDb, writeDb, getPgStatus, initDb } = require('./db');
 const { getDailyPanchangam, calculateKundliMatch, calculateTamilPoruthams, evaluateChevvaiDosha, findMatchingNakshatrasForHoroscope } = require('./astroEngine');
 const { generatePanchangamMuhurthamSheet } = require('./services/panchangamSheetService');
+const { getHdfcConfig, createHdfcSession, getHdfcOrderStatus, verifyHdfcSignature } = require('./hdfcGateway');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -211,13 +212,19 @@ app.get('/api/company/activity-logs', authenticate, (req, res) => {
   if (!authCtx) return;
   try {
     const { db } = authCtx;
-    let logs = Array.isArray(db.activityLogs) ? db.activityLogs : [];
-    const { module, role, severity, limit = 300 } = req.query || {};
+    const allLogs = Array.isArray(db.activityLogs) ? db.activityLogs : [];
+    const sectionCounts = allLogs.reduce((acc, item) => {
+      const mod = item.module || 'general';
+      acc[mod] = (acc[mod] || 0) + 1;
+      return acc;
+    }, {});
+    let logs = allLogs;
+    const { module, role, severity, limit = 500 } = req.query || {};
     if (module && module !== 'all') logs = logs.filter((l) => l.module === module);
     if (role && role !== 'all') logs = logs.filter((l) => l.actorRole === role);
     if (severity && severity !== 'all') logs = logs.filter((l) => l.severity === severity);
-    const max = Math.min(1000, Math.max(10, parseInt(limit, 10) || 300));
-    res.json({ logs: logs.slice(0, max), total: logs.length });
+    const max = Math.min(1000, Math.max(10, parseInt(limit, 10) || 500));
+    res.json({ logs: logs.slice(0, max), total: logs.length, totalAll: allLogs.length, sectionCounts });
   } catch (error) {
     res.status(500).json({ error: 'Failed to load activity logs' });
   }
@@ -4490,13 +4497,19 @@ app.get('/api/company/activity-logs', authenticate, (req, res) => {
   if (!authCtx) return;
   try {
     const { db } = authCtx;
-    let logs = Array.isArray(db.activityLogs) ? db.activityLogs : [];
-    const { module, role, severity, limit = 300 } = req.query || {};
+    const allLogs = Array.isArray(db.activityLogs) ? db.activityLogs : [];
+    const sectionCounts = allLogs.reduce((acc, item) => {
+      const mod = item.module || 'general';
+      acc[mod] = (acc[mod] || 0) + 1;
+      return acc;
+    }, {});
+    let logs = allLogs;
+    const { module, role, severity, limit = 500 } = req.query || {};
     if (module && module !== 'all') logs = logs.filter((l) => l.module === module);
     if (role && role !== 'all') logs = logs.filter((l) => l.actorRole === role);
     if (severity && severity !== 'all') logs = logs.filter((l) => l.severity === severity);
-    const max = Math.min(1000, Math.max(10, parseInt(limit, 10) || 300));
-    res.json({ logs: logs.slice(0, max), total: logs.length });
+    const max = Math.min(1000, Math.max(10, parseInt(limit, 10) || 500));
+    res.json({ logs: logs.slice(0, max), total: logs.length, totalAll: allLogs.length, sectionCounts });
   } catch (error) {
     res.status(500).json({ error: 'Failed to load activity logs' });
   }
@@ -4783,6 +4796,419 @@ app.patch('/api/feedback/:id/status', authenticate, (req, res) => {
     res.json({ feedback: db.feedbacks[idx] });
   } catch (error) {
     res.status(500).json({ error: 'Failed to update status' });
+  }
+});
+
+// --------------------------------------------------------------------------
+// HDFC SMARTGATEWAY PAYMENT INTEGRATION
+// --------------------------------------------------------------------------
+app.get('/api/payments/config', (req, res) => {
+  const cfg = getHdfcConfig();
+  res.json({
+    gateway: 'HDFC SmartGateway',
+    env: cfg.env,
+    configured: cfg.configured,
+    currency: 'INR'
+  });
+});
+
+app.post('/api/payments/hdfc/create-session', authenticate, async (req, res) => {
+  try {
+    const {
+      purpose = 'consultation',
+      referenceId = '',
+      amountInr,
+      description = 'AstroJit Service Payment',
+      returnUrl = ''
+    } = req.body || {};
+
+    const numAmount = Number(amountInr);
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
+      return res.status(400).json({ error: 'Valid positive amountInr is required' });
+    }
+
+    const db = readDb();
+    if (!Array.isArray(db.payments)) db.payments = [];
+    const userObj = (db.users || []).find((u) => u.id === req.user.id);
+    const orderId = `AJ_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const session = await createHdfcSession({
+      orderId,
+      amountInr: numAmount,
+      customerId: req.user.id,
+      customerEmail: userObj?.email || '',
+      customerPhone: userObj?.mobile || '',
+      firstName: userObj?.name || 'AstroJit Client',
+      description,
+      returnUrl
+    });
+
+    const now = new Date().toISOString();
+    const record = {
+      id: uuidv4(),
+      orderId,
+      gateway: 'hdfc_smartgateway',
+      userId: req.user.id,
+      userName: userObj?.name || '',
+      userMobile: userObj?.mobile || '',
+      purpose,
+      referenceId,
+      amountInr: Number(numAmount.toFixed(2)),
+      currency: 'INR',
+      status: 'created',
+      sandboxMock: Boolean(session.sandboxMock),
+      transactionId: null,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    db.payments.push(record);
+    logActivity({
+      actorId: req.user.id,
+      actorName: userObj?.name || 'User',
+      actorRole: req.user.role,
+      action: 'hdfc_session_created',
+      module: 'payments',
+      severity: 'info',
+      targetId: orderId,
+      summary: `HDFC payment session created for ${purpose} (₹${numAmount.toFixed(2)})`
+    }, db);
+    writeDb(db);
+
+    res.json({
+      orderId,
+      paymentUrl: session.paymentUrl,
+      sdkPayload: session.sdkPayload || null,
+      sandboxMock: Boolean(session.sandboxMock),
+      status: session.status,
+      payment: record
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'Failed to create HDFC payment session' });
+  }
+});
+
+app.post('/api/payments/hdfc/verify', authenticate, async (req, res) => {
+  try {
+    const { orderId } = req.body || {};
+    if (!orderId) return res.status(400).json({ error: 'orderId is required' });
+
+    const db = readDb();
+    if (!Array.isArray(db.payments)) db.payments = [];
+    const idx = db.payments.findIndex((p) => p.orderId === orderId && (p.userId === req.user.id || req.user.role === 'company'));
+    if (idx === -1) return res.status(404).json({ error: 'Payment order not found' });
+
+    const verification = await getHdfcOrderStatus(orderId, db.payments[idx].userId);
+    const now = new Date().toISOString();
+
+    db.payments[idx].status = verification.paid ? 'paid' : String(verification.status || 'failed').toLowerCase();
+    db.payments[idx].transactionId = verification.transactionId || db.payments[idx].transactionId;
+    db.payments[idx].paymentMethod = verification.paymentMethod || null;
+    db.payments[idx].updatedAt = now;
+
+    if (verification.paid && db.payments[idx].purpose === 'appointment' && db.payments[idx].referenceId && Array.isArray(db.appointments)) {
+      const apptIdx = db.appointments.findIndex((a) => a.id === db.payments[idx].referenceId);
+      if (apptIdx !== -1) {
+        db.appointments[apptIdx].paymentStatus = 'paid';
+        db.appointments[apptIdx].paymentOrderId = orderId;
+        db.appointments[apptIdx].updatedAt = now;
+      }
+    }
+
+    logActivity({
+      actorId: req.user.id,
+      actorName: db.payments[idx].userName || 'User',
+      actorRole: req.user.role,
+      action: verification.paid ? 'hdfc_payment_paid' : 'hdfc_payment_failed',
+      module: 'payments',
+      severity: verification.paid ? 'success' : 'warning',
+      targetId: orderId,
+      summary: `HDFC payment ${db.payments[idx].status} for ${db.payments[idx].purpose} (₹${db.payments[idx].amountInr})`
+    }, db);
+
+    writeDb(db);
+    res.json({
+      paid: Boolean(verification.paid),
+      status: db.payments[idx].status,
+      sandboxMock: Boolean(verification.sandboxMock),
+      payment: db.payments[idx]
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'Failed to verify HDFC payment' });
+  }
+});
+
+app.post('/api/payments/hdfc/webhook', (req, res) => {
+  try {
+    const payload = req.body || {};
+    const signature = req.headers['x-signature'] || payload.signature || '';
+    const cfg = getHdfcConfig();
+
+    if (cfg.configured && cfg.responseKey && !verifyHdfcSignature(payload, signature)) {
+      return res.status(401).json({ error: 'Invalid HDFC webhook signature' });
+    }
+
+    const orderId = payload.order_id || payload?.content?.order?.order_id;
+    const statusRaw = String(payload.status || payload?.content?.order?.status || '').toUpperCase();
+    if (!orderId) return res.status(400).json({ error: 'Missing order_id' });
+
+    const db = readDb();
+    if (!Array.isArray(db.payments)) db.payments = [];
+    const idx = db.payments.findIndex((p) => p.orderId === orderId);
+    if (idx !== -1) {
+      db.payments[idx].status = statusRaw === 'CHARGED' ? 'paid' : statusRaw.toLowerCase();
+      db.payments[idx].transactionId = payload.txn_id || payload?.content?.order?.txn_id || db.payments[idx].transactionId;
+      db.payments[idx].updatedAt = new Date().toISOString();
+      writeDb(db);
+    }
+    res.json({ received: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Webhook processing failed' });
+  }
+});
+
+app.get('/api/payments/my', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const list = (db.payments || []).filter((p) => p.userId === req.user.id || req.user.role === 'company');
+    const sorted = [...list].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    res.json({ payments: sorted });
+  } catch {
+    res.status(500).json({ error: 'Failed to load payment history' });
+  }
+});
+
+// --------------------------------------------------------------------------
+// SUPER ADMIN EDITABLE SUBSCRIPTION PLANS
+// --------------------------------------------------------------------------
+function ensureSubscriptionPlans(db) {
+  if (!Array.isArray(db.subscriptionPlans) || db.subscriptionPlans.length === 0) {
+    const now = new Date().toISOString();
+    db.subscriptionPlans = [
+      {
+        id: 'plan-client-silver',
+        name: 'Client Silver',
+        nameTa: 'வாடிக்கையாளர் சில்வர்',
+        targetRole: 'client',
+        billingCycle: 'monthly',
+        priceInr: 199,
+        originalPriceInr: 299,
+        badge: 'Popular',
+        active: true,
+        features: [
+          'Full Thirukanitha Horoscope & 80+ Page PDF',
+          'Unlimited Matchmaking (10 Porutham)',
+          'Daily Panchangam & Personal Muhurtham'
+        ],
+        createdAt: now,
+        updatedAt: now
+      },
+      {
+        id: 'plan-client-gold',
+        name: 'Client Gold Annual',
+        nameTa: 'வாடிக்கையாளர் கோல்டு ஆண்டு',
+        targetRole: 'client',
+        billingCycle: 'yearly',
+        priceInr: 1499,
+        originalPriceInr: 2388,
+        badge: 'Best Value',
+        active: true,
+        features: [
+          'All Silver Features for 12 Months',
+          'Full Chaldean & Lo Shu Numerology Suite',
+          '1 Priority Astrologer Consultation Included'
+        ],
+        createdAt: now,
+        updatedAt: now
+      },
+      {
+        id: 'plan-astrologer-pro',
+        name: 'Astrologer Pro',
+        nameTa: 'ஜோதிடர் புரோ',
+        targetRole: 'astrologer',
+        billingCycle: 'monthly',
+        priceInr: 999,
+        originalPriceInr: 1499,
+        badge: 'Pro',
+        active: true,
+        features: [
+          'Unlimited Client Horoscopes & Half-A4 Print',
+          'Custom Letterhead Branding & Referred Clients',
+          'Prasannam, Baby Naming & Numerology Tools'
+        ],
+        createdAt: now,
+        updatedAt: now
+      },
+      {
+        id: 'plan-matrimony-premium',
+        name: 'Vedic Matrimony Premium',
+        nameTa: 'வைதீக மேட்ரிமோனி பிரீமியம்',
+        targetRole: 'matrimony',
+        billingCycle: 'quarterly',
+        priceInr: 799,
+        originalPriceInr: 1199,
+        badge: 'Matrimony',
+        active: true,
+        features: [
+          'Direct Contact & Verified Horoscope Matching',
+          'Priority Profile Highlighting',
+          'Dasa Sandhi & Chevvai Dosha Match Report'
+        ],
+        createdAt: now,
+        updatedAt: now
+      }
+    ];
+    writeDb(db);
+  }
+  return db.subscriptionPlans;
+}
+
+app.get('/api/subscription-plans', (req, res) => {
+  try {
+    const db = readDb();
+    const plans = ensureSubscriptionPlans(db);
+    const includeInactive = req.query.all === '1';
+    const visible = includeInactive ? plans : plans.filter((p) => p.active !== false);
+    res.json({ plans: visible });
+  } catch {
+    res.status(500).json({ error: 'Failed to load subscription plans' });
+  }
+});
+
+app.post('/api/company/subscription-plans', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    ensureSubscriptionPlans(db);
+    const {
+      name,
+      nameTa = '',
+      targetRole = 'client',
+      billingCycle = 'monthly',
+      priceInr,
+      originalPriceInr = 0,
+      badge = '',
+      features = [],
+      active = true
+    } = req.body || {};
+
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ error: 'Plan name is required' });
+    }
+    const price = Number(priceInr);
+    if (!Number.isFinite(price) || price < 0) {
+      return res.status(400).json({ error: 'Valid priceInr is required' });
+    }
+
+    const now = new Date().toISOString();
+    const newPlan = {
+      id: `plan-${uuidv4().slice(0, 8)}`,
+      name: String(name).trim(),
+      nameTa: String(nameTa || '').trim(),
+      targetRole: ['client', 'astrologer', 'matrimony', 'vendor'].includes(targetRole) ? targetRole : 'client',
+      billingCycle: ['monthly', 'quarterly', 'yearly', 'one_time'].includes(billingCycle) ? billingCycle : 'monthly',
+      priceInr: Number(price.toFixed(2)),
+      originalPriceInr: Number((Number(originalPriceInr) || 0).toFixed(2)),
+      badge: String(badge || '').trim(),
+      features: Array.isArray(features)
+        ? features.map((f) => String(f).trim()).filter(Boolean)
+        : String(features || '').split('\n').map((f) => f.trim()).filter(Boolean),
+      active: Boolean(active),
+      createdAt: now,
+      updatedAt: now
+    };
+
+    db.subscriptionPlans.push(newPlan);
+    logActivity({
+      actorId: admin.id,
+      actorName: admin.name,
+      actorRole: 'company',
+      action: 'subscription_plan_created',
+      module: 'subscriptions',
+      severity: 'success',
+      targetId: newPlan.id,
+      summary: `Created subscription plan "${newPlan.name}" (₹${newPlan.priceInr}/${newPlan.billingCycle})`
+    }, db);
+    writeDb(db);
+    res.json({ plan: newPlan });
+  } catch {
+    res.status(500).json({ error: 'Failed to create subscription plan' });
+  }
+});
+
+app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    ensureSubscriptionPlans(db);
+    const idx = db.subscriptionPlans.findIndex((p) => p.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Subscription plan not found' });
+
+    const body = req.body || {};
+    const curr = db.subscriptionPlans[idx];
+    const updated = {
+      ...curr,
+      name: body.name !== undefined ? String(body.name).trim() : curr.name,
+      nameTa: body.nameTa !== undefined ? String(body.nameTa).trim() : curr.nameTa,
+      targetRole: body.targetRole !== undefined ? body.targetRole : curr.targetRole,
+      billingCycle: body.billingCycle !== undefined ? body.billingCycle : curr.billingCycle,
+      priceInr: body.priceInr !== undefined ? Number(Number(body.priceInr).toFixed(2)) : curr.priceInr,
+      originalPriceInr: body.originalPriceInr !== undefined ? Number((Number(body.originalPriceInr) || 0).toFixed(2)) : curr.originalPriceInr,
+      badge: body.badge !== undefined ? String(body.badge).trim() : curr.badge,
+      active: body.active !== undefined ? Boolean(body.active) : curr.active,
+      features: body.features !== undefined
+        ? (Array.isArray(body.features)
+          ? body.features.map((f) => String(f).trim()).filter(Boolean)
+          : String(body.features || '').split('\n').map((f) => f.trim()).filter(Boolean))
+        : curr.features,
+      updatedAt: new Date().toISOString()
+    };
+
+    db.subscriptionPlans[idx] = updated;
+    logActivity({
+      actorId: admin.id,
+      actorName: admin.name,
+      actorRole: 'company',
+      action: 'subscription_plan_updated',
+      module: 'subscriptions',
+      severity: 'info',
+      targetId: updated.id,
+      summary: `Updated plan "${updated.name}" (₹${updated.priceInr}/${updated.billingCycle}, active=${updated.active})`
+    }, db);
+    writeDb(db);
+    res.json({ plan: updated });
+  } catch {
+    res.status(500).json({ error: 'Failed to update subscription plan' });
+  }
+});
+
+app.delete('/api/company/subscription-plans/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    ensureSubscriptionPlans(db);
+    const idx = db.subscriptionPlans.findIndex((p) => p.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Subscription plan not found' });
+    const removed = db.subscriptionPlans[idx];
+    db.subscriptionPlans.splice(idx, 1);
+
+    logActivity({
+      actorId: admin.id,
+      actorName: admin.name,
+      actorRole: 'company',
+      action: 'subscription_plan_deleted',
+      module: 'subscriptions',
+      severity: 'warning',
+      targetId: removed.id,
+      summary: `Deleted subscription plan "${removed.name}"`
+    }, db);
+    writeDb(db);
+    res.json({ deleted: true, id: removed.id });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete subscription plan' });
   }
 });
 

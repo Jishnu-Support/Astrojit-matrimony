@@ -33,8 +33,8 @@ const SOUTH_INDIAN_GRID = [
   { row: 1, col: 0, rasi: 10, ta: 'கும்பம்', en: 'Aqu' },
 ];
 
-const SHORT_TA = { lagna: 'உதயம்', sun: 'சூரி', moon: 'சந்', mars: 'செவ்', mercury: 'புத', jupiter: 'குரு', venus: 'சுக்', saturn: 'சனி', rahu: 'ராகு', ketu: 'கேது' };
-const SHORT_EN = { lagna: 'Uday', sun: 'Sun', moon: 'Moo', mars: 'Mar', mercury: 'Mer', jupiter: 'Jup', venus: 'Ven', saturn: 'Sat', rahu: 'Rah', ketu: 'Ket' };
+const SHORT_TA = { lagna: 'உதயம்', sun: 'சூரி', moon: 'சந்', mars: 'செவ்', mercury: 'புத', jupiter: 'குரு', venus: 'சுக்', saturn: 'சனி', rahu: 'ராகு', ketu: 'கேது', mandi: 'மாந்தி' };
+const SHORT_EN = { lagna: 'Uday', sun: 'Sun', moon: 'Moo', mars: 'Mar', mercury: 'Mer', jupiter: 'Jup', venus: 'Ven', saturn: 'Sat', rahu: 'Rah', ketu: 'Ket', mandi: 'Man' };
 
 const HORA_SEQUENCE = [
   { en: 'Sun', ta: 'சூரிய ஹோரை' },
@@ -50,62 +50,281 @@ const WEEKDAY_HORA_START = [0, 3, 6, 2, 5, 1, 4]; // Sun, Mon, Tue, Wed, Thu, Fr
 
 // Jamakol 8-Jama Planetary Sequence (Day & Night)
 const JAMAKOL_GRAHAS = [
-  { id: 'sun', en: 'Sur', ta: 'சூரி' },
-  { id: 'moon', en: 'Cha', ta: 'சந்' },
-  { id: 'mars', en: 'Sev', ta: 'செவ்' },
-  { id: 'mercury', en: 'Bud', ta: 'புத' },
-  { id: 'jupiter', en: 'Gur', ta: 'குரு' },
-  { id: 'venus', en: 'Suk', ta: 'சுக்' },
-  { id: 'saturn', en: 'San', ta: 'சனி' },
-  { id: 'pambu', en: 'Pam', ta: 'பாம்பு' },
+  { id: 'sun', en: 'Sun', ta: 'சூரி' },
+  { id: 'moon', en: 'Moo', ta: 'சந்' },
+  { id: 'mars', en: 'Mar', ta: 'செவ்' },
+  { id: 'mercury', en: 'Mer', ta: 'புத' },
+  { id: 'jupiter', en: 'Jup', ta: 'குரு' },
+  { id: 'venus', en: 'Ven', ta: 'சுக்' },
+  { id: 'saturn', en: 'Sat', ta: 'சனி' },
+  { id: 'pambu', en: 'Snk', ta: 'பாம்பு' },
 ];
 
-function computeJamakolData(dateStr, timeStr, udayaRasi, arudaRasi, kavippuRasi) {
+function parseTime12ToHours(time12Str, fallbackHr) {
+  if (!time12Str || typeof time12Str !== 'string') return fallbackHr;
+  const m = time12Str.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return fallbackHr;
+  let h = parseInt(m[1], 10) % 12;
+  const min = parseInt(m[2], 10) || 0;
+  if (m[3].toUpperCase() === 'PM') h += 12;
+  return h + min / 60;
+}
+
+// Classical Jamakol Day & Night 8-Jama Lord sequence
+const JAMAKOL_SEQ = ['sun', 'mars', 'jupiter', 'mercury', 'venus', 'saturn', 'moon', 'pambu'];
+const WEEKDAY_LORD_IDS = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'];
+
+function formatDegMin(lon) {
+  if (typeof lon !== 'number' || Number.isNaN(lon)) return '';
+  const inSign = ((lon % 30) + 30) % 30;
+  const d = Math.floor(inSign);
+  const m = Math.round((inSign - d) * 60) % 60;
+  return `${d}°${String(m).padStart(2, '0')}'`;
+}
+
+function computeSolarTimes(dateStr, lat, lon, utcOffset, fallbackSr = 6, fallbackSs = 18) {
+  try {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const startOfYear = new Date(Date.UTC(y, 0, 0));
+    const current = new Date(Date.UTC(y, m - 1, d));
+    const doy = Math.floor((current - startOfYear) / 86400000);
+    const gamma = (2 * Math.PI / 365) * (doy - 1);
+    const eqtime = 229.18 * (
+      0.000075
+      + 0.001868 * Math.cos(gamma)
+      - 0.032077 * Math.sin(gamma)
+      - 0.014615 * Math.cos(2 * gamma)
+      - 0.040849 * Math.sin(2 * gamma)
+    );
+    const decl = 0.006918
+      - 0.399912 * Math.cos(gamma)
+      + 0.070257 * Math.sin(gamma)
+      - 0.006758 * Math.cos(2 * gamma)
+      + 0.000907 * Math.sin(2 * gamma)
+      - 0.002697 * Math.cos(3 * gamma)
+      + 0.00148 * Math.sin(3 * gamma);
+    const latRad = (lat * Math.PI) / 180;
+    const cosHa = Math.cos((90.833 * Math.PI) / 180) / (Math.cos(latRad) * Math.cos(decl))
+      - Math.tan(latRad) * Math.tan(decl);
+    if (cosHa < -1 || cosHa > 1 || Number.isNaN(cosHa)) return { sr: fallbackSr, ss: fallbackSs };
+    const haDeg = (Math.acos(cosHa) * 180) / Math.PI;
+    const sr = (720 - 4 * (lon + haDeg) - eqtime + utcOffset * 60) / 60;
+    const ss = (720 - 4 * (lon - haDeg) - eqtime + utcOffset * 60) / 60;
+    return { sr, ss };
+  } catch {
+    return { sr: fallbackSr, ss: fallbackSs };
+  }
+}
+
+// Surya Veedhi anchor sign (0=Ari, 1=Tau, 2=Gem) based on Sun's Rasi
+function getSuryaVeedhiRasi(sunRasi) {
+  if ([1, 2, 3, 4].includes(sunRasi)) return 0; // Mesha Veedhi
+  if ([11, 0, 5, 6].includes(sunRasi)) return 1; // Vrishabha Veedhi
+  return 2; // Mithuna Veedhi (Sco, Sag, Cap, Aqu)
+}
+
+function computeJamakolData(dateStr, timeStr, udayaRasi, arudaRasi, kavippuRasi, sunriseHr = 6, sunsetHr = 18, planets = []) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const [hh, mm] = timeStr.split(':').map(Number);
   const dow = new Date(y, m - 1, d).getDay();
   const hr = hh + (mm || 0) / 60;
-  const isDay = hr >= 6 && hr < 18;
-  const elapsed = isDay ? hr - 6 : (hr >= 18 ? hr - 18 : hr + 6);
-  const jamaNum = Math.min(8, Math.max(1, Math.floor(elapsed / 1.5) + 1)); // 1..8
 
-  const startHour = isDay ? 6 + (jamaNum - 1) * 1.5 : (18 + (jamaNum - 1) * 1.5) % 24;
-  const endHour = (startHour + 1.5) % 24;
+  const dinamana = sunsetHr > sunriseHr ? sunsetHr - sunriseHr : 12;
+  const ratrimana = 24 - dinamana;
+  const isDay = hr >= sunriseHr && hr < sunsetHr;
+  const jamaDur = isDay ? dinamana / 8 : ratrimana / 8;
+  const elapsed = isDay ? hr - sunriseHr : (hr >= sunsetHr ? hr - sunsetHr : hr + (24 - sunsetHr));
+  const jamaNum = Math.min(8, Math.max(1, Math.floor(elapsed / jamaDur) + 1)); // 1..8
+
+  // Jamakol-specific Udayam, Arudam & Kavippu (verified against exactprediction)
+  const sunObj = planets.find((p) => p.id === 'sun');
+  const sunLon = typeof sunObj?.longitude === 'number' ? sunObj.longitude : 210;
+  const sunRasi = Math.floor(sunLon / 30) % 12;
+  const totalSpan = isDay ? dinamana : ratrimana;
+  const frac = totalSpan > 0 ? Math.max(0, Math.min(1, elapsed / totalSpan)) : 0;
+  const baseLon = isDay ? sunLon : (sunLon + 180) % 360;
+
+  // Udayam completes 1 full zodiac cycle (360 deg) from Sun's longitude across Dinamana/Ratrimana
+  const jkUdayaLon = (baseLon + frac * 360) % 360;
+  const jkUdayaRasi = Math.floor(jkUdayaLon / 30) % 12;
+
+  // Arudam: standard 5-minute per Rasi rule (0..5m=Ari, 5..10m=Tau, ...); 6 deg/min + mm arcmin
+  const minVal = Number.isFinite(mm) ? mm : 0;
+  const jkArudaLon = (minVal * 6 + minVal / 60) % 360;
+  const jkArudaRasi = Math.floor(minVal / 5) % 12;
+
+  // Kavippu: Surya Veedhi distance reflection from Udayam & Arudam
+  const veedhiRasi = getSuryaVeedhiRasi(sunRasi);
+  const jkKavippuRasi = (jkUdayaRasi + veedhiRasi - jkArudaRasi + 12) % 12;
+  const jkKavippuLon = jkKavippuRasi * 30 + ((30 - (Math.floor(jkArudaLon) % 30)) % 30);
+
+  const jkUdayaDeg = formatDegMin(jkUdayaLon);
+  const jkArudaDeg = formatDegMin(jkArudaLon);
+  const jkKavippuDeg = formatDegMin(jkKavippuLon);
+
+  const startHour = isDay
+    ? sunriseHr + (jamaNum - 1) * jamaDur
+    : (sunsetHr + (jamaNum - 1) * jamaDur) % 24;
+  const endHour = (startHour + jamaDur) % 24;
   const fmtH = (val) => {
-    const h24 = Math.floor(val) % 24;
-    const min = Math.round((val - Math.floor(val)) * 60) % 60;
+    const totalMin = Math.round(val * 60) % (24 * 60);
+    const h24 = Math.floor(totalMin / 60) % 24;
+    const min = totalMin % 60;
     const ap = h24 >= 12 ? 'PM' : 'AM';
     const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
     return `${String(h12).padStart(2, '0')}:${String(min).padStart(2, '0')} ${ap}`;
   };
 
-  // Jama Lord from weekday sequence
-  const weekdayLords = [0, 1, 2, 3, 4, 5, 6]; // Sun..Sat indices in JAMAKOL_GRAHAS
-  const jamaLordIdx = (weekdayLords[dow] + jamaNum - 1) % 7;
-  const jamaLord = JAMAKOL_GRAHAS[jamaLordIdx];
+  // Classical Jamakol: Day Jama 1 starts with Weekday Lord; Night Jama 1 starts with 5th from Weekday Lord
+  const dayStartLordId = WEEKDAY_LORD_IDS[dow] || 'sun';
+  const nightStartLordId = WEEKDAY_LORD_IDS[(dow + 4) % 7] || 'jupiter';
+  const startLordId = isDay ? dayStartLordId : nightStartLordId;
+  const seqStartIdx = JAMAKOL_SEQ.indexOf(startLordId);
+  const jamaLordId = JAMAKOL_SEQ[(seqStartIdx + jamaNum - 1) % JAMAKOL_SEQ.length];
+  const jamaLord = JAMAKOL_GRAHAS.find((g) => g.id === jamaLordId) || JAMAKOL_GRAHAS[0];
 
-  // Outer 8 Jamakol Grahas placed anticlockwise across the 12 signs starting from (udayaRasi + jamaNum - 1)
+  // Outer 8 Jamakol Grahas placed anticlockwise on the 8 Movable & Dual signs (4 Fixed signs stay empty)
+  // Day/Night start lord begins at Pisces (slot 7 of NON_FIXED_RASIS) at Jama 1 and steps 1 slot anticlockwise per Jama
+  const NON_FIXED_RASIS = [0, 2, 3, 5, 6, 8, 9, 11]; // Ari, Gem, Can, Vir, Lib, Sag, Cap, Pis
   const outerByRasi = Array.from({ length: 12 }, () => []);
-  const anchorRasi = (udayaRasi - (jamaNum - 1) + 24) % 12;
-  JAMAKOL_GRAHAS.forEach((g, idx) => {
-    const r = (anchorRasi - idx + 24) % 12; // anticlockwise
-    outerByRasi[r].push(g);
-  });
+  const startLordSlot = (7 - (jamaNum - 1) + 16) % 8;
+  for (let i = 0; i < JAMAKOL_SEQ.length; i++) {
+    const gId = JAMAKOL_SEQ[(seqStartIdx + i) % JAMAKOL_SEQ.length];
+    const gObj = JAMAKOL_GRAHAS.find((g) => g.id === gId);
+    const rasiIdx = NON_FIXED_RASIS[(startLordSlot - i + 16) % 8];
+    const pMatch = planets.find((p) => p.id === (gId === 'pambu' ? 'rahu' : gId));
+    const deg = pMatch ? formatDegMin(pMatch.longitude) : '';
+    if (gObj && rasiIdx !== undefined) {
+      outerByRasi[rasiIdx].push({ ...gObj, deg });
+    }
+  }
 
-  // Kavippu & Aarudam relationship interpretation
-  const kavippuCoversUdaya = kavippuRasi === udayaRasi;
-  const kavippuCoversAruda = kavippuRasi === arudaRasi;
+  // Jamakol Aarudam Result & Classical Indications
+  const kavippuCoversUdaya = jkKavippuRasi === jkUdayaRasi;
+  const kavippuCoversAruda = jkKavippuRasi === jkArudaRasi;
+  const arudaHouseFromUdaya = ((jkArudaRasi - jkUdayaRasi + 12) % 12) + 1;
+  const jkBenefics = new Set(['jupiter', 'venus', 'mercury', 'moon']);
+  const jkMalefics = new Set(['saturn', 'mars', 'pambu', 'sun']);
+  const outerAtUdaya = outerByRasi[jkUdayaRasi] || [];
+  const outerAtAruda = outerByRasi[jkArudaRasi] || [];
+  const outerAtKavippu = outerByRasi[jkKavippuRasi] || [];
+  const innerAtUdaya = planets.filter((p) => p.rasi === jkUdayaRasi && p.id !== 'lagna');
+  const innerAtAruda = planets.filter((p) => p.rasi === jkArudaRasi && p.id !== 'lagna');
+  const jamaLordRasi = outerByRasi.findIndex((arr) => arr.some((g) => g.id === jamaLord.id));
+  const jamaLordHouse = jamaLordRasi >= 0 ? ((jamaLordRasi - jkUdayaRasi + 12) % 12) + 1 : null;
+
+  let jkScore = 55;
   const notesEn = [];
   const notesTa = [];
+
   if (kavippuCoversUdaya) {
+    jkScore -= 20;
     notesEn.push('Kavippu covers Udayam — questioner faces mental stress or hidden obstruction; patience advised.');
     notesTa.push('கவிப்பு உதயத்தைக் கவிப்பதால் கேள்வியாளருக்கு மன அழுத்தம் அல்லது மறைமுகத் தடை இருக்கலாம்.');
   } else if (kavippuCoversAruda) {
+    jkScore -= 18;
     notesEn.push('Kavippu covers Aarudam — delay or hidden complication in the desired outcome; perform Pariharam.');
     notesTa.push('கவிப்பு ஆரூடத்தைக் கவிப்பதால் எதிர்பார்க்கும் காரியத்தில் தாமதம் அல்லது தடை ஏற்படலாம்.');
   } else {
+    jkScore += 15;
     notesEn.push('Both Udayam & Aarudam are free from direct Kavippu — clear path toward resolution.');
     notesTa.push('உதயம் மற்றும் ஆரூடம் இரண்டும் கவிப்பில் சிக்கவில்லை — காரியம் தடையின்றி நிறைவேற வாய்ப்புள்ளது.');
+  }
+
+  if ([1, 2, 4, 5, 7, 9, 10, 11].includes(arudaHouseFromUdaya)) {
+    jkScore += 12;
+    notesEn.push(`Aarudam is in the ${arudaHouseFromUdaya}th house from Udayam — favorable alignment for goal fulfillment.`);
+    notesTa.push(`உதயத்திற்கு ${arudaHouseFromUdaya}-ம் வீட்டில் ஆரூடம் அமைவது காரிய வெற்றிக்குச் சாதகம்.`);
+  } else {
+    jkScore -= 10;
+    notesEn.push(`Aarudam falls in the ${arudaHouseFromUdaya}th house (Dusthana) from Udayam — requires sustained effort & caution.`);
+    notesTa.push(`உதயத்திற்கு ${arudaHouseFromUdaya}-ம் மறைவு வீட்டில் ஆரூடம் — கூடுதல் முயற்சியும் கவனமும் தேவை.`);
+  }
+
+  if (outerAtUdaya.length > 0) {
+    const namesEn = outerAtUdaya.map((g) => g.en).join(', ');
+    const namesTa = outerAtUdaya.map((g) => g.ta).join(', ');
+    const hasBen = outerAtUdaya.some((g) => jkBenefics.has(g.id));
+    const hasMal = outerAtUdaya.some((g) => jkMalefics.has(g.id));
+    if (hasBen) {
+      jkScore += 8;
+      notesEn.push(`Outer Jamakol ${namesEn} in Udayam — brings support, clarity, and positive momentum.`);
+      notesTa.push(`வெளிவட்ட ${namesTa} உதயத்தில் இருப்பது நல்ல துணையும் தெளிவும் தரும்.`);
+    } else if (hasMal) {
+      jkScore -= 6;
+      notesEn.push(`Outer Jamakol ${namesEn} in Udayam — indicates urgency, pressure, or hurdles to overcome.`);
+      notesTa.push(`வெளிவட்ட ${namesTa} உதயத்தில் இருப்பதால் அவசரம் அல்லது சவால்களை சமாளிக்க நேரிடும்.`);
+    }
+  }
+
+  if (outerAtAruda.length > 0) {
+    const namesEn = outerAtAruda.map((g) => g.en).join(', ');
+    const namesTa = outerAtAruda.map((g) => g.ta).join(', ');
+    const hasBen = outerAtAruda.some((g) => jkBenefics.has(g.id));
+    if (hasBen) {
+      jkScore += 10;
+      notesEn.push(`Outer Jamakol ${namesEn} in Aarudam — strong indicator of successful outcome & gain.`);
+      notesTa.push(`வெளிவட்ட ${namesTa} ஆரூடத்தில் இருப்பது வெற்றியையும் ஆதாயத்தையும் குறிக்கிறது.`);
+    } else {
+      jkScore -= 6;
+      notesEn.push(`Outer Jamakol ${namesEn} in Aarudam — outcome comes after resolving minor friction.`);
+      notesTa.push(`வெளிவட்ட ${namesTa} ஆரூடத்தில் இருப்பதால் சிறிய தடைகளுக்குப் பின் பலன் கிடைக்கும்.`);
+    }
+  }
+
+  if (outerAtKavippu.length > 0) {
+    const namesEn = outerAtKavippu.map((g) => g.en).join(', ');
+    const namesTa = outerAtKavippu.map((g) => g.ta).join(', ');
+    const hasPambuOrSat = outerAtKavippu.some((g) => g.id === 'pambu' || g.id === 'saturn');
+    if (hasPambuOrSat) {
+      jkScore -= 5;
+      notesEn.push(`Outer ${namesEn} in Kavippu — watch for hidden delays or misunderstandings.`);
+      notesTa.push(`கவிப்பில் வெளிவட்ட ${namesTa} இருப்பதால் மறைமுகத் தாமதம் குறித்து கவனமாக இருக்கவும்.`);
+    } else {
+      notesEn.push(`Outer ${namesEn} in Kavippu — softens obstruction and guides steady resolution.`);
+      notesTa.push(`கவிப்பில் வெளிவட்ட ${namesTa} இருப்பது தடையின் தீவிரத்தைக் குறைக்கும்.`);
+    }
+  }
+
+  if (jamaLordHouse !== null) {
+    if ([1, 4, 5, 7, 9, 10, 11].includes(jamaLordHouse)) {
+      jkScore += 8;
+      notesEn.push(`Jama Lord (${jamaLord.en}) is well-placed in house ${jamaLordHouse} from Udayam — strengthens the current Jama.`);
+      notesTa.push(`ஜாம அதிபதி (${jamaLord.ta}) உதயத்திற்கு ${jamaLordHouse}-ம் வீட்டில் பலமாக உள்ளார்.`);
+    } else {
+      jkScore -= 4;
+      notesEn.push(`Jama Lord (${jamaLord.en}) occupies house ${jamaLordHouse} from Udayam — progress may take extra time.`);
+      notesTa.push(`ஜாம அதிபதி (${jamaLord.ta}) உதயத்திற்கு ${jamaLordHouse}-ம் வீட்டில் உள்ளார் — நிதானம் தேவை.`);
+    }
+  }
+
+  if (innerAtUdaya.length > 0 || innerAtAruda.length > 0) {
+    const uNamesEn = innerAtUdaya.map((p) => p.info?.en || p.id).join(', ');
+    const uNamesTa = innerAtUdaya.map((p) => p.info?.ta || p.id).join(', ');
+    const aNamesEn = innerAtAruda.map((p) => p.info?.en || p.id).join(', ');
+    const aNamesTa = innerAtAruda.map((p) => p.info?.ta || p.id).join(', ');
+    if (innerAtUdaya.length > 0) {
+      notesEn.push(`Inner Gochara ${uNamesEn} in Udayam shapes the querent's present situation.`);
+      notesTa.push(`உள் கோச்சார ${uNamesTa} உதயத்தில் இருப்பது தற்போதைய நிலையைக் காட்டுகிறது.`);
+    }
+    if (innerAtAruda.length > 0) {
+      notesEn.push(`Inner Gochara ${aNamesEn} in Aarudam directly influences the final result.`);
+      notesTa.push(`உள் கோச்சார ${aNamesTa} ஆரூடத்தில் இருப்பது இறுதிப் பலனை வழிநடத்துகிறது.`);
+    }
+  }
+
+  jkScore = Math.max(15, Math.min(95, jkScore));
+  let jkTone = 'amber';
+  let jkVerdictEn = 'Moderate — Favorable with Steady Effort';
+  let jkVerdictTa = 'மத்திமம் — முயற்சியால் வெற்றி கிட்டும்';
+  if (jkScore >= 72) {
+    jkTone = 'emerald';
+    jkVerdictEn = 'Auspicious — Karya Siddhi (Success Indicated)';
+    jkVerdictTa = 'சுபம் — காரிய சித்தி (வெற்றி உறுதி)';
+  } else if (jkScore < 48) {
+    jkTone = 'rose';
+    jkVerdictEn = 'Challenging — Obstacles / Delay Indicated';
+    jkVerdictTa = 'கவனம் தேவை — தாமதம் / தடை அறிகுறி';
   }
 
   return {
@@ -114,8 +333,18 @@ function computeJamakolData(dateStr, timeStr, udayaRasi, arudaRasi, kavippuRasi)
     jamaSpan: `${fmtH(startHour)} – ${fmtH(endHour)}`,
     jamaLord,
     outerByRasi,
+    jkUdayaRasi,
+    jkArudaRasi,
+    jkKavippuRasi,
+    jkUdayaDeg,
+    jkArudaDeg,
+    jkKavippuDeg,
     kavippuCoversUdaya,
     kavippuCoversAruda,
+    jkScore,
+    jkTone,
+    jkVerdictEn,
+    jkVerdictTa,
     notesEn,
     notesTa,
   };
@@ -192,32 +421,91 @@ export default function PrasannamView() {
         utcOffset: Number(utcOffset) || 5.5,
       });
 
-      const planets = (horo.planets || []).filter((p) => !p.isMandi);
+      const allPlanets = horo.planets || [];
+      const planets = allPlanets.filter((p) => !p.isMandi);
       const udayaP = planets.find((p) => p.id === 'lagna');
       const moonP = planets.find((p) => p.id === 'moon');
       const sunP = planets.find((p) => p.id === 'sun');
       const udayaRasi = udayaP ? udayaP.rasi : 0;
+      const sunRasi = sunP ? sunP.rasi : udayaRasi;
 
+      // Exact 108-Pada Aruda Rasi (9 padas per Rasi: 1..9 -> Mesha, 10..18 -> Vrishabha, ..., 100..108 -> Meena)
       const safeArudaNum = Math.max(1, Math.min(108, parseInt(arudaNumber, 10) || 1));
-      const arudaRasi = (safeArudaNum - 1) % 12;
-      // Traditional Jamakkol Kavippu offset from Sun/Udaya & Aruda
-      const kavippuRasi = (udayaRasi + ((arudaRasi - udayaRasi + 12) % 12) + 2) % 12;
+      const arudaRasi = Math.floor((safeArudaNum - 1) / 9) % 12;
 
-      const hora = getHoraLord(date, time);
-      const jamakol = computeJamakolData(date, time, udayaRasi, arudaRasi, kavippuRasi);
+      // Exact Classical Jamakol Kavippu: arc from Sun's Rasi to Udaya Rasi projected from Arudam
+      const kavippuRasi = (arudaRasi + ((udayaRasi - sunRasi + 12) % 12)) % 12;
+
+      // Exact Sunrise & Sunset hours (NOAA) and Hora Lord from Thirukanitha Orai engine
+      const fallbackSr = parseTime12ToHours(horo?.orai?.birthSunriseSunset?.sunriseFormatted, 6);
+      const fallbackSs = parseTime12ToHours(horo?.orai?.birthSunriseSunset?.sunsetFormatted, 18);
+      const { sr: srHr, ss: ssHr } = computeSolarTimes(
+        date,
+        Number(lat) || 13.0827,
+        Number(lon) || 80.2707,
+        Number(utcOffset) || 5.5,
+        fallbackSr,
+        fallbackSs
+      );
+      const hora = horo?.orai?.birthHora?.nameEn
+        ? { en: horo.orai.birthHora.nameEn, ta: horo.orai.birthHora.nameTa }
+        : getHoraLord(date, time);
+      const jamakol = computeJamakolData(date, time, udayaRasi, arudaRasi, kavippuRasi, srHr, ssHr, planets);
       const tara = janmaNakIdx >= 0 && moonP?.nakshatra >= 0 ? computeTaraBalam(janmaNakIdx, moonP.nakshatra) : null;
+
+      // Sign Lord mapping (0=Ari..11=Pis)
+      const SIGN_LORDS = ['mars', 'venus', 'mercury', 'moon', 'sun', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'saturn', 'jupiter'];
+      const udayaLordId = SIGN_LORDS[udayaRasi];
+      const arudaLordId = SIGN_LORDS[arudaRasi];
+      const udayaLordP = planets.find((p) => p.id === udayaLordId);
+      const arudaLordP = planets.find((p) => p.id === arudaLordId);
 
       // Evaluate Karya Siddhi indicators
       const beneficIds = new Set(['jupiter', 'venus', 'mercury']);
       const kendraTrikona = new Set([1, 4, 5, 7, 9, 10]);
       const upachaya = new Set([3, 6, 11]);
+      const dusthana = new Set([6, 8, 12]);
       let score = 50;
       const reasonsEn = [];
       const reasonsTa = [];
 
+      if (udayaLordP) {
+        const uLordHouse = ((udayaLordP.rasi - udayaRasi + 12) % 12) + 1;
+        if (kendraTrikona.has(uLordHouse) || upachaya.has(uLordHouse)) {
+          score += 10;
+          reasonsEn.push(`Udaya Lord (${udayaLordP.info?.en}) is well-placed in house ${uLordHouse} from Udayam.`);
+          reasonsTa.push(`உதயாதிபதி (${udayaLordP.info?.ta}) உதயத்திற்கு ${uLordHouse}-ம் வீட்டில் பலமாக உள்ளார்.`);
+        } else if (dusthana.has(uLordHouse)) {
+          score -= 8;
+          reasonsEn.push(`Udaya Lord (${udayaLordP.info?.en}) is in Dusthana (${uLordHouse}th house) — extra effort needed.`);
+          reasonsTa.push(`உதயாதிபதி (${udayaLordP.info?.ta}) ${uLordHouse}-ம் மறைவு ஸ்தானத்தில் — கூடுதல் முயற்சி தேவை.`);
+        }
+      }
+
+      if (arudaLordP) {
+        const aLordHouse = ((arudaLordP.rasi - udayaRasi + 12) % 12) + 1;
+        if (kendraTrikona.has(aLordHouse)) {
+          score += 8;
+          reasonsEn.push(`Aruda Lord (${arudaLordP.info?.en}) occupies Kendra/Trikona (${aLordHouse}th) — strengthens goal fulfillment.`);
+          reasonsTa.push(`ஆரூடாதிபதி (${arudaLordP.info?.ta}) ${aLordHouse}-ம் கேந்திர/திரிகோணத்தில் — காரிய வெற்றிக்கு துணை.`);
+        }
+      }
+
+      if (jamakol.kavippuCoversUdaya) {
+        score -= 12;
+        reasonsEn.push('Kavippu covers Udayam — hidden stress or temporary blockage indicated.');
+        reasonsTa.push('கவிப்பு உதயத்தைக் கவிப்பதால் தற்காலிக மன அழுத்தம் அல்லது தடை இருக்கலாம்.');
+      } else if (jamakol.kavippuCoversAruda) {
+        score -= 10;
+        reasonsEn.push('Kavippu covers Aarudam — delay or obstacle around the desired result.');
+        reasonsTa.push('கவிப்பு ஆரூடத்தைக் கவிப்பதால் எதிர்பார்க்கும் பலனில் தாமதம் ஏற்படலாம்.');
+      } else {
+        score += 6;
+      }
+
       const beneficsInGood = planets.filter((p) => beneficIds.has(p.id) && kendraTrikona.has(((p.rasi - udayaRasi + 12) % 12) + 1));
       if (beneficsInGood.length > 0) {
-        score += beneficsInGood.length * 12;
+        score += beneficsInGood.length * 8;
         reasonsEn.push(`${beneficsInGood.map((p) => p.info?.en).join(', ')} in Kendra/Trikona from Udaya Lagna (Supportive).`);
         reasonsTa.push(`உதய லக்னத்திலிருந்து கேந்திர/திரிகோணத்தில் ${beneficsInGood.map((p) => p.info?.ta).join(', ')} (சுப பலம்).`);
       }
@@ -226,7 +514,7 @@ export default function PrasannamView() {
         const diff = (moonP.longitude - sunP.longitude + 360) % 360;
         const isWaxing = diff < 180;
         if (isWaxing) {
-          score += 12;
+          score += 10;
           reasonsEn.push('Moon is in Shukla Paksha (Waxing) — strengthens growth & fulfillment.');
           reasonsTa.push('வளர்பிறை சந்திரன் — காரிய வளர்ச்சிக்கும் வெற்றிக்கும் சாதகம்.');
         } else {
@@ -238,7 +526,7 @@ export default function PrasannamView() {
 
       const arudaHouseFromUdaya = ((arudaRasi - udayaRasi + 12) % 12) + 1;
       if ([1, 2, 4, 5, 7, 9, 10, 11].includes(arudaHouseFromUdaya)) {
-        score += 10;
+        score += 8;
         reasonsEn.push(`Aruda Lagna is in the ${arudaHouseFromUdaya}th house from Udaya Lagna (Favorable alignment).`);
         reasonsTa.push(`உதய லக்னத்திற்கு ${arudaHouseFromUdaya}-ம் வீட்டில் ஆரூட லக்னம் (நல்ல இணைப்பு).`);
       } else {
@@ -249,7 +537,7 @@ export default function PrasannamView() {
 
       const maleficsInUpachaya = planets.filter((p) => ['mars', 'saturn', 'rahu'].includes(p.id) && upachaya.has(((p.rasi - udayaRasi + 12) % 12) + 1));
       if (maleficsInUpachaya.length > 0) {
-        score += 8;
+        score += 6;
         reasonsEn.push(`${maleficsInUpachaya.map((p) => p.info?.en).join(', ')} in Upachaya (3/6/11) — helps overcome resistance.`);
         reasonsTa.push(`உபஜெய ஸ்தானத்தில் (3/6/11) ${maleficsInUpachaya.map((p) => p.info?.ta).join(', ')} — தடைகளை வெல்லும் ஆற்றல்.`);
       }
@@ -270,6 +558,7 @@ export default function PrasannamView() {
       return {
         horo,
         planets,
+        allPlanets,
         udayaRasi,
         arudaRasi,
         kavippuRasi,
@@ -292,7 +581,7 @@ export default function PrasannamView() {
   const renderChart = (useNavamsa = false) => {
     if (!prasannaData) return null;
     const byRasi = Array.from({ length: 12 }, () => []);
-    prasannaData.planets.forEach((p) => {
+    (prasannaData.allPlanets || prasannaData.planets).forEach((p) => {
       const r = useNavamsa ? p.navamsaRasi : p.rasi;
       if (r >= 0 && r < 12) byRasi[r].push(p);
     });
@@ -483,7 +772,7 @@ export default function PrasannamView() {
             <div className="p-3 rounded-xl bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-stone-700">
               <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400">{tr('Hora Lord', 'ஹோரை')}</div>
               <div className="text-sm font-black text-slate-900 dark:text-stone-100 mt-0.5">
-                {isTa ? prasannaData.hora.ta : `${prasannaData.hora.en} Hora`}
+                {isTa ? prasannaData.hora.ta : (/hora$/i.test(prasannaData.hora.en || '') ? prasannaData.hora.en : `${prasannaData.hora.en} Hora`)}
               </div>
             </div>
             <div className="p-3 rounded-xl bg-white dark:bg-[#1E1815] border border-indigo-200 dark:border-stone-700">
@@ -559,11 +848,11 @@ export default function PrasannamView() {
                 <div className="lg:col-span-7 flex justify-center">
                   <div className="grid grid-cols-4 grid-rows-4 gap-0.5 text-[10px] font-bold text-center aspect-square w-full max-w-[440px] border-2 border-[#7A1A22] bg-amber-50/30 dark:bg-stone-900 p-0.5 rounded-lg">
                     {SOUTH_INDIAN_GRID.map((cell) => {
-                      const innerOcc = prasannaData.planets.filter((p) => p.rasi === cell.rasi);
+                      const innerOcc = (prasannaData.allPlanets || prasannaData.planets).filter((p) => p.rasi === cell.rasi);
                       const outerOcc = prasannaData.jamakol.outerByRasi[cell.rasi] || [];
-                      const isUdaya = cell.rasi === prasannaData.udayaRasi;
-                      const isAruda = cell.rasi === prasannaData.arudaRasi;
-                      const isKavippu = cell.rasi === prasannaData.kavippuRasi;
+                      const isUdaya = cell.rasi === prasannaData.jamakol.jkUdayaRasi;
+                      const isAruda = cell.rasi === prasannaData.jamakol.jkArudaRasi;
+                      const isKavippu = cell.rasi === prasannaData.jamakol.jkKavippuRasi;
                       return (
                         <div
                           key={`jk-${cell.rasi}`}
@@ -578,14 +867,26 @@ export default function PrasannamView() {
                             {isAruda && <span className="px-1 rounded bg-emerald-700 text-white">{isTa ? 'ஆரூ' : 'AR'}</span>}
                             {isKavippu && <span className="px-1 rounded bg-rose-700 text-white">{isTa ? 'கவி' : 'KV'}</span>}
                             {outerOcc.map((og) => (
-                              <span key={og.id}>{isTa ? og.ta : og.en}</span>
+                              <span key={og.id}>
+                                {isTa ? og.ta : og.en}
+                                {og.deg ? <span className="opacity-75 font-mono text-[7.5px] ml-0.5">{og.deg}</span> : null}
+                              </span>
                             ))}
                           </div>
-                          {/* Inner Box: Gochara Planets */}
+                          {/* Inner Box: Gochara Planets (with Lagna & Mandi) */}
                           <div className="p-1 flex flex-wrap justify-center gap-x-1 items-center my-auto text-[9.5px]">
                             {innerOcc.map((p) => (
-                              <span key={p.id} className={p.id === 'lagna' ? 'text-indigo-800 dark:text-indigo-300 font-black' : 'text-slate-800 dark:text-stone-200'}>
-                                {isTa ? (SHORT_TA[p.id] || p.id) : (SHORT_EN[p.id] || p.id)}
+                              <span
+                                key={p.id}
+                                className={
+                                  p.id === 'lagna'
+                                    ? 'text-indigo-800 dark:text-indigo-300 font-black'
+                                    : p.id === 'mandi'
+                                      ? 'text-purple-800 dark:text-purple-300 font-bold'
+                                      : 'text-slate-800 dark:text-stone-200'
+                                }
+                              >
+                                {p.id === 'lagna' ? (isTa ? 'லக்' : 'Lag') : (isTa ? (SHORT_TA[p.id] || p.id) : (SHORT_EN[p.id] || p.id))}
                               </span>
                             ))}
                           </div>
@@ -613,13 +914,58 @@ export default function PrasannamView() {
                   </div>
                 </div>
 
-                {/* Jamakol Interpretation & Legend */}
+                {/* Jamakol Result, Indications & Legend */}
                 <div className="lg:col-span-5 space-y-2.5 text-xs">
+                  {/* Jamakol Ud / Ar / Kv Quick Summary */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60">
+                      <div className="text-[9.5px] font-bold uppercase text-amber-800 dark:text-amber-400">{tr('Udayam (UD)', 'உதயம் (உத)')}</div>
+                      <div className="font-black text-[#7A1A22] dark:text-amber-300 mt-0.5">
+                        {isTa ? RASHIS[prasannaData.jamakol.jkUdayaRasi]?.ta : RASHIS[prasannaData.jamakol.jkUdayaRasi]?.en}
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-600 dark:text-stone-400">{prasannaData.jamakol.jkUdayaDeg}</div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60">
+                      <div className="text-[9.5px] font-bold uppercase text-emerald-800 dark:text-emerald-400">{tr('Aarudam (AR)', 'ஆரூடம் (ஆரூ)')}</div>
+                      <div className="font-black text-emerald-800 dark:text-emerald-300 mt-0.5">
+                        {isTa ? RASHIS[prasannaData.jamakol.jkArudaRasi]?.ta : RASHIS[prasannaData.jamakol.jkArudaRasi]?.en}
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-600 dark:text-stone-400">{prasannaData.jamakol.jkArudaDeg}</div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60">
+                      <div className="text-[9.5px] font-bold uppercase text-rose-800 dark:text-rose-400">{tr('Kavippu (KV)', 'கவிப்பு (கவி)')}</div>
+                      <div className="font-black text-rose-800 dark:text-rose-300 mt-0.5">
+                        {isTa ? RASHIS[prasannaData.jamakol.jkKavippuRasi]?.ta : RASHIS[prasannaData.jamakol.jkKavippuRasi]?.en}
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-600 dark:text-stone-400">{prasannaData.jamakol.jkKavippuDeg}</div>
+                    </div>
+                  </div>
+
+                  {/* Jamakol Result Banner */}
+                  <div className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                    prasannaData.jamakol.jkTone === 'emerald'
+                      ? 'bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                      : prasannaData.jamakol.jkTone === 'rose'
+                        ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+                        : 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                  }`}>
+                    <div>
+                      <div className="text-[10px] font-bold uppercase opacity-80">{tr('Jamakol Result', 'ஜாமக்கோள் முடிவு')}</div>
+                      <div className="font-black text-xs mt-0.5">
+                        {isTa ? prasannaData.jamakol.jkVerdictTa : prasannaData.jamakol.jkVerdictEn}
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-white/80 dark:bg-stone-900/80 border border-current/20 shrink-0">
+                      {prasannaData.jamakol.jkScore}%
+                    </span>
+                  </div>
+
+                  {/* Jamakol Indications */}
                   <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-stone-900 border border-amber-200 dark:border-stone-700 space-y-1.5">
                     <div className="font-black text-[#7A1A22] dark:text-amber-300">
-                      {tr('Kavippu & Aarudam Reading', 'கவிப்பு & ஆரூட பலன்')}
+                      {tr('Jamakol Indications & Kavippu Reading', 'ஜாமக்கோள் அறிகுறிகள் & கவிப்பு பலன்')}
                     </div>
-                    <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-stone-300">
+                    <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-stone-300 leading-relaxed">
                       {(isTa ? prasannaData.jamakol.notesTa : prasannaData.jamakol.notesEn).map((n, idx) => (
                         <li key={idx}>{n}</li>
                       ))}
@@ -632,7 +978,9 @@ export default function PrasannamView() {
                       <span><strong className="text-[#7A1A22]">{isTa ? 'உத' : 'UD'}:</strong> {tr('Udayam', 'உதயம்')}</span>
                       <span><strong className="text-emerald-700">{isTa ? 'ஆரூ' : 'AR'}:</strong> {tr('Aarudam', 'ஆரூடம்')}</span>
                       <span><strong className="text-rose-700">{isTa ? 'கவி' : 'KV'}:</strong> {tr('Kavippu', 'கவிப்பு')}</span>
-                      <span><strong>{isTa ? 'பாம்பு' : 'Pam'}:</strong> {tr('Pambu (Rahu)', 'பாம்பு (ராகு)')}</span>
+                      <span><strong className="text-indigo-800 dark:text-indigo-300">{isTa ? 'லக்' : 'Lag'}:</strong> {tr('Lagna', 'லக்னம்')}</span>
+                      <span><strong className="text-purple-800 dark:text-purple-300">{isTa ? 'மாந்தி' : 'Man'}:</strong> {tr('Mandi', 'மாந்தி')}</span>
+                      <span><strong>{isTa ? 'பாம்பு' : 'Snk'}:</strong> {tr('Snake (Pambu / Rahu)', 'பாம்பு (ராகு)')}</span>
                     </div>
                   </div>
                 </div>
@@ -656,7 +1004,7 @@ export default function PrasannamView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {prasannaData.planets.map((p) => (
+                  {(prasannaData.allPlanets || prasannaData.planets).map((p) => (
                     <tr key={p.id} className="border-b border-slate-100 dark:border-stone-800">
                       <td className="px-3 py-1.5 font-bold">
                         {isTa ? (p.info?.ta || p.id) : (p.info?.en || p.id)}

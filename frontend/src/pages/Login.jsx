@@ -22,10 +22,12 @@ import { useLang } from '../i18n';
 import { API } from '../api';
 import Logo from '../components/Logo';
 import { clean10DigitMobile } from '../utils/phoneUtils';
+import LegalPolicyModal from '../components/LegalPolicyModal';
 
 export default function Login({ onSwitchToRegister }) {
   const { login } = useAuth();
   const { lang, t } = useLang();
+  const [legalTab, setLegalTab] = useState(null);
 
   // Mode: 'login' | 'forgot'
   const [viewMode, setViewMode] = useState('login');
@@ -603,6 +605,19 @@ export default function Login({ onSwitchToRegister }) {
           )}
         </div>
       )}
+
+      {/* Terms & Privacy Policy Links */}
+      <div className="mt-3 text-center text-[11px] text-slate-500 dark:text-stone-400 flex items-center justify-center gap-2">
+        <button type="button" onClick={() => setLegalTab('terms')} className="hover:underline font-semibold text-amber-800 dark:text-amber-400 cursor-pointer">
+          {tr('Terms & Conditions', 'விதிமுறைகள் & நிபந்தனைகள்')}
+        </button>
+        <span>•</span>
+        <button type="button" onClick={() => setLegalTab('privacy')} className="hover:underline font-semibold text-amber-800 dark:text-amber-400 cursor-pointer">
+          {tr('Privacy Policy', 'தனியுரிமைக் கொள்கை')}
+        </button>
+      </div>
+
+      {legalTab && <LegalPolicyModal initialTab={legalTab} roleScope={selectedRole} onClose={() => setLegalTab(null)} />}
     </div>
   );
 }

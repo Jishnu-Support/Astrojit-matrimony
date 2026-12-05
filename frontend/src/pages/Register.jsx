@@ -22,6 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
 import LocationHierarchyInput from '../components/LocationHierarchyInput';
 import OtpMobileInput from '../components/OtpMobileInput';
+import LegalPolicyModal from '../components/LegalPolicyModal';
 
 export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
   const { registerClient, registerAstrologer, registerVendor } = useAuth();
@@ -29,6 +30,8 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
   const [astroType, setAstroType] = useState('individual');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [legalTab, setLegalTab] = useState(null); // 'terms' | 'privacy' | null
 
   // Shared Form State across tabs
   const [mobile, setMobile] = useState('');
@@ -51,6 +54,7 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
     setPassword('');
     setConfirmPassword('');
     setCity('');
+    setAcceptedTerms(false);
   };
 
   const handleClientSubmit = async (e) => {
@@ -438,9 +442,30 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
               />
             </div>
 
+            <label className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 text-[11px] text-slate-700 dark:text-stone-300 cursor-pointer">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 shrink-0"
+              />
+              <span>
+                I agree to the{' '}
+                <button type="button" onClick={() => setLegalTab('terms')} className="font-bold text-[#7A1A22] dark:text-amber-300 underline cursor-pointer">
+                  Terms &amp; Conditions
+                </button>{' '}
+                and{' '}
+                <button type="button" onClick={() => setLegalTab('privacy')} className="font-bold text-[#7A1A22] dark:text-amber-300 underline cursor-pointer">
+                  Privacy Policy
+                </button>
+                . (Generated astrological results are purely based on calculations; AstroJit is not responsible for outcomes.)
+              </span>
+            </label>
+
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || !acceptedTerms}
               className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold py-3 rounded-xl transition-all shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-sm mt-3 disabled:opacity-50"
             >
               {isLoading ? <Sparkles className="w-4 h-4 animate-spin" /> : null}
@@ -664,9 +689,30 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
               </div>
             </div>
 
+            <label className="flex items-start gap-2 p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/50 text-[11px] text-slate-700 dark:text-stone-300 cursor-pointer">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 shrink-0"
+              />
+              <span>
+                I agree to the{' '}
+                <button type="button" onClick={() => setLegalTab('terms')} className="font-bold text-indigo-700 dark:text-indigo-300 underline cursor-pointer">
+                  Terms &amp; Conditions
+                </button>{' '}
+                and{' '}
+                <button type="button" onClick={() => setLegalTab('privacy')} className="font-bold text-indigo-700 dark:text-indigo-300 underline cursor-pointer">
+                  Privacy Policy
+                </button>
+                . (Generated astrological results are purely based on calculations; AstroJit is not responsible for generated predictions.)
+              </span>
+            </label>
+
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || !acceptedTerms}
               className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl transition-all shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 cursor-pointer text-sm mt-3 disabled:opacity-50"
             >
               {isLoading ? <Sparkles className="w-4 h-4 animate-spin" /> : null}
@@ -851,9 +897,30 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
               </div>
             </div>
 
+            <label className="flex items-start gap-2 p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 text-[11px] text-slate-700 dark:text-stone-300 cursor-pointer">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 shrink-0"
+              />
+              <span>
+                I agree to the{' '}
+                <button type="button" onClick={() => setLegalTab('terms')} className="font-bold text-emerald-700 dark:text-emerald-300 underline cursor-pointer">
+                  Terms &amp; Conditions
+                </button>{' '}
+                and{' '}
+                <button type="button" onClick={() => setLegalTab('privacy')} className="font-bold text-emerald-700 dark:text-emerald-300 underline cursor-pointer">
+                  Privacy Policy
+                </button>
+                . (All products, quality, delivery, refunds, and service issues are 100% the Vendor&apos;s sole responsibility; AstroJit is not responsible.)
+              </span>
+            </label>
+
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || !acceptedTerms}
               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl transition-all shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer text-sm mt-3 disabled:opacity-50"
             >
               {isLoading ? <Sparkles className="w-4 h-4 animate-spin" /> : null}
@@ -874,6 +941,8 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
           </button>
         </div>
       </div>
+
+      {legalTab && <LegalPolicyModal initialTab={legalTab} roleScope={selectedRole} onClose={() => setLegalTab(null)} />}
     </div>
   );
 }

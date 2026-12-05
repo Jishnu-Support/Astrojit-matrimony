@@ -1,14 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone, Baby, Hash
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone, Baby, Hash, CreditCard
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useLang } from '../i18n';
 import Logo from './Logo';
+import LegalPolicyModal from './LegalPolicyModal';
 
 export default function Sidebar({
   isMobileOpen,
@@ -25,6 +26,7 @@ export default function Sidebar({
   const { user, role, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { lang, t } = useLang();
+  const [legalTab, setLegalTab] = useState(null);
 
   const tr = (en, ta, kn, hi) => {
     if (lang === 'ta') return ta || en;
@@ -52,12 +54,20 @@ export default function Sidebar({
           { id: 'ads', label: tr('Ad Manager', 'விளம்பர மேலாண்மை'), icon: Megaphone, badge: 'Ads' },
         ];
         if (isSuperAdmin) {
-          companyModules.splice(1, 0, {
-            id: 'admins',
-            label: tr('Admins & Super Admins', 'நிர்வாகிகள்'),
-            icon: ShieldCheck,
-            badge: 'RBAC'
-          });
+          companyModules.splice(1, 0,
+            {
+              id: 'admins',
+              label: tr('Admins & Super Admins', 'நிர்வாகிகள்'),
+              icon: ShieldCheck,
+              badge: 'RBAC'
+            },
+            {
+              id: 'subscriptions',
+              label: tr('Subscription Plans', 'சந்தாத் திட்டங்கள்'),
+              icon: CreditCard,
+              badge: 'Plans'
+            }
+          );
         }
         return companyModules;
       }
@@ -322,8 +332,20 @@ export default function Sidebar({
               <LogOut className="w-4 h-4" />
             </button>
           </div>
+          {!isCollapsed && (
+            <div className="mt-2 pt-2 border-t border-slate-200/70 dark:border-stone-800 flex items-center justify-center gap-2 text-[10px] text-slate-500 dark:text-stone-400">
+              <button type="button" onClick={() => setLegalTab('terms')} className="hover:underline font-semibold text-[#7A1A22] dark:text-amber-400 cursor-pointer">
+                {tr('Terms & Conditions', 'விதிமுறைகள்')}
+              </button>
+              <span>•</span>
+              <button type="button" onClick={() => setLegalTab('privacy')} className="hover:underline font-semibold text-[#7A1A22] dark:text-amber-400 cursor-pointer">
+                {tr('Privacy Policy', 'தனியுரிமைக் கொள்கை')}
+              </button>
+            </div>
+          )}
         </div>
       </aside>
+      {legalTab && <LegalPolicyModal initialTab={legalTab} roleScope={role || 'all'} onClose={() => setLegalTab(null)} />}
     </>
   );
 }

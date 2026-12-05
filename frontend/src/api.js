@@ -212,4 +212,16 @@ export const API = {
   createCompanyAd: (data) => apiRequest('/company/ads', 'POST', data),
   updateCompanyAd: (id, data) => apiRequest(`/company/ads/${id}`, 'PATCH', data),
   deleteCompanyAd: (id) => apiRequest(`/company/ads/${id}`, 'DELETE'),
+
+  // HDFC SmartGateway Payment Integration
+  getPaymentConfig: () => apiRequest('/payments/config', 'GET'),
+  createHdfcPaymentSession: (data) => apiRequest('/payments/hdfc/create-session', 'POST', data),
+  verifyHdfcPayment: (orderId) => apiRequest('/payments/hdfc/verify', 'POST', { orderId }),
+  getMyPayments: () => apiRequest('/payments/my', 'GET'),
+
+  // Super Admin Editable Subscription Plans
+  getSubscriptionPlans: (includeAll = false) => apiRequest(`/subscription-plans${includeAll ? '?all=1' : ''}`, 'GET'),
+  createSubscriptionPlan: (data) => apiRequest('/company/subscription-plans', 'POST', data),
+  updateSubscriptionPlan: (id, data) => apiRequest(`/company/subscription-plans/${id}`, 'PATCH', data),
+  deleteSubscriptionPlan: (id) => apiRequest(`/company/subscription-plans/${id}`, 'DELETE'),
 };
