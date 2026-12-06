@@ -20,6 +20,7 @@ import ShadbalaBarChart from './ShadbalaBarChart';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import VarshaPalanSection from './VarshaPalanSection';
 import PariharamSection from './PariharamSection';
+import { BHUKTI_PHALAM_MAP } from './HoroscopeMultiPagePrint';
 
 // South Indian Chart Fixed Sign Layout (4x4 Grid)
 // [Pisces(11), Aries(0),   Taurus(1),  Gemini(2) ]
@@ -1497,6 +1498,16 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                   <span className="text-[10.5px] font-mono text-stone-500 block">
                     {horoscope.summary.currentDashaToday.startDate} ➔ {horoscope.summary.currentDashaToday.endDate}
                   </span>
+                  {(() => {
+                    const bKey = (horoscope.summary.currentDashaToday.bhukti?.id || '').toLowerCase();
+                    const bPh = BHUKTI_PHALAM_MAP[bKey];
+                    if (!bPh) return null;
+                    return (
+                      <p className="mt-1 text-[10.5px] leading-snug text-stone-700 dark:text-stone-300 border-t border-emerald-500/15 pt-1">
+                        {isTamil ? bPh.ta : bPh.en}
+                      </p>
+                    );
+                  })()}
                 </div>
 
                 <div className="p-2.5 rounded-lg bg-white/90 dark:bg-stone-900 border border-emerald-500/40 shadow-2xs ring-1 ring-emerald-500/30">
@@ -1507,6 +1518,16 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                   <span className="text-[10.5px] font-mono text-stone-500 block">
                     {horoscope.summary.currentDashaToday.antaraStartDate} ➔ {horoscope.summary.currentDashaToday.antaraEndDate}
                   </span>
+                  {(() => {
+                    const aKey = (horoscope.summary.currentDashaToday.antara?.id || '').toLowerCase();
+                    const aPh = BHUKTI_PHALAM_MAP[aKey];
+                    if (!aPh) return null;
+                    return (
+                      <p className="mt-1 text-[10.5px] leading-snug text-stone-700 dark:text-stone-300 border-t border-emerald-500/15 pt-1">
+                        {isTamil ? aPh.ta : aPh.en}
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -1728,6 +1749,17 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                                 <span>{bh.endDate}</span>
                               </div>
 
+                              {(() => {
+                                const bhId = (bh.bhuktiLord?.id || '').toLowerCase();
+                                const bhPh = BHUKTI_PHALAM_MAP[bhId];
+                                if (!bhPh) return null;
+                                return (
+                                  <div className="text-[10.5px] leading-snug text-stone-700 dark:text-stone-300 bg-white/60 dark:bg-stone-900/40 rounded px-2 py-1 border border-stone-200/70 dark:border-stone-800/70">
+                                    {isTamil ? bhPh.ta : bhPh.en}
+                                  </div>
+                                );
+                              })()}
+
                               {/* Bhukti status pill & Antaras Button */}
                               <div className="flex items-center justify-between pt-0.5">
                                 <button
@@ -1799,29 +1831,39 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                                         anBg = 'bg-stone-100/40 dark:bg-stone-900/20 border-stone-200 opacity-60';
                                       }
 
+                                      const anId = (an.lord?.id || '').toLowerCase();
+                                      const anPh = BHUKTI_PHALAM_MAP[anId];
+
                                       return (
-                                        <div key={an.lord.id} className={`p-1.5 rounded border text-[10.5px] flex flex-wrap items-center justify-between gap-1.5 ${anBg}`}>
-                                          <div className="flex items-center gap-1 min-w-[70px]">
-                                            <span className="text-stone-400 text-[9.5px]">{aIdx + 1}.</span>
-                                            <span className="font-bold text-[#7A1A22] dark:text-amber-200">
-                                              {isTamil ? an.lord.nameTa : an.lord.nameEn}
-                                            </span>
-                                          </div>
-
-                                          <div className="font-mono text-[10px] text-stone-600 dark:text-stone-400">
-                                            <span>{an.startDate}</span> ➔ <span>{an.endDate}</span>
-                                          </div>
-
-                                          <div className="flex items-center gap-1 shrink-0">
-                                            <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-500">
-                                              {an.durationDays}{isTamil ? 'நா' : 'd'}
-                                            </span>
-                                            {an.isOngoingToday && (
-                                              <span className="text-[8.5px] px-1 py-0.2 rounded font-bold bg-emerald-600 text-white shrink-0">
-                                                {isTamil ? 'நடப்பு' : 'Live'}
+                                        <div key={an.lord.id} className={`p-1.5 rounded border text-[10.5px] flex flex-col gap-1 ${anBg}`}>
+                                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                            <div className="flex items-center gap-1 min-w-[70px]">
+                                              <span className="text-stone-400 text-[9.5px]">{aIdx + 1}.</span>
+                                              <span className="font-bold text-[#7A1A22] dark:text-amber-200">
+                                                {isTamil ? an.lord.nameTa : an.lord.nameEn}
                                               </span>
-                                            )}
+                                            </div>
+
+                                            <div className="font-mono text-[10px] text-stone-600 dark:text-stone-400">
+                                              <span>{an.startDate}</span> ➔ <span>{an.endDate}</span>
+                                            </div>
+
+                                            <div className="flex items-center gap-1 shrink-0">
+                                              <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-500">
+                                                {an.durationDays}{isTamil ? 'நா' : 'd'}
+                                              </span>
+                                              {an.isOngoingToday && (
+                                                <span className="text-[8.5px] px-1 py-0.2 rounded font-bold bg-emerald-600 text-white shrink-0">
+                                                  {isTamil ? 'நடப்பு' : 'Live'}
+                                                </span>
+                                              )}
+                                            </div>
                                           </div>
+                                          {anPh && (
+                                            <div className="text-[10px] leading-snug text-stone-700 dark:text-stone-300 border-t border-stone-200/70 dark:border-stone-800/70 pt-0.5">
+                                              {isTamil ? anPh.ta : anPh.en}
+                                            </div>
+                                          )}
                                         </div>
                                       );
                                     })}
