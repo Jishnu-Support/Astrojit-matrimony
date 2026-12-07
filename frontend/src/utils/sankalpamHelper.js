@@ -129,14 +129,14 @@ const UI_TEXT = {
     opening: 'Mamopatta Samasta Durita Kshayadwara',
     vaishnavaHint: '(Vaishnava Tradition: Sriman Narayana Preethyartham / Bhagavat Kainkarya Rupam)',
     preamble: 'Subhe Sobhane Muhurte Adya Brahmanah Dwitiya Parardhe Sweta Varaha Kalpe Vaivasvata Manvantare Ashtavimshatitame Kaliyuge Prathame Pade Jambudwipe Bharatavarshe Bharatakhande Meroh Dakshine Parshve Shakabde Asmin Vartamane Vyavaharike Prabhavadi Shashti Samvatsaranam Madhye,',
-    closingPre: 'Subhayoga Subhakarana Evanguna Visheshana Vishishtayam Asyam Subhatithau, Asmakam Saha Kutumbanam Kshema Sthairya Dhairya Veerya Vijaya Ayur Arogya Aishwaryabhi Vridhyartham, Samasta Mangala Vaptyartham, Samasta Duritopa Shantyartham, Sri',
+    closingPre: 'Evanguna Visheshana Vishishtayam Asyam Subhatithau, Asmakam Saha Kutumbanam Kshema Sthairya Dhairya Veerya Vijaya Ayur Arogya Aishwaryabhi Vridhyartham, Samasta Mangala Vaptyartham, Samasta Duritopa Shantyartham, Sri',
     closingPost: 'Prasada Sidhyartham, Dhyana Avahanadi Shodashopachara Pujam Karishye.',
-    labels: { samvatsara: 'Samvatsara', ayanam: 'Ayanam', ritu: 'Ritu', masa: 'Masa', paksha: 'Paksha', tithi: 'Tithi', vasara: 'Vasara', nakshatra: 'Nakshatra' },
+    labels: { samvatsara: 'Samvatsara', ayanam: 'Ayanam', ritu: 'Ritu', masa: 'Masa', paksha: 'Paksha', tithi: 'Tithi', vasara: 'Vasara', nakshatra: 'Nakshatra', subhayoga: 'Subhayoga', subhakarana: 'Subhakarana' },
     uttarayana: 'Uttarayane',
     dakshinayana: 'Dakshinayane',
     shukla: 'Shukla',
     krishna: 'Krishna',
-    suffixes: { samvatsara: 'Nama Samvatsare', ayanam: 'Ayane', ritu: 'Ritau', masa: 'Mase', paksha: 'Pakshe', tithi: 'Subhatithau', vasara: 'Vasara Yuktayam', nakshatra: 'Nakshatra Yuktayam' },
+    suffixes: { samvatsara: 'Nama Samvatsare', ayanam: 'Ayane', ritu: 'Ritau', masa: 'Mase', paksha: 'Pakshe', tithi: 'Subhatithau', vasara: 'Vasara Yuktayam', nakshatra: 'Nakshatra Yuktayam', subhayoga: 'Subhayoga', subhakarana: 'Subhakarana' },
   },
   ta: {
     badge: 'தினசரி பூஜா சங்கல்பம்',
@@ -152,14 +152,14 @@ const UI_TEXT = {
     opening: 'மமோபாத்த ஸமஸ்த துரித க்ஷயத்வாரா',
     vaishnavaHint: '(வைணவ சம்பிரதாயத்தில்: ஸ்ரீமந் நாராயண ப்ரீத்யர்த்தம் / பகவத் கைங்கர்ய ரூபம்)',
     preamble: 'சுபே சோபனே முஹூர்த்தே ஆத்ய ப்ரஹ்மண: த்விதீய பரார்த்தே ஸ்வேதவராஹ கல்பே வைவஸ்வத மன்வந்தரே அஷ்டாவிம்சதிதமே கலியுகே ப்ரதமே பாதே ஜம்பூத்வீபே பாரதவர்ஷே பரதகண்டே மேரோ: தக்ஷிணே பார்ச்வே சகாப்தே அஸ்மின் வர்த்தமானே வ்யவஹாரிகே ப்ரபவாதி ஷஷ்டி ஸம்வத்ஸராணாம் மத்யே,',
-    closingPre: 'சுபயோக சுபகரண ஏவங்குண விசேஷண விசிஷ்டாயாம் அஸ்யாம் சுபதிதௌ, அஸ்மாகம் ஸஹ குடும்பானாம் க்ஷேம ஸ்தைர்ய தைர்ய வீர்ய விஜய ஆயுர் ஆரோக்ய ஐஸ்வர்யாபி வ்ருத்யர்த்தம், ஸமஸ்த மங்களாவாப்த்யர்த்தம், ஸமஸ்த துரிதோப சாந்த்யர்த்தம், ஸ்ரீ',
+    closingPre: 'ஏவங்குண விசேஷண விசிஷ்டாயாம் அஸ்யாம் சுபதிதௌ, அஸ்மாகம் ஸஹ குடும்பானாம் க்ஷேம ஸ்தைர்ய தைர்ய வீர்ய விஜய ஆயுர் ஆரோக்ய ஐஸ்வர்யாபி வ்ருத்யர்த்தம், ஸமஸ்த மங்களாவாப்த்யர்த்தம், ஸமஸ்த துரிதோப சாந்த்யர்த்தம், ஸ்ரீ',
     closingPost: 'ப்ரஸாத ஸித்யர்த்தம், த்யான ஆவாஹனாதி ஷோடசோபசார பூஜாம் கரிஷ்யே.',
-    labels: { samvatsara: 'வருடம்', ayanam: 'அயனம்', ritu: 'ருது', masa: 'மாதம்', paksha: 'பக்ஷம்', tithi: 'திதி', vasara: 'கிழமை', nakshatra: 'நட்சத்திரம்' },
+    labels: { samvatsara: 'வருடம்', ayanam: 'அயனம்', ritu: 'ருது', masa: 'மாதம்', paksha: 'பக்ஷம்', tithi: 'திதி', vasara: 'கிழமை', nakshatra: 'நட்சத்திரம்', subhayoga: 'சுபயோக', subhakarana: 'சுபகரண' },
     uttarayana: 'உத்தராயணே',
     dakshinayana: 'தக்ஷிணாயனே',
     shukla: 'சுக்ல',
     krishna: 'க்ருஷ்ண',
-    suffixes: { samvatsara: 'நாம ஸம்வத்ஸரே', ayanam: 'அயனே', ritu: 'ருதௌ', masa: 'மாஸே', paksha: 'பக்ஷே', tithi: 'சுபதிதௌ', vasara: 'வாஸர யுக்தாயாம்', nakshatra: 'நக்ஷத்ர யுக்தாயாம்' },
+    suffixes: { samvatsara: 'நாம ஸம்வத்ஸரே', ayanam: 'அயனே', ritu: 'ருதௌ', masa: 'மாஸே', paksha: 'பக்ஷே', tithi: 'சுபதிதௌ', vasara: 'வாஸர யுக்தாயாம்', nakshatra: 'நக்ஷத்ர யுக்தாயாம்', subhayoga: 'சுபயோக', subhakarana: 'சுபகரண' },
   },
   hi: {
     badge: 'दैनिक पूजा संकल्प',
@@ -175,14 +175,14 @@ const UI_TEXT = {
     opening: 'ममोपात्त समस्त दुरितक्षयद्वारा',
     vaishnavaHint: '(वैष्णव सम्प्रदाय में: श्रीमन्नारायण प्रीत्यर्थम् / भगवत्कैङ्कर्य रूपम्)',
     preamble: 'शुभे शोभने मुहूर्ते अद्य ब्रह्मणः द्वितीय परार्धे श्वेतवाराह कल्पे वैवस्वत मन्वन्तरे अष्टाविंशतितमे कलियुगे प्रथमे पादे जम्बूद्वीपे भारतवर्षे भरतखण्डे मेरोः दक्षिणे पार्श्वे शकाब्दे अस्मिन् वर्तमाने व्यावहारिके प्रभवादि षष्टि संवत्सराणां मध्ये,',
-    closingPre: 'शुभयोग शुभकरण एवं गुण विशेषण विशिष्टायाम् अस्यां शुभतिथौ, अस्माकं सह कुटुम्बानां क्षेम स्थैर्य धैर्य वीर्य विजय आयुर् आरोग्य ऐश्वर्याभिवृद्ध्यर्थम्, समस्त मङ्गलावाप्त्यर्थम्, समस्त दुरितोपशान्त्यर्थम्, श्री',
+    closingPre: 'एवं गुण विशेषण विशिष्टायाम् अस्यां शुभतिथौ, अस्माकं सह कुटुम्बानां क्षेम स्थैर्य धैर्य वीर्य विजय आयुर् आरोग्य ऐश्वर्याभिवृद्ध्यर्थम्, समस्त मङ्गलावाप्त्यर्थम्, समस्त दुरितोपशान्त्यर्थम्, श्री',
     closingPost: 'प्रसाद सिद्ध्यर्थम्, ध्यान आवाहनादि षोडशोपचार पूजां करिष्ये।',
-    labels: { samvatsara: 'संवत्सर', ayanam: 'अयन', ritu: 'ऋतु', masa: 'मास', paksha: 'पक्ष', tithi: 'तिथि', vasara: 'वार', nakshatra: 'नक्षत्र' },
+    labels: { samvatsara: 'संवत्सर', ayanam: 'अयन', ritu: 'ऋतु', masa: 'मास', paksha: 'पक्ष', tithi: 'तिथि', vasara: 'वार', nakshatra: 'नक्षत्र', subhayoga: 'शुभयोग', subhakarana: 'शुभकरण' },
     uttarayana: 'उत्तरायणे',
     dakshinayana: 'दक्षिणायने',
     shukla: 'शुक्ल',
     krishna: 'कृष्ण',
-    suffixes: { samvatsara: 'नाम संवत्सरे', ayanam: 'अयने', ritu: 'ऋतौ', masa: 'मासे', paksha: 'पक्षे', tithi: 'शुभतिथौ', vasara: 'वासर युक्तायाम्', nakshatra: 'नक्षत्र युक्तायाम्' },
+    suffixes: { samvatsara: 'नाम संवत्सरे', ayanam: 'अयने', ritu: 'ऋतौ', masa: 'मासे', paksha: 'पक्षे', tithi: 'शुभतिथौ', vasara: 'वासर युक्तायाम्', nakshatra: 'नक्षत्र युक्तायाम्', subhayoga: 'शुभयोग', subhakarana: 'शुभकरण' },
   },
   kn: {
     badge: 'ದೈನಂದಿನ ಪೂಜಾ ಸಂಕಲ್ಪ',
@@ -198,14 +198,14 @@ const UI_TEXT = {
     opening: 'ಮಮೋಪಾತ್ತ ಸಮಸ್ತ ದುರಿತಕ್ಷಯದ್ವಾರಾ',
     vaishnavaHint: '(ವೈಷ್ಣವ ಸಂಪ್ರದಾಯದಲ್ಲಿ: ಶ್ರೀಮನ್ನಾರಾಯಣ ಪ್ರೀತ್ಯರ್ಥಮ್ / ಭಗವತ್ ಕೈಂಕರ್ಯ ರೂಪಮ್)',
     preamble: 'ಶುಭೇ ಶೋಭನೇ ಮುಹೂರ್ತೇ ಆದ್ಯ ಬ್ರಹ್ಮಣಃ ದ್ವಿತೀಯ ಪರಾರ್ಧೇ ಶ್ವೇತವರಾಹ ಕಲ್ಪೇ ವೈವಸ್ವತ ಮನ್ವಂತರೇ ಅಷ್ಟಾವಿಂಶತಿತಮೇ ಕಲಿಯುಗೇ ಪ್ರಥಮೇ ಪಾದೇ ಜಂಬೂದ್ವೀಪೇ ಭಾರತವರ್ಷೇ ಭರತಖಂಡೇ ಮೇರೋಃ ದಕ್ಷಿಣೇ ಪಾರ್ಶ್ವೇ ಶಕಾಬ್ದೇ ಅಸ್ಮಿನ್ ವರ್ತಮಾನೇ ವ್ಯಾವಹಾರಿಕೇ ಪ್ರಭವಾದಿ ಷಷ್ಟಿ ಸಂವತ್ಸರಾಣಾಂ ಮಧ್ಯೇ,',
-    closingPre: 'ಶುಭಯೋಗ ಶುಭಕರಣ ಏವಂಗುಣ ವಿಶೇಷಣ ವಿಶಿಷ್ಟಾಯಾಮ್ ಅಸ್ಯಾಂ ಶುಭತಿಥೌ, ಅಸ್ಮಾಕಂ ಸಹ ಕುಟುಂಬಾನಾಂ ಕ್ಷೇಮ ಸ್ಥೈರ್ಯ ಧೈರ್ಯ ವೀರ್ಯ ವಿಜಯ ಆಯುರ್ ಆರೋಗ್ಯ ಐಶ್ವರ್ಯಾಭಿವೃದ್ಧಿಯರ್ಥಮ್, ಸಮಸ್ತ ಮಂಗಳಾವಾಪ್ತ್ಯರ್ಥಮ್, ಸಮಸ್ತ ದುರಿತೋಪಶಾಂತ್ಯರ್ಥಮ್, ಶ್ರೀ',
+    closingPre: 'ಏವಂಗುಣ ವಿಶೇಷಣ ವಿಶಿಷ್ಟಾಯಾಮ್ ಅಸ್ಯಾಂ ಶುಭತಿಥೌ, ಅಸ್ಮಾಕಂ ಸಹ ಕುಟುಂಬಾನಾಂ ಕ್ಷೇಮ ಸ್ಥೈರ್ಯ ಧೈರ್ಯ ವೀರ್ಯ ವಿಜಯ ಆಯುರ್ ಆರೋಗ್ಯ ಐಶ್ವರ್ಯಾಭಿವೃದ್ಧಿಯರ್ಥಮ್, ಸಮಸ್ತ ಮಂಗಳಾವಾಪ್ತ್ಯರ್ಥಮ್, ಸಮಸ್ತ ದುರಿತೋಪಶಾಂತ್ಯರ್ಥಮ್, ಶ್ರೀ',
     closingPost: 'ಪ್ರಸಾದ ಸಿದ್ಧಿಯರ್ಥಮ್, ಧ್ಯಾನ ಆವಾಹನಾದಿ ಷೋಡಶೋಪಚಾರ ಪೂಜಾಂ ಕರಿಷ್ಯೇ.',
-    labels: { samvatsara: 'ಸಂವತ್ಸರ', ayanam: 'ಅಯನ', ritu: 'ಋತು', masa: 'ಮಾಸ', paksha: 'ಪಕ್ಷ', tithi: 'ತಿಥಿ', vasara: 'ವಾರ', nakshatra: 'ನಕ್ಷತ್ರ' },
+    labels: { samvatsara: 'ಸಂವತ್ಸರ', ayanam: 'ಅಯನ', ritu: 'ಋತು', masa: 'ಮಾಸ', paksha: 'ಪಕ್ಷ', tithi: 'ತಿಥಿ', vasara: 'ವಾರ', nakshatra: 'ನಕ್ಷತ್ರ', subhayoga: 'ಶುಭಯೋಗ', subhakarana: 'ಶುಭಕರಣ' },
     uttarayana: 'ಉತ್ತರಾಯಣೇ',
     dakshinayana: 'ದಕ್ಷಿಣಾಯನೇ',
     shukla: 'ಶುಕ್ಲ',
     krishna: 'ಕೃಷ್ಣ',
-    suffixes: { samvatsara: 'ನಾಮ ಸಂವತ್ಸರೇ', ayanam: 'ಅಯನೇ', ritu: 'ಋತೌ', masa: 'ಮಾಸೇ', paksha: 'ಪಕ್ಷೇ', tithi: 'ಶುಭತಿಥೌ', vasara: 'ವಾಸರ ಯುಕ್ತಾಯಾಮ್', nakshatra: 'ನಕ್ಷತ್ರ ಯುಕ್ತಾಯಾಮ್' },
+    suffixes: { samvatsara: 'ನಾಮ ಸಂವತ್ಸರೇ', ayanam: 'ಅಯನೇ', ritu: 'ಋತೌ', masa: 'ಮಾಸೇ', paksha: 'ಪಕ್ಷೇ', tithi: 'ಶುಭತಿಥೌ', vasara: 'ವಾಸರ ಯುಕ್ತಾಯಾಮ್', nakshatra: 'ನಕ್ಷತ್ರ ಯುಕ್ತಾಯಾಮ್', subhayoga: 'ಶುಭಯೋಗ', subhakarana: 'ಶುಭಕರಣ' },
   },
   te: {
     badge: 'దైనందిన పూజా సంకల్పం',
@@ -221,14 +221,14 @@ const UI_TEXT = {
     opening: 'మమోపాత్త సమస్త దురితక్షయద్వారా',
     vaishnavaHint: '(వైష్ణవ సంప్రదాయంలో: శ్రీమన్నారాయణ ప్రీత్యర్థమ్ / భగవత్ కైంకర్య రూపమ్)',
     preamble: 'శుభే శోభనే ముహూర్తే ఆద్య బ్రహ్మణః ద్వితీయ పరార్ధే శ్వేతవరాహ కల్పే వైవస్వత మన్వంతరే అష్టావింశతితమే కలియుగే ప్రథమే పాదే జంబూద్వీపే భారతవర్షే భరతఖండే మేరోః దక్షిణే పార్శ్వే శకాబ్దే అస్మిన్ వర్తమానే వ్యావహారికే ప్రభవాది షష్టి సంవత్సరాణాం మధ్యే,',
-    closingPre: 'శుభయోగ శుభకరణ ఏవంగుణ విశేషణ విశిష్టాయామ్ అస్యాం శుభతిథౌ, అస్మాకం సహ కుటుంబానాం క్షేమ స్థైర్య ధైర్య వీర్య విజయ ఆయుర్ ఆరోగ్య ఐశ్వర్యాభివృద్ధ్యర్థమ్, సమస్త మంగళావాప్త్యర్థమ్, సమస్త దురితోపశాంత్యర్థమ్, శ్రీ',
+    closingPre: 'ఏవంగుణ విశేషణ విశిష్టాయామ్ అస్యాం శుభతిథౌ, అస్మాకం సహ కుటుంబానాం క్షేమ స్థైర్య ధైర్య వీర్య విజయ ఆయుర్ ఆరోగ్య ఐశ్వర్యాభివృద్ధ్యర్థమ్, సమస్త మంగళావాప్త్యర్థమ్, సమస్త దురితోపశాంత్యర్థమ్, శ్రీ',
     closingPost: 'ప్రసాద సిద్ధ్యర్థమ్, ధ్యాన ఆవాహనాది షోడశోపచార పూజాం కరిష్యే.',
-    labels: { samvatsara: 'సంవత్సరం', ayanam: 'అయనం', ritu: 'ఋతువు', masa: 'మాసం', paksha: 'పక్షం', tithi: 'తిథి', vasara: 'వారం', nakshatra: 'నక్షత్రం' },
+    labels: { samvatsara: 'సంవత్సరం', ayanam: 'అయనం', ritu: 'ఋతువు', masa: 'మాసం', paksha: 'పక్షం', tithi: 'తిథి', vasara: 'వారం', nakshatra: 'నక్షత్రం', subhayoga: 'శుభయోగ', subhakarana: 'శుభకరణ' },
     uttarayana: 'ఉత్తరాయణే',
     dakshinayana: 'దక్షిణాయనే',
     shukla: 'శుక్ల',
     krishna: 'కృష్ణ',
-    suffixes: { samvatsara: 'నామ సంవత్సరే', ayanam: 'అయనే', ritu: 'ఋతౌ', masa: 'మాసే', paksha: 'పక్షే', tithi: 'శుభతిథౌ', vasara: 'వాసర యుక్తాయామ్', nakshatra: 'నక్షత్ర యుక్తాయామ్' },
+    suffixes: { samvatsara: 'నామ సంవత్సరే', ayanam: 'అయనే', ritu: 'ఋతౌ', masa: 'మాసే', paksha: 'పక్షే', tithi: 'శుభతిథౌ', vasara: 'వాసర యుక్తాయామ్', nakshatra: 'నక్షత్ర యుక్తాయామ్', subhayoga: 'శుభయోగ', subhakarana: 'శుభకరణ' },
   },
   bn: {
     badge: 'দৈনিক পূজা সংকল্প',
@@ -244,14 +244,14 @@ const UI_TEXT = {
     opening: 'মমোপাত্ত সমস্ত দুরিতক্ষয়দ্বারা',
     vaishnavaHint: '(বৈষ্ণব সম্প্রদায়ে: শ্রীমন্নারায়ণ প্রীত্যর্থম্ / ভগবৎ কৈঙ্কর্য রূপম্)',
     preamble: 'শুভে শোভনে মুহূর্তে আদ্যা ব্রহ্মণঃ দ্বিতীয় পরার্ধে শ্বেতবরাহ কল্পে বৈবস্বত মন্বন্তরে অষ্টাবিংশতিতমে কলিযুগে প্রথমে পাদে জম্বুদ্বীপে ভারতবর্ষে ভরতখণ্ডে মেরোঃ দক্ষিণে পার্শ্বে শকাব্দে অস্মিন্ বর্তমানে ব্যাবহারিকে প্রভবাদি ষষ্টি সংবৎসরাণাং মধ্যে,',
-    closingPre: 'শুভযোগ শুভকরণ এবং গুণ বিশেষণ বিশিষ্টায়াম্ অস্যাং শুভতিথৌ, অস্মাকং সহ কুটুম্বানাং ক্ষেম স্থৈর্য ধৈর্য বীর্য বিজয় আয়ুরারোগ্য ঐশ্বর্যাভিবৃদ্ধ্যর্থম্, সমস্ত মঙ্গলাবাপ্ত্যর্থম্, সমস্ত দুরিতোপশান্ত্যর্থম্, শ্রী',
+    closingPre: 'এবং গুণ বিশেষণ বিশিষ্টায়াম্ অস্যাং শুভতিথৌ, অস্মাকং সহ কুটুম্বানাং ক্ষেম স্থৈর্য ধৈর্য বীর্য বিজয় আয়ুরারোগ্য ঐশ্বর্যাভিবৃদ্ধ্যর্থম্, সমস্ত মঙ্গলাবাপ্ত্যর্থম্, সমস্ত দুরিতোপশান্ত্যর্থম্, শ্রী',
     closingPost: 'প্রসাদ সিদ্ধ্যর্থম্, ধ্যান আবাহনাদি ষোড়শোপচার পূজাং করিষ্যে।',
-    labels: { samvatsara: 'সংবৎসর', ayanam: 'অয়ন', ritu: 'ঋতু', masa: 'মাস', paksha: 'পক্ষ', tithi: 'তিথি', vasara: 'বার', nakshatra: 'নক্ষত্র' },
+    labels: { samvatsara: 'সংবৎসর', ayanam: 'অয়ন', ritu: 'ঋতু', masa: 'মাস', paksha: 'পক্ষ', tithi: 'তিথি', vasara: 'বার', nakshatra: 'নক্ষত্র', subhayoga: 'শুভযোগ', subhakarana: 'শুভকরণ' },
     uttarayana: 'উত্তরায়ণে',
     dakshinayana: 'দক্ষিণায়নে',
     shukla: 'শুক্ল',
     krishna: 'কৃষ্ণ',
-    suffixes: { samvatsara: 'নাম সংবৎসরে', ayanam: 'অয়নে', ritu: 'ঋতৌ', masa: 'মাসে', paksha: 'পক্ষে', tithi: 'শুভতিথৌ', vasara: 'বাসর যুক্তায়াম্', nakshatra: 'নক্ষত্র যুক্তায়াম্' },
+    suffixes: { samvatsara: 'নাম সংবৎসরে', ayanam: 'অয়নে', ritu: 'ঋতৌ', masa: 'মাসে', paksha: 'পক্ষে', tithi: 'শুভতিথৌ', vasara: 'বাসর যুক্তায়াম্', nakshatra: 'নক্ষত্র যুক্তায়াম্', subhayoga: 'শুভযোগ', subhakarana: 'শুভকরণ' },
   },
 };
 
@@ -265,6 +265,8 @@ export function buildSankalpamData({
   selectedDate,
   tithiLocalized,
   nakshatraLocalized,
+  yogaLocalized,
+  karanaLocalized,
   lang = 'en',
   tradition = 'smarta',
   deity = '',
@@ -319,6 +321,8 @@ export function buildSankalpamData({
   const vasara = VASARA[dow]?.[lang] || VASARA[dow]?.en;
 
   const nakshatra = nakshatraLocalized || panchang.nakshatra?.name || 'Ashwini';
+  const yoga = yogaLocalized || panchang.yoga?.name || 'Vishkambha';
+  const karana = karanaLocalized || panchang.karana?.name || 'Bava';
 
   const deityText = (deity || '').trim() || L.defaultDeity;
   const preethyartham = tradition === 'vaishnava' ? L.preethyarthamVaishnava : L.preethyarthamSmarta;
@@ -332,6 +336,8 @@ export function buildSankalpamData({
     { key: 'tithi', label: L.labels.tithi, value: tithi, suffix: L.suffixes.tithi },
     { key: 'vasara', label: L.labels.vasara, value: vasara, suffix: L.suffixes.vasara },
     { key: 'nakshatra', label: L.labels.nakshatra, value: nakshatra, suffix: L.suffixes.nakshatra },
+    { key: 'subhayoga', label: L.labels.subhayoga, value: yoga, suffix: L.suffixes.subhayoga },
+    { key: 'subhakarana', label: L.labels.subhakarana, value: karana, suffix: L.suffixes.subhakarana },
   ];
 
   const fullText = `${L.opening} ${preethyartham}\n${L.preamble}\n${pillars.map((p) => `• ${p.value} ${p.suffix},`).join('\n')}\n${L.closingPre} ${deityText} ${L.closingPost}`;
