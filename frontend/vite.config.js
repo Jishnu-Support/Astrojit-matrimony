@@ -5,6 +5,22 @@ import tailwindcss from '@tailwindcss/vite';
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('pdfjs')) return 'vendor-pdf';
+            return 'vendor-misc';
+          }
+          if (id.includes('geoCoordinates')) return 'geo-data';
+          if (id.includes('thirukanithaEngine')) return 'astro-engine';
+        },
+      },
+    },
+  },
   server: {
     port: 3005,
     proxy: {

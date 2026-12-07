@@ -221,6 +221,8 @@ export const API = {
 
   // Super Admin Editable Subscription Plans
   getSubscriptionPlans: (includeAll = false) => apiRequest(`/subscription-plans${includeAll ? '?all=1' : ''}`, 'GET'),
+  getMySubscription: () => apiRequest('/subscriptions/my', 'GET'),
+  activateSubscription: (planId) => apiRequest('/subscriptions/activate', 'POST', { planId }),
   createSubscriptionPlan: (data) => apiRequest('/company/subscription-plans', 'POST', data),
   updateSubscriptionPlan: (id, data) => apiRequest(`/company/subscription-plans/${id}`, 'PATCH', data),
   deleteSubscriptionPlan: (id) => apiRequest(`/company/subscription-plans/${id}`, 'DELETE'),

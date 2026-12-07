@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ClientBirthProvider } from './context/ClientBirthContext';
@@ -6,17 +6,25 @@ import { LanguageProvider, useLang } from './i18n';
 import Navbar from './components/Navbar';
 import Logo from './components/Logo';
 import Login from './pages/Login';
-import Register from './pages/Register';
-import ClientDashboard from './pages/ClientDashboard';
-import AstrologerDashboard from './pages/AstrologerDashboard';
-import VendorDashboard from './pages/VendorDashboard';
-import CompanyDashboard from './pages/CompanyDashboard';
-import AstroJitMatrimonyPage from './pages/AstroJitMatrimonyPage';
 import Sidebar from './components/Sidebar';
-import ProfileModal from './components/ProfileModal';
-import SettingsModal from './components/SettingsModal';
 import CosmicZodiac3DBackground from './components/CosmicZodiac3DBackground';
 import DarkSkyBackdrop from './components/DarkSkyBackdrop';
+
+const Register = lazy(() => import('./pages/Register'));
+const ClientDashboard = lazy(() => import('./pages/ClientDashboard'));
+const AstrologerDashboard = lazy(() => import('./pages/AstrologerDashboard'));
+const VendorDashboard = lazy(() => import('./pages/VendorDashboard'));
+const CompanyDashboard = lazy(() => import('./pages/CompanyDashboard'));
+const AstroJitMatrimonyPage = lazy(() => import('./pages/AstroJitMatrimonyPage'));
+const ProfileModal = lazy(() => import('./components/ProfileModal'));
+const SettingsModal = lazy(() => import('./components/SettingsModal'));
+
+const PageLoader = () => (
+  <div className="min-h-[50vh] flex flex-col items-center justify-center py-12 text-amber-800 dark:text-amber-400">
+    <Logo size="md" showTagline={false} className="animate-pulse mb-2" />
+    <span className="text-xs font-bold tracking-wider uppercase">Loading...</span>
+  </div>
+);
 
 function AppContent() {
   const { user, role, loading } = useAuth();
@@ -83,7 +91,9 @@ function AppContent() {
       <div className="relative min-h-screen">
         <DarkSkyBackdrop />
         <div className="relative z-10">
-          <AstroJitMatrimonyPage onBackToAstrology={backToAstrology} />
+          <Suspense fallback={<PageLoader />}>
+            <AstroJitMatrimonyPage onBackToAstrology={backToAstrology} />
+          </Suspense>
         </div>
       </div>
     );
@@ -106,10 +116,12 @@ function AppContent() {
               }}
             />
           ) : (
-            <Register
-              defaultRole={registerRole}
-              onSwitchToLogin={() => setAuthView('login')}
-            />
+            <Suspense fallback={<PageLoader />}>
+              <Register
+                defaultRole={registerRole}
+                onSwitchToLogin={() => setAuthView('login')}
+              />
+            </Suspense>
           )}
         </main>
       </div>
@@ -149,24 +161,34 @@ function AppContent() {
         />
 
         <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8">
-          {role === 'client' && <ClientDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
-          {role === 'astrologer' && <AstrologerDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
-          {role === 'vendor' && <VendorDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
-          {role === 'company' && <CompanyDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
+          <Suspense fallback={<PageLoader />}>
+            {role === 'client' && <ClientDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
+            {role === 'astrologer' && <AstrologerDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
+            {role === 'vendor' && <VendorDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
+            {role === 'company' && <CompanyDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
+          </Suspense>
         </main>
       </div>
 
       {/* Profile Modal */}
-      <ProfileModal
-        isOpen={showProfileModal}
-        onClose={() => setShowProfileModal(false)}
-      />
+      {showProfileModal && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            isOpen={showProfileModal}
+            onClose={() => setShowProfileModal(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Settings Modal */}
-      <SettingsModal
-        isOpen={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
-      />
+      {showSettingsModal && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={showSettingsModal}
+            onClose={() => setShowSettingsModal(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

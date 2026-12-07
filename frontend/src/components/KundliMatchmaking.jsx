@@ -37,6 +37,7 @@ import GuruMatchCard from './GuruMatchCard';
 import DasaSandhiMatchCard from './DasaSandhiMatchCard';
 import MatchingNakshatrasCard from './MatchingNakshatrasCard';
 import PaavasamyamMatchCard from './PaavasamyamMatchCard';
+import VainasigamMatchCard from './VainasigamMatchCard';
 import { MATCH_I18N, ASHTAKOOTA_I18N, getMatchText } from '../matchmakingI18n';
 import { GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
 
@@ -1279,6 +1280,15 @@ export default function KundliMatchmaking() {
             <PaavasamyamMatchCard matchReport={selfResult} />
           </div>
 
+          {/* Separate Title Section: Vainasigam (88th Pada Dosham) */}
+          <div className="pt-4 border-t border-slate-200 dark:border-stone-700 space-y-2.5">
+            <h4 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-rose-600" />
+              <span>{lang === 'ta' ? 'வைநாசிகம் (88-ம் பாத தோஷம்)' : 'Vainasigam (88th Pada Dosham)'}</span>
+            </h4>
+            <VainasigamMatchCard matchReport={selfResult} />
+          </div>
+
           {/* Prominent Action: Send to Astrologer for Professional Suggestions/Review */}
           <div className="p-4 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/45 dark:to-slate-900/80 border border-amber-200 dark:border-amber-800/50 rounded-xl space-y-3">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
@@ -1721,6 +1731,15 @@ export default function KundliMatchmaking() {
                               <span>{lang === 'ta' ? 'பாவசாம்யம் (தோஷ சமநிலை)' : 'Paavasamyam (Malefic Balance)'}</span>
                             </h4>
                             <PaavasamyamMatchCard matchReport={req.matchReport} />
+                          </div>
+
+                          {/* Separate Title Section: Vainasigam (88th Pada Dosham) */}
+                          <div className="mt-4 pt-4 border-t border-slate-200 dark:border-stone-700 space-y-2.5">
+                            <h4 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                              <Sparkles className="w-4 h-4 text-rose-600" />
+                              <span>{lang === 'ta' ? 'வைநாசிகம் (88-ம் பாத தோஷம்)' : 'Vainasigam (88th Pada Dosham)'}</span>
+                            </h4>
+                            <VainasigamMatchCard matchReport={req.matchReport} />
                           </div>
                         </div>
                       );

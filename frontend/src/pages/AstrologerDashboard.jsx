@@ -50,6 +50,7 @@ import MarsVenusMatchCard from '../components/MarsVenusMatchCard';
 import ShashtashtagamMatchCard from '../components/ShashtashtagamMatchCard';
 import ChandranMatchCard from '../components/ChandranMatchCard';
 import PaavasamyamMatchCard from '../components/PaavasamyamMatchCard';
+import VainasigamMatchCard from '../components/VainasigamMatchCard';
 import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import DailyPanchangam from '../components/DailyPanchangam';
 import AstrologyLibrary from '../components/AstrologyLibrary';
@@ -66,7 +67,7 @@ import MatchingNakshatrasCard from '../components/MatchingNakshatrasCard';
 import HoroscopeHub from '../components/HoroscopeHub';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
-import { MATCH_I18N } from '../matchmakingI18n';
+import { MATCH_I18N, ASHTAKOOTA_I18N } from '../matchmakingI18n';
 import { useClientBirth, to24HourTime } from '../context/ClientBirthContext';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import { DEFAULT_LETTERHEAD_TA, DEFAULT_LETTERHEAD_EN, getInitialLetterhead } from '../components/LetterheadBrandingModal';
@@ -269,14 +270,14 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   const [standaloneStarMatch, setStandaloneStarMatch] = useState(null);
   const [findingStarsLoading, setFindingStarsLoading] = useState(false);
   const [activeMatchTab, setActiveMatchTab] = useState('tamil');
-  const ALL_MATCH_SECTIONS_OPEN = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true };
+  const ALL_MATCH_SECTIONS_OPEN = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true };
   const [openMatchSections, setOpenMatchSections] = useState(ALL_MATCH_SECTIONS_OPEN);
 
   const toggleMatchSection = (num) => {
     setOpenMatchSections(prev => ({ ...prev, [num]: !prev[num] }));
   };
   const expandAllMatchSections = () => setOpenMatchSections(ALL_MATCH_SECTIONS_OPEN);
-  const collapseAllMatchSections = () => setOpenMatchSections({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false, 11: false, 12: false, 13: false });
+  const collapseAllMatchSections = () => setOpenMatchSections({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false, 11: false, 12: false, 13: false, 14: false });
   const jumpToMatchSection = (num) => {
     setOpenMatchSections(prev => ({ ...prev, [num]: true }));
     setTimeout(() => {
@@ -3100,11 +3101,12 @@ Shubham Bhavatu! 🙏`;
                 {/* Calculated Match Results View (Horoscope Screen View Style: Jump Bar + Collapsible Sections, No Scrolling Tabs) */}
                 {activeClientMatchReport && (
                   <div className="pt-3 border-t border-rose-200 dark:border-rose-800/50 space-y-3">
-                    {/* Navigation Bar: Jump-to-Section Dropdown + Expand All / Collapse All */}
-                    <div className="bg-amber-50/70 dark:bg-amber-950/30 p-3 rounded-xl border border-amber-900/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 flex-1">
-                        <span className="text-xs font-bold text-[#7A1A22] dark:text-amber-300 whitespace-nowrap">
-                          {lang === 'ta' ? 'பிரிவுக்குச் செல்ல:' : 'Jump to Section:'}
+                    {/* Navigation Bar: Sticky Jump-to-Section Dropdown + Expand All / Collapse All (Matches Horoscope View) */}
+                    <div className="bg-white/95 dark:bg-[#251E1A] p-3 sm:p-4 rounded-2xl border border-amber-900/15 dark:border-amber-500/20 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 sticky top-14 sm:top-16 z-20 backdrop-blur-md print:hidden">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <span className="text-xs sm:text-sm font-bold text-[#7A1A22] dark:text-amber-300 whitespace-nowrap flex items-center gap-1.5">
+                          <span>📑</span>
+                          <span>{lang === 'ta' ? 'பிரிவுக்குச் செல்ல:' : 'Jump to Section:'}</span>
                         </span>
                         <select
                           onChange={(e) => {
@@ -3114,7 +3116,7 @@ Shubham Bhavatu! 🙏`;
                           defaultValue=""
                           className="bg-white dark:bg-[#1E1815] border border-stone-300 dark:border-stone-600 rounded-lg px-2.5 py-1.5 text-xs font-bold text-stone-800 dark:text-stone-200 focus:outline-none focus:border-[#7A1A22] w-full max-w-xs cursor-pointer"
                         >
-                          <option value="">{lang === 'ta' ? '-- 12 பிரிவுகள் (தேர்வு செய்க) --' : '-- Select Section (1 to 12) --'}</option>
+                          <option value="">{lang === 'ta' ? '-- 14 பிரிவுகள் (தேர்வு செய்க) --' : '-- Select Section (1 to 14) --'}</option>
                           <option value="1">1. {MATCH_I18N.tabTamilPorutham[lang] || MATCH_I18N.tabTamilPorutham.en}</option>
                           <option value="2">2. {MATCH_I18N.tabAshtakoota[lang] || MATCH_I18N.tabAshtakoota.en}</option>
                           <option value="3">3. {MATCH_I18N.tabGujaDasha[lang] || MATCH_I18N.tabGujaDasha.en}</option>
@@ -3127,6 +3129,8 @@ Shubham Bhavatu! 🙏`;
                           <option value="10">10. {MATCH_I18N.tabGuru[lang] || MATCH_I18N.tabGuru.en}</option>
                           <option value="11">11. {MATCH_I18N.tabDasaSandhi[lang] || MATCH_I18N.tabDasaSandhi.en}</option>
                           <option value="12">12. {MATCH_I18N.tabMatchingNakshatras[lang] || MATCH_I18N.tabMatchingNakshatras.en}</option>
+                          <option value="13">13. {lang === 'ta' ? 'பாவசாம்யம் (தோஷ சமநிலை)' : 'Paavasamyam (Malefic Balance)'}</option>
+                          <option value="14">14. {lang === 'ta' ? 'வைநாசிகம் (88-ம் பாத தோஷம்)' : 'Vainasigam (88th Pada Dosham)'}</option>
                         </select>
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -3229,27 +3233,41 @@ Shubham Bhavatu! 🙏`;
                           <div className="flex justify-between items-center pb-2 border-b border-amber-200 dark:border-amber-800/50">
                             <div>
                               <span className="text-[10px] font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider block">
-                                Engine Computed Compatibility
+                                {lang === 'ta' ? 'கணினி கணித்த பொருத்தம்' : 'Engine Computed Compatibility'}
                               </span>
                               <span className="font-bold text-slate-800 dark:text-stone-200">
-                                {activeClientMatchReport.compatibility} ({activeClientMatchReport.percentage}%)
+                                {(() => {
+                                  const raw = activeClientMatchReport.compatibility || '';
+                                  const loc = lang === 'ta'
+                                    ? (/excellent/i.test(raw) ? 'உத்தமப் பொருத்தம்' : /good/i.test(raw) ? 'நல்ல பொருத்தம்' : /remed/i.test(raw) ? 'பரிகாரம் தேவை' : raw)
+                                    : raw;
+                                  return `${loc} (${activeClientMatchReport.percentage}%)`;
+                                })()}
                               </span>
                             </div>
                             <div className="text-right">
                               <span className="text-2xl font-black text-amber-700 dark:text-amber-400">
                                 {activeClientMatchReport.totalScore} / 36
                               </span>
-                              <span className="text-[10px] text-slate-500 dark:text-stone-400 block">Total Gunas</span>
+                              <span className="text-[10px] text-slate-500 dark:text-stone-400 block">
+                                {lang === 'ta' ? 'மொத்த குணங்கள்' : 'Total Gunas'}
+                              </span>
                             </div>
                           </div>
 
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                            {activeClientMatchReport.kootas?.map((k, i) => (
-                              <div key={i} className="bg-white dark:bg-[#1E1815] p-1.5 rounded-lg border border-amber-100 dark:border-amber-900/40 flex justify-between">
-                                <span className="font-semibold text-slate-700 dark:text-stone-300">{k.koota || k.name}</span>
-                                <span className="font-bold text-amber-800 dark:text-amber-300">{k.obtained}/{k.max ?? k.total}</span>
-                              </div>
-                            ))}
+                            {activeClientMatchReport.kootas?.map((k, i) => {
+                              const rawName = k.koota || k.name || '';
+                              const kKey = rawName.toLowerCase().replace(/\s+/g, '');
+                              const mappedKey = kKey.includes('grahamaitri') ? 'maitri' : kKey;
+                              const locName = ASHTAKOOTA_I18N[mappedKey]?.name?.[lang] || rawName;
+                              return (
+                                <div key={i} className="bg-white dark:bg-[#1E1815] p-1.5 rounded-lg border border-amber-100 dark:border-amber-900/40 flex justify-between gap-1">
+                                  <span className="font-semibold text-slate-700 dark:text-stone-300">{locName}</span>
+                                  <span className="font-bold text-amber-800 dark:text-amber-300 shrink-0">{k.obtained}/{k.max ?? k.total}</span>
+                                </div>
+                              );
+                            })}
                           </div>
 
                           <div className="text-[11px] text-slate-700 dark:text-stone-300 pt-1 border-t border-amber-200 dark:border-amber-800/50 flex flex-col sm:flex-row justify-between gap-1">
@@ -3526,6 +3544,29 @@ Shubham Bhavatu! 🙏`;
                         </div>
                       )}
                     </div>
+
+                    {/* SECTION 14: Vainasigam (88th Pada Dosham) */}
+                    <div id="match-section-14" className="bg-white dark:bg-[#1E1815] rounded-2xl border border-amber-900/15 shadow-xs overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => toggleMatchSection(14)}
+                        className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left hover:bg-amber-50/50 dark:hover:bg-stone-800/70 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-7 h-7 rounded-xl bg-amber-900/10 text-[#7A1A22] dark:text-amber-300 font-bold flex items-center justify-center text-xs font-mono shrink-0">14</span>
+                          <span className="text-sm font-bold text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                            <Sparkles className="w-4 h-4 text-rose-600" />
+                            <span>{lang === 'ta' ? 'வைநாசிகம் (88-ம் பாத தோஷம்)' : 'Vainasigam (88th Pada Dosham)'}</span>
+                          </span>
+                        </div>
+                        <span className="text-xs font-bold text-stone-500 dark:text-stone-400">{openMatchSections[14] ? '▲' : '▼'}</span>
+                      </button>
+                      {openMatchSections[14] && (
+                        <div className="p-3.5 sm:p-4 pt-0 border-t border-amber-900/10">
+                          <VainasigamMatchCard matchReport={activeClientMatchReport} />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -3782,28 +3823,42 @@ Shubham Bhavatu! 🙏`;
                         <div className="flex justify-between items-center pb-2 border-b border-amber-200 dark:border-amber-800/50">
                           <div>
                             <span className="text-[10px] font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider block">
-                              Engine Computed Compatibility
+                              {lang === 'ta' ? 'கணினி கணித்த பொருத்தம்' : 'Engine Computed Compatibility'}
                             </span>
                             <span className="font-bold text-slate-800 dark:text-stone-200">
-                              {selectedMatchReq.matchReport.compatibility} ({selectedMatchReq.matchReport.percentage}%)
+                              {(() => {
+                                const raw = selectedMatchReq.matchReport.compatibility || '';
+                                const loc = lang === 'ta'
+                                  ? (/excellent/i.test(raw) ? 'உத்தமப் பொருத்தம்' : /good/i.test(raw) ? 'நல்ல பொருத்தம்' : /remed/i.test(raw) ? 'பரிகாரம் தேவை' : raw)
+                                  : raw;
+                                return `${loc} (${selectedMatchReq.matchReport.percentage}%)`;
+                              })()}
                             </span>
                           </div>
                           <div className="text-right">
                             <span className="text-2xl font-black text-amber-700 dark:text-amber-400">
                               {selectedMatchReq.matchReport.totalScore} / 36
                             </span>
-                            <span className="text-[10px] text-slate-500 dark:text-stone-400 block">Total Gunas</span>
+                            <span className="text-[10px] text-slate-500 dark:text-stone-400 block">
+                              {lang === 'ta' ? 'மொத்த குணங்கள்' : 'Total Gunas'}
+                            </span>
                           </div>
                         </div>
 
                         {/* Compact 8 Kootas */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                          {selectedMatchReq.matchReport.kootas?.map((k, i) => (
-                            <div key={i} className="bg-white dark:bg-[#1E1815] p-1.5 rounded-lg border border-amber-100 dark:border-amber-900/40 flex justify-between">
-                              <span className="font-semibold text-slate-700 dark:text-stone-300">{k.koota}</span>
-                              <span className="font-bold text-amber-800 dark:text-amber-300">{k.obtained}/{k.max}</span>
-                            </div>
-                          ))}
+                          {selectedMatchReq.matchReport.kootas?.map((k, i) => {
+                            const rawName = k.koota || k.name || '';
+                            const kKey = rawName.toLowerCase().replace(/\s+/g, '');
+                            const mappedKey = kKey.includes('grahamaitri') ? 'maitri' : kKey;
+                            const locName = ASHTAKOOTA_I18N[mappedKey]?.name?.[lang] || rawName;
+                            return (
+                              <div key={i} className="bg-white dark:bg-[#1E1815] p-1.5 rounded-lg border border-amber-100 dark:border-amber-900/40 flex justify-between gap-1">
+                                <span className="font-semibold text-slate-700 dark:text-stone-300">{locName}</span>
+                                <span className="font-bold text-amber-800 dark:text-amber-300 shrink-0">{k.obtained}/{k.max ?? k.total}</span>
+                              </div>
+                            );
+                          })}
                         </div>
 
                         {/* Manglik status (Female/Bride Left, Male/Groom Right) */}
@@ -3821,6 +3876,15 @@ Shubham Bhavatu! 🙏`;
                         <span>{lang === 'ta' ? 'பாவசாம்யம் (தோஷ சமநிலை)' : 'Paavasamyam (Malefic Balance)'}</span>
                       </h5>
                       <PaavasamyamMatchCard matchReport={selectedMatchReq.matchReport} />
+                    </div>
+
+                    {/* Separate Title Section: Vainasigam (88th Pada Dosham) */}
+                    <div className="pt-3 border-t border-amber-200 dark:border-stone-800 space-y-2">
+                      <h5 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-rose-600" />
+                        <span>{lang === 'ta' ? 'வைநாசிகம் (88-ம் பாத தோஷம்)' : 'Vainasigam (88th Pada Dosham)'}</span>
+                      </h5>
+                      <VainasigamMatchCard matchReport={selectedMatchReq.matchReport} />
                     </div>
                   </div>
                 ) : (

@@ -2111,16 +2111,40 @@ app.post('/api/matchmaking/subscribe', authenticate, (req, res) => {
   }
 });
 
-// Client: Calculate match for subscribed users only
+// Client: Calculate match for subscribed users only (enforces plan entitlements & monthly quota)
 app.post('/api/matchmaking/calculate-self', authenticate, (req, res) => {
   try {
     const db = readDb();
-    if (req.user.role !== 'astrologer' && req.user.role !== 'company') {
-      const client = db.clients.find((c) => c.id === req.user.id || c.mobile === req.user.mobile);
-      if (!client || !client.isMatchmakingSubscribed) {
+    let activeAccount = null;
+    if (req.user.role !== 'company') {
+      const list = getUserCollectionByRole(db, req.user.role);
+      activeAccount = list.find((u) => u.id === req.user.id || u.mobile === req.user.mobile);
+      if (req.user.role === 'client' && (!activeAccount || !activeAccount.isMatchmakingSubscribed)) {
         return res.status(403).json({
           error: 'Subscription required for instant self-checking. Please activate subscription or request an astrologer for review.',
         });
+      }
+      if (activeAccount?.activePlanId) {
+        const plans = ensureSubscriptionPlans(db);
+        const plan = plans.find((p) => p.id === activeAccount.activePlanId && p.active !== false);
+        if (plan) {
+          const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
+          if (!ent.allowedModules.includes('matchmaking')) {
+            return res.status(403).json({ error: `Your current plan (${plan.name}) does not include Matchmaking.` });
+          }
+          if (ent.maxMatchesPerMonth > 0) {
+            const mKey = getCurrentMonthKey();
+            activeAccount.subscriptionUsage = activeAccount.subscriptionUsage || {};
+            activeAccount.subscriptionUsage[mKey] = activeAccount.subscriptionUsage[mKey] || { horoscopes: 0, matches: 0 };
+            if (activeAccount.subscriptionUsage[mKey].matches >= ent.maxMatchesPerMonth) {
+              return res.status(403).json({
+                error: `Monthly Matchmaking limit (${ent.maxMatchesPerMonth}) reached on your ${plan.name} plan.`
+              });
+            }
+            activeAccount.subscriptionUsage[mKey].matches += 1;
+            writeDb(db);
+          }
+        }
       }
     }
 
@@ -2969,6 +2993,22 @@ app.post('/api/vendor/products', authenticate, (req, res) => {
     const db = readDb();
     const vendor = db.vendors.find((v) => v.mobile === req.user.mobile || v.id === req.user.id);
     if (!vendor) return res.status(404).json({ error: 'Vendor profile not found' });
+
+    if (vendor.activePlanId) {
+      const plans = ensureSubscriptionPlans(db);
+      const plan = plans.find((p) => p.id === vendor.activePlanId && p.active !== false);
+      if (plan) {
+        const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
+        if (ent.maxProductListings > 0) {
+          const currentCount = (db.products || []).filter((p) => p.vendorId === vendor.id).length;
+          if (currentCount >= ent.maxProductListings) {
+            return res.status(403).json({
+              error: `Product listing limit (${ent.maxProductListings}) reached on your ${plan.name} plan.`
+            });
+          }
+        }
+      }
+    }
 
     const newProduct = {
       id: 'prod-' + uuidv4().substring(0, 8),
@@ -4981,6 +5021,36 @@ app.get('/api/payments/my', authenticate, (req, res) => {
 // --------------------------------------------------------------------------
 // SUPER ADMIN EDITABLE SUBSCRIPTION PLANS
 // --------------------------------------------------------------------------
+const ALL_PLAN_MODULES = ['panchangam', 'horoscope', 'matchmaking', 'prasannam', 'numerology', 'muhurtham', 'library', 'matrimony'];
+
+function normalizeEntitlements(raw = {}, targetRole = 'client') {
+  const defaultModules = targetRole === 'vendor' ? ['panchangam'] : ALL_PLAN_MODULES;
+  const mods = Array.isArray(raw.allowedModules)
+    ? raw.allowedModules.filter((m) => ALL_PLAN_MODULES.includes(m))
+    : defaultModules;
+  return {
+    allowedModules: mods,
+    maxHoroscopesPerMonth: Math.max(0, parseInt(raw.maxHoroscopesPerMonth, 10) || 0),
+    maxMatchesPerMonth: Math.max(0, parseInt(raw.maxMatchesPerMonth, 10) || 0),
+    maxProductListings: Math.max(0, parseInt(raw.maxProductListings, 10) || 0),
+    allowPdfExport: raw.allowPdfExport !== false,
+    allowAiInsights: raw.allowAiInsights !== false,
+    prioritySupport: Boolean(raw.prioritySupport)
+  };
+}
+
+function getUserCollectionByRole(db, role) {
+  if (role === 'astrologer') return db.astrologers || [];
+  if (role === 'vendor') return db.vendors || [];
+  if (role === 'company') return db.companyAdmins || [];
+  return db.clients || [];
+}
+
+function getCurrentMonthKey() {
+  const now = new Date();
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 function ensureSubscriptionPlans(db) {
   if (!Array.isArray(db.subscriptionPlans) || db.subscriptionPlans.length === 0) {
     const now = new Date().toISOString();
@@ -5066,12 +5136,89 @@ function ensureSubscriptionPlans(db) {
 app.get('/api/subscription-plans', (req, res) => {
   try {
     const db = readDb();
-    const plans = ensureSubscriptionPlans(db);
+    const plans = ensureSubscriptionPlans(db).map((p) => ({
+      ...p,
+      entitlements: normalizeEntitlements(p.entitlements || {}, p.targetRole)
+    }));
     const includeInactive = req.query.all === '1';
     const visible = includeInactive ? plans : plans.filter((p) => p.active !== false);
     res.json({ plans: visible });
   } catch {
     res.status(500).json({ error: 'Failed to load subscription plans' });
+  }
+});
+
+// Authenticated user: Get active subscription plan, entitlements & monthly usage
+app.get('/api/subscriptions/my', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const plans = ensureSubscriptionPlans(db);
+    const list = getUserCollectionByRole(db, req.user.role);
+    const account = list.find((u) => u.id === req.user.id);
+    if (!account) return res.status(404).json({ error: 'Account not found' });
+
+    const activePlan = account.activePlanId
+      ? plans.find((p) => p.id === account.activePlanId && p.active !== false) || null
+      : null;
+    const entitlements = activePlan
+      ? normalizeEntitlements(activePlan.entitlements || {}, activePlan.targetRole)
+      : null;
+    const monthKey = getCurrentMonthKey();
+    const usage = (account.subscriptionUsage && account.subscriptionUsage[monthKey]) || { horoscopes: 0, matches: 0 };
+
+    res.json({
+      activePlanId: activePlan?.id || null,
+      activePlan,
+      entitlements,
+      subscriptionStartedAt: account.subscriptionStartedAt || null,
+      subscriptionExpiresAt: account.subscriptionExpiresAt || null,
+      usageThisMonth: usage
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to load subscription status' });
+  }
+});
+
+// Authenticated user: Activate a subscription plan (post-payment or plan switch)
+app.post('/api/subscriptions/activate', authenticate, (req, res) => {
+  try {
+    const { planId } = req.body || {};
+    if (!planId) return res.status(400).json({ error: 'planId is required' });
+    const db = readDb();
+    const plans = ensureSubscriptionPlans(db);
+    const plan = plans.find((p) => p.id === planId && p.active !== false);
+    if (!plan) return res.status(404).json({ error: 'Active subscription plan not found' });
+
+    const list = getUserCollectionByRole(db, req.user.role);
+    const account = list.find((u) => u.id === req.user.id);
+    if (!account) return res.status(404).json({ error: 'Account not found' });
+
+    const now = new Date();
+    const exp = new Date(now);
+    if (plan.billingCycle === 'yearly') exp.setFullYear(exp.getFullYear() + 1);
+    else if (plan.billingCycle === 'quarterly') exp.setMonth(exp.getMonth() + 3);
+    else exp.setMonth(exp.getMonth() + 1);
+
+    account.activePlanId = plan.id;
+    account.subscriptionStartedAt = now.toISOString();
+    account.subscriptionExpiresAt = exp.toISOString();
+    if (req.user.role === 'client') {
+      const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
+      if (ent.allowedModules.includes('matchmaking')) {
+        account.isMatchmakingSubscribed = true;
+      }
+    }
+    writeDb(db);
+
+    res.json({
+      message: `Activated ${plan.name}`,
+      activePlanId: plan.id,
+      activePlan: { ...plan, entitlements: normalizeEntitlements(plan.entitlements || {}, plan.targetRole) },
+      subscriptionStartedAt: account.subscriptionStartedAt,
+      subscriptionExpiresAt: account.subscriptionExpiresAt
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to activate subscription plan' });
   }
 });
 
@@ -5114,6 +5261,7 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
       features: Array.isArray(features)
         ? features.map((f) => String(f).trim()).filter(Boolean)
         : String(features || '').split('\n').map((f) => f.trim()).filter(Boolean),
+      entitlements: normalizeEntitlements(req.body?.entitlements || {}, ['client', 'astrologer', 'matrimony', 'vendor'].includes(targetRole) ? targetRole : 'client'),
       active: Boolean(active),
       createdAt: now,
       updatedAt: now
@@ -5163,6 +5311,9 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
           ? body.features.map((f) => String(f).trim()).filter(Boolean)
           : String(body.features || '').split('\n').map((f) => f.trim()).filter(Boolean))
         : curr.features,
+      entitlements: body.entitlements !== undefined
+        ? normalizeEntitlements(body.entitlements, body.targetRole || curr.targetRole)
+        : normalizeEntitlements(curr.entitlements || {}, curr.targetRole),
       updatedAt: new Date().toISOString()
     };
 
@@ -5212,10 +5363,45 @@ app.delete('/api/company/subscription-plans/:id', authenticate, (req, res) => {
   }
 });
 
-// Serve frontend static build in production
+// Serve frontend static build in production with gzip compression & asset caching
 const frontendDist = path.join(__dirname, '../frontend/dist');
 if (fs.existsSync(frontendDist)) {
-  app.use(express.static(frontendDist));
+  const zlib = require('zlib');
+  const gzipCache = new Map();
+  const GZIP_EXTS = {
+    '.js': 'application/javascript; charset=utf-8',
+    '.mjs': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.html': 'text/html; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+  };
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+    const acceptEnc = req.headers['accept-encoding'] || '';
+    if (!acceptEnc.includes('gzip')) return next();
+    const relPath = req.path === '/' ? 'index.html' : req.path.replace(/^\/+/, '');
+    const fullPath = path.join(frontendDist, relPath);
+    if (!fullPath.startsWith(frontendDist)) return next();
+    const ext = path.extname(fullPath).toLowerCase();
+    const contentType = GZIP_EXTS[ext];
+    if (!contentType || !fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) return next();
+    let gz = gzipCache.get(fullPath);
+    if (!gz) {
+      gz = zlib.gzipSync(fs.readFileSync(fullPath));
+      gzipCache.set(fullPath, gz);
+    }
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Vary', 'Accept-Encoding');
+    if (req.path.startsWith('/assets/')) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+    return res.send(gz);
+  });
+  app.use(express.static(frontendDist, { maxAge: '7d' }));
   app.use((req, res, next) => {
     if (req.path.startsWith('/api')) return next();
     res.sendFile(path.join(frontendDist, 'index.html'));

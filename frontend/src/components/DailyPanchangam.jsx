@@ -15,6 +15,7 @@ import {
   computeTaraBalam,
   computeChandrabalam,
 } from '../utils/taraChandrabalam';
+import { buildSankalpamData } from '../utils/sankalpamHelper';
 
 // Localization lookup dictionaries
 const VAARA_NAMES = {
@@ -1061,6 +1062,24 @@ export default function DailyPanchangam() {
     return { chandraRasi, chandraStars, vratams };
   }, [panchang, nakshatraData]);
 
+  const [sankalpamTradition, setSankalpamTradition] = useState('smarta'); // 'smarta' | 'vaishnava'
+  const [sankalpamDeity, setSankalpamDeity] = useState('');
+  const [sankalpamCopied, setSankalpamCopied] = useState(false);
+
+  // Dynamic Multilingual Daily Sankalpam values from live Panchangam
+  const sankalpamInfo = useMemo(
+    () => buildSankalpamData({
+      panchang,
+      selectedDate,
+      tithiLocalized: tithiData?.name,
+      nakshatraLocalized: nakshatraData?.name,
+      lang,
+      tradition: sankalpamTradition,
+      deity: sankalpamDeity,
+    }),
+    [panchang, selectedDate, tithiData, nakshatraData, lang, sankalpamTradition, sankalpamDeity]
+  );
+
   const lordLabel = lang === 'ta' ? 'அதிபதி:' : lang === 'kn' ? 'ಅಧಿಪತಿ:' : lang === 'hi' ? 'स्वामी:' : 'Lord:';
   const deityLabel = lang === 'ta' ? 'தெய்வம்:' : lang === 'kn' ? 'ದೇವತೆ:' : lang === 'hi' ? 'देवता:' : 'Deity:';
 
@@ -1677,6 +1696,120 @@ export default function DailyPanchangam() {
               )}
             </div>
           </div>
+
+          {/* Daily Sankalpam (Below Weekday..Karana, Above Chandrashtamam & Vratam) */}
+          {sankalpamInfo && (
+            <div className="rounded-2xl overflow-hidden border border-amber-300/90 dark:border-amber-800/60 bg-gradient-to-br from-[#FFFDF7] via-[#FEF9EC] to-amber-50/80 dark:from-[#1E1815] dark:via-[#231B16] dark:to-amber-950/20 shadow-sm">
+              {/* Maroon & Gold Header Banner */}
+              <div className="bg-gradient-to-r from-[#7A1A22] via-[#6B151D] to-[#521016] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-amber-50">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-full bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-base shadow-inner">
+                    🕉️
+                  </span>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200/90 block leading-none">
+                      {sankalpamInfo.ui.badge}
+                    </span>
+                    <h4 className="text-sm font-black tracking-wide text-white mt-0.5">
+                      {sankalpamInfo.ui.title}
+                    </h4>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[11px] print:hidden">
+                  <div className="inline-flex rounded-lg border border-amber-300/40 overflow-hidden bg-black/20 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setSankalpamTradition('smarta')}
+                      className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition-all ${
+                        sankalpamTradition === 'smarta'
+                          ? 'bg-amber-400 text-[#4A0D12] shadow-xs'
+                          : 'text-amber-100/85 hover:text-white'
+                      }`}
+                    >
+                      {sankalpamInfo.ui.smartaBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSankalpamTradition('vaishnava')}
+                      className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition-all ${
+                        sankalpamTradition === 'vaishnava'
+                          ? 'bg-amber-400 text-[#4A0D12] shadow-xs'
+                          : 'text-amber-100/85 hover:text-white'
+                      }`}
+                    >
+                      {sankalpamInfo.ui.vaishnavaBtn}
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={sankalpamDeity}
+                    onChange={(e) => setSankalpamDeity(e.target.value)}
+                    placeholder={sankalpamInfo.ui.deityPlaceholder}
+                    className="px-2.5 py-1.5 rounded-lg border border-amber-300/40 bg-white/95 dark:bg-stone-900 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 text-xs w-40 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(sankalpamInfo.fullText);
+                      setSankalpamCopied(true);
+                      setTimeout(() => setSankalpamCopied(false), 2000);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/40 text-amber-100 font-bold cursor-pointer transition-colors"
+                  >
+                    {sankalpamCopied ? sankalpamInfo.ui.copied : sankalpamInfo.ui.copy}
+                  </button>
+                </div>
+              </div>
+
+              {/* Sacred Mantra Body */}
+              <div className="p-4 sm:p-5 space-y-3 text-[12.5px] leading-relaxed text-stone-800 dark:text-stone-200">
+                <div className="border-l-3 border-[#7A1A22] dark:border-amber-400 pl-3 py-0.5 space-y-0.5">
+                  <p className="font-semibold">
+                    {sankalpamInfo.ui.opening}{' '}
+                    <span className="font-black text-[#7A1A22] dark:text-amber-300">{sankalpamInfo.preethyartham}</span>
+                  </p>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 italic">
+                    {sankalpamInfo.ui.vaishnavaHint}
+                  </p>
+                </div>
+
+                <p className="text-stone-700 dark:text-stone-300 font-medium">
+                  {sankalpamInfo.ui.preamble}
+                </p>
+
+                {/* 8-Pillar Panchanga Sankalpa Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-1">
+                  {sankalpamInfo.pillars.map((item) => (
+                    <div
+                      key={item.key}
+                      className="rounded-xl bg-white/90 dark:bg-stone-900/70 border border-amber-200/90 dark:border-stone-700/80 px-3 py-2 shadow-2xs hover:border-amber-400 transition-colors"
+                    >
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 block">
+                        {item.label}
+                      </span>
+                      <span className="text-[12.5px] font-black text-[#7A1A22] dark:text-amber-200 block leading-tight mt-0.5">
+                        {item.value}
+                      </span>
+                      <span className="text-[10.5px] text-stone-600 dark:text-stone-400 block leading-tight mt-0.5">
+                        {item.suffix}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl bg-amber-100/50 dark:bg-stone-900/60 border border-amber-200/80 dark:border-stone-800 px-3.5 py-2.5 font-medium text-stone-800 dark:text-stone-200">
+                  {sankalpamInfo.ui.closingPre}{' '}
+                  <span className="px-1.5 py-0.5 rounded bg-[#7A1A22]/10 dark:bg-amber-400/15 font-black text-[#7A1A22] dark:text-amber-300">
+                    {sankalpamInfo.deityText}
+                  </span>{' '}
+                  {sankalpamInfo.ui.closingPost}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Today's Chandrashtamam Alert & Vratam / Special Days */}
           {dailySpecialInfo && (

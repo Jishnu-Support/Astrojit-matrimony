@@ -3,6 +3,27 @@ import { CreditCard, Plus, Edit3, Trash2, CheckCircle2, XCircle, Save, X, Sparkl
 import { API } from '../api';
 import { useLang } from '../i18n';
 
+const MODULE_OPTIONS = [
+  { id: 'panchangam', en: 'Panchangam', ta: 'பஞ்சாங்கம்' },
+  { id: 'horoscope', en: 'Horoscope', ta: 'ஜாதகம்' },
+  { id: 'matchmaking', en: 'Matchmaking', ta: 'பொருத்தம்' },
+  { id: 'prasannam', en: 'Prasannam', ta: 'பிரசன்னம்' },
+  { id: 'numerology', en: 'Numerology', ta: 'எண் கணிதம்' },
+  { id: 'muhurtham', en: 'Muhurtham', ta: 'முகூர்த்தம்' },
+  { id: 'library', en: 'Library', ta: 'நூலகம்' },
+  { id: 'matrimony', en: 'Matrimony', ta: 'திருமணத் தளம்' },
+];
+
+const DEFAULT_ENTITLEMENTS = {
+  allowedModules: MODULE_OPTIONS.map((m) => m.id),
+  maxHoroscopesPerMonth: 0,
+  maxMatchesPerMonth: 0,
+  maxProductListings: 0,
+  allowPdfExport: true,
+  allowAiInsights: true,
+  prioritySupport: false,
+};
+
 const EMPTY_FORM = {
   name: '',
   nameTa: '',
@@ -12,7 +33,8 @@ const EMPTY_FORM = {
   originalPriceInr: '',
   badge: '',
   featuresText: '',
-  active: true
+  active: true,
+  entitlements: { ...DEFAULT_ENTITLEMENTS }
 };
 
 export default function SubscriptionPlansPanel() {
@@ -57,7 +79,14 @@ export default function SubscriptionPlansPanel() {
       originalPriceInr: String(plan.originalPriceInr ?? ''),
       badge: plan.badge || '',
       featuresText: Array.isArray(plan.features) ? plan.features.join('\n') : '',
-      active: plan.active !== false
+      active: plan.active !== false,
+      entitlements: {
+        ...DEFAULT_ENTITLEMENTS,
+        ...(plan.entitlements || {}),
+        allowedModules: Array.isArray(plan.entitlements?.allowedModules)
+          ? plan.entitlements.allowedModules
+          : DEFAULT_ENTITLEMENTS.allowedModules
+      }
     });
     setStatusMsg('');
   };
@@ -76,6 +105,15 @@ export default function SubscriptionPlansPanel() {
         originalPriceInr: Number(form.originalPriceInr) || 0,
         badge: form.badge.trim(),
         features: form.featuresText.split('\n').map((s) => s.trim()).filter(Boolean),
+        entitlements: {
+          allowedModules: form.entitlements?.allowedModules || DEFAULT_ENTITLEMENTS.allowedModules,
+          maxHoroscopesPerMonth: Math.max(0, parseInt(form.entitlements?.maxHoroscopesPerMonth, 10) || 0),
+          maxMatchesPerMonth: Math.max(0, parseInt(form.entitlements?.maxMatchesPerMonth, 10) || 0),
+          maxProductListings: Math.max(0, parseInt(form.entitlements?.maxProductListings, 10) || 0),
+          allowPdfExport: form.entitlements?.allowPdfExport !== false,
+          allowAiInsights: form.entitlements?.allowAiInsights !== false,
+          prioritySupport: Boolean(form.entitlements?.prioritySupport),
+        },
         active: Boolean(form.active)
       };
 
@@ -278,6 +316,108 @@ export default function SubscriptionPlansPanel() {
             />
           </div>
 
+          {/* Plan Activity & Entitlement Controls */}
+          <div className="p-3 rounded-xl bg-white/80 dark:bg-stone-900/60 border border-amber-200 dark:border-stone-700 space-y-3 text-xs">
+            <div className="font-black text-[#7A1A22] dark:text-amber-300">
+              {tr('Plan Activity & Entitlement Controls (Modules, Quotas & Permissions)', 'திட்ட செயல்பாடு & வரம்பு கட்டுப்பாடுகள்')}
+            </div>
+
+            <div>
+              <div className="text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1.5">
+                {tr('Allowed Modules', 'அனுமதிக்கப்பட்ட பகுதிகள்')}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {MODULE_OPTIONS.map((m) => {
+                  const checked = (form.entitlements?.allowedModules || []).includes(m.id);
+                  return (
+                    <label key={m.id} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-pointer text-[11px] font-bold ${
+                      checked
+                        ? 'bg-amber-100/80 dark:bg-amber-950/50 border-amber-400 text-[#7A1A22] dark:text-amber-200'
+                        : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-500'
+                    }`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const prev = form.entitlements?.allowedModules || [];
+                          const next = e.target.checked ? [...new Set([...prev, m.id])] : prev.filter((id) => id !== m.id);
+                          setForm({ ...form, entitlements: { ...form.entitlements, allowedModules: next } });
+                        }}
+                      />
+                      <span>{isTa ? m.ta : m.en}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
+                  {tr('Max Horoscopes / Month (0 = Unlimited)', 'மாத ஜாதக வரம்பு (0 = வரம்பற்றது)')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.entitlements?.maxHoroscopesPerMonth ?? 0}
+                  onChange={(e) => setForm({ ...form, entitlements: { ...form.entitlements, maxHoroscopesPerMonth: e.target.value } })}
+                  className="w-full px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
+                  {tr('Max Matchmaking / Month (0 = Unlimited)', 'மாத பொருத்த வரம்பு (0 = வரம்பற்றது)')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.entitlements?.maxMatchesPerMonth ?? 0}
+                  onChange={(e) => setForm({ ...form, entitlements: { ...form.entitlements, maxMatchesPerMonth: e.target.value } })}
+                  className="w-full px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
+                  {tr('Max Vendor Listings (0 = Unlimited)', 'விற்பனையாளர் பொருட்கள் வரம்பு')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.entitlements?.maxProductListings ?? 0}
+                  onChange={(e) => setForm({ ...form, entitlements: { ...form.entitlements, maxProductListings: e.target.value } })}
+                  className="w-full px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 pt-1">
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.entitlements?.allowPdfExport !== false}
+                  onChange={(e) => setForm({ ...form, entitlements: { ...form.entitlements, allowPdfExport: e.target.checked } })}
+                />
+                <span>{tr('Allow A4 PDF Export', 'A4 PDF பதிவிறக்கம்')}</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.entitlements?.allowAiInsights !== false}
+                  onChange={(e) => setForm({ ...form, entitlements: { ...form.entitlements, allowAiInsights: e.target.checked } })}
+                />
+                <span>{tr('Allow AI Insights', 'AI ஆலோசனை')}</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.entitlements?.prioritySupport)}
+                  onChange={(e) => setForm({ ...form, entitlements: { ...form.entitlements, prioritySupport: e.target.checked } })}
+                />
+                <span>{tr('Priority Support', 'முன்னுரிமை உதவி')}</span>
+              </label>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between pt-1">
             <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
               <input
@@ -347,6 +487,17 @@ export default function SubscriptionPlansPanel() {
                     {plan.active !== false ? tr('Active', 'செயலில்') : tr('Paused', 'நிறுத்தம்')}
                   </span>
                 </div>
+                {plan.entitlements && (
+                  <div className="text-[10px] text-stone-600 dark:text-stone-400 bg-amber-50/60 dark:bg-stone-900/60 border border-amber-200/70 dark:border-stone-800 rounded-lg px-2 py-1 flex flex-wrap gap-x-2 gap-y-0.5">
+                    <span><strong>{tr('Modules:', 'பகுதிகள்:')}</strong> {plan.entitlements.allowedModules?.length ?? 8}</span>
+                    <span><strong>{tr('Matches:', 'பொருத்தம்:')}</strong> {plan.entitlements.maxMatchesPerMonth || '∞'}</span>
+                    <span><strong>{tr('Charts:', 'ஜாதகம்:')}</strong> {plan.entitlements.maxHoroscopesPerMonth || '∞'}</span>
+                    {plan.targetRole === 'vendor' && (
+                      <span><strong>{tr('Listings:', 'பொருட்கள்:')}</strong> {plan.entitlements.maxProductListings || '∞'}</span>
+                    )}
+                    <span><strong>PDF:</strong> {plan.entitlements.allowPdfExport !== false ? '✓' : '✗'}</span>
+                  </div>
+                )}
 
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl font-black text-[#7A1A22] dark:text-amber-300">₹{plan.priceInr}</span>
