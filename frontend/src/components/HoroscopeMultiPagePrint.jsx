@@ -402,7 +402,7 @@ export default function HoroscopeMultiPagePrint({
     const safeName = (nativeName || 'Horoscope').replace(/\s+/g, '_');
     printElementById('astrojit-horoscope-multipage', `${safeName}_HalfA4_Booklet`, {
       pageSize: 'A4 portrait',
-      pageMargin: '4mm'
+      pageMargin: '5mm 5mm 5mm 15mm'
     });
   };
 

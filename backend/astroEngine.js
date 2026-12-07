@@ -3713,6 +3713,63 @@ function getDailyPanchangam(dateStr, options = {}) {
     nakEndTime: nakWin.endTime,
     sunriseStr: formatTime12Hr(tSunrise),
   });
+  // Daily Gocharam (All 9 Navagraha Sidereal Positions at Local Sunrise)
+  const formatDegMin = (deg) => {
+    const d = Math.floor(deg);
+    const m = Math.floor((deg - d) * 60);
+    return `${String(d).padStart(2, '0')}° ${String(m).padStart(2, '0')}'`;
+  };
+  const nextAstroTime = Astronomy.MakeTime(new Date(sunriseUtcMs + 3600000));
+  const nextT = nextAstroTime.tt / 36525.0;
+  const nextTilt = Astronomy.e_tilt(nextAstroTime);
+  const nextAy = normalizeDeg(23.857092 + (5029.0966 * nextT + 1.11161 * nextT * nextT) / 3600.0 + nextTilt.dpsi / 3600.0);
+
+  const getBodyLon = (body, tObj, ayDeg) => normalizeDeg(Astronomy.Ecliptic(Astronomy.GeoVector(body, tObj, true)).elon - ayDeg);
+  const vakyaOffset = reckoning === 'vakya' ? 0.32 : 0;
+  const rahuLon = normalizeDeg(125.04452 - 1934.136261 * T + 0.0020708 * T * T - ayanamsha - vakyaOffset);
+  const ketuLon = normalizeDeg(rahuLon + 180);
+
+  const buildGrahaEntry = (key, lon, isRetrograde = false) => {
+    const nLon = normalizeDeg(lon);
+    const rasiIndex = Math.floor(nLon / 30) % 12;
+    const degInRasi = nLon % 30;
+    const nakSpan = 360 / 27;
+    const nakIdx = Math.floor(nLon / nakSpan) % 27;
+    const pada = Math.floor((nLon % nakSpan) / (nakSpan / 4)) + 1;
+    return {
+      key,
+      siderealLon: Number(nLon.toFixed(2)),
+      rasiIndex,
+      rasiName: RASHIS[rasiIndex]?.name || '',
+      degreeInRasi: formatDegMin(degInRasi),
+      nakshatraIndex: nakIdx + 1,
+      nakshatraName: NAKSHATRAS[nakIdx]?.name || '',
+      pada,
+      isRetrograde,
+    };
+  };
+
+  const checkRetro = (body) => {
+    const l1 = getBodyLon(body, astroTime, ayanamsha);
+    const l2 = getBodyLon(body, nextAstroTime, nextAy);
+    let diffLon = l2 - l1;
+    if (diffLon > 180) diffLon -= 360;
+    if (diffLon < -180) diffLon += 360;
+    return diffLon < 0;
+  };
+
+  const gocharam = [
+    buildGrahaEntry('Sun', sunLong, false),
+    buildGrahaEntry('Moon', moonLong, false),
+    buildGrahaEntry('Mars', getBodyLon(Astronomy.Body.Mars, astroTime, ayanamsha) - vakyaOffset, checkRetro(Astronomy.Body.Mars)),
+    buildGrahaEntry('Mercury', getBodyLon(Astronomy.Body.Mercury, astroTime, ayanamsha) - vakyaOffset, checkRetro(Astronomy.Body.Mercury)),
+    buildGrahaEntry('Jupiter', getBodyLon(Astronomy.Body.Jupiter, astroTime, ayanamsha) - vakyaOffset, checkRetro(Astronomy.Body.Jupiter)),
+    buildGrahaEntry('Venus', getBodyLon(Astronomy.Body.Venus, astroTime, ayanamsha) - vakyaOffset, checkRetro(Astronomy.Body.Venus)),
+    buildGrahaEntry('Saturn', getBodyLon(Astronomy.Body.Saturn, astroTime, ayanamsha) - vakyaOffset, checkRetro(Astronomy.Body.Saturn)),
+    buildGrahaEntry('Rahu', rahuLon, true),
+    buildGrahaEntry('Ketu', ketuLon, true),
+  ];
+
   const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const formattedDate = new Date(year, month - 1, day).toLocaleDateString('en-US', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
@@ -3757,7 +3814,8 @@ function getDailyPanchangam(dateStr, options = {}) {
       shakaSamvat: String(year - (month >= 4 || (month === 3 && day >= 22) ? 78 : 79)),
       ayana,
       ritu
-    }
+    },
+    gocharam
   };
 }
 

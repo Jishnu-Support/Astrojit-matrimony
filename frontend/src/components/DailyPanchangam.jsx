@@ -64,6 +64,11 @@ const PLANET_NAMES = {
   bn: { Sun: 'সূর্য', Moon: 'চন্দ্র', Mars: 'মঙ্গল', Mercury: 'বুধ', Jupiter: 'বৃহস্পতি', Venus: 'শুক্র', Saturn: 'শনি', Rahu: 'রাহু', Ketu: 'কেতু' }
 };
 
+const PLANET_SHORT = {
+  ta: { Sun: 'சூரி', Moon: 'சந்', Mars: 'செவ்', Mercury: 'புத', Jupiter: 'குரு', Venus: 'சுக்', Saturn: 'சனி', Rahu: 'ரா', Ketu: 'கே' },
+  en: { Sun: 'Su', Moon: 'Mo', Mars: 'Ma', Mercury: 'Me', Jupiter: 'Ju', Venus: 'Ve', Saturn: 'Sa', Rahu: 'Ra', Ketu: 'Ke' }
+};
+
 const DEITY_NAMES = {
   ta: {
     Indra: 'இந்திரன்', 'Surya Dev': 'சூரிய பகவான்', Shiva: 'சிவபெருமான்', Vishnu: 'மகாவிஷ்ணு',
@@ -2318,6 +2323,173 @@ export default function DailyPanchangam() {
               </div>
             )}
           </div>
+
+          {/* Daily Gocharam (இன்றைய கோச்சார நிலை / Planetary Transits at Sunrise) */}
+          {Array.isArray(panchang.gocharam) && panchang.gocharam.length > 0 && (() => {
+            const southLayout = [
+              11, 0, 1, 2,
+              10, -1, -1, 3,
+              9, -1, -1, 4,
+              8, 7, 6, 5
+            ];
+            const moonRasi = panchang.gocharam.find((g) => g.key === 'Moon')?.rasiIndex;
+            const shortMap = PLANET_SHORT[lang === 'ta' ? 'ta' : 'en'];
+            return (
+              <div className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-amber-100 dark:border-amber-900/40">
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      {lang === 'ta' ? 'இன்றைய கோச்சார நிலை (Daily Gocharam)' : 'Daily Gocharam (Planetary Transits)'}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-0.5">
+                      {lang === 'ta'
+                        ? `சூரிய உதயத்தின் போது (${panchang.sunMoonTimes?.sunrise || ''}) நவக்கிரகங்களின் ராசி & நட்சத்திர நிலை`
+                        : `Sidereal Navagraha positions at local sunrise (${panchang.sunMoonTimes?.sunrise || ''})`}
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
+                    {reckoning === 'vakya'
+                      ? (lang === 'ta' ? 'வாக்கிய பஞ்சாங்கம்' : 'Vakya')
+                      : (lang === 'ta' ? 'திருக்கணிதம் (லஹரி)' : 'Thirukanitha (Lahiri)')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  {/* South Indian Gocharam Rasi Chart */}
+                  <div className="lg:col-span-5">
+                    <div className="grid grid-cols-4 border-2 border-amber-700/70 dark:border-amber-600/60 rounded-xl overflow-hidden bg-amber-50/30 dark:bg-[#16110E]">
+                      {southLayout.map((rIdx, cellIdx) => {
+                        if (rIdx === -1) {
+                          if (cellIdx === 5) {
+                            return (
+                              <div
+                                key={`center-${cellIdx}`}
+                                className="col-span-2 row-span-2 flex flex-col items-center justify-center p-2 text-center border border-amber-200/80 dark:border-amber-800/40 bg-white/80 dark:bg-[#1E1815]"
+                              >
+                                <span className="text-xs font-black text-amber-900 dark:text-amber-300">
+                                  {lang === 'ta' ? 'கோச்சாரம்' : 'GOCHARAM'}
+                                </span>
+                                <span className="text-[10px] font-semibold text-slate-500 dark:text-stone-400 mt-0.5">
+                                  {panchang.date}
+                                </span>
+                                <span className="text-[10px] font-medium text-amber-700 dark:text-amber-400 mt-0.5">
+                                  {panchang.city || location.name}
+                                </span>
+                              </div>
+                            );
+                          }
+                          return null;
+                        }
+
+                        const rasiObj = RASI_LIST[rIdx];
+                        const planetsHere = panchang.gocharam.filter((g) => g.rasiIndex === rIdx);
+                        const isMoonSign = rIdx === moonRasi;
+                        const isJanmaSign = janmaRasiIdx >= 0 && rIdx === janmaRasiIdx;
+                        const cellLabel = lang === 'ta'
+                          ? (rasiObj?.ta || '').split(' ')[0]
+                          : (rasiObj?.en || '').slice(0, 3).toUpperCase();
+
+                        return (
+                          <div
+                            key={`rasi-${rIdx}`}
+                            className={`min-h-[68px] p-1.5 border border-amber-200/80 dark:border-amber-800/40 flex flex-col justify-between ${
+                              isJanmaSign
+                                ? 'bg-emerald-50/80 dark:bg-emerald-950/30'
+                                : isMoonSign
+                                ? 'bg-amber-100/60 dark:bg-amber-950/35'
+                                : 'bg-white/60 dark:bg-[#1A1411]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[9px] font-bold text-slate-500 dark:text-stone-400 truncate">
+                                {cellLabel}
+                              </span>
+                              {isJanmaSign && (
+                                <span className="text-[8px] font-black px-1 rounded bg-emerald-600 text-white">
+                                  {lang === 'ta' ? 'ஜெ' : 'JR'}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {planetsHere.map((p) => (
+                                <span
+                                  key={p.key}
+                                  className={`text-[10px] font-extrabold px-1 py-0.5 rounded leading-none ${
+                                    p.key === 'Moon'
+                                      ? 'bg-amber-600 text-white'
+                                      : p.isRetrograde
+                                      ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50'
+                                      : 'bg-amber-100/80 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200'
+                                  }`}
+                                >
+                                  {shortMap[p.key] || p.key.slice(0, 2)}
+                                  {p.isRetrograde && p.key !== 'Rahu' && p.key !== 'Ketu' ? (lang === 'ta' ? '(வ)' : '(R)') : ''}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Navagraha Transit Table */}
+                  <div className="lg:col-span-7 overflow-x-auto">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-amber-50/90 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-b border-amber-200 dark:border-amber-800/50">
+                          <th className="text-left py-2 px-2.5 font-bold">{lang === 'ta' ? 'கிரகம்' : 'Planet'}</th>
+                          <th className="text-left py-2 px-2.5 font-bold">{lang === 'ta' ? 'ராசி' : 'Rasi (Sign)'}</th>
+                          <th className="text-left py-2 px-2.5 font-bold">{lang === 'ta' ? 'பாகை' : 'Deg'}</th>
+                          <th className="text-left py-2 px-2.5 font-bold">{lang === 'ta' ? 'நட்சத்திரம் (பாதம்)' : 'Nakshatra (Pada)'}</th>
+                          {janmaRasiIdx >= 0 && (
+                            <th className="text-center py-2 px-2 font-bold">{lang === 'ta' ? 'வீடு' : 'House'}</th>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-amber-100 dark:divide-amber-900/30">
+                        {panchang.gocharam.map((g) => {
+                          const pName = PLANET_NAMES[lang]?.[g.key] || g.key;
+                          const rObj = RASI_LIST[g.rasiIndex];
+                          const rName = lang === 'ta' ? rObj?.ta : (rObj?.en || g.rasiName);
+                          const nObj = NAKSHATRA_LIST[g.nakshatraIndex - 1];
+                          const nName = lang === 'ta' ? nObj?.ta : (nObj?.en || g.nakshatraName);
+                          const houseNum = janmaRasiIdx >= 0 ? ((g.rasiIndex - janmaRasiIdx + 12) % 12) + 1 : null;
+                          return (
+                            <tr key={g.key} className="hover:bg-amber-50/40 dark:hover:bg-amber-950/20">
+                              <td className="py-1.5 px-2.5 font-bold text-slate-900 dark:text-stone-100 whitespace-nowrap">
+                                {pName}
+                                {g.isRetrograde && (
+                                  <span className="ml-1 text-[10px] font-bold px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
+                                    {lang === 'ta' ? 'வக்ரம்' : 'R'}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-1.5 px-2.5 font-semibold text-amber-900 dark:text-amber-300 whitespace-nowrap">
+                                {rName}
+                              </td>
+                              <td className="py-1.5 px-2.5 font-mono text-[11px] text-slate-600 dark:text-stone-300 whitespace-nowrap">
+                                {g.degreeInRasi}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-slate-700 dark:text-stone-300 whitespace-nowrap">
+                                {nName} <span className="text-slate-400 dark:text-stone-500">({g.pada})</span>
+                              </td>
+                              {janmaRasiIdx >= 0 && (
+                                <td className="py-1.5 px-2 text-center font-bold text-emerald-700 dark:text-emerald-400">
+                                  {houseNum}
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-xl p-3 text-xs flex flex-wrap justify-between items-center gap-3 text-slate-600 dark:text-stone-400">
             <div><span className="text-amber-800 dark:text-amber-300 font-bold">{t('vikramSamvat')}:</span> {panchang.astronomicalData?.vikramSamvat || '2083'}</div>

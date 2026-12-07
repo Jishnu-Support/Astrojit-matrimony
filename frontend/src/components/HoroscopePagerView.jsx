@@ -1524,7 +1524,7 @@ export default function HoroscopePagerView({ initialBirthData, astrologerProfile
         @media print {
           @page {
             size: A4 portrait;
-            margin: 10mm;
+            margin: 5mm;
           }
           body {
             background: #FFFFFF !important;
@@ -1539,7 +1539,7 @@ export default function HoroscopePagerView({ initialBirthData, astrologerProfile
             box-shadow: none !important;
             padding: 0 !important;
             margin: 0 auto !important;
-            max-width: 190mm !important;
+            max-width: 198mm !important;
             width: 100% !important;
             break-inside: avoid !important;
             page-break-inside: avoid !important;

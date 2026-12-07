@@ -351,7 +351,10 @@ export default function HoroscopeA4PatrikaPrint({
     : (isTa ? `சமநிலை (${rahuHouse}/${ketuHouse})` : `Balanced (${rahuHouse}/${ketuHouse})`);
 
   const handlePrint = () => {
-    printElementById('astrojit-horoscope-1page', `${nativeName.replace(/\s+/g, '_')}_Jathagam_A4`);
+    printElementById('astrojit-horoscope-1page', `${nativeName.replace(/\s+/g, '_')}_Jathagam_A4`, {
+      pageSize: 'A4 portrait',
+      pageMargin: '5mm'
+    });
   };
 
   return (

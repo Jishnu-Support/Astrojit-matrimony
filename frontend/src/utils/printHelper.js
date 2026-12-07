@@ -121,11 +121,11 @@ export function printElementById(elementId, customTitle = 'Astrojit_Document', o
             box-sizing: border-box !important;
           }
           .half-a4-sheet {
-            width: 200mm !important;
-            max-width: 200mm !important;
-            height: 288mm !important;
-            min-height: 288mm !important;
-            max-height: 288mm !important;
+            width: 190mm !important;
+            max-width: 190mm !important;
+            height: 287mm !important;
+            min-height: 287mm !important;
+            max-height: 287mm !important;
             margin: 0 auto !important;
             padding: 0 !important;
             page-break-after: always !important;

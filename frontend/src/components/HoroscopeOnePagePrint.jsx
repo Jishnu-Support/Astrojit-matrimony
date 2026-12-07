@@ -610,12 +610,20 @@ export default function HoroscopeOnePagePrint({
 
   const handlePrint = () => {
     const docTitle = `${birthData?.name || 'Native'}_Horoscope_Astrojit`;
+    const onePageOpts = {
+      pageSize: 'A4 portrait',
+      pageMargin: '5mm'
+    };
+    const multiPageOpts = {
+      pageSize: 'A4 portrait',
+      pageMargin: '5mm 5mm 5mm 15mm'
+    };
     if (printPageMode === 'chart') {
-      printElementById('astrojit-horoscope-1page', docTitle);
+      printElementById('astrojit-horoscope-1page', docTitle, onePageOpts);
     } else if (printPageMode === 'predictions') {
-      printElementById('astrojit-horoscope-predictions-sheet', `${docTitle}_Predictions`);
+      printElementById('astrojit-horoscope-predictions-sheet', `${docTitle}_Predictions`, multiPageOpts);
     } else {
-      printElementById('astrojit-horoscope-print-wrapper', `${docTitle}_Complete_Dossier`);
+      printElementById('astrojit-horoscope-print-wrapper', `${docTitle}_Complete_Dossier`, multiPageOpts);
     }
   };
 
@@ -1478,7 +1486,10 @@ export default function HoroscopeOnePagePrint({
         onPrint={() => {
           setPrintPageMode('predictions');
           setTimeout(() => {
-            printElementById('astrojit-horoscope-predictions-sheet', `${birthData?.name || 'Native'}_Predictions_Astrojit`);
+            printElementById('astrojit-horoscope-predictions-sheet', `${birthData?.name || 'Native'}_Predictions_Astrojit`, {
+              pageSize: 'A4 portrait',
+              pageMargin: '5mm 5mm 5mm 15mm'
+            });
           }, 150);
         }}
       />

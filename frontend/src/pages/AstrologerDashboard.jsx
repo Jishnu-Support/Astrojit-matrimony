@@ -68,7 +68,7 @@ import HoroscopeHub from '../components/HoroscopeHub';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
 import { MATCH_I18N, ASHTAKOOTA_I18N } from '../matchmakingI18n';
-import { useClientBirth, to24HourTime } from '../context/ClientBirthContext';
+import { useClientBirth, to24HourTime, parse12HourTime } from '../context/ClientBirthContext';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import { DEFAULT_LETTERHEAD_TA, DEFAULT_LETTERHEAD_EN, getInitialLetterhead } from '../components/LetterheadBrandingModal';
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
@@ -232,7 +232,79 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     }));
   };
 
-  // Close city autocomplete dropdowns on click outside
+  const [p1ClientQuery, setP1ClientQuery] = useState('');
+  const [showP1ClientDropdown, setShowP1ClientDropdown] = useState(false);
+  const [p2ClientQuery, setP2ClientQuery] = useState('');
+  const [showP2ClientDropdown, setShowP2ClientDropdown] = useState(false);
+  const p1ClientBoxRef = useRef(null);
+  const p2ClientBoxRef = useRef(null);
+
+  const getFilteredClientsForSide = (query, requiredGender) => {
+    const all = referredData?.clients || [];
+    const targetGender = (requiredGender || '').toLowerCase();
+    const byGender = targetGender
+      ? all.filter((c) => (c.gender || '').toLowerCase() === targetGender)
+      : all;
+    const q = (query || '').trim().toLowerCase();
+    const matched = q
+      ? byGender.filter((c) =>
+          (c.name || '').toLowerCase().includes(q)
+          || String(c.mobile || c.phone || '').toLowerCase().includes(q)
+        )
+      : byGender;
+    return matched.slice(0, 12);
+  };
+
+  const applySavedClientToSide = (cl, side, expectedGender) => {
+    if (!cl) return;
+    const clGender = (cl.gender || '').toLowerCase();
+    if (expectedGender && clGender && clGender !== expectedGender.toLowerCase()) {
+      return;
+    }
+    const rawDob = cl.dob ? String(cl.dob).slice(0, 10) : '';
+    const parsedTime = parse12HourTime(cl.dobTime12 || cl.dobTime || '09:15:00 AM');
+    const t24 = to24HourTime(parsedTime.hour, parsedTime.minute, parsedTime.second, parsedTime.period);
+    const t12 = `${parsedTime.hour}:${parsedTime.minute}:${parsedTime.second} ${parsedTime.period}`;
+    const place = cl.placeName || cl.dobPlace || cl.city || 'Chennai';
+    const latVal = Number(cl.lat) || 13.0827;
+    const lonVal = Number(cl.lon) || 80.2707;
+
+    if (side === 'p1') {
+      setPerson1Mode('manual');
+      setP1TimeState(parsedTime);
+      setP1CityInput(place);
+      setManualPerson1Details((prev) => ({
+        ...prev,
+        name: cl.name || '',
+        gender: cl.gender || prev.gender || 'female',
+        dob: rawDob,
+        dobTime: t24,
+        dobTime12: t12,
+        dobPlace: place,
+        lat: latVal,
+        lon: lonVal,
+      }));
+      setP1ClientQuery(cl.name || '');
+      setShowP1ClientDropdown(false);
+    } else {
+      setP2TimeState(parsedTime);
+      setP2CityInput(place);
+      setPartnerDetails((prev) => ({
+        ...prev,
+        name: cl.name || '',
+        dob: rawDob,
+        dobTime: t24,
+        dobTime12: t12,
+        dobPlace: place,
+        lat: latVal,
+        lon: lonVal,
+      }));
+      setP2ClientQuery(cl.name || '');
+      setShowP2ClientDropdown(false);
+    }
+  };
+
+  // Close city & client autocomplete dropdowns on click outside
   useEffect(() => {
     function handleClickOutside(e) {
       if (p1CityBoxRef.current && !p1CityBoxRef.current.contains(e.target)) {
@@ -240,6 +312,12 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       }
       if (p2CityBoxRef.current && !p2CityBoxRef.current.contains(e.target)) {
         setShowP2CityDropdown(false);
+      }
+      if (p1ClientBoxRef.current && !p1ClientBoxRef.current.contains(e.target)) {
+        setShowP1ClientDropdown(false);
+      }
+      if (p2ClientBoxRef.current && !p2ClientBoxRef.current.contains(e.target)) {
+        setShowP2ClientDropdown(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -2544,59 +2622,85 @@ Shubham Bhavatu! 🙏`;
                             ? (lang === 'ta' ? (!isP1Manual ? 'மணமகள் (வாடிக்கையாளர்)' : 'மணமகள்') : (!isP1Manual ? 'Bride (Active Client)' : 'Bride'))
                             : (lang === 'ta' ? (!isP1Manual ? 'மணமகன் (வாடிக்கையாளர்)' : 'மணமகன்') : (!isP1Manual ? 'Groom (Active Client)' : 'Groom'))}
                         </span>
-                        {isP1Manual ? (
-                          <div className="inline-flex bg-slate-200/80 p-0.5 rounded-md text-[10px] font-bold">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          !isP1Male ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300' : 'bg-indigo-100 dark:bg-indigo-900/45 text-indigo-800 dark:text-indigo-300'
+                        }`}>
+                          {!isP1Male ? 'female' : 'male'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Quick Search Saved Client for Side 1 (Always visible in both Client & Manual modes) */}
+                    {(referredData?.clients?.length || 0) > 0 && (
+                      <div className="relative" ref={p1ClientBoxRef}>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={p1ClientQuery}
+                            onChange={(e) => { setP1ClientQuery(e.target.value); setShowP1ClientDropdown(true); }}
+                            onFocus={() => setShowP1ClientDropdown(true)}
+                            placeholder={
+                              !isP1Male
+                                ? (lang === 'ta' ? '🔍 சேமித்த மணமகள் விவரத்தைத் தேடு (பெயர் / மொபைல்)...' : '🔍 Search saved Bride client (name / mobile)...')
+                                : (lang === 'ta' ? '🔍 சேமித்த மணமகன் விவரத்தைத் தேடு (பெயர் / மொபைல்)...' : '🔍 Search saved Groom client (name / mobile)...')
+                            }
+                            className={`w-full bg-white dark:bg-[#1E1815] border rounded-lg px-2.5 py-1.5 text-[11px] font-medium focus:outline-none ${
+                              !isP1Male ? 'border-rose-200 dark:border-rose-800/50 focus:border-rose-400' : 'border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-400'
+                            }`}
+                          />
+                          {p1ClientQuery && (
                             <button
                               type="button"
-                              onClick={() => {
-                                setManualPerson1Details({ ...manualPerson1Details, gender: 'female' });
-                                setPartnerDetails(prev => ({ ...prev, gender: 'male' }));
-                              }}
-                              className={`px-1.5 py-0.5 rounded transition-all cursor-pointer ${
-                                manualPerson1Details.gender === 'female' ? 'bg-pink-600 text-white shadow-xs' : 'text-slate-600 dark:text-stone-400'
-                              }`}
+                              onClick={() => { setP1ClientQuery(''); setShowP1ClientDropdown(false); }}
+                              className="px-2 py-1 text-[11px] font-bold text-slate-400 hover:text-slate-700 cursor-pointer"
                             >
-                              {lang === 'ta' ? 'பெண்' : 'Female'}
+                              ✕
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setManualPerson1Details({ ...manualPerson1Details, gender: 'male' });
-                                setPartnerDetails(prev => ({ ...prev, gender: 'female' }));
-                              }}
-                              className={`px-1.5 py-0.5 rounded transition-all cursor-pointer ${
-                                manualPerson1Details.gender !== 'female' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-stone-400'
-                              }`}
-                            >
-                              {lang === 'ta' ? 'ஆண்' : 'Male'}
-                            </button>
-                          </div>
-                        ) : (
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            !isP1Male ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300' : 'bg-indigo-100 dark:bg-indigo-900/45 text-indigo-800 dark:text-indigo-300'
+                          )}
+                        </div>
+                        {showP1ClientDropdown && (
+                          <div className={`absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border rounded-xl shadow-xl z-30 max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800 ${
+                            !isP1Male ? 'border-rose-200 dark:border-rose-800/50' : 'border-indigo-200 dark:border-indigo-800/50'
                           }`}>
-                            {activeBirthData?.gender || 'female'}
-                          </span>
+                            {(() => {
+                              const expectedGender = isP1Male ? 'male' : 'female';
+                              const list = getFilteredClientsForSide(p1ClientQuery, expectedGender);
+                              if (list.length === 0) {
+                                return (
+                                  <div className="px-3 py-2 text-[11px] text-slate-400 text-center">
+                                    {!isP1Male
+                                      ? (lang === 'ta' ? 'மணமகள் (பெண்) வாடிக்கையாளர் இல்லை' : 'No saved Bride (female) client found')
+                                      : (lang === 'ta' ? 'மணமகன் (ஆண்) வாடிக்கையாளர் இல்லை' : 'No saved Groom (male) client found')}
+                                  </div>
+                                );
+                              }
+                              return list.map((cl) => (
+                                <button
+                                  key={cl.id}
+                                  type="button"
+                                  onMouseDown={(e) => { e.preventDefault(); applySavedClientToSide(cl, 'p1', expectedGender); }}
+                                  onClick={() => applySavedClientToSide(cl, 'p1', expectedGender)}
+                                  className={`w-full text-left px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 cursor-pointer ${
+                                    !isP1Male ? 'hover:bg-rose-50 dark:hover:bg-stone-800' : 'hover:bg-indigo-50 dark:hover:bg-stone-800'
+                                  }`}
+                                >
+                                  <span className="font-bold text-slate-900 dark:text-stone-100 truncate">
+                                    {cl.name} {cl.mobile ? `(${cl.mobile})` : ''}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500 shrink-0">
+                                    {cl.gender ? `${cl.gender} • ` : ''}{cl.dob ? formatDobDDMMYYYY(cl.dob) : ''}
+                                  </span>
+                                </button>
+                              ));
+                            })()}
+                          </div>
                         )}
                       </div>
-
-                      {/* Card-level toggle between Client and Manual when an active client is loaded */}
-                      {hasActiveClient && (
-                        <button
-                          type="button"
-                          onClick={() => setPerson1Mode(isP1Manual ? 'client' : 'manual')}
-                          className="text-[10px] text-rose-600 hover:text-rose-800 font-bold underline cursor-pointer"
-                        >
-                          {!isP1Manual
-                            ? (lang === 'ta' ? '✏️ கைமுறையாக உள்ளிடு' : '✏️ Enter Manually')
-                            : (lang === 'ta' ? '🔍 வாடிக்கையாளரைப் பயன்படுத்து' : '🔍 Use Active Client')}
-                        </button>
-                      )}
-                    </div>
+                    )}
 
                     {!isP1Manual ? (
                       // Existing client display
-                      <div className="space-y-1">
+                      <div className="space-y-2">
                         {activeBirthData?.name ? (
                           <>
                             <p className="font-bold text-slate-900 dark:text-stone-100 text-sm">{activeBirthData.name}</p>
@@ -2865,6 +2969,73 @@ Shubham Bhavatu! 🙏`;
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {/* Search Saved Client to Auto-Fill Partner (Bride / Groom) */}
+                      {(referredData?.clients?.length || 0) > 0 && (
+                        <div className="sm:col-span-2 relative" ref={p2ClientBoxRef}>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={p2ClientQuery}
+                              onChange={(e) => { setP2ClientQuery(e.target.value); setShowP2ClientDropdown(true); }}
+                              onFocus={() => setShowP2ClientDropdown(true)}
+                              placeholder={
+                                isP1Male
+                                  ? (lang === 'ta' ? '🔍 சேமித்த மணமகள் விவரத்தைத் தேடு (பெயர் / மொபைல்)...' : '🔍 Search saved Bride client (name / mobile)...')
+                                  : (lang === 'ta' ? '🔍 சேமித்த மணமகன் விவரத்தைத் தேடு (பெயர் / மொபைல்)...' : '🔍 Search saved Groom client (name / mobile)...')
+                              }
+                              className={`w-full bg-white dark:bg-[#1E1815] border rounded-lg px-2.5 py-1.5 text-[11px] font-medium focus:outline-none ${
+                                isP1Male ? 'border-rose-200 dark:border-rose-800/50 focus:border-rose-400' : 'border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-400'
+                              }`}
+                            />
+                            {p2ClientQuery && (
+                              <button
+                                type="button"
+                                onClick={() => { setP2ClientQuery(''); setShowP2ClientDropdown(false); }}
+                                className="px-2 py-1 text-[11px] font-bold text-slate-400 hover:text-slate-700 cursor-pointer"
+                              >
+                                ✕
+                              </button>
+                            )}
+                          </div>
+                          {showP2ClientDropdown && (
+                            <div className={`absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border rounded-xl shadow-xl z-30 max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800 ${
+                              isP1Male ? 'border-rose-200 dark:border-rose-800/50' : 'border-indigo-200 dark:border-indigo-800/50'
+                            }`}>
+                              {(() => {
+                                const expectedGender = isP1Male ? 'female' : 'male';
+                                const list = getFilteredClientsForSide(p2ClientQuery, expectedGender);
+                                if (list.length === 0) {
+                                  return (
+                                    <div className="px-3 py-2 text-[11px] text-slate-400 text-center">
+                                      {isP1Male
+                                        ? (lang === 'ta' ? 'மணமகள் (பெண்) வாடிக்கையாளர் இல்லை' : 'No saved Bride (female) client found')
+                                        : (lang === 'ta' ? 'மணமகன் (ஆண்) வாடிக்கையாளர் இல்லை' : 'No saved Groom (male) client found')}
+                                    </div>
+                                  );
+                                }
+                                return list.map((cl) => (
+                                  <button
+                                    key={cl.id}
+                                    type="button"
+                                    onMouseDown={(e) => { e.preventDefault(); applySavedClientToSide(cl, 'p2', expectedGender); }}
+                                    onClick={() => applySavedClientToSide(cl, 'p2', expectedGender)}
+                                    className={`w-full text-left px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 cursor-pointer ${
+                                      isP1Male ? 'hover:bg-rose-50 dark:hover:bg-stone-800' : 'hover:bg-indigo-50 dark:hover:bg-stone-800'
+                                    }`}
+                                  >
+                                    <span className="font-bold text-slate-900 dark:text-stone-100 truncate">
+                                      {cl.name} {cl.mobile ? `(${cl.mobile})` : ''}
+                                    </span>
+                                    <span className="text-[10px] text-slate-500 shrink-0">
+                                      {cl.gender ? `${cl.gender} • ` : ''}{cl.dob ? formatDobDDMMYYYY(cl.dob) : ''}
+                                    </span>
+                                  </button>
+                                ));
+                              })()}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <div>
                         <label className="text-[10px] uppercase font-bold text-slate-600 dark:text-stone-400 block mb-0.5">
                           {isP1Male ? (lang === 'ta' ? 'மணமகள் பெயர்' : 'Bride Name') : (lang === 'ta' ? 'மணமகன் பெயர்' : 'Groom Name')}
