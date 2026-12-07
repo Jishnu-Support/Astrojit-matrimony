@@ -49,6 +49,7 @@ import PakshaMatchCard from '../components/PakshaMatchCard';
 import MarsVenusMatchCard from '../components/MarsVenusMatchCard';
 import ShashtashtagamMatchCard from '../components/ShashtashtagamMatchCard';
 import ChandranMatchCard from '../components/ChandranMatchCard';
+import PaavasamyamMatchCard from '../components/PaavasamyamMatchCard';
 import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import DailyPanchangam from '../components/DailyPanchangam';
 import AstrologyLibrary from '../components/AstrologyLibrary';
@@ -268,14 +269,14 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   const [standaloneStarMatch, setStandaloneStarMatch] = useState(null);
   const [findingStarsLoading, setFindingStarsLoading] = useState(false);
   const [activeMatchTab, setActiveMatchTab] = useState('tamil');
-  const ALL_MATCH_SECTIONS_OPEN = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true };
+  const ALL_MATCH_SECTIONS_OPEN = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true };
   const [openMatchSections, setOpenMatchSections] = useState(ALL_MATCH_SECTIONS_OPEN);
 
   const toggleMatchSection = (num) => {
     setOpenMatchSections(prev => ({ ...prev, [num]: !prev[num] }));
   };
   const expandAllMatchSections = () => setOpenMatchSections(ALL_MATCH_SECTIONS_OPEN);
-  const collapseAllMatchSections = () => setOpenMatchSections({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false, 11: false, 12: false });
+  const collapseAllMatchSections = () => setOpenMatchSections({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false, 11: false, 12: false, 13: false });
   const jumpToMatchSection = (num) => {
     setOpenMatchSections(prev => ({ ...prev, [num]: true }));
     setTimeout(() => {
@@ -2433,6 +2434,7 @@ Shubham Bhavatu! 🙏`;
                         <strong>{lang === 'ta' ? 'பரிகாரம்:' : 'Remedies:'}</strong> {note.remediesSuggested}
                       </div>
                     )}
+
                   </div>
                 ))}
               </div>
@@ -2834,6 +2836,7 @@ Shubham Bhavatu! 🙏`;
                         )}
                       </div>
                     )}
+
                   </div>
 
                   {/* Partner Details (Person 2 - Female/Bride on Left, Male/Groom on Right) */}
@@ -3048,6 +3051,7 @@ Shubham Bhavatu! 🙏`;
                         })()}
                       </p>
                     )}
+
                   </div>
                 </div>
 
@@ -3499,6 +3503,29 @@ Shubham Bhavatu! 🙏`;
                         </div>
                       )}
                     </div>
+
+                    {/* SECTION 13: Paavasamyam (Malefic Balance Check) */}
+                    <div id="match-section-13" className="bg-white dark:bg-[#1E1815] rounded-2xl border border-amber-900/15 shadow-xs overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => toggleMatchSection(13)}
+                        className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left hover:bg-amber-50/50 dark:hover:bg-stone-800/70 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-7 h-7 rounded-xl bg-amber-900/10 text-[#7A1A22] dark:text-amber-300 font-bold flex items-center justify-center text-xs font-mono shrink-0">13</span>
+                          <span className="text-sm font-bold text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                            <ShieldCheck className="w-4 h-4 text-amber-600" />
+                            <span>{lang === 'ta' ? 'பாவசாம்யம் (தோஷ சமநிலை)' : 'Paavasamyam (Malefic Balance)'}</span>
+                          </span>
+                        </div>
+                        <span className="text-xs font-bold text-stone-500 dark:text-stone-400">{openMatchSections[13] ? '▲' : '▼'}</span>
+                      </button>
+                      {openMatchSections[13] && (
+                        <div className="p-3.5 sm:p-4 pt-0 border-t border-amber-900/10">
+                          <PaavasamyamMatchCard matchReport={activeClientMatchReport} />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -3728,6 +3755,18 @@ Shubham Bhavatu! 🙏`;
                         <Zap className="w-3.5 h-3.5 text-teal-600" />
                         <span>{MATCH_I18N.tabRahuKetu[lang] || MATCH_I18N.tabRahuKetu.en}</span>
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setModalMatchTab('paavasamyam')}
+                        className={`pb-2 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+                          modalMatchTab === 'paavasamyam'
+                            ? 'border-amber-600 text-amber-900 dark:text-amber-300 font-bold'
+                            : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
+                        }`}
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                        <span>{lang === 'ta' ? 'பாவசாம்யம்' : 'Paavasamyam'}</span>
+                      </button>
                     </div>
 
                     {modalMatchTab === 'tamil' ? (
@@ -3736,6 +3775,8 @@ Shubham Bhavatu! 🙏`;
                       <GujaDashaChart matchReport={selectedMatchReq.matchReport} />
                     ) : modalMatchTab === 'rahu_ketu' ? (
                       <RahuKetuChart matchReport={selectedMatchReq.matchReport} />
+                    ) : modalMatchTab === 'paavasamyam' ? (
+                      <PaavasamyamMatchCard matchReport={selectedMatchReq.matchReport} />
                     ) : (
                       <div className="space-y-3 bg-amber-50/50 dark:bg-amber-950/30 p-4 rounded-xl border border-amber-200 dark:border-amber-800/50 text-xs">
                         <div className="flex justify-between items-center pb-2 border-b border-amber-200 dark:border-amber-800/50">
@@ -3772,6 +3813,15 @@ Shubham Bhavatu! 🙏`;
                         </div>
                       </div>
                     )}
+
+                    {/* Separate Title Section: Paavasamyam */}
+                    <div className="pt-3 border-t border-amber-200 dark:border-stone-800 space-y-2">
+                      <h5 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-amber-600" />
+                        <span>{lang === 'ta' ? 'பாவசாம்யம் (தோஷ சமநிலை)' : 'Paavasamyam (Malefic Balance)'}</span>
+                      </h5>
+                      <PaavasamyamMatchCard matchReport={selectedMatchReq.matchReport} />
+                    </div>
                   </div>
                 ) : (
                   <div className="p-3 text-center text-xs text-slate-500 dark:text-stone-400">Calculating matching matrix...</div>
@@ -4225,6 +4275,7 @@ Shubham Bhavatu! 🙏`;
                         {lang === 'ta' ? 'நீக்கு' : 'Remove'}
                       </button>
                     )}
+
                   </div>
                 </div>
 

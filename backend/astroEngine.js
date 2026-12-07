@@ -2764,13 +2764,45 @@ const VIMSHOTTARI_LORDS = [
   { id: 'mercury', nameEn: 'Mercury', nameTa: 'புதன்', years: 17, nature: 'benefic' },
 ];
 
-function yearDecToStr(yearDec) {
-  const y = Math.floor(yearDec);
-  const remMonths = (yearDec - y) * 12;
-  const m = Math.max(1, Math.min(12, Math.floor(remMonths) + 1));
-  const remDays = (remMonths - (m - 1)) * 30;
-  const d = Math.max(1, Math.min(28, Math.floor(remDays) + 1));
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+function daysInCalMonth(year, month) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function addCalendarYMD(bDate, y, m, d) {
+  let curY = bDate.year + y;
+  let curM = bDate.month + m;
+  let curD = bDate.day + d;
+  while (curM > 12) { curY += 1; curM -= 12; }
+  while (curM < 1) { curY -= 1; curM += 12; }
+  while (true) {
+    const dim = daysInCalMonth(curY, curM);
+    if (curD > dim) {
+      curD -= dim;
+      curM += 1;
+      if (curM > 12) { curY += 1; curM = 1; }
+    } else if (curD < 1) {
+      curM -= 1;
+      if (curM < 1) { curY -= 1; curM = 12; }
+      curD += daysInCalMonth(curY, curM);
+    } else {
+      break;
+    }
+  }
+  return { year: curY, month: curM, day: curD };
+}
+
+function dateObjToStr(dt) {
+  return `${dt.year}-${String(dt.month).padStart(2, '0')}-${String(dt.day).padStart(2, '0')}`;
+}
+
+function dateObjToMs(dt) {
+  return Date.UTC(dt.year, dt.month - 1, dt.day);
+}
+
+function dateObjToYearDec(dt) {
+  const startOfYear = Date.UTC(dt.year, 0, 1);
+  const nextYear = Date.UTC(dt.year + 1, 0, 1);
+  return dt.year + (dateObjToMs(dt) - startOfYear) / (nextYear - startOfYear);
 }
 
 function formatYearMonthGap(months) {
@@ -2780,28 +2812,40 @@ function formatYearMonthGap(months) {
   return m > 0 ? `${y}y ${m}m` : `${y}y`;
 }
 
-function buildPersonDasaSandhiProfile(grahas, nowYear) {
+function buildPersonDasaSandhiProfile(grahas, nowMs) {
   const moonLon = normalizeDeg(grahas.longitudes.moon);
   const nakSpan = 40 / 3;
   const nakIdx = Math.floor(moonLon / nakSpan) % 27;
   const startIdx = nakIdx % 9;
   const degInsideNak = moonLon % nakSpan;
-  const remFrac = Math.max(0.01, Math.min(0.99, 1 - degInsideNak / nakSpan));
+  const remFrac = Math.max(0.0001, Math.min(0.9999, 1 - degInsideNak / nakSpan));
   const birthLord = VIMSHOTTARI_LORDS[startIdx];
   const birthBalYears = remFrac * birthLord.years;
 
-  const birthDateYear = grahas.birthYear + (grahas.birthMonth - 1) / 12.0 + (grahas.birthDay - 1) / 365.25;
-  const periods = [];
-  let cursorYear = birthDateYear;
-  let cursorAge = 0;
+  const bY = Math.floor(birthBalYears);
+  const remAfterY = (birthBalYears - bY) * 12;
+  const bM = Math.floor(remAfterY);
+  const bD = Math.round((remAfterY - bM) * 30);
 
-  // Build 12 successive Mahadashas (>120 years coverage)
+  const birthDateObj = { year: grahas.birthYear, month: grahas.birthMonth, day: grahas.birthDay };
+  const birthMs = dateObjToMs(birthDateObj);
+  const MS_PER_YEAR = 365.25 * 86400000;
+  const periods = [];
+  let cursorDateObj = birthDateObj;
+
+  // Build 12 successive Mahadashas (>120 years coverage) using exact calendar Y/M/D
   for (let i = 0; i < 12; i++) {
     const idx = (startIdx + i) % 9;
     const lord = VIMSHOTTARI_LORDS[idx];
+    const endDateObj = i === 0
+      ? addCalendarYMD(cursorDateObj, bY, bM, bD)
+      : addCalendarYMD(cursorDateObj, lord.years, 0, 0);
+    const startMs = dateObjToMs(cursorDateObj);
+    const endMs = dateObjToMs(endDateObj);
+    const startAge = Number(((startMs - birthMs) / MS_PER_YEAR).toFixed(1));
+    const endAge = Number(((endMs - birthMs) / MS_PER_YEAR).toFixed(1));
     const duration = i === 0 ? birthBalYears : lord.years;
-    const startDateYear = cursorYear;
-    const endDateYear = cursorYear + duration;
+
     periods.push({
       seqIdx: i,
       lordIdx: idx,
@@ -2811,47 +2855,56 @@ function buildPersonDasaSandhiProfile(grahas, nowYear) {
       nature: lord.nature,
       fullYears: lord.years,
       durationYears: Number(duration.toFixed(2)),
-      startAge: Number(cursorAge.toFixed(1)),
-      endAge: Number((cursorAge + duration).toFixed(1)),
-      startDateYear,
-      endDateYear,
-      startDate: yearDecToStr(startDateYear),
-      endDate: yearDecToStr(endDateYear),
+      startAge,
+      endAge,
+      startDateObj: cursorDateObj,
+      endDateObj,
+      startMs,
+      endMs,
+      startDateYear: dateObjToYearDec(cursorDateObj),
+      endDateYear: dateObjToYearDec(endDateObj),
+      startDate: dateObjToStr(cursorDateObj),
+      endDate: dateObjToStr(endDateObj),
     });
-    cursorYear = endDateYear;
-    cursorAge += duration;
+    cursorDateObj = endDateObj;
   }
 
-  const runningIdx = periods.findIndex((p) => p.startDateYear <= nowYear && p.endDateYear > nowYear);
+  const runningIdx = periods.findIndex((p) => p.startMs <= nowMs && p.endMs > nowMs);
   const curIdx = runningIdx >= 0 ? runningIdx : 0;
   const currentDasha = periods[curIdx];
   const nextDasha = periods[curIdx + 1] || periods[curIdx];
 
-  // Compute current running Anthardasha (Bhukti) inside currentDasha
-  const fullDashaStartYear = currentDasha.seqIdx === 0
-    ? currentDasha.endDateYear - currentDasha.fullYears
-    : currentDasha.startDateYear;
-  let bhuktiCursor = fullDashaStartYear;
+  // Compute current running Anthardasha (Bhukti) inside currentDasha using exact calendar Y/M/D
+  const fullDashaStartObj = currentDasha.seqIdx === 0
+    ? { year: currentDasha.endDateObj.year - currentDasha.fullYears, month: currentDasha.endDateObj.month, day: currentDasha.endDateObj.day }
+    : currentDasha.startDateObj;
+  let bhuktiCursorObj = fullDashaStartObj;
   let currentBhukti = { lord: currentDasha.lord, lordTa: currentDasha.lordTa, endDate: currentDasha.endDate };
   for (let b = 0; b < 9; b++) {
     const bLord = VIMSHOTTARI_LORDS[(currentDasha.lordIdx + b) % 9];
-    const bDur = (currentDasha.fullYears * bLord.years) / 120.0;
-    const bEnd = bhuktiCursor + bDur;
-    if (nowYear >= bhuktiCursor && nowYear < bEnd) {
+    const totalBhMonths = (currentDasha.fullYears * bLord.years) / 10.0; // (MD * BD / 120) * 12
+    const bhY = Math.floor(totalBhMonths / 12);
+    const remM = totalBhMonths - bhY * 12;
+    const bhM = Math.floor(remM);
+    const bhD = Math.round((remM - bhM) * 30);
+    const bEndObj = b === 8 ? currentDasha.endDateObj : addCalendarYMD(bhuktiCursorObj, bhY, bhM, bhD);
+    const bStartMs = dateObjToMs(bhuktiCursorObj);
+    const bEndMs = dateObjToMs(bEndObj);
+    if (nowMs >= bStartMs && nowMs < bEndMs) {
       currentBhukti = {
         lordId: bLord.id,
         lord: bLord.nameEn,
         lordTa: bLord.nameTa,
-        startDate: yearDecToStr(bhuktiCursor),
-        endDate: yearDecToStr(bEnd),
+        startDate: dateObjToStr(bhuktiCursorObj),
+        endDate: dateObjToStr(bEndObj),
         isLastBhukti: b === 8
       };
       break;
     }
-    bhuktiCursor = bEnd;
+    bhuktiCursorObj = bEndObj;
   }
 
-  const yearsRemaining = Math.max(0, currentDasha.endDateYear - nowYear);
+  const yearsRemaining = Math.max(0, (currentDasha.endMs - nowMs) / MS_PER_YEAR);
   const monthsRemaining = Math.round(yearsRemaining * 12);
   const inDashaChidram = yearsRemaining <= 0.75 || currentBhukti.isLastBhukti;
 
@@ -2860,7 +2913,7 @@ function buildPersonDasaSandhiProfile(grahas, nowYear) {
   for (let i = curIdx; i < periods.length - 1; i++) {
     const fromD = periods[i];
     const toD = periods[i + 1];
-    if (fromD.endDateYear >= nowYear - 0.5 && fromD.endDateYear <= nowYear + 45) {
+    if (fromD.endMs >= nowMs - 0.5 * MS_PER_YEAR && fromD.endMs <= nowMs + 45 * MS_PER_YEAR) {
       transitions.push({
         fromId: fromD.lordId,
         fromEn: fromD.lord,
@@ -2870,16 +2923,13 @@ function buildPersonDasaSandhiProfile(grahas, nowYear) {
         toEn: toD.lord,
         toTa: toD.lordTa,
         toNature: toD.nature,
+        dateMs: fromD.endMs,
         dateYear: fromD.endDateYear,
         dateStr: fromD.endDate,
         ageAtTransition: fromD.endAge
       });
     }
   }
-
-  const bY = Math.floor(birthBalYears);
-  const bM = Math.floor((birthBalYears - bY) * 12);
-  const bD = Math.round(((birthBalYears - bY) * 12 - bM) * 30);
 
   return {
     starEn: NAKSHATRAS[nakIdx]?.name || 'Ashwini',
@@ -2908,21 +2958,22 @@ function buildPersonDasaSandhiProfile(grahas, nowYear) {
 
 function calculateDasaSandhiAnalysis(boyInput = {}, girlInput = {}) {
   const now = new Date();
-  const nowYear = now.getFullYear() + now.getMonth() / 12.0 + (now.getDate() - 1) / 365.25;
+  const nowMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const nowYear = dateObjToYearDec({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() });
 
   const boyGrahas = computePersonGrahas(boyInput);
   const girlGrahas = computePersonGrahas(girlInput);
 
-  const boy = buildPersonDasaSandhiProfile(boyGrahas, nowYear);
-  const girl = buildPersonDasaSandhiProfile(girlGrahas, nowYear);
+  const boy = buildPersonDasaSandhiProfile(boyGrahas, nowMs);
+  const girl = buildPersonDasaSandhiProfile(girlGrahas, nowMs);
 
   // Scan every Bride x Groom transition pair within 18 months (1.5 years)
+  const MS_PER_MONTH = 30.4375 * 86400000;
   const collisions = [];
   girl.transitions.forEach((gTr) => {
     boy.transitions.forEach((bTr) => {
-      const gapYears = Math.abs(gTr.dateYear - bTr.dateYear);
-      if (gapYears <= 1.5) {
-        const gapMonths = Math.round(gapYears * 12);
+      const gapMonths = Math.round(Math.abs(gTr.dateMs - bTr.dateMs) / MS_PER_MONTH);
+      if (gapMonths <= 18) {
         const avgYear = (gTr.dateYear + bTr.dateYear) / 2;
         const yearsAway = Math.max(0, Number((avgYear - nowYear).toFixed(1)));
         const isBeneficPair = gTr.toNature === 'benefic' && bTr.toNature === 'benefic';

@@ -36,6 +36,7 @@ import ChandranMatchCard from './ChandranMatchCard';
 import GuruMatchCard from './GuruMatchCard';
 import DasaSandhiMatchCard from './DasaSandhiMatchCard';
 import MatchingNakshatrasCard from './MatchingNakshatrasCard';
+import PaavasamyamMatchCard from './PaavasamyamMatchCard';
 import { MATCH_I18N, ASHTAKOOTA_I18N, getMatchText } from '../matchmakingI18n';
 import { GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
 
@@ -1162,11 +1163,28 @@ export default function KundliMatchmaking() {
               <Star className="w-4 h-4 text-emerald-600" />
               <span>{MATCH_I18N.tabMatchingNakshatras[lang] || MATCH_I18N.tabMatchingNakshatras.en}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setSelfResultTab('paavasamyam')}
+              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+                selfResultTab === 'paavasamyam'
+                  ? 'border-amber-600 text-amber-900 dark:text-amber-300 font-bold'
+                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
+              }`}
+            >
+              <Sparkles className="w-4 h-4 text-amber-600" />
+              <span>{lang === 'ta' ? 'பாவசாம்யம்' : 'Paavasamyam'}</span>
+            </button>
           </div>
 
           {/* Tab 1: 10 Poruthams View */}
           {selfResultTab === 'tamil' && (
             <TamilPoruthamCard matchReport={selfResult} />
+          )}
+
+          {/* Tab: Paavasamyam */}
+          {selfResultTab === 'paavasamyam' && (
+            <PaavasamyamMatchCard matchReport={selfResult} />
           )}
 
           {/* Tab 2: Guja Dasha & Chevvai Chart View */}
@@ -1251,6 +1269,15 @@ export default function KundliMatchmaking() {
               </div>
             </div>
           )}
+
+          {/* Separate Title Section: Paavasamyam */}
+          <div className="pt-4 border-t border-slate-200 dark:border-stone-700 space-y-2.5">
+            <h4 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-amber-600" />
+              <span>{lang === 'ta' ? 'பாவசாம்யம் (தோஷ சமநிலை)' : 'Paavasamyam (Malefic Balance)'}</span>
+            </h4>
+            <PaavasamyamMatchCard matchReport={selfResult} />
+          </div>
 
           {/* Prominent Action: Send to Astrologer for Professional Suggestions/Review */}
           <div className="p-4 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/45 dark:to-slate-900/80 border border-amber-200 dark:border-amber-800/50 rounded-xl space-y-3">
@@ -1589,10 +1616,24 @@ export default function KundliMatchmaking() {
                               <Star className="w-4 h-4 text-emerald-600" />
                               <span>{MATCH_I18N.tabMatchingNakshatras[lang] || MATCH_I18N.tabMatchingNakshatras.en}</span>
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => setReqTabs({ ...reqTabs, [req.id]: 'paavasamyam' })}
+                              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+                                currentTab === 'paavasamyam'
+                                  ? 'border-amber-600 text-amber-900 dark:text-amber-300 font-bold'
+                                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
+                              }`}
+                            >
+                              <Sparkles className="w-4 h-4 text-amber-600" />
+                              <span>{lang === 'ta' ? 'பாவசாம்யம்' : 'Paavasamyam'}</span>
+                            </button>
                           </div>
 
                           {currentTab === 'tamil' ? (
                             <TamilPoruthamCard matchReport={req.matchReport} />
+                          ) : currentTab === 'paavasamyam' ? (
+                            <PaavasamyamMatchCard matchReport={req.matchReport} />
                           ) : currentTab === 'guja_dasha' ? (
                             <GujaDashaChart matchReport={req.matchReport} />
                           ) : currentTab === 'rahu_ketu' ? (
@@ -1672,6 +1713,15 @@ export default function KundliMatchmaking() {
                               </div>
                             </div>
                           )}
+
+                          {/* Separate Title Section: Paavasamyam */}
+                          <div className="mt-4 pt-4 border-t border-slate-200 dark:border-stone-700 space-y-2.5">
+                            <h4 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                              <Sparkles className="w-4 h-4 text-amber-600" />
+                              <span>{lang === 'ta' ? 'பாவசாம்யம் (தோஷ சமநிலை)' : 'Paavasamyam (Malefic Balance)'}</span>
+                            </h4>
+                            <PaavasamyamMatchCard matchReport={req.matchReport} />
+                          </div>
                         </div>
                       );
                     })()}

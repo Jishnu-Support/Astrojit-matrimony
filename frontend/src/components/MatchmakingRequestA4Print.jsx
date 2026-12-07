@@ -464,7 +464,10 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
                 <div><strong>{isTa ? 'லக்னம் / ராசி / செவ்வாய்:' : 'Lagna / Moon / Mars:'}</strong> {isTa ? `${side.data?.lagnaRasiTamil} / ${side.data?.moonRasiTamil} / ${side.data?.marsRasiTamil}` : `${side.data?.lagnaRasi} / ${side.data?.moonRasi} / ${side.data?.marsRasi}`}</div>
                 <div><strong>{isTa ? 'சுக்கிரன் / குரு:' : 'Venus / Jupiter:'}</strong> {isTa ? `${side.data?.venusRasiTamil} / ${side.data?.jupiterRasiTamil}` : `${side.data?.venusRasi} / ${side.data?.jupiterRasi}`}</div>
                 <div><strong>{isTa ? 'செவ்வாய் வீடுகள் (லக்/சந்/சுக்):' : 'Mars House (Lagna / Moon / Venus):'}</strong> {side.data?.houses?.lagna ?? '-'}H / {side.data?.houses?.moon ?? '-'}H / {side.data?.houses?.venus ?? '-'}H</div>
-                <div><strong>{isTa ? 'நட்சத்திரம் / பாதம்:' : 'Birth Star:'}</strong> {isTa ? (side.data?.nakshatraTamil || side.data?.nakshatra || '-') : (side.data?.nakshatra || '-')}</div>
+                <div><strong>{isTa ? 'நட்சத்திரம் / பாதம்:' : 'Birth Star:'}</strong> {(() => {
+                  const s = isTa ? (side.data?.starTamil || side.data?.nakshatraTamil || side.data?.star || side.data?.nakshatra) : (side.data?.star || side.data?.nakshatra);
+                  return s ? `${s}${side.data?.pada ? ` (${side.data.pada})` : ''}` : '-';
+                })()}</div>
                 <div><strong>{isTa ? 'ஜனன தசை இருப்பு:' : 'Birth Dasha Balance:'}</strong> {isTa ? side.data?.dashaBalanceTamil : side.data?.dashaBalance}</div>
                 {side.data?.currentDasha && (
                   <div><strong>{isTa ? 'நடப்பு தசை:' : 'Current Dasha:'}</strong> {isTa ? side.data.currentDasha.lordTamil : side.data.currentDasha.lord} ({side.data.currentDasha.startDate} → {side.data.currentDasha.endDate})</div>
@@ -476,7 +479,12 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
                   <div className="text-emerald-800"><strong>{isTa ? 'நிவர்த்தி காரணங்கள்:' : 'Dosha Exceptions:'}</strong> {side.data.cancellations.map(txt).filter(Boolean).join('; ')}</div>
                 )}
                 {side.data?.chartCells?.length > 0 && (
-                  <PrintMiniRasiChart chartCells={side.data.chartCells} title={side.chartTitle} subtitle={isTa ? side.data?.lagnaRasiTamil : side.data?.lagnaRasi} isTa={isTa} />
+                  <PrintMiniRasiChart
+                    chartCells={side.data.chartCells}
+                    title={isTa ? 'ராசிக் கட்டம்' : 'Rasi Kundli'}
+                    subtitle={`${isTa ? (side.data?.starTamil || side.data?.star || '') : (side.data?.star || '')}${side.data?.pada ? ` (${side.data.pada})` : ''} • ${isTa ? (side.data?.moonRasiTamil || side.data?.moonRasi || '') : (side.data?.moonRasi || '')}`}
+                    isTa={isTa}
+                  />
                 )}
               </div>
             ))}
@@ -532,7 +540,12 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
                   <div className="text-emerald-800"><strong>{isTa ? 'நிவர்த்தி காரணங்கள்:' : 'Dosha Exceptions:'}</strong> {side.data.cancellations.map(txt).filter(Boolean).join('; ')}</div>
                 )}
                 {side.data?.chartCells?.length > 0 && (
-                  <PrintMiniRasiChart chartCells={side.data.chartCells} title={side.chartTitle} subtitle={isTa ? side.data?.lagnaRasiTamil : side.data?.lagnaRasi} isTa={isTa} />
+                  <PrintMiniRasiChart
+                    chartCells={side.data.chartCells}
+                    title={isTa ? 'ராசிக் கட்டம்' : 'Rasi Kundli'}
+                    subtitle={`${isTa ? (side.data?.starTamil || side.data?.star || '') : (side.data?.star || '')}${side.data?.pada ? ` (${side.data.pada})` : ''} • ${isTa ? (side.data?.moonRasiTamil || side.data?.moonRasi || '') : (side.data?.moonRasi || '')}`}
+                    isTa={isTa}
+                  />
                 )}
               </div>
             ))}

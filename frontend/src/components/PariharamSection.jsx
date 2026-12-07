@@ -119,12 +119,16 @@ export default function PariharamSection({ horoscope, isTamil }) {
   const pariharam = useMemo(() => {
     if (!horoscope?.planets?.length) return null;
 
-    // 1. Active Maha Dasha Lord
-    const dashas = horoscope?.dashas?.mahadashas || horoscope?.dashas || [];
-    const activeDasha = Array.isArray(dashas)
-      ? dashas.find((d) => d.isOngoingToday) || dashas.find((d) => d.isBirthDasha) || dashas[0]
+    // 1. Active Maha Dasha Lord (use live summary.currentDashaToday or dashaTable)
+    const liveMd = horoscope?.summary?.currentDashaToday?.mahadasha || null;
+    const dashaList = Array.isArray(horoscope?.dashaTable) && horoscope.dashaTable.length > 0
+      ? horoscope.dashaTable
+      : (horoscope?.dashas?.mahadashas || horoscope?.dashas || []);
+    const activeDasha = Array.isArray(dashaList)
+      ? dashaList.find((d) => d.isOngoingToday) || dashaList.find((d) => d.isBirthDasha) || dashaList[0]
       : null;
-    const dashaLordId = (activeDasha?.lord?.id || activeDasha?.lordId || 'jupiter').toLowerCase();
+    const dashaLordObj = liveMd || activeDasha?.lord || {};
+    const dashaLordId = (dashaLordObj.id || activeDasha?.lordId || 'jupiter').toLowerCase();
     const dashaRemedy = PLANET_PARIHARAM[dashaLordId] || PLANET_PARIHARAM.jupiter;
 
     // 2. Janma Nakshatra Temple
@@ -163,8 +167,8 @@ export default function PariharamSection({ horoscope, isTamil }) {
     }
 
     return {
-      activeDashaNameTa: activeDasha?.lordNameTa || dashaRemedy.ta,
-      activeDashaNameEn: activeDasha?.lordNameEn || dashaRemedy.en,
+      activeDashaNameTa: dashaLordObj.nameTa || activeDasha?.lordNameTa || dashaRemedy.ta,
+      activeDashaNameEn: dashaLordObj.nameEn || activeDasha?.lordNameEn || dashaRemedy.en,
       dashaRemedy,
       nakTemple,
       doshas,
