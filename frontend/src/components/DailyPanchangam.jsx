@@ -2030,6 +2030,119 @@ export default function DailyPanchangam() {
             </div>
           </div>
 
+          {/* #2 & #3: Nalla Neram, Gowri Nalla Neram & "Best Time Today" Smart Finder */}
+          {(panchang.nallaNeram || panchang.gowriNallaNeram || (panchang.bestTimesToday && panchang.bestTimesToday.length > 0)) && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* Nalla Neram & Gowri Nalla Neram Quick Card */}
+              <div className="lg:col-span-5 bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+                <h3 className="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider flex items-center gap-2 pb-2 border-b border-amber-100 dark:border-amber-900/40">
+                  <Sparkles className="w-4 h-4 text-amber-600" />
+                  {lang === 'ta' ? 'நல்ல நேரம் & கௌரி நல்ல நேரம்' : 'Nalla Neram & Gowri Nalla Neram'}
+                </h3>
+                <div className="space-y-2 text-xs">
+                  {panchang.nallaNeram && (
+                    <>
+                      <div className="flex justify-between items-center bg-amber-50/70 dark:bg-amber-950/30 p-2.5 rounded-xl border border-amber-100 dark:border-amber-900/40">
+                        <span className="font-bold text-slate-800 dark:text-stone-200">{lang === 'ta' ? 'நல்ல நேரம் (காலை):' : 'Nalla Neram (Morning):'}</span>
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">{panchang.nallaNeram.morning}</span>
+                      </div>
+                      <div className="flex justify-between items-center bg-amber-50/70 dark:bg-amber-950/30 p-2.5 rounded-xl border border-amber-100 dark:border-amber-900/40">
+                        <span className="font-bold text-slate-800 dark:text-stone-200">{lang === 'ta' ? 'நல்ல நேரம் (மாலை):' : 'Nalla Neram (Evening):'}</span>
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">{panchang.nallaNeram.evening}</span>
+                      </div>
+                    </>
+                  )}
+                  {panchang.gowriNallaNeram && (
+                    <>
+                      <div className="flex justify-between items-center bg-emerald-50/60 dark:bg-emerald-950/25 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/40">
+                        <span className="font-semibold text-slate-700 dark:text-stone-300">{lang === 'ta' ? 'கௌரி நல்ல நேரம் (காலை):' : 'Gowri Nalla Neram (AM):'}</span>
+                        <span className="font-bold text-emerald-800 dark:text-emerald-300">{panchang.gowriNallaNeram.morning}</span>
+                      </div>
+                      <div className="flex justify-between items-center bg-emerald-50/60 dark:bg-emerald-950/25 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/40">
+                        <span className="font-semibold text-slate-700 dark:text-stone-300">{lang === 'ta' ? 'கௌரி நல்ல நேரம் (மாலை):' : 'Gowri Nalla Neram (PM):'}</span>
+                        <span className="font-bold text-emerald-800 dark:text-emerald-300">{panchang.gowriNallaNeram.evening}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* "Best Time Today" Smart Window Finder */}
+              <div className="lg:col-span-7 bg-white dark:bg-[#1E1815] border border-emerald-200 dark:border-emerald-800/50 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
+                  <h3 className="text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-emerald-600" />
+                    {lang === 'ta' ? 'இன்றைய சிறந்த சுப நேரங்கள் (Best Time Today)' : 'Best Time Today (Smart Muhurtham Finder)'}
+                  </h3>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                    {lang === 'ta' ? 'ராகு / எமகண்டம் / குளிகை நீக்கப்பட்டது' : 'Rahu / Yama / Gulika Free'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  {(panchang.bestTimesToday || []).map((slot, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/40 space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300">
+                        #{idx + 1} · {lang === 'ta' ? slot.labelTa : slot.labelEn}
+                      </div>
+                      <div className="text-sm font-black text-slate-900 dark:text-stone-100">{slot.time}</div>
+                      <div className="text-[11px] text-slate-600 dark:text-stone-400 leading-snug">
+                        {lang === 'ta' ? slot.purposeTa : slot.purposeEn}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* #1: Daily Lagna Transition Table (12 Lagnas with Start-End Times) */}
+          {Array.isArray(panchang.lagnaTransitions) && panchang.lagnaTransitions.length > 0 && (() => {
+            const nowMs = Date.now();
+            return (
+              <div className="bg-white dark:bg-[#1E1815] border border-indigo-200 dark:border-indigo-800/50 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-100 dark:border-indigo-900/40">
+                  <h3 className="text-xs sm:text-sm font-bold text-indigo-900 dark:text-indigo-300 uppercase tracking-wider flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-indigo-600" />
+                    {lang === 'ta' ? 'இன்றைய லக்ன நேர அட்டவணை (12 லக்னங்கள்)' : 'Daily Lagna Transition Table (12 Ascendants)'}
+                  </h3>
+                  <span className="text-[11px] text-slate-500 dark:text-stone-400">
+                    {panchang.city || location.name} • {panchang.date}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 text-xs">
+                  {panchang.lagnaTransitions.map((lg, idx) => {
+                    const isActiveNow = nowMs >= lg.startMs && nowMs < lg.endMs;
+                    const rObj = RASI_LIST[lg.rasiIndex];
+                    return (
+                      <div
+                        key={`${lg.rasiIndex}-${idx}`}
+                        className={`p-2.5 rounded-xl border transition-all ${
+                          isActiveNow
+                            ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm'
+                            : 'bg-slate-50/70 dark:bg-stone-900/50 border-slate-200 dark:border-stone-700 text-slate-800 dark:text-stone-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-extrabold">
+                            {lang === 'ta' ? (rObj?.ta || lg.rasiTamil || lg.rasiName) : (rObj?.en || lg.rasiName)}
+                          </span>
+                          {isActiveNow && (
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">
+                              {lang === 'ta' ? 'நடப்பு' : 'NOW'}
+                            </span>
+                          )}
+                        </div>
+                        <div className={`text-[11px] font-mono mt-0.5 ${isActiveNow ? 'text-indigo-100' : 'text-slate-600 dark:text-stone-400'}`}>
+                          {lg.startTime} – {lg.endTime}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Current Graha Horai (நடப்பு கிரக ஹோரை) */}
           <div className={`rounded-2xl p-4 sm:p-5 border shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
             currentHora.auspicious

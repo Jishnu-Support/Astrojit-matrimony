@@ -305,6 +305,23 @@ export default function VendorDashboard({ activeTab: propTab, onTabChange }) {
         </div>
       )}
 
+      {activeTab === 'orders' && (
+        <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-6 shadow-xs space-y-3 text-xs">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-stone-800 pb-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-stone-100">Customer Orders</h3>
+              <p className="text-slate-500 dark:text-stone-400">Track and fulfill customer orders placed for your marketplace listings.</p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 font-bold">
+              Active Vendor Store
+            </span>
+          </div>
+          <div className="text-center py-8 text-slate-400">
+            No pending customer orders right now. New orders from clients will appear here automatically.
+          </div>
+        </div>
+      )}
+
       {activeTab === 'feedback' && <FeedbackDesk />}
     </div>
   );

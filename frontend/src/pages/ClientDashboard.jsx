@@ -56,7 +56,7 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
 
   useEffect(() => {
     async function loadData() {
-      if (activeTab === 'marketplace' && products.length === 0) {
+      if ((activeTab === 'marketplace' || activeTab === 'shop') && products.length === 0) {
         setLoadingProducts(true);
         try {
           const items = await API.getMarketplace();
@@ -386,7 +386,7 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
           <button
             onClick={() => setActiveTab('marketplace')}
             className={`shrink-0 px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'marketplace'
+              activeTab === 'marketplace' || activeTab === 'shop'
                 ? 'bg-slate-950 text-white shadow-xs'
                 : 'bg-white/40 text-slate-900 hover:bg-white/60'
             }`}
@@ -453,8 +453,8 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
         </div>
       )}
 
-      {/* Tab 4: Marketplace */}
-      {activeTab === 'marketplace' && (
+      {/* Tab 4: Marketplace / Puja & Spiritual Shop */}
+      {(activeTab === 'marketplace' || activeTab === 'shop') && (
         <div className="space-y-4 sm:space-y-6">
           <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs">
             <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-stone-100 mb-1 flex items-center gap-2">

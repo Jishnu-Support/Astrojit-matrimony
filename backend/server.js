@@ -2106,8 +2106,13 @@ app.post('/api/matchmaking/matching-nakshatras', (req, res) => {
 app.get('/api/matchmaking/my-requests', authenticate, (req, res) => {
   try {
     const db = readDb();
+    const isSuperAdminUser = req.user.role === 'company' && req.user.adminLevel !== 'admin';
     const client = db.clients.find((c) => c.id === req.user.id || c.mobile === req.user.mobile);
-    const isSubscribed = Boolean(client?.isMatchmakingSubscribed);
+    const astro = req.user.role === 'astrologer'
+      ? (db.astrologers || []).find((a) => a.id === req.user.id || a.mobile === req.user.mobile)
+      : null;
+    const isSubscribed = isSuperAdminUser
+      || (req.user.role === 'astrologer' ? Boolean(astro?.activePlanId || astro?.isMatchmakingSubscribed) : Boolean(client?.activePlanId || client?.isMatchmakingSubscribed));
 
     const clientRequests = (db.matchmakingRequests || []).filter(
       (r) => r.clientId === req.user.id || r.clientMobile === req.user.mobile
@@ -2124,24 +2129,25 @@ app.get('/api/matchmaking/my-requests', authenticate, (req, res) => {
   }
 });
 
-// Client: Toggle / Subscribe to instant self-check
+// Client / Astrologer: Toggle / Subscribe to instant self-check
 app.post('/api/matchmaking/subscribe', authenticate, (req, res) => {
   try {
     const db = readDb();
-    const client = db.clients.find((c) => c.id === req.user.id || c.mobile === req.user.mobile);
-    if (!client) {
-      return res.status(404).json({ error: 'Client profile not found' });
+    const list = req.user.role === 'astrologer' ? (db.astrologers || []) : (db.clients || []);
+    const account = list.find((u) => u.id === req.user.id || u.mobile === req.user.mobile);
+    if (!account) {
+      return res.status(404).json({ error: 'Account profile not found' });
     }
 
     const { subscribed } = req.body;
-    client.isMatchmakingSubscribed = typeof subscribed === 'boolean' ? subscribed : !client.isMatchmakingSubscribed;
+    account.isMatchmakingSubscribed = typeof subscribed === 'boolean' ? subscribed : !account.isMatchmakingSubscribed;
     writeDb(db);
 
     return res.json({
-      message: client.isMatchmakingSubscribed
+      message: account.isMatchmakingSubscribed
         ? 'Subscribed to Instant Kundli Matching successfully!'
         : 'Instant matching subscription paused.',
-      isSubscribed: client.isMatchmakingSubscribed,
+      isSubscribed: account.isMatchmakingSubscribed,
     });
   } catch (error) {
     console.error('Subscription error:', error);
@@ -2149,17 +2155,18 @@ app.post('/api/matchmaking/subscribe', authenticate, (req, res) => {
   }
 });
 
-// Client: Calculate match for subscribed users only (enforces plan entitlements & monthly quota)
+// Client / Astrologer: Calculate match for subscribed users only (Super Admin has unlimited access)
 app.post('/api/matchmaking/calculate-self', authenticate, (req, res) => {
   try {
     const db = readDb();
     let activeAccount = null;
-    if (req.user.role !== 'company') {
+    const isSuperAdminUser = req.user.role === 'company' && req.user.adminLevel !== 'admin';
+    if (!isSuperAdminUser) {
       const list = getUserCollectionByRole(db, req.user.role);
       activeAccount = list.find((u) => u.id === req.user.id || u.mobile === req.user.mobile);
-      if (req.user.role === 'client' && (!activeAccount || !activeAccount.isMatchmakingSubscribed)) {
+      if ((req.user.role === 'client' || req.user.role === 'astrologer') && (!activeAccount || (!activeAccount.isMatchmakingSubscribed && !activeAccount.activePlanId))) {
         return res.status(403).json({
-          error: 'Subscription required for instant self-checking. Please activate subscription or request an astrologer for review.',
+          error: 'Active subscription required for instant matching. Please subscribe to a plan to continue.',
         });
       }
       if (activeAccount?.activePlanId) {
@@ -5437,6 +5444,23 @@ app.get('/api/subscription-plans', (req, res) => {
 // Authenticated user: Get active subscription plan, entitlements & monthly usage
 app.get('/api/subscriptions/my', authenticate, (req, res) => {
   try {
+    if (req.user.role === 'company' && req.user.adminLevel !== 'admin') {
+      return res.json({
+        activePlanId: 'super-admin-unlimited',
+        fullAccess: true,
+        activePlan: { id: 'super-admin-unlimited', name: 'Super Admin Unlimited', targetRole: 'company' },
+        entitlements: {
+          allowedModules: ['panchangam', 'horoscope', 'matchmaking', 'muhurtham', 'prasannam', 'numerology', 'baby-naming', 'medical', 'library', 'matrimony'],
+          maxHoroscopesPerMonth: 0,
+          maxMatchesPerMonth: 0,
+          canPrintA4: true,
+          canExportPdf: true
+        },
+        subscriptionStartedAt: null,
+        subscriptionExpiresAt: null,
+        usageThisMonth: { horoscopes: 0, matches: 0 }
+      });
+    }
     const db = readDb();
     const plans = ensureSubscriptionPlans(db);
     const list = getUserCollectionByRole(db, req.user.role);

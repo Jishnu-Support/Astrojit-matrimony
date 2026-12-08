@@ -226,18 +226,8 @@ export default function CelestialDayBackdrop({ sunLeftPct = 65 }) {
           <line x1="33" y1="21" x2="34" y2="31" stroke="#EAE2D3" strokeWidth="2.2" />
         </g>
 
-        {/* Swaying Coconut Palm Trees Framing Far Left & Far Right */}
+        {/* Swaying Coconut Palm Tree Framing Right Temple Gopuram (Left side kept clear for text readability) */}
         <g>
-          {/* Left Palm */}
-          <path d="M96 205 Q92 166 104 128" stroke="#6B472E" strokeWidth="3.6" fill="none" />
-          <g transform="translate(104, 128)" stroke="#345E2C" strokeWidth="2.3" fill="none" strokeLinecap="round">
-            <path d="M0 0 Q-22 -8 -36 4" />
-            <path d="M0 0 Q-16 -20 -26 -22" />
-            <path d="M0 0 Q4 -24 14 -20" />
-            <path d="M0 0 Q22 -12 34 2" />
-            <path d="M0 0 Q18 2 26 14" />
-          </g>
-
           {/* Right Palms Framing Temple Gopuram */}
           <path d="M895 205 Q890 156 876 112" stroke="#6B472E" strokeWidth="3.8" fill="none" />
           <g transform="translate(876, 112)" stroke="#2F5929" strokeWidth="2.4" fill="none" strokeLinecap="round">

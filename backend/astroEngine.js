@@ -3770,6 +3770,113 @@ function getDailyPanchangam(dateStr, options = {}) {
     buildGrahaEntry('Ketu', ketuLon, true),
   ];
 
+  // 1. Daily Lagna Transition Table (12 Lagnas across 24h from Sunrise)
+  const getLagnaRasiAtMs = (utcMs) => {
+    const tObj = Astronomy.MakeTime(new Date(utcMs));
+    const tCent = tObj.tt / 36525.0;
+    const tlt = Astronomy.e_tilt(tObj);
+    const ay = normalizeDeg(23.857092 + (5029.0966 * tCent + 1.11161 * tCent * tCent) / 3600.0 + tlt.dpsi / 3600.0);
+    const gastD = normalizeDeg(Astronomy.SiderealTime(tObj) * 15.0);
+    const lst = normalizeDeg(gastD + lon);
+    const eps = tlt.tobl;
+    const ascR = Math.atan2(cosD(lst), -(sinD(lst) * cosD(eps) + Math.tan(lat * Math.PI / 180) * sinD(eps)));
+    const ascS = normalizeDeg(normalizeDeg(ascR * 180 / Math.PI) - ay);
+    return Math.floor(ascS / 30) % 12;
+  };
+
+  const lagnaTransitions = [];
+  const dayStartMs = sunriseUtcMs;
+  const dayEndMs = sunriseUtcMs + 24 * 3600 * 1000;
+  let segStartMs = dayStartMs;
+  let curLag = getLagnaRasiAtMs(dayStartMs);
+  const stepMs = 10 * 60 * 1000;
+  for (let ms = dayStartMs + stepMs; ms <= dayEndMs; ms += stepMs) {
+    const nextLag = getLagnaRasiAtMs(ms);
+    if (nextLag !== curLag) {
+      let lo = ms - stepMs;
+      let hi = ms;
+      for (let b = 0; b < 8; b++) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (getLagnaRasiAtMs(mid) === curLag) lo = mid;
+        else hi = mid;
+      }
+      const startDecLocal = ((segStartMs + utcOffset * 3600000) % 86400000) / 3600000;
+      const endDecLocal = ((hi + utcOffset * 3600000) % 86400000) / 3600000;
+      lagnaTransitions.push({
+        rasiIndex: curLag,
+        rasiName: RASHIS[curLag]?.name || '',
+        rasiTamil: RASHIS[curLag]?.tamil || '',
+        startTime: formatTime12Hr(startDecLocal),
+        endTime: formatTime12Hr(endDecLocal),
+        startMs: segStartMs,
+        endMs: hi,
+      });
+      curLag = nextLag;
+      segStartMs = hi;
+    }
+  }
+  if (segStartMs < dayEndMs && lagnaTransitions.length < 13) {
+    const startDecLocal = ((segStartMs + utcOffset * 3600000) % 86400000) / 3600000;
+    const endDecLocal = ((dayEndMs + utcOffset * 3600000) % 86400000) / 3600000;
+    lagnaTransitions.push({
+      rasiIndex: curLag,
+      rasiName: RASHIS[curLag]?.name || '',
+      rasiTamil: RASHIS[curLag]?.tamil || '',
+      startTime: formatTime12Hr(startDecLocal),
+      endTime: formatTime12Hr(endDecLocal),
+      startMs: segStartMs,
+      endMs: dayEndMs,
+    });
+  }
+
+  // 2. Traditional Tamil Nalla Neram & Gowri Nalla Neram (Morning & Evening by weekday 0=Sun..6=Sat)
+  const nallaNeramByDay = [
+    { morning: '07:45 AM - 08:45 AM', evening: '03:15 PM - 04:15 PM' },
+    { morning: '06:15 AM - 07:15 AM', evening: '04:45 PM - 05:45 PM' },
+    { morning: '07:45 AM - 08:45 AM', evening: '04:45 PM - 05:45 PM' },
+    { morning: '09:15 AM - 10:15 AM', evening: '04:45 PM - 05:45 PM' },
+    { morning: '10:45 AM - 11:45 AM', evening: '12:15 PM - 01:15 PM' },
+    { morning: '09:15 AM - 10:15 AM', evening: '04:45 PM - 05:45 PM' },
+    { morning: '07:45 AM - 08:45 AM', evening: '04:45 PM - 05:45 PM' },
+  ];
+  const gowriNallaByDay = [
+    { morning: '10:45 AM - 11:45 AM', evening: '01:45 PM - 02:45 PM' },
+    { morning: '09:15 AM - 10:15 AM', evening: '07:30 PM - 08:30 PM' },
+    { morning: '10:45 AM - 11:45 AM', evening: '07:30 PM - 08:30 PM' },
+    { morning: '10:45 AM - 11:45 AM', evening: '06:30 PM - 07:30 PM' },
+    { morning: '12:15 PM - 01:15 PM', evening: '06:30 PM - 07:30 PM' },
+    { morning: '12:15 PM - 01:15 PM', evening: '06:30 PM - 07:30 PM' },
+    { morning: '10:45 AM - 11:45 AM', evening: '09:30 PM - 10:30 PM' },
+  ];
+  const nallaNeram = nallaNeramByDay[weekdayIndex];
+  const gowriNallaNeram = gowriNallaByDay[weekdayIndex];
+
+  // 3. "Best Time Today" Smart Window Finder (excludes Rahu, Yamagandam, Gulika)
+  const parseSlotRangeDec = (rangeStr) => {
+    const m = String(rangeStr || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*-\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+    if (!m) return null;
+    const toDec = (h, min, ap) => {
+      let hr = parseInt(h, 10) % 12;
+      if (ap.toUpperCase() === 'PM') hr += 12;
+      return hr + parseInt(min, 10) / 60;
+    };
+    return [toDec(m[1], m[2], m[3]), toDec(m[4], m[5], m[6])];
+  };
+  const avoidRanges = [rahuKalam, yamagandam, gulikaKalam].map(parseSlotRangeDec).filter(Boolean);
+  const overlapsAvoid = (rangeStr) => {
+    const r = parseSlotRangeDec(rangeStr);
+    if (!r) return false;
+    return avoidRanges.some(([aS, aE]) => r[0] < aE && r[1] > aS);
+  };
+  const candidateSlots = [
+    { labelEn: 'Morning Nalla Neram', labelTa: 'காலை நல்ல நேரம்', time: nallaNeram.morning, purposeEn: 'New beginnings, travel & business deals', purposeTa: 'புதிய முயற்சி, பயணம் & வணிகம்' },
+    { labelEn: 'Gowri Morning Window', labelTa: 'கௌரி காலை நல்ல நேரம்', time: gowriNallaNeram.morning, purposeEn: 'Signing contracts, education & pujas', purposeTa: 'ஒப்பந்தம், கல்வி & பூஜை' },
+    { labelEn: 'Abhijit Muhurat', labelTa: 'அபிஜித் முகூர்த்தம்', time: abhijitMuhurat, purposeEn: 'Midday auspicious window for key tasks', purposeTa: 'மதிய முக்கிய சுப காரியங்கள்' },
+    { labelEn: 'Evening Nalla Neram', labelTa: 'மாலை நல்ல நேரம்', time: nallaNeram.evening, purposeEn: 'Family discussions, purchases & meetings', purposeTa: 'குடும்ப ஆலோசனை, கொள்முதல் & சந்திப்பு' },
+    { labelEn: 'Gowri Evening Window', labelTa: 'கௌரி மாலை நல்ல நேரம்', time: gowriNallaNeram.evening, purposeEn: 'Evening prayers, auspicious visits & planning', purposeTa: 'மாலை வழிபாடு & சுப திட்டமிடல்' },
+  ];
+  const bestTimesToday = candidateSlots.filter((c) => !overlapsAvoid(c.time)).slice(0, 3);
+
   const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const formattedDate = new Date(year, month - 1, day).toLocaleDateString('en-US', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
@@ -3815,7 +3922,11 @@ function getDailyPanchangam(dateStr, options = {}) {
       ayana,
       ritu
     },
-    gocharam
+    gocharam,
+    lagnaTransitions,
+    nallaNeram,
+    gowriNallaNeram,
+    bestTimesToday
   };
 }
 

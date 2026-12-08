@@ -292,8 +292,10 @@ export default function KundliMatchmaking() {
   const [selectedAstroId, setSelectedAstroId] = useState('');
   const [clientQuery, setClientQuery] = useState('');
 
-  // Subscription & Requests State
-  const [isSubscribed, setIsSubscribed] = useState(false);
+  // Subscription & Requests State (Only Super Admin bypasses subscription; Astrologers & Clients are subscription-based)
+  const isSuperAdmin = user?.role === 'company' && user?.adminLevel !== 'admin';
+  const [isSubscribed, setIsSubscribed] = useState(isSuperAdmin);
+  const hasFullAccess = isSuperAdmin || isSubscribed;
   const [requests, setRequests] = useState([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [submittingRequest, setSubmittingRequest] = useState(false);
@@ -324,7 +326,7 @@ export default function KundliMatchmaking() {
 
       // 2. Fetch my requests & subscription status
       const myReqData = await API.getMyMatchmakingRequests();
-      setIsSubscribed(Boolean(myReqData?.isSubscribed));
+      setIsSubscribed(isSuperAdmin || Boolean(myReqData?.isSubscribed));
       setRequests(myReqData?.requests || []);
 
       // Default selected astrologer (prefer client's referral code if any)
@@ -375,10 +377,10 @@ export default function KundliMatchmaking() {
     }
   };
 
-  // Subscribed User: Calculate Match by Themselves
+  // Subscribed / Privileged User: Calculate Match by Themselves
   const handleSelfCalculate = async (e) => {
     if (e) e.preventDefault();
-    if (!isSubscribed) return;
+    if (!hasFullAccess) return;
 
     setCalculatingSelf(true);
     setActionMessage(null);
@@ -450,7 +452,12 @@ export default function KundliMatchmaking() {
 
           {/* Subscription Status Badge */}
           <div className="flex items-center gap-2 self-stretch md:self-auto justify-between md:justify-end">
-            {isSubscribed ? (
+            {isSuperAdmin ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60">
+                <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+                {lang === 'ta' ? 'சூப்பர் அட்மின் முழு அணுகல்' : 'Super Admin Full Access'}
+              </span>
+            ) : isSubscribed ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60">
                 <Star className="w-3.5 h-3.5 text-amber-600 fill-amber-500" />
                 {MATCH_I18N.subscribedModeBadge[lang] || MATCH_I18N.subscribedModeBadge.en}
@@ -491,7 +498,8 @@ export default function KundliMatchmaking() {
         </div>
       )}
 
-      {/* 3. Subscription Banner & Toggle */}
+      {/* 3. Subscription Banner & Toggle (Hidden only for Super Admin; shown for Astrologers & Clients) */}
+      {!isSuperAdmin && (
       <div className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-start gap-3">
           <div className={`p-2.5 rounded-xl ${isSubscribed ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400' : 'bg-slate-100 dark:bg-stone-800/80 text-slate-600 dark:text-stone-400'}`}>
@@ -541,6 +549,7 @@ export default function KundliMatchmaking() {
           )}
         </button>
       </div>
+      )}
 
       {/* 4. Birth Coordinate Input Forms (Bride/Female Left & Groom/Male Right) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
