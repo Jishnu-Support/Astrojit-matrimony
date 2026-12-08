@@ -106,6 +106,8 @@ export const API = {
   getMyAppointments: () => apiRequest('/appointments/my', 'GET'),
   getAppointmentMessages: (id) => apiRequest(`/appointments/${id}/messages`, 'GET'),
   sendAppointmentMessage: (id, text) => apiRequest(`/appointments/${id}/messages`, 'POST', { text }),
+  getAppointmentRtcSignals: (id, since = 0) => apiRequest(`/appointments/${id}/rtc-signal?since=${since}`, 'GET'),
+  sendAppointmentRtcSignal: (id, type, payload = null) => apiRequest(`/appointments/${id}/rtc-signal`, 'POST', { type, payload }),
 
   // Astrologer
   searchClients: (q) => apiRequest(`/astrologer/search-client?q=${encodeURIComponent(q)}`, 'GET'),
@@ -191,6 +193,16 @@ export const API = {
   deleteVlog: (id) => apiRequest(`/vlogs/${id}`, 'DELETE'),
 
   // Private Platform Feedback & Support
+  getCompanyRevenuePayouts: () => apiRequest('/company/revenue-payouts', 'GET'),
+  createCompanyPayout: (data) => apiRequest('/company/payouts', 'POST', data),
+  getCompanyAppointments: () => apiRequest('/company/appointments', 'GET'),
+  updateCompanyAppointment: (id, data) => apiRequest(`/company/appointments/${id}`, 'PUT', data),
+  getCompanyOrders: () => apiRequest('/company/orders', 'GET'),
+  updateCompanyOrder: (id, data) => apiRequest(`/company/orders/${id}`, 'PUT', data),
+  getCompanyAnnouncements: () => apiRequest('/company/announcements', 'GET'),
+  createCompanyAnnouncement: (data) => apiRequest('/company/announcements', 'POST', data),
+  deleteCompanyAnnouncement: (id) => apiRequest(`/company/announcements/${id}`, 'DELETE'),
+  getCompanyBackup: () => apiRequest('/company/backup', 'GET'),
   getFeedback: () => apiRequest('/feedback', 'GET'),
   createFeedback: (data) => apiRequest('/feedback', 'POST', data),
   replyFeedback: (id, data) => apiRequest(`/feedback/${id}/reply`, 'POST', data),

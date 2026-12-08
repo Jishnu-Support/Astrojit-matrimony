@@ -17,11 +17,28 @@ import ActivityLogsPanel from '../components/ActivityLogsPanel';
 import AdManagerPanel from '../components/AdManagerPanel';
 import NumerologyView from '../components/NumerologyView';
 import SubscriptionPlansPanel from '../components/SubscriptionPlansPanel';
+import DailyPanchangam from '../components/DailyPanchangam';
+import KundliMatchmaking from '../components/KundliMatchmaking';
+import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
+import PrasannamView from '../components/PrasannamView';
+import BabyNamingView from '../components/BabyNamingView';
+import MedicalAstrologyView from '../components/MedicalAstrologyView';
+import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
+import AstrologyLibrary from '../components/AstrologyLibrary';
+import {
+  RevenuePayoutsPanel,
+  CompanyAppointmentsPanel,
+  CompanyOrdersPanel,
+  BroadcastAlertsPanel,
+  DataBackupExportPanel
+} from '../components/AdminOperationsPanels';
+import { useClientBirth } from '../context/ClientBirthContext';
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
   const isSuperAdmin = user?.adminLevel !== 'admin';
   const { lang, t } = useLang();
+  const { activeBirthData, calculatedHoroscope, refreshCalculations } = useClientBirth();
   const [internalTab, setInternalTab] = useState('overview');
   const activeTab = propTab || internalTab;
   const setActiveTab = (tab) => {
@@ -605,6 +622,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
             </div>
           )}
 
+          {/* TAB: DAILY PANCHANGAM */}
+          {activeTab === 'panchangam' && <DailyPanchangam />}
+
           {/* TAB: HOROSCOPE HUB */}
           {(activeTab === 'horoscope' || activeTab === 'thirukanitha' || activeTab === 'horoscope_pagers' || activeTab === 'pager') && (
             <HoroscopeHub
@@ -612,8 +632,38 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
             />
           )}
 
+          {/* TAB: MARRIAGE MATCH MAKING */}
+          {activeTab === 'matchmaking' && <KundliMatchmaking />}
+
+          {/* TAB: PANCHANGAM - MUHURTHAM */}
+          {activeTab === 'muhurtham' && <PanchangamMuhurthamSheet />}
+
+          {/* TAB: PRASANNAM (HORARY) */}
+          {activeTab === 'prasannam' && <PrasannamView />}
+
           {/* TAB: NUMEROLOGY */}
           {activeTab === 'numerology' && <NumerologyView />}
+
+          {/* TAB: BABY NAMING */}
+          {activeTab === 'baby-naming' && <BabyNamingView />}
+
+          {/* TAB: MEDICAL ASTROLOGY */}
+          {activeTab === 'medical' && (
+            <div className="space-y-4 sm:space-y-6">
+              <BirthDetailsIntakeCard
+                module="medical"
+                onCalculate={() => refreshCalculations()}
+              />
+              <MedicalAstrologyView
+                horoscope={calculatedHoroscope}
+                birthData={activeBirthData}
+                lang={lang}
+              />
+            </div>
+          )}
+
+          {/* TAB: ASTROJIT LIBRARY */}
+          {activeTab === 'library' && <AstrologyLibrary onNavigate={setActiveTab} />}
 
           {/* TAB: USER FEEDBACK INBOX */}
           {activeTab === 'feedback' && <FeedbackDesk />}
@@ -626,6 +676,27 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
           {/* TAB: SPONSORED AD MANAGER */}
           {activeTab === 'ads' && <AdManagerPanel />}
+
+          {/* TAB: #2 REVENUE & PAYOUT LEDGER */}
+          {activeTab === 'revenue' && (
+            <RevenuePayoutsPanel isSuperAdmin={isSuperAdmin} astrologers={astrologers} vendors={vendors} />
+          )}
+
+          {/* TAB: #3 PLATFORM-WIDE APPOINTMENTS MONITOR */}
+          {activeTab === 'appointments' && (
+            <CompanyAppointmentsPanel astrologers={astrologers} />
+          )}
+
+          {/* TAB: #4 MARKETPLACE ORDERS & REFUNDS */}
+          {activeTab === 'orders' && <CompanyOrdersPanel />}
+
+          {/* TAB: #5 BROADCAST NOTIFICATIONS & FESTIVAL ALERTS */}
+          {activeTab === 'broadcasts' && <BroadcastAlertsPanel />}
+
+          {/* TAB: #6 DATA EXPORT & BACKUP (SUPER ADMIN ONLY) */}
+          {activeTab === 'backup' && isSuperAdmin && (
+            <DataBackupExportPanel clients={clients} astrologers={astrologers} vendors={vendors} />
+          )}
 
           {/* TAB 2: CLIENTS */}
           {activeTab === 'clients' && (

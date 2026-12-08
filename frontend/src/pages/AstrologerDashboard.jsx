@@ -412,6 +412,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       consultationFee: user?.consultationFee || prefs.consultationFee || '500',
       consultationDuration: user?.consultationDuration || prefs.consultationDuration || '30 mins',
       workingHours: user?.workingHours || prefs.workingHours || '09:00 AM - 08:00 PM (Mon - Sat)',
+      googleMeetLink: user?.googleMeetLink || prefs.googleMeetLink || '',
       specializations: Array.isArray(user?.specializations)
         ? user.specializations
         : (Array.isArray(prefs.specializations) ? prefs.specializations : ['Thirukanitha Horoscope', 'Marriage Match Making', 'Prasannam']),
@@ -454,6 +455,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         consultationFee: user.consultationFee || prefs.consultationFee || '500',
         consultationDuration: user.consultationDuration || prefs.consultationDuration || '30 mins',
         workingHours: user.workingHours || prefs.workingHours || '09:00 AM - 08:00 PM (Mon - Sat)',
+        googleMeetLink: user.googleMeetLink || prefs.googleMeetLink || '',
         specializations: Array.isArray(user.specializations)
           ? user.specializations
           : (Array.isArray(prefs.specializations) ? prefs.specializations : ['Thirukanitha Horoscope', 'Marriage Match Making', 'Prasannam']),
@@ -493,6 +495,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         consultationFee: profileForm.consultationFee,
         consultationDuration: profileForm.consultationDuration,
         workingHours: profileForm.workingHours,
+        googleMeetLink: profileForm.googleMeetLink,
         specializations: profileForm.specializations,
         pagerHeader: profileForm.pagerHeader,
         invocation: profileForm.pagerHeader.invocation,
@@ -517,6 +520,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
           consultationFee: profileForm.consultationFee,
           consultationDuration: profileForm.consultationDuration,
           workingHours: profileForm.workingHours,
+          googleMeetLink: profileForm.googleMeetLink,
           specializations: profileForm.specializations
         }));
         window.dispatchEvent(new Event('astrojit-letterhead-updated'));
@@ -4846,6 +4850,25 @@ Shubham Bhavatu! 🙏`;
                     placeholder="09:00 AM - 08:00 PM (Mon - Sat)"
                     className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-xs text-slate-900 dark:text-stone-100 focus:bg-white focus:border-indigo-500 transition-colors"
                   />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1 flex items-center gap-1.5">
+                    <Video className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{lang === 'ta' ? 'கூகுள் மீட் இணைப்பு / ID (வீடியோ ஆலோசனை)' : 'Google Meet Link / Meeting ID (Video Consultation)'}</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={profileForm.googleMeetLink}
+                    onChange={(e) => setProfileForm(prev => ({ ...prev, googleMeetLink: e.target.value }))}
+                    placeholder="https://meet.google.com/abc-defg-hij or abc-defg-hij"
+                    className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-xs text-slate-900 dark:text-stone-100 focus:bg-white focus:border-emerald-500 transition-colors font-mono"
+                  />
+                  <p className="text-[10px] text-slate-500 dark:text-stone-400 mt-1">
+                    {lang === 'ta'
+                      ? 'ஆன்லைன் வீடியோ ஆலோசனைகளின் போது உங்கள் மற்றும் வாடிக்கையாளரின் அறையில் இந்த Google Meet இணைப்பு திறக்கப்படும்.'
+                      : 'Used in Consultations & Appointments for both you and your client to join Google Meet.'}
+                  </p>
                 </div>
 
                 <div>

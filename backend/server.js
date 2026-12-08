@@ -192,8 +192,17 @@ function logActivity({
       summary: String(summary || ''),
       ip: String(ip || ''),
     });
+    // Retain at least 6 months (183 days) of activity logs
+    const sixMonthsCutoff = Date.now() - 183 * 24 * 60 * 60 * 1000;
     if (db.activityLogs.length > 2000) {
-      db.activityLogs.length = 2000;
+      db.activityLogs = db.activityLogs.filter((entry, idx) => {
+        if (idx < 2000) return true;
+        const ts = Date.parse(entry?.timestamp || '');
+        return Number.isFinite(ts) ? ts >= sixMonthsCutoff : true;
+      });
+      if (db.activityLogs.length > 100000) {
+        db.activityLogs.length = 100000;
+      }
     }
     if (!existingDb) {
       writeDb(db);
@@ -219,12 +228,12 @@ app.get('/api/company/activity-logs', authenticate, (req, res) => {
       return acc;
     }, {});
     let logs = allLogs;
-    const { module, role, severity, limit = 500 } = req.query || {};
+    const { module, role, severity, limit = 2000 } = req.query || {};
     if (module && module !== 'all') logs = logs.filter((l) => l.module === module);
     if (role && role !== 'all') logs = logs.filter((l) => l.actorRole === role);
     if (severity && severity !== 'all') logs = logs.filter((l) => l.severity === severity);
-    const max = Math.min(1000, Math.max(10, parseInt(limit, 10) || 500));
-    res.json({ logs: logs.slice(0, max), total: logs.length, totalAll: allLogs.length, sectionCounts });
+    const max = Math.min(10000, Math.max(10, parseInt(limit, 10) || 2000));
+    res.json({ logs: logs.slice(0, max), total: logs.length, totalAll: allLogs.length, sectionCounts, retentionMonths: 6 });
   } catch (error) {
     res.status(500).json({ error: 'Failed to load activity logs' });
   }
@@ -1072,11 +1081,23 @@ app.put('/api/user/profile', authenticate, (req, res) => {
       
       const allowedAstro = [
         'name', 'email', 'address', 'specializations', 'experience', 'languages', 'bio',
-        'officeAddress', 'contactPerson', 'phone', 'mobile'
+        'officeAddress', 'contactPerson', 'phone', 'mobile',
+        'googleMeetLink', 'consultationFee', 'consultationDuration', 'workingHours'
       ];
       allowedAstro.forEach(field => {
         if (updates[field] !== undefined) db.astrologers[idx][field] = updates[field];
       });
+      if (db.astrologers[idx].googleMeetLink !== undefined) {
+        const rawMeet = String(db.astrologers[idx].googleMeetLink || '').trim();
+        if (!rawMeet) {
+          db.astrologers[idx].googleMeetLink = '';
+        } else if (/^https?:\/\//i.test(rawMeet)) {
+          db.astrologers[idx].googleMeetLink = rawMeet;
+        } else {
+          const code = rawMeet.replace(/^meet\.google\.com\//i, '').replace(/\s+/g, '');
+          db.astrologers[idx].googleMeetLink = `https://meet.google.com/${code}`;
+        }
+      }
 
       if (!db.astrologers[idx].pagerHeader) {
         db.astrologers[idx].pagerHeader = {
@@ -2749,6 +2770,18 @@ app.get('/api/appointments/my', authenticate, (req, res) => {
     myAppointments = db.appointments;
   }
 
+  // Attach astrologer's configured Google Meet link if available
+  myAppointments = myAppointments.map((apt) => {
+    if (apt.googleMeetLink) return apt;
+    const astro = (db.astrologers || []).find(
+      (x) =>
+        (apt.memberAstrologerId && x.id === apt.memberAstrologerId) ||
+        (apt.astrologerId && x.id === apt.astrologerId) ||
+        (apt.astrologerMobile && x.mobile && clean10DigitMobile(x.mobile) === clean10DigitMobile(apt.astrologerMobile))
+    );
+    return astro?.googleMeetLink ? { ...apt, googleMeetLink: astro.googleMeetLink } : apt;
+  });
+
   // Sort descending by date
   myAppointments.sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
 
@@ -2822,6 +2855,78 @@ app.post('/api/appointments/:id/messages', authenticate, (req, res) => {
     return res.status(201).json({ message: msg, messages: apt.messages });
   } catch (error) {
     return res.status(500).json({ error: 'Failed to send message.' });
+  }
+});
+
+// In-memory WebRTC signaling store per appointment room
+const rtcSignalRooms = new Map();
+function canAccessAppointmentRoom(req, apt) {
+  const userMob = clean10DigitMobile(req.user.mobile || '');
+  const isAssignedAstro =
+    req.user.role === 'company' ||
+    (req.user.role === 'astrologer' &&
+      (apt.astrologerId === req.user.id ||
+        apt.memberAstrologerId === req.user.id ||
+        (apt.astrologerMobile && clean10DigitMobile(apt.astrologerMobile) === userMob)));
+  const isOwningClient =
+    req.user.role === 'client' &&
+    ((apt.clientId && apt.clientId === req.user.id) ||
+      (apt.clientMobile && clean10DigitMobile(apt.clientMobile) === userMob));
+  return isAssignedAstro || isOwningClient;
+}
+
+app.get('/api/appointments/:id/rtc-signal', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const apt = (db.appointments || []).find((a) => a.id === req.params.id);
+    if (!apt) return res.status(404).json({ error: 'Appointment not found.' });
+    if (!canAccessAppointmentRoom(req, apt)) {
+      return res.status(403).json({ error: 'Unauthorized to access this consultation room.' });
+    }
+    const since = Number(req.query.since || 0);
+    const room = rtcSignalRooms.get(apt.id) || { seq: 0, signals: [] };
+    const signals = room.signals.filter((s) => s.seq > since && s.fromRole !== req.user.role);
+    return res.json({ signals, latestSeq: room.seq });
+  } catch (error) {
+    return res.status(500).json({ error: 'Failed to read signaling.' });
+  }
+});
+
+app.post('/api/appointments/:id/rtc-signal', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const apt = (db.appointments || []).find((a) => a.id === req.params.id);
+    if (!apt) return res.status(404).json({ error: 'Appointment not found.' });
+    if (!canAccessAppointmentRoom(req, apt)) {
+      return res.status(403).json({ error: 'Unauthorized to signal in this consultation room.' });
+    }
+    const type = String(req.body?.type || '').trim();
+    if (!['offer', 'answer', 'ice', 'bye', 'ready'].includes(type)) {
+      return res.status(400).json({ error: 'Invalid signal type.' });
+    }
+    let room = rtcSignalRooms.get(apt.id);
+    if (!room) {
+      room = { seq: 0, signals: [] };
+      rtcSignalRooms.set(apt.id, room);
+    }
+    if (type === 'offer') {
+      // Clear stale SDP/ICE when initiating a fresh call
+      room.signals = room.signals.filter((s) => s.type === 'ready');
+    }
+    room.seq += 1;
+    room.signals.push({
+      seq: room.seq,
+      fromRole: req.user.role,
+      type,
+      payload: req.body?.payload || null,
+      ts: Date.now(),
+    });
+    if (room.signals.length > 80) {
+      room.signals = room.signals.slice(-80);
+    }
+    return res.status(201).json({ seq: room.seq });
+  } catch (error) {
+    return res.status(500).json({ error: 'Failed to send signal.' });
   }
 });
 
@@ -3406,6 +3511,170 @@ app.get('/api/company/products', authenticate, (req, res) => {
   if (!authCtx) return;
   const { db } = authCtx;
   res.json(db.products);
+});
+
+// #2: Revenue, Payments & Payout Ledger
+app.get('/api/company/revenue-payouts', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const appointments = db.appointments || [];
+  const orders = db.orders || [];
+  const payouts = db.payouts || [];
+
+  const consultationRevenue = appointments
+    .filter((a) => a.status !== 'cancelled')
+    .reduce((sum, a) => sum + (Number(a.fee) || 500), 0);
+  const marketplaceRevenue = orders
+    .filter((o) => o.status !== 'cancelled' && o.status !== 'refunded')
+    .reduce((sum, o) => sum + (Number(o.totalAmount || o.amount) || 0), 0);
+  const totalSettledPayouts = payouts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+  res.json({
+    summary: {
+      consultationRevenue,
+      marketplaceRevenue,
+      totalGrossRevenue: consultationRevenue + marketplaceRevenue,
+      totalSettledPayouts,
+      totalAppointments: appointments.length,
+      totalOrders: orders.length
+    },
+    payouts: [...payouts].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+  });
+});
+
+app.post('/api/company/payouts', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const { recipientType = 'astrologer', recipientName, amount, referenceId = '', notes = '' } = req.body || {};
+  const numAmt = Number(amount);
+  if (!recipientName || !Number.isFinite(numAmt) || numAmt <= 0) {
+    return res.status(400).json({ error: 'Recipient name and positive amount are required.' });
+  }
+  if (!Array.isArray(db.payouts)) db.payouts = [];
+  const entry = {
+    id: 'pay-' + uuidv4().substring(0, 8),
+    recipientType,
+    recipientName: String(recipientName).trim(),
+    amount: numAmt,
+    referenceId: String(referenceId).trim(),
+    notes: String(notes).trim(),
+    status: 'settled',
+    recordedBy: req.user.name || req.user.email,
+    createdAt: new Date().toISOString()
+  };
+  db.payouts.push(entry);
+  writeDb(db);
+  return res.status(201).json({ payout: entry });
+});
+
+// #3: Platform-Wide Appointments & Consultation Monitor
+app.get('/api/company/appointments', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const list = [...(db.appointments || [])].sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
+  res.json(list);
+});
+
+app.put('/api/company/appointments/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const idx = (db.appointments || []).findIndex((a) => a.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Appointment not found.' });
+  const { status, astrologerId, astrologerName } = req.body || {};
+  if (status) db.appointments[idx].status = status;
+  if (astrologerId) db.appointments[idx].astrologerId = astrologerId;
+  if (astrologerName) db.appointments[idx].astrologerName = astrologerName;
+  db.appointments[idx].updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ appointment: db.appointments[idx] });
+});
+
+// #4: Marketplace Order & Refund Management
+app.get('/api/company/orders', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const list = [...(db.orders || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  res.json(list);
+});
+
+app.put('/api/company/orders/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const idx = (db.orders || []).findIndex((o) => o.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Order not found.' });
+  const { status, refundNote } = req.body || {};
+  if (status) db.orders[idx].status = status;
+  if (refundNote !== undefined) db.orders[idx].refundNote = String(refundNote).trim();
+  db.orders[idx].updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ order: db.orders[idx] });
+});
+
+// #5: Broadcast Notifications & Festival Alerts
+app.get('/api/company/announcements', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const list = [...(db.announcements || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  res.json(list);
+});
+
+app.post('/api/company/announcements', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const { title, message, audience = 'all', priority = 'normal' } = req.body || {};
+  if (!title || !message) return res.status(400).json({ error: 'Title and message are required.' });
+  if (!Array.isArray(db.announcements)) db.announcements = [];
+  const item = {
+    id: 'ann-' + uuidv4().substring(0, 8),
+    title: String(title).trim(),
+    message: String(message).trim(),
+    audience,
+    priority,
+    createdBy: req.user.name || req.user.email,
+    createdAt: new Date().toISOString()
+  };
+  db.announcements.push(item);
+  writeDb(db);
+  res.status(201).json({ announcement: item });
+});
+
+app.delete('/api/company/announcements/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  db.announcements = (db.announcements || []).filter((a) => a.id !== req.params.id);
+  writeDb(db);
+  res.json({ ok: true });
+});
+
+// #6: Full Platform Backup JSON Export (Super Admin Only)
+app.get('/api/company/backup', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const safeClients = (db.clients || []).map(({ passwordHash, ...c }) => c);
+  const safeAstros = (db.astrologers || []).map(({ passwordHash, ...a }) => a);
+  const safeVendors = (db.vendors || []).map(({ passwordHash, ...v }) => v);
+  res.json({
+    exportedAt: new Date().toISOString(),
+    clients: safeClients,
+    astrologers: safeAstros,
+    vendors: safeVendors,
+    products: db.products || [],
+    orders: db.orders || [],
+    appointments: db.appointments || [],
+    payouts: db.payouts || [],
+    announcements: db.announcements || [],
+    matrimonyProfiles: db.matrimonyProfiles || []
+  });
 });
 
 // Company Admin & Super Admin: Matrimony Profiles Management
@@ -4544,12 +4813,12 @@ app.get('/api/company/activity-logs', authenticate, (req, res) => {
       return acc;
     }, {});
     let logs = allLogs;
-    const { module, role, severity, limit = 500 } = req.query || {};
+    const { module, role, severity, limit = 2000 } = req.query || {};
     if (module && module !== 'all') logs = logs.filter((l) => l.module === module);
     if (role && role !== 'all') logs = logs.filter((l) => l.actorRole === role);
     if (severity && severity !== 'all') logs = logs.filter((l) => l.severity === severity);
-    const max = Math.min(1000, Math.max(10, parseInt(limit, 10) || 500));
-    res.json({ logs: logs.slice(0, max), total: logs.length, totalAll: allLogs.length, sectionCounts });
+    const max = Math.min(10000, Math.max(10, parseInt(limit, 10) || 2000));
+    res.json({ logs: logs.slice(0, max), total: logs.length, totalAll: allLogs.length, sectionCounts, retentionMonths: 6 });
   } catch (error) {
     res.status(500).json({ error: 'Failed to load activity logs' });
   }

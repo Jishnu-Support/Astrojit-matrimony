@@ -40,7 +40,7 @@ export default function ActivityLogsPanel() {
 
   const loadLogs = () => {
     setLoading(true);
-    API.getActivityLogs({ limit: 500 })
+    API.getActivityLogs({ limit: 5000 })
       .then((res) => {
         setLogs(res?.logs || []);
         setSectionCounts(res?.sectionCounts || {});
@@ -99,6 +99,9 @@ export default function ActivityLogsPanel() {
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/50 text-[#7A1A22] dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
               <ShieldCheck className="w-3.5 h-3.5" />
               {tr('Company Admin & Super Admin Audit Trail', 'நிர்வாகி செயல்பாட்டு தணிக்கை')}
+            </span>
+            <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
+              {tr('6 Months Retention', '6 மாத பதிவு சேமிப்பு')}
             </span>
             <h2 className="mt-1.5 text-lg sm:text-xl font-black text-slate-900 dark:text-stone-100 flex items-center gap-2">
               <Activity className="w-5 h-5 text-[#7A1A22] dark:text-amber-300" />

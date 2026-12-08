@@ -3,7 +3,7 @@ import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope, IndianRupee, Database
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -41,17 +41,30 @@ export default function Sidebar({
       case 'company': {
         const isSuperAdmin = user?.adminLevel !== 'admin';
         const companyModules = [
+          // Important Admin, Revenue, User & Operations Modules (Top)
           { id: 'overview', label: tr('System Overview', 'கணினி கண்ணோட்டம்'), icon: Shield, badge: isSuperAdmin ? 'Super' : 'Admin' },
+          { id: 'revenue', label: tr('Revenue & Payouts', 'வருவாய் & பட்டுவாடா'), icon: IndianRupee, badge: 'Ledger' },
           { id: 'clients', label: tr('All Clients', 'வாடிக்கையாளர்கள்'), icon: Users },
           { id: 'astrologers', label: tr('Astrologer Network', 'ஜோதிடர்கள்'), icon: Compass },
-          { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
-          { id: 'numerology', label: tr('Numerology', 'எண் கணிதம்'), icon: Hash, badge: 'NEW' },
+          { id: 'appointments', label: tr('All Appointments', 'அனைத்து முன்பதிவுகள்'), icon: Clock },
           { id: 'vendors', label: tr('Certified Vendors', 'வணிகர்கள்'), icon: Store },
           { id: 'products', label: tr('Marketplace Inventory', 'சந்தை இருப்பு'), icon: ShoppingBag },
+          { id: 'orders', label: tr('Orders & Refunds', 'ஆர்டர்கள் & பணம் திரும்ப'), icon: ShoppingBag, badge: 'New' },
           { id: 'matrimony', label: tr('Matrimony Hub', 'திருமண மையம்'), icon: HeartHandshake, isMatrimonyTab: true },
-          { id: 'feedback', label: tr('User Feedback', 'பயனர் கருத்துக்கள்'), icon: MessageSquare, badge: 'Admin' },
-          { id: 'activity_logs', label: tr('Activity Logs', 'செயல்பாட்டுப் பதிவுகள்'), icon: Activity, badge: 'Audit' },
+          { id: 'broadcasts', label: tr('Broadcast Alerts', 'அறிவிப்புகள்'), icon: Megaphone, badge: 'Alert' },
           { id: 'ads', label: tr('Ad Manager', 'விளம்பர மேலாண்மை'), icon: Megaphone, badge: 'Ads' },
+          { id: 'activity_logs', label: tr('Activity Logs', 'செயல்பாட்டுப் பதிவுகள்'), icon: Activity, badge: 'Audit' },
+          { id: 'feedback', label: tr('User Feedback', 'பயனர் கருத்துக்கள்'), icon: MessageSquare, badge: 'Admin' },
+          // Regular Astrology & Portal Modules (Bottom)
+          { id: 'panchangam', label: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'), icon: Calendar, badge: 'Live' },
+          { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
+          { id: 'matchmaking', label: tr('Marriage Match Making', 'திருமணப் பொருத்தம்'), icon: HeartHandshake },
+          { id: 'muhurtham', label: tr('Panchangam - Muhurtham', 'பஞ்சாங்கம் - முகூர்த்தம்'), icon: Sparkles },
+          { id: 'prasannam', label: tr('Prasannam (Horary)', 'பிரசன்ன ஜாதகம்'), icon: Sparkles, badge: 'NEW' },
+          { id: 'numerology', label: tr('Numerology', 'எண் கணிதம்'), icon: Hash, badge: 'NEW' },
+          { id: 'baby-naming', label: tr('Baby Naming', 'குழந்தை பெயர் சூட்டல்'), icon: Baby, badge: 'NEW' },
+          { id: 'medical', label: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'), icon: Stethoscope, badge: 'NEW' },
+          { id: 'library', label: tr('AstroJit Library', 'ஆஸ்ட்ரோஜித் நூலகம்'), icon: BookOpen, badge: 'NEW' },
         ];
         if (isSuperAdmin) {
           companyModules.splice(1, 0,
@@ -68,6 +81,12 @@ export default function Sidebar({
               badge: 'Plans'
             }
           );
+          companyModules.splice(15, 0, {
+            id: 'backup',
+            label: tr('Data Export & Backup', 'தரவு காப்பு & ஏற்றுமதி'),
+            icon: Database,
+            badge: 'Backup'
+          });
         }
         return companyModules;
       }
