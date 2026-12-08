@@ -549,6 +549,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   const [loadingClient, setLoadingClient] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [referredData, setReferredData] = useState({ totalReferred: 0, clients: [] });
+  const [referredCategoryFilter, setReferredCategoryFilter] = useState('all'); // 'all' | 'horoscope' | 'matchmaking'
   const [loadingReferred, setLoadingReferred] = useState(false);
 
   // Instantly load/refresh referred clients list
@@ -1009,6 +1010,47 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       const activeP1Horoscope = isP1Manual ? manualPerson1Horoscope : calculatedHoroscope;
       const p1Gender = isP1Manual ? (manualPerson1Details.gender || 'female') : (activeBirthData?.gender || 'female');
       const isP1Male = (p1Gender || 'female').toLowerCase() === 'male';
+      const p2Gender = isP1Male ? 'female' : 'male';
+
+      // Auto-record manually entered Bride / Groom as Matchmaking clients if not already saved
+      const saveManualMatchClientIfNeeded = async (details, genderVal) => {
+        const cName = (details?.name || '').trim();
+        const cDob = String(details?.dob || '').slice(0, 10);
+        const cPlace = (details?.dobPlace || details?.city || '').trim();
+        if (!cName || !cDob) return false;
+        const alreadyInList = (referredData?.clients || []).some(
+          (c) =>
+            (c.name || '').trim().toLowerCase() === cName.toLowerCase() &&
+            String(c.dob || '').slice(0, 10) === cDob
+        );
+        if (alreadyInList) return false;
+        try {
+          await API.registerAstrologerClient({
+            name: cName,
+            gender: genderVal,
+            dob: cDob,
+            dobTime: details.dobTime || '09:15:00',
+            dobTime12: details.dobTime12 || '',
+            dobPlace: cPlace || 'Salem',
+            city: cPlace || 'Salem',
+            latitude: details.lat ? String(details.lat) : '',
+            longitude: details.lon ? String(details.lon) : '',
+            clientCategory: 'matchmaking',
+          });
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      let savedAnyManual = false;
+      if (isP1Manual) {
+        if (await saveManualMatchClientIfNeeded(manualPerson1Details, p1Gender)) savedAnyManual = true;
+      }
+      if (await saveManualMatchClientIfNeeded(partnerDetails, p2Gender)) savedAnyManual = true;
+      if (savedAnyManual) {
+        loadReferredClients();
+      }
 
       const p1Nak = activeP1Horoscope?.summary?.nakshatraEn ||
         activeP1Horoscope?.summary?.nakshatra ||
@@ -4253,28 +4295,78 @@ Shubham Bhavatu! 🙏`;
             <div className="text-center py-10 text-slate-400 text-xs">
               {t('noReferredClientsYet')}
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
-                    <th className="py-2 px-2.5">Client ID</th>
-                    <th className="py-2 px-2.5">{t('thClientName')}</th>
-                    <th className="py-2 px-2.5">{t('thMobile')}</th>
-                    <th className="py-2 px-2.5">{t('thDobTime')}</th>
-                    <th className="py-2 px-2.5">{t('thBirthPlace')}</th>
-                    <th className="py-2 px-2.5 text-right">{t('thAction')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                  {referredData.clients.map((cl) => (
-                    <tr key={cl.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
-                      <td className="py-2.5 px-2.5 font-mono text-[11px] font-bold text-indigo-700 dark:text-indigo-400">
-                        <span className="bg-indigo-50 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800/50 px-2 py-0.5 rounded-md">
-                          {cl.clientCode || 'CLI-Client'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100">{cl.name}</td>
+          ) : (() => {
+            const getClientCats = (cl) => (Array.isArray(cl.categories) && cl.categories.length ? cl.categories : [cl.clientCategory || 'horoscope']);
+            const horoscopeClientsCount = referredData.clients.filter((cl) => getClientCats(cl).includes('horoscope')).length;
+            const matchmakingClientsCount = referredData.clients.filter((cl) => getClientCats(cl).includes('matchmaking')).length;
+            const filteredReferredClients = referredData.clients.filter((cl) => {
+              if (referredCategoryFilter === 'all') return true;
+              return getClientCats(cl).includes(referredCategoryFilter);
+            });
+            return (
+              <div className="space-y-3">
+                {/* Category Differentiation Tabs */}
+                <div className="flex flex-wrap items-center gap-2 pb-1">
+                  {[
+                    { id: 'all', label: lang === 'ta' ? `அனைத்தும் (${referredData.clients.length})` : `All Clients (${referredData.clients.length})` },
+                    { id: 'horoscope', label: lang === 'ta' ? `ஜாதக வாடிக்கையாளர்கள் (${horoscopeClientsCount})` : `Horoscope Clients (${horoscopeClientsCount})` },
+                    { id: 'matchmaking', label: lang === 'ta' ? `திருமணப் பொருத்த வாடிக்கையாளர்கள் (${matchmakingClientsCount})` : `Marriage Match Making Clients (${matchmakingClientsCount})` }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setReferredCategoryFilter(tab.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                        referredCategoryFilter === tab.id
+                          ? (tab.id === 'matchmaking'
+                              ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                              : 'bg-indigo-600 text-white border-indigo-600 shadow-xs')
+                          : 'bg-slate-50 dark:bg-stone-900 text-slate-700 dark:text-stone-300 border-slate-200 dark:border-stone-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
+                        <th className="py-2 px-2.5">Client ID</th>
+                        <th className="py-2 px-2.5">{t('thClientName')}</th>
+                        <th className="py-2 px-2.5">{lang === 'ta' ? 'வகை' : 'Category'}</th>
+                        <th className="py-2 px-2.5">{t('thMobile')}</th>
+                        <th className="py-2 px-2.5">{t('thDobTime')}</th>
+                        <th className="py-2 px-2.5">{t('thBirthPlace')}</th>
+                        <th className="py-2 px-2.5 text-right">{t('thAction')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
+                      {filteredReferredClients.map((cl) => {
+                        const cats = getClientCats(cl);
+                        return (
+                        <tr key={cl.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
+                          <td className="py-2.5 px-2.5 font-mono text-[11px] font-bold text-indigo-700 dark:text-indigo-400">
+                            <span className="bg-indigo-50 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800/50 px-2 py-0.5 rounded-md">
+                              {cl.clientCode || 'CLI-Client'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100">{cl.name}</td>
+                          <td className="py-2.5 px-2.5">
+                            <div className="flex flex-wrap gap-1">
+                              {cats.includes('horoscope') && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50">
+                                  {lang === 'ta' ? 'ஜாதகம்' : 'Horoscope'}
+                                </span>
+                              )}
+                              {cats.includes('matchmaking') && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50">
+                                  {lang === 'ta' ? 'திருமணப் பொருத்தம்' : 'Match Making'}
+                                </span>
+                              )}
+                            </div>
+                          </td>
                       <td className="py-2.5 px-2.5 font-mono font-bold">
                         {cl.mobile ? (
                           <span className="text-amber-800 dark:text-amber-300">{cl.mobile}</span>
@@ -4348,11 +4440,14 @@ Shubham Bhavatu! 🙏`;
                         </div>
                       </td>
                     </tr>
-                  ))}
+                        );
+                      })}
                 </tbody>
               </table>
             </div>
-          )}
+              </div>
+            );
+          })()}
         </div>
       )}
 

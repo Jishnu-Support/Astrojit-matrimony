@@ -1537,7 +1537,9 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
       coordinates = '',
       dobTime12 = '',
       starBasis = 'moon',
+      clientCategory = 'horoscope',
     } = req.body;
+    const normalizedCategory = clientCategory === 'matchmaking' ? 'matchmaking' : 'horoscope';
 
     const cleanMobile = clean10DigitMobile(mobile || req.body.username || '');
     if (!name || !name.trim()) {
@@ -1576,6 +1578,14 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
         }),
       );
       if (exactMatch) {
+        const prevCats = Array.isArray(exactMatch.categories)
+          ? exactMatch.categories
+          : [exactMatch.clientCategory || 'horoscope'];
+        if (!prevCats.includes(normalizedCategory)) {
+          exactMatch.categories = [...prevCats, normalizedCategory];
+          if (!exactMatch.clientCategory) exactMatch.clientCategory = normalizedCategory;
+          writeDb(db);
+        }
         const { passwordHash: _, ...safeMatch } = exactMatch;
         return res.status(409).json({
           error: 'This profile is already saved.',
@@ -1635,12 +1645,19 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
       client.passwordHash = passwordHash;
       client.mobile = cleanMobile;
       client.username = cleanMobile;
+      const existingCats = Array.isArray(client.categories)
+        ? client.categories
+        : [client.clientCategory || 'horoscope'];
+      client.categories = existingCats.includes(normalizedCategory) ? existingCats : [...existingCats, normalizedCategory];
+      client.clientCategory = client.clientCategory || normalizedCategory;
       client.updatedAt = new Date().toISOString();
     } else {
       // Create new client
       client = {
         id: 'client-' + uuidv4().substring(0, 8),
         clientCode,
+        clientCategory: normalizedCategory,
+        categories: [normalizedCategory],
         name: name.trim(),
         fatherName: fatherName.trim(),
         motherName: motherName.trim(),
