@@ -65,12 +65,13 @@ import GuruMatchCard from '../components/GuruMatchCard';
 import DasaSandhiMatchCard from '../components/DasaSandhiMatchCard';
 import MatchingNakshatrasCard from '../components/MatchingNakshatrasCard';
 import HoroscopeHub from '../components/HoroscopeHub';
+import MedicalAstrologyView from '../components/MedicalAstrologyView';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
 import { MATCH_I18N, ASHTAKOOTA_I18N } from '../matchmakingI18n';
 import { useClientBirth, to24HourTime, parse12HourTime } from '../context/ClientBirthContext';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
-import { DEFAULT_LETTERHEAD_TA, DEFAULT_LETTERHEAD_EN, getInitialLetterhead } from '../components/LetterheadBrandingModal';
+import { DEFAULT_LETTERHEAD_TA, DEFAULT_LETTERHEAD_EN, EMPTY_LETTERHEAD, getInitialLetterhead, hasLetterheadDetails } from '../components/LetterheadBrandingModal';
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 import { GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
@@ -391,32 +392,57 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   };
 
   // Astrologer Profile & 1-Pager Header Form State
-  const [profileForm, setProfileForm] = useState({
-    name: user?.name || '',
-    email: user?.email || '',
-    mobile: user?.mobile || '',
-    experience: user?.experience || '',
-    languages: user?.languages || '',
-    bio: user?.bio || '',
-    address: user?.address || '',
-    pagerHeader: {
-      invocation: user?.pagerHeader?.invocation || '',
-      line1: user?.pagerHeader?.line1 || user?.brandLine1 || '',
-      line2: user?.pagerHeader?.line2 || user?.brandLine2 || '',
-      address1: user?.pagerHeader?.address1 || user?.address1 || '',
-      address2: user?.pagerHeader?.address2 || user?.address2 || '',
-      phoneEmail: user?.pagerHeader?.phoneEmail || user?.phoneEmail || '',
-      astrologerLogo: user?.pagerHeader?.astrologerLogo || ''
+  const loadSavedAstroPrefs = () => {
+    try {
+      return JSON.parse(localStorage.getItem('astrojit_astro_prefs') || '{}');
+    } catch {
+      return {};
     }
+  };
+  const [profileForm, setProfileForm] = useState(() => {
+    const prefs = loadSavedAstroPrefs();
+    return {
+      name: user?.name || '',
+      email: user?.email || '',
+      mobile: user?.mobile || '',
+      experience: user?.experience || '',
+      languages: user?.languages || '',
+      bio: user?.bio || '',
+      address: user?.address || '',
+      consultationFee: user?.consultationFee || prefs.consultationFee || '500',
+      consultationDuration: user?.consultationDuration || prefs.consultationDuration || '30 mins',
+      workingHours: user?.workingHours || prefs.workingHours || '09:00 AM - 08:00 PM (Mon - Sat)',
+      specializations: Array.isArray(user?.specializations)
+        ? user.specializations
+        : (Array.isArray(prefs.specializations) ? prefs.specializations : ['Thirukanitha Horoscope', 'Marriage Match Making', 'Prasannam']),
+      pagerHeader: {
+        invocation: user?.pagerHeader?.invocation || '',
+        line1: user?.pagerHeader?.line1 || user?.brandLine1 || '',
+        line2: user?.pagerHeader?.line2 || user?.brandLine2 || '',
+        address1: user?.pagerHeader?.address1 || user?.address1 || '',
+        address2: user?.pagerHeader?.address2 || user?.address2 || '',
+        phoneEmail: user?.pagerHeader?.phoneEmail || user?.phoneEmail || '',
+        astrologerLogo: user?.pagerHeader?.astrologerLogo || ''
+      }
+    };
   });
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSuccessMsg, setProfileSuccessMsg] = useState('');
   const [letterheadSuccessMsg, setLetterheadSuccessMsg] = useState('');
+  const [dismissedFirstLoginPrompt, setDismissedFirstLoginPrompt] = useState(() => {
+    try {
+      return localStorage.getItem(`astrojit_dismiss_profile_prompt_${user?.id || 'astro'}`) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const needsFirstLoginSetup = Boolean(user && !hasLetterheadDetails(user) && !dismissedFirstLoginPrompt && activeTab !== 'profile');
 
   // Keep profileForm synced with logged in astrologer profile
   useEffect(() => {
     if (user) {
       const initLh = getInitialLetterhead(user, lang === 'ta');
+      const prefs = loadSavedAstroPrefs();
       setProfileForm({
         name: user.name || '',
         email: user.email || '',
@@ -425,6 +451,12 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         languages: user.languages || '',
         bio: user.bio || '',
         address: user.address || '',
+        consultationFee: user.consultationFee || prefs.consultationFee || '500',
+        consultationDuration: user.consultationDuration || prefs.consultationDuration || '30 mins',
+        workingHours: user.workingHours || prefs.workingHours || '09:00 AM - 08:00 PM (Mon - Sat)',
+        specializations: Array.isArray(user.specializations)
+          ? user.specializations
+          : (Array.isArray(prefs.specializations) ? prefs.specializations : ['Thirukanitha Horoscope', 'Marriage Match Making', 'Prasannam']),
         pagerHeader: {
           invocation: initLh.invocation || '',
           line1: initLh.line1 || '',
@@ -458,6 +490,10 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         experience: profileForm.experience,
         languages: profileForm.languages,
         bio: profileForm.bio,
+        consultationFee: profileForm.consultationFee,
+        consultationDuration: profileForm.consultationDuration,
+        workingHours: profileForm.workingHours,
+        specializations: profileForm.specializations,
         pagerHeader: profileForm.pagerHeader,
         invocation: profileForm.pagerHeader.invocation,
         brandLine1: profileForm.pagerHeader.line1,
@@ -476,6 +512,12 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         localStorage.setItem('astrojit_letterhead_v1', JSON.stringify({
           ...existing,
           ...profileForm.pagerHeader
+        }));
+        localStorage.setItem('astrojit_astro_prefs', JSON.stringify({
+          consultationFee: profileForm.consultationFee,
+          consultationDuration: profileForm.consultationDuration,
+          workingHours: profileForm.workingHours,
+          specializations: profileForm.specializations
         }));
         window.dispatchEvent(new Event('astrojit-letterhead-updated'));
       } catch {
@@ -1325,18 +1367,6 @@ Shubham Bhavatu! 🙏`;
                 <Radio className={`w-3 h-3 ${isOnline ? 'text-emerald-600 animate-pulse' : 'text-slate-400'}`} />
                 {isOnline ? t('onlineAccepting') : t('offlineStatus')}
               </button>
-
-              <button
-                onClick={() => setActiveTab('profile')}
-                className={`text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer ${
-                  activeTab === 'profile'
-                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                    : 'bg-indigo-50/80 dark:bg-indigo-950/35 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800/50'
-                }`}
-              >
-                <Edit3 className="w-3 h-3" />
-                <span>{lang === 'ta' ? 'சுயவிவரம் & 1-பேஜர் முகப்பு' : 'Edit Profile & 1-Pager Header'}</span>
-              </button>
             </div>
 
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-stone-100 flex items-center gap-2">
@@ -1390,7 +1420,7 @@ Shubham Bhavatu! 🙏`;
           </div>
         </div>
 
-        {/* Tab Switcher */}
+        {/* Tab Switcher (Header Scroll Section) */}
         <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-100 dark:border-stone-800 overflow-x-auto touch-pan-x no-scrollbar whitespace-nowrap">
           <button
             onClick={() => setActiveTab('panchangam')}
@@ -1414,6 +1444,21 @@ Shubham Bhavatu! 🙏`;
             <span>{lang === 'ta' ? 'ஜாதகம்' : 'Horoscope'}</span>
           </button>
           <button
+            onClick={() => setActiveTab('matchmaking')}
+            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'matchmaking'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
+            }`}
+          >
+            <span>{lang === 'ta' ? 'திருமணப் பொருத்தம்' : 'Marriage Match Making'}</span>
+            {pendingMatchCount > 0 && (
+              <span className="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.2 rounded-full">
+                {pendingMatchCount}
+              </span>
+            )}
+          </button>
+          <button
             onClick={() => setActiveTab('search')}
             className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'search'
@@ -1424,21 +1469,6 @@ Shubham Bhavatu! 🙏`;
             {lang === 'ta' ? 'வாடிக்கையாளர் ஜாதக வரலாறு' : 'Client Horoscope History'}
           </button>
           <button
-            onClick={() => setActiveTab('matchmaking')}
-            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'matchmaking'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
-            }`}
-          >
-            <span>{lang === 'ta' ? 'பொருத்த ஆய்வுக் கோரிக்கைகள்' : 'Matchmaking Requests'}</span>
-            {pendingMatchCount > 0 && (
-              <span className="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.2 rounded-full">
-                {pendingMatchCount}
-              </span>
-            )}
-          </button>
-          <button
             onClick={() => setActiveTab('appointments')}
             className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'appointments'
@@ -1447,7 +1477,7 @@ Shubham Bhavatu! 🙏`;
             }`}
           >
             <Calendar className="w-3.5 h-3.5" />
-            <span>{lang === 'ta' ? 'ஆலோசனை & முன்பதிவுகள்' : 'Consultations & Appointments'}</span>
+            <span>{lang === 'ta' ? 'ஆலோசனை & முன்பதிவுகள்' : 'Consultation & Appointments'}</span>
             {pendingAptCount > 0 && (
               <span className="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.2 rounded-full">
                 {pendingAptCount}
@@ -1462,31 +1492,52 @@ Shubham Bhavatu! 🙏`;
                 : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
             }`}
           >
-            {t('tabReferred')} ({referredData.totalReferred})
-          </button>
-          <button
-            onClick={() => setActiveTab('muhurtham')}
-            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'muhurtham'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
-            }`}
-          >
-            {lang === 'ta' ? 'பஞ்சாங்கம் - முகூர்த்தம்' : 'Panchangam - Muhurtham'}
-          </button>
-          <button
-            onClick={() => setActiveTab('profile')}
-            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'profile'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
-            }`}
-          >
-            <Edit3 className="w-3.5 h-3.5" />
-            <span>{lang === 'ta' ? 'சுயவிவரம் & 1-பேஜர்' : 'Profile & 1-Pager'}</span>
+            {lang === 'ta' ? 'பரிந்துரைக்கப்பட்ட வாடிக்கையாளர்கள்' : 'Referred Clients'} ({referredData.totalReferred})
           </button>
         </div>
       </div>
+
+      {/* First-Login Profile & Letterhead Onboarding Notification */}
+      {needsFirstLoginSetup && (
+        <div className="bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-700/60 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <div className="font-extrabold text-amber-950 dark:text-amber-200">
+                {lang === 'ta'
+                  ? 'உங்கள் ஜோதிடர் சுயவிவரம் & 1-பேஜர் தலைப்பு விவரங்களை உள்ளிடவும்'
+                  : 'Complete Your Astrologer Profile & 1-Pager Letterhead Details'}
+              </div>
+              <p className="text-amber-800 dark:text-amber-300/90 mt-0.5">
+                {lang === 'ta'
+                  ? 'நீங்கள் விவரங்களை உள்ளிடவில்லை என்றால், அச்சுத் தாளில் அந்தப் பகுதிகள் காலியாக (Blank) விடப்படும்.'
+                  : 'Enter your center name, address, contact info, and fees for your printed reports. Any unfilled details will remain blank.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition-colors"
+            >
+              {lang === 'ta' ? 'இப்போது உள்ளிடு' : 'Enter Details Now'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDismissedFirstLoginPrompt(true);
+                try {
+                  localStorage.setItem(`astrojit_dismiss_profile_prompt_${user?.id || 'astro'}`, '1');
+                } catch {}
+              }}
+              className="px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 text-xs font-semibold hover:bg-amber-100/70 dark:hover:bg-amber-900/40 cursor-pointer"
+            >
+              {lang === 'ta' ? 'பிறகு' : 'Later'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* TAB 0: Consultations & Client Appointments */}
       {activeTab === 'appointments' && (
@@ -2198,6 +2249,22 @@ Shubham Bhavatu! 🙏`;
         />
       )}
 
+      {/* TAB: Medical Astrology (Ayur Jyotish) */}
+      {activeTab === 'medical' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="medical"
+            onCalculate={() => refreshCalculations()}
+            onClientSaved={loadReferredClients}
+          />
+          <MedicalAstrologyView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
       {/* 1-Pager Letterhead Preview (Accessed from Profile & 1-Pager Tab) */}
       {(activeTab === 'horoscope_pagers' || activeTab === 'pager') && (
         <HoroscopePagerView
@@ -2525,13 +2592,6 @@ Shubham Bhavatu! 🙏`;
       {/* TAB 2: Kundli Matchmaking Requests & Review Panel */}
       {activeTab === 'matchmaking' && (
         <div className="space-y-4 sm:space-y-6">
-          {/* Shared Birth Details Intake Card */}
-          <BirthDetailsIntakeCard
-            module="matchmaking"
-            onCalculate={() => refreshCalculations()}
-            onClientSaved={loadReferredClients}
-          />
-
           {/* Live Client Matchmaking (10 Poruthams & Compatibility) Analyzer */}
           {(() => {
             const hasActiveClient = Boolean(activeBirthData?.name && activeBirthData?.dob);
@@ -4330,11 +4390,28 @@ Shubham Bhavatu! 🙏`;
             <div>
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-stone-100 flex items-center gap-2">
                 <Edit3 className="w-5 h-5 text-indigo-600" />
-                <span>{lang === 'ta' ? 'ஜோதிடர் சுயவிவரம் & 1-பேஜர் லெட்டர்ஹெட் அமைப்புகள்' : 'Astrologer Profile & 1-Pager Letterhead Branding'}</span>
+                <span>{lang === 'ta' ? 'ஜோதிடர் சுயவிவரம் & 1-பேஜர் லெட்டர்ஹெட் அமைப்புகள்' : 'Edit Profile & 1-Pager Header Branding'}</span>
               </h2>
+              <p className="text-xs text-slate-500 dark:text-stone-400 mt-0.5">
+                {lang === 'ta'
+                  ? 'உங்கள் ஆலோசனை விவரங்கள், கட்டணம், நேரம் மற்றும் 1-பேஜர் அச்சு தலைப்பை நிர்வகிக்கவும்.'
+                  : 'Manage your astrologer identity, consultation fee, working hours, specializations, and 1-Pager print letterhead.'}
+              </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleOnlineStatus}
+                className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  isOnline
+                    ? 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+                    : 'bg-slate-100 dark:bg-stone-800 text-slate-600 dark:text-stone-300 border-slate-200 dark:border-stone-700'
+                }`}
+              >
+                <Radio className={`w-3.5 h-3.5 ${isOnline ? 'text-emerald-600 animate-pulse' : 'text-slate-400'}`} />
+                <span>{isOnline ? (lang === 'ta' ? 'ஆன்லைன் (செயலில்)' : 'Online') : (lang === 'ta' ? 'ஆஃப்லைன்' : 'Offline')}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('horoscope_pagers')}
@@ -4342,6 +4419,36 @@ Shubham Bhavatu! 🙏`;
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{lang === 'ta' ? '1-பேஜர் ஜாதகம் பார்க்க' : 'Open 1-Pager View'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Practice Overview & Quick Share KPIs */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-3.5 shadow-2xs">
+              <div className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase">{lang === 'ta' ? 'வாடிக்கையாளர்கள்' : 'Referred Clients'}</div>
+              <div className="text-xl font-black text-indigo-700 dark:text-indigo-300 mt-1">{referredData.totalReferred}</div>
+            </div>
+            <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-3.5 shadow-2xs">
+              <div className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase">{lang === 'ta' ? 'முன்பதிவுகள்' : 'Appointments'}</div>
+              <div className="text-xl font-black text-amber-700 dark:text-amber-300 mt-1">{appointments.length}</div>
+            </div>
+            <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-3.5 shadow-2xs">
+              <div className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase">{lang === 'ta' ? 'ஆலோசனைக் கட்டணம்' : 'Consultation Fee'}</div>
+              <div className="text-xl font-black text-emerald-700 dark:text-emerald-300 mt-1">₹{profileForm.consultationFee || '500'}</div>
+            </div>
+            <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-3.5 shadow-2xs flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase">{lang === 'ta' ? 'பரிந்துரை குறியீடு' : 'Referral Code'}</div>
+                <div className="text-sm font-black font-mono text-[#7A1A22] dark:text-amber-300 mt-1">{user?.referralCode || 'JIT-ASTRO'}</div>
+              </div>
+              <button
+                type="button"
+                onClick={copyReferralCode}
+                className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-xs font-bold text-amber-900 dark:text-amber-300 cursor-pointer flex items-center gap-1"
+              >
+                {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedCode ? (lang === 'ta' ? 'நகல்' : 'Copied') : (lang === 'ta' ? 'நகலெடு' : 'Copy')}</span>
               </button>
             </div>
           </div>
@@ -4695,6 +4802,91 @@ Shubham Bhavatu! 🙏`;
                     onChange={(e) => setProfileForm(prev => ({ ...prev, bio: e.target.value }))}
                     className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-xs text-slate-900 dark:text-stone-100 focus:bg-white focus:border-indigo-500 transition-colors"
                   />
+                </div>
+
+                {/* Practice Fee, Duration & Working Hours */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-stone-800">
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                      {lang === 'ta' ? 'ஆலோசனைக் கட்டணம் (₹)' : 'Consultation Fee (₹)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={profileForm.consultationFee}
+                      onChange={(e) => setProfileForm(prev => ({ ...prev, consultationFee: e.target.value }))}
+                      placeholder="500"
+                      className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-xs text-slate-900 dark:text-stone-100 focus:bg-white focus:border-indigo-500 transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                      {lang === 'ta' ? 'ஆலோசனை நேரம்' : 'Session Duration'}
+                    </label>
+                    <select
+                      value={profileForm.consultationDuration}
+                      onChange={(e) => setProfileForm(prev => ({ ...prev, consultationDuration: e.target.value }))}
+                      className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-xs text-slate-900 dark:text-stone-100 focus:bg-white focus:border-indigo-500 transition-colors"
+                    >
+                      <option value="15 mins">15 mins</option>
+                      <option value="30 mins">30 mins</option>
+                      <option value="45 mins">45 mins</option>
+                      <option value="60 mins">60 mins</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                    {lang === 'ta' ? 'அலுவலக வேலை நேரம்' : 'Working Hours & Days'}
+                  </label>
+                  <input
+                    type="text"
+                    value={profileForm.workingHours}
+                    onChange={(e) => setProfileForm(prev => ({ ...prev, workingHours: e.target.value }))}
+                    placeholder="09:00 AM - 08:00 PM (Mon - Sat)"
+                    className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-xs text-slate-900 dark:text-stone-100 focus:bg-white focus:border-indigo-500 transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1.5">
+                    {lang === 'ta' ? 'சிறப்புப் பிரிவுகள் (Specializations)' : 'Astrology Specializations'}
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      'Thirukanitha Horoscope',
+                      'Marriage Match Making',
+                      'Prasannam (Horary)',
+                      'Numerology',
+                      'Medical Astrology',
+                      'Baby Naming',
+                      'Muhurtham & Vastu'
+                    ].map((spec) => {
+                      const active = (profileForm.specializations || []).includes(spec);
+                      return (
+                        <button
+                          key={spec}
+                          type="button"
+                          onClick={() =>
+                            setProfileForm((prev) => {
+                              const cur = prev.specializations || [];
+                              return {
+                                ...prev,
+                                specializations: active ? cur.filter((s) => s !== spec) : [...cur, spec]
+                              };
+                            })
+                          }
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-slate-50 dark:bg-stone-900 text-slate-600 dark:text-stone-300 border-slate-200 dark:border-stone-700'
+                          }`}
+                        >
+                          {spec}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

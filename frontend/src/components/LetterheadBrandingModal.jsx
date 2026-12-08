@@ -23,6 +23,35 @@ export const DEFAULT_LETTERHEAD_EN = {
   astrologerLogo: ''
 };
 
+export const EMPTY_LETTERHEAD = {
+  line1: '',
+  line2: '',
+  address1: '',
+  address2: '',
+  phoneEmail: '',
+  invocation: '',
+  astrologerLogo: ''
+};
+
+export function hasLetterheadDetails(user) {
+  const ph = user?.pagerHeader;
+  if (ph && (ph.line1 || ph.line2 || ph.address1 || ph.address2 || ph.phoneEmail || ph.invocation || ph.astrologerLogo)) {
+    return true;
+  }
+  try {
+    const saved = localStorage.getItem('astrojit_letterhead');
+    if (saved) {
+      const p = JSON.parse(saved);
+      if (p && typeof p === 'object' && (p.line1 || p.line2 || p.address1 || p.address2 || p.phoneEmail || p.invocation || p.astrologerLogo)) {
+        return true;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
 export function getInitialLetterhead(user, isTa) {
   if (
     user?.pagerHeader &&
@@ -40,9 +69,7 @@ export function getInitialLetterhead(user, isTa) {
       address1: user.pagerHeader.address1 || '',
       address2: user.pagerHeader.address2 || '',
       phoneEmail: user.pagerHeader.phoneEmail || '',
-      invocation: user.pagerHeader.invocation !== undefined
-        ? user.pagerHeader.invocation
-        : (isTa ? '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||' : '|| Om Sri Ganeshayah Namaha ||'),
+      invocation: user.pagerHeader.invocation || '',
       astrologerLogo: user.pagerHeader.astrologerLogo || ''
     };
   }
@@ -51,18 +78,19 @@ export function getInitialLetterhead(user, isTa) {
     const saved = localStorage.getItem('astrojit_letterhead');
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (parsed && typeof parsed === 'object' && (parsed.line1 || parsed.line2 || parsed.address1 || parsed.phoneEmail || parsed.astrologerLogo)) {
+      if (parsed && typeof parsed === 'object' && (parsed.line1 || parsed.line2 || parsed.address1 || parsed.address2 || parsed.phoneEmail || parsed.invocation || parsed.astrologerLogo)) {
         if (parsed.line2) {
           parsed.line2 = parsed.line2
             .replace(/Thirukanitha\s+Parashara\s+/gi, '')
             .replace(/திருக்கணித\s+பராசர\s+முறைப்படி\s+அமைக்கப்பட்ட\s+/gi, '');
         }
-        return parsed;
+        return { ...EMPTY_LETTERHEAD, ...parsed };
       }
     }
   } catch {}
 
-  return isTa ? { ...DEFAULT_LETTERHEAD_TA } : { ...DEFAULT_LETTERHEAD_EN };
+  // Leave blank by default when astrologer has not entered any details
+  return { ...EMPTY_LETTERHEAD };
 }
 
 export default function LetterheadBrandingModal({
@@ -73,7 +101,7 @@ export default function LetterheadBrandingModal({
   isTa
 }) {
   const { user, setUser } = useAuth();
-  const [form, setForm] = useState(() => letterhead || (isTa ? DEFAULT_LETTERHEAD_TA : DEFAULT_LETTERHEAD_EN));
+  const [form, setForm] = useState(() => letterhead || { ...EMPTY_LETTERHEAD });
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
 

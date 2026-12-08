@@ -143,7 +143,14 @@ function AppContent() {
           setActiveModule(modId);
           if (currentView === 'matrimony') backToAstrology();
         }}
-        onOpenProfile={() => setShowProfileModal(true)}
+        onOpenProfile={() => {
+          if (role === 'astrologer') {
+            setActiveModule('profile');
+            if (currentView === 'matrimony') backToAstrology();
+          } else {
+            setShowProfileModal(true);
+          }
+        }}
         onOpenSettings={() => setShowSettingsModal(true)}
         onOpenMatrimony={openMatrimony}
         currentView={currentView}
@@ -156,7 +163,14 @@ function AppContent() {
         <Navbar
           onOpenMatrimony={openMatrimony}
           onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-          onOpenProfile={() => setShowProfileModal(true)}
+          onOpenProfile={() => {
+          if (role === 'astrologer') {
+            setActiveModule('profile');
+            if (currentView === 'matrimony') backToAstrology();
+          } else {
+            setShowProfileModal(true);
+          }
+        }}
           onOpenSettings={() => setShowSettingsModal(true)}
         />
 

@@ -514,32 +514,32 @@ export default function NumerologyView() {
   const corrEditAnalysis = useMemo(() => analyzeChaldeanText(corrEditText, corrDob, numSystem), [corrEditText, corrDob, numSystem]);
   const corrTargets = useMemo(() => getRecommendedCompoundTargets(corrDob, corrEditAnalysis.compound), [corrDob, corrEditAnalysis.compound]);
   const corrSuggestions = useMemo(
-    () => generateTargetedCorrections(corrOriginal || corrEdited, corrDob, corrMode, corrBizCat),
-    [corrOriginal, corrEdited, corrDob, corrMode, corrBizCat]
+    () => generateTargetedCorrections(corrOriginal || corrEdited, corrDob, corrMode, corrBizCat, numSystem),
+    [corrOriginal, corrEdited, corrDob, corrMode, corrBizCat, numSystem]
   );
   const corrNak = NAKSHATRA_SYLLABLES_27[corrNakId] || NAKSHATRA_SYLLABLES_27[0];
   const corrBizCategoryObj = BUSINESS_CATEGORIES.find((c) => c.id === corrBizCat) || BUSINESS_CATEGORIES[0];
 
   const selectedNak = NAKSHATRA_SYLLABLES_27[childNakId] || NAKSHATRA_SYLLABLES_27[0];
-  const childAnalysis = useMemo(() => analyzeChaldeanText(childName, childDob), [childName, childDob]);
-  const childOptimizations = useMemo(() => generateSpellingOptimizations(childName, childDob, 'child'), [childName, childDob]);
+  const childAnalysis = useMemo(() => analyzeChaldeanText(childName, childDob, numSystem), [childName, childDob, numSystem]);
+  const childOptimizations = useMemo(() => generateSpellingOptimizations(childName, childDob, 'child', numSystem), [childName, childDob, numSystem]);
   const childSuggestions = useMemo(() => {
     const activeDob = corrDob || childDob;
     const letterFilter = startLetter.trim().toUpperCase();
     return CURATED_CHILD_NAMES
       .filter((item) => (childGender === 'all' ? true : item.gender === childGender))
       .filter((item) => (!letterFilter ? true : item.name.toUpperCase().startsWith(letterFilter)))
-      .map((item) => ({ ...item, ...analyzeChaldeanText(item.name, activeDob) }))
+      .map((item) => ({ ...item, ...analyzeChaldeanText(item.name, activeDob, numSystem) }))
       .sort((a, b) => b.compat.score - a.compat.score)
       .slice(0, 12);
-  }, [corrDob, childDob, childGender, startLetter]);
+  }, [corrDob, childDob, childGender, startLetter, numSystem]);
 
-  const vehicleAnalysis = useMemo(() => analyzeVehiclePlateFull(vehiclePlate, ownerDob, vehicleColor), [vehiclePlate, ownerDob, vehicleColor]);
+  const vehicleAnalysis = useMemo(() => analyzeVehiclePlateFull(vehiclePlate, ownerDob, vehicleColor, numSystem), [vehiclePlate, ownerDob, vehicleColor, numSystem]);
   const mobileAnalysis = useMemo(() => analyzeMobileNumber(mobileInput, mhDob), [mobileInput, mhDob]);
-  const houseAnalysis = useMemo(() => analyzeHouseNumber(houseInput, mhDob, houseFacing), [houseInput, mhDob, houseFacing]);
+  const houseAnalysis = useMemo(() => analyzeHouseNumber(houseInput, mhDob, houseFacing, numSystem), [houseInput, mhDob, houseFacing, numSystem]);
   const partnerAnalysis = useMemo(
-    () => analyzePartnerNumerology(partnerAName, partnerADob, partnerBName, partnerBDob),
-    [partnerAName, partnerADob, partnerBName, partnerBDob]
+    () => analyzePartnerNumerology(partnerAName, partnerADob, partnerBName, partnerBDob, numSystem),
+    [partnerAName, partnerADob, partnerBName, partnerBDob, numSystem]
   );
 
   const handleSaveCurrentCheck = () => {
@@ -664,6 +664,12 @@ export default function NumerologyView() {
     ['1', 'A, I, J, Q, Y'], ['2', 'B, K, R'], ['3', 'C, G, L, S'], ['4', 'D, M, T'],
     ['5', 'E, H, N, X'], ['6', 'U, V, W'], ['7', 'O, Z'], ['8', 'F, P']
   ];
+  const pythagoreanMatrix = [
+    ['1', 'A, J, S'], ['2', 'B, K, T'], ['3', 'C, L, U'],
+    ['4', 'D, M, V'], ['5', 'E, N, W'], ['6', 'F, O, X'],
+    ['7', 'G, P, Y'], ['8', 'H, Q, Z'], ['9', 'I, R']
+  ];
+  const activeMatrix = numSystem === 'pythagorean' ? pythagoreanMatrix : chaldeanMatrix;
 
   return (
     <div className="space-y-3.5">
@@ -672,15 +678,19 @@ export default function NumerologyView() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#7A1A22]/10 dark:bg-amber-500/15 text-[#7A1A22] dark:text-amber-300 text-[11px] font-bold uppercase tracking-wider mb-1.5">
             <Hash className="w-3.5 h-3.5" />
-            <span>{isTa ? 'வைதீக & சால்டியன் எண் கணிதம்' : 'Vedic & Chaldean Numerology Suite'}</span>
+            <span>
+              {numSystem === 'pythagorean'
+                ? (isTa ? 'வைதீக & பைதாகரஸ் எண் கணிதம்' : 'Vedic & Pythagorean Numerology Suite')
+                : (isTa ? 'வைதீக & சால்டியன் எண் கணிதம்' : 'Vedic & Chaldean Numerology Suite')}
+            </span>
           </div>
           <h1 className="text-base sm:text-base font-black text-[#7A1A22] dark:text-amber-300">
             {isTa ? 'எண் கணிதம் — குழந்தை பெயர், வாகனம் & வணிகப் பெயர்' : 'Numerology — Child Naming, Vehicle & Business Title'}
           </h1>
           <p className="text-xs text-stone-600 dark:text-stone-400 mt-0.5">
             {isTa
-              ? 'லொ ஷு சக்கரம், நட்சத்திர எழுத்துக்கள், சால்டியன் கூட்டு எண் மற்றும் எழுத்துத் திருத்தப் பரிந்துரைகள்.'
-              : 'Complete Lo Shu Grid, Nakshatra starting syllables, Chaldean compound analysis & auto-spelling optimizer.'}
+              ? `லொ ஷு சக்கரம், நட்சத்திர எழுத்துக்கள், ${numSystem === 'pythagorean' ? 'பைதாகரஸ்' : 'சால்டியன்'} கூட்டு எண் மற்றும் எழுத்துத் திருத்தப் பரிந்துரைகள்.`
+              : `Complete Lo Shu Grid, Nakshatra starting syllables, ${numSystem === 'pythagorean' ? 'Pythagorean' : 'Chaldean'} compound analysis & auto-spelling optimizer.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -2114,13 +2124,15 @@ export default function NumerologyView() {
           </div>
         )}
 
-        {/* Chaldean Reference Matrix */}
+        {/* Chaldean / Pythagorean Reference Matrix */}
         <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden shadow-sm">
           <div className="px-4 py-2.5 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200 dark:border-amber-800/40 text-xs font-black text-[#7A1A22] dark:text-amber-300">
-            {isTa ? 'சால்டியன் எண் – எழுத்து அட்டவணை (1–8)' : 'Chaldean Alphabet Matrix Reference (1–8)'}
+            {numSystem === 'pythagorean'
+              ? (isTa ? 'பைதாகரஸ் எண் – எழுத்து அட்டவணை (1–9)' : 'Pythagorean Alphabet Matrix Reference (1–9)')
+              : (isTa ? 'சால்டியன் எண் – எழுத்து அட்டவணை (1–8)' : 'Chaldean Alphabet Matrix Reference (1–8)')}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y divide-stone-200 dark:divide-stone-800 text-xs">
-            {chaldeanMatrix.map(([num, letters]) => (
+          <div className={`grid grid-cols-2 ${numSystem === 'pythagorean' ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} divide-x divide-y divide-stone-200 dark:divide-stone-800 text-xs`}>
+            {activeMatrix.map(([num, letters]) => (
               <div key={num} className="p-2.5 text-center">
                 <span className="font-black text-[#7A1A22] dark:text-amber-300">{num}:</span>{' '}
                 <span className="font-mono font-bold text-stone-700 dark:text-stone-300">{letters}</span>

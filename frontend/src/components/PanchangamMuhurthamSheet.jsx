@@ -307,16 +307,6 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   ? tr('Switch to Thirukanitha', 'திருக்கணிதத்திற்கு மாற்று')
                   : tr('Switch to Tamil Ephemeris', 'தமிழ் வாக்கியத்திற்கு மாற்று')}
               </button>
-              <button
-                type="button"
-                onClick={() => setViewMode((v) => (v === 'topics' ? 'sheet' : 'topics'))}
-                className="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-[#7A1A22] dark:text-amber-300 text-xs font-bold cursor-pointer flex items-center gap-1.5"
-              >
-                {viewMode === 'topics' ? <LayoutGrid className="w-3.5 h-3.5" /> : <List className="w-3.5 h-3.5" />}
-                {viewMode === 'topics'
-                  ? tr('Classic 3-Col Sheet', 'முழு 3-நெடுவரிசை அட்டவணை')
-                  : tr('Separate Topics View', 'தனித்தனி தலைப்பு பார்வை')}
-              </button>
               <button type="button" onClick={handlePrint} className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5">
                 <Download className="w-3.5 h-3.5" />
                 {tr('Download PDF', 'PDF பதிவிறக்கம்')}

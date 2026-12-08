@@ -400,7 +400,7 @@ export function analyzeChaldeanText(rawText = '', dob = '', system = 'chaldean')
   };
 }
 
-export function generateSpellingOptimizations(baseName = '', dob = '', mode = 'child') {
+export function generateSpellingOptimizations(baseName = '', dob = '', mode = 'child', system = 'chaldean') {
   const trimmed = (baseName || '').trim();
   if (!trimmed || trimmed.length < 2) return [];
 
@@ -438,7 +438,7 @@ export function generateSpellingOptimizations(baseName = '', dob = '', mode = 'c
   const results = [];
   for (const cand of candidates) {
     if (cand.toLowerCase() === trimmed.toLowerCase()) continue;
-    const res = analyzeChaldeanText(cand, dob);
+    const res = analyzeChaldeanText(cand, dob, system);
     const isGoodCompound = AUSPICIOUS_COMPOUNDS.has(res.compound) || res.compoundMeta.rating === 'Auspicious';
     if (res.compat.score >= 80 || isGoodCompound) {
       results.push({ name: cand, ...res, isGoodCompound });
@@ -466,7 +466,7 @@ export function getRecommendedCompoundTargets(dob = '', currentCompound = 0) {
     .slice(0, 8);
 }
 
-export function generateTargetedCorrections(baseName = '', dob = '', mode = 'personal', categoryId = 'tech') {
+export function generateTargetedCorrections(baseName = '', dob = '', mode = 'personal', categoryId = 'tech', system = 'chaldean') {
   const trimmed = (baseName || '').trim();
   if (!trimmed || trimmed.length < 2) return [];
 
@@ -505,7 +505,7 @@ export function generateTargetedCorrections(baseName = '', dob = '', mode = 'per
   const results = [];
   for (const cand of candidates) {
     if (cand.toLowerCase() === trimmed.toLowerCase()) continue;
-    const res = analyzeChaldeanText(cand, dob);
+    const res = analyzeChaldeanText(cand, dob, system);
     const isGoodCompound = AUSPICIOUS_COMPOUNDS.has(res.compound) || res.compoundMeta.rating === 'Auspicious';
     const industryMatch = mode === 'business' && catObj ? catObj.idealNumbers.includes(res.single) : false;
     const rankScore = res.compat.score + (isGoodCompound ? 15 : 0) + (industryMatch ? 8 : 0);
@@ -517,7 +517,7 @@ export function generateTargetedCorrections(baseName = '', dob = '', mode = 'per
     .slice(0, 12);
 }
 
-export function analyzeVehiclePlateFull(plate = '', dob = '', vehicleColor = 'white') {
+export function analyzeVehiclePlateFull(plate = '', dob = '', vehicleColor = 'white', system = 'chaldean') {
   const clean = (plate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const digitsMatch = clean.match(/\d+$/);
   const lastDigits = digitsMatch ? digitsMatch[0] : clean.replace(/[^0-9]/g, '');
@@ -527,9 +527,9 @@ export function analyzeVehiclePlateFull(plate = '', dob = '', vehicleColor = 'wh
   // Series + Digits (e.g., AB1905)
   const seriesMatch = clean.match(/[A-Z]+\d+$/);
   const seriesPart = seriesMatch ? seriesMatch[0] : clean;
-  const seriesAnalysis = analyzeChaldeanText(seriesPart, dob);
+  const seriesAnalysis = analyzeChaldeanText(seriesPart, dob, system);
 
-  const fullAnalysis = analyzeChaldeanText(clean, dob);
+  const fullAnalysis = analyzeChaldeanText(clean, dob, system);
   const dobInfo = fullAnalysis.dobInfo;
   const digitsCompat = getCompatibilityWithDob(digitsSingle, dobInfo);
   const digitsPlanet = PLANET_INFO[digitsSingle] || null;
@@ -720,8 +720,8 @@ export const HOUSE_VIBES = {
   9: { en: 'Compassion, generosity, courage & protective energy.', ta: 'தைரியம், தர்மம், பாதுகாப்பு ஆற்றல்.' }
 };
 
-export function analyzeHouseNumber(doorNo = '', dob = '', facing = 'east') {
-  const res = analyzeChaldeanText(doorNo, dob);
+export function analyzeHouseNumber(doorNo = '', dob = '', facing = 'east', system = 'chaldean') {
+  const res = analyzeChaldeanText(doorNo, dob, system);
   const dirObj = HOUSE_DIRECTIONS.find((d) => d.id === facing) || HOUSE_DIRECTIONS[0];
   const dirCompat = getCompatibilityWithDob(dirObj.num, res.dobInfo);
   const vibe = HOUSE_VIBES[res.single] || { en: '', ta: '' };
@@ -758,11 +758,11 @@ function pairHarmony(numA, numB) {
   return { score: 72, labelEn: 'Balanced / Neutral', labelTa: 'சமம் (நடுநிலை)', tone: 'amber' };
 }
 
-export function analyzePartnerNumerology(nameA = '', dobA = '', nameB = '', dobB = '') {
+export function analyzePartnerNumerology(nameA = '', dobA = '', nameB = '', dobB = '', system = 'chaldean') {
   const aDob = computeDobNumbers(dobA);
   const bDob = computeDobNumbers(dobB);
-  const aName = analyzeChaldeanText(nameA, dobA);
-  const bName = analyzeChaldeanText(nameB, dobB);
+  const aName = analyzeChaldeanText(nameA, dobA, system);
+  const bName = analyzeChaldeanText(nameB, dobB, system);
 
   const birthMatch = pairHarmony(aDob.birthNum, bDob.birthNum);
   const lifeMatch = pairHarmony(aDob.lifePathNum, bDob.lifePathNum);

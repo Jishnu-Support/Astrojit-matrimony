@@ -16,10 +16,14 @@ import FeedbackDesk from '../components/FeedbackDesk';
 import PrasannamView from '../components/PrasannamView';
 import BabyNamingView from '../components/BabyNamingView';
 import NumerologyView from '../components/NumerologyView';
+import MedicalAstrologyView from '../components/MedicalAstrologyView';
+import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
+import { useClientBirth } from '../context/ClientBirthContext';
 
 export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
   const { lang, t } = useLang();
+  const { activeBirthData, calculatedHoroscope, refreshCalculations } = useClientBirth();
   const [internalTab, setInternalTab] = useState('panchangam');
   const activeTab = propTab || internalTab;
   const setActiveTab = (tab) => {
@@ -433,6 +437,21 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
 
       {/* Tab: Numerology (Child Naming, Vehicle, Business Title) */}
       {activeTab === 'numerology' && <NumerologyView />}
+
+      {/* Tab: Medical Astrology (Ayur Jyotish) */}
+      {activeTab === 'medical' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="medical"
+            onCalculate={() => refreshCalculations()}
+          />
+          <MedicalAstrologyView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
 
       {/* Tab 4: Marketplace */}
       {activeTab === 'marketplace' && (

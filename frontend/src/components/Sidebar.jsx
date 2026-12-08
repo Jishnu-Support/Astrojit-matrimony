@@ -3,7 +3,7 @@ import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone, Baby, Hash, CreditCard
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -75,14 +75,16 @@ export default function Sidebar({
         return [
           { id: 'panchangam', label: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'), icon: Calendar, badge: 'Live' },
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
-          { id: 'prasannam', label: tr('Prasannam (Horary)', 'பிரசன்ன ஜாதகம்'), icon: Sparkles, badge: 'NEW' },
-          { id: 'baby-naming', label: tr('Baby Naming', 'குழந்தை பெயர் சூட்டல்'), icon: Baby, badge: 'NEW' },
-          { id: 'numerology', label: tr('Numerology', 'எண் கணிதம்'), icon: Hash, badge: 'NEW' },
+          { id: 'matchmaking', label: tr('Marriage Match Making', 'திருமணப் பொருத்தம்'), icon: HeartHandshake, badge: 'Active' },
           { id: 'search', label: tr('Client Horoscope History', 'வாடிக்கையாளர் ஜாதக வரலாறு'), icon: Search },
-          { id: 'matchmaking', label: tr('Matchmaking Requests', 'பொருத்த ஆய்வுக் கோரிக்கைகள்'), icon: HeartHandshake, badge: 'Active' },
-          { id: 'appointments', label: tr('Consultations & Appointments', 'ஆலோசனை & முன்பதிவுகள்'), icon: Clock },
+          { id: 'appointments', label: tr('Consultation & Appointments', 'ஆலோசனை & முன்பதிவுகள்'), icon: Clock },
           { id: 'muhurtham', label: tr('Panchangam - Muhurtham', 'பஞ்சாங்கம் - முகூர்த்தம்'), icon: Sparkles },
-          { id: 'library', label: tr('Astrology Library', 'ஜோதிட நூலகம்'), icon: BookOpen, badge: 'NEW' },
+          { id: 'prasannam', label: tr('Prasannam (Horary)', 'பிரசன்ன ஜாதகம்'), icon: Sparkles, badge: 'NEW' },
+          { id: 'numerology', label: tr('Numerology', 'எண் கணிதம்'), icon: Hash, badge: 'NEW' },
+          { id: 'baby-naming', label: tr('Baby Naming', 'குழந்தை பெயர் சூட்டல்'), icon: Baby, badge: 'NEW' },
+          { id: 'medical', label: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'), icon: Stethoscope, badge: 'NEW' },
+          { id: 'library', label: tr('AstroJit Library', 'ஆஸ்ட்ரோஜித் நூலகம்'), icon: BookOpen, badge: 'NEW' },
+          { id: 'referred', label: tr('Referred Clients', 'பரிந்துரைக்கப்பட்ட வாடிக்கையாளர்கள்'), icon: Users },
           { id: 'feedback', label: tr('Feedback & Support', 'கருத்து & உதவி'), icon: MessageSquare },
         ];
       case 'vendor':
@@ -99,6 +101,7 @@ export default function Sidebar({
           { id: 'prasannam', label: tr('Prasannam (Horary)', 'பிரசன்ன ஜாதகம்'), icon: Sparkles, badge: 'NEW' },
           { id: 'baby-naming', label: tr('Baby Naming', 'குழந்தை பெயர் சூட்டல்'), icon: Baby, badge: 'NEW' },
           { id: 'numerology', label: tr('Numerology', 'எண் கணிதம்'), icon: Hash, badge: 'NEW' },
+          { id: 'medical', label: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'), icon: Stethoscope, badge: 'NEW' },
           { id: 'matchmaking', label: tr('Marriage Compatibility', 'திருமணப் பொருத்தம்'), icon: HeartHandshake },
           { id: 'matrimony', label: tr('Vedic Matrimony Portal', 'வைதீக மேட்ரிமோனி'), icon: Heart, badge: 'NEW', isMatrimonyPage: true },
           { id: 'shop', label: tr('Puja & Spiritual Shop', 'பூஜைப் பொருட்கள் அங்காடி'), icon: ShoppingBag },
@@ -236,9 +239,15 @@ export default function Sidebar({
               <User className="w-4 h-4 text-slate-500 dark:text-stone-400 group-hover:text-amber-600 dark:group-hover:text-amber-400 shrink-0" />
               {!isCollapsed && (
                 <div className="truncate flex-1">
-                  <span className="truncate block">{tr('Profile & Kundli', 'சுயவிவரம் & ஜாதகம்')}</span>
+                  <span className="truncate block">
+                    {role === 'astrologer'
+                      ? tr('Profile & 1-Pager Header', 'சுயவிவரம் & 1-பேஜர் முகப்பு')
+                      : tr('Profile & Kundli', 'சுயவிவரம் & ஜாதகம்')}
+                  </span>
                   <span className="text-[10px] text-slate-400 dark:text-stone-500 font-normal truncate block">
-                    {tr('View coordinates & bio', 'ஜாதகக் குறிப்புகள்')}
+                    {role === 'astrologer'
+                      ? tr('Edit Profile, Letterhead & Fees', 'சுயவிவரம், லெட்டர்ஹெட் & கட்டணம்')
+                      : tr('View coordinates & bio', 'ஜாதகக் குறிப்புகள்')}
                   </span>
                 </div>
               )}
