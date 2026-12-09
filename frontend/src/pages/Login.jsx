@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
 import {
   User,
   Compass,
@@ -15,7 +19,30 @@ import {
   EyeOff,
   ArrowLeft,
   RefreshCw,
-  Check
+  Check,
+  Calendar,
+  Heart,
+  Clock,
+  BookOpen,
+  Video,
+  Activity,
+  Hash,
+  Baby,
+  Users,
+  Sun,
+  Printer,
+  Globe,
+  Award,
+  ChevronDown,
+  ArrowUp,
+  HelpCircle,
+  ShieldCheck,
+  FileText,
+  Layers,
+  Car,
+  Briefcase,
+  TrendingUp,
+  Star
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
@@ -24,10 +51,92 @@ import Logo from '../components/Logo';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 import LegalPolicyModal from '../components/LegalPolicyModal';
 
-export default function Login({ onSwitchToRegister }) {
+gsap.registerPlugin(ScrollTrigger);
+
+export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   const { login } = useAuth();
-  const { lang, t } = useLang();
+  const { lang } = useLang();
   const [legalTab, setLegalTab] = useState(null);
+  const [openFaq, setOpenFaq] = useState(0);
+  const [activeModuleCat, setActiveModuleCat] = useState('all');
+  const pageRef = useRef(null);
+  const lenisRef = useRef(null);
+
+  // Lenis Smooth Scroll + GSAP ScrollTrigger Choreography
+  useEffect(() => {
+    const lenis = new Lenis({
+      duration: 1.15,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      touchMultiplier: 1.5,
+    });
+    lenisRef.current = lenis;
+    lenis.on('scroll', ScrollTrigger.update);
+
+    const tick = (time) => lenis.raf(time * 1000);
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '.gsap-module-card',
+        { y: 28, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.65,
+          stagger: 0.055,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '#astrojit-all-features',
+            start: 'top 84%',
+            once: true,
+          },
+        }
+      );
+
+      gsap.fromTo(
+        '.gsap-role-card',
+        { y: 32, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.7,
+          stagger: 0.12,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.gsap-roles-section',
+            start: 'top 84%',
+            once: true,
+          },
+        }
+      );
+
+      gsap.fromTo(
+        '.gsap-trust-pillar',
+        { y: 22, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.6,
+          stagger: 0.09,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.gsap-trust-section',
+            start: 'top 86%',
+            once: true,
+          },
+        }
+      );
+    }, pageRef);
+
+    return () => {
+      ctx.revert();
+      gsap.ticker.remove(tick);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
 
   // Mode: 'login' | 'forgot'
   const [viewMode, setViewMode] = useState('login');
@@ -91,7 +200,6 @@ export default function Login({ onSwitchToRegister }) {
     }
   };
 
-  // Step 1: Verify Mobile Number for Password Reset
   const handleVerifyMobile = async (e) => {
     e.preventDefault();
     setForgotLoading(true);
@@ -117,7 +225,6 @@ export default function Login({ onSwitchToRegister }) {
     }
   };
 
-  // Step 2: Reset Password with OTP & New Password
   const handleResetPassword = async (e) => {
     e.preventDefault();
     setForgotLoading(true);
@@ -175,446 +282,1367 @@ export default function Login({ onSwitchToRegister }) {
     setError('');
   };
 
+  const scrollToLogin = (roleId) => {
+    if (roleId) {
+      setSelectedRole(roleId);
+      setViewMode('login');
+      setError('');
+    }
+    const el = document.getElementById('astrojit-login-panel');
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(el || 0, { offset: -40, duration: 1.0 });
+    } else if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const scrollToFeatures = () => {
+    const el = document.getElementById('astrojit-all-features');
+    if (lenisRef.current && el) {
+      lenisRef.current.scrollTo(el, { offset: -20, duration: 1.1 });
+    } else if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const roles = [
-    { id: 'client', label: tr('Client / User', 'வாடிக்கையாளர் / பயனர்'), icon: User, color: 'text-amber-700 dark:text-amber-400', activeBg: 'bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700/60' },
-    { id: 'astrologer', label: tr('Astrologer', 'ஜோதிடர்'), icon: Compass, color: 'text-indigo-700 dark:text-indigo-400', activeBg: 'bg-indigo-50 dark:bg-indigo-950/35 text-indigo-900 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700/60' },
-    { id: 'vendor', label: tr('Vendor Partner', 'வணிகக் கூட்டாளர்'), icon: Store, color: 'text-emerald-700 dark:text-emerald-400', activeBg: 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700/60' },
-    { id: 'company', label: tr('Company (JIT)', 'நிறுவனம் (JIT)'), icon: Shield, color: 'text-rose-700 dark:text-rose-400', activeBg: 'bg-rose-50 dark:bg-rose-950/30 text-rose-900 dark:text-rose-300 border-rose-300 dark:border-rose-700/60' },
+    { id: 'client', label: tr('Client / User', 'வாடிக்கையாளர் / பயனர்'), icon: User, color: 'text-amber-700 dark:text-amber-400' },
+    { id: 'astrologer', label: tr('Astrologer', 'ஜோதிடர்'), icon: Compass, color: 'text-indigo-700 dark:text-indigo-400' },
+    { id: 'vendor', label: tr('Vendor Partner', 'வணிகக் கூட்டாளர்'), icon: Store, color: 'text-emerald-700 dark:text-emerald-400' },
+    { id: 'company', label: tr('Company (JIT)', 'நிறுவனம் (JIT)'), icon: Shield, color: 'text-rose-700 dark:text-rose-400' },
   ];
 
-  return (
-    <div className="max-w-md w-full mx-auto my-auto space-y-2 sm:space-y-3 relative z-10">
-      {/* Brand Header with 3D Celestial Aura */}
-      <div className="text-center space-y-1 flex flex-col items-center">
-        <div className="relative group transition-all duration-300 hover:scale-[1.02]">
-          <div className="absolute -inset-3 bg-gradient-to-r from-amber-500/15 via-yellow-500/20 to-amber-600/15 rounded-full blur-xl opacity-80 group-hover:opacity-100 transition duration-700 pointer-events-none" />
-          <Logo size="sm" showTagline={false} className="relative z-10 drop-shadow-md" />
-        </div>
-        <h2 className="text-xs sm:text-sm font-bold tracking-tight text-slate-800 dark:text-stone-100 drop-shadow-xs">
-          {tr('Vedic Astrology & Spiritual Platform', 'வேத ஜோதிடம் & ஆன்மீக தளம்', 'वैदिक ज्योतिष एवं आध्यात्मिक मंच')}
-        </h2>
-      </div>
+  const roleContext = {
+    astrologer: {
+      badge: tr('Astrologer Workspace', 'ஜோதிடர் பணித்தளம்'),
+      summary: tr(
+        'Generate custom-branded 1-Page & booklet horoscopes, dual-client matchmaking, Sarvamuhurtha sheets, client CRM & Google Meet consultations.',
+        'உங்கள் பெயருடன் 1-பக்க & முழு ஜாதக அச்சு, திருமணப் பொருத்தம், சர்வமுகூர்த்த பஞ்சாங்கம், வாடிக்கையாளர் வரலாறு & Google Meet ஆலோசனைகள்.'
+      ),
+    },
+    client: {
+      badge: tr('Client & Family Portal', 'வாடிக்கையாளர் தளம்'),
+      summary: tr(
+        'Access instant Thirukanitha horoscopes, 10 Porutham matchmaking, daily panchangam, baby naming, matrimony & live astrologer consultations.',
+        'துல்லியமான திருக்கணித ஜாதகம், 10 பொருத்தம், தினசரி பஞ்சாங்கம், குழந்தை பெயர் சூட்டல், திருமண தகவல் & ஜோதிட ஆலோசனைகள்.'
+      ),
+    },
+    vendor: {
+      badge: tr('Spiritual Marketplace Partner', 'ஆன்மீக வணிகக் கூட்டாளர்'),
+      summary: tr(
+        'Showcase authentic Puja Samagri, Rudraksha, gemstones, yantras & temple services directly to verified devotees across Astrojit.',
+        'பூஜை பொருட்கள், ருத்ராட்சம், ரத்தினங்கள், யந்திரங்கள் & கோயில் சேவைகளை அஸ்ட்ரோஜித் பயனர்களுக்கு நேரடியாக வழங்குங்கள்.'
+      ),
+    },
+    company: {
+      badge: tr('Astrojit Technologies HQ', 'அஸ்ட்ரோஜித் தலைமையகம்'),
+      summary: tr(
+        'Unified administrative command center for Astrologer networks, client database, subscriptions, analytics, matrimony & 6-month activity logs.',
+        'ஜோதிடர்கள், வாடிக்கையாளர்கள், சந்தாக்கள், பகுப்பாய்வு மற்றும் 6 மாத செயல்பாட்டுப் பதிவுகளுக்கான முழுமையான நிர்வாகத் தளம்.'
+      ),
+    },
+  };
 
-      {/* VIEW MODE 1: STANDARD LOGIN */}
-      {viewMode === 'login' && (
-        <>
-          {/* Role Selection Tabs */}
-          <div className="grid grid-cols-2 gap-1.5 bg-slate-100/90 dark:bg-stone-900/90 backdrop-blur-sm p-1 rounded-xl border border-slate-200/80 dark:border-stone-800 shadow-xs">
-            {roles.map((r) => {
-              const Icon = r.icon;
-              const isSelected = selectedRole === r.id;
+  const heroHighlights = [
+    {
+      icon: Sun,
+      title: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'),
+      desc: tr('Sankalpam, Gocharam, Hora, Gowri & Nalla Neram', 'சங்கல்பம், கோச்சாரம், ஹோரை, கௌரி & நல்ல நேரம்'),
+      accent: 'text-amber-700 dark:text-amber-400 bg-amber-100/80 dark:bg-amber-900/40',
+    },
+    {
+      icon: Compass,
+      title: tr('Thirukanitha Horoscope', 'திருக்கணித ஜாதகம்'),
+      desc: tr('Rasi, Navamsa, Dasha, 1-Page & Booklet A4 Print', 'ராசி, நவாம்சம், தசா-புக்தி & 1-பக்க அச்சு'),
+      accent: 'text-orange-700 dark:text-orange-400 bg-orange-100/80 dark:bg-orange-900/40',
+    },
+    {
+      icon: Heart,
+      title: tr('Marriage Matchmaking', 'திருமணப் பொருத்தம்'),
+      desc: tr('10 Porutham, 36 Gunas, Rajju & Chevvai Dosha', '10 பொருத்தம், 36 குணம், ரஜ்ஜு & செவ்வாய் தோஷம்'),
+      accent: 'text-rose-700 dark:text-rose-400 bg-rose-100/80 dark:bg-rose-900/40',
+    },
+    {
+      icon: Calendar,
+      title: tr('Panchangam – Muhurtham', 'பஞ்சாங்கம் – முகூர்த்தம்'),
+      desc: tr('Sarvamuhurtha (Pg 118–121) & Pushkara Navamsam', 'சர்வமுகூர்த்த விதிகள் & புஷ்கர நவாம்சம்'),
+      accent: 'text-indigo-700 dark:text-indigo-400 bg-indigo-100/80 dark:bg-indigo-900/40',
+    },
+    {
+      icon: Activity,
+      title: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'),
+      desc: tr('Dosha Analysis, Organ Health & Dasha Remedies', 'தோஷ பகுப்பாய்வு, ஆரோக்கியம் & பரிகாரங்கள்'),
+      accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-100/80 dark:bg-emerald-900/40',
+    },
+    {
+      icon: Video,
+      title: tr('Google Meet Consultations', 'நேரடி வீடியோ ஆலோசனை'),
+      desc: tr('Seamless In-Portal Video Appointments & History', 'தளத்திற்குள் Google Meet ஆலோசனை & பதிவுகள்'),
+      accent: 'text-sky-700 dark:text-sky-400 bg-sky-100/80 dark:bg-sky-900/40',
+    },
+  ];
+
+  const moduleCategories = [
+    { id: 'all', label: tr('All Platform Features', 'அனைத்து தள அம்சங்கள்') },
+    { id: 'astrology', label: tr('Astrology & Matchmaking', 'ஜாதகம் & பொருத்தம்') },
+    { id: 'panchangam', label: tr('Panchangam & Muhurtham', 'பஞ்சாங்கம் & முகூர்த்தம்') },
+    { id: 'numerology', label: tr('Numerology & Naming', 'எண் கணிதம் & பெயர்') },
+    { id: 'platform', label: tr('Consultations, Print & CRM', 'ஆலோசனை & அச்சு') },
+  ];
+
+  const allModules = [
+    {
+      icon: Sun,
+      category: 'panchangam',
+      tag: tr('Panchangam', 'பஞ்சாங்கம்'),
+      title: tr('Daily Panchangam & Gocharam', 'தினசரி பஞ்சாங்கம் & கோச்சாரம்'),
+      desc: tr('Complete 9-card Tamil Sankalpam, Rahu Kalam, Yamagandam, Gulikai, Gowri Panchangam, Hora, Moon Phase & live planetary transits.', '9-அம்ச தமிழ் சங்கல்பம், ராகு காலம், எமகண்டம், குளிகை, கௌரி பஞ்சாங்கம், ஹோரை, சந்திர நிலை & கோச்சாரம்.'),
+      color: 'from-amber-500 to-orange-600',
+    },
+    {
+      icon: Compass,
+      category: 'astrology',
+      tag: tr('Horoscope', 'ஜாதகம்'),
+      title: tr('Complete Vedic Horoscope', 'முழுமையான வேத ஜாதகம்'),
+      desc: tr('Vedic Rasi & Navamsa charts, Vimshottari Mahadasha-Bhukti, Ashtakavarga, Bhava predictions, 1-Page custom header & binding-margin booklet print.', 'ராசி-நவாம்ச கட்டங்கள், விம்சோத்தரி தசா-புக்தி, அஷ்டகவர்க்கம், 1-பக்க & முழு புத்தக அச்சு வசதி.'),
+      color: 'from-orange-500 to-amber-700',
+    },
+    {
+      icon: Heart,
+      category: 'astrology',
+      tag: tr('Matchmaking', 'பொருத்தம்'),
+      title: tr('Marriage Matchmaking', 'திருமணப் பொருத்தம்'),
+      desc: tr('Classical Tamil 10 Porutham, 36-Guna Ashtakoota, Rajju Aroha/Avaroha, Chevvai & Rahu-Ketu Dosha, dual bride/groom client search & auto-save.', '10 பொருத்தம், 36 குண அஷ்டகூடம், ரஜ்ஜு, செவ்வாய்-ராகு தோஷம், இருவர் தேடல் & வாடிக்கையாளர் சேமிப்பு.'),
+      color: 'from-rose-500 to-pink-600',
+    },
+    {
+      icon: Calendar,
+      category: 'panchangam',
+      tag: tr('Muhurtham', 'முகூர்த்தம்'),
+      title: tr('Sarvamuhurtha & Pushkara', 'சர்வமுகூர்த்தம் & புஷ்கர நவாம்சம்'),
+      desc: tr('Authentic Suddha Thirukanitha rules for Marriage, Shanthi, Grihapravesam, Kumbabhishekam, Kaathu Kuthu, Vehicle, Debt Clearing & C-Section.', 'திருமணம், சாந்தி, கிருகப்பிரவேசம், கும்பாபிஷேகம், காது குத்து, வாகனம், கடன் தீர்க்க & சுப பிரசவ முகூர்த்தம்.'),
+      color: 'from-indigo-500 to-violet-600',
+    },
+    {
+      icon: Clock,
+      category: 'astrology',
+      tag: tr('Horary', 'பிரசன்னம்'),
+      title: tr('Prasannam (Horary / Jamakol)', 'பிரசன்னம் (ஜாமக்கோள்)'),
+      desc: tr('Instant Horary & Jamakol Aarudam chart engine with Udayam, Kavippu & live planetary strengths for rapid consultation answers.', 'உதயம், ஆருடம், கவிப்பு ஆகியவற்றுடன் உடனடி ஜாமக்கோள் பிரசன்ன கட்ட கணிப்பு.'),
+      color: 'from-purple-500 to-indigo-600',
+    },
+    {
+      icon: Activity,
+      category: 'astrology',
+      tag: tr('Health', 'மருத்துவம்'),
+      title: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'),
+      desc: tr('Vata-Pitta-Kapha prakriti, 6th/8th/12th house health markers, vulnerable organ mapping, Dasha health alerts & traditional Vedic remedies.', 'வாத-பித்த-கப நிலை, 6-8-12 பாவ ஆரோக்கிய பகுப்பாய்வு, தசா கால எச்சரிக்கை & பாரம்பரிய பரிகாரங்கள்.'),
+      color: 'from-emerald-500 to-teal-600',
+    },
+    {
+      icon: Hash,
+      category: 'numerology',
+      tag: tr('Numerology', 'எண் கணிதம்'),
+      title: tr('Numerology (Chaldean & Pythagorean)', 'எண் கணிதம் (சால்டியன் & பிதாகரஸ்)'),
+      desc: tr('Dual-system name vibration, Destiny & Soul Urge numbers, lucky colors/days/gems, business name optimization & compatibility.', 'சால்டியன் & பிதாகரஸ் முறைகளில் பெயர் எண், விதி எண், அதிர்ஷ்ட நிறம்-நாள் & பெயர் திருத்தம்.'),
+      color: 'from-cyan-500 to-blue-600',
+    },
+    {
+      icon: Baby,
+      category: 'numerology',
+      tag: tr('Naming', 'பெயர் சூட்டல்'),
+      title: tr('Baby Naming (Nakshatra)', 'குழந்தை பெயர் சூட்டல்'),
+      desc: tr('Curated Tamil & Sanskrit baby names aligned with Janma Nakshatra Pada syllables, Rasi harmony & auspicious numerology totals.', 'ஜென்ம நட்சத்திர பாத எழுத்துகள் மற்றும் எண் கணித இணக்கத்துடன் அழகிய தமிழ் & வடமொழிப் பெயர்கள்.'),
+      color: 'from-pink-500 to-rose-500',
+    },
+    {
+      icon: TrendingUp,
+      category: 'panchangam',
+      tag: tr('Transits', 'கோச்சாரம்'),
+      title: tr('Gocharam (Planetary Transits)', 'கோச்சாரம் (கிரகப் பெயர்ச்சி)'),
+      desc: tr('Live & monthly Suryodaya-to-Suryodaya planetary transits for Sun, Mars, Mercury, Jupiter, Venus & Saturn across all 12 Rasis.', 'சூரியன், செவ்வாய், புதன், குரு, சுக்கிரன் & சனி ஆகிய கிரகங்களின் தினசரி மற்றும் மாதாந்திர ராசிப் பெயர்ச்சி பலன்கள்.'),
+      color: 'from-violet-500 to-purple-700',
+    },
+    {
+      icon: Car,
+      category: 'numerology',
+      tag: tr('Vehicle', 'வாகனம்'),
+      title: tr('Vehicle Number Numerology', 'வாகன எண் கணிதம்'),
+      desc: tr('Analyze registration numbers using Chaldean & Pythagorean vibrations, compound totals, owner compatibility & lucky delivery dates.', 'வாகன பதிவு எண் அதிர்வு, கூட்டு எண், உரிமையாளர் பொருத்தம் மற்றும் புது வாகனம் வாங்க சுப நாள் கணிப்பு.'),
+      color: 'from-teal-500 to-emerald-700',
+    },
+    {
+      icon: Briefcase,
+      category: 'numerology',
+      tag: tr('Business', 'வணிகம்'),
+      title: tr('Business Title Numerology', 'வணிகப் பெயர் எண் கணிதம்'),
+      desc: tr('Optimize company, brand & shop names for prosperity, planetary ruler alignment, lucky starting Muhurthams & partner synergy.', 'நிறுவனம், கடை மற்றும் பிராண்ட் பெயர்களுக்கான அதிர்ஷ்ட எண் திருத்தம் மற்றும் தொழில் தொடக்க சுப முகூர்த்தம்.'),
+      color: 'from-amber-500 to-red-600',
+    },
+    {
+      icon: Star,
+      category: 'panchangam',
+      tag: tr('Suitability', 'பொருத்தம்'),
+      title: tr('Tara Balam & Chandrabalam', 'தாரா பலம் & சந்திரபலம்'),
+      desc: tr('Instant personal, Bride & Groom (Marriage), and Husband & Wife (Housewarming) Nakshatra & Rasi suitability checks on every date.', 'திருமணம் (ஆண்-பெண்), கிரகப்பிரவேசம் (கணவர்-மனைவி) மற்றும் அனைத்து முகூர்த்தங்களுக்கும் உடனடி தாரா-சந்திர பலம் சோதனை.'),
+      color: 'from-yellow-500 to-amber-600',
+    },
+    {
+      icon: Sparkles,
+      category: 'panchangam',
+      tag: tr('Sankalpam', 'சங்கல்பம்'),
+      title: tr('Daily Puja Sankalpam', 'தினசரி பூஜை சங்கல்பம்'),
+      desc: tr('Authentic Samvatsara, Ayana, Ritu, Masa, Paksha, Tithi, Vara, Nakshatra & Om Sri Ganeshaya Namah Ganesha Sloka in Tamil & English.', 'ஆண்டு, அயனம், ருது, மாதம், பக்ஷம், திதி, வாரம், நட்சத்திரம் மற்றும் விநாயகர் சுலோகத்துடன் தினசரி பூஜை சங்கல்பம்.'),
+      color: 'from-orange-400 to-amber-600',
+    },
+    {
+      icon: Layers,
+      category: 'astrology',
+      tag: tr('Strength', 'பலன்'),
+      title: tr('Ashtakavarga & Bhava Analysis', 'அஷ்டகவர்க்கம் & பாவ பலன்கள்'),
+      desc: tr('Sarvashtakavarga & Bhinnashtakavarga bindu charts, 12-house Bhava strengths, Shadbala insights & transit impact scoring.', 'சர்வாஷ்டகவர்க்கம், பின்னாஷ்டகவர்க்கம், 12 பாவ பலன்கள் மற்றும் கிரக பல கணிப்புகள்.'),
+      color: 'from-amber-600 to-orange-800',
+    },
+    {
+      icon: Award,
+      category: 'panchangam',
+      tag: tr('Timings', 'நேரம்'),
+      title: tr('Panchapakshi & Hora Timings', 'பஞ்சபட்சி & ஹோரை நேரம்'),
+      desc: tr('Hourly planetary Hora, Gowri Panchangam, Nalla Neram, Subha/Ashubha windows, Soolam, Nokku Naal & Amirtha/Marana Yoga alerts.', 'மணிநேர ஹோரை, கௌரி பஞ்சாங்கம், நல்ல நேரம், சூலம், நோக்கு நாள் மற்றும் அமிர்த/மரண யோக எச்சரிக்கை.'),
+      color: 'from-indigo-400 to-blue-600',
+    },
+    {
+      icon: Printer,
+      category: 'platform',
+      tag: tr('PDF Print', 'அச்சு'),
+      title: tr('1-Page & Booklet A4 Print', '1-பக்க & புத்தக A4 அச்சு'),
+      desc: tr('Custom astrologer studio letterhead, crisp 5mm equal-border 1-page horoscope, and left binding-margin multi-page booklet PDF export.', 'ஜோதிட நிலைய முகவரியுடன் 5mm சம விளிம்பு 1-பக்க ஜாதகம் & பைண்டிங் இடைவெளியுடன் புத்தக PDF அச்சு.'),
+      color: 'from-slate-600 to-slate-800',
+    },
+    {
+      icon: Video,
+      category: 'platform',
+      tag: tr('Video', 'வீடியோ'),
+      title: tr('Consultations & Google Meet', 'ஆலோசனைகள் & Google Meet'),
+      desc: tr('Appointment scheduling, astrologer availability management & direct in-portal Google Meet video consultations.', 'நேர முன்பதிவு மற்றும் தளத்திற்குள்ளேயே Google Meet வீடியோ ஆலோசனை வசதி.'),
+      color: 'from-sky-500 to-blue-700',
+    },
+    {
+      icon: Users,
+      category: 'platform',
+      tag: tr('CRM', 'வாடிக்கையாளர்'),
+      title: tr('Client CRM & Referrals', 'வாடிக்கையாளர் வரலாறு & பரிந்துரை'),
+      desc: tr('Separate Horoscope & Matchmaking client tabs, instant search, WhatsApp report sharing, payment receipts & referral code tracking.', 'ஜாதக & திருமண வாடிக்கையாளர்கள் தனித்தனி பிரிவு, WhatsApp பகிர்வு, ரசீது & பரிந்துரை கண்காணிப்பு.'),
+      color: 'from-amber-600 to-yellow-600',
+    },
+    {
+      icon: BookOpen,
+      category: 'platform',
+      tag: tr('Library', 'நூலகம்'),
+      title: tr('AstroJit Library', 'அஸ்ட்ரோஜித் நூலகம்'),
+      desc: tr('Sacred daily slokas, Navagraha stotrams, Vedic astrology reference manuals & spiritual wisdom curated in Tamil & English.', 'தினசரி சுலோகங்கள், நவக்கிரக தோத்திரங்கள் மற்றும் வேத ஜோதிட ஆதார நூல்கள்.'),
+      color: 'from-stone-600 to-amber-800',
+    },
+    {
+      icon: Heart,
+      category: 'platform',
+      tag: tr('Matrimony', 'திருமணம்'),
+      title: tr('AstroJit Matrimony', 'அஸ்ட்ரோஜித் திருமணத் தகவல் மையம்'),
+      desc: tr('Integrated horoscope-verified matrimony network allowing families to discover compatible matches with instant 10 Porutham scoring.', '10 பொருத்த கணிப்புடன் இணைந்த நம்பகமான திருமணத் தகவல் மையம்.'),
+      color: 'from-fuchsia-500 to-rose-600',
+    },
+    {
+      icon: Sparkles,
+      category: 'panchangam',
+      tag: tr('Vastu & Agni', 'வாஸ்து'),
+      title: tr('Agni Nakshatram & Vastu Naal', 'அக்னி நட்சத்திரம் & வாஸ்து நாள்'),
+      desc: tr('Exact yearly Kathiri (Agni Nakshatram) dates, Kari Naal exclusions, and monthly Vastu Pooja auspicious dates & timings.', 'ஆண்டுதோறும் வரும் கத்திரி (அக்னி நட்சத்திர) நாட்கள், கரிநாள் எச்சரிக்கை மற்றும் மாதாந்திர வாஸ்து பூஜை நேரம்.'),
+      color: 'from-red-500 to-orange-600',
+    },
+    {
+      icon: BookOpen,
+      category: 'panchangam',
+      tag: tr('Slokas', 'சுலோகம்'),
+      title: tr('Daily Slokas & Navagraha Stotrams', 'தினசரி சுலோகங்கள் & நவக்கிரக தோத்திரம்'),
+      desc: tr('Sacred Ganesha, Shiva, Vishnu & Navagraha stotrams with Tamil & English meanings for daily prayer and spiritual harmony.', 'தினசரி வழிபாட்டிற்கான விநாயகர், சிவன், விஷ்ணு & நவக்கிரக தோத்திரங்கள் தமிழ் & ஆங்கில விளக்கத்துடன்.'),
+      color: 'from-amber-500 to-yellow-600',
+    },
+    {
+      icon: ShieldCheck,
+      category: 'platform',
+      tag: tr('Branding', 'முத்திரை'),
+      title: tr('Astrologer Custom Studio Branding', 'ஜோதிட நிலைய தனிப்பயன் முத்திரை'),
+      desc: tr('Personalize every horoscope printout with your studio name, address, phone, specialization & integrated Google Meet ID.', 'உங்கள் ஜோதிட நிலையத்தின் பெயர், முகவரி, தொலைபேசி எண் & Google Meet இணைப்பை அனைத்து அச்சுகளிலும் அமைக்கலாம்.'),
+      color: 'from-indigo-500 to-blue-700',
+    },
+    {
+      icon: HelpCircle,
+      category: 'platform',
+      tag: tr('Support', 'உதவி'),
+      title: tr('Feedback & Priority Support Desk', 'கருத்து & உடனடி உதவி மையம்'),
+      desc: tr('Dedicated in-portal support & feedback desk connecting astrologers, families, and vendor partners directly with Astrojit HQ.', 'ஜோதிடர்கள், வாடிக்கையாளர்கள் மற்றும் வணிகர்களுக்கான நேரடி உதவி மற்றும் கருத்துப் பதிவு மையம்.'),
+      color: 'from-emerald-500 to-cyan-600',
+    },
+  ];
+
+  const filteredModules = activeModuleCat === 'all'
+    ? allModules
+    : allModules.filter((m) => m.category === activeModuleCat);
+
+  const roleCards = [
+    {
+      id: 'astrologer',
+      icon: Compass,
+      title: tr('For Professional Astrologers', 'ஜோதிட நிபுணர்களுக்கு'),
+      accent: 'border-indigo-200/80 dark:border-indigo-400/30 bg-indigo-50/40 dark:bg-[#0B1534]/85',
+      iconBg: 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300',
+      points: [
+        tr('Custom 1-Page & Booklet Horoscope Header with your studio details', 'உங்கள் ஜோதிட நிலைய முகவரியுடன் 1-பக்க & புத்தக ஜாதக அச்சு'),
+        tr('Dual Client Search for Marriage Matchmaking & auto-save CRM', 'திருமணப் பொருத்தத்தில் இருவர் தேடல் & வாடிக்கையாளர் சேமிப்பு'),
+        tr('Your own Google Meet ID for instant online video consultations', 'உங்கள் Google Meet இணைப்பு மூலம் நேரடி வீடியோ ஆலோசனை'),
+        tr('Personal Referral Code to grow & track your client network', 'தனிப்பட்ட பரிந்துரை குறியீடு மூலம் வாடிக்கையாளர் வளர்ச்சி'),
+      ],
+      cta: tr('Sign In as Astrologer', 'ஜோதிடராக உள்நுழைக'),
+    },
+    {
+      id: 'client',
+      icon: User,
+      title: tr('For Clients & Families', 'வாடிக்கையாளர்கள் & குடும்பங்களுக்கு'),
+      accent: 'border-amber-200/80 dark:border-amber-500/30 bg-amber-50/40 dark:bg-[#0B1534]/85',
+      iconBg: 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300',
+      points: [
+        tr('Accurate Thirukanitha & Vakya Horoscopes in Tamil & English', 'தமிழ் & ஆங்கிலத்தில் துல்லியமான திருக்கணித / வாக்கிய ஜாதகம்'),
+        tr('Instant 10 Porutham & 36-Guna compatibility analysis', 'உடனடி 10 பொருத்தம் & 36 குண திருமணப் பொருத்த ஆய்வு'),
+        tr('Daily Panchangam, Nalla Neram, Sankalpam & Muhurtham dates', 'தினசரி பஞ்சாங்கம், நல்ல நேரம், சங்கல்பம் & முகூர்த்த நாட்கள்'),
+        tr('Book verified astrologers & access AstroJit Matrimony', 'சரிபார்க்கப்பட்ட ஜோதிடர்கள் & அஸ்ட்ரோஜித் திருமண சேவை'),
+      ],
+      cta: tr('Sign In as Client', 'வாடிக்கையாளராக உள்நுழைக'),
+    },
+    {
+      id: 'vendor',
+      icon: Store,
+      title: tr('For Spiritual Vendor Partners', 'ஆன்மீக வணிகக் கூட்டாளர்களுக்கு'),
+      accent: 'border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-[#0B1534]/85',
+      iconBg: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300',
+      points: [
+        tr('List Puja Samagri, Rudraksha, Yantras & certified gemstones', 'பூஜை பொருட்கள், ருத்ராட்சம், யந்திரம் & ரத்தினங்கள் விற்பனை'),
+        tr('Direct visibility to astrologer-referred clients & families', 'ஜோதிடர் பரிந்துரைத்த வாடிக்கையாளர்களை நேரடியாக அடையுங்கள்'),
+        tr('Dedicated inventory, order & fulfillment partner dashboard', 'சரக்கு, ஆர்டர் மற்றும் விநியோக மேலாண்மை டாஷ்போர்டு'),
+        tr('Verified partner badge across the Astrojit ecosystem', 'அஸ்ட்ரோஜித் தளம் முழுவதும் அங்கீகரிக்கப்பட்ட வணிக முத்திரை'),
+      ],
+      cta: tr('Sign In as Vendor', 'வணிகராக உள்நுழைக'),
+    },
+  ];
+
+  const trustPillars = [
+    {
+      icon: Award,
+      title: tr('Thirukanitha & Vakya', 'திருக்கணிதம் & வாக்கியம்'),
+      desc: tr('Dual sidereal ephemeris engines with Lahiri Ayanamsa precision', 'லஹிரி அயனாம்ச துல்லியத்துடன் இரு கணித முறைகள்'),
+    },
+    {
+      icon: Clock,
+      title: tr('Pushkara Navamsam', 'புஷ்கர நவாம்சம்'),
+      desc: tr('Minute-level auspicious micro-windows clipped against Rahu/Yama', 'ராகு-எமகண்டம் விலக்கிய நுட்பமான சுப முகூர்த்த நேரங்கள்'),
+    },
+    {
+      icon: Globe,
+      title: tr('100% Bilingual (TA / EN)', 'முழு தமிழ் & ஆங்கிலம்'),
+      desc: tr('Seamless Tamil & English across every chart, screen & report', 'அனைத்து கட்டங்கள் மற்றும் அறிக்கைகளிலும் தமிழ் & ஆங்கிலம்'),
+    },
+    {
+      icon: Printer,
+      title: tr('Print-Ready A4 Reports', 'அச்சுக்கு தயாரான A4 PDF'),
+      desc: tr('5mm equal-border 1-Page & left binding-margin booklet layouts', '5mm சம விளிம்பு 1-பக்க & பைண்டிங் இடைவெளி புத்தக அச்சு'),
+    },
+  ];
+
+  const keyMetrics = [
+    { value: 'All-in-One', label: tr('Complete Vedic Suite', 'முழுமையான வேத தொகுப்பு') },
+    { value: '27 × 9', label: tr('Nakshatra & Navamsa Precision', 'நட்சத்திரம் & நவாம்ச துல்லியம்') },
+    { value: '2', label: tr('Engines: Thirukanitha & Vakya', 'திருக்கணிதம் & வாக்கியம்') },
+    { value: '100%', label: tr('Bilingual Tamil & English', 'முழு தமிழ் & ஆங்கிலம்') },
+  ];
+
+  const howItWorks = [
+    {
+      step: '01',
+      icon: ShieldCheck,
+      title: tr('Select Your Role & Sign In', 'உங்கள் பிரிவைத் தேர்ந்தெடுத்து உள்நுழைக'),
+      desc: tr(
+        'Choose Client, Astrologer, Vendor Partner, or Company (JIT) on the right panel. New users can register in under a minute with their mobile number.',
+        'வலதுபுறத்தில் வாடிக்கையாளர், ஜோதிடர், வணிகர் அல்லது நிறுவனம் என்பதைத் தேர்ந்தெடுத்து உள்நுழையுங்கள். புதிய பயனர்கள் மொபைல் எண்ணுடன் உடனே பதிவு செய்யலாம்.'
+      ),
+    },
+    {
+      step: '02',
+      icon: Layers,
+      title: tr('Enter Birth Details or Pick a Module', 'பிறப்பு விவரம் அல்லது சேவையைத் தேர்வு செய்க'),
+      desc: tr(
+        'Access Daily Panchangam, Horoscope, Marriage Matchmaking, Sarvamuhurtha, Prasannam, Medical Astrology, Numerology, or Baby Naming instantly.',
+        'தினசரி பஞ்சாங்கம், ஜாதகம், திருமணப் பொருத்தம், சர்வமுகூர்த்தம், பிரசன்னம், மருத்துவ ஜோதிடம், எண் கணிதம் ஆகியவற்றை உடனே பயன்படுத்துங்கள்.'
+      ),
+    },
+    {
+      step: '03',
+      icon: FileText,
+      title: tr('Print A4 Reports or Consult Live', 'A4 அறிக்கை அச்சிடுக அல்லது நேரடி ஆலோசனை'),
+      desc: tr(
+        'Download clean 1-Page or Booklet PDFs with custom astrologer branding, share via WhatsApp, or join an in-portal Google Meet video consultation.',
+        'உங்கள் பெயருடன் 1-பக்க அல்லது புத்தக PDF அச்சிடுங்கள், WhatsApp-ல் பகிருங்கள் அல்லது Google Meet வீடியோ ஆலோசனையில் இணையுங்கள்.'
+      ),
+    },
+  ];
+
+  const faqs = [
+    {
+      q: tr('Does Astrojit support both Thirukanitha and Vakya Panchangam?', 'அஸ்ட்ரோஜித் திருக்கணிதம் மற்றும் வாக்கியம் இரண்டையும் ஆதரிக்குமா?'),
+      a: tr(
+        'Yes. Astrojit uses a high-precision sidereal ephemeris engine with Lahiri (Chitrapaksha) Ayanamsa for Suddha Thirukanitha, alongside Vakya reckoning support across Daily Panchangam, Horoscope, and Muhurtham sheets.',
+        'ஆம். சுத்த திருக்கணிதத்திற்கான லஹிரி அயனாம்சம் மற்றும் வாக்கிய கணித முறை ஆகிய இரண்டையும் தினசரி பஞ்சாங்கம், ஜாதகம் மற்றும் முகூர்த்த அட்டவணைகளில் பயன்படுத்தலாம்.'
+      ),
+    },
+    {
+      q: tr('Can astrologers print horoscopes with their own studio name and letterhead?', 'ஜோதிடர்கள் தங்கள் ஜோதிட நிலைய பெயருடன் ஜாதகம் அச்சிட முடியுமா?'),
+      a: tr(
+        'Yes. Astrologers can configure their custom 1-Page & Booklet Header details (studio name, address, phone, specialization) inside their Profile, and print A4 reports with equal 5mm borders or left binding margins.',
+        'ஆம். ஜோதிடர்கள் தங்கள் சுயவிவரத்தில் நிலையப் பெயர், முகவரி, தொலைபேசி எண் ஆகியவற்றை அமைத்து, 5mm சம விளிம்பு 1-பக்க அல்லது பைண்டிங் இடைவெளி புத்தக ஜாதகங்களை அச்சிடலாம்.'
+      ),
+    },
+    {
+      q: tr('How is Marriage Matchmaking calculated?', 'திருமணப் பொருத்தம் எவ்வாறு கணக்கிடப்படுகிறது?'),
+      a: tr(
+        'Astrojit evaluates both classical Tamil 10 Porutham (including Rajju Aroha/Avaroha, Mahendra, Stree Deergha, Vedhai) and 36-Guna Ashtakoota, plus Chevvai & Rahu-Ketu Dosha verification with dual bride/groom client search.',
+        'தமிழ் 10 பொருத்தம் (ரஜ்ஜு, மகேந்திரம், ஸ்திரீ தீர்க்கம், வேதை), 36 குண அஷ்டகூடம் மற்றும் செவ்வாய்-ராகு-கேது தோஷம் ஆகிய அனைத்தும் துல்லியமாக கணக்கிடப்படுகின்றன.'
+      ),
+    },
+    {
+      q: tr('How do Google Meet video consultations work inside Astrojit?', 'Google Meet வீடியோ ஆலோசனை எவ்வாறு செயல்படுகிறது?'),
+      a: tr(
+        'Astrologers save their Google Meet Link or Meeting ID once in their Profile. Clients and astrologers can then launch and manage scheduled video consultations seamlessly directly from the Consultation & Appointments module.',
+        'ஜோதிடர்கள் தங்கள் Google Meet இணைப்பு அல்லது ID-ஐ சுயவிவரத்தில் ஒருமுறை சேமித்தால் போதும்; ஆலோசனைப் பிரிவிலிருந்து நேரடியாக வீடியோ ஆலோசனையை நடத்தலாம்.'
+      ),
+    },
+    {
+      q: tr('Is the entire platform available in both Tamil and English?', 'முழு தளமும் தமிழ் மற்றும் ஆங்கிலத்தில் கிடைக்குமா?'),
+      a: tr(
+        'Yes. You can switch between Tamil and English anytime from the top navigation bar — all dashboards, charts, Panchangam Sankalpam, Muhurtham tables, and printouts adapt seamlessly.',
+        'ஆம். மேல் பட்டியலில் உள்ள மொழித் தேர்வின் மூலம் எப்போது வேண்டுமானாலும் தமிழ் மற்றும் ஆங்கிலத்திற்கு மாற்றிக் கொள்ளலாம்.'
+      ),
+    },
+  ];
+
+  const activeRoleCtx = roleContext[selectedRole] || roleContext.astrologer;
+
+  return (
+    <div ref={pageRef} className="w-full relative z-10">
+      {/* ===================================================================== */}
+      {/* 1. FULL-SCREEN SPLIT HERO: LEFT = ASTROJIT WEBSITE | RIGHT = LOGIN    */}
+      {/* ===================================================================== */}
+      <section className="min-h-[calc(100vh-88px)] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center py-2 sm:py-4 lg:py-6">
+        {/* LEFT COLUMN: Astrojit Brand Story, Role Highlights & Core Features (order-2 on mobile so Login is immediate) */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="lg:col-span-7 order-2 lg:order-1 space-y-5 sm:space-y-6"
+        >
+          {/* Sacred Heritage Pill */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-amber-950/55 border border-amber-400/50 dark:border-amber-700/50 text-amber-900 dark:text-amber-300 text-[11px] sm:text-xs font-bold shadow-xs backdrop-blur-md">
+            <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              {tr(
+                'Suddha Thirukanitha & Vakya Vedic Engine • Tamil & English',
+                'சுத்த திருக்கணித & வாக்கிய வேத ஜோதிட தளம் • தமிழ் & ஆங்கிலம்'
+              )}
+            </span>
+          </div>
+
+          {/* Hero Headline & Subtitle */}
+          <div className="space-y-2.5">
+            <h1 className="text-2xl sm:text-4xl xl:text-[2.65rem] font-black tracking-tight text-slate-900 dark:text-stone-50 leading-[1.14]">
+              {tr('Ancient Vedic Wisdom,', 'பழமையான வேத ஜோதிட ஞானம்,')}{' '}
+              <span className="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 dark:from-amber-400 dark:via-orange-400 dark:to-yellow-300 bg-clip-text text-transparent">
+                {tr('Engineered for Precision.', 'நவீன துல்லியத்துடன்.')}
+              </span>
+            </h1>
+            <p className="text-xs sm:text-sm md:text-[15px] text-slate-600 dark:text-stone-300 leading-relaxed max-w-2xl">
+              {tr(
+                'Astrojit is an all-in-one Vedic Astrology, Panchangam, Marriage Matchmaking & Spiritual Consultation platform built for traditional astrologers, families, and devotees.',
+                'அஸ்ட்ரோஜித் என்பது ஜோதிடர்கள், குடும்பங்கள் மற்றும் பக்தர்களுக்கான முழுமையான வேத ஜோதிடம், பஞ்சாங்கம், திருமணப் பொருத்தம் மற்றும் ஆன்மீக ஆலோசனைத் தளமாகும்.'
+              )}
+            </p>
+          </div>
+
+          {/* Dynamic Role-Aware Highlight Banner with Framer Motion Cross-Fade */}
+          <div className="bg-white/82 dark:bg-[#0B1534]/85 backdrop-blur-xl border border-amber-900/12 dark:border-amber-500/25 rounded-2xl p-3.5 sm:p-4 shadow-sm overflow-hidden">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={selectedRole}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22 }}
+                className="flex items-start gap-3"
+              >
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
+                  {selectedRole === 'client' && <User className="w-4 h-4" />}
+                  {selectedRole === 'astrologer' && <Compass className="w-4 h-4" />}
+                  {selectedRole === 'vendor' && <Store className="w-4 h-4" />}
+                  {selectedRole === 'company' && <Shield className="w-4 h-4" />}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300">
+                      {activeRoleCtx.badge}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-700 dark:text-stone-300 mt-1 leading-relaxed">
+                    {activeRoleCtx.summary}
+                  </p>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* 6 Core Feature Cards (Compact 2x3 Grid) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-3">
+            {heroHighlights.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <motion.div
+                  key={idx}
+                  whileHover={{ y: -3, scale: 1.01 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                  className="bg-white/80 dark:bg-[#0B1534]/80 backdrop-blur-xl border border-amber-900/10 dark:border-slate-700/50 rounded-xl p-3 hover:border-amber-400/70 dark:hover:border-amber-600/50 hover:shadow-md transition-colors group"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${item.accent}`}>
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-extrabold text-slate-900 dark:text-stone-100 leading-snug group-hover:text-amber-800 dark:group-hover:text-amber-300 transition-colors">
+                        {item.title}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-0.5 leading-snug">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Action Row & Trust Strip */}
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              type="button"
+              onClick={scrollToFeatures}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+            >
+              <span>{tr('Explore All Features', 'அனைத்து அம்சங்களையும் காண்க')}</span>
+              <ChevronDown className="w-4 h-4" />
+            </motion.button>
+
+            {onOpenMatrimony && (
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                type="button"
+                onClick={onOpenMatrimony}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50/90 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-xs font-bold transition-colors cursor-pointer backdrop-blur-sm"
+              >
+                <Heart className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />
+                <span>{tr('AstroJit Matrimony', 'அஸ்ட்ரோஜித் திருமண மையம்')}</span>
+              </motion.button>
+            )}
+
+            <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600 dark:text-stone-400 ml-auto hidden sm:flex">
+              <span className="inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                {tr('Instant PDF Print', 'உடனடி PDF அச்சு')}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                {tr('Verified Astrologers', 'அங்கீகரிக்கப்பட்ட ஜோதிடர்கள்')}
+              </span>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* RIGHT COLUMN: Elevated Login / Password Recovery Card (order-1 on mobile, right-side on desktop) */}
+        <motion.div
+          id="astrojit-login-panel"
+          initial={{ opacity: 0, y: 24, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.65, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          className="lg:col-span-5 order-1 lg:order-2 flex justify-center lg:justify-end"
+        >
+          <div className="max-w-md w-full space-y-2.5 sm:space-y-3">
+            {/* Brand Header with 3D Celestial Aura */}
+            <div className="text-center space-y-1 flex flex-col items-center">
+              <div className="relative group transition-all duration-300 hover:scale-[1.02]">
+                <div className="absolute -inset-3 bg-gradient-to-r from-amber-500/15 via-yellow-500/20 to-amber-600/15 rounded-full blur-xl opacity-80 group-hover:opacity-100 transition duration-700 pointer-events-none" />
+                <Logo size="sm" showTagline={false} className="relative z-10 drop-shadow-md" />
+              </div>
+              <h2 className="text-xs sm:text-sm font-bold tracking-tight text-slate-800 dark:text-stone-100 drop-shadow-xs">
+                {tr('Vedic Astrology & Spiritual Platform', 'வேத ஜோதிடம் & ஆன்மீக தளம்', 'वैदिक ज्योतिष एवं आध्यात्मिक मंच')}
+              </h2>
+            </div>
+
+            {/* VIEW MODE 1: STANDARD LOGIN */}
+            {viewMode === 'login' && (
+              <>
+                {/* Role Selection Tabs */}
+                <div className="grid grid-cols-2 gap-1.5 bg-slate-100/90 dark:bg-[#0B1534]/90 backdrop-blur-sm p-1 rounded-xl border border-slate-200/80 dark:border-indigo-400/20 shadow-xs">
+                  {roles.map((r) => {
+                    const Icon = r.icon;
+                    const isSelected = selectedRole === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRole(r.id);
+                          setError('');
+                        }}
+                        className={`flex items-center justify-center gap-1.5 p-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-white dark:bg-[#16244F] text-slate-900 dark:text-stone-100 shadow-xs border border-slate-300/80 dark:border-indigo-400/30'
+                            : 'text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-stone-100 hover:bg-white/60 dark:hover:bg-[#16244F]/60'
+                        }`}
+                      >
+                        <Icon className={`w-3.5 h-3.5 ${isSelected ? r.color : 'text-slate-400'}`} />
+                        <span className="truncate">{r.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Login Box with Glassmorphism & Depth */}
+                <div className="bg-white/95 dark:bg-[#0B1534]/95 backdrop-blur-md border border-amber-900/15 dark:border-indigo-400/25 rounded-2xl p-4 sm:p-5 shadow-xl relative overflow-hidden transition-all">
+                  <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100 dark:border-stone-800">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-stone-100 flex items-center gap-1.5">
+                      <span>{tr('Sign in as', 'உள்நுழைக:')}</span>
+                      <span className="text-amber-700 dark:text-amber-400 capitalize font-extrabold">{selectedRole}</span>
+                    </h3>
+                  </div>
+
+                  {error && (
+                    <div className="mb-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs p-2.5 rounded-xl font-medium flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                      <span className="text-[11px]">{error}</span>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleLoginSubmit} className="space-y-3 text-xs">
+                    <div>
+                      <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1 text-[11px]">
+                        {selectedRole === 'company'
+                          ? tr('Admin Username / Mobile *', 'அட்மின் பயனர்பெயர் / மொபைல் *')
+                          : tr('Mobile Number (Username) *', 'மொபைல் எண் (பயனர்பெயர்) *')}
+                      </label>
+                      {selectedRole === 'company' ? (
+                        <div className="relative">
+                          <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                          <input
+                            type="text"
+                            required
+                            value={mobile}
+                            onChange={(e) => setMobile(e.target.value)}
+                            placeholder={tr('Username or mobile (e.g. jit_admin)', 'பயனர்பெயர் அல்லது மொபைல் (jit_admin)')}
+                            className="w-full bg-slate-50 dark:bg-[#071029] border border-slate-300 dark:border-indigo-400/25 rounded-xl pl-9 pr-3 py-2 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium text-xs"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex rounded-xl overflow-hidden border border-slate-300 dark:border-indigo-400/25 focus-within:ring-2 focus-within:ring-amber-500 focus-within:border-amber-500 bg-slate-50 dark:bg-[#071029] transition-all">
+                          <span className="inline-flex items-center px-2.5 bg-amber-500/10 text-amber-900 dark:text-amber-300 font-bold border-r border-slate-300 dark:border-indigo-400/25 select-none text-[11px] tracking-wider">
+                            +91
+                          </span>
+                          <input
+                            type="tel"
+                            required
+                            maxLength={14}
+                            value={mobile}
+                            onChange={(e) => setMobile(clean10DigitMobile(e.target.value))}
+                            onPaste={(e) => {
+                              e.preventDefault();
+                              setMobile(clean10DigitMobile(e.clipboardData.getData('text')));
+                            }}
+                            placeholder="----------"
+                            className="w-full bg-transparent px-3 py-2 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden font-mono text-xs tracking-wider font-bold"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-slate-700 dark:text-stone-300 font-bold text-[11px]">
+                          {tr('Password *', 'கடவுச்சொல் *')}
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleOpenForgot}
+                          className="text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 hover:underline inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <KeyRound className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
+                          <span>{tr('Forgot Password?', 'கடவுச்சொல் மறந்துவிட்டதா?', 'पासवर्ड भूल गए?')}</span>
+                        </button>
+                      </div>
+
+                      <div className="relative">
+                        <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder={tr('Enter password', 'கடவுச்சொல்லை உள்ளிடவும்')}
+                          className="w-full bg-slate-50 dark:bg-[#071029] border border-slate-300 dark:border-indigo-400/25 rounded-xl pl-9 pr-10 py-2 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-stone-200 cursor-pointer"
+                          title={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full bg-gradient-to-r from-amber-600 via-amber-500 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black py-2.5 rounded-xl transition-all shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm mt-1"
+                    >
+                      {isLoading ? <Sparkles className="w-3.5 h-3.5 animate-spin" /> : null}
+                      <span>{tr('Sign In to Astrojit', 'அஸ்ட்ரோஜித்தில் உள்நுழைக')}</span>
+                    </button>
+                  </form>
+
+                  {selectedRole !== 'company' && (
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-stone-800 text-center text-[11px] text-slate-500 dark:text-slate-300">
+                      {tr("Don't have an account yet?", 'இன்னும் கணக்கு இல்லையா?')}{' '}
+                      <button
+                        type="button"
+                        onClick={() => onSwitchToRegister(selectedRole)}
+                        className="text-amber-700 dark:text-amber-400 hover:underline font-bold cursor-pointer inline-flex items-center gap-0.5"
+                      >
+                        <span>{tr('Register as', 'பதிவு செய்க:')} {selectedRole}</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* VIEW MODE 2: FORGOT PASSWORD RECOVERY WORKFLOW */}
+            {viewMode === 'forgot' && (
+              <div className="bg-white dark:bg-[#0B1534] border-2 border-amber-500/30 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4 animate-in fade-in duration-200">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-stone-800">
+                  <div className="flex items-center gap-2">
+                    <span className="p-2 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 rounded-xl">
+                      <KeyRound className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-stone-100">
+                        {tr('Password Recovery', 'கடவுச்சொல் மீட்டெடுப்பு', 'पासवर्ड पुनर्प्राप्ति')}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-300">
+                        {tr('Reset your account password securely', 'உங்கள் கணக்கின் கடவுச்சொல்லை பாதுகாப்பாக மீட்டமைக்கவும்')}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleBackToLogin}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 hover:bg-slate-100 dark:hover:bg-stone-800 text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>{tr('Back', 'பின்செல்')}</span>
+                  </button>
+                </div>
+
+                {forgotError && (
+                  <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-400 text-xs p-3 rounded-xl font-medium flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{forgotError}</span>
+                  </div>
+                )}
+
+                {forgotSuccess && forgotStep !== 3 && (
+                  <div className="bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs p-3 rounded-xl font-medium flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{forgotSuccess}</span>
+                  </div>
+                )}
+
+                {forgotStep === 1 && (
+                  <form onSubmit={handleVerifyMobile} className="space-y-4 text-xs">
+                    <div>
+                      <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
+                        {tr('Select Account Role', 'கணக்கு வகையைத் தேர்வு செய்க')}
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {roles.map((r) => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => setForgotRole(r.id)}
+                            className={`p-2 rounded-xl font-bold text-xs border transition-all cursor-pointer flex items-center gap-1.5 justify-center ${
+                              forgotRole === r.id
+                                ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-amber-400 shadow-2xs'
+                                : 'bg-slate-50 dark:bg-stone-900/70 text-slate-600 dark:text-stone-400 border-slate-200 dark:border-stone-700 hover:bg-slate-100 dark:hover:bg-stone-800'
+                            }`}
+                          >
+                            <r.icon className="w-3.5 h-3.5" />
+                            <span className="truncate">{r.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
+                        {forgotRole === 'company'
+                          ? tr('Company Username *', 'நிறுவன பயனர்பெயர் *')
+                          : tr('Registered Mobile Number *', 'பதிவு செய்யப்பட்ட மொபைல் எண் *')}
+                      </label>
+                      {forgotRole === 'company' ? (
+                        <div className="relative">
+                          <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                          <input
+                            type="text"
+                            required
+                            value={forgotMobile}
+                            onChange={(e) => setForgotMobile(e.target.value)}
+                            placeholder="jit_admin"
+                            className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl pl-9 pr-3 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex rounded-xl overflow-hidden border border-slate-300 dark:border-stone-600 focus-within:ring-2 focus-within:ring-amber-500 focus-within:border-amber-500 bg-slate-50 dark:bg-stone-900/70 transition-all">
+                          <span className="inline-flex items-center px-3 bg-amber-500/10 text-amber-900 font-bold border-r border-slate-300 dark:border-stone-600 select-none text-xs tracking-wider">
+                            +91
+                          </span>
+                          <input
+                            type="tel"
+                            required
+                            maxLength={14}
+                            value={forgotMobile}
+                            onChange={(e) => setForgotMobile(clean10DigitMobile(e.target.value))}
+                            onPaste={(e) => {
+                              e.preventDefault();
+                              setForgotMobile(clean10DigitMobile(e.clipboardData.getData('text')));
+                            }}
+                            placeholder="----------"
+                            className="w-full bg-transparent px-3 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden font-mono text-sm tracking-wider font-bold"
+                          />
+                        </div>
+                      )}
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        {tr('We will send a 4-digit verification code to verify your identity.', 'உங்கள் அடையாளத்தை சரிபார்க்க 4 இலக்க ஓடிபி குறியீடு உருவாக்கப்படும்.')}
+                      </p>
+                    </div>
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        disabled={forgotLoading}
+                        className="w-full bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black py-2.5 rounded-xl transition-all shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-xs"
+                      >
+                        {forgotLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+                        <span>{tr('Verify Account & Generate OTP', 'கணக்கை சரிபார்த்து ஓடிபி பெறுக')}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {forgotStep === 2 && (
+                  <form onSubmit={handleResetPassword} className="space-y-3.5 text-xs">
+                    {verifiedUserInfo && (
+                      <div className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 p-2.5 rounded-xl flex items-center justify-between text-xs">
+                        <div>
+                          <span className="text-[10px] text-amber-800 dark:text-amber-300 font-bold uppercase tracking-wider block">
+                            {tr('Verified Account', 'சரிபார்க்கப்பட்ட கணக்கு')}
+                          </span>
+                          <strong className="text-slate-900 dark:text-stone-100 text-sm">{verifiedUserInfo.name}</strong>
+                          <span className="text-slate-500 dark:text-stone-400 ml-1.5 font-mono">({verifiedUserInfo.maskedMobile})</span>
+                        </div>
+                        <span className="text-xs bg-amber-200/80 dark:bg-amber-900/50 text-amber-900 dark:text-amber-300 font-black px-2 py-0.5 rounded-full">
+                          {forgotRole}
+                        </span>
+                      </div>
+                    )}
+
+                    {forgotDemoOtp && (
+                      <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+                        <span className="text-amber-700 dark:text-amber-400 font-bold text-xs">Your OTP:</span>
+                        <span className="font-mono font-black text-lg text-amber-900 dark:text-amber-300 tracking-widest">{forgotDemoOtp}</span>
+                        <span className="text-[10px] text-amber-600 ml-auto">(valid 10 min)</span>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
+                        {tr('Verification Code (OTP) *', 'சரிபார்ப்புக் குறியீடு (OTP) *')}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={forgotOtp}
+                        onChange={(e) => setForgotOtp(e.target.value)}
+                        placeholder="Enter 4-digit verification code"
+                        className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-mono font-bold tracking-widest text-center text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
+                        {tr('New Password (min 6 characters) *', 'புதிய கடவுச்சொல் (குறைந்தது 6 எழுத்துகள்) *')}
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                        <input
+                          type={showNewPassword ? 'text' : 'password'}
+                          required
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Enter new strong password"
+                          className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl pl-9 pr-10 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        >
+                          {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
+                        {tr('Confirm New Password *', 'புதிய கடவுச்சொல்லை உறுதிப்படுத்தவும் *')}
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                        <input
+                          type="password"
+                          required
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Re-enter new password"
+                          className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl pl-9 pr-3 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-2 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setForgotStep(1)}
+                        className="px-4 py-2.5 bg-slate-100 dark:bg-stone-800/80 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-300 rounded-xl font-bold transition-all cursor-pointer text-xs"
+                      >
+                        {tr('Back', 'பின்செல்')}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={forgotLoading}
+                        className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black py-2.5 rounded-xl transition-all shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 cursor-pointer text-xs"
+                      >
+                        {forgotLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                        <span>{tr('Confirm & Reset Password', 'கடவுச்சொல்லை மாற்று')}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {forgotStep === 3 && (
+                  <div className="text-center py-4 space-y-3.5">
+                    <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/45 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
+                      <CheckCircle2 className="w-7 h-7" />
+                    </div>
+                    <div>
+                      <h4 className="text-base font-extrabold text-slate-900 dark:text-stone-100">
+                        {tr('Password Successfully Reset!', 'கடவுச்சொல் வெற்றிகரமாக மாற்றப்பட்டது!', 'पासवर्ड सफलतापूर्वक बदल गया!')}
+                      </h4>
+                      <p className="text-xs text-slate-600 dark:text-stone-400 mt-1 max-w-xs mx-auto">
+                        {tr('Your new password is now active. You can immediately sign in with your updated credentials.', 'உங்கள் புதிய கடவுச்சொல் செயல்படுத்தப்பட்டுள்ளது. இப்போது நீங்கள் உள்நுழையலாம்.')}
+                      </p>
+                    </div>
+
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={handleBackToLogin}
+                        className="w-full bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black py-2.5 rounded-xl transition-all shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-xs"
+                      >
+                        <span>{tr('Sign In with New Password', 'புதிய கடவுச்சொல்லுடன் உள்நுழைக')}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Terms & Privacy Policy Links */}
+            <div className="pt-1 text-center text-[11px] text-slate-500 dark:text-stone-400 flex items-center justify-center gap-2">
+              <button type="button" onClick={() => setLegalTab('terms')} className="hover:underline font-semibold text-amber-800 dark:text-amber-400 cursor-pointer">
+                {tr('Terms & Conditions', 'விதிமுறைகள் & நிபந்தனைகள்')}
+              </button>
+              <span>•</span>
+              <button type="button" onClick={() => setLegalTab('privacy')} className="hover:underline font-semibold text-amber-800 dark:text-amber-400 cursor-pointer">
+                {tr('Privacy Policy', 'தனியுரிமைக் கொள்கை')}
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 2. BELOW THE FOLD: FULL-WIDTH ASTROJIT WEBSITE SECTIONS               */}
+      {/* ===================================================================== */}
+      <div id="astrojit-all-features" className="space-y-14 sm:space-y-16 pt-10 sm:pt-14 pb-12 border-t border-slate-200 dark:border-stone-800">
+        {/* SECTION 0: ABOUT ASTROJIT & PLATFORM METRICS */}
+        <section className="bg-white dark:bg-[#0B1534]/85 border border-slate-200/90 dark:border-stone-800 rounded-3xl p-6 sm:p-8 lg:p-10 shadow-xs">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-3">
+              <span className="inline-block text-[11px] font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30 px-3 py-1 rounded-full">
+                {tr('About Astrojit Technologies (JIT)', 'அஸ்ட்ரோஜித் டெக்னாலஜிஸ் பற்றி')}
+              </span>
+              <h2 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-stone-50 tracking-tight">
+                {tr('Traditional Vedic Astrology, Built for Today’s Astrologers & Families', 'பாரம்பரிய வேத ஜோதிடம் — இன்றைய ஜோதிடர்கள் மற்றும் குடும்பங்களுக்காக')}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-stone-400 leading-relaxed">
+                {tr(
+                  'Astrojit brings together authentic Suddha Thirukanitha and Vakya calculations, classical Sarvamuhurtha Panchangam rules, Pushkara Navamsam micro-windows, and modern digital consultation tools under one clean roof. Whether you run a busy astrology practice or seek accurate guidance for your family, Astrojit delivers dependable reports in both Tamil and English.',
+                  'சுத்த திருக்கணிதம் மற்றும் வாக்கிய கணிதங்கள், சர்வமுகூர்த்த பஞ்சாங்க விதிகள், புஷ்கர நவாம்ச நேரங்கள் மற்றும் நவீன ஆன்லைன் ஆலோசனை வசதிகள் அனைத்தையும் அஸ்ட்ரோஜித் ஒரே சுத்தமான தளத்தில் வழங்குகிறது. தமிழ் மற்றும் ஆங்கிலம் இரண்டிலும் துல்லியமான அறிக்கைகளைப் பெறலாம்.'
+                )}
+              </p>
+            </div>
+            <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
+              {keyMetrics.map((m, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl bg-[#FAF9F6] dark:bg-[#0F1D45] border border-slate-200/80 dark:border-stone-800 p-4 text-center"
+                >
+                  <div className="text-2xl sm:text-3xl font-black text-amber-700 dark:text-amber-400 tracking-tight">
+                    {m.value}
+                  </div>
+                  <div className="text-[11px] font-bold text-slate-600 dark:text-stone-400 mt-1">
+                    {m.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 0B: HOW ASTROJIT WORKS (3 SIMPLE STEPS) */}
+        <section className="space-y-6">
+          <div className="text-center max-w-2xl mx-auto space-y-2">
+            <span className="inline-block text-[11px] font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30 px-3 py-1 rounded-full">
+              {tr('Simple Workflow', 'எளிய செயல்முறை')}
+            </span>
+            <h2 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
+              {tr('How Astrojit Works in 3 Easy Steps', '3 எளிய படிகளில் அஸ்ட்ரோஜித்')}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {howItWorks.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.step}
+                  className="bg-white dark:bg-[#0B1534]/85 border border-slate-200/90 dark:border-stone-800 rounded-2xl p-5 sm:p-6 shadow-xs relative"
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/50 text-amber-700 dark:text-amber-400 flex items-center justify-center">
+                      <Icon className="w-5 h-5" />
+                    </span>
+                    <span className="text-2xl font-black text-slate-200 dark:text-indigo-300/40 select-none">
+                      {item.step}
+                    </span>
+                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-stone-100 mb-1.5">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-stone-400 leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* SECTION A: ALL 12 PLATFORM MODULES */}
+        <section className="space-y-6">
+          <div className="text-center max-w-3xl mx-auto space-y-2">
+            <span className="inline-block text-[11px] font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-400 bg-amber-100/70 dark:bg-amber-950/50 px-3 py-1 rounded-full">
+              {tr('Complete Vedic Suite', 'முழுமையான வேத ஜோதிட தொகுப்பு')}
+            </span>
+            <h2 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
+              {tr('Every Sacred Tool in One Unified Platform', 'அனைத்து ஜோதிட சேவைகளும் ஒரே தளத்தில்')}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-stone-400">
+              {tr(
+                'From daily Sankalpam and Thirukanitha Horoscopes to Pushkara Navamsam Muhurtham, Medical Astrology, and Matrimony — crafted with classical rigor.',
+                'தினசரி சங்கல்பம் மற்றும் திருக்கணித ஜாதகம் முதல் புஷ்கர நவாம்ச முகூர்த்தம், மருத்துவ ஜோதிடம் மற்றும் திருமணத் தகவல் மையம் வரை அனைத்தும் துல்லியமாக வடிவமைக்கப்பட்டுள்ளன.'
+              )}
+            </p>
+          </div>
+
+          {/* Interactive Feature Category Tabs */}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {moduleCategories.map((cat) => {
+              const isActive = activeModuleCat === cat.id;
               return (
                 <button
-                  key={r.id}
-                  onClick={() => {
-                    setSelectedRole(r.id);
-                    setError('');
-                  }}
-                  className={`flex items-center justify-center gap-1.5 p-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-white dark:bg-stone-800 text-slate-900 dark:text-stone-100 shadow-xs border border-slate-300/80 dark:border-stone-700'
-                      : 'text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-stone-100 hover:bg-white/60 dark:hover:bg-stone-800/60'
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveModuleCat(cat.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm shadow-amber-500/20'
+                      : 'bg-white/85 dark:bg-[#0B1534]/85 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-indigo-400/25 hover:border-amber-400 dark:hover:border-amber-500/60'
                   }`}
                 >
-                  <Icon className={`w-3.5 h-3.5 ${isSelected ? r.color : 'text-slate-400'}`} />
-                  <span className="truncate">{r.label}</span>
+                  {cat.label}
                 </button>
               );
             })}
           </div>
 
-          {/* Login Box with Glassmorphism & Depth */}
-          <div className="bg-white/92 dark:bg-[#1A1513]/92 backdrop-blur-md border border-amber-900/15 dark:border-amber-500/25 rounded-2xl p-4 sm:p-5 shadow-xl relative overflow-hidden transition-all">
-            <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100 dark:border-stone-800">
-              <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-stone-100 flex items-center gap-1.5">
-                <span>{tr('Sign in as', 'உள்நுழைக:')}</span>
-                <span className="text-amber-700 dark:text-amber-400 capitalize font-extrabold">{selectedRole}</span>
-              </h3>
-            </div>
-
-            {error && (
-              <div className="mb-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs p-2.5 rounded-xl font-medium flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                <span className="text-[11px]">{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleLoginSubmit} className="space-y-2.5 text-xs">
-              <div>
-                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1 text-[11px]">
-                  {selectedRole === 'company'
-                    ? tr('Admin Username / Mobile *', 'அட்மின் பயனர்பெயர் / மொபைல் *')
-                    : tr('Mobile Number (Username) *', 'மொபைல் எண் (பயனர்பெயர்) *')}
-                </label>
-                {selectedRole === 'company' ? (
-                  <div className="relative">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                    <input
-                      type="text"
-                      required
-                      value={mobile}
-                      onChange={(e) => setMobile(e.target.value)}
-                      placeholder={tr('Username or mobile (e.g. jit_admin)', 'பயனர்பெயர் அல்லது மொபைல் (jit_admin)')}
-                      className="w-full bg-slate-50 dark:bg-stone-900 border border-slate-300 dark:border-stone-700 rounded-xl pl-9 pr-3 py-2 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium text-xs"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex rounded-xl overflow-hidden border border-slate-300 dark:border-stone-700 focus-within:ring-2 focus-within:ring-amber-500 focus-within:border-amber-500 bg-slate-50 dark:bg-stone-900 transition-all">
-                    <span className="inline-flex items-center px-2.5 bg-amber-500/10 text-amber-900 dark:text-amber-300 font-bold border-r border-slate-300 dark:border-stone-700 select-none text-[11px] tracking-wider">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      required
-                      maxLength={14}
-                      value={mobile}
-                      onChange={(e) => setMobile(clean10DigitMobile(e.target.value))}
-                      onPaste={(e) => {
-                        e.preventDefault();
-                        setMobile(clean10DigitMobile(e.clipboardData.getData('text')));
-                      }}
-                      placeholder="----------"
-                      className="w-full bg-transparent px-3 py-2 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden font-mono text-xs tracking-wider font-bold"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-slate-700 dark:text-stone-300 font-bold text-[11px]">
-                    {tr('Password *', 'கடவுச்சொல் *')}
-                  </label>
-                  {/* FORGOT PASSWORD LINK */}
-                  <button
-                    type="button"
-                    onClick={handleOpenForgot}
-                    className="text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 hover:underline inline-flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <KeyRound className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
-                    <span>{tr('Forgot Password?', 'கடவுச்சொல் மறந்துவிட்டதா?', 'पासवर्ड भूल गए?')}</span>
-                  </button>
-                </div>
-
-                <div className="relative">
-                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={tr('Enter password', 'கடவுச்சொல்லை உள்ளிடவும்')}
-                    className="w-full bg-slate-50 dark:bg-stone-900 border border-slate-300 dark:border-stone-700 rounded-xl pl-9 pr-10 py-2 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-stone-200 cursor-pointer"
-                    title={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full bg-gradient-to-r from-amber-600 via-amber-500 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black py-2.5 rounded-xl transition-all shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm mt-1"
-              >
-                {isLoading ? <Sparkles className="w-3.5 h-3.5 animate-spin" /> : null}
-                <span>{tr('Sign In to Astrojit', 'அஸ்ட்ரோஜித்தில் உள்நுழைக')}</span>
-              </button>
-            </form>
-
-            {selectedRole !== 'company' && (
-              <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-stone-800 text-center text-[11px] text-slate-500 dark:text-stone-400">
-                {tr("Don't have an account yet?", 'இன்னும் கணக்கு இல்லையா?')}{' '}
-                <button
-                  type="button"
-                  onClick={() => onSwitchToRegister(selectedRole)}
-                  className="text-amber-700 dark:text-amber-400 hover:underline font-bold cursor-pointer inline-flex items-center gap-0.5"
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {filteredModules.map((mod, i) => {
+              const Icon = mod.icon;
+              return (
+                <motion.div
+                  key={mod.title}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.28, delay: Math.min(i * 0.025, 0.25) }}
+                  whileHover={{ y: -4 }}
+                  className="gsap-module-card group relative overflow-hidden bg-white/90 dark:bg-[#0B1534]/90 backdrop-blur-xl border border-amber-900/10 dark:border-indigo-400/20 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-xl hover:border-amber-400/70 dark:hover:border-amber-400/50 transition-all flex flex-col justify-between"
                 >
-                  <span>{tr('Register as', 'பதிவு செய்க:')} {selectedRole}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {/* VIEW MODE 2: FORGOT PASSWORD RECOVERY WORKFLOW */}
-      {viewMode === 'forgot' && (
-        <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-500/30 rounded-2xl p-5 sm:p-7 shadow-lg space-y-4 animate-in fade-in duration-200">
-          {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-stone-800">
-            <div className="flex items-center gap-2">
-              <span className="p-2 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 rounded-xl">
-                <KeyRound className="w-4 h-4" />
-              </span>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-stone-100">
-                  {tr('Password Recovery', 'கடவுச்சொல் மீட்டெடுப்பு', 'पासवर्ड पुनर्प्राप्ति')}
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-stone-400">
-                  {tr('Reset your account password securely', 'உங்கள் கணக்கின் கடவுச்சொல்லை பாதுகாப்பாக மீட்டமைக்கவும்')}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleBackToLogin}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 hover:bg-slate-100 dark:hover:bg-stone-800 text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{tr('Back', 'பின்செல்')}</span>
-            </button>
-          </div>
-
-          {/* Error / Success Notifications */}
-          {forgotError && (
-            <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-400 text-xs p-3 rounded-xl font-medium flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>{forgotError}</span>
-            </div>
-          )}
-
-          {forgotSuccess && forgotStep !== 3 && (
-            <div className="bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs p-3 rounded-xl font-medium flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{forgotSuccess}</span>
-            </div>
-          )}
-
-          {/* STEP 1: Verify Mobile Number & Role */}
-          {forgotStep === 1 && (
-            <form onSubmit={handleVerifyMobile} className="space-y-4 text-xs">
-              <div>
-                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
-                  {tr('Select Account Role', 'கணக்கு வகையைத் தேர்வு செய்க')}
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {roles.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setForgotRole(r.id)}
-                      className={`p-2 rounded-xl font-bold text-xs border transition-all cursor-pointer flex items-center gap-1.5 justify-center ${
-                        forgotRole === r.id
-                          ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-amber-400 shadow-2xs'
-                          : 'bg-slate-50 dark:bg-stone-900/70 text-slate-600 dark:text-stone-400 border-slate-200 dark:border-stone-700 hover:bg-slate-100 dark:hover:bg-stone-800'
-                      }`}
-                    >
-                      <r.icon className="w-3.5 h-3.5" />
-                      <span className="truncate">{r.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
-                  {forgotRole === 'company'
-                    ? tr('Company Username *', 'நிறுவன பயனர்பெயர் *')
-                    : tr('Registered Mobile Number *', 'பதிவு செய்யப்பட்ட மொபைல் எண் *')}
-                </label>
-                {forgotRole === 'company' ? (
-                  <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                    <input
-                      type="text"
-                      required
-                      value={forgotMobile}
-                      onChange={(e) => setForgotMobile(e.target.value)}
-                      placeholder="jit_admin"
-                      className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl pl-9 pr-3 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex rounded-xl overflow-hidden border border-slate-300 dark:border-stone-600 focus-within:ring-2 focus-within:ring-amber-500 focus-within:border-amber-500 bg-slate-50 dark:bg-stone-900/70 transition-all">
-                    <span className="inline-flex items-center px-3 bg-amber-500/10 text-amber-900 font-bold border-r border-slate-300 dark:border-stone-600 select-none text-xs tracking-wider">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      required
-                      maxLength={14}
-                      value={forgotMobile}
-                      onChange={(e) => setForgotMobile(clean10DigitMobile(e.target.value))}
-                      onPaste={(e) => {
-                        e.preventDefault();
-                        setForgotMobile(clean10DigitMobile(e.clipboardData.getData('text')));
-                      }}
-                      placeholder="----------"
-                      className="w-full bg-transparent px-3 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden font-mono text-sm tracking-wider font-bold"
-                    />
-                  </div>
-                )}
-                <p className="text-[11px] text-slate-400 mt-1">
-                  {tr('We will send a 4-digit verification code to verify your identity.', 'உங்கள் அடையாளத்தை சரிபார்க்க 4 இலக்க ஓடிபி குறியீடு உருவாக்கப்படும்.')}
-                </p>
-              </div>
-
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={forgotLoading}
-                  className="w-full bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black py-2.5 rounded-xl transition-all shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-xs"
-                >
-                  {forgotLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
-                  <span>{tr('Verify Account & Generate OTP', 'கணக்கை சரிபார்த்து ஓடிபி பெறுக')}</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* STEP 2: Enter Verification OTP & Set New Password */}
-          {forgotStep === 2 && (
-            <form onSubmit={handleResetPassword} className="space-y-3.5 text-xs">
-              {/* Account badge */}
-              {verifiedUserInfo && (
-                <div className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 p-2.5 rounded-xl flex items-center justify-between text-xs">
+                  <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${mod.color} opacity-75 group-hover:opacity-100 transition-opacity`} />
                   <div>
-                    <span className="text-[10px] text-amber-800 dark:text-amber-300 font-bold uppercase tracking-wider block">
-                      {tr('Verified Account', 'சரிபார்க்கப்பட்ட கணக்கு')}
-                    </span>
-                    <strong className="text-slate-900 dark:text-stone-100 text-sm">{verifiedUserInfo.name}</strong>
-                    <span className="text-slate-500 dark:text-stone-400 ml-1.5 font-mono">({verifiedUserInfo.maskedMobile})</span>
+                    <div className="flex items-center justify-between gap-2 mb-3 pt-0.5">
+                      <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${mod.color} text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}>
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 dark:bg-indigo-950/70 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-indigo-400/25">
+                        {mod.tag}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-stone-100 mb-1.5 group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
+                      {mod.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-stone-400 leading-relaxed">
+                      {mod.desc}
+                    </p>
                   </div>
-                  <span className="text-xs bg-amber-200/80 dark:bg-amber-900/50 text-amber-900 dark:text-amber-300 font-black px-2 py-0.5 rounded-full">
-                    {forgotRole}
-                  </span>
-                </div>
-              )}
+                </motion.div>
+              );
+            })}
+          </div>
+        </section>
 
-              {/* OTP Display (demo — no SMS gateway yet) */}
-              {forgotDemoOtp && (
-                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
-                  <span className="text-amber-700 dark:text-amber-400 font-bold text-xs">Your OTP:</span>
-                  <span className="font-mono font-black text-lg text-amber-900 dark:text-amber-300 tracking-widest">{forgotDemoOtp}</span>
-                  <span className="text-[10px] text-amber-600 ml-auto">(valid 10 min)</span>
-                </div>
-              )}
+        {/* SECTION B: BUILT FOR EVERY ROLE */}
+        <section className="gsap-roles-section space-y-6">
+          <div className="text-center max-w-2xl mx-auto space-y-2">
+            <span className="inline-block text-[11px] font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-400 bg-amber-100/70 dark:bg-amber-950/50 px-3 py-1 rounded-full">
+              {tr('Dedicated Portals', 'தனித்தனி தளங்கள்')}
+            </span>
+            <h2 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
+              {tr('Tailored for Astrologers, Families & Partners', 'ஜோதிடர்கள், குடும்பங்கள் மற்றும் வணிகர்களுக்காக')}
+            </h2>
+          </div>
 
-              {/* OTP Field */}
-              <div>
-                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
-                  {tr('Verification Code (OTP) *', 'சரிபார்ப்புக் குறியீடு (OTP) *')}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={forgotOtp}
-                  onChange={(e) => setForgotOtp(e.target.value)}
-                  placeholder="Enter 4-digit verification code"
-                  className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-mono font-bold tracking-widest text-center text-sm"
-                />
-              </div>
-
-              {/* New Password */}
-              <div>
-                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
-                  {tr('New Password (min 6 characters) *', 'புதிய கடவுச்சொல் (குறைந்தது 6 எழுத்துகள்) *')}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
-                    type={showNewPassword ? 'text' : 'password'}
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new strong password"
-                    className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl pl-9 pr-10 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium"
-                  />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {roleCards.map((rc) => {
+              const Icon = rc.icon;
+              return (
+                <div
+                  key={rc.id}
+                  className={`gsap-role-card rounded-2xl border p-5 sm:p-6 backdrop-blur-xl shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all flex flex-col justify-between ${rc.accent}`}
+                >
+                  <div>
+                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center mb-4 ${rc.iconBg}`}>
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-stone-100 mb-3">
+                      {rc.title}
+                    </h3>
+                    <ul className="space-y-2 text-xs text-slate-700 dark:text-stone-300">
+                      {rc.points.map((pt, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                          <span className="leading-relaxed">{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    onClick={() => scrollToLogin(rc.id)}
+                    className="mt-5 w-full py-2.5 px-4 rounded-xl bg-white dark:bg-stone-900 hover:bg-amber-600 hover:text-white dark:hover:bg-amber-600 text-slate-900 dark:text-stone-100 border border-slate-200 dark:border-stone-700 font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                   >
-                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    <span>{rc.cta}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              </div>
+              );
+            })}
+          </div>
+        </section>
 
-              {/* Confirm New Password */}
-              <div>
-                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
-                  {tr('Confirm New Password *', 'புதிய கடவுச்சொல்லை உறுதிப்படுத்தவும் *')}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
-                    type="password"
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter new password"
-                    className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl pl-9 pr-3 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium"
-                  />
+        {/* SECTION C: PRECISION & HERITAGE PILLARS */}
+        <section className="gsap-trust-section bg-gradient-to-br from-white/85 via-amber-50/75 to-orange-50/65 dark:from-[#0B1534]/90 dark:via-[#0A1430]/90 dark:to-[#0E1A3F]/90 backdrop-blur-xl border border-amber-300/60 dark:border-amber-800/40 rounded-3xl p-6 sm:p-8 shadow-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {trustPillars.map((pillar, idx) => {
+              const Icon = pillar.icon;
+              return (
+                <div key={idx} className="gsap-trust-pillar flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-stone-900 border border-amber-200 dark:border-amber-800/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-2xs">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-stone-100">
+                      {pillar.title}
+                    </h4>
+                    <p className="text-[11px] sm:text-xs text-slate-600 dark:text-stone-400 mt-0.5 leading-relaxed">
+                      {pillar.desc}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              );
+            })}
+          </div>
+        </section>
 
-              <div className="pt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setForgotStep(1)}
-                  className="px-4 py-2.5 bg-slate-100 dark:bg-stone-800/80 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-300 rounded-xl font-bold transition-all cursor-pointer text-xs"
+        {/* SECTION D: FREQUENTLY ASKED QUESTIONS */}
+        <section className="max-w-4xl mx-auto space-y-5">
+          <div className="text-center space-y-2">
+            <span className="inline-block text-[11px] font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30 px-3 py-1 rounded-full">
+              {tr('Frequently Asked Questions', 'அடிக்கடி கேட்கப்படும் கேள்விகள்')}
+            </span>
+            <h2 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
+              {tr('Everything You Need to Know', 'நீங்கள் அறிய வேண்டிய விவரங்கள்')}
+            </h2>
+          </div>
+
+          <div className="space-y-2.5">
+            {faqs.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={idx}
+                  className="bg-white dark:bg-[#0B1534]/85 border border-slate-200/90 dark:border-stone-800 rounded-2xl overflow-hidden shadow-2xs"
                 >
-                  {tr('Back', 'பின்செல்')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={forgotLoading}
-                  className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black py-2.5 rounded-xl transition-all shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 cursor-pointer text-xs"
-                >
-                  {forgotLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                  <span>{tr('Confirm & Reset Password', 'கடவுச்சொல்லை மாற்று')}</span>
-                </button>
-              </div>
-            </form>
-          )}
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                  >
+                    <span className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-stone-100">
+                      <HelpCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span>{item.q}</span>
+                    </span>
+                    <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-amber-600' : ''}`} />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.22 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-5 pb-4 pt-0.5 text-xs text-slate-600 dark:text-stone-400 leading-relaxed border-t border-slate-100 dark:border-slate-700/40">
+                          {item.a}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </section>
 
-          {/* STEP 3: Success Confirmation */}
-          {forgotStep === 3 && (
-            <div className="text-center py-4 space-y-3.5">
-              <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/45 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
-                <CheckCircle2 className="w-7 h-7" />
-              </div>
-              <div>
-                <h4 className="text-base font-extrabold text-slate-900 dark:text-stone-100">
-                  {tr('Password Successfully Reset!', 'கடவுச்சொல் வெற்றிகரமாக மாற்றப்பட்டது!', 'पासवर्ड सफलतापूर्वक बदल गया!')}
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-stone-400 mt-1 max-w-xs mx-auto">
-                  {tr('Your new password is now active. You can immediately sign in with your updated credentials.', 'உங்கள் புதிய கடவுச்சொல் செயல்படுத்தப்பட்டுள்ளது. இப்போது நீங்கள் உள்நுழையலாம்.')}
-                </p>
-              </div>
+        {/* SECTION E: CLEAN PROFESSIONAL MULTI-COLUMN FOOTER */}
+        <footer className="pt-8 border-t border-slate-200 dark:border-stone-800 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 text-xs">
+            <div className="md:col-span-5 space-y-2.5">
+              <Logo size="sm" showTagline={false} />
+              <p className="text-xs text-slate-600 dark:text-stone-400 leading-relaxed max-w-sm">
+                {tr(
+                  'Astrojit Technologies (JIT) — Authentic Vedic Astrology, Suddha Thirukanitha & Vakya Panchangam, Marriage Matchmaking, and Spiritual Consultation Platform.',
+                  'அஸ்ட்ரோஜித் டெக்னாலஜிஸ் (JIT) — சுத்த திருக்கணித & வாக்கிய பஞ்சாங்கம், வேத ஜோதிடம், திருமணப் பொருத்தம் மற்றும் ஆன்மீக ஆலோசனைத் தளம்.'
+                )}
+              </p>
+            </div>
 
+            <div className="md:col-span-3 space-y-2">
+              <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-stone-100">
+                {tr('Portals', 'தளப் பிரிவுகள்')}
+              </h4>
+              <ul className="space-y-1.5 text-slate-600 dark:text-stone-400">
+                <li><button type="button" onClick={() => scrollToLogin('astrologer')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer">{tr('Astrologer Portal', 'ஜோதிடர் தளம்')}</button></li>
+                <li><button type="button" onClick={() => scrollToLogin('client')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer">{tr('Client / Family Portal', 'வாடிக்கையாளர் தளம்')}</button></li>
+                <li><button type="button" onClick={() => scrollToLogin('vendor')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer">{tr('Vendor Partner Portal', 'வணிகக் கூட்டாளர் தளம்')}</button></li>
+                {onOpenMatrimony && (
+                  <li><button type="button" onClick={onOpenMatrimony} className="hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer font-semibold">{tr('AstroJit Matrimony', 'அஸ்ட்ரோஜித் திருமண மையம்')}</button></li>
+                )}
+              </ul>
+            </div>
+
+            <div className="md:col-span-4 space-y-2">
+              <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-stone-100">
+                {tr('Legal & Quick Access', 'விதிமுறைகள் & விரைவு அணுகல்')}
+              </h4>
+              <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-stone-400">
+                <button type="button" onClick={() => setLegalTab('terms')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer font-semibold">
+                  {tr('Terms & Conditions', 'விதிமுறைகள் & நிபந்தனைகள்')}
+                </button>
+                <span>•</span>
+                <button type="button" onClick={() => setLegalTab('privacy')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer font-semibold">
+                  {tr('Privacy Policy', 'தனியுரிமைக் கொள்கை')}
+                </button>
+              </div>
               <div className="pt-2">
                 <button
                   type="button"
-                  onClick={handleBackToLogin}
-                  className="w-full bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black py-2.5 rounded-xl transition-all shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-xs"
+                  onClick={() => scrollToLogin()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
                 >
-                  <span>{tr('Sign In with New Password', 'புதிய கடவுச்சொல்லுடன் உள்நுழைக')}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>{tr('Back to Sign In', 'உள்நுழைவுக்குச் செல்')}</span>
+                  <ArrowUp className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
-          )}
-        </div>
-      )}
+          </div>
 
-      {/* Terms & Privacy Policy Links */}
-      <div className="mt-3 text-center text-[11px] text-slate-500 dark:text-stone-400 flex items-center justify-center gap-2">
-        <button type="button" onClick={() => setLegalTab('terms')} className="hover:underline font-semibold text-amber-800 dark:text-amber-400 cursor-pointer">
-          {tr('Terms & Conditions', 'விதிமுறைகள் & நிபந்தனைகள்')}
-        </button>
-        <span>•</span>
-        <button type="button" onClick={() => setLegalTab('privacy')} className="hover:underline font-semibold text-amber-800 dark:text-amber-400 cursor-pointer">
-          {tr('Privacy Policy', 'தனியுரிமைக் கொள்கை')}
-        </button>
+          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-700/50 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-300">
+            <span>© {new Date().getFullYear()} Astrojit Technologies (JIT). {tr('All rights reserved.', 'அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.')}</span>
+            <span>{tr('Suddha Thirukanitha & Vakya • Tamil & English', 'சுத்த திருக்கணிதம் & வாக்கியம் • தமிழ் & ஆங்கிலம்')}</span>
+          </div>
+        </footer>
       </div>
 
       {legalTab && <LegalPolicyModal initialTab={legalTab} roleScope={selectedRole} onClose={() => setLegalTab(null)} />}

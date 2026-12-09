@@ -9,6 +9,8 @@ import Login from './pages/Login';
 import Sidebar from './components/Sidebar';
 import CosmicZodiac3DBackground from './components/CosmicZodiac3DBackground';
 import DarkSkyBackdrop from './components/DarkSkyBackdrop';
+import GalaxyBackdrop from './components/GalaxyBackdrop';
+import DawnSkyBackdrop from './components/DawnSkyBackdrop';
 
 const Register = lazy(() => import('./pages/Register'));
 const ClientDashboard = lazy(() => import('./pages/ClientDashboard'));
@@ -101,15 +103,15 @@ function AppContent() {
 
   if (!user || !role) {
     return (
-      <div className="min-h-screen bg-[#FBF8F1] dark:bg-transparent text-slate-800 dark:text-slate-100 relative overflow-x-hidden overflow-y-auto flex flex-col justify-between">
-        <DarkSkyBackdrop />
-        {/* 3D Vedic Celestial Astrolabe & Navagraha Background */}
-        <CosmicZodiac3DBackground />
-
+      <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#030816] text-slate-800 dark:text-slate-100 relative overflow-x-hidden flex flex-col justify-between">
+        {/* Dark-theme-only Galaxy starfield backdrop & Light-theme-only Golden Dawn backdrop */}
+        <GalaxyBackdrop />
+        <DawnSkyBackdrop />
         <Navbar onOpenMatrimony={openMatrimony} />
-        <main className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-6 relative z-10 w-full flex-1 flex flex-col justify-center items-center">
+        <main className={`mx-auto px-3 sm:px-6 lg:px-10 py-4 sm:py-6 relative z-10 w-full flex-1 flex flex-col ${authView === 'login' ? 'max-w-[1440px]' : 'max-w-7xl justify-center items-center'}`}>
           {authView === 'login' ? (
             <Login
+              onOpenMatrimony={openMatrimony}
               onSwitchToRegister={(role) => {
                 setRegisterRole(role);
                 setAuthView('register');

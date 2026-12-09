@@ -128,29 +128,90 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
     const saved = localStorage.getItem('astrojit_janma_rasi');
     return saved !== null && saved !== '' ? Number(saved) : -1;
   });
+  const [maleNakIdx, setMaleNakIdx] = useState(() => {
+    const saved = localStorage.getItem('astrojit_muhurtham_male_nak');
+    return saved !== null && saved !== '' ? Number(saved) : -1;
+  });
+  const [maleRasiIdx, setMaleRasiIdx] = useState(() => {
+    const saved = localStorage.getItem('astrojit_muhurtham_male_rasi');
+    return saved !== null && saved !== '' ? Number(saved) : -1;
+  });
+  const [femaleNakIdx, setFemaleNakIdx] = useState(() => {
+    const saved = localStorage.getItem('astrojit_muhurtham_female_nak');
+    return saved !== null && saved !== '' ? Number(saved) : -1;
+  });
+  const [femaleRasiIdx, setFemaleRasiIdx] = useState(() => {
+    const saved = localStorage.getItem('astrojit_muhurtham_female_rasi');
+    return saved !== null && saved !== '' ? Number(saved) : -1;
+  });
 
-  const handleJanmaNakChange = (val) => {
+  const persistIdx = (key, setter, val) => {
     const idx = Number(val);
-    setJanmaNakIdx(idx);
-    if (idx >= 0) localStorage.setItem('astrojit_janma_nak', String(idx));
-    else localStorage.removeItem('astrojit_janma_nak');
+    setter(idx);
+    if (idx >= 0) localStorage.setItem(key, String(idx));
+    else localStorage.removeItem(key);
   };
 
-  const handleJanmaRasiChange = (val) => {
-    const idx = Number(val);
-    setJanmaRasiIdx(idx);
-    if (idx >= 0) localStorage.setItem('astrojit_janma_rasi', String(idx));
-    else localStorage.removeItem('astrojit_janma_rasi');
-  };
+  const handleJanmaNakChange = (val) => persistIdx('astrojit_janma_nak', setJanmaNakIdx, val);
+  const handleJanmaRasiChange = (val) => persistIdx('astrojit_janma_rasi', setJanmaRasiIdx, val);
+  const handleMaleNakChange = (val) => persistIdx('astrojit_muhurtham_male_nak', setMaleNakIdx, val);
+  const handleMaleRasiChange = (val) => persistIdx('astrojit_muhurtham_male_rasi', setMaleRasiIdx, val);
+  const handleFemaleNakChange = (val) => persistIdx('astrojit_muhurtham_female_nak', setFemaleNakIdx, val);
+  const handleFemaleRasiChange = (val) => persistIdx('astrojit_muhurtham_female_rasi', setFemaleRasiIdx, val);
 
-  const getPersonalBadge = useCallback((row) => {
-    if (janmaNakIdx < 0 && janmaRasiIdx < 0) return null;
+  const getPersonBadgeFor = useCallback((nakIdx, rasiIdx, row) => {
+    if (nakIdx < 0 && rasiIdx < 0) return null;
     const dayNakIdx = resolveNakshatraIndex(row?.nakEn || row?.nakTa);
-    const tara = janmaNakIdx >= 0 && dayNakIdx >= 0 ? computeTaraBalam(janmaNakIdx, dayNakIdx) : null;
+    const tara = nakIdx >= 0 && dayNakIdx >= 0 ? computeTaraBalam(nakIdx, dayNakIdx) : null;
     const dayRasiIdx = dayNakIdx >= 0 ? NAKSHATRA_LIST[dayNakIdx]?.rasiIdx ?? -1 : -1;
-    const chandra = janmaRasiIdx >= 0 && dayRasiIdx >= 0 ? computeChandrabalam(janmaRasiIdx, dayRasiIdx) : null;
+    const chandra = rasiIdx >= 0 && dayRasiIdx >= 0 ? computeChandrabalam(rasiIdx, dayRasiIdx) : null;
     return { tara, chandra };
-  }, [janmaNakIdx, janmaRasiIdx]);
+  }, []);
+
+  const getPersonalBadge = useCallback(
+    (row) => getPersonBadgeFor(janmaNakIdx, janmaRasiIdx, row),
+    [getPersonBadgeFor, janmaNakIdx, janmaRasiIdx],
+  );
+
+  const hasSinglePerson = janmaNakIdx >= 0 || janmaRasiIdx >= 0;
+  const hasMaleDetails = maleNakIdx >= 0 || maleRasiIdx >= 0;
+  const hasFemaleDetails = femaleNakIdx >= 0 || femaleRasiIdx >= 0;
+  const hasCoupleDetails = hasMaleDetails || hasFemaleDetails;
+
+  const renderBadgeChips = (pb, labelPrefix = null) => {
+    if (!pb || (!pb.tara && !pb.chandra)) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {labelPrefix && (
+          <span className="text-[10px] font-extrabold text-slate-600 dark:text-stone-300 mr-0.5">
+            {labelPrefix}:
+          </span>
+        )}
+        {pb.tara && (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+            pb.tara.quality === 'good'
+              ? 'bg-emerald-100 text-emerald-800'
+              : pb.tara.quality === 'avoid'
+              ? 'bg-rose-100 text-rose-800'
+              : 'bg-amber-100 text-amber-800'
+          }`}>
+            {isTa ? pb.tara.ta : pb.tara.en}
+          </span>
+        )}
+        {pb.chandra && (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+            pb.chandra.isChandrashtamam
+              ? 'bg-rose-600 text-white'
+              : pb.chandra.quality === 'good'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-slate-100 text-slate-700'
+          }`}>
+            {isTa ? pb.chandra.labelTa : pb.chandra.labelEn}
+          </span>
+        )}
+      </div>
+    );
+  };
 
   const loadSheet = useCallback(async (override = null) => {
     setLoading(true);
@@ -435,36 +496,204 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/50 rounded-xl p-2.5">
-              <div className="lg:col-span-4 flex items-center gap-2 text-xs font-black text-amber-950 dark:text-amber-200">
-                <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>{tr('Personalized Tara Balam & Chandrabalam Check', 'தனிப்பட்ட தாரா பலம் & சந்திரபலம் சோதனை')}</span>
-              </div>
-              <div className="lg:col-span-4">
-                <select
-                  value={janmaNakIdx}
-                  onChange={(e) => handleJanmaNakChange(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer"
-                >
-                  <option value={-1}>{tr('-- Select Your Janma Nakshatra --', '-- உங்கள் ஜென்ம நட்சத்திரம் தேர்வு செய்க --')}</option>
-                  {NAKSHATRA_LIST.map((n) => (
-                    <option key={n.idx} value={n.idx}>{isTa ? n.ta : n.en}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="lg:col-span-4">
-                <select
-                  value={janmaRasiIdx}
-                  onChange={(e) => handleJanmaRasiChange(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer"
-                >
-                  <option value={-1}>{tr('-- Select Your Janma Rasi --', '-- உங்கள் ஜென்ம ராசி தேர்வு செய்க --')}</option>
-                  {RASI_LIST.map((r) => (
-                    <option key={r.idx} value={r.idx}>{isTa ? r.ta : r.en}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            {(() => {
+              const isMarriageCat = categoryFilter === 'marriage';
+              const isHousewarmingCat = categoryFilter === 'grihapravesam';
+              const isCoupleCat = isMarriageCat || isHousewarmingCat;
+              const requiredSingleLabels = {
+                naming: tr('Child / Person Details *', 'குழந்தை / நபர் விவரம் *'),
+                vehicle: tr('Owner / Person Details *', 'உரிமையாளர் விவரம் *'),
+                business: tr('Proprietor / Partner Details *', 'உரிமையாளர் / பங்குதாரர் விவரம் *'),
+                homam: tr('Karta / Devotee Details *', 'கர்த்தா / பக்தர் விவரம் *'),
+                all: tr('Personalized Tara Balam & Chandrabalam Check', 'தனிப்பட்ட தாரா பலம் & சந்திரபலம் சோதனை'),
+              };
+              const isSingleRequired = ['naming', 'vehicle', 'business', 'homam'].includes(categoryFilter);
+              const singleMissingRequired = isSingleRequired && (janmaNakIdx < 0 || janmaRasiIdx < 0);
+              const marriageMissingRequired = isMarriageCat && (maleNakIdx < 0 || maleRasiIdx < 0 || femaleNakIdx < 0 || femaleRasiIdx < 0);
+
+              return (
+                <div className="bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/50 rounded-xl p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-black text-amber-950 dark:text-amber-200">
+                      <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>
+                        {isMarriageCat
+                          ? tr('Marriage Muhurtham — Male (Groom) & Female (Bride) Details', 'திருமண முகூர்த்தம் — ஆண் (மணமகன்) & பெண் (மணமகள்) விவரங்கள்')
+                          : isHousewarmingCat
+                          ? tr('Housewarming (Griha Pravesham) — Husband & Wife Details', 'கிரகப்பிரவேசம் — கணவர் & மனைவி விவரங்கள்')
+                          : requiredSingleLabels[categoryFilter] || requiredSingleLabels.all}
+                      </span>
+                    </div>
+                    {isMarriageCat && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 border border-rose-200 dark:border-rose-800/60">
+                        {tr('Required (Both Male & Female)', 'கட்டாயம் (ஆண் & பெண் இருவரும்)')}
+                      </span>
+                    )}
+                    {isHousewarmingCat && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-stone-800 dark:text-stone-300 border border-slate-200 dark:border-stone-700">
+                        {tr('Optional (Not Mandatory)', 'விருப்பத் தேர்வு (கட்டாயமில்லை)')}
+                      </span>
+                    )}
+                    {isSingleRequired && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                        {tr('Required Details', 'தேவையான விவரங்கள்')}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Single Person Inputs (Shown for non-couple categories & All) */}
+                  {!isCoupleCat && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+                      {isSingleRequired && (
+                        <div className="lg:col-span-4 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                          {requiredSingleLabels[categoryFilter]}
+                        </div>
+                      )}
+                      <div className={isSingleRequired ? 'lg:col-span-4' : 'lg:col-span-6'}>
+                        <select
+                          value={janmaNakIdx}
+                          onChange={(e) => handleJanmaNakChange(e.target.value)}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer ${
+                            isSingleRequired && janmaNakIdx < 0
+                              ? 'border-rose-300 dark:border-rose-700'
+                              : 'border-amber-300 dark:border-amber-700'
+                          }`}
+                        >
+                          <option value={-1}>{tr('-- Select Janma Nakshatra --', '-- ஜென்ம நட்சத்திரம் தேர்வு செய்க --')}{isSingleRequired ? ' *' : ''}</option>
+                          {NAKSHATRA_LIST.map((n) => (
+                            <option key={n.idx} value={n.idx}>{isTa ? n.ta : n.en}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className={isSingleRequired ? 'lg:col-span-4' : 'lg:col-span-6'}>
+                        <select
+                          value={janmaRasiIdx}
+                          onChange={(e) => handleJanmaRasiChange(e.target.value)}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer ${
+                            isSingleRequired && janmaRasiIdx < 0
+                              ? 'border-rose-300 dark:border-rose-700'
+                              : 'border-amber-300 dark:border-amber-700'
+                          }`}
+                        >
+                          <option value={-1}>{tr('-- Select Janma Rasi --', '-- ஜென்ம ராசி தேர்வு செய்க --')}{isSingleRequired ? ' *' : ''}</option>
+                          {RASI_LIST.map((r) => (
+                            <option key={r.idx} value={r.idx}>{isTa ? r.ta : r.en}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Couple Inputs: Male/Husband & Female/Wife (Shown for Marriage, Housewarming, and All Sheet) */}
+                  {(isCoupleCat || categoryFilter === 'all') && (
+                    <div className={`grid grid-cols-1 lg:grid-cols-2 gap-2.5 ${categoryFilter === 'all' ? 'pt-2 border-t border-amber-200/80 dark:border-amber-800/40' : ''}`}>
+                      {/* Male / Husband */}
+                      <div className="bg-white/80 dark:bg-[#16110E]/70 border border-amber-200/80 dark:border-stone-700 rounded-lg p-2 space-y-1.5">
+                        <div className="text-[11px] font-extrabold text-slate-800 dark:text-amber-200 flex items-center justify-between">
+                          <span>
+                            {isMarriageCat
+                              ? tr('Male (Groom) Details *', 'ஆண் (மணமகன்) விவரம் *')
+                              : isHousewarmingCat
+                              ? tr('Husband Details (Optional)', 'கணவர் விவரம் (விருப்பத் தேர்வு)')
+                              : tr('Male / Husband (Marriage & Housewarming)', 'ஆண் / கணவர் (திருமணம் & கிரகப்பிரவேசம்)')}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <select
+                            value={maleNakIdx}
+                            onChange={(e) => handleMaleNakChange(e.target.value)}
+                            className={`w-full px-2 py-1.5 rounded-lg border bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer ${
+                              isMarriageCat && maleNakIdx < 0
+                                ? 'border-rose-300 dark:border-rose-700'
+                                : 'border-amber-300 dark:border-amber-700'
+                            }`}
+                          >
+                            <option value={-1}>{tr('-- Nakshatra --', '-- நட்சத்திரம் --')}{isMarriageCat ? ' *' : ''}</option>
+                            {NAKSHATRA_LIST.map((n) => (
+                              <option key={n.idx} value={n.idx}>{isTa ? n.ta : n.en}</option>
+                            ))}
+                          </select>
+                          <select
+                            value={maleRasiIdx}
+                            onChange={(e) => handleMaleRasiChange(e.target.value)}
+                            className={`w-full px-2 py-1.5 rounded-lg border bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer ${
+                              isMarriageCat && maleRasiIdx < 0
+                                ? 'border-rose-300 dark:border-rose-700'
+                                : 'border-amber-300 dark:border-amber-700'
+                            }`}
+                          >
+                            <option value={-1}>{tr('-- Rasi --', '-- ராசி --')}{isMarriageCat ? ' *' : ''}</option>
+                            {RASI_LIST.map((r) => (
+                              <option key={r.idx} value={r.idx}>{isTa ? r.ta : r.en}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Female / Wife */}
+                      <div className="bg-white/80 dark:bg-[#16110E]/70 border border-amber-200/80 dark:border-stone-700 rounded-lg p-2 space-y-1.5">
+                        <div className="text-[11px] font-extrabold text-slate-800 dark:text-amber-200 flex items-center justify-between">
+                          <span>
+                            {isMarriageCat
+                              ? tr('Female (Bride) Details *', 'பெண் (மணமகள்) விவரம் *')
+                              : isHousewarmingCat
+                              ? tr('Wife Details (Optional)', 'மனைவி விவரம் (விருப்பத் தேர்வு)')
+                              : tr('Female / Wife (Marriage & Housewarming)', 'பெண் / மனைவி (திருமணம் & கிரகப்பிரவேசம்)')}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <select
+                            value={femaleNakIdx}
+                            onChange={(e) => handleFemaleNakChange(e.target.value)}
+                            className={`w-full px-2 py-1.5 rounded-lg border bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer ${
+                              isMarriageCat && femaleNakIdx < 0
+                                ? 'border-rose-300 dark:border-rose-700'
+                                : 'border-amber-300 dark:border-amber-700'
+                            }`}
+                          >
+                            <option value={-1}>{tr('-- Nakshatra --', '-- நட்சத்திரம் --')}{isMarriageCat ? ' *' : ''}</option>
+                            {NAKSHATRA_LIST.map((n) => (
+                              <option key={n.idx} value={n.idx}>{isTa ? n.ta : n.en}</option>
+                            ))}
+                          </select>
+                          <select
+                            value={femaleRasiIdx}
+                            onChange={(e) => handleFemaleRasiChange(e.target.value)}
+                            className={`w-full px-2 py-1.5 rounded-lg border bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer ${
+                              isMarriageCat && femaleRasiIdx < 0
+                                ? 'border-rose-300 dark:border-rose-700'
+                                : 'border-amber-300 dark:border-amber-700'
+                            }`}
+                          >
+                            <option value={-1}>{tr('-- Rasi --', '-- ராசி --')}{isMarriageCat ? ' *' : ''}</option>
+                            {RASI_LIST.map((r) => (
+                              <option key={r.idx} value={r.idx}>{isTa ? r.ta : r.en}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {marriageMissingRequired && (
+                    <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                      {tr(
+                        '* Required: Select both Male (Groom) and Female (Bride) Janma Nakshatra & Rasi to check Marriage Muhurtham suitability.',
+                        '* கட்டாயம்: திருமண முகூர்த்தப் பொருத்தத்தைக் கணிக்க ஆண் (மணமகன்) மற்றும் பெண் (மணமகள்) இருவரின் நட்சத்திரம் & ராசியைத் தேர்வு செய்க.'
+                      )}
+                    </div>
+                  )}
+                  {singleMissingRequired && (
+                    <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                      {tr(
+                        '* Required: Please select both Janma Nakshatra & Janma Rasi above to view Tara Balam & Chandrabalam suitability.',
+                        '* கட்டாயம்: தாரா பலம் & சந்திரபலம் காண மேலே ஜென்ம நட்சத்திரம் மற்றும் ராசியைத் தேர்வு செய்க.'
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
@@ -513,6 +742,9 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
         const activeFilter = filterMap[categoryFilter];
         if (!activeFilter) return null;
 
+        const isCoupleFiltered = categoryFilter === 'marriage' || categoryFilter === 'grihapravesam';
+        const showFilteredSuitability = isCoupleFiltered ? hasCoupleDetails : hasSinglePerson;
+
         return (
           <div id="printable-panchangam-sheet" className="bg-white dark:bg-[#1A1512] border-2 border-amber-700/60 dark:border-stone-600 rounded-xl overflow-hidden shadow-md text-xs text-slate-900 dark:text-stone-100">
             <div className="bg-amber-100/90 dark:bg-stone-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 dark:border-stone-600">
@@ -538,8 +770,14 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                     <th className="px-3 py-2">{tr('Star', 'நட்சத்திரம்')}</th>
                     <th className="px-3 py-2">{tr('Yoga', 'யோகம்')}</th>
                     <th className="px-3 py-2">{tr('Time / Lagna', 'முகூர்த்த நேரம் / லக்னம்')}</th>
-                    {(janmaNakIdx >= 0 || janmaRasiIdx >= 0) && (
-                      <th className="px-3 py-2">{tr('Personal Tara / Chandra', 'உங்கள் தாரா / சந்திர பலம்')}</th>
+                    {showFilteredSuitability && (
+                      <th className="px-3 py-2">
+                        {categoryFilter === 'marriage'
+                          ? tr('Male & Female Tara / Chandra', 'ஆண் & பெண் தாரா / சந்திர பலம்')
+                          : categoryFilter === 'grihapravesam'
+                          ? tr('Husband & Wife Tara / Chandra', 'கணவர் & மனைவி தாரா / சந்திர பலம்')
+                          : tr('Personal Tara / Chandra', 'உங்கள் தாரா / சந்திர பலம்')}
+                      </th>
                     )}
                   </tr>
                 </thead>
@@ -553,6 +791,10 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   ) : (
                     activeFilter.rows.map((r, i) => {
                       const pb = getPersonalBadge(r);
+                      const malePb = isCoupleFiltered ? getPersonBadgeFor(maleNakIdx, maleRasiIdx, r) : null;
+                      const femalePb = isCoupleFiltered ? getPersonBadgeFor(femaleNakIdx, femaleRasiIdx, r) : null;
+                      const mLabel = categoryFilter === 'grihapravesam' ? tr('Husband', 'கணவர்') : tr('Male', 'ஆண்');
+                      const fLabel = categoryFilter === 'grihapravesam' ? tr('Wife', 'மனைவி') : tr('Female', 'பெண்');
                       return (
                         <tr
                           key={`${r.isoDate}-${i}`}
@@ -579,32 +821,16 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                               <span className="text-stone-500">{tr('Morning / Sunrise', 'காலை')}</span>
                             )}
                           </td>
-                          {(janmaNakIdx >= 0 || janmaRasiIdx >= 0) && (
+                          {showFilteredSuitability && (
                             <td className="px-3 py-2">
-                              <div className="flex flex-wrap gap-1">
-                                {pb?.tara && (
-                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                    pb.tara.quality === 'good'
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : pb.tara.quality === 'avoid'
-                                      ? 'bg-rose-100 text-rose-800'
-                                      : 'bg-amber-100 text-amber-800'
-                                  }`}>
-                                    {isTa ? pb.tara.ta : pb.tara.en}
-                                  </span>
-                                )}
-                                {pb?.chandra && (
-                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                    pb.chandra.isChandrashtamam
-                                      ? 'bg-rose-600 text-white'
-                                      : pb.chandra.quality === 'good'
-                                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                      : 'bg-slate-100 text-slate-700'
-                                  }`}>
-                                    {isTa ? pb.chandra.labelTa : pb.chandra.labelEn}
-                                  </span>
-                                )}
-                              </div>
+                              {isCoupleFiltered ? (
+                                <div className="space-y-1">
+                                  {renderBadgeChips(malePb, mLabel)}
+                                  {renderBadgeChips(femalePb, fLabel)}
+                                </div>
+                              ) : (
+                                renderBadgeChips(pb)
+                              )}
                             </td>
                           )}
                         </tr>
@@ -620,7 +846,12 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
 
       {/* NUMBERED SEPARATE TOPIC ACCORDION CARDS (DEFAULT VIEW) */}
       {sheet && categoryFilter === 'all' && viewMode === 'topics' && (() => {
-        const renderMuhurthamTable = (rows, showLagna = true) => (
+        const renderMuhurthamTable = (rows, showLagna = true, coupleMode = null) => {
+          const useCouple = Boolean(coupleMode) && hasCoupleDetails;
+          const showCol = useCouple || (!coupleMode && hasSinglePerson);
+          const mLabel = coupleMode === 'housewarming' ? tr('Husband', 'கணவர்') : tr('Male', 'ஆண்');
+          const fLabel = coupleMode === 'housewarming' ? tr('Wife', 'மனைவி') : tr('Female', 'பெண்');
+          return (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
@@ -634,8 +865,14 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   <th className="px-3 py-2">{tr('Nokku / Soolam', 'நோக்கு / சூலம்')}</th>
                   <th className="px-3 py-2">{tr('Time Window', 'சுப நேரம்')}</th>
                   {showLagna && <th className="px-3 py-2">{tr('Lagna', 'லக்னம்')}</th>}
-                  {(janmaNakIdx >= 0 || janmaRasiIdx >= 0) && (
-                    <th className="px-3 py-2">{tr('Personal Tara / Chandra', 'உங்கள் தாரா / சந்திர பலம்')}</th>
+                  {showCol && (
+                    <th className="px-3 py-2">
+                      {coupleMode === 'marriage'
+                        ? tr('Male & Female Tara / Chandra', 'ஆண் & பெண் தாரா / சந்திர பலம்')
+                        : coupleMode === 'housewarming'
+                        ? tr('Husband & Wife Tara / Chandra', 'கணவர் & மனைவி தாரா / சந்திர பலம்')
+                        : tr('Personal Tara / Chandra', 'உங்கள் தாரா / சந்திர பலம்')}
+                    </th>
                   )}
                 </tr>
               </thead>
@@ -649,6 +886,8 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                 ) : (
                   rows.map((r, idx) => {
                     const pb = getPersonalBadge(r);
+                    const malePb = useCouple ? getPersonBadgeFor(maleNakIdx, maleRasiIdx, r) : null;
+                    const femalePb = useCouple ? getPersonBadgeFor(femaleNakIdx, femaleRasiIdx, r) : null;
                     return (
                       <tr
                         key={`${r.isoDate}-${idx}`}
@@ -670,32 +909,16 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                             {isTa ? (r.lagnaTa || r.pushkaraDetail?.rasiShortTa || '—') : (r.lagnaEn || r.pushkaraDetail?.rasiEn || '—')}
                           </td>
                         )}
-                        {(janmaNakIdx >= 0 || janmaRasiIdx >= 0) && (
+                        {showCol && (
                           <td className="px-3 py-2">
-                            <div className="flex flex-wrap gap-1">
-                              {pb?.tara && (
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  pb.tara.quality === 'good'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : pb.tara.quality === 'avoid'
-                                    ? 'bg-rose-100 text-rose-800'
-                                    : 'bg-amber-100 text-amber-800'
-                                }`}>
-                                  {isTa ? pb.tara.ta : pb.tara.en}
-                                </span>
-                              )}
-                              {pb?.chandra && (
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  pb.chandra.isChandrashtamam
-                                    ? 'bg-rose-600 text-white'
-                                    : pb.chandra.quality === 'good'
-                                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                    : 'bg-slate-100 text-slate-700'
-                                }`}>
-                                  {isTa ? pb.chandra.labelTa : pb.chandra.labelEn}
-                                </span>
-                              )}
-                            </div>
+                            {useCouple ? (
+                              <div className="space-y-1">
+                                {renderBadgeChips(malePb, mLabel)}
+                                {renderBadgeChips(femalePb, fLabel)}
+                              </div>
+                            ) : (
+                              renderBadgeChips(pb)
+                            )}
                           </td>
                         )}
                       </tr>
@@ -705,7 +928,8 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
               </tbody>
             </table>
           </div>
-        );
+          );
+        };
 
         const topics = [
           {
@@ -727,7 +951,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                     )}
                   </div>
                 )}
-                {renderMuhurthamTable(sheet.tables?.marriage || [], true)}
+                {renderMuhurthamTable(sheet.tables?.marriage || [], true, 'marriage')}
               </div>
             ),
           },
@@ -740,7 +964,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
             subEn: 'Auspicious night lagna & Pushkara intervals for Shanthi Muhurtham',
             subTa: 'சாந்தி முகூர்த்தத்திற்கான சுப இரவு லக்னம் & புஷ்கர நேரம்',
             count: (sheet.tables?.shanthi || []).length,
-            render: () => renderMuhurthamTable(sheet.tables?.shanthi || [], true),
+            render: () => renderMuhurthamTable(sheet.tables?.shanthi || [], true, 'marriage'),
           },
           {
             id: 'grihapravesam',
@@ -751,7 +975,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
             subEn: 'Early morning auspicious Muhurtham dates, Tithi, Star & Lagna',
             subTa: 'அதிகாலை கிரகப்பிரவேச சுப முகூர்த்த நாட்கள், திதி, நட்சத்திரம் & லக்னம்',
             count: (sheet.tables?.grihapravesam || []).length,
-            render: () => renderMuhurthamTable(sheet.tables?.grihapravesam || [], true),
+            render: () => renderMuhurthamTable(sheet.tables?.grihapravesam || [], true, 'housewarming'),
           },
           {
             id: 'kumbabhishekam',

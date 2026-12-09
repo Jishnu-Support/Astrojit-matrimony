@@ -47,6 +47,10 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   };
   const [overview, setOverview] = useState(null);
   const [clients, setClients] = useState([]);
+  const [clientCategoryFilter, setClientCategoryFilter] = useState('all'); // 'all' | 'horoscope' | 'matchmaking'
+  const [clientSearchQuery, setClientSearchQuery] = useState('');
+  const [clientGenderFilter, setClientGenderFilter] = useState('all'); // 'all' | 'male' | 'female'
+  const [clientReferralFilter, setClientReferralFilter] = useState('all'); // 'all' | 'direct' | <referralCode>
   const [astrologers, setAstrologers] = useState([]);
   const [vendors, setVendors] = useState([]);
   const [products, setProducts] = useState([]);
@@ -786,34 +790,192 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                 </div>
               ) : (
                 <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-6 shadow-xs space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-stone-100 border-b border-slate-100 dark:border-stone-800 pb-2.5">
-                    Registered Clients Database
-                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-stone-800 pb-2.5">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-stone-100">
+                      {tr('Registered Clients Database', 'பதிவு செய்யப்பட்ட வாடிக்கையாளர்கள்')}
+                    </h3>
+                    {(() => {
+                      const getCats = (cl) => (Array.isArray(cl.categories) && cl.categories.length ? cl.categories : [cl.clientCategory || 'horoscope']);
+                      const hCount = clients.filter((cl) => getCats(cl).includes('horoscope')).length;
+                      const mCount = clients.filter((cl) => getCats(cl).includes('matchmaking')).length;
+                      return (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {[
+                            { id: 'all', label: tr(`All Clients (${clients.length})`, `அனைத்தும் (${clients.length})`) },
+                            { id: 'horoscope', label: tr(`Horoscope Clients (${hCount})`, `ஜாதக வாடிக்கையாளர்கள் (${hCount})`) },
+                            { id: 'matchmaking', label: tr(`Marriage Match Making Clients (${mCount})`, `திருமணப் பொருத்த வாடிக்கையாளர்கள் (${mCount})`) },
+                          ].map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setClientCategoryFilter(tab.id)}
+                              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
+                                clientCategoryFilter === tab.id
+                                  ? (tab.id === 'matchmaking'
+                                      ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                                      : 'bg-indigo-600 text-white border-indigo-600 shadow-xs')
+                                  : 'bg-slate-50 dark:bg-stone-900 text-slate-700 dark:text-stone-300 border-slate-200 dark:border-stone-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Super Admin Search, Gender/Referral Filters & CSV Export */}
+                  {(() => {
+                    const uniqueRefs = Array.from(new Set(clients.map((cl) => cl.astrologerReferralCode).filter(Boolean))).sort();
+                    const getCats = (cl) => (Array.isArray(cl.categories) && cl.categories.length ? cl.categories : [cl.clientCategory || 'horoscope']);
+                    const q = clientSearchQuery.trim().toLowerCase();
+                    const matchedForExport = clients.filter((cl) => {
+                      if (clientCategoryFilter !== 'all' && !getCats(cl).includes(clientCategoryFilter)) return false;
+                      if (clientGenderFilter !== 'all' && (cl.gender || '').toLowerCase() !== clientGenderFilter) return false;
+                      if (clientReferralFilter === 'direct' && cl.astrologerReferralCode) return false;
+                      if (clientReferralFilter !== 'all' && clientReferralFilter !== 'direct' && cl.astrologerReferralCode !== clientReferralFilter) return false;
+                      if (q) {
+                        const hay = `${cl.name || ''} ${cl.mobile || ''} ${cl.clientCode || ''} ${cl.dobPlace || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''}`.toLowerCase();
+                        if (!hay.includes(q)) return false;
+                      }
+                      return true;
+                    });
+                    const handleExportFilteredCsv = () => {
+                      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                      const headers = ['ClientID', 'Name', 'Gender', 'Category', 'Mobile', 'DOB', 'Time', 'Place', 'Referral'];
+                      const rows = matchedForExport.map((cl) => [
+                        cl.clientCode || cl.id, cl.name, cl.gender || '', getCats(cl).join('+'),
+                        cl.mobile || '', cl.dob || '', cl.dobTime || '', cl.dobPlace || '', cl.astrologerReferralCode || 'Direct'
+                      ].map(esc).join(','));
+                      const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `astrojit_clients_${clientCategoryFilter}_${new Date().toISOString().slice(0, 10)}.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    };
+                    const hasActiveFilters = Boolean(q || clientGenderFilter !== 'all' || clientReferralFilter !== 'all' || clientCategoryFilter !== 'all');
+                    return (
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <div className="relative flex-1 min-w-[200px]">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={clientSearchQuery}
+                            onChange={(e) => setClientSearchQuery(e.target.value)}
+                            placeholder={tr('Search by name, mobile, Client ID, place, parents, or referral...', 'பெயர், மொபைல், ஊர் அல்லது பரிந்துரை குறியீட்டால் தேடு...')}
+                            className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
+                          />
+                          {clientSearchQuery && (
+                            <button type="button" onClick={() => setClientSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer">
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <select
+                          value={clientGenderFilter}
+                          onChange={(e) => setClientGenderFilter(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 font-semibold"
+                        >
+                          <option value="all">{tr('All Genders', 'அனைத்து பாலினம்')}</option>
+                          <option value="male">{tr('Male', 'ஆண்')}</option>
+                          <option value="female">{tr('Female', 'பெண்')}</option>
+                        </select>
+                        <select
+                          value={clientReferralFilter}
+                          onChange={(e) => setClientReferralFilter(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 font-semibold"
+                        >
+                          <option value="all">{tr('All Sources', 'அனைத்து ஆதாரங்கள்')}</option>
+                          <option value="direct">{tr('Direct Only', 'நேரடி மட்டும்')}</option>
+                          {uniqueRefs.map((code) => (
+                            <option key={code} value={code}>{code}</option>
+                          ))}
+                        </select>
+                        {hasActiveFilters && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setClientSearchQuery('');
+                              setClientGenderFilter('all');
+                              setClientReferralFilter('all');
+                              setClientCategoryFilter('all');
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 text-slate-600 dark:text-stone-300 hover:bg-slate-100 font-bold cursor-pointer"
+                          >
+                            {tr('Reset', 'மீட்டமை')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleExportFilteredCsv}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                        >
+                          {tr(`Export CSV (${matchedForExport.length})`, `CSV ஏற்றுமதி (${matchedForExport.length})`)}
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
-                          <th className="py-2 px-2.5">Name</th>
-                          <th className="py-2 px-2.5">Mobile</th>
-                          <th className="py-2 px-2.5">Parents</th>
-                          <th className="py-2 px-2.5">Birth Date & Time</th>
-                          <th className="py-2 px-2.5">Birth Place</th>
-                          <th className="py-2 px-2.5">Referral</th>
-                          <th className="py-2 px-2.5 text-right">Action</th>
+                          <th className="py-2 px-2.5">{tr('Name', 'பெயர்')}</th>
+                          <th className="py-2 px-2.5">{tr('Category', 'வகை')}</th>
+                          <th className="py-2 px-2.5">{tr('Mobile', 'மொபைல்')}</th>
+                          <th className="py-2 px-2.5">{tr('Parents', 'பெற்றோர்')}</th>
+                          <th className="py-2 px-2.5">{tr('Birth Date & Time', 'பிறந்த தேதி & நேரம்')}</th>
+                          <th className="py-2 px-2.5">{tr('Birth Place', 'பிறந்த இடம்')}</th>
+                          <th className="py-2 px-2.5">{tr('Referral', 'பரிந்துரை')}</th>
+                          <th className="py-2 px-2.5 text-right">{tr('Action', 'செயல்')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                        {clients.length === 0 ? (
-                          <tr>
-                            <td colSpan="7" className="py-8 text-center text-slate-400 font-medium">
-                              {tr('No registered clients found. Database is completely clean.', 'பதிவு செய்யப்பட்ட வாடிக்கையாளர்கள் இல்லை. தரவுத்தளம் சுத்தமாக உள்ளது.')}
-                            </td>
-                          </tr>
-                        ) : (
-                          clients.map((c) => (
-                            <tr key={c.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
-                              <td className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100">{c.name}</td>
+                        {(() => {
+                          const getCats = (cl) => (Array.isArray(cl.categories) && cl.categories.length ? cl.categories : [cl.clientCategory || 'horoscope']);
+                          const q = clientSearchQuery.trim().toLowerCase();
+                          const filteredClients = clients.filter((cl) => {
+                            if (clientCategoryFilter !== 'all' && !getCats(cl).includes(clientCategoryFilter)) return false;
+                            if (clientGenderFilter !== 'all' && (cl.gender || '').toLowerCase() !== clientGenderFilter) return false;
+                            if (clientReferralFilter === 'direct' && cl.astrologerReferralCode) return false;
+                            if (clientReferralFilter !== 'all' && clientReferralFilter !== 'direct' && cl.astrologerReferralCode !== clientReferralFilter) return false;
+                            if (q) {
+                              const hay = `${cl.name || ''} ${cl.mobile || ''} ${cl.clientCode || ''} ${cl.dobPlace || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''}`.toLowerCase();
+                              if (!hay.includes(q)) return false;
+                            }
+                            return true;
+                          });
+                          if (filteredClients.length === 0) {
+                            return (
+                              <tr>
+                                <td colSpan="8" className="py-8 text-center text-slate-400 font-medium">
+                                  {tr('No registered clients found for this category.', 'இந்தப் பிரிவில் பதிவு செய்யப்பட்ட வாடிக்கையாளர்கள் இல்லை.')}
+                                </td>
+                              </tr>
+                            );
+                          }
+                          return filteredClients.map((c) => {
+                            const cats = getCats(c);
+                            return (
+                              <tr key={c.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
+                                <td className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100">{c.name}</td>
+                                <td className="py-2.5 px-2.5">
+                                  <div className="flex flex-wrap gap-1">
+                                    {cats.includes('horoscope') && (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50">
+                                        {tr('Horoscope', 'ஜாதகம்')}
+                                      </span>
+                                    )}
+                                    {cats.includes('matchmaking') && (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50">
+                                        {tr('Match Making', 'திருமணப் பொருத்தம்')}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
                               <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">{c.mobile}</td>
                               <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400">
                                 {c.fatherName || '-'} / {c.motherName || '-'}
@@ -835,22 +997,23 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                     onClick={() => handleInspectClient(c.mobile)}
                                     className="bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-500 hover:text-slate-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
                                   >
-                                    Inspect Profile
+                                    {tr('Inspect Profile', 'விவரம் பார்')}
                                   </button>
                                   {isSuperAdmin && (
                                     <button
                                       onClick={() => handleDeleteClient(c.id || c.mobile, c.name)}
                                       className="bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700/60 text-xs px-2 py-1 rounded-lg font-bold transition-all cursor-pointer"
-                                      title="Delete Client"
+                                      title={tr('Delete Client', 'வாடிக்கையாளரை நீக்கு')}
                                     >
-                                      Delete
+                                      {tr('Delete', 'நீக்கு')}
                                     </button>
                                   )}
                                 </div>
                               </td>
                             </tr>
-                          ))
-                        )}
+                            );
+                          });
+                        })()}
                       </tbody>
                     </table>
                   </div>

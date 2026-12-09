@@ -442,11 +442,71 @@ function generatePanchangamMuhurthamSheet(options = {}) {
 
   // Excluded Marriage solar months
   const excludedSolarMonths = new Set(['Aadi', 'Purattasi', 'Margazhi']);
-  // Classical marriage stars (Rohini, Mrigashira, Punarvasu, Magha, U.Phalguni, Hasta, Chitra, Swati, Anuradha, Mula, U.Ashadha, Shravana, Dhanishta, U.Bhadrapada, Revati)
-  const vivahaStars = new Set([3, 4, 6, 9, 11, 12, 13, 14, 16, 18, 20, 21, 22, 25, 26]);
-  const grihaStars = new Set([3, 4, 6, 7, 11, 12, 13, 14, 16, 20, 21, 22, 25, 26]);
-  const earVehicleStars = new Set([0, 3, 4, 6, 7, 12, 13, 14, 21, 22, 23, 25, 26]);
-  const cSectionStars = new Set([0, 2, 3, 4, 6, 7, 10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 25, 26]);
+  // Suddha Thirukanitha Sarvamuhurtha Panchangam (Pages 118-121) Exact Star, Tithi, Lagna & Month Rules
+  // Page 118 Top Box: 12 stars where lending/borrowing/travel/surgery (operation) must be avoided
+  const avoidLendSurgeryStars = new Set([1, 2, 5, 8, 9, 10, 13, 14, 15, 17, 19, 24]);
+  // Page 118 Row 1: Kumbabhishekam — Uttama (3,4,6,11,12,14,25,26) + Madhyama (0,13,16,18,21), exact 5 Tamil months
+  const kumbhaMonths = new Set(['Chithirai', 'Vaikasi', 'Aani', 'Thai', 'Panguni']);
+  const kumbhaUttamaStars = new Set([3, 4, 6, 11, 12, 14, 25, 26]);
+  const kumbhaStars = new Set([0, 3, 4, 6, 11, 12, 13, 14, 16, 18, 21, 25, 26]);
+  const kumbhaTithis = new Set([2, 3, 5, 6, 7, 10, 11, 13]);
+  const kumbhaSthiraLagnas = new Set([1, 4, 7, 10]); // Uttama
+  const kumbhaLagnas = new Set([1, 2, 4, 5, 7, 8, 10, 11]); // Sthira (Uttama) + Ubhaya (Good); excludes Chara (0,3,6,9)
+  // Page 118 Row 3: Vivaham (Marriage) — Uttama + Madhyama stars, tithis & exact 7 lagnas (excludes Meenam 11)
+  const vivahaUttamaStars = new Set([3, 4, 9, 11, 12, 14, 16, 18, 20, 21, 23, 25, 26]);
+  const vivahaStars = new Set([0, 3, 4, 6, 7, 9, 11, 12, 13, 14, 16, 18, 20, 21, 22, 23, 25, 26]);
+  const vivahaTithis = new Set([2, 3, 5, 6, 7, 10, 11, 12, 13, 17, 18, 20, 21, 22, 25, 26, 27, 28]);
+  const benefVivahaLagnas = new Set([1, 2, 3, 5, 6, 8, 10]); // Rishabam, Mithunam, Kadagam, Kanni, Thulam, Dhanusu, Kumbam
+  // Page 118 Row 4: Nishekam (Shanthi Muhurtham) stars
+  const shanthiStars = new Set([0, 3, 4, 6, 7, 11, 12, 13, 14, 16, 20, 21, 22, 23, 25, 26]);
+  // Page 120 Row 6: Grihapravesam stars, tithis & lagnas
+  const grihaStars = new Set([3, 4, 6, 7, 11, 12, 20, 21, 23, 25, 26]);
+  const grihaTithis = new Set([2, 3, 5, 7, 10, 11, 13]);
+  const grihaLagnas = new Set([1, 2, 4, 5, 6, 8, 10, 11]);
+  // Page 119 Row 2: Kaathu Kuthu (Ear Piercing) stars
+  const kathuKuthuStars = new Set([4, 5, 6, 7, 11, 12, 13, 20, 21, 22, 25, 26]);
+  // Page 119 Row 5: New Vehicle — exact stars, tithis (Shashti, Ekadashi, Pournami) & lagnas
+  const vehicleStars = new Set([0, 3, 4, 6, 9, 11, 12, 13, 14, 16, 20, 21, 25, 26]);
+  const vehicleTithis = new Set([6, 11, 15, 21, 26]);
+  const vehicleLagnas = new Set([2, 3, 4, 5, 7, 8, 11]);
+  // Page 120 Row 10 + Page 121: Kadan Theerka (Debt Repayment) exact stars, tithis & lagnas
+  const debtRepayStars = new Set([0, 3, 16, 17, 18, 19]); // Page 120: Aswini(0), Anusham(16); Page 121: Rohini(3), Kettai(17), Moolam(18), Pooradam(19)
+  const debtRepayTithis = new Set([4, 9, 14, 19, 24, 29]); // Chaturthi, Navami, Chaturdashi
+  const debtRepayLagnas = new Set([0, 3, 6, 7, 9]); // Mesha, Vrischika + Chara signs
+  // Elective C-Section / Operation: strictly excludes the 12 avoidLendSurgeryStars from Page 118
+  const cSectionStars = new Set([0, 3, 4, 6, 7, 11, 12, 16, 18, 20, 21, 22, 23, 25, 26].filter((s) => !avoidLendSurgeryStars.has(s)));
+
+  // Helper: Sidereal planetary positions + Guru/Shukra Asthamanam (Combustion) & House Suddhi checks
+  const getPlanetsAtMs = (utcMs) => {
+    const { t, T, ay } = getAyanamshaAndTilt(utcMs);
+    const sunLon = norm(Astronomy.SunPosition(t).elon - ay);
+    const marLon = norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Mars, t, true)).elon - ay);
+    const merLon = norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Mercury, t, true)).elon - ay);
+    const jupLon = norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Jupiter, t, true)).elon - ay);
+    const venLon = norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Venus, t, true)).elon - ay);
+    const satLon = norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Saturn, t, true)).elon - ay);
+    const rahuLon = norm(125.04452 - 1934.136261 * T + 0.0020708 * T * T - ay);
+    const angDiff = (a, b) => {
+      const d = Math.abs(a - b) % 360;
+      return d > 180 ? 360 - d : d;
+    };
+    const sunR = Math.floor(sunLon / 30) % 12;
+    const marR = Math.floor(marLon / 30) % 12;
+    const merR = Math.floor(merLon / 30) % 12;
+    const jupR = Math.floor(jupLon / 30) % 12;
+    const venR = Math.floor(venLon / 30) % 12;
+    const satR = Math.floor(satLon / 30) % 12;
+    const rahuR = Math.floor(rahuLon / 30) % 12;
+    const ketuR = (rahuR + 6) % 12;
+    return {
+      sunR, marR, merR, jupR, venR, satR, rahuR, ketuR,
+      guruCombust: angDiff(sunLon, jupLon) < 11,
+      shukraCombust: angDiff(sunLon, venLon) < 10,
+    };
+  };
+  const houseFrom = (planetRasi, lagnaRasi) => ((planetRasi - lagnaRasi + 12) % 12) + 1;
+  const isHouseCleanOfMalefics = (pl, lagnaRasi, houseNum) =>
+    ![pl.sunR, pl.marR, pl.satR, pl.rahuR, pl.ketuR].some((r) => houseFrom(r, lagnaRasi) === houseNum);
 
   // Containers mirroring the Tamil Panchangam sheet sections
   const marriageRows = [];
@@ -627,9 +687,16 @@ function generatePanchangamMuhurthamSheet(options = {}) {
       };
     };
 
-    // 1. Marriage / Major Auspicious Ceremonies Table
-    const marriageTithiOk = [2, 3, 5, 6, 7, 10, 11, 12, 13, 14, 17, 18, 20, 21, 22, 25, 26, 27].includes(tithiRaw);
-    const benefVivahaLagnas = new Set([1, 2, 5, 6, 8, 11]); // Rishabam, Mithunam, Kanni, Thulam, Dhanusu, Meenam
+    // Lazily compute planetary positions for Guru/Shukra Asthamanam & Lagna House Suddhi rules
+    let cachedPlanets = null;
+    const getDayPlanets = () => {
+      if (!cachedPlanets) cachedPlanets = getPlanetsAtMs(sunriseUtcMs);
+      return cachedPlanets;
+    };
+
+    // 1. Marriage / Major Auspicious Ceremonies Table (Page 118 Row 3: Vivaham)
+    // Exact 7 Lagnas (excludes Meenam 11), 8th Guru prohibited, 6/8 Budha-Shukra prohibited, 7th & 8th Suddhi prioritized
+    const marriageTithiOk = vivahaTithis.has(tithiRaw);
     if (
       !excludedSolarMonths.has(tamilDate.monthEn) &&
       !isKariNaal &&
@@ -641,8 +708,16 @@ function generatePanchangamMuhurthamSheet(options = {}) {
       vivahaStars.has(nakIdx)
     ) {
       const ivs = getPushkara();
+      const pl = getDayPlanets();
+      const isVivahaLagnaOk = (rIdx) =>
+        benefVivahaLagnas.has(rIdx) &&
+        houseFrom(pl.jupR, rIdx) !== 8 &&
+        houseFrom(pl.merR, rIdx) !== 6 &&
+        houseFrom(pl.merR, rIdx) !== 8 &&
+        houseFrom(pl.venR, rIdx) !== 6 &&
+        houseFrom(pl.venR, rIdx) !== 8;
       const mornCandidates = ivs.filter(
-        (w) => w.startDecHr >= Math.max(tSunrise + 0.65, 6.45) && w.endDecHr <= 11.25 && isClearFromRahuYama(w, 0.25),
+        (w) => w.startDecHr >= Math.max(tSunrise + 0.65, 6.45) && w.endDecHr <= 11.25 && isClearFromRahuYama(w, 0.25) && isVivahaLagnaOk(w.rasiIdx),
       );
       if (mornCandidates.length > 0) {
         mornCandidates.sort((a, b) => {
@@ -651,7 +726,8 @@ function generatePanchangamMuhurthamSheet(options = {}) {
             if (w.startDecHr >= 6.9 && w.endDecHr <= 10.15) s += 5;
             else if (w.startDecHr >= 6.65 && w.endDecHr <= 10.75) s += 3;
             if (w.isVargottama) s += 4;
-            if (benefVivahaLagnas.has(w.rasiIdx)) s += 3;
+            if (vivahaUttamaStars.has(nakIdx)) s += 2;
+            if (isHouseCleanOfMalefics(pl, w.rasiIdx, 7) && isHouseCleanOfMalefics(pl, w.rasiIdx, 8)) s += 4;
             if (isClearFromGulikai(w)) s += 1;
             return s;
           };
@@ -663,30 +739,32 @@ function generatePanchangamMuhurthamSheet(options = {}) {
       }
     }
 
-    // 2. Shanthi Muhurtham (Night ~8:45 PM - 11:30 PM evaluated at ACTUAL night window Panchangam)
+    // 2. Shanthi Muhurtham / Nishekam (Page 118 Row 4: Night ~8:45 PM - 11:30 PM evaluated at ACTUAL night window Panchangam; 1-7-8 Suddhi prioritized)
     if (dow !== 0 && dow !== 2 && dow !== 6) {
       const ivs = getPushkara();
+      const pl = getDayPlanets();
       const nightCandidates = ivs.filter(
-        (w) => w.startDecHr >= 20.5 && w.endDecHr <= 23.7 && [1, 5, 6, 7, 8, 11].includes(w.rasiIdx),
+        (w) => w.startDecHr >= 20.5 && w.endDecHr <= 23.7,
       );
-      // Prefer Dhanusu (8) or Meenam (11) / Rishabam (1) between 21.0 and 23.35
       nightCandidates.sort((a, b) => {
-        const sA = (a.rasiIdx === 8 ? 5 : 1) + (a.startDecHr >= 21.0 && a.endDecHr <= 23.25 ? 3 : 0);
-        const sB = (b.rasiIdx === 8 ? 5 : 1) + (b.startDecHr >= 21.0 && b.endDecHr <= 23.25 ? 3 : 0);
-        return sB - sA || a.startDecHr - b.startDecHr;
+        const s = (w) =>
+          (w.rasiIdx === 8 ? 5 : 1) +
+          (w.startDecHr >= 21.0 && w.endDecHr <= 23.25 ? 3 : 0) +
+          (isHouseCleanOfMalefics(pl, w.rasiIdx, 1) && isHouseCleanOfMalefics(pl, w.rasiIdx, 7) && isHouseCleanOfMalefics(pl, w.rasiIdx, 8) ? 4 : 0);
+        return s(b) - s(a) || a.startDecHr - b.startDecHr;
       });
       const nightPushkara = nightCandidates[0];
       if (nightPushkara && shanthiRows.length < 7) {
         const nAnga = evalAtMs((nightPushkara.startMs + nightPushkara.endMs) / 2, dow);
-        const shanthiTithiOk = [2, 3, 5, 6, 7, 10, 11, 12, 13, 14, 17, 18, 20, 21, 22, 25, 26, 27, 28].includes(nAnga.tithiRaw);
-        if (!nAnga.tamilDailyYoga.isMarana && !nAnga.hasSevereNityaYoga && shanthiTithiOk) {
+        const shanthiTithiOk = vivahaTithis.has(nAnga.tithiRaw);
+        if (!nAnga.tamilDailyYoga.isMarana && !nAnga.hasSevereNityaYoga && shanthiTithiOk && shanthiStars.has(nAnga.nakIdx)) {
           const spanWindow = buildCeremonySpan(nightPushkara, 20.5, 23.75, 0.45, 0.45);
           shanthiRows.push(buildBaseEntry(nightPushkara, 'இரவு', 'Night', spanWindow, spanWindow, nAnga));
         }
       }
     }
 
-    // 3. Grihapravesam (Early Morning Valarpirai before Agni Nakshatram, excluding Kari Naal & Aadi/Purattasi/Margazhi)
+    // 3. Grihapravesam (Page 120 Row 6: Valarpirai, exact stars/tithis/lagnas, no Guru/Shukra Asthamanam, 8-12 Suddhi prioritized)
     if (
       isValarpirai &&
       !isAgniDay &&
@@ -696,57 +774,92 @@ function generatePanchangamMuhurthamSheet(options = {}) {
       dow !== 2 && dow !== 6 &&
       !tamilDailyYoga.isMarana &&
       !hasSevereNityaYoga &&
-      !badTithiForGood &&
-      tithiRaw !== 15 &&
+      grihaTithis.has(tithiRaw) &&
       grihaStars.has(nakIdx)
     ) {
-      const ivs = getPushkara();
-      const earlyPushkara = ivs.find(
-        (w) => w.startDecHr >= 3.75 && w.endDecHr <= tSunrise + 1.25 && [8, 9, 10, 11, 0, 1].includes(w.rasiIdx) && (w.endDecHr <= tSunrise + 0.1 || isClearFromRahuYama(w, 0.2)),
-      );
-      if (earlyPushkara) {
-        const spanWindow = buildCeremonySpan(earlyPushkara, 3.75, tSunrise + 1.35, 0.35, 0.45);
-        grihapravesamRows.push(buildBaseEntry(earlyPushkara, 'அதிகாலை', 'Early Morning', spanWindow, spanWindow));
-      }
-    }
-
-    // 4. Kumbabhishekam (Valarpirai Morning Amirtha Yoga before Agni Nakshatram, Siddha fallback if needed)
-    if (
-      isValarpirai &&
-      !isAgniDay &&
-      !isAgniStartDay &&
-      !isKariNaal &&
-      !excludedSolarMonths.has(tamilDate.monthEn) &&
-      [0, 1, 3, 4, 5].includes(dow) &&
-      !tamilDailyYoga.isMarana &&
-      !hasSevereNityaYoga &&
-      !badTithiForGood &&
-      tithiRaw !== 15 &&
-      grihaStars.has(nakIdx)
-    ) {
-      const ivs = getPushkara();
-      const kumbhaWin = ivs.find((w) => w.startDecHr >= 6.5 && w.endDecHr <= 10.75 && isClearFromRahuYama(w, 0.2));
-      if (kumbhaWin) {
-        const spanWindow = buildCeremonySpan(kumbhaWin, 6.25, 11.0, 0.45, 0.55);
-        const entry = buildBaseEntry(kumbhaWin, 'காலை', 'Morning', spanWindow, spanWindow);
-        if (tamilDailyYoga.code === 'Amirtha' && kumbabhishekamRows.length < 4) {
-          kumbabhishekamRows.push(entry);
-        } else if (kumbhaFallbackRows.length < 3) {
-          kumbhaFallbackRows.push(entry);
+      const pl = getDayPlanets();
+      if (!pl.guruCombust && !pl.shukraCombust) {
+        const ivs = getPushkara();
+        const grihaCandidates = ivs.filter(
+          (w) => w.startDecHr >= 3.75 && w.endDecHr <= tSunrise + 1.25 && grihaLagnas.has(w.rasiIdx) && (w.endDecHr <= tSunrise + 0.1 || isClearFromRahuYama(w, 0.2)),
+        );
+        grihaCandidates.sort((a, b) => {
+          const sc = (w) => (isHouseCleanOfMalefics(pl, w.rasiIdx, 8) && isHouseCleanOfMalefics(pl, w.rasiIdx, 12) ? 4 : 0) + (w.isVargottama ? 2 : 0);
+          return sc(b) - sc(a) || a.startDecHr - b.startDecHr;
+        });
+        const earlyPushkara = grihaCandidates[0];
+        if (earlyPushkara) {
+          const spanWindow = buildCeremonySpan(earlyPushkara, 3.75, tSunrise + 1.35, 0.35, 0.45);
+          grihapravesamRows.push(buildBaseEntry(earlyPushkara, 'அதிகாலை', 'Early Morning', spanWindow, spanWindow));
         }
       }
     }
 
-    // 5. Kaathu Kuthu (Ear Piercing) & New Vehicle
-    if ([1, 3, 4, 5, 6].includes(dow) && !tamilDailyYoga.isMarana && !hasSevereNityaYoga && !badTithiForGood && earVehicleStars.has(nakIdx)) {
+    // 4. Kumbabhishekam (Page 118 Row 1: exact 5 Tamil months, Valarpirai, exact 13 stars/tithis, no Guru/Shukra Asthamanam, Sthira+Ubhaya Lagnas)
+    if (
+      kumbhaMonths.has(tamilDate.monthEn) &&
+      isValarpirai &&
+      !isAgniDay &&
+      !isAgniStartDay &&
+      !isKariNaal &&
+      [0, 1, 3, 4, 5].includes(dow) &&
+      !tamilDailyYoga.isMarana &&
+      !hasSevereNityaYoga &&
+      kumbhaTithis.has(tithiRaw) &&
+      kumbhaStars.has(nakIdx)
+    ) {
+      const pl = getDayPlanets();
+      if (!pl.guruCombust && !pl.shukraCombust) {
+        const ivs = getPushkara();
+        const kumbhaCandidates = ivs.filter(
+          (w) => w.startDecHr >= 6.5 && w.endDecHr <= 10.75 && kumbhaLagnas.has(w.rasiIdx) && isClearFromRahuYama(w, 0.2),
+        );
+        kumbhaCandidates.sort((a, b) => {
+          const sc = (w) =>
+            (kumbhaSthiraLagnas.has(w.rasiIdx) ? 5 : 2) +
+            (isHouseCleanOfMalefics(pl, w.rasiIdx, 8) && isHouseCleanOfMalefics(pl, w.rasiIdx, 12) ? 3 : 0) +
+            (w.isVargottama ? 2 : 0);
+          return sc(b) - sc(a) || a.startDecHr - b.startDecHr;
+        });
+        const kumbhaWin = kumbhaCandidates[0];
+        if (kumbhaWin) {
+          const spanWindow = buildCeremonySpan(kumbhaWin, 6.25, 11.0, 0.45, 0.55);
+          const entry = buildBaseEntry(kumbhaWin, 'காலை', 'Morning', spanWindow, spanWindow);
+          if ((tamilDailyYoga.code === 'Amirtha' || kumbhaUttamaStars.has(nakIdx)) && kumbabhishekamRows.length < 4) {
+            kumbabhishekamRows.push(entry);
+          } else if (kumbhaFallbackRows.length < 3) {
+            kumbhaFallbackRows.push(entry);
+          }
+        }
+      }
+    }
+
+    // 5. Kaathu Kuthu (Page 119 Row 2: excludes Tue/Sat & Kari Naal, 8th Suddhi, avoids Tithi/Nakshatra change during window)
+    if (!isKariNaal && [0, 1, 3, 4, 5].includes(dow) && !tamilDailyYoga.isMarana && !hasSevereNityaYoga && vivahaTithis.has(tithiRaw) && kathuKuthuStars.has(nakIdx)) {
       const ivs = getPushkara();
-      const mWin = ivs.find((w) => w.startDecHr >= 7.0 && w.endDecHr <= 12.0 && isClearFromRahuYama(w, 0.25));
+      const pl = getDayPlanets();
+      const kkCandidates = ivs.filter((w) => {
+        if (w.startDecHr < 7.0 || w.endDecHr > 12.0 || !isClearFromRahuYama(w, 0.25)) return false;
+        const wStartAnga = evalAtMs(w.startMs, dow);
+        const wEndAnga = evalAtMs(w.endMs, dow);
+        return wStartAnga.tithiRaw === wEndAnga.tithiRaw && wStartAnga.nakIdx === wEndAnga.nakIdx;
+      });
+      kkCandidates.sort((a, b) => {
+        const sc = (w) => (isHouseCleanOfMalefics(pl, w.rasiIdx, 8) ? 4 : 0) + (w.isVargottama ? 2 : 0);
+        return sc(b) - sc(a) || a.startDecHr - b.startDecHr;
+      });
+      const mWin = kkCandidates[0];
       if (mWin && kathuKuthuRows.length < 6) {
         const spanWindow = buildCeremonySpan(mWin, 6.75, 12.25, 0.45, 0.45);
         kathuKuthuRows.push(buildBaseEntry(mWin, 'காலை', 'Morning', spanWindow, spanWindow));
       }
-      if ([1, 3, 5].includes(dow) && vehicleRows.length < 5) {
-        const vehWin = ivs.find((w) => w.startDecHr >= Math.max(tSunrise + 0.4, 6.2) && w.endDecHr <= 11.25 && isClearFromRahuYama(w, 0.2));
+    }
+
+    // 5b. New Vehicle / Puthu Vahanam (Page 119 Row 5: exact stars, Shashti/Ekadashi/Pournami tithis, exact 7 lagnas)
+    if (!isKariNaal && [0, 1, 3, 4, 5].includes(dow) && !tamilDailyYoga.isMarana && !hasSevereNityaYoga && vehicleTithis.has(tithiRaw) && vehicleStars.has(nakIdx)) {
+      const ivs = getPushkara();
+      if (vehicleRows.length < 5) {
+        const vehWin = ivs.find((w) => w.startDecHr >= Math.max(tSunrise + 0.4, 6.2) && w.endDecHr <= 11.25 && vehicleLagnas.has(w.rasiIdx) && isClearFromRahuYama(w, 0.2));
         if (vehWin) {
           const spanWindow = buildCeremonySpan(vehWin, Math.max(tSunrise + 0.25, 6.0), 11.5, 0.4, 0.5);
           vehicleRows.push(buildBaseEntry(vehWin, 'காலை', 'Morning', spanWindow, spanWindow));
@@ -754,14 +867,14 @@ function generatePanchangamMuhurthamSheet(options = {}) {
       }
     }
 
-    // 6. Kadan Theerka (Debt Repayment - Midday 11:30 AM - 2:30 PM, strictly daylight)
-    if (!tamilDailyYoga.isMarana && !hasSevereNityaYoga && !badTithiForGood && [1, 2, 4, 6].includes(dow)) {
+    // 6. Kadan Theerka / Debt Repayment (Page 120 Row 10 + Page 121: Sun/Tue/Sat, Chaturthi/Navami/Chaturdashi or exact stars, strict Mesha/Vrischika/Chara Lagnas)
+    if (!tamilDailyYoga.isMarana && !hasSevereNityaYoga && [0, 2, 6].includes(dow)) {
       const ivs = getPushkara();
-      const noonWin = ivs.find((w) => w.startDecHr >= 11.5 && w.endDecHr <= 14.5 && w.endDecHr > w.startDecHr && isClearFromRahuYama(w, 0.2));
+      const noonWin = ivs.find((w) => w.startDecHr >= 10.5 && w.endDecHr <= 15.0 && debtRepayLagnas.has(w.rasiIdx) && w.endDecHr > w.startDecHr && isClearFromRahuYama(w, 0.2));
       if (noonWin && debtRepayRows.length < 7) {
         const nAnga = evalAtMs((noonWin.startMs + noonWin.endMs) / 2, dow);
-        if (!nAnga.badTithiForGood && !nAnga.tamilDailyYoga.isMarana) {
-          const spanWindow = buildCeremonySpan(noonWin, 11.5, 14.75, 0.35, 0.55);
+        if (!nAnga.tamilDailyYoga.isMarana && !nAnga.hasSevereNityaYoga && (debtRepayTithis.has(nAnga.tithiRaw) || debtRepayStars.has(nAnga.nakIdx))) {
+          const spanWindow = buildCeremonySpan(noonWin, 10.5, 15.0, 0.35, 0.55);
           debtRepayRows.push(buildBaseEntry(noonWin, 'பகல்', 'Midday', spanWindow, spanWindow, nAnga));
         }
       }
@@ -892,18 +1005,6 @@ function generatePanchangamMuhurthamSheet(options = {}) {
   // Compute Monthly Planetary Positions (at Day 1 Sunrise) & Suryodaya-to-Suryodaya In-Month Rasi Transits
   const firstMd = monthDays[0];
   const lastMd = monthDays[monthDays.length - 1];
-  const getPlanetsAtMs = (utcMs) => {
-    const { t, T, ay } = getAyanamshaAndTilt(utcMs);
-    const sunR = Math.floor(norm(Astronomy.SunPosition(t).elon - ay) / 30) % 12;
-    const marR = Math.floor(norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Mars, t, true)).elon - ay) / 30) % 12;
-    const merR = Math.floor(norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Mercury, t, true)).elon - ay) / 30) % 12;
-    const jupR = Math.floor(norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Jupiter, t, true)).elon - ay) / 30) % 12;
-    const venR = Math.floor(norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Venus, t, true)).elon - ay) / 30) % 12;
-    const satR = Math.floor(norm(Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Saturn, t, true)).elon - ay) / 30) % 12;
-    const rahuR = Math.floor(norm(125.04452 - 1934.136261 * T + 0.0020708 * T * T - ay) / 30) % 12;
-    const ketuR = (rahuR + 6) % 12;
-    return { sunR, marR, merR, jupR, venR, satR, rahuR, ketuR };
-  };
 
   const basePlanets = firstMd ? getPlanetsAtMs(firstMd.sunriseUtcMs) : {};
   const transits = [];

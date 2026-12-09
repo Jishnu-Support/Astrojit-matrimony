@@ -154,22 +154,22 @@ const TITHI_MEANING_DICT = {
 
 const TITHI_DICT = {
   ta: {
-    Pratipada: 'பிரதமை', Dwitiya: 'துவிதியை', Tritiya: 'திருதியை', Chaturthi: 'சதுர்த்தி',
+    Prathama: 'பிரதமை', Pratipada: 'பிரதமை', Dwitiya: 'துவிதியை', Tritiya: 'திருதியை', Chaturthi: 'சதுர்த்தி',
     Panchami: 'பஞ்சமி', Shashti: 'சஷ்டி', Saptami: 'சப்தமி', Ashtami: 'அஷ்டமி',
     Navami: 'நவமி', Dashami: 'தசமி', Ekadashi: 'ஏகாதசி', Dvadashi: 'துவாதசி',
-    Trayodashi: 'திரயோதசி', Chaturdashi: 'சதுர்த்தசி', Purnima: 'பௌர்ணமி', Amavasya: 'அமாவாசை'
+    Trayodashi: 'திரயோதசி', Chaturdashi: 'சதுர்த்தசி', Purnima: 'பௌர்ணமி', Pournami: 'பௌர்ணமி', Amavasya: 'அமாவாசை', Amavasai: 'அமாவாசை'
   },
   kn: {
-    Pratipada: 'ಪಾಡ್ಯ (ಪ್ರಥಮಾ)', Dwitiya: 'ಬಿದಿಗೆ (ದ್ವಿತೀಯಾ)', Tritiya: 'ತದಿಗೆ (ತೃತೀಯಾ)', Chaturthi: 'ಚೌತಿ (ಚತುರ್ಥಿ)',
+    Prathama: 'ಪಾಡ್ಯ (ಪ್ರಥಮಾ)', Pratipada: 'ಪಾಡ್ಯ (ಪ್ರಥಮಾ)', Dwitiya: 'ಬಿದಿಗೆ (ದ್ವಿತೀಯಾ)', Tritiya: 'ತದಿಗೆ (ತೃತೀಯಾ)', Chaturthi: 'ಚೌತಿ (ಚತುರ್ಥಿ)',
     Panchami: 'ಪಂಚಮಿ', Shashti: 'ಷಷ್ಠಿ', Saptami: 'ಸಪ್ತಮಿ', Ashtami: 'ಅಷ್ಟಮಿ',
     Navami: 'ನವಮಿ', Dashami: 'ದಶಮಿ', Ekadashi: 'ಏಕಾದಶಿ', Dvadashi: 'ದ್ವಾದಶಿ',
-    Trayodashi: 'ತ್ರಯೋದಶಿ', Chaturdashi: 'ಚತುರ್ದಶಿ', Purnima: 'ಹುಣ್ಣಿಮೆ (ಪೂರ್ಣಿಮಾ)', Amavasya: 'ಅಮಾವಾಸ್ಯೆ'
+    Trayodashi: 'ತ್ರಯೋದಶಿ', Chaturdashi: 'ಚತುರ್ದಶಿ', Purnima: 'ಹುಣ್ಣಿಮೆ (ಪೂರ್ಣಿಮಾ)', Pournami: 'ಹುಣ್ಣಿಮೆ (ಪೂರ್ಣಿಮಾ)', Amavasya: 'ಅಮಾವಾಸ್ಯೆ', Amavasai: 'ಅಮಾವಾಸ್ಯೆ'
   },
   hi: {
-    Pratipada: 'प्रतिपदा', Dwitiya: 'द्वितीया', Tritiya: 'तृतीया', Chaturthi: 'चतुर्थी',
+    Prathama: 'प्रतिपदा', Pratipada: 'प्रतिपदा', Dwitiya: 'द्वितीया', Tritiya: 'तृतीया', Chaturthi: 'चतुर्थी',
     Panchami: 'पंचमी', Shashti: 'षष्ठी', Saptami: 'सप्तमी', Ashtami: 'अष्टमी',
     Navami: 'नवमी', Dashami: 'दशमी', Ekadashi: 'एकादशी', Dvadashi: 'द्वादशी',
-    Trayodashi: 'त्रयोदशी', Chaturdashi: 'चतुर्दशी', Purnima: 'पूर्णिमा', Amavasya: 'अमावस्या'
+    Trayodashi: 'त्रयोदशी', Chaturdashi: 'चतुर्दशी', Purnima: 'पूर्णिमा', Pournami: 'पूर्णिमा', Amavasya: 'अमावस्या', Amavasai: 'अमावस्या'
   }
 };
 
