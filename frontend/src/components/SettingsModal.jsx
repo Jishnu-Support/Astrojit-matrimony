@@ -415,7 +415,7 @@ export default function SettingsModal({ isOpen, onClose }) {
               </div>
 
               <div className="pt-2 text-[10px] text-slate-400 text-center border-t border-slate-200 dark:border-stone-700">
-                © 2026 Astrojit Technologies Private Limited. All Vedic calculation rights reserved.
+                © 2026 Astrojit Private Limited. All Vedic calculation rights reserved.
               </div>
             </div>
           )}

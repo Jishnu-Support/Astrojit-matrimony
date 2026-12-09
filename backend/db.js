@@ -24,7 +24,7 @@ if (!fs.existsSync(DATA_DIR)) {
 const defaultCompanyAdmin = {
   id: 'company-jit',
   username: 'jit_admin',
-  name: 'Astrojit Technologies (JIT)',
+  name: 'Astrojit (JIT)',
   mobile: 'jit_admin',
   email: 'admin@astrojit.com',
   role: 'company',

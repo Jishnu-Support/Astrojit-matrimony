@@ -2,15 +2,22 @@ import React from 'react';
 import { Scale, ShieldCheck, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useLang } from '../i18n';
 
+// Classical 4-Planet Paavasamyam: Mars, Saturn, Sun, Rahu (Ketu is NOT counted separately to avoid 1-7/2-8 double counting)
 const MALEFIC_PLANETS = [
   { name: 'Mars', en: 'Mars', ta: 'செவ்வாய்' },
   { name: 'Saturn', en: 'Saturn', ta: 'சனி' },
-  { name: 'Rahu', en: 'Rahu', ta: 'ராகு' },
-  { name: 'Ketu', en: 'Ketu', ta: 'கேது' },
   { name: 'Sun', en: 'Sun', ta: 'சூரியன்' },
+  { name: 'Rahu', en: 'Rahu', ta: 'ராகு' },
 ];
 
 const DOSHA_HOUSES = new Set([1, 2, 4, 7, 8, 12]);
+
+// Own (Aatchi) & Exaltation (Ucham) Rasi indices (0=Aries..11=Pisces) for classical Nivrutti
+const DIGNIFIED_SIGNS = {
+  Mars: new Set([0, 7, 9]),     // Aries, Scorpio, Capricorn
+  Saturn: new Set([6, 9, 10]),  // Libra, Capricorn, Aquarius
+  Sun: new Set([0, 4]),         // Aries, Leo
+};
 
 function extractPersonPaava(person = {}) {
   const cells = person.chartCells || [];
@@ -24,20 +31,32 @@ function extractPersonPaava(person = {}) {
   const lagnaIdx = typeof person.lagnaRasiIdx === 'number' ? person.lagnaRasiIdx : planetSignMap.Lagna;
   const moonIdx = typeof person.moonRasiIdx === 'number' ? person.moonRasiIdx : planetSignMap.Moon;
   const venusIdx = typeof person.venusRasiIdx === 'number' ? person.venusRasiIdx : planetSignMap.Venus;
+  const jupiterIdx = typeof person.jupiterRasiIdx === 'number' ? person.jupiterRasiIdx : planetSignMap.Jupiter;
+
+  const isJupiterProtected = (pIdx) => {
+    if (typeof jupiterIdx !== 'number' || typeof pIdx !== 'number') return false;
+    const h = ((pIdx - jupiterIdx + 12) % 12) + 1;
+    return h === 1 || h === 5 || h === 7 || h === 9;
+  };
 
   const evalFromRef = (refIdx, weight) => {
     if (typeof refIdx !== 'number') return { hits: [], score: 0 };
     const hits = [];
+    let score = 0;
     MALEFIC_PLANETS.forEach((mp) => {
       const pIdx = planetSignMap[mp.name];
       if (typeof pIdx === 'number') {
         const house = ((pIdx - refIdx + 12) % 12) + 1;
         if (DOSHA_HOUSES.has(house)) {
-          hits.push({ ...mp, house, weight });
+          const dignified = Boolean(DIGNIFIED_SIGNS[mp.name]?.has(pIdx));
+          const jupProtected = isJupiterProtected(pIdx);
+          const effectiveWeight = (dignified || jupProtected) ? 0 : weight;
+          score += effectiveWeight;
+          hits.push({ ...mp, house, weight: effectiveWeight, cancelled: effectiveWeight === 0 });
         }
       }
     });
-    return { hits, score: Number((hits.length * weight).toFixed(1)) };
+    return { hits, score: Number(score.toFixed(1)) };
   };
 
   const fromLagna = evalFromRef(lagnaIdx, 1.0);
@@ -67,7 +86,8 @@ export default function PaavasamyamMatchCard({ matchReport }) {
   const boyData = extractPersonPaava(guja.boy || {});
 
   const diff = Number(Math.abs(boyData.totalPoints - girlData.totalPoints).toFixed(1));
-  const groomHigherOrEqual = boyData.totalPoints >= girlData.totalPoints;
+  const signedDiff = Number((boyData.totalPoints - girlData.totalPoints).toFixed(1)); // positive => Groom >= Bride
+  const groomHigherOrEqual = signedDiff >= 0;
 
   let statusKey = 'balanced';
   let verdictEn = 'Balanced (Paavasamyam Achieved)';
@@ -75,17 +95,21 @@ export default function PaavasamyamMatchCard({ matchReport }) {
   let summaryEn = 'Bride and Groom carry balanced malefic strength across Lagna, Moon, and Venus (1, 2, 4, 7, 8, 12 houses).';
   let summaryTa = 'மணமகள் மற்றும் மணமகன் ஜாதகங்களில் லக்னம், சந்திரன், சுக்கிரன் வழியான பாவ கிரக பலம் சமநிலையில் உள்ளது.';
 
-  if (diff > 3.0) {
+  if (signedDiff < -1.5 || diff > 3.0) {
     statusKey = 'imbalanced';
-    verdictEn = 'Imbalanced — Remedies Advised';
-    verdictTa = 'கவனம் தேவை — பாவசாம்ய வேறுபாடு (பரிகாரம் பரிந்துரை)';
-    summaryEn = `Paava point difference is ${diff} pts. One chart has noticeably stronger malefic placement than the other; consult for Pariharam.`;
-    summaryTa = `இரு ஜாதகங்களுக்கும் இடையே ${diff} பாவ புள்ளிகள் வேறுபாடு உள்ளது. திருமணத்திற்கு முன் தகுந்த பரிகாரம் பரிந்துரைக்கப்படுகிறது.`;
-  } else if (diff > 1.5) {
+    verdictEn = signedDiff < -1.5 ? 'Imbalanced — Bride Paava Exceeds Groom' : 'Imbalanced — Remedies Advised';
+    verdictTa = signedDiff < -1.5 ? 'கவனம் தேவை — மணமகள் பாவம் அதிகம் (பரிகாரம் பரிந்துரை)' : 'கவனம் தேவை — பாவசாம்ய வேறுபாடு (பரிகாரம் பரிந்துரை)';
+    summaryEn = signedDiff < -1.5
+      ? `Bride Paava (${girlData.totalPoints}) exceeds Groom (${boyData.totalPoints}) by ${diff} pts. Classical Paavasamyam requires Groom Paava >= Bride Paava (within 1.5 pts); consult for Pariharam.`
+      : `Paava point difference is ${diff} pts. Groom chart has significantly higher malefic strength than Bride; consult for Pariharam.`;
+    summaryTa = signedDiff < -1.5
+      ? `மணமகள் பாவ புள்ளிகள் (${girlData.totalPoints}) மணமகனை விட (${boyData.totalPoints}) ${diff} புள்ளிகள் அதிகம். சாஸ்திரப்படி மணமகன் பாவம் >= மணமகள் பாவம் இருக்க வேண்டும்; பரிகாரம் பரிந்துரைக்கப்படுகிறது.`
+      : `இரு ஜாதகங்களுக்கும் இடையே ${diff} பாவ புள்ளிகள் வேறுபாடு உள்ளது. திருமணத்திற்கு முன் தகுந்த பரிகாரம் பரிந்துரைக்கப்படுகிறது.`;
+  } else if (diff > 1.0) {
     statusKey = 'moderate';
     verdictEn = groomHigherOrEqual ? 'Acceptable (Groom >= Bride Paava)' : 'Moderate Match (Minor Variance)';
-    verdictTa = groomHigherOrEqual ? 'மத்திமம் / ஏற்புடையது (மணமகன் பாவம் அதிகம்/சமம்)' : 'மத்திமம் (சிறிய பாவ வேறுபாடு)';
-    summaryEn = `Mild Paava difference (${diff} pts), which is generally acceptable in classical matchmaking when other Poruthams align.`;
+    verdictTa = groomHigherOrEqual ? 'ஏற்புடையது (மணமகன் பாவம் >= மணமகள் பாவம்)' : 'மத்திமம் (சிறிய பாவ வேறுபாடு)';
+    summaryEn = `Mild Paava difference (${diff} pts), which is acceptable in classical matchmaking when other Poruthams align.`;
     summaryTa = `சிறிய அளவிலான (${diff} புள்ளிகள்) பாவ வேறுபாடு உள்ளது; மற்ற பொருத்தங்கள் நன்றாக இருந்தால் ஏற்கத்தக்கது.`;
   }
 
@@ -133,8 +157,12 @@ export default function PaavasamyamMatchCard({ matchReport }) {
               </span>
             ) : (
               row.data.hits.map((h, hi) => (
-                <span key={hi} className="px-1.5 py-0.5 rounded bg-amber-100/80 dark:bg-amber-950/50 border border-amber-300/70 dark:border-amber-800 text-[10px] font-bold text-[#7A1A22] dark:text-amber-200">
-                  {isTa ? h.ta : h.en} · H{h.house}
+                <span key={hi} className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${
+                  h.cancelled
+                    ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 line-through'
+                    : 'bg-amber-100/80 dark:bg-amber-950/50 border-amber-300/70 dark:border-amber-800 text-[#7A1A22] dark:text-amber-200'
+                }`} title={h.cancelled ? (isTa ? 'ஆட்சி/உச்சம் அல்லது குரு பார்வையால் நிவர்த்தி (0 புள்ளி)' : 'Cancelled via Own/Exalted sign or Jupiter aspect (0 pts)') : ''}>
+                  {isTa ? h.ta : h.en} · H{h.house}{h.cancelled ? ' (0)' : ''}
                 </span>
               ))
             )}
@@ -182,8 +210,8 @@ export default function PaavasamyamMatchCard({ matchReport }) {
 
       <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-stone-900/60 border border-slate-200 dark:border-stone-800 text-[10.5px] text-slate-600 dark:text-stone-400">
         {isTa
-          ? 'விதி: சூரியன், செவ்வாய், சனி, ராகு, கேது ஆகிய பாவ கிரகங்கள் லக்னம் (1.0), சந்திரன் (0.5), சுக்கிரன் (0.5) ஆகியவற்றிலிருந்து 1, 2, 4, 7, 8, 12-ம் வீடுகளில் நிற்பதைக் கொண்டு பாவ புள்ளிகள் கணக்கிடப்படுகின்றன.'
-          : 'Rule: Evaluates Sun, Mars, Saturn, Rahu & Ketu in houses 1, 2, 4, 7, 8, and 12 from Lagna (1.0 pt), Moon (0.5 pt), and Venus (0.5 pt) to verify dosha balance between Bride and Groom.'}
+          ? 'விதி: சூரியன், செவ்வாய், சனி, ராகு ஆகிய 4 பாவ கிரகங்கள் லக்னம் (1.0), சந்திரன் (0.5), சுக்கிரன் (0.5) ஆகியவற்றிலிருந்து 1, 2, 4, 7, 8, 12-ம் வீடுகளில் நிற்பதைக் கொண்டு பாவ புள்ளிகள் கணக்கிடப்படுகின்றன (ஆட்சி/உச்சம் மற்றும் குரு பார்வை/சேர்க்கை நிவர்த்தி நீங்கலாக; மணமகன் பாவம் >= மணமகள் பாவம் உத்தமம்).'
+          : 'Rule: Evaluates the 4 classical malefics (Sun, Mars, Saturn & Rahu — excluding Ketu to avoid 1/7 & 2/8 double-counting) in houses 1, 2, 4, 7, 8, and 12 from Lagna (1.0 pt), Moon (0.5 pt), and Venus (0.5 pt), applying Own/Exalted & Jupiter-aspect Nivrutti (0 pts) and verifying Groom Paava >= Bride Paava.'}
       </div>
     </div>
   );

@@ -295,7 +295,7 @@ export const translations = {
     // Governance & Super Admin
     superAdminPortal: 'Super Admin Portal',
     centralizedGovernance: 'JIT Centralized Governance',
-    companyHqTitle: 'Astrojit Technologies (JIT) Headquarters',
+    companyHqTitle: 'Astrojit (JIT) Headquarters',
     companyHqDesc: 'Complete administrative oversight across Clients, Astrologers, Vendors, Marketplace and Consultations',
     refreshRecords: 'Refresh Records',
     tabOverview: 'System Overview',
@@ -597,7 +597,7 @@ export const translations = {
     // Governance & Super Admin
     superAdminPortal: 'தலைமை நிர்வாக தளம் (Super Admin)',
     centralizedGovernance: 'JIT ஒருங்கிணைந்த நிர்வாகம்',
-    companyHqTitle: 'ஆஸ்ட்ரோஜித் டெக்னாலஜிஸ் (JIT) தலைமை அலுவலகம்',
+    companyHqTitle: 'அஸ்ட்ரோஜித் (JIT) தலைமை அலுவலகம்',
     companyHqDesc: 'வாடிக்கையாளர்கள், ஜோதிடர்கள், விற்பனையாளர்கள் மற்றும் ஆலோசனைகளின் முழுமையான நிர்வாக கண்காணிப்பு',
     refreshRecords: 'பதிவுகளைப் புதுப்பிக்கவும்',
     tabOverview: 'கண்ணோட்டம்',

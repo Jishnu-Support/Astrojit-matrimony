@@ -337,7 +337,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
       ),
     },
     company: {
-      badge: tr('Astrojit Technologies HQ', 'அஸ்ட்ரோஜித் தலைமையகம்'),
+      badge: tr('Astrojit HQ', 'அஸ்ட்ரோஜித் தலைமையகம்'),
       summary: tr(
         'Unified administrative command center for Astrologer networks, client database, subscriptions, analytics, matrimony & 6-month activity logs.',
         'ஜோதிடர்கள், வாடிக்கையாளர்கள், சந்தாக்கள், பகுப்பாய்வு மற்றும் 6 மாத செயல்பாட்டுப் பதிவுகளுக்கான முழுமையான நிர்வாகத் தளம்.'
@@ -1319,7 +1319,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-3">
               <span className="inline-block text-[11px] font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30 px-3 py-1 rounded-full">
-                {tr('About Astrojit Technologies (JIT)', 'அஸ்ட்ரோஜித் டெக்னாலஜிஸ் பற்றி')}
+                {tr('About Astrojit (JIT)', 'அஸ்ட்ரோஜித் (JIT) பற்றி')}
               </span>
               <h2 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-stone-50 tracking-tight">
                 {tr('Traditional Vedic Astrology, Built for Today’s Astrologers & Families', 'பாரம்பரிய வேத ஜோதிடம் — இன்றைய ஜோதிடர்கள் மற்றும் குடும்பங்களுக்காக')}
@@ -1585,51 +1585,114 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
           </div>
         </section>
 
-        {/* SECTION E: CLEAN PROFESSIONAL MULTI-COLUMN FOOTER */}
-        <footer className="pt-8 border-t border-slate-200 dark:border-stone-800 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 text-xs">
-            <div className="md:col-span-5 space-y-2.5">
+        {/* SECTION E: STRUCTURED PROFESSIONAL 4-COLUMN FOOTER */}
+        <footer className="bg-white/90 dark:bg-[#0B1534]/90 backdrop-blur-xl border border-slate-200/90 dark:border-indigo-400/25 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-7 text-xs">
+            {/* Brand & Heritage */}
+            <div className="lg:col-span-4 space-y-3">
               <Logo size="sm" showTagline={false} />
-              <p className="text-xs text-slate-600 dark:text-stone-400 leading-relaxed max-w-sm">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-sm">
                 {tr(
-                  'Astrojit Technologies (JIT) — Authentic Vedic Astrology, Suddha Thirukanitha & Vakya Panchangam, Marriage Matchmaking, and Spiritual Consultation Platform.',
-                  'அஸ்ட்ரோஜித் டெக்னாலஜிஸ் (JIT) — சுத்த திருக்கணித & வாக்கிய பஞ்சாங்கம், வேத ஜோதிடம், திருமணப் பொருத்தம் மற்றும் ஆன்மீக ஆலோசனைத் தளம்.'
+                  'Astrojit — Authentic Vedic Astrology, Suddha Thirukanitha & Vakya Panchangam, Marriage Matchmaking, and Spiritual Consultation Platform.',
+                  'அஸ்ட்ரோஜித் — சுத்த திருக்கணித & வாக்கிய பஞ்சாங்கம், வேத ஜோதிடம், திருமணப் பொருத்தம் மற்றும் ஆன்மீக ஆலோசனைத் தளம்.'
                 )}
               </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/25 text-[10.5px] font-bold text-amber-800 dark:text-amber-300">
+                  <Award className="w-3 h-3" />
+                  {tr('Thirukanitha & Vakya', 'திருக்கணிதம் & வாக்கியம்')}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-indigo-950/60 border border-slate-200 dark:border-indigo-400/25 text-[10.5px] font-bold text-slate-700 dark:text-slate-300">
+                  <Globe className="w-3 h-3" />
+                  {tr('Tamil & English', 'தமிழ் & ஆங்கிலம்')}
+                </span>
+              </div>
             </div>
 
-            <div className="md:col-span-3 space-y-2">
+            {/* Platform Portals */}
+            <div className="lg:col-span-2 space-y-2.5">
               <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-stone-100">
                 {tr('Portals', 'தளப் பிரிவுகள்')}
               </h4>
-              <ul className="space-y-1.5 text-slate-600 dark:text-stone-400">
-                <li><button type="button" onClick={() => scrollToLogin('astrologer')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer">{tr('Astrologer Portal', 'ஜோதிடர் தளம்')}</button></li>
-                <li><button type="button" onClick={() => scrollToLogin('client')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer">{tr('Client / Family Portal', 'வாடிக்கையாளர் தளம்')}</button></li>
-                <li><button type="button" onClick={() => scrollToLogin('vendor')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer">{tr('Vendor Partner Portal', 'வணிகக் கூட்டாளர் தளம்')}</button></li>
+              <ul className="space-y-2 text-slate-600 dark:text-slate-300">
+                <li><button type="button" onClick={() => scrollToLogin('astrologer')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Astrologer Portal', 'ஜோதிடர் தளம்')}</button></li>
+                <li><button type="button" onClick={() => scrollToLogin('client')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Client / Family Portal', 'வாடிக்கையாளர் தளம்')}</button></li>
+                <li><button type="button" onClick={() => scrollToLogin('vendor')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Vendor Partner Portal', 'வணிகக் கூட்டாளர் தளம்')}</button></li>
+                <li><button type="button" onClick={() => scrollToLogin('company')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Company (JIT) Portal', 'நிறுவன நிர்வாக தளம்')}</button></li>
                 {onOpenMatrimony && (
-                  <li><button type="button" onClick={onOpenMatrimony} className="hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer font-semibold">{tr('AstroJit Matrimony', 'அஸ்ட்ரோஜித் திருமண மையம்')}</button></li>
+                  <li><button type="button" onClick={onOpenMatrimony} className="hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer font-bold text-rose-700 dark:text-rose-300 transition-colors">{tr('AstroJit Matrimony', 'அஸ்ட்ரோஜித் திருமண மையம்')}</button></li>
                 )}
               </ul>
             </div>
 
-            <div className="md:col-span-4 space-y-2">
+            {/* Core Services */}
+            <div className="lg:col-span-3 space-y-2.5">
               <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-stone-100">
-                {tr('Legal & Quick Access', 'விதிமுறைகள் & விரைவு அணுகல்')}
+                {tr('Core Services', 'முக்கிய சேவைகள்')}
               </h4>
-              <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-stone-400">
-                <button type="button" onClick={() => setLegalTab('terms')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer font-semibold">
+              <ul className="space-y-2 text-slate-600 dark:text-slate-300">
+                <li><button type="button" onClick={() => { setActiveModuleCat('panchangam'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Daily Panchangam & Gocharam', 'தினசரி பஞ்சாங்கம் & கோச்சாரம்')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('astrology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Complete Vedic Horoscope', 'முழுமையான வேத ஜாதகம்')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('astrology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Marriage Matchmaking (10 Porutham)', 'திருமணப் பொருத்தம் (10 பொருத்தம்)')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('panchangam'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Panchangam – Muhurtham & Pushkara', 'பஞ்சாங்கம் – முகூர்த்தம்')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('numerology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Numerology, Vehicle & Baby Naming', 'எண் கணிதம் & குழந்தை பெயர்')}</button></li>
+              </ul>
+            </div>
+
+            {/* Support, Legal & Quick Access */}
+            <div className="lg:col-span-3 space-y-3">
+              <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-stone-100">
+                {tr('Support & Legal', 'ஆதரவு & விதிமுறைகள்')}
+              </h4>
+              <div className="space-y-1.5 text-[11.5px] text-slate-600 dark:text-slate-300">
+                <p className="flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>{tr('24×7 Digital Portal • India (IST)', '24×7 ஆன்லைன் தளம் • இந்தியா (IST)')}</span>
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <Printer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>{tr('Instant A4 Print & Google Meet Ready', 'உடனடி A4 அச்சு & Google Meet வசதி')}</span>
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <a href="https://astrojit.co.in" target="_blank" rel="noopener noreferrer" className="hover:text-amber-700 dark:hover:text-amber-400 font-semibold hover:underline">
+                    astrojit.co.in ({tr('Customer Support', 'வாடிக்கையாளர் உதவி')})
+                  </a>
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <a href="tel:+919566823219" className="hover:text-amber-700 dark:hover:text-amber-400 font-semibold hover:underline">
+                    +91 95668 23219
+                  </a>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 text-slate-600 dark:text-slate-300 pt-0.5">
+                <button type="button" onClick={() => setLegalTab('terms')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer font-semibold underline-offset-2 hover:underline">
                   {tr('Terms & Conditions', 'விதிமுறைகள் & நிபந்தனைகள்')}
                 </button>
                 <span>•</span>
-                <button type="button" onClick={() => setLegalTab('privacy')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer font-semibold">
+                <button type="button" onClick={() => setLegalTab('privacy')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer font-semibold underline-offset-2 hover:underline">
                   {tr('Privacy Policy', 'தனியுரிமைக் கொள்கை')}
                 </button>
               </div>
-              <div className="pt-2">
+              <div className="pt-1 flex flex-wrap items-center gap-3">
+                <a
+                  href="https://jishnuinfotech.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-2xs hover:shadow-sm transition-shadow"
+                  title="Jishnu Infotech — jishnuinfotech.com"
+                >
+                  <img
+                    src="/images/jishnu-infotech-logo.webp"
+                    alt="Jishnu Infotech"
+                    className="h-7 w-auto object-contain"
+                  />
+                </a>
                 <button
                   type="button"
                   onClick={() => scrollToLogin()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
                 >
                   <span>{tr('Back to Sign In', 'உள்நுழைவுக்குச் செல்')}</span>
                   <ArrowUp className="w-3.5 h-3.5" />
@@ -1638,8 +1701,22 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-700/50 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-300">
-            <span>© {new Date().getFullYear()} Astrojit Technologies (JIT). {tr('All rights reserved.', 'அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.')}</span>
+          <div className="pt-4 border-t border-slate-200/80 dark:border-indigo-400/20 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-300">
+            <span>© {new Date().getFullYear()} Astrojit. {tr('All rights reserved.', 'அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.')}</span>
+            <span className="inline-flex flex-wrap items-center justify-center gap-1.5 font-semibold text-slate-600 dark:text-slate-200">
+              <span>{tr('Powered by', 'வழங்குபவர்')}</span>
+              <a href="https://jishnuinfotech.com" target="_blank" rel="noopener noreferrer" className="inline-flex items-center bg-white px-2 py-0.5 rounded-md border border-slate-200/80 hover:shadow-2xs">
+                <img src="/images/jishnu-infotech-logo.webp" alt="Jishnu Infotech" className="h-4 w-auto object-contain" />
+              </a>
+              <span>•</span>
+              <a href="https://jishnuinfotech.com" target="_blank" rel="noopener noreferrer" className="text-amber-700 dark:text-amber-400 hover:underline font-bold">
+                jishnuinfotech.com
+              </a>
+              <span>•</span>
+              <a href="tel:+919566823219" className="hover:text-amber-700 dark:hover:text-amber-400 hover:underline">
+                +91 95668 23219
+              </a>
+            </span>
             <span>{tr('Suddha Thirukanitha & Vakya • Tamil & English', 'சுத்த திருக்கணிதம் & வாக்கியம் • தமிழ் & ஆங்கிலம்')}</span>
           </div>
         </footer>

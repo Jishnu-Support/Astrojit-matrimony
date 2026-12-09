@@ -91,7 +91,7 @@ function sanitizeCompanyAdmin(admin = {}) {
   return {
     ...safe,
     id: admin.id || 'company-jit',
-    name: admin.name || 'Astrojit Technologies (JIT)',
+    name: admin.name || 'Astrojit (JIT)',
     username: admin.username || admin.mobile || 'jit_admin',
     mobile: admin.mobile || admin.username || 'jit_admin',
     email: admin.email || '',
@@ -3489,7 +3489,7 @@ app.post('/api/company/purge-all-data', authenticate, (req, res) => {
   const rootAdmin = {
     id: 'company-jit',
     username: 'jit_admin',
-    name: 'Astrojit Technologies (JIT)',
+    name: 'Astrojit (JIT)',
     mobile: 'jit_admin',
     email: 'admin@astrojit.com',
     role: 'company',
