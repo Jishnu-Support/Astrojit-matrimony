@@ -36,7 +36,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
   const currentLangObj = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
 
   return (
-    <header className="sticky top-0 z-30 bg-white dark:bg-[#070E24]/75 dark:backdrop-blur-md border-b border-amber-200/70 dark:border-indigo-400/20 shadow-xs px-2 sm:px-6 py-1.5 sm:py-2.5 transition-colors">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md dark:bg-[#070E24]/85 dark:backdrop-blur-md border-b border-amber-200/70 dark:border-indigo-400/20 shadow-xs px-2 sm:px-6 py-1.5 sm:py-2.5 transition-colors">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-1 sm:gap-4">
         {/* Left: Hamburger & Brand */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
@@ -60,7 +60,8 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
           </div>
         </div>
 
-        {/* Center / Matrimony Spotlight Badge */}
+        {/* Center / Matrimony Spotlight Badge — Super Admin only for now */}
+        {role === 'company' && user?.adminLevel !== 'admin' && (
         <button
           onClick={() => {
             if (onOpenMatrimony) {
@@ -87,6 +88,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
             NEW
           </span>
         </button>
+        )}
 
         {/* Right Actions */}
         <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">

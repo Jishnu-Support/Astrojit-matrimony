@@ -32,6 +32,7 @@ import {
   BroadcastAlertsPanel,
   DataBackupExportPanel
 } from '../components/AdminOperationsPanels';
+import WhatsappFormatPanel from '../components/WhatsappFormatPanel';
 import { useClientBirth } from '../context/ClientBirthContext';
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
@@ -695,7 +696,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           {activeTab === 'orders' && <CompanyOrdersPanel />}
 
           {/* TAB: #5 BROADCAST NOTIFICATIONS & FESTIVAL ALERTS */}
-          {activeTab === 'broadcasts' && <BroadcastAlertsPanel />}
+          {activeTab === 'broadcasts' && <BroadcastAlertsPanel isSuperAdmin={isSuperAdmin} />}
+
+          {activeTab === 'whatsapp_format' && isSuperAdmin && <WhatsappFormatPanel />}
 
           {/* TAB: #6 DATA EXPORT & BACKUP (SUPER ADMIN ONLY) */}
           {activeTab === 'backup' && isSuperAdmin && (

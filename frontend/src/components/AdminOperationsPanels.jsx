@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   IndianRupee, Calendar, ShoppingBag, Megaphone, Database, Download,
-  CheckCircle2, Trash2, RefreshCw, Plus, Send, ShieldCheck
+  CheckCircle2, Trash2, RefreshCw, Plus, Send, ShieldCheck, MessageCircle, RotateCcw, Save
 } from 'lucide-react';
 import { API } from '../api';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
@@ -369,10 +369,17 @@ export function CompanyOrdersPanel() {
   );
 }
 
-export function BroadcastAlertsPanel() {
+export function BroadcastAlertsPanel({ isSuperAdmin = false }) {
   const [list, setList] = useState([]);
   const [form, setForm] = useState({ title: '', message: '', audience: 'all', priority: 'normal' });
   const [sending, setSending] = useState(false);
+
+  // Super Admin WhatsApp Format Editor state
+  const [waTemplates, setWaTemplates] = useState(null);
+  const [waPlaceholders, setWaPlaceholders] = useState([]);
+  const [waLang, setWaLang] = useState('en');
+  const [waSaving, setWaSaving] = useState(false);
+  const [waSavedMsg, setWaSavedMsg] = useState('');
 
   const load = async () => {
     try {
@@ -383,7 +390,75 @@ export function BroadcastAlertsPanel() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    if (isSuperAdmin) {
+      API.getWhatsappTemplate()
+        .then((res) => {
+          if (res?.templates) setWaTemplates(res.templates);
+          if (Array.isArray(res?.placeholders)) setWaPlaceholders(res.placeholders);
+        })
+        .catch(() => {});
+    }
+  }, [isSuperAdmin]);
+
+  const handleSaveWhatsappTemplate = async () => {
+    if (!waTemplates) return;
+    setWaSaving(true);
+    setWaSavedMsg('');
+    try {
+      const res = await API.updateWhatsappTemplate({ templates: waTemplates });
+      if (res?.templates) setWaTemplates(res.templates);
+      setWaSavedMsg('WhatsApp message format saved!');
+      setTimeout(() => setWaSavedMsg(''), 3000);
+    } catch (err) {
+      alert(err.message || 'Failed to save WhatsApp template');
+    } finally {
+      setWaSaving(false);
+    }
+  };
+
+  const handleResetWhatsappTemplate = async () => {
+    if (!window.confirm('Reset all WhatsApp Panchangam templates back to default?')) return;
+    setWaSaving(true);
+    try {
+      const res = await API.updateWhatsappTemplate({ reset: true });
+      if (res?.templates) setWaTemplates(res.templates);
+      setWaSavedMsg('Reset to default WhatsApp format.');
+      setTimeout(() => setWaSavedMsg(''), 3000);
+    } catch (err) {
+      alert(err.message || 'Failed to reset WhatsApp template');
+    } finally {
+      setWaSaving(false);
+    }
+  };
+
+  const renderSamplePreview = (tpl) => {
+    const sample = {
+      '{{date}}': 'Thursday, December 10, 2026',
+      '{{vaara}}': 'Guruvara (Thursday)',
+      '{{vaaraLord}}': 'Jupiter',
+      '{{tithi}}': 'Prathama (Shukla)',
+      '{{paksha}}': 'Shukla Paksha',
+      '{{nakshatra}}': 'Mula',
+      '{{nakshatraLord}}': 'Ketu',
+      '{{yoga}}': 'Shula',
+      '{{karana}}': 'Bava',
+      '{{sunrise}}': '06:24 AM',
+      '{{sunset}}': '05:52 PM',
+      '{{moonrise}}': '07:10 AM',
+      '{{moonset}}': '06:45 PM',
+      '{{abhijit}}': '11:45 AM - 12:30 PM',
+      '{{rahu}}': '01:33 PM - 02:58 PM',
+      '{{yamagandam}}': '06:24 AM - 07:49 AM',
+      '{{url}}': 'https://astrojit.com',
+    };
+    let out = String(tpl || '');
+    for (const [k, v] of Object.entries(sample)) {
+      out = out.split(k).join(v);
+    }
+    return out;
+  };
 
   const handlePublish = async (e) => {
     e.preventDefault();
@@ -458,6 +533,327 @@ export function BroadcastAlertsPanel() {
             <button type="button" onClick={() => handleDelete(item.id)} className="text-rose-600 hover:text-rose-800 p-1 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
           </div>
         ))}
+      </div>
+
+      {isSuperAdmin && waTemplates && (
+        <div className="bg-white dark:bg-[#1E1815] border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-stone-100 flex items-center gap-2">
+                <MessageCircle className="w-4 h-4 text-emerald-600" />
+                <span>WhatsApp Daily Panchangam Share Format (Super Admin)</span>
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-0.5">
+                Customize the WhatsApp message format sent when astrologers or clients share Daily Panchangam & alerts.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'en', label: 'English' },
+                { id: 'ta', label: 'தமிழ்' },
+                { id: 'kn', label: 'ಕನ್ನಡ' },
+                { id: 'hi', label: 'हिन्दी' },
+                { id: 'te', label: 'తెలుగు' },
+                { id: 'bn', label: 'বাংলা' },
+              ].map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => setWaLang(l.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                    waLang === l.id
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'bg-slate-100 dark:bg-stone-800 text-slate-600 dark:text-stone-300 hover:bg-emerald-50 dark:hover:bg-stone-700'
+                  }`}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {waPlaceholders.length > 0 && (
+            <div className="space-y-1">
+              <div className="text-[11px] font-bold text-slate-600 dark:text-stone-400">
+                Click a dynamic field to insert into template:
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {waPlaceholders.map((ph) => (
+                  <button
+                    key={ph}
+                    type="button"
+                    onClick={() =>
+                      setWaTemplates((prev) => ({
+                        ...prev,
+                        [waLang]: `${prev?.[waLang] || ''}${prev?.[waLang]?.endsWith('\n') || !prev?.[waLang] ? '' : ' '}${ph}`,
+                      }))
+                    }
+                    className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-bold hover:bg-emerald-100 cursor-pointer"
+                  >
+                    {ph}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-stone-300">
+                Template Editor ({waLang.toUpperCase()})
+              </label>
+              <textarea
+                rows={9}
+                value={waTemplates[waLang] || ''}
+                onChange={(e) => setWaTemplates((prev) => ({ ...prev, [waLang]: e.target.value }))}
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 font-mono text-xs text-slate-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-stone-300">
+                Live WhatsApp Preview
+              </label>
+              <div className="h-[198px] overflow-y-auto p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs text-slate-800 dark:text-stone-200 whitespace-pre-wrap font-sans leading-relaxed">
+                {renderSamplePreview(waTemplates[waLang])}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+              {waSavedMsg && (
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{waSavedMsg}</span>
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResetWhatsappTemplate}
+                disabled={waSaving}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 hover:bg-slate-100 text-slate-700 dark:text-stone-300 font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Default</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveWhatsappTemplate}
+                disabled={waSaving}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{waSaving ? 'Saving...' : 'Save WhatsApp Format'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function WhatsappFormatPanel() {
+  const [waTemplates, setWaTemplates] = useState(null);
+  const [waPlaceholders, setWaPlaceholders] = useState([]);
+  const [waLang, setWaLang] = useState('en');
+  const [waSaving, setWaSaving] = useState(false);
+  const [waSavedMsg, setWaSavedMsg] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    API.getWhatsappTemplate()
+      .then((res) => {
+        if (res?.templates) setWaTemplates(res.templates);
+        if (Array.isArray(res?.placeholders)) setWaPlaceholders(res.placeholders);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleSaveWhatsappTemplate = async () => {
+    if (!waTemplates) return;
+    setWaSaving(true);
+    setWaSavedMsg('');
+    try {
+      const res = await API.updateWhatsappTemplate({ templates: waTemplates });
+      if (res?.templates) setWaTemplates(res.templates);
+      setWaSavedMsg('WhatsApp message format saved! All shares & alerts will now use this format.');
+      setTimeout(() => setWaSavedMsg(''), 4000);
+    } catch (err) {
+      alert(err.message || 'Failed to save WhatsApp template');
+    } finally {
+      setWaSaving(false);
+    }
+  };
+
+  const handleResetWhatsappTemplate = async () => {
+    if (!window.confirm('Reset all WhatsApp Panchangam templates back to default?')) return;
+    setWaSaving(true);
+    try {
+      const res = await API.updateWhatsappTemplate({ reset: true });
+      if (res?.templates) setWaTemplates(res.templates);
+      setWaSavedMsg('Reset to default WhatsApp format.');
+      setTimeout(() => setWaSavedMsg(''), 3000);
+    } catch (err) {
+      alert(err.message || 'Failed to reset WhatsApp template');
+    } finally {
+      setWaSaving(false);
+    }
+  };
+
+  const renderSamplePreview = (tpl) => {
+    const sample = {
+      '{{date}}': 'Thursday, December 10, 2026',
+      '{{vaara}}': 'Guruvara (Thursday)',
+      '{{vaaraLord}}': 'Jupiter',
+      '{{tithi}}': 'Prathama (Shukla)',
+      '{{paksha}}': 'Shukla Paksha',
+      '{{nakshatra}}': 'Mula',
+      '{{nakshatraLord}}': 'Ketu',
+      '{{yoga}}': 'Shula',
+      '{{karana}}': 'Bava',
+      '{{sunrise}}': '06:24 AM',
+      '{{sunset}}': '05:52 PM',
+      '{{moonrise}}': '07:10 AM',
+      '{{moonset}}': '06:45 PM',
+      '{{abhijit}}': '11:45 AM - 12:30 PM',
+      '{{rahu}}': '01:33 PM - 02:58 PM',
+      '{{yamagandam}}': '06:24 AM - 07:49 AM',
+      '{{url}}': 'https://astrojit.com',
+    };
+    let out = String(tpl || '');
+    for (const [k, v] of Object.entries(sample)) {
+      out = out.split(k).join(v);
+    }
+    return out;
+  };
+
+  if (loading || !waTemplates) {
+    return (
+      <div className="bg-white dark:bg-[#1E1815] border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-6 text-center text-xs text-slate-500">
+        Loading WhatsApp Format Editor...
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white dark:bg-[#1E1815] border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-4 sm:p-5 space-y-4 text-xs shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-black text-base text-slate-900 dark:text-stone-100 flex items-center gap-2">
+            <MessageCircle className="w-5 h-5 text-emerald-600" />
+            <span>WhatsApp Daily Panchangam Share Format (Super Admin)</span>
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-stone-400 mt-0.5">
+            Customize the WhatsApp message text, emojis, fields & link sent when users share Daily Panchangam or subscribe to alerts.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'en', label: 'English' },
+            { id: 'ta', label: 'தமிழ்' },
+            { id: 'kn', label: 'ಕನ್ನಡ' },
+            { id: 'hi', label: 'हिन्दी' },
+            { id: 'te', label: 'తెలుగు' },
+            { id: 'bn', label: 'বাংলা' },
+          ].map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              onClick={() => setWaLang(l.id)}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                waLang === l.id
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-stone-800 text-slate-600 dark:text-stone-300 hover:bg-emerald-50 dark:hover:bg-stone-700'
+              }`}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {waPlaceholders.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-bold text-slate-600 dark:text-stone-400">
+            Click a dynamic field to insert into the template:
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {waPlaceholders.map((ph) => (
+              <button
+                key={ph}
+                type="button"
+                onClick={() =>
+                  setWaTemplates((prev) => ({
+                    ...prev,
+                    [waLang]: `${prev?.[waLang] || ''}${prev?.[waLang]?.endsWith('\n') || !prev?.[waLang] ? '' : ' '}${ph}`,
+                  }))
+                }
+                className="px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-bold hover:bg-emerald-100 cursor-pointer"
+              >
+                {ph}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <label className="block text-[11px] font-bold text-slate-700 dark:text-stone-300">
+            Template Editor ({waLang.toUpperCase()})
+          </label>
+          <textarea
+            rows={10}
+            value={waTemplates[waLang] || ''}
+            onChange={(e) => setWaTemplates((prev) => ({ ...prev, [waLang]: e.target.value }))}
+            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 font-mono text-xs text-slate-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="block text-[11px] font-bold text-slate-700 dark:text-stone-300">
+            Live WhatsApp Preview
+          </label>
+          <div className="h-[220px] overflow-y-auto p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs text-slate-800 dark:text-stone-200 whitespace-pre-wrap font-sans leading-relaxed">
+            {renderSamplePreview(waTemplates[waLang])}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+          {waSavedMsg && (
+            <span className="inline-flex items-center gap-1">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{waSavedMsg}</span>
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleResetWhatsappTemplate}
+            disabled={waSaving}
+            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 hover:bg-slate-100 text-slate-700 dark:text-stone-300 font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset Default</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveWhatsappTemplate}
+            disabled={waSaving}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{waSaving ? 'Saving...' : 'Save WhatsApp Format'}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

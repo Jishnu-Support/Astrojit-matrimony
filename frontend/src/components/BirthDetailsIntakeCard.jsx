@@ -80,6 +80,69 @@ export default function BirthDetailsIntakeCard({
   const [receiptModalData, setReceiptModalData] = useState(null);
   const [isRegistering, setIsRegistering] = useState(false);
 
+  // Live 5-field global duplicate check (Full Name + DOB + Birth Time + Gender + Place of Birth)
+  const [duplicateMatch, setDuplicateMatch] = useState(null);
+  const lastAutoFilledSigRef = useRef('');
+
+  useEffect(() => {
+    const nameVal = (clientData.name || '').trim();
+    const dobVal = (clientData.dob || '').trim();
+    const genderVal = (clientData.gender || '').trim().toLowerCase();
+    const placeVal = (typeof clientData.city === 'object' ? clientData.city?.name : (clientData.city || cityInput || '')).trim();
+    const time24Val = to24HourTime(
+      clientData.timeState?.hour || '12',
+      clientData.timeState?.minute || '00',
+      clientData.timeState?.second || '00',
+      clientData.timeState?.period || 'AM'
+    );
+
+    if (!nameVal || !dobVal || !genderVal || !placeVal || !time24Val) {
+      setDuplicateMatch(null);
+      return;
+    }
+
+    const sig = `${nameVal.replace(/\s+/g, ' ').toLowerCase()}|${dobVal}|${time24Val}|${genderVal}|${placeVal.split(',')[0].trim().toLowerCase()}`;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await API.checkDuplicateClient({
+          name: nameVal,
+          dob: dobVal,
+          dobTime: time24Val,
+          gender: genderVal,
+          dobPlace: placeVal,
+        });
+        if (cancelled) return;
+        if (res?.exists && res?.client) {
+          setDuplicateMatch({ client: res.client, referredByName: res.referredByName || '' });
+          if (lastAutoFilledSigRef.current !== sig) {
+            lastAutoFilledSigRef.current = sig;
+            selectClient(res.client);
+          }
+        } else {
+          setDuplicateMatch(null);
+        }
+      } catch {
+        // ignore network hiccups during live typing
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    clientData.name,
+    clientData.dob,
+    clientData.gender,
+    clientData.city,
+    cityInput,
+    clientData.timeState?.hour,
+    clientData.timeState?.minute,
+    clientData.timeState?.second,
+    clientData.timeState?.period,
+  ]);
+
   // Client account registration with password prompt
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [clientPasswordInput, setClientPasswordInput] = useState('Client@123');
@@ -551,9 +614,10 @@ Shubham Bhavatu! 🙏`;
     } catch (err) {
       if (err?.data?.alreadySaved && err?.data?.client) {
         selectClient(err.data.client);
+        setDuplicateMatch({ client: err.data.client, referredByName: err.data.referredByName || '' });
         const msg = isTa
-          ? 'இந்த சுயவிவரம் ஏற்கனவே சேமிக்கப்பட்டுள்ளது. சேமிக்கப்பட்ட சுயவிவரம் காட்டப்படுகிறது.'
-          : 'This profile is already saved. Showing the existing saved profile.';
+          ? 'இந்த நபர் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளார். அவரது விவரங்கள் தானாக நிரப்பப்பட்டுள்ளன — நகல் பதிவு அனுமதிக்கப்படாது.'
+          : 'This person is already registered. Their details have been auto-filled — duplicate entry is not allowed.';
         setActionFeedback({ type: 'info', message: msg });
         alert(msg);
       } else {
@@ -661,9 +725,10 @@ Shubham Bhavatu! 🙏`;
     } catch (err) {
       if (err?.data?.alreadySaved && err?.data?.client) {
         selectClient(err.data.client);
+        setDuplicateMatch({ client: err.data.client, referredByName: err.data.referredByName || '' });
         const msg = isTa
-          ? 'இந்த சுயவிவரம் ஏற்கனவே சேமிக்கப்பட்டுள்ளது. சேமிக்கப்பட்ட சுயவிவரம் காட்டப்படுகிறது.'
-          : 'This profile is already saved. Showing the existing saved profile.';
+          ? 'இந்த நபர் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளார். அவரது விவரங்கள் தானாக நிரப்பப்பட்டுள்ளன — நகல் பதிவு அனுமதிக்கப்படாது.'
+          : 'This person is already registered. Their details have been auto-filled — duplicate entry is not allowed.';
         setActionFeedback({ type: 'info', message: msg });
         alert(msg);
       } else {
@@ -742,9 +807,10 @@ Shubham Bhavatu! 🙏`;
     } catch (err) {
       if (err?.data?.alreadySaved && err?.data?.client) {
         selectClient(err.data.client);
+        setDuplicateMatch({ client: err.data.client, referredByName: err.data.referredByName || '' });
         const msg = isTa
-          ? 'இந்த சுயவிவரம் ஏற்கனவே சேமிக்கப்பட்டுள்ளது. சேமிக்கப்பட்ட சுயவிவரம் காட்டப்படுகிறது.'
-          : 'This profile is already saved. Showing the existing saved profile.';
+          ? 'இந்த நபர் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளார். அவரது விவரங்கள் தானாக நிரப்பப்பட்டுள்ளன — நகல் பதிவு அனுமதிக்கப்படாது.'
+          : 'This person is already registered. Their details have been auto-filled — duplicate entry is not allowed.';
         setActionFeedback({ type: 'info', message: msg });
         alert(msg);
       } else {
@@ -1345,6 +1411,32 @@ Shubham Bhavatu! 🙏`;
           </div>
         </div>
 
+        {/* LIVE 5-FIELD DUPLICATE DETECTED BANNER */}
+        {duplicateMatch?.client && (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-600 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-black text-amber-950 dark:text-amber-100">
+                  {isTa
+                    ? `ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது: ${duplicateMatch.client.name} ${duplicateMatch.client.clientCode ? `(${duplicateMatch.client.clientCode})` : ''}`
+                    : `Already Registered: ${duplicateMatch.client.name} ${duplicateMatch.client.clientCode ? `(${duplicateMatch.client.clientCode})` : ''}`}
+                </div>
+                <div className="text-[11px] text-amber-900/80 dark:text-amber-200/80 font-medium">
+                  {isTa
+                    ? 'அனைத்து 5 பிறப்பு விவரங்களும் பொருந்தியுள்ளன. ஏற்கனவே உள்ள விவரங்கள் தானாக நிரப்பப்பட்டுள்ளன — நகல் பதிவு உருவாக்கப்படாது.'
+                    : 'All 5 details (Full Name, DOB, Birth Time, Gender & Place of Birth) matched an existing record. Details have been auto-filled — duplicate entry prevented.'}
+                  {duplicateMatch.referredByName && (
+                    <span className="ml-1.5 font-bold text-amber-950 dark:text-amber-100">
+                      • {isTa ? `பரிந்துரைத்த ஜோதிடர்: ${duplicateMatch.referredByName}` : `Mapped Astrologer: ${duplicateMatch.referredByName}`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* BOTTOM ACTION BUTTONS */}
         <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-2 border-t border-amber-900/10 dark:border-amber-500/15">
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
@@ -1357,48 +1449,64 @@ Shubham Bhavatu! 🙏`;
               <span>{isTa ? 'ஜாதகம் கணிக்க & பார்க்க' : 'Calculate & View Horoscope'}</span>
             </button>
 
-            {/* Button 2 FOR ASTROLOGER: Update Client Profile (when existing client selected) OR Create/Save Client Profile */}
+            {/* Button 2 FOR ASTROLOGER: Restrict duplicate if matched to existing registered person; otherwise Save/Update */}
             {!shouldHideLookup && (
-              <button
-                type="button"
-                onClick={
-                  isExistingClientSelected
-                    ? handleUpdateClientProfile
-                    : hasValidMobile
-                      ? handleCreateClientAccount
-                      : handleSaveClientProfile
-                }
-                disabled={isRegistering}
-                className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-md shadow-emerald-950/20 transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                title={
-                  isExistingClientSelected
-                    ? 'Update selected client profile'
-                    : hasValidMobile
-                      ? 'Create client login account with mobile and share credentials'
-                      : 'Save client profile to database and referrals without mobile number'
-                }
-              >
-                {isExistingClientSelected ? (
-                  <>
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    <span>
-                      {isRegistering
-                        ? isTa ? 'புதுப்பிக்கப்படுகிறது...' : 'Updating...'
-                        : isTa ? 'சுயவிவரத்தை புதுப்பிக்க' : 'Update Client Profile'}
-                    </span>
-                  </>
-                ) : hasValidMobile ? (
-                  <>
-                    <PlusCircle className="w-3.5 h-3.5" />
-                    <span>{isRegistering ? (isTa ? 'சேமிக்கப்படுகிறது...' : 'Saving...') : (isTa ? 'கிளையண்ட் கணக்கு & பகிர்வு' : 'Create Client Account & Share')}</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    <span>{isRegistering ? (isTa ? 'சேமிக்கப்படுகிறது...' : 'Saving...') : (isTa ? 'சுயவிவரத்தை சேமிக்க' : 'Save Client Profile')}</span>
-                  </>
-                )}
-              </button>
+              duplicateMatch?.client ? (
+                <button
+                  type="button"
+                  disabled
+                  className="px-4 py-2.5 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-extrabold cursor-not-allowed flex items-center gap-1.5"
+                  title={
+                    isTa
+                      ? 'இந்த நபர் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளார் — நகல் பதிவு தடுக்கப்பட்டுள்ளது'
+                      : 'This person is already registered — duplicate entry is restricted'
+                  }
+                >
+                  <Lock className="w-3.5 h-3.5 text-amber-600" />
+                  <span>{isTa ? 'ஏற்கனவே பதிவு செய்யப்பட்டது' : 'Already Registered (Duplicate Restricted)'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={
+                    isExistingClientSelected
+                      ? handleUpdateClientProfile
+                      : hasValidMobile
+                        ? handleCreateClientAccount
+                        : handleSaveClientProfile
+                  }
+                  disabled={isRegistering}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-md shadow-emerald-950/20 transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  title={
+                    isExistingClientSelected
+                      ? 'Update selected client profile'
+                      : hasValidMobile
+                        ? 'Create client login account with mobile and share credentials'
+                        : 'Save client profile to database and referrals without mobile number'
+                  }
+                >
+                  {isExistingClientSelected ? (
+                    <>
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      <span>
+                        {isRegistering
+                          ? isTa ? 'புதுப்பிக்கப்படுகிறது...' : 'Updating...'
+                          : isTa ? 'சுயவிவரத்தை புதுப்பிக்க' : 'Update Client Profile'}
+                      </span>
+                    </>
+                  ) : hasValidMobile ? (
+                    <>
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      <span>{isRegistering ? (isTa ? 'சேமிக்கப்படுகிறது...' : 'Saving...') : (isTa ? 'கிளையண்ட் கணக்கு & பகிர்வு' : 'Create Client Account & Share')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      <span>{isRegistering ? (isTa ? 'சேமிக்கப்படுகிறது...' : 'Saving...') : (isTa ? 'சுயவிவரத்தை சேமிக்க' : 'Save Client Profile')}</span>
+                    </>
+                  )}
+                </button>
+              )
             )}
           </div>
         </div>

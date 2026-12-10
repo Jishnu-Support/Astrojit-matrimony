@@ -4,18 +4,173 @@ import { API } from '../api';
 import { useLang } from '../i18n';
 
 const MODULE_OPTIONS = [
-  { id: 'panchangam', en: 'Panchangam', ta: 'பஞ்சாங்கம்' },
-  { id: 'horoscope', en: 'Horoscope', ta: 'ஜாதகம்' },
-  { id: 'matchmaking', en: 'Matchmaking', ta: 'பொருத்தம்' },
-  { id: 'prasannam', en: 'Prasannam', ta: 'பிரசன்னம்' },
-  { id: 'numerology', en: 'Numerology', ta: 'எண் கணிதம்' },
-  { id: 'muhurtham', en: 'Muhurtham', ta: 'முகூர்த்தம்' },
-  { id: 'library', en: 'Library', ta: 'நூலகம்' },
-  { id: 'matrimony', en: 'Matrimony', ta: 'திருமணத் தளம்' },
+  {
+    id: 'panchangam',
+    en: 'Daily Panchangam & Gocharam',
+    ta: 'தினசரி பஞ்சாங்கம் & கோச்சாரம்',
+    subs: [
+      { id: 'panchangam.sankalpam', en: 'Daily Puja Sankalpam & Ganesha Sloka', ta: 'தினசரி பூஜை சங்கல்பம் & சுலோகம்' },
+      { id: 'panchangam.gocharam', en: 'Daily Gocharam (Planetary Transits)', ta: 'தினசரி கோச்சாரம்' },
+      { id: 'panchangam.hora', en: 'Graha Hora, Gowri & Nalla Neram', ta: 'ஹோரை, கௌரி & நல்ல நேரம்' },
+      { id: 'panchangam.moon', en: 'Moon Phase & Lunar Cycle', ta: 'சந்திர நிலை & பிறை' },
+    ],
+  },
+  {
+    id: 'horoscope',
+    en: 'Horoscope (Charts, Analysis & Print)',
+    ta: 'ஜாதகம் (கட்டங்கள், ஆய்வு & அச்சு)',
+    subs: [
+      { id: 'horoscope.screen', en: 'Horoscope Screen View', ta: 'ஜாதக திரைப் பார்வை' },
+      { id: 'horoscope.onepage', en: '1-Page A4 Print (5mm)', ta: '1-பக்க A4 அச்சு' },
+      { id: 'horoscope.booklet', en: 'Multi-Page Booklet Print', ta: 'புத்தக அச்சு' },
+      { id: 'horoscope.chart.D1', en: 'D1 Rasi', ta: 'D1 ராசி' },
+      { id: 'horoscope.chart.Bhava', en: 'Bhava Chart', ta: 'பாவக சக்கரம்' },
+      { id: 'horoscope.chart.Gocharam', en: 'Gocharam Chart', ta: 'கோச்சாரம்' },
+      { id: 'horoscope.chart.D2', en: 'D2 Hora', ta: 'D2 ஹோரை' },
+      { id: 'horoscope.chart.D3', en: 'D3 Drekkana', ta: 'D3 திரேக்காணம்' },
+      { id: 'horoscope.chart.D4', en: 'D4 Chaturthamsa', ta: 'D4 சதுர்த்தாம்சம்' },
+      { id: 'horoscope.chart.D6', en: 'D6 Shashtamsa', ta: 'D6 ஷஷ்டாம்சம்' },
+      { id: 'horoscope.chart.D7', en: 'D7 Saptamsa', ta: 'D7 சப்தாம்சம்' },
+      { id: 'horoscope.chart.D8', en: 'D8 Ashtamsa', ta: 'D8 அஷ்டாம்சம்' },
+      { id: 'horoscope.chart.D9', en: 'D9 Navamsa', ta: 'D9 நவாம்சம்' },
+      { id: 'horoscope.chart.D10', en: 'D10 Dasamsa', ta: 'D10 தசாம்சம்' },
+      { id: 'horoscope.chart.D12', en: 'D12 Dwadasamsa', ta: 'D12 துவாதசாம்சம்' },
+      { id: 'horoscope.chart.D16', en: 'D16 Shodasamsa', ta: 'D16 ஷோடசாம்சம்' },
+      { id: 'horoscope.chart.D20', en: 'D20 Vimsamsa', ta: 'D20 விம்சாம்சம்' },
+      { id: 'horoscope.chart.D24', en: 'D24 Chaturvimsamsa', ta: 'D24 சதுர்விம்சாம்சம்' },
+      { id: 'horoscope.chart.D27', en: 'D27 Saptavimsamsa', ta: 'D27 சப்தவிம்சாம்சம்' },
+      { id: 'horoscope.chart.D30', en: 'D30 Trimsamsa', ta: 'D30 திரிம்சாம்சம்' },
+      { id: 'horoscope.chart.D40', en: 'D40 Khavedamsa', ta: 'D40 கவேதாம்சம்' },
+      { id: 'horoscope.chart.D45', en: 'D45 Akshavedamsa', ta: 'D45 அக்ஷவேதாம்சம்' },
+      { id: 'horoscope.chart.D60', en: 'D60 Shashtiamsa', ta: 'D60 சஷ்டியாம்சம்' },
+      { id: 'horoscope.planets', en: 'Planetary Positions Table', ta: 'கிரக நிலை அட்டவணை' },
+      { id: 'horoscope.sripati', en: 'Sripati Bhava Sphutam', ta: 'ஸ்ரீபதி பாவ ஸ்புடம்' },
+      { id: 'horoscope.shadbala', en: 'Shadbala & Bhava Bala', ta: 'ஷட்பலம் & பாவக பலம்' },
+      { id: 'horoscope.ashtakavarga', en: 'Ashtakavarga (337 Bindus)', ta: 'அஷ்டகவர்க்கம்' },
+      { id: 'horoscope.dasha', en: 'Vimshottari Dasha & Bhukti', ta: 'விம்சோத்தரி தசா-புக்தி' },
+      { id: 'horoscope.hora', en: 'Planetary Hora (Orai)', ta: 'ஹோரை கணிதம்' },
+      { id: 'horoscope.shodashavarga', en: 'Shodashavarga Strength', ta: 'ஷோடசவர்க்க பலம்' },
+    ],
+  },
+  {
+    id: 'matchmaking',
+    en: 'Marriage Match Making',
+    ta: 'திருமணப் பொருத்தம்',
+    subs: [
+      { id: 'matchmaking.tamil', en: 'Tamil 10 Porutham (Dasha Porutham)', ta: 'தமிழ் 10 பொருத்தம்' },
+      { id: 'matchmaking.ashtakoota', en: 'Ashtakoota 36 Gunas', ta: 'அஷ்டகூடம் 36 குணங்கள்' },
+      { id: 'matchmaking.paavasamyam', en: 'Paavasamyam (Malefic Balance)', ta: 'பாவசாம்யம் (தோஷ சமநிலை)' },
+      { id: 'matchmaking.chevvai', en: 'Chevvai (Guja) Dosha & Dasha', ta: 'செவ்வாய் தோஷம் & தசை' },
+      { id: 'matchmaking.rahu', en: 'Rahu–Ketu Sarpa Dosha', ta: 'ராகு-கேது சர்ப்ப தோஷம்' },
+      { id: 'matchmaking.shashtashtagam', en: 'Shashtashtagam (6/8 Axis)', ta: 'ஷஷ்டாஷ்டகம் (6/8)' },
+      { id: 'matchmaking.chandran', en: 'Chandran Alignment', ta: 'சந்திரன் பொருத்தம்' },
+      { id: 'matchmaking.guru', en: 'Guru Balam Analysis', ta: 'குரு பலம் ஆய்வு' },
+      { id: 'matchmaking.dasa_sandhi', en: 'Dasa Sandhi Check', ta: 'தசா சந்தி சோதனை' },
+      { id: 'matchmaking.matching_nakshatras', en: 'Matching Nakshatra Pair', ta: 'நட்சத்திரப் பொருத்த ஜோடி' },
+      { id: 'matchmaking.print', en: 'Matchmaking A4 Print Report', ta: 'திருமணப் பொருத்த A4 அச்சு' },
+    ],
+  },
+  {
+    id: 'muhurtham',
+    en: 'Panchangam - Muhurtham',
+    ta: 'பஞ்சாங்கம் - முகூர்த்தம்',
+    subs: [
+      { id: 'muhurtham.marriage', en: 'Marriage & Shanthi (Bride & Groom)', ta: 'திருமணம் & சாந்தி (ஆண்-பெண்)' },
+      { id: 'muhurtham.grihapravesam', en: 'Griha Pravesham (Husband & Wife)', ta: 'கிரகப்பிரவேசம் (கணவர்-மனைவி)' },
+      { id: 'muhurtham.naming', en: 'Naming & Ear Piercing (Kaathu Kuthu)', ta: 'நாமகரணம் & காது குத்து' },
+      { id: 'muhurtham.vehicle', en: 'New Vehicle & Business Start', ta: 'புது வாகனம் & தொழில்' },
+      { id: 'muhurtham.homam', en: 'Homam, Pariharam, Delivery & Debt Clearing', ta: 'ஹோமம், பிரசவம் & கடன் தீர்க்க' },
+      { id: 'muhurtham.tarachandra', en: 'Personalized Tara Balam & Chandrabalam', ta: 'தனிப்பட்ட தாரா & சந்திர பலம்' },
+    ],
+  },
+  {
+    id: 'prasannam',
+    en: 'Prasannam (Horary / Jamakol)',
+    ta: 'பிரசன்னம் (ஜாமக்கோள்)',
+    subs: [
+      { id: 'prasannam.jamakol', en: 'Jamakol Aarudam & Udayam Chart', ta: 'ஜாமக்கோள் ஆருடம் & உதயம்' },
+      { id: 'prasannam.print', en: 'Prasannam Printable Report', ta: 'பிரசன்ன அச்சு அறிக்கை' },
+    ],
+  },
+  {
+    id: 'numerology',
+    en: 'Numerology (Chaldean & Pythagorean)',
+    ta: 'எண் கணிதம்',
+    subs: [
+      { id: 'numerology.correction', en: 'Name Correction (Chaldean & Pythagorean)', ta: 'பெயர் திருத்தம்' },
+      { id: 'numerology.child', en: 'Child Naming Numerology', ta: 'குழந்தை பெயர் எண் கணிதம்' },
+      { id: 'numerology.vehicle', en: 'Vehicle Number Numerology', ta: 'வாகன எண் கணிதம்' },
+      { id: 'numerology.business', en: 'Business Title Numerology', ta: 'வணிகப் பெயர் எண் கணிதம்' },
+      { id: 'numerology.mobile_house', en: 'Mobile & House Number Numerology', ta: 'மொபைல் & வீட்டு எண் கணிதம்' },
+      { id: 'numerology.partner', en: 'Partner Numerology Match', ta: 'கூட்டாளர் எண் பொருத்தம்' },
+      { id: 'numerology.forecast', en: '9-Year Personal Forecast', ta: '9-ஆண்டு தனிநபர் பலன்' },
+    ],
+  },
+  {
+    id: 'baby-naming',
+    en: 'Baby Naming (Nakshatra)',
+    ta: 'குழந்தை பெயர் சூட்டல்',
+    subs: [
+      { id: 'baby-naming.birth', en: 'Birth Date & Nakshatra Pada Finder', ta: 'பிறந்த தேதி நட்சத்திர பாதம்' },
+      { id: 'baby-naming.manual', en: 'Manual Nakshatra & Syllable Lookup', ta: 'நட்சத்திர எழுத்து தேடல்' },
+    ],
+  },
+  {
+    id: 'medical',
+    en: 'Medical Astrology',
+    ta: 'மருத்துவ ஜோதிடம்',
+    subs: [
+      { id: 'medical.prakriti', en: 'Vata-Pitta-Kapha Prakriti & Organ Map', ta: 'வாத-பித்த-கப & உறுப்பு ஆய்வு' },
+      { id: 'medical.dasha', en: 'Dasha Health Alerts & Remedies', ta: 'தசா ஆரோக்கிய எச்சரிக்கை & பரிகாரம்' },
+      { id: 'medical.print', en: 'Medical Astrology Printable Report', ta: 'மருத்துவ ஜோதிட அச்சு' },
+    ],
+  },
+  {
+    id: 'appointments',
+    en: 'Consultations & Google Meet',
+    ta: 'ஆலோசனை & வீடியோ',
+    subs: [
+      { id: 'appointments.video', en: 'Google Meet Video Consultations', ta: 'Google Meet வீடியோ ஆலோசனை' },
+      { id: 'appointments.booking', en: 'Appointment Scheduling & History', ta: 'முன்பதிவு & வரலாறு' },
+    ],
+  },
+  {
+    id: 'search',
+    en: 'Client Horoscope History',
+    ta: 'வாடிக்கையாளர் ஜாதக வரலாறு',
+    subs: [{ id: 'search.history', en: 'Client Lookup & Saved Horoscopes', ta: 'சேமித்த ஜாதகத் தேடல்' }],
+  },
+  {
+    id: 'referred',
+    en: 'Referred Clients & CRM',
+    ta: 'பரிந்துரை வாடிக்கையாளர்கள்',
+    subs: [{ id: 'referred.crm', en: 'Horoscope & Matchmaking CRM + Receipts', ta: 'வாடிக்கையாளர் CRM & ரசீது' }],
+  },
+  {
+    id: 'library',
+    en: 'AstroJit Library',
+    ta: 'ஆஸ்ட்ரோஜித் நூலகம்',
+    subs: [{ id: 'library.slokas', en: 'Daily Slokas, Stotrams & Manuals', ta: 'சுலோகங்கள் & நூல்கள்' }],
+  },
+  {
+    id: 'matrimony',
+    en: 'Vedic Matrimony Portal',
+    ta: 'வைதீக மேட்ரிமோனி',
+    subs: [{ id: 'matrimony.portal', en: 'Horoscope-Verified Matrimony Profiles', ta: 'திருமண சுயவிவரங்கள்' }],
+  },
+  {
+    id: 'shop',
+    en: 'Puja & Spiritual Shop',
+    ta: 'பூஜைப் பொருட்கள் அங்காடி',
+    subs: [{ id: 'shop.store', en: 'Spiritual Products & Order Booking', ta: 'பூஜைப் பொருட்கள் & ஆர்டர்' }],
+  },
 ];
+
+const ALL_SUBFEATURE_IDS = MODULE_OPTIONS.flatMap((m) => m.subs.map((s) => s.id));
 
 const DEFAULT_ENTITLEMENTS = {
   allowedModules: MODULE_OPTIONS.map((m) => m.id),
+  allowedSubFeatures: ALL_SUBFEATURE_IDS,
   maxHoroscopesPerMonth: 0,
   maxMatchesPerMonth: 0,
   maxProductListings: 0,
@@ -85,7 +240,12 @@ export default function SubscriptionPlansPanel() {
         ...(plan.entitlements || {}),
         allowedModules: Array.isArray(plan.entitlements?.allowedModules)
           ? plan.entitlements.allowedModules
-          : DEFAULT_ENTITLEMENTS.allowedModules
+          : DEFAULT_ENTITLEMENTS.allowedModules,
+        allowedSubFeatures: Array.isArray(plan.entitlements?.allowedSubFeatures)
+          ? plan.entitlements.allowedSubFeatures
+          : ALL_SUBFEATURE_IDS.filter((sf) =>
+              (Array.isArray(plan.entitlements?.allowedModules) ? plan.entitlements.allowedModules : DEFAULT_ENTITLEMENTS.allowedModules).includes(sf.split('.')[0])
+            ),
       }
     });
     setStatusMsg('');
@@ -107,6 +267,7 @@ export default function SubscriptionPlansPanel() {
         features: form.featuresText.split('\n').map((s) => s.trim()).filter(Boolean),
         entitlements: {
           allowedModules: form.entitlements?.allowedModules || DEFAULT_ENTITLEMENTS.allowedModules,
+          allowedSubFeatures: form.entitlements?.allowedSubFeatures || ALL_SUBFEATURE_IDS,
           maxHoroscopesPerMonth: Math.max(0, parseInt(form.entitlements?.maxHoroscopesPerMonth, 10) || 0),
           maxMatchesPerMonth: Math.max(0, parseInt(form.entitlements?.maxMatchesPerMonth, 10) || 0),
           maxProductListings: Math.max(0, parseInt(form.entitlements?.maxProductListings, 10) || 0),
@@ -323,29 +484,110 @@ export default function SubscriptionPlansPanel() {
             </div>
 
             <div>
-              <div className="text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1.5">
-                {tr('Allowed Modules', 'அனுமதிக்கப்பட்ட பகுதிகள்')}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <span className="text-[11px] font-bold text-stone-600 dark:text-stone-400">
+                  {tr('Allowed Platform Features (Select features included in this plan)', 'அனுமதிக்கப்பட்ட தள அம்சங்கள் (திட்டத்தில் சேர்க்க வேண்டியதைத் தேர்ந்தெடுக்கவும்)')}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, entitlements: { ...form.entitlements, allowedModules: MODULE_OPTIONS.map((m) => m.id), allowedSubFeatures: ALL_SUBFEATURE_IDS } })}
+                    className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 hover:bg-amber-200 cursor-pointer"
+                  >
+                    {tr('Select All', 'அனைத்தையும் தேர்ந்தெடு')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, entitlements: { ...form.entitlements, allowedModules: ['panchangam'], allowedSubFeatures: ['panchangam.sankalpam', 'panchangam.gocharam', 'panchangam.hora', 'panchangam.moon'] } })}
+                    className="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-300 cursor-pointer"
+                  >
+                    {tr('Clear', 'நீக்கு')}
+                  </button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {MODULE_OPTIONS.map((m) => {
-                  const checked = (form.entitlements?.allowedModules || []).includes(m.id);
+                  const modChecked = (form.entitlements?.allowedModules || []).includes(m.id);
+                  const currentSubs = form.entitlements?.allowedSubFeatures || [];
+                  const modSubIds = m.subs.map((s) => s.id);
                   return (
-                    <label key={m.id} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-pointer text-[11px] font-bold ${
-                      checked
-                        ? 'bg-amber-100/80 dark:bg-amber-950/50 border-amber-400 text-[#7A1A22] dark:text-amber-200'
-                        : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-500'
-                    }`}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) => {
-                          const prev = form.entitlements?.allowedModules || [];
-                          const next = e.target.checked ? [...new Set([...prev, m.id])] : prev.filter((id) => id !== m.id);
-                          setForm({ ...form, entitlements: { ...form.entitlements, allowedModules: next } });
-                        }}
-                      />
-                      <span>{isTa ? m.ta : m.en}</span>
-                    </label>
+                    <div
+                      key={m.id}
+                      className={`rounded-xl border p-2.5 space-y-2 transition-colors ${
+                        modChecked
+                          ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-300 dark:border-amber-700/60'
+                          : 'bg-stone-50/70 dark:bg-stone-900/40 border-stone-200 dark:border-stone-800 opacity-80'
+                      }`}
+                    >
+                      <label className="flex items-center justify-between gap-2 cursor-pointer">
+                        <span className="inline-flex items-center gap-2 text-xs font-extrabold text-[#7A1A22] dark:text-amber-200">
+                          <input
+                            type="checkbox"
+                            checked={modChecked}
+                            onChange={(e) => {
+                              const prevMods = form.entitlements?.allowedModules || [];
+                              const nextMods = e.target.checked
+                                ? [...new Set([...prevMods, m.id])]
+                                : prevMods.filter((id) => id !== m.id);
+                              const nextSubs = e.target.checked
+                                ? [...new Set([...currentSubs, ...modSubIds])]
+                                : currentSubs.filter((sf) => !modSubIds.includes(sf));
+                              setForm({
+                                ...form,
+                                entitlements: {
+                                  ...form.entitlements,
+                                  allowedModules: nextMods,
+                                  allowedSubFeatures: nextSubs,
+                                },
+                              });
+                            }}
+                          />
+                          <span>{isTa ? m.ta : m.en}</span>
+                        </span>
+                        <span className="text-[10px] font-bold text-stone-500 dark:text-stone-400">
+                          {modSubIds.filter((sf) => currentSubs.includes(sf)).length}/{modSubIds.length}
+                        </span>
+                      </label>
+
+                      <div className="flex flex-wrap gap-1.5 pl-5">
+                        {m.subs.map((sf) => {
+                          const subChecked = modChecked && currentSubs.includes(sf.id);
+                          return (
+                            <label
+                              key={sf.id}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-semibold cursor-pointer ${
+                                subChecked
+                                  ? 'bg-white dark:bg-[#1E1815] border-amber-400/80 text-slate-800 dark:text-stone-200'
+                                  : 'bg-stone-100/80 dark:bg-stone-800/60 border-stone-200 dark:border-stone-700 text-stone-500'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={subChecked}
+                                onChange={(e) => {
+                                  const nextSubs = e.target.checked
+                                    ? [...new Set([...currentSubs, sf.id])]
+                                    : currentSubs.filter((id) => id !== sf.id);
+                                  const prevMods = form.entitlements?.allowedModules || [];
+                                  const nextMods = e.target.checked
+                                    ? [...new Set([...prevMods, m.id])]
+                                    : prevMods;
+                                  setForm({
+                                    ...form,
+                                    entitlements: {
+                                      ...form.entitlements,
+                                      allowedModules: nextMods,
+                                      allowedSubFeatures: nextSubs,
+                                    },
+                                  });
+                                }}
+                              />
+                              <span>{isTa ? sf.ta : sf.en}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
@@ -489,7 +731,8 @@ export default function SubscriptionPlansPanel() {
                 </div>
                 {plan.entitlements && (
                   <div className="text-[10px] text-stone-600 dark:text-stone-400 bg-amber-50/60 dark:bg-stone-900/60 border border-amber-200/70 dark:border-stone-800 rounded-lg px-2 py-1 flex flex-wrap gap-x-2 gap-y-0.5">
-                    <span><strong>{tr('Modules:', 'பகுதிகள்:')}</strong> {plan.entitlements.allowedModules?.length ?? 8}</span>
+                    <span><strong>{tr('Modules:', 'பகுதிகள்:')}</strong> {plan.entitlements.allowedModules?.length ?? 14}</span>
+                    <span><strong>{tr('Sub-Sections:', 'உட்பிரிவுகள்:')}</strong> {plan.entitlements.allowedSubFeatures?.length ?? ALL_SUBFEATURE_IDS.length}</span>
                     <span><strong>{tr('Matches:', 'பொருத்தம்:')}</strong> {plan.entitlements.maxMatchesPerMonth || '∞'}</span>
                     <span><strong>{tr('Charts:', 'ஜாதகம்:')}</strong> {plan.entitlements.maxHoroscopesPerMonth || '∞'}</span>
                     {plan.targetRole === 'vendor' && (

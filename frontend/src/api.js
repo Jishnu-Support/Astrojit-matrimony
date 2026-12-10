@@ -82,6 +82,7 @@ export const API = {
   deleteClientProfile: (id) => apiRequest(`/client/profiles/${id}`, 'DELETE'),
   registerClientByAstrologer: (data) => apiRequest('/astrologer/register-client', 'POST', data),
   registerClientFromAstrologer: (data) => apiRequest('/astrologer/register-client', 'POST', data),
+  checkDuplicateClient: (data) => apiRequest('/clients/check-duplicate', 'POST', data),
   getClientReceipt: (clientId) => apiRequest(`/astrologer/client-receipt/${clientId}`, 'GET'),
 
   // 1-A: Matchmaking & Astrologer Review Workflow
@@ -96,6 +97,8 @@ export const API = {
 
   // 3-A: Alerts & WhatsApp
   subscribeAlerts: (data) => apiRequest('/alerts/subscribe', 'POST', data),
+  getWhatsappTemplate: () => apiRequest('/whatsapp-template', 'GET'),
+  updateWhatsappTemplate: (data) => apiRequest('/company/whatsapp-template', 'PUT', data),
 
   // 3-B: Slot Booking & Astrologer Status
   getAvailableAstrologers: () => apiRequest('/astrologers/available', 'GET'),

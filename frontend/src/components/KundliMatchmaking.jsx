@@ -59,7 +59,7 @@ function convertTo24Hour(hour, minute, second, period) {
  * Supports full single-language selection without language mixing.
  */
 export default function KundliMatchmaking() {
-  const { user } = useAuth();
+  const { user, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const { lang, t } = useLang();
 
   // Helper for Ashtakoota localization in pure active language
@@ -309,6 +309,21 @@ export default function KundliMatchmaking() {
   const [sendAfterSelfReview, setSendAfterSelfReview] = useState(false);
   const [selfResultTab, setSelfResultTab] = useState('tamil'); // 'tamil' | 'ashtakoota'
   const [reqTabs, setReqTabs] = useState({}); // reqId -> 'tamil' | 'ashtakoota'
+  const mapMatchSubKey = (tabId) => {
+    if (tabId === 'tamil') return 'matchmaking.tamil';
+    if (tabId === 'ashtakoota') return 'matchmaking.ashtakoota';
+    if (tabId === 'paavasamyam') return 'matchmaking.paavasamyam';
+    if (tabId === 'guja_dasha') return 'matchmaking.chevvai';
+    if (tabId === 'rahu_ketu') return 'matchmaking.rahu';
+    if (tabId === 'shashtashtagam') return 'matchmaking.shashtashtagam';
+    if (tabId === 'chandran') return 'matchmaking.chandran';
+    if (tabId === 'guru') return 'matchmaking.guru';
+    if (tabId === 'dasa_sandhi') return 'matchmaking.dasa_sandhi';
+    if (tabId === 'matching_nakshatras') return 'matchmaking.matching_nakshatras';
+    return null;
+  };
+  const activeMatchSubKey = mapMatchSubKey(selfResultTab);
+  const activeMatchSubAllowed = !activeMatchSubKey || !hasSubFeatureAccess || hasSubFeatureAccess(activeMatchSubKey);
 
   // Feedback banner
   const [actionMessage, setActionMessage] = useState(null);
@@ -1188,6 +1203,27 @@ export default function KundliMatchmaking() {
           </div>
 
           {/* Tab 1: 10 Poruthams View */}
+          {!activeMatchSubAllowed ? (
+            <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
+              <Lock className="w-8 h-8 text-amber-600 mx-auto" />
+              <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+                {lang === 'ta' ? 'இந்தப் பொருத்தப் பிரிவு உங்கள் சந்தாவில் இல்லை' : 'This Matchmaking Section Requires a Plan Upgrade'}
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-stone-400">
+                {lang === 'ta' ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes this section.'}
+              </p>
+              {requestPlanUpgrade && (
+                <button
+                  type="button"
+                  onClick={() => requestPlanUpgrade(activeMatchSubKey, lang === 'ta' ? 'பொருத்தப் பிரிவு' : 'Matchmaking Analysis')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+                >
+                  <span>{lang === 'ta' ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+                </button>
+              )}
+            </div>
+          ) : (
+          <>
           {selfResultTab === 'tamil' && (
             <TamilPoruthamCard matchReport={selfResult} />
           )}
@@ -1279,8 +1315,11 @@ export default function KundliMatchmaking() {
               </div>
             </div>
           )}
+          </>
+          )}
 
           {/* Separate Title Section: Paavasamyam */}
+          {(!hasSubFeatureAccess || hasSubFeatureAccess('matchmaking.paavasamyam')) && (
           <div className="pt-4 border-t border-slate-200 dark:border-stone-700 space-y-2.5">
             <h4 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-amber-600" />
@@ -1288,6 +1327,7 @@ export default function KundliMatchmaking() {
             </h4>
             <PaavasamyamMatchCard matchReport={selfResult} />
           </div>
+          )}
 
           {/* Separate Title Section: Vainasigam (88th Pada Dosham) */}
           <div className="pt-4 border-t border-slate-200 dark:border-stone-700 space-y-2.5">

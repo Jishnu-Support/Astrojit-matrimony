@@ -1,15 +1,31 @@
 import React, { useEffect, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext';
 
+const ZODIAC_AVATARS = [
+  { id: 1, src: '/images/zodiac-avatars/z01.png', x: 5,  y: 8,  w: 155, speedX: 0.22, speedY: 0.34, ampX: 22, ampY: 16, rot: 4,  phase: 0.0 },
+  { id: 2, src: '/images/zodiac-avatars/z02.png', x: 24, y: 18, w: 135, speedX: 0.19, speedY: 0.28, ampX: 18, ampY: 20, rot: 5,  phase: 0.8 },
+  { id: 3, src: '/images/zodiac-avatars/z03.png', x: 40, y: 6,  w: 135, speedX: 0.25, speedY: 0.31, ampX: 20, ampY: 15, rot: 4,  phase: 1.5 },
+  { id: 4, src: '/images/zodiac-avatars/z04.png', x: 58, y: 5,  w: 150, speedX: 0.21, speedY: 0.29, ampX: 24, ampY: 18, rot: 5,  phase: 2.3 },
+  { id: 5, src: '/images/zodiac-avatars/z05.png', x: 78, y: 16, w: 155, speedX: 0.18, speedY: 0.33, ampX: 20, ampY: 22, rot: 4,  phase: 3.1 },
+  { id: 6, src: '/images/zodiac-avatars/z06.png', x: 6,  y: 38, w: 145, speedX: 0.24, speedY: 0.26, ampX: 22, ampY: 18, rot: 5,  phase: 3.9 },
+  { id: 7, src: '/images/zodiac-avatars/z07.png', x: 31, y: 44, w: 150, speedX: 0.20, speedY: 0.32, ampX: 26, ampY: 16, rot: 4,  phase: 4.6 },
+  { id: 8, src: '/images/zodiac-avatars/z08.png', x: 56, y: 36, w: 170, speedX: 0.17, speedY: 0.27, ampX: 22, ampY: 20, rot: 3,  phase: 5.2 },
+  { id: 9, src: '/images/zodiac-avatars/z09.png', x: 8,  y: 68, w: 155, speedX: 0.23, speedY: 0.30, ampX: 20, ampY: 18, rot: 5,  phase: 1.1 },
+  { id: 10, src: '/images/zodiac-avatars/z10.png', x: 33, y: 72, w: 150, speedX: 0.21, speedY: 0.25, ampX: 24, ampY: 16, rot: 4, phase: 2.0 },
+  { id: 11, src: '/images/zodiac-avatars/z11.png', x: 58, y: 66, w: 125, speedX: 0.26, speedY: 0.31, ampX: 18, ampY: 22, rot: 4, phase: 2.9 },
+  { id: 12, src: '/images/zodiac-avatars/z12.png', x: 76, y: 64, w: 165, speedX: 0.19, speedY: 0.29, ampX: 22, ampY: 18, rot: 4, phase: 4.2 },
+];
+
 /**
  * Light-theme-only Golden Dawn Sky (Brahma Muhurtham) Backdrop for the Astrojit website / login page.
- * Layers: warm cream-to-pale-saffron gradient, soft sunrise glow behind the hero,
- * subtle sun rays, and slow-drifting golden dust specks with gentle pointer parallax.
+ * Layers: warm cream-to-pale-saffron gradient, soft sunrise rays, 12 independently moving
+ * antique-gold zodiac constellation avatars, and slow-drifting golden dust motes.
  * Renders nothing in Dark theme. Respects prefers-reduced-motion.
  */
 export default function DawnSkyBackdrop() {
   const { isDark } = useTheme();
   const canvasRef = useRef(null);
+  const avatarRefs = useRef([]);
 
   useEffect(() => {
     if (isDark) return undefined;
@@ -68,6 +84,19 @@ export default function DawnSkyBackdrop() {
       pointer.y += (pointer.ty - pointer.y) * 0.04;
       const t = now * 0.001;
 
+      // Animate all 12 zodiac constellation avatars independently
+      if (!reduceMotion) {
+        ZODIAC_AVATARS.forEach((av, idx) => {
+          const el = avatarRefs.current[idx];
+          if (!el) return;
+          const dx = Math.sin(t * av.speedX + av.phase) * av.ampX - pointer.x * (6 + (idx % 3) * 4);
+          const dy = Math.cos(t * av.speedY + av.phase * 1.3) * av.ampY - pointer.y * (4 + (idx % 3) * 3);
+          const rot = Math.sin(t * 0.22 + av.phase) * av.rot;
+          const scale = 1 + Math.sin(t * 0.45 + av.phase) * 0.045;
+          el.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+        });
+      }
+
       for (const m of motes) {
         if (!reduceMotion) {
           m.x += m.vx;
@@ -85,13 +114,11 @@ export default function DawnSkyBackdrop() {
         const px = m.x - pointer.x * (3 + m.depth * 8);
         const py = m.y - pointer.y * (2 + m.depth * 6);
 
-        // Soft outer golden halo
         ctx.fillStyle = `rgba(${m.color},${alpha * 0.25})`;
         ctx.beginPath();
         ctx.arc(px, py, m.r * 2.6, 0, Math.PI * 2);
         ctx.fill();
 
-        // Crisp warm speck core
         ctx.fillStyle = `rgba(${m.color},${alpha})`;
         ctx.beginPath();
         ctx.arc(px, py, m.r, 0, Math.PI * 2);
@@ -146,6 +173,25 @@ export default function DawnSkyBackdrop() {
           WebkitMaskImage: 'radial-gradient(circle at 36% 36%, black 0%, transparent 65%)',
         }}
       />
+
+      {/* 12 Independently Moving Antique-Gold Zodiac Constellation Avatars */}
+      <div className="absolute inset-0">
+        {ZODIAC_AVATARS.map((av, idx) => (
+          <img
+            key={av.id}
+            ref={(el) => { avatarRefs.current[idx] = el; }}
+            src={av.src}
+            alt=""
+            className="absolute select-none will-change-transform opacity-[0.26]"
+            style={{
+              left: `${av.x}%`,
+              top: `${av.y}%`,
+              width: `clamp(85px, ${(av.w / 14).toFixed(1)}vw, ${av.w}px)`,
+              height: 'auto',
+            }}
+          />
+        ))}
+      </div>
 
       {/* Golden dawn dust motes */}
       <canvas ref={canvasRef} className="absolute inset-0" />

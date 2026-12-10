@@ -87,8 +87,10 @@ function AppContent() {
     );
   }
 
-  // If Matrimony view is selected, render full-page AstroJit Matrimony portal!
-  if (currentView === 'matrimony') {
+  const isSuperAdmin = role === 'company' && user?.adminLevel !== 'admin';
+
+  // If Matrimony view is selected, render full-page AstroJit Matrimony portal (Super Admin only for now)!
+  if (currentView === 'matrimony' && isSuperAdmin) {
     return (
       <div className="relative min-h-screen">
         <DarkSkyBackdrop />
@@ -103,7 +105,7 @@ function AppContent() {
 
   if (!user || !role) {
     return (
-      <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#030816] text-slate-800 dark:text-slate-100 relative overflow-x-hidden flex flex-col justify-between">
+      <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#030816] text-slate-800 dark:text-slate-100 relative overflow-x-clip flex flex-col justify-between">
         {/* Dark-theme-only Galaxy starfield backdrop & Light-theme-only Golden Dawn backdrop */}
         <GalaxyBackdrop />
         <DawnSkyBackdrop />
@@ -111,7 +113,6 @@ function AppContent() {
         <main className={`mx-auto px-3 sm:px-6 lg:px-10 py-4 sm:py-6 relative z-10 w-full flex-1 flex flex-col ${authView === 'login' ? 'max-w-[1440px]' : 'max-w-7xl justify-center items-center'}`}>
           {authView === 'login' ? (
             <Login
-              onOpenMatrimony={openMatrimony}
               onSwitchToRegister={(role) => {
                 setRegisterRole(role);
                 setAuthView('register');

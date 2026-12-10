@@ -1,9 +1,18 @@
-import React, { useState } from 'react';
-import { Bell, Check, Sparkles, MessageCircle, ShieldCheck, Share2, Copy, ExternalLink } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Bell, Check, Sparkles, MessageCircle, ShieldCheck, Share2, Copy, ExternalLink, Globe } from 'lucide-react';
 import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import Logo from './Logo';
+
+const WHATSAPP_LANGUAGES = [
+  { id: 'en', label: 'English' },
+  { id: 'ta', label: 'தமிழ்' },
+  { id: 'kn', label: 'ಕನ್ನಡ' },
+  { id: 'hi', label: 'हिन्दी' },
+  { id: 'te', label: 'తెలుగు' },
+  { id: 'bn', label: 'বাংলা' },
+];
 
 export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
   const { user } = useAuth();
@@ -17,6 +26,25 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
   const [directUrl, setDirectUrl] = useState('');
   const [shareUrl, setShareUrl] = useState('');
   const [copied, setCopied] = useState(false);
+  const [waTemplates, setWaTemplates] = useState(null);
+  const [shareLang, setShareLang] = useState(lang || 'en');
+
+  useEffect(() => {
+    setShareLang(lang || 'en');
+  }, [lang, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let mounted = true;
+    API.getWhatsappTemplate()
+      .then((res) => {
+        if (mounted && res?.templates) setWaTemplates(res.templates);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -29,7 +57,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
         receivePanchangam: receivePanchang,
         receiveRahuKalam,
         receiveHoroscopeTips: receiveHoroscope,
-        lang,
+        lang: shareLang,
       });
 
       setPreviewMsg(res.messagePreview);
@@ -55,10 +83,54 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
     }
   };
 
+  const renderWhatsappTemplate = (tpl, targetLang = shareLang) => {
+    const isTa = targetLang === 'ta';
+    const map = {
+      '{{date}}': panchang?.formattedDate || new Date().toLocaleDateString(),
+      '{{tamilDate}}': isTa ? (panchang?.tamilDate?.fullTa || panchang?.tamilDate?.fullEn || '') : (panchang?.tamilDate?.fullEn || ''),
+      '{{city}}': panchang?.city || 'Chennai',
+      '{{vaara}}': panchang?.vaar?.name || panchang?.weekday?.name || '',
+      '{{vaaraLord}}': panchang?.vaar?.lord || panchang?.weekday?.lord || '',
+      '{{tithi}}': panchang?.tithi?.name || '',
+      '{{tithiEnd}}': panchang?.tithi?.endTime || '',
+      '{{paksha}}': panchang?.tithi?.paksha || '',
+      '{{nakshatra}}': panchang?.nakshatra?.name || '',
+      '{{nakshatraEnd}}': panchang?.nakshatra?.endTime || '',
+      '{{nakshatraLord}}': panchang?.nakshatra?.lord || '',
+      '{{yoga}}': panchang?.yoga?.name || '',
+      '{{karana}}': panchang?.karana?.name || '',
+      '{{amirthathiYogam}}': isTa ? (panchang?.amirthathiYogam?.ta || panchang?.amirthathiYogam?.en || '') : (panchang?.amirthathiYogam?.en || ''),
+      '{{nokkuNaal}}': isTa ? (panchang?.nokkuNaal?.ta || panchang?.nokkuNaal?.en || '') : (panchang?.nokkuNaal?.en || ''),
+      '{{soolam}}': isTa ? (panchang?.soolam?.labelTa || panchang?.soolam?.labelEn || '') : (panchang?.soolam?.labelEn || ''),
+      '{{nallaNeramMorning}}': panchang?.nallaNeram?.morning || '',
+      '{{nallaNeramEvening}}': panchang?.nallaNeram?.evening || '',
+      '{{gowriMorning}}': panchang?.gowriNallaNeram?.morning || '',
+      '{{gowriEvening}}': panchang?.gowriNallaNeram?.evening || '',
+      '{{abhijit}}': panchang?.timings?.abhijitMuhurat || '',
+      '{{brahmaMuhurat}}': panchang?.timings?.brahmaMuhurat || '',
+      '{{amritKalam}}': panchang?.timings?.amritKalam || '',
+      '{{rahu}}': panchang?.timings?.rahuKalam || panchang?.rahuKalam || '',
+      '{{yamagandam}}': panchang?.timings?.yamagandam || panchang?.yamagandam || '',
+      '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '',
+      '{{sunrise}}': panchang?.sunMoonTimes?.sunrise || '',
+      '{{sunset}}': panchang?.sunMoonTimes?.sunset || '',
+      '{{moonrise}}': panchang?.sunMoonTimes?.moonrise || '',
+      '{{moonset}}': panchang?.sunMoonTimes?.moonset || '',
+      '{{url}}': 'https://astrojit.co.in/',
+    };
+    let out = String(tpl || '');
+    for (const [k, v] of Object.entries(map)) {
+      out = out.split(k).join(v);
+    }
+    return out;
+  };
+
   const handleQuickShare = () => {
     let cleanPhone = (mobile || user?.mobile || '').replace(/\D/g, '');
     if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
-    const fallbackText = previewMsg || `🌟 Astrojit Daily Vedic Panchangam & Kundli\nDate: ${panchang?.formattedDate || new Date().toLocaleDateString()}\nVaara: ${panchang?.vaar?.name || ''}\nTithi: ${panchang?.tithi?.name || ''}\nNakshatra: ${panchang?.nakshatra?.name || ''}\nAbhijit Muhurat: ${panchang?.timings?.abhijitMuhurat || ''}\nRahu Kalam: ${panchang?.timings?.rahuKalam || ''}\nhttps://astrojit.com`;
+    const customTpl = waTemplates?.[shareLang] || waTemplates?.en;
+    const defaultText = `🌟 Astrojit Daily Vedic Panchangam & Kundli\nDate: ${panchang?.formattedDate || new Date().toLocaleDateString()}\nVaara: ${panchang?.vaar?.name || ''}\nTithi: ${panchang?.tithi?.name || ''}\nNakshatra: ${panchang?.nakshatra?.name || ''}\nAbhijit Muhurat: ${panchang?.timings?.abhijitMuhurat || ''}\nRahu Kalam: ${panchang?.timings?.rahuKalam || ''}\nhttps://astrojit.co.in/`;
+    const fallbackText = previewMsg || (customTpl ? renderWhatsappTemplate(customTpl, shareLang) : defaultText);
     const url = cleanPhone
       ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(fallbackText)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(fallbackText)}`;
@@ -213,6 +285,44 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                 />
                 <span>{lang === 'ta' ? 'சுப முகூர்த்தம் & நவரத்தின வழிகாட்டுதல்' : lang === 'kn' ? 'ಶುಭ ಮುಹೂರ್ತ ಮತ್ತು ರತ್ನ ಸಲಹೆಗಳು' : 'Auspicious Abhijit Muhurat & Astrological Tips'}</span>
               </label>
+            </div>
+
+            {/* WhatsApp Message Language Selector */}
+            <div className="bg-slate-50 dark:bg-stone-900/70 p-3 rounded-2xl border border-slate-200 dark:border-stone-700 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-700 dark:text-stone-300 font-bold text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>
+                    {lang === 'ta'
+                      ? 'வாட்ஸ்அப் செய்தி மொழி:'
+                      : lang === 'kn'
+                      ? 'ವಾಟ್ಸಾಪ್ ಸಂದೇಶ ಭಾಷೆ:'
+                      : lang === 'hi'
+                      ? 'व्हाट्सएप संदेश भाषा:'
+                      : lang === 'te'
+                      ? 'వాట్సాప్ సందేశ భాష:'
+                      : lang === 'bn'
+                      ? 'হোয়াটসঅ্যাপ বার্তার ভাষা:'
+                      : 'WhatsApp Message Language:'}
+                  </span>
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {WHATSAPP_LANGUAGES.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => setShareLang(l.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                      shareLang === l.id
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-white dark:bg-stone-800 text-slate-700 dark:text-stone-300 border-slate-200 dark:border-stone-700 hover:border-emerald-400 hover:bg-emerald-50/50'
+                    }`}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-stone-800">

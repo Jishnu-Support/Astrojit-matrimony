@@ -13,6 +13,70 @@ export function AuthProvider({ children }) {
   const [role, setRole] = useState(localStorage.getItem('astrojit_role') || null);
   const [loading, setLoading] = useState(true);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState(null);
+  const [subscription, setSubscription] = useState(null);
+  const [subscriptionLoaded, setSubscriptionLoaded] = useState(false);
+  const [upgradeTarget, setUpgradeTarget] = useState(null);
+
+  const requestPlanUpgrade = useCallback((featureKey = '', featureLabel = '') => {
+    setUpgradeTarget({ key: featureKey, label: featureLabel, ts: Date.now() });
+  }, []);
+
+  const clearUpgradeTarget = useCallback(() => {
+    setUpgradeTarget(null);
+  }, []);
+
+  const ALWAYS_FREE_MODULES = new Set(['panchangam', 'subscriptions', 'feedback', 'profile']);
+
+  const normalizeModuleKey = (moduleId) => {
+    if (moduleId === 'thirukanitha' || moduleId === 'horoscope_pagers' || moduleId === 'pager') {
+      return 'horoscope';
+    }
+    return moduleId;
+  };
+
+  const refreshSubscription = useCallback(async () => {
+    if (!localStorage.getItem('astrojit_token')) {
+      setSubscription(null);
+      setSubscriptionLoaded(false);
+      return null;
+    }
+    try {
+      const sub = await API.getMySubscription();
+      setSubscription(sub);
+      setSubscriptionLoaded(true);
+      return sub;
+    } catch {
+      setSubscriptionLoaded(true);
+      return null;
+    }
+  }, []);
+
+  const hasModuleAccess = useCallback((rawModuleId) => {
+    const moduleId = normalizeModuleKey(rawModuleId);
+    if (!moduleId) return true;
+    if (role === 'company' || role === 'vendor') return true;
+    if (ALWAYS_FREE_MODULES.has(moduleId)) return true;
+    if (!subscriptionLoaded) return true;
+    if (subscription?.fullAccess) return true;
+    if (!subscription?.activePlanId) return false;
+    if (subscription?.subscriptionExpiresAt && new Date(subscription.subscriptionExpiresAt).getTime() < Date.now()) {
+      return false;
+    }
+    const allowed = subscription?.entitlements?.allowedModules || [];
+    return allowed.includes(moduleId);
+  }, [role, subscription, subscriptionLoaded]);
+
+  const hasSubFeatureAccess = useCallback((subFeatureId) => {
+    if (!subFeatureId) return true;
+    if (role === 'company' || role === 'vendor') return true;
+    if (!subscriptionLoaded) return true;
+    if (subscription?.fullAccess) return true;
+    const parentMod = subFeatureId.split('.')[0];
+    if (!hasModuleAccess(parentMod)) return false;
+    const allowedSubs = subscription?.entitlements?.allowedSubFeatures;
+    if (!Array.isArray(allowedSubs)) return true;
+    return allowedSubs.includes(subFeatureId);
+  }, [role, subscription, subscriptionLoaded, hasModuleAccess]);
 
   const logout = useCallback(() => {
     localStorage.removeItem('astrojit_token');
@@ -21,6 +85,8 @@ export function AuthProvider({ children }) {
     setToken(null);
     setRole(null);
     setUser(null);
+    setSubscription(null);
+    setSubscriptionLoaded(false);
     setSessionExpiredNotice(null);
   }, []);
 
@@ -50,6 +116,7 @@ export function AuthProvider({ children }) {
           setUser(res.user);
           setRole(res.user.role);
           localStorage.setItem('astrojit_role', res.user.role);
+          await refreshSubscription();
           if (!lastActive) {
             recordActivity();
           }
@@ -98,18 +165,23 @@ export function AuthProvider({ children }) {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         checkInactivity();
+        if (role === 'astrologer' || role === 'client') refreshSubscription();
       }
     };
+    const handleFocusSub = () => {
+      checkInactivity();
+      if (role === 'astrologer' || role === 'client') refreshSubscription();
+    };
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', checkInactivity);
+    window.addEventListener('focus', handleFocusSub);
 
     return () => {
       ACTIVITY_EVENTS.forEach((ev) => window.removeEventListener(ev, handleUserActivity));
       clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', checkInactivity);
+      window.removeEventListener('focus', handleFocusSub);
     };
-  }, [token, user, logout, recordActivity]);
+  }, [token, user, role, logout, recordActivity, refreshSubscription]);
 
   const login = async (loginRole, mobile, password) => {
     const res = await API.login({ role: loginRole, mobile, password });
@@ -120,6 +192,7 @@ export function AuthProvider({ children }) {
     setToken(res.token);
     setRole(res.user.role);
     setUser(res.user);
+    refreshSubscription();
     return res.user;
   };
 
@@ -132,6 +205,7 @@ export function AuthProvider({ children }) {
     setToken(res.token);
     setRole(res.user.role);
     setUser(res.user);
+    refreshSubscription();
     return res.user;
   };
 
@@ -180,6 +254,13 @@ export function AuthProvider({ children }) {
         loading,
         sessionExpiredNotice,
         clearSessionExpiredNotice,
+        subscription,
+        refreshSubscription,
+        hasModuleAccess,
+        hasSubFeatureAccess,
+        upgradeTarget,
+        requestPlanUpgrade,
+        clearUpgradeTarget,
         login,
         loginWithOtp,
         registerClient,

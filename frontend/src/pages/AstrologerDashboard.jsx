@@ -55,6 +55,7 @@ import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import DailyPanchangam from '../components/DailyPanchangam';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
+import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
 import PrasannamView from '../components/PrasannamView';
 import BabyNamingView from '../components/BabyNamingView';
 import NumerologyView from '../components/NumerologyView';
@@ -81,7 +82,7 @@ const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0
 const SECONDS_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
 export default function AstrologerDashboard({ activeTab: propTab, onTabChange }) {
-  const { user, setUser } = useAuth();
+  const { user, setUser, hasModuleAccess, upgradeTarget } = useAuth();
   const { lang, t } = useLang();
   const {
     clientData,
@@ -104,6 +105,14 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   useEffect(() => {
     refreshCalculations();
   }, [activeTab, refreshCalculations]);
+
+  // Redirect to Subscription Plans whenever a locked feature requests an upgrade
+  useEffect(() => {
+    if (upgradeTarget) {
+      setInternalTab('subscriptions');
+      if (onTabChange) onTabChange('subscriptions');
+    }
+  }, [upgradeTarget, onTabChange]);
 
   // Live Matchmaking with Partner State (Support both existing client lookup & adding new couple manually)
   const [person1Mode, setPerson1Mode] = useState('client'); // 'client' | 'manual'
@@ -1585,6 +1594,14 @@ Shubham Bhavatu! 🙏`;
         </div>
       )}
 
+      {activeTab !== 'subscriptions' && (
+        <SubscriptionStatusBanner onOpenPlans={() => setActiveTab('subscriptions')} />
+      )}
+
+      {hasModuleAccess && !hasModuleAccess(activeTab) ? (
+        <SubscriptionGateCard moduleName={activeTab} onOpenPlans={() => setActiveTab('subscriptions')} />
+      ) : (
+        <>
       {/* TAB 0: Consultations & Client Appointments */}
       {activeTab === 'appointments' && (
         <div className="space-y-4 sm:space-y-6">
@@ -4469,6 +4486,9 @@ Shubham Bhavatu! 🙏`;
       {/* TAB: Astrology Library */}
       {activeTab === 'library' && <AstrologyLibrary onNavigate={setActiveTab} />}
 
+      {/* TAB: Subscription Plans */}
+      {activeTab === 'subscriptions' && <RoleSubscriptionPlans />}
+
       {/* TAB: Private Feedback & Support */}
       {activeTab === 'feedback' && <FeedbackDesk />}
 
@@ -4480,6 +4500,8 @@ Shubham Bhavatu! 🙏`;
 
       {/* TAB: Numerology (Child Naming, Vehicle, Business Title) */}
       {activeTab === 'numerology' && <NumerologyView />}
+        </>
+      )}
 
       {/* TAB 4: Astrologer Profile & 1-Pager Letterhead Branding Settings */}
       {activeTab === 'profile' && (

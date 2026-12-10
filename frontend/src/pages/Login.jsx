@@ -42,7 +42,9 @@ import {
   Car,
   Briefcase,
   TrendingUp,
-  Star
+  Star,
+  CreditCard,
+  Crown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
@@ -162,6 +164,24 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   const [forgotSuccess, setForgotSuccess] = useState('');
   const [verifiedUserInfo, setVerifiedUserInfo] = useState(null);
   const [forgotDemoOtp, setForgotDemoOtp] = useState('');
+
+  // Public Subscription Plans state (exclude matrimony)
+  const [publicPlans, setPublicPlans] = useState([]);
+  const [plansRoleFilter, setPlansRoleFilter] = useState('all'); // 'all' | 'astrologer' | 'client'
+
+  useEffect(() => {
+    let mounted = true;
+    API.getSubscriptionPlans(false)
+      .then((res) => {
+        if (!mounted) return;
+        const list = (res?.plans || []).filter((p) => p.active !== false && p.targetRole !== 'matrimony');
+        setPublicPlans(list);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const tr = (en, ta, hi, kn, te, bn) => {
     if (lang === 'ta') return ta || en;
@@ -544,14 +564,6 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
       title: tr('AstroJit Library', 'அஸ்ட்ரோஜித் நூலகம்'),
       desc: tr('Sacred daily slokas, Navagraha stotrams, Vedic astrology reference manuals & spiritual wisdom curated in Tamil & English.', 'தினசரி சுலோகங்கள், நவக்கிரக தோத்திரங்கள் மற்றும் வேத ஜோதிட ஆதார நூல்கள்.'),
       color: 'from-stone-600 to-amber-800',
-    },
-    {
-      icon: Heart,
-      category: 'platform',
-      tag: tr('Matrimony', 'திருமணம்'),
-      title: tr('AstroJit Matrimony', 'அஸ்ட்ரோஜித் திருமணத் தகவல் மையம்'),
-      desc: tr('Integrated horoscope-verified matrimony network allowing families to discover compatible matches with instant 10 Porutham scoring.', '10 பொருத்த கணிப்புடன் இணைந்த நம்பகமான திருமணத் தகவல் மையம்.'),
-      color: 'from-fuchsia-500 to-rose-600',
     },
     {
       icon: Sparkles,
@@ -1534,6 +1546,145 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
           </div>
         </section>
 
+        {/* SECTION C2: SUBSCRIPTION PLANS SHOWCASE */}
+        {publicPlans.length > 0 && (
+          <section id="plans-section" className="space-y-6">
+            <div className="text-center space-y-2.5 max-w-2xl mx-auto">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30 px-3 py-1 rounded-full">
+                <CreditCard className="w-3.5 h-3.5" />
+                <span>{tr('Subscription Plans', 'சந்தாத் திட்டங்கள்')}</span>
+              </span>
+              <h2 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
+                {tr('Flexible Plans for Astrologers & Clients', 'ஜோதிடர்கள் மற்றும் வாடிக்கையாளர்களுக்கான சந்தாத் திட்டங்கள்')}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-stone-400">
+                {tr(
+                  'Choose a plan tailored to your practice or personal horoscope needs. Upgrade anytime inside your portal.',
+                  'உங்கள் ஜோதிட சேவை அல்லது தனிப்பட்ட ஜாதக தேவைகளுக்கு ஏற்ப சரியான திட்டத்தைத் தேர்வு செய்யுங்கள்.'
+                )}
+              </p>
+
+              {/* Role Filter Tabs */}
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white/80 dark:bg-[#0B1534]/85 border border-amber-200/70 dark:border-slate-700 shadow-2xs">
+                {[
+                  { id: 'all', en: 'All Plans', ta: 'அனைத்து திட்டங்கள்' },
+                  { id: 'astrologer', en: 'Astrologer Plans', ta: 'ஜோதிடர் திட்டங்கள்' },
+                  { id: 'client', en: 'Client Plans', ta: 'வாடிக்கையாளர் திட்டங்கள்' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setPlansRoleFilter(tab.id)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                      plansRoleFilter === tab.id
+                        ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {tr(tab.en, tab.ta)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              {publicPlans
+                .filter((p) => plansRoleFilter === 'all' || p.targetRole === plansRoleFilter)
+                .map((plan) => {
+                  const hasDiscount = Number(plan.originalPriceInr) > Number(plan.priceInr);
+                  const savePct = hasDiscount
+                    ? Math.round(((plan.originalPriceInr - plan.priceInr) / plan.originalPriceInr) * 100)
+                    : 0;
+                  const cycleText =
+                    plan.billingCycle === 'yearly'
+                      ? tr('year', 'ஆண்டு')
+                      : plan.billingCycle === 'quarterly'
+                      ? tr('quarter', 'காலாண்டு')
+                      : tr('month', 'மாதம்');
+                  const ent = plan.entitlements || {};
+
+                  return (
+                    <div
+                      key={plan.id}
+                      className="rounded-3xl bg-white/88 dark:bg-[#0B1534]/88 backdrop-blur-xl border border-amber-200/75 dark:border-slate-700/80 p-5 sm:p-6 flex flex-col justify-between shadow-sm hover:shadow-md hover:border-amber-400 dark:hover:border-amber-500/70 transition-all"
+                    >
+                      <div className="space-y-3.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 mb-1.5">
+                              {plan.targetRole === 'astrologer'
+                                ? tr('Astrologer', 'ஜோதிடர்')
+                                : tr('Client', 'வாடிக்கையாளர்')}
+                            </span>
+                            <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-stone-50 flex items-center gap-1.5">
+                              <Crown className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>{lang === 'ta' && plan.nameTa ? plan.nameTa : plan.name}</span>
+                            </h3>
+                          </div>
+                          {plan.badge && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-300 border border-amber-300/70 dark:border-amber-700 shrink-0">
+                              {plan.badge}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-baseline gap-2 pt-1">
+                          <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
+                            ₹{Number(plan.priceInr || 0).toLocaleString('en-IN')}
+                          </span>
+                          <span className="text-xs text-slate-500 dark:text-stone-400 font-semibold">
+                            / {cycleText}
+                          </span>
+                          {hasDiscount && (
+                            <>
+                              <span className="text-xs text-slate-400 line-through">
+                                ₹{Number(plan.originalPriceInr).toLocaleString('en-IN')}
+                              </span>
+                              <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
+                                -{savePct}%
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        <ul className="space-y-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-700 dark:text-stone-300">
+                          {(plan.features || []).slice(0, 6).map((feat, fIdx) => (
+                            <li key={fIdx} className="flex items-start gap-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                              <span>{feat}</span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-stone-300">
+                            {ent.maxHoroscopesPerMonth > 0
+                              ? `${ent.maxHoroscopesPerMonth} ${tr('Horoscopes/mo', 'ஜாதகம்/மாதம்')}`
+                              : tr('Unlimited Horoscopes', 'வரம்பற்ற ஜாதகம்')}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-stone-300">
+                            {ent.maxMatchesPerMonth > 0
+                              ? `${ent.maxMatchesPerMonth} ${tr('Matches/mo', 'பொருத்தம்/மாதம்')}`
+                              : tr('Unlimited Matches', 'வரம்பற்ற பொருத்தம்')}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => scrollToLogin(plan.targetRole === 'client' ? 'client' : 'astrologer')}
+                        className="mt-5 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <span>{tr('Get Started / Sign In', 'தொடங்குங்கள் / உள்நுழையவும்')}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+          </section>
+        )}
+
         {/* SECTION D: FREQUENTLY ASKED QUESTIONS */}
         <section className="max-w-4xl mx-auto space-y-5">
           <div className="text-center space-y-2">
@@ -1677,11 +1828,11 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
               </div>
               <div className="pt-1 flex flex-wrap items-center gap-3">
                 <a
-                  href="https://jishnuinfotech.com"
+                  href="https://www.jishnuinfotech.com"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-2xs hover:shadow-sm transition-shadow"
-                  title="Jishnu Infotech — jishnuinfotech.com"
+                  title="Jishnu Infotech — www.jishnuinfotech.com"
                 >
                   <img
                     src="/images/jishnu-infotech-logo.webp"
@@ -1705,12 +1856,12 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
             <span>© {new Date().getFullYear()} Astrojit. {tr('All rights reserved.', 'அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.')}</span>
             <span className="inline-flex flex-wrap items-center justify-center gap-1.5 font-semibold text-slate-600 dark:text-slate-200">
               <span>{tr('Powered by', 'வழங்குபவர்')}</span>
-              <a href="https://jishnuinfotech.com" target="_blank" rel="noopener noreferrer" className="inline-flex items-center bg-white px-2 py-0.5 rounded-md border border-slate-200/80 hover:shadow-2xs">
+              <a href="https://www.jishnuinfotech.com" target="_blank" rel="noopener noreferrer" className="inline-flex items-center bg-white px-2 py-0.5 rounded-md border border-slate-200/80 hover:shadow-2xs">
                 <img src="/images/jishnu-infotech-logo.webp" alt="Jishnu Infotech" className="h-4 w-auto object-contain" />
               </a>
               <span>•</span>
-              <a href="https://jishnuinfotech.com" target="_blank" rel="noopener noreferrer" className="text-amber-700 dark:text-amber-400 hover:underline font-bold">
-                jishnuinfotech.com
+              <a href="https://www.jishnuinfotech.com" target="_blank" rel="noopener noreferrer" className="text-amber-700 dark:text-amber-400 hover:underline font-bold">
+                www.jishnuinfotech.com
               </a>
               <span>•</span>
               <a href="tel:+919566823219" className="hover:text-amber-700 dark:hover:text-amber-400 hover:underline">

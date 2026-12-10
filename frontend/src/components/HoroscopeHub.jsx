@@ -6,7 +6,8 @@ import {
   FileText,
   Clock,
   ArrowLeft,
-  BookOpen
+  BookOpen,
+  Lock
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
@@ -23,8 +24,12 @@ export default function HoroscopeHub({
   onClientSaved
 }) {
   const { lang } = useLang();
-  const { user } = useAuth();
+  const { user, subscription, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
+  const allowPdfExport = subscription?.entitlements?.allowPdfExport !== false;
+  const allowScreen = !hasSubFeatureAccess || hasSubFeatureAccess('horoscope.screen');
+  const allowOnePage = allowPdfExport && (!hasSubFeatureAccess || hasSubFeatureAccess('horoscope.onepage'));
+  const allowBooklet = allowPdfExport && (!hasSubFeatureAccess || hasSubFeatureAccess('horoscope.booklet'));
 
   // Toggle Mode: 'screen' (Horoscope Screen View) | 'print' (Horoscope Print)
   const [horoscopeMode, setHoroscopeMode] = useState('screen');
@@ -113,6 +118,26 @@ export default function HoroscopeHub({
       {/* 2. CONDITIONAL VIEW: SCREEN VIEW vs PRINT VIEW */}
       {/* ======================================================== */}
       {horoscopeMode === 'screen' ? (
+        !allowScreen ? (
+          <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
+            <Lock className="w-8 h-8 text-amber-600 mx-auto" />
+            <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+              {isTa ? 'ஜாதகத் திரை பார்வை உங்கள் சந்தாவில் இல்லை' : 'Horoscope Screen View Requires a Plan Upgrade'}
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-stone-400">
+              {isTa ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes Screen View.'}
+            </p>
+            {requestPlanUpgrade && (
+              <button
+                type="button"
+                onClick={() => requestPlanUpgrade('horoscope.screen', isTa ? 'ஜாதகத் திரை பார்வை' : 'Horoscope Screen View')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+              >
+                <span>{isTa ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+              </button>
+            )}
+          </div>
+        ) : (
         <>
           {/* BIRTH DETAILS INTAKE FORM WITH PREVIOUS CLIENT SEARCH */}
           <div className="print:hidden">
@@ -138,6 +163,7 @@ export default function HoroscopeHub({
             />
           </div>
         </>
+        )
       ) : (
         <div className="space-y-4">
           {/* Print Format Switcher: 1-Page A4 vs Multi-Page Half A4 (A5: 148 x 210 mm) */}
@@ -157,6 +183,7 @@ export default function HoroscopeHub({
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>{isTa ? '1-பக்க ஜாதகம் (A4)' : '1-Page Patrika (A4)'}</span>
+                {!allowOnePage && <Lock className="w-3 h-3 text-amber-400" />}
               </button>
               <button
                 type="button"
@@ -169,11 +196,34 @@ export default function HoroscopeHub({
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>{isTa ? 'பலபக்க புத்தகம் (Half A4 / A5)' : 'Multi-Page Booklet (Half A4 / A5)'}</span>
+                {!allowBooklet && <Lock className="w-3 h-3 text-amber-400" />}
               </button>
             </div>
           </div>
 
-          {!activeBirthData?.name?.trim() || !activeBirthData?.dob?.trim() ? (
+          {((printFormat === 'onepage' && !allowOnePage) || (printFormat === 'multipage' && !allowBooklet)) ? (
+            <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
+              <Lock className="w-8 h-8 text-amber-600 mx-auto" />
+              <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+                {isTa ? 'இந்த அச்சு வடிவம் உங்கள் சந்தாவில் இல்லை' : 'This Horoscope Print Format Requires a Plan Upgrade'}
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-stone-400">
+                {isTa ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes this print format.'}
+              </p>
+              {requestPlanUpgrade && (
+                <button
+                  type="button"
+                  onClick={() => requestPlanUpgrade(
+                    printFormat === 'onepage' ? 'horoscope.onepage' : 'horoscope.booklet',
+                    printFormat === 'onepage' ? (isTa ? '1-பக்க ஜாதகம் (A4)' : '1-Page Patrika (A4)') : (isTa ? 'பலபக்க புத்தகம் (Half A4)' : 'Multi-Page Booklet')
+                  )}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+                >
+                  <span>{isTa ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+                </button>
+              )}
+            </div>
+          ) : !activeBirthData?.name?.trim() || !activeBirthData?.dob?.trim() ? (
             <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-6 text-center space-y-2">
               <p className="text-sm font-bold text-[#7A1A22] dark:text-amber-300">
                 {isTa

@@ -524,6 +524,22 @@ app.post('/api/auth/register/client', (req, res) => {
       return res.status(400).json({ error: 'Client with this mobile number is already registered.' });
     }
 
+    const exactFiveMatch = db.clients.find((c) =>
+      isExactFiveFieldClientMatch(c, {
+        name,
+        dob,
+        dobTime,
+        gender: req.body.gender || 'male',
+        dobPlace: city || resolvedPlace,
+      }),
+    );
+    if (exactFiveMatch) {
+      return res.status(409).json({
+        error: 'A person with these exact details (Full Name, Date of Birth, Birth Time, Gender & Place of Birth) is already registered. Duplicate entries are not allowed.',
+        alreadySaved: true,
+      });
+    }
+
     const salt = bcrypt.genSaltSync(8);
     const passwordHash = bcrypt.hashSync(password, salt);
 
@@ -1387,6 +1403,24 @@ app.post('/api/client/profiles', authenticate, (req, res) => {
       db.clients[clientIndex].profiles = [];
     }
 
+    const candidateFive = {
+      name: name.trim(),
+      dob: dob.trim(),
+      dobTime: (dobTime || dobTime12 || '').trim(),
+      gender: (gender || 'male').trim(),
+      dobPlace: (city || nativePlace || '').trim(),
+    };
+    const dupProfile =
+      isExactFiveFieldClientMatch(db.clients[clientIndex], candidateFive) ||
+      db.clients[clientIndex].profiles.some((p) => isExactFiveFieldClientMatch(p, candidateFive)) ||
+      db.clients.some((c) => isExactFiveFieldClientMatch(c, candidateFive));
+    if (dupProfile) {
+      return res.status(409).json({
+        error: 'This person is already registered with the same Full Name, Date of Birth, Birth Time, Gender & Place of Birth. Duplicate entry is restricted.',
+        alreadySaved: true,
+      });
+    }
+
     const newProfile = {
       id: 'prof_' + Date.now(),
       name: name.trim(),
@@ -1490,23 +1524,74 @@ function normalizeTime24ForMatch(rawTime = '') {
   return s.toLowerCase();
 }
 
-function isExactFourFieldClientMatch(c, { name, dob, dobTime, mobile }) {
-  const nameA = (c?.name || '').trim().toLowerCase();
-  const nameB = (name || '').trim().toLowerCase();
+function normalizePlaceForMatch(place) {
+  if (!place) return '';
+  const raw = typeof place === 'string' ? place : (place.name || place.city || '');
+  return String(raw).trim().toLowerCase().split(',')[0].trim();
+}
+
+function isExactFiveFieldClientMatch(c, { name, dob, dobTime, gender, dobPlace }) {
+  const nameA = (c?.name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const nameB = (name || '').trim().replace(/\s+/g, ' ').toLowerCase();
   if (!nameA || !nameB || nameA !== nameB) return false;
 
   const dobA = (c?.dob || '').trim();
   const dobB = (dob || '').trim();
-  if (dobA !== dobB) return false;
+  if (!dobA || !dobB || dobA !== dobB) return false;
 
-  const timeA = normalizeTime24ForMatch(c?.dobTime || c?.dobTime12 || '12:00:00');
-  const timeB = normalizeTime24ForMatch(dobTime || '12:00:00');
-  if (timeA !== timeB) return false;
+  const rawTimeA = c?.dobTime || c?.dobTime12 || '';
+  const rawTimeB = dobTime || '';
+  if (!rawTimeA || !rawTimeB) return false;
+  const timeA = normalizeTime24ForMatch(rawTimeA);
+  const timeB = normalizeTime24ForMatch(rawTimeB);
+  if (!timeA || !timeB || timeA !== timeB) return false;
 
-  const mobA = clean10DigitMobile(c?.mobile || '');
-  const mobB = clean10DigitMobile(mobile || '');
-  return mobA === mobB;
+  const genderA = (c?.gender || 'male').trim().toLowerCase();
+  const genderB = (gender || 'male').trim().toLowerCase();
+  if (!genderA || !genderB || genderA !== genderB) return false;
+
+  const placeA = normalizePlaceForMatch(c?.dobPlace || c?.city || '');
+  const placeB = normalizePlaceForMatch(dobPlace || '');
+  if (!placeA || !placeB || placeA !== placeB) return false;
+
+  return true;
 }
+
+// Global 5-field duplicate check across ALL clients (irrespective of referred astrologer)
+app.post('/api/clients/check-duplicate', authenticate, (req, res) => {
+  try {
+    const { name, dob, dobTime, gender, dobPlace, city } = req.body || {};
+    const resolvedPlace = (typeof dobPlace === 'string' ? dobPlace : (dobPlace?.name || city || '')).trim();
+    if (!name?.trim() || !dob?.trim() || !dobTime?.trim() || !gender?.trim() || !resolvedPlace) {
+      return res.json({ exists: false, client: null });
+    }
+    const db = readDb();
+    const match = (db.clients || []).find((c) =>
+      isExactFiveFieldClientMatch(c, {
+        name,
+        dob,
+        dobTime,
+        gender,
+        dobPlace: resolvedPlace,
+      }),
+    );
+    if (!match) {
+      return res.json({ exists: false, client: null });
+    }
+    const { passwordHash: _, ...safeMatch } = match;
+    const refAstro = (db.astrologers || []).find(
+      (a) => a.id === match.referredByAstrologerId || a.id === match.astrologerId,
+    );
+    return res.json({
+      exists: true,
+      client: safeMatch,
+      referredByName: match.referredByAstrologerName || refAstro?.name || '',
+    });
+  } catch (err) {
+    console.error('Duplicate check error:', err);
+    return res.status(500).json({ error: 'Failed to check duplicate client' });
+  }
+});
 
 app.post('/api/astrologer/register-client', authenticate, (req, res) => {
   try {
@@ -1570,11 +1655,12 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
       client = db.clients.find((c) => c.clientCode === req.body.clientCode);
     } else {
       const exactMatch = db.clients.find((c) =>
-        isExactFourFieldClientMatch(c, {
+        isExactFiveFieldClientMatch(c, {
           name,
           dob: resolvedDob,
           dobTime: resolvedTime,
-          mobile: cleanMobile,
+          gender,
+          dobPlace: resolvedPlace,
         }),
       );
       if (exactMatch) {
@@ -1587,10 +1673,14 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
           writeDb(db);
         }
         const { passwordHash: _, ...safeMatch } = exactMatch;
+        const refAstro = (db.astrologers || []).find(
+          (a) => a.id === exactMatch.referredByAstrologerId || a.id === exactMatch.astrologerId,
+        );
         return res.status(409).json({
-          error: 'This profile is already saved.',
+          error: 'This person is already registered on Astrojit. Existing details have been loaded — duplicate entry not allowed.',
           alreadySaved: true,
           client: safeMatch,
+          referredByName: exactMatch.referredByAstrologerName || refAstro?.name || '',
         });
       }
     }
@@ -1916,20 +2006,26 @@ app.put('/api/astrologer/client/:clientId', authenticate, (req, res) => {
       }
     }
 
+    const nextGender = gender !== undefined ? gender : (client.gender || 'male');
+    const nextPlace = dobPlace !== undefined
+      ? (typeof dobPlace === 'string' ? dobPlace : (dobPlace?.name || '')).trim()
+      : (city !== undefined ? (typeof city === 'string' ? city : (city?.name || '')).trim() : (client.dobPlace || client.city || ''));
+
     const exactOther = db.clients.find(
       (c) =>
         c.id !== client.id &&
-        isExactFourFieldClientMatch(c, {
+        isExactFiveFieldClientMatch(c, {
           name: nextName,
           dob: nextDob,
           dobTime: nextTime,
-          mobile: nextMobile,
+          gender: nextGender,
+          dobPlace: nextPlace,
         }),
     );
     if (exactOther) {
       const { passwordHash: _, ...safeOther } = exactOther;
       return res.status(409).json({
-        error: 'This profile is already saved.',
+        error: 'This person is already registered on Astrojit. Duplicate entry not allowed.',
         alreadySaved: true,
         client: safeOther,
       });
@@ -2160,13 +2256,16 @@ app.post('/api/matchmaking/calculate-self', authenticate, (req, res) => {
   try {
     const db = readDb();
     let activeAccount = null;
-    const isSuperAdminUser = req.user.role === 'company' && req.user.adminLevel !== 'admin';
-    if (!isSuperAdminUser) {
+    const isCompanyAdmin = req.user.role === 'company';
+    if (!isCompanyAdmin) {
       const list = getUserCollectionByRole(db, req.user.role);
       activeAccount = list.find((u) => u.id === req.user.id || u.mobile === req.user.mobile);
-      if ((req.user.role === 'client' || req.user.role === 'astrologer') && (!activeAccount || (!activeAccount.isMatchmakingSubscribed && !activeAccount.activePlanId))) {
+      const isExpired = Boolean(activeAccount?.subscriptionExpiresAt && new Date(activeAccount.subscriptionExpiresAt).getTime() < Date.now());
+      if ((req.user.role === 'client' || req.user.role === 'astrologer') && (!activeAccount || isExpired || (!activeAccount.isMatchmakingSubscribed && !activeAccount.activePlanId))) {
         return res.status(403).json({
-          error: 'Active subscription required for instant matching. Please subscribe to a plan to continue.',
+          error: isExpired
+            ? 'Your subscription plan has expired. Please renew a plan to continue.'
+            : 'Active subscription required for instant matching. Please subscribe to a plan to continue.',
         });
       }
       if (activeAccount?.activePlanId) {
@@ -2955,20 +3054,138 @@ app.post('/api/appointments/:id/rtc-signal', authenticate, (req, res) => {
 });
 
 // --------------------------------------------------------------------------
-// 6. WHATSAPP & SMS ALERTS SUBSCRIPTION (3-A)
+// 6. WHATSAPP & SMS ALERTS SUBSCRIPTION (3-A) & TEMPLATE SETTINGS
 // --------------------------------------------------------------------------
+
+const DEFAULT_WHATSAPP_TEMPLATES = {
+  en: `🌟 Astrojit Daily Vedic Panchangam & Kundli\nDate: {{date}}\nVaara: {{vaara}}\nTithi: {{tithi}}\nNakshatra: {{nakshatra}}\nAbhijit Muhurat: {{abhijit}}\nRahu Kalam: {{rahu}}\n{{url}}`,
+  ta: `🌟 ஆஸ்ட்ரோஜித் தினசரி வேத பஞ்சாங்கம்\nதேதி: {{date}}\nகிழமை: {{vaara}} ({{vaaraLord}})\nதிதி: {{tithi}} ({{paksha}})\nநட்சத்திரம்: {{nakshatra}}\nஅபிஜித் முகூர்த்தம்: {{abhijit}}\nஇராகு காலம்: {{rahu}}\n{{url}}`,
+  kn: `🌟 ಆಸ್ಟ್ರೋಜಿತ್ ದೈನಂದಿನ ವೈದಿಕ ಪಂಚಾಂಗ\nದಿನಾಂಕ: {{date}}\nವಾರ: {{vaara}}\nತಿಥಿ: {{tithi}}\nನಕ್ಷತ್ರ: {{nakshatra}}\nಅಭಿಜಿತ್ ಮುಹೂರ್ತ: {{abhijit}}\nರಾಹು ಕಾಲ: {{rahu}}\n{{url}}`,
+  hi: `🌟 एस्ट्रोजित दैनिक वैदिक पंचांग\nदिनांक: {{date}}\nवार: {{vaara}}\nतिथि: {{tithi}}\nनक्षत्र: {{nakshatra}}\nअभिजीत मुहूर्त: {{abhijit}}\nराहु काल: {{rahu}}\n{{url}}`,
+  te: `🌟 ఆస్ట్రోజిత్ రోజువారీ వైదిక పంచాంగం\nతేదీ: {{date}}\nవారం: {{vaara}}\nతిథి: {{tithi}}\nనక్షత్రం: {{nakshatra}}\nఅభిజిత్ ముహూర్తం: {{abhijit}}\nరాహు కాలం: {{rahu}}\n{{url}}`,
+  bn: `🌟 অ্যাস্ট্রোজিত দৈনিক বৈদিক পঞ্জিকা\nতারিখ: {{date}}\nবার: {{vaara}}\nতিথি: {{tithi}}\nনক্ষত্র: {{nakshatra}}\nঅভিজিৎ মুহূর্ত: {{abhijit}}\nরাহু কাল: {{rahu}}\n{{url}}`,
+};
+
+const WHATSAPP_TEMPLATE_PLACEHOLDERS = [
+  '{{date}}', '{{tamilDate}}', '{{city}}', '{{vaara}}', '{{vaaraLord}}',
+  '{{tithi}}', '{{tithiEnd}}', '{{paksha}}', '{{nakshatra}}', '{{nakshatraEnd}}', '{{nakshatraLord}}',
+  '{{yoga}}', '{{karana}}', '{{amirthathiYogam}}', '{{nokkuNaal}}', '{{soolam}}',
+  '{{nallaNeramMorning}}', '{{nallaNeramEvening}}', '{{gowriMorning}}', '{{gowriEvening}}',
+  '{{abhijit}}', '{{brahmaMuhurat}}', '{{amritKalam}}',
+  '{{rahu}}', '{{yamagandam}}', '{{kuligai}}',
+  '{{sunrise}}', '{{sunset}}', '{{moonrise}}', '{{moonset}}', '{{url}}',
+];
+
+function renderWhatsappTemplate(tpl, panchang, lang = 'en') {
+  const isTa = lang === 'ta';
+  const map = {
+    '{{date}}': panchang?.formattedDate || new Date().toLocaleDateString(),
+    '{{tamilDate}}': isTa ? (panchang?.tamilDate?.fullTa || panchang?.tamilDate?.fullEn || '') : (panchang?.tamilDate?.fullEn || ''),
+    '{{city}}': panchang?.city || 'Chennai',
+    '{{vaara}}': panchang?.vaar?.name || panchang?.weekday?.name || '',
+    '{{vaaraLord}}': panchang?.vaar?.lord || panchang?.weekday?.lord || '',
+    '{{tithi}}': panchang?.tithi?.name || '',
+    '{{tithiEnd}}': panchang?.tithi?.endTime || '',
+    '{{paksha}}': panchang?.tithi?.paksha || '',
+    '{{nakshatra}}': panchang?.nakshatra?.name || '',
+    '{{nakshatraEnd}}': panchang?.nakshatra?.endTime || '',
+    '{{nakshatraLord}}': panchang?.nakshatra?.lord || '',
+    '{{yoga}}': panchang?.yoga?.name || '',
+    '{{karana}}': panchang?.karana?.name || '',
+    '{{amirthathiYogam}}': isTa ? (panchang?.amirthathiYogam?.ta || panchang?.amirthathiYogam?.en || '') : (panchang?.amirthathiYogam?.en || ''),
+    '{{nokkuNaal}}': isTa ? (panchang?.nokkuNaal?.ta || panchang?.nokkuNaal?.en || '') : (panchang?.nokkuNaal?.en || ''),
+    '{{soolam}}': isTa ? (panchang?.soolam?.labelTa || panchang?.soolam?.labelEn || '') : (panchang?.soolam?.labelEn || ''),
+    '{{nallaNeramMorning}}': panchang?.nallaNeram?.morning || '',
+    '{{nallaNeramEvening}}': panchang?.nallaNeram?.evening || '',
+    '{{gowriMorning}}': panchang?.gowriNallaNeram?.morning || '',
+    '{{gowriEvening}}': panchang?.gowriNallaNeram?.evening || '',
+    '{{abhijit}}': panchang?.timings?.abhijitMuhurat || '',
+    '{{brahmaMuhurat}}': panchang?.timings?.brahmaMuhurat || '',
+    '{{amritKalam}}': panchang?.timings?.amritKalam || '',
+    '{{rahu}}': panchang?.timings?.rahuKalam || panchang?.rahuKalam || '',
+    '{{yamagandam}}': panchang?.timings?.yamagandam || panchang?.yamagandam || '',
+    '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '',
+    '{{sunrise}}': panchang?.sunMoonTimes?.sunrise || '',
+    '{{sunset}}': panchang?.sunMoonTimes?.sunset || '',
+    '{{moonrise}}': panchang?.sunMoonTimes?.moonrise || '',
+    '{{moonset}}': panchang?.sunMoonTimes?.moonset || '',
+    '{{url}}': 'https://astrojit.co.in/',
+  };
+  let out = String(tpl || '');
+  for (const [k, v] of Object.entries(map)) {
+    out = out.split(k).join(v);
+  }
+  return out;
+}
+
+app.get('/api/whatsapp-template', (req, res) => {
+  try {
+    const db = readDb();
+    const custom = db.whatsappTemplates || {};
+    const templates = { ...DEFAULT_WHATSAPP_TEMPLATES, ...custom };
+    res.json({
+      templates,
+      defaults: DEFAULT_WHATSAPP_TEMPLATES,
+      placeholders: WHATSAPP_TEMPLATE_PLACEHOLDERS,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load WhatsApp templates' });
+  }
+});
+
+app.put('/api/company/whatsapp-template', authenticate, (req, res) => {
+  try {
+    if (req.user.role !== 'company' || req.user.adminLevel === 'admin') {
+      return res.status(403).json({ error: 'Only Super Admin can edit WhatsApp message format.' });
+    }
+    const { templates, reset } = req.body || {};
+    const db = readDb();
+    if (reset) {
+      db.whatsappTemplates = { ...DEFAULT_WHATSAPP_TEMPLATES };
+    } else {
+      const next = { ...(db.whatsappTemplates || {}) };
+      if (templates && typeof templates === 'object') {
+        for (const langKey of ['en', 'ta', 'kn', 'hi', 'te', 'bn']) {
+          if (typeof templates[langKey] === 'string') {
+            next[langKey] = templates[langKey];
+          }
+        }
+      }
+      db.whatsappTemplates = next;
+    }
+    writeDb(db);
+    logActivity({
+      actorId: req.user.id,
+      actorName: req.user.name || 'Super Admin',
+      actorRole: req.user.role,
+      action: 'whatsapp_template_updated',
+      details: reset ? 'Reset WhatsApp Panchangam templates to default' : 'Updated WhatsApp Panchangam format templates',
+    });
+    res.json({
+      success: true,
+      templates: { ...DEFAULT_WHATSAPP_TEMPLATES, ...(db.whatsappTemplates || {}) },
+    });
+  } catch (err) {
+    console.error('Failed to update WhatsApp template:', err);
+    res.status(500).json({ error: 'Failed to update WhatsApp template' });
+  }
+});
 
 app.post('/api/alerts/subscribe', authenticate, (req, res) => {
   try {
     const { mobile, receivePanchangam, receiveRahuKalam, receiveHoroscopeTips, lang = 'en' } = req.body;
     const panchang = getDailyPanchangam();
+    const dbForTpl = readDb();
+    const customTpl = dbForTpl.whatsappTemplates?.[lang];
 
     let cleanPhone = (mobile || req.user.mobile || '').replace(/\D/g, '');
     if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
 
-    // Multilingual formatted WhatsApp text
+    // Multilingual formatted WhatsApp text (uses Super Admin custom template if saved)
     let sampleMessage = '';
-    if (lang === 'ta') {
+    if (typeof customTpl === 'string' && customTpl.trim()) {
+      sampleMessage = renderWhatsappTemplate(customTpl, panchang, lang);
+    } else if (lang === 'ta') {
       sampleMessage = `🌟 *ஆஸ்ட்ரோஜித் தினசரி வேத பஞ்சாங்கம்* 🌟\n\n` +
         `📅 *தேதி:* ${panchang.formattedDate}\n` +
         `☀️ *கிழமை:* ${panchang.vaar.name} (${panchang.vaar.lord})\n` +
@@ -5314,15 +5531,62 @@ app.get('/api/payments/my', authenticate, (req, res) => {
 // --------------------------------------------------------------------------
 // SUPER ADMIN EDITABLE SUBSCRIPTION PLANS
 // --------------------------------------------------------------------------
-const ALL_PLAN_MODULES = ['panchangam', 'horoscope', 'matchmaking', 'prasannam', 'numerology', 'muhurtham', 'library', 'matrimony'];
+const ALL_PLAN_MODULES = [
+  'panchangam',
+  'horoscope',
+  'matchmaking',
+  'muhurtham',
+  'prasannam',
+  'numerology',
+  'baby-naming',
+  'medical',
+  'appointments',
+  'search',
+  'referred',
+  'library',
+  'matrimony',
+  'shop',
+];
+
+const ALL_PLAN_SUBFEATURES = [
+  'panchangam.sankalpam', 'panchangam.gocharam', 'panchangam.hora', 'panchangam.moon',
+  'horoscope.screen', 'horoscope.onepage', 'horoscope.booklet',
+  'horoscope.chart.D1', 'horoscope.chart.Bhava', 'horoscope.chart.Gocharam',
+  'horoscope.chart.D2', 'horoscope.chart.D3', 'horoscope.chart.D4', 'horoscope.chart.D6',
+  'horoscope.chart.D7', 'horoscope.chart.D8', 'horoscope.chart.D9', 'horoscope.chart.D10',
+  'horoscope.chart.D12', 'horoscope.chart.D16', 'horoscope.chart.D20', 'horoscope.chart.D24',
+  'horoscope.chart.D27', 'horoscope.chart.D30', 'horoscope.chart.D40', 'horoscope.chart.D45',
+  'horoscope.chart.D60',
+  'horoscope.planets', 'horoscope.sripati', 'horoscope.shadbala', 'horoscope.ashtakavarga',
+  'horoscope.dasha', 'horoscope.hora', 'horoscope.shodashavarga',
+  'matchmaking.tamil', 'matchmaking.ashtakoota', 'matchmaking.paavasamyam', 'matchmaking.chevvai',
+  'matchmaking.rahu', 'matchmaking.shashtashtagam', 'matchmaking.chandran', 'matchmaking.guru',
+  'matchmaking.dasa_sandhi', 'matchmaking.matching_nakshatras', 'matchmaking.print',
+  'muhurtham.marriage', 'muhurtham.grihapravesam', 'muhurtham.naming', 'muhurtham.vehicle', 'muhurtham.homam', 'muhurtham.tarachandra',
+  'prasannam.jamakol', 'prasannam.print',
+  'numerology.correction', 'numerology.child', 'numerology.vehicle', 'numerology.business', 'numerology.mobile_house', 'numerology.partner', 'numerology.forecast',
+  'baby-naming.birth', 'baby-naming.manual',
+  'medical.prakriti', 'medical.dasha', 'medical.print',
+  'appointments.video', 'appointments.booking',
+  'search.history',
+  'referred.crm',
+  'library.slokas',
+  'matrimony.portal',
+  'shop.store',
+];
 
 function normalizeEntitlements(raw = {}, targetRole = 'client') {
   const defaultModules = targetRole === 'vendor' ? ['panchangam'] : ALL_PLAN_MODULES;
   const mods = Array.isArray(raw.allowedModules)
     ? raw.allowedModules.filter((m) => ALL_PLAN_MODULES.includes(m))
     : defaultModules;
+  const defaultSubsForMods = ALL_PLAN_SUBFEATURES.filter((sf) => mods.includes(sf.split('.')[0]));
+  const subs = Array.isArray(raw.allowedSubFeatures)
+    ? raw.allowedSubFeatures.filter((sf) => ALL_PLAN_SUBFEATURES.includes(sf) && mods.includes(sf.split('.')[0]))
+    : defaultSubsForMods;
   return {
     allowedModules: mods,
+    allowedSubFeatures: subs,
     maxHoroscopesPerMonth: Math.max(0, parseInt(raw.maxHoroscopesPerMonth, 10) || 0),
     maxMatchesPerMonth: Math.max(0, parseInt(raw.maxMatchesPerMonth, 10) || 0),
     maxProductListings: Math.max(0, parseInt(raw.maxProductListings, 10) || 0),
@@ -5385,6 +5649,37 @@ function ensureSubscriptionPlans(db) {
         updatedAt: now
       },
       {
+        id: 'plan-astrologer-starter',
+        name: 'Astrologer Starter',
+        nameTa: 'ஜோதிடர் ஸ்டார்ட்டர்',
+        targetRole: 'astrologer',
+        billingCycle: 'monthly',
+        priceInr: 499,
+        originalPriceInr: 799,
+        badge: 'Starter',
+        active: true,
+        features: [
+          'Daily Panchangam, Horoscope Screen & 1-Page A4 Print',
+          'D1 Rasi & D9 Navamsa Charts',
+          'Marriage Match Making (10 Porutham)'
+        ],
+        entitlements: {
+          allowedModules: ['panchangam', 'horoscope', 'matchmaking', 'search', 'referred', 'library'],
+          allowedSubFeatures: [
+            'panchangam.sankalpam', 'panchangam.gocharam', 'panchangam.hora', 'panchangam.moon',
+            'horoscope.screen', 'horoscope.onepage', 'horoscope.chart.D1', 'horoscope.chart.D9',
+            'matchmaking.tamil', 'search.history', 'referred.crm', 'library.slokas'
+          ],
+          maxHoroscopesPerMonth: 50,
+          maxMatchesPerMonth: 30,
+          allowPdfExport: true,
+          allowAiInsights: false,
+          prioritySupport: false
+        },
+        createdAt: now,
+        updatedAt: now
+      },
+      {
         id: 'plan-astrologer-pro',
         name: 'Astrologer Pro',
         nameTa: 'ஜோதிடர் புரோ',
@@ -5398,6 +5693,24 @@ function ensureSubscriptionPlans(db) {
           'Unlimited Client Horoscopes & Half-A4 Print',
           'Custom Letterhead Branding & Referred Clients',
           'Prasannam, Baby Naming & Numerology Tools'
+        ],
+        createdAt: now,
+        updatedAt: now
+      },
+      {
+        id: 'plan-astrologer-elite',
+        name: 'Astrologer Elite Annual',
+        nameTa: 'ஜோதிடர் எலைட் ஆண்டு',
+        targetRole: 'astrologer',
+        billingCycle: 'yearly',
+        priceInr: 8999,
+        originalPriceInr: 11988,
+        badge: 'Best Value',
+        active: true,
+        features: [
+          'All Astrologer Pro Features for 12 Months',
+          'Unlimited Matchmaking, Medical Astrology & Muhurtham',
+          'Google Meet Video Consultations & Priority Support'
         ],
         createdAt: now,
         updatedAt: now
@@ -5422,6 +5735,67 @@ function ensureSubscriptionPlans(db) {
       }
     ];
     writeDb(db);
+  } else {
+    // Ensure Astrologer Starter & Elite tiers exist for upgrade paths (unless explicitly deleted)
+    const now = new Date().toISOString();
+    const deleted = Array.isArray(db.deletedPlanIds) ? db.deletedPlanIds : [];
+    let changed = false;
+    if (!db.subscriptionPlans.some((p) => p.id === 'plan-astrologer-starter') && !deleted.includes('plan-astrologer-starter')) {
+      db.subscriptionPlans.push({
+        id: 'plan-astrologer-starter',
+        name: 'Astrologer Starter',
+        nameTa: 'ஜோதிடர் ஸ்டார்ட்டர்',
+        targetRole: 'astrologer',
+        billingCycle: 'monthly',
+        priceInr: 499,
+        originalPriceInr: 799,
+        badge: 'Starter',
+        active: true,
+        features: [
+          'Daily Panchangam, Horoscope Screen & 1-Page A4 Print',
+          'D1 Rasi & D9 Navamsa Charts',
+          'Marriage Match Making (10 Porutham)'
+        ],
+        entitlements: {
+          allowedModules: ['panchangam', 'horoscope', 'matchmaking', 'search', 'referred', 'library'],
+          allowedSubFeatures: [
+            'panchangam.sankalpam', 'panchangam.gocharam', 'panchangam.hora', 'panchangam.moon',
+            'horoscope.screen', 'horoscope.onepage', 'horoscope.chart.D1', 'horoscope.chart.D9',
+            'matchmaking.tamil', 'search.history', 'referred.crm', 'library.slokas'
+          ],
+          maxHoroscopesPerMonth: 50,
+          maxMatchesPerMonth: 30,
+          allowPdfExport: true,
+          allowAiInsights: false,
+          prioritySupport: false
+        },
+        createdAt: now,
+        updatedAt: now
+      });
+      changed = true;
+    }
+    if (!db.subscriptionPlans.some((p) => p.id === 'plan-astrologer-elite') && !deleted.includes('plan-astrologer-elite')) {
+      db.subscriptionPlans.push({
+        id: 'plan-astrologer-elite',
+        name: 'Astrologer Elite Annual',
+        nameTa: 'ஜோதிடர் எலைட் ஆண்டு',
+        targetRole: 'astrologer',
+        billingCycle: 'yearly',
+        priceInr: 8999,
+        originalPriceInr: 11988,
+        badge: 'Best Value',
+        active: true,
+        features: [
+          'All Divisional Charts (D1 to D60), Multi-Page Booklet & 1-Page A4',
+          'Unlimited Matchmaking, Medical Astrology, Muhurtham & Numerology',
+          'Google Meet Video Consultations, CRM & Priority Support'
+        ],
+        createdAt: now,
+        updatedAt: now
+      });
+      changed = true;
+    }
+    if (changed) writeDb(db);
   }
   return db.subscriptionPlans;
 }
@@ -5444,13 +5818,14 @@ app.get('/api/subscription-plans', (req, res) => {
 // Authenticated user: Get active subscription plan, entitlements & monthly usage
 app.get('/api/subscriptions/my', authenticate, (req, res) => {
   try {
-    if (req.user.role === 'company' && req.user.adminLevel !== 'admin') {
+    if (req.user.role === 'company') {
       return res.json({
         activePlanId: 'super-admin-unlimited',
         fullAccess: true,
-        activePlan: { id: 'super-admin-unlimited', name: 'Super Admin Unlimited', targetRole: 'company' },
+        activePlan: { id: 'super-admin-unlimited', name: 'Admin & Super Admin Unlimited', targetRole: 'company' },
         entitlements: {
-          allowedModules: ['panchangam', 'horoscope', 'matchmaking', 'muhurtham', 'prasannam', 'numerology', 'baby-naming', 'medical', 'library', 'matrimony'],
+          allowedModules: ALL_PLAN_MODULES,
+          allowedSubFeatures: ALL_PLAN_SUBFEATURES,
           maxHoroscopesPerMonth: 0,
           maxMatchesPerMonth: 0,
           canPrintA4: true,
@@ -5498,6 +5873,10 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
     const plans = ensureSubscriptionPlans(db);
     const plan = plans.find((p) => p.id === planId && p.active !== false);
     if (!plan) return res.status(404).json({ error: 'Active subscription plan not found' });
+    const roleAllowed = plan.targetRole === req.user.role || (req.user.role === 'client' && plan.targetRole === 'matrimony');
+    if (!roleAllowed) {
+      return res.status(403).json({ error: `This plan (${plan.name}) is for ${plan.targetRole} accounts.` });
+    }
 
     const list = getUserCollectionByRole(db, req.user.role);
     const account = list.find((u) => u.id === req.user.id);
@@ -5519,6 +5898,15 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
       }
     }
     writeDb(db);
+    logActivity({
+      actorId: account.id,
+      actorName: account.name || account.mobile || req.user.role,
+      actorRole: req.user.role,
+      action: 'subscription_activated',
+      module: 'subscriptions',
+      targetId: plan.id,
+      summary: `Activated ${plan.name} (₹${plan.priceInr}/${plan.billingCycle})`,
+    });
 
     res.json({
       message: `Activated ${plan.name}`,
@@ -5533,7 +5921,7 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
 });
 
 app.post('/api/company/subscription-plans', authenticate, (req, res) => {
-  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;
   try {
     const { db, admin } = authCtx;
@@ -5596,7 +5984,7 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
 });
 
 app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
-  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;
   try {
     const { db, admin } = authCtx;
@@ -5646,7 +6034,7 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
 });
 
 app.delete('/api/company/subscription-plans/:id', authenticate, (req, res) => {
-  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;
   try {
     const { db, admin } = authCtx;

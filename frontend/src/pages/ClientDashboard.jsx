@@ -13,6 +13,7 @@ import HoroscopePagerView from '../components/HoroscopePagerView';
 import ConsultationRoomModal from '../components/ConsultationRoomModal';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
+import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
 import PrasannamView from '../components/PrasannamView';
 import BabyNamingView from '../components/BabyNamingView';
 import NumerologyView from '../components/NumerologyView';
@@ -21,7 +22,7 @@ import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import { useClientBirth } from '../context/ClientBirthContext';
 
 export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
-  const { user } = useAuth();
+  const { user, hasModuleAccess, upgradeTarget } = useAuth();
   const { lang, t } = useLang();
   const { activeBirthData, calculatedHoroscope, refreshCalculations } = useClientBirth();
   const [internalTab, setInternalTab] = useState('panchangam');
@@ -30,6 +31,13 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
     setInternalTab(tab);
     if (onTabChange) onTabChange(tab);
   };
+
+  useEffect(() => {
+    if (upgradeTarget) {
+      setInternalTab('subscriptions');
+      if (onTabChange) onTabChange('subscriptions');
+    }
+  }, [upgradeTarget, onTabChange]);
   const [products, setProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [appointments, setAppointments] = useState([]);
@@ -408,6 +416,14 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
         </div>
       </div>
 
+      {activeTab !== 'subscriptions' && (
+        <SubscriptionStatusBanner onOpenPlans={() => setActiveTab('subscriptions')} />
+      )}
+
+      {hasModuleAccess && !hasModuleAccess(activeTab) ? (
+        <SubscriptionGateCard moduleName={activeTab} onOpenPlans={() => setActiveTab('subscriptions')} />
+      ) : (
+        <>
       {/* Tab 1: Daily Panchangam */}
       {activeTab === 'panchangam' && <DailyPanchangam />}
 
@@ -425,6 +441,9 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
 
       {/* Tab: Astrology Library */}
       {activeTab === 'library' && <AstrologyLibrary onNavigate={setActiveTab} />}
+
+      {/* Tab: Subscription Plans */}
+      {activeTab === 'subscriptions' && <RoleSubscriptionPlans />}
 
       {/* Tab: Private Feedback & Support */}
       {activeTab === 'feedback' && <FeedbackDesk />}
@@ -844,6 +863,8 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
             )}
           </div>
         </div>
+      )}
+        </>
       )}
 
       <SlotBookingModal

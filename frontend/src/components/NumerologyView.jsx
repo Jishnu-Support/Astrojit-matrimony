@@ -3,7 +3,7 @@ import {
   Baby, Car, Briefcase, Hash, Printer, Sparkles, Plus, Trash2,
   CheckCircle2, AlertTriangle, XCircle, Grid3X3, Wand2, ArrowRight, RotateCcw,
   Search, Users, X, Smartphone, Home, HeartHandshake, Bookmark, History, CalendarRange,
-  Compass, Award
+  Compass, Award, Lock
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
@@ -384,8 +384,9 @@ function BreakdownChips({ breakdown = [] }) {
 
 export default function NumerologyView() {
   const { lang } = useLang();
-  const { role } = useAuth();
+  const { role, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
+  const activeSubAllowed = !hasSubFeatureAccess || hasSubFeatureAccess(`numerology.${subTab}`);
 
   const [subTab, setSubTab] = useState('correction'); // 'correction' | 'child' | 'vehicle' | 'business'
 
@@ -920,8 +921,13 @@ export default function NumerologyView() {
               }`}
             >
               <Icon className="w-5 h-5 shrink-0 mt-0.5" />
-              <div>
-                <div className="text-xs font-black">{isTa ? tab.ta : tab.en}</div>
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-black flex items-center justify-between gap-1">
+                  <span>{isTa ? tab.ta : tab.en}</span>
+                  {hasSubFeatureAccess && !hasSubFeatureAccess(`numerology.${tab.id}`) && (
+                    <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  )}
+                </div>
                 <div className={`text-[11px] mt-0.5 ${active ? 'text-amber-100/80' : 'text-stone-500 dark:text-stone-400'}`}>
                   {isTa ? tab.descTa : tab.descEn}
                 </div>
@@ -933,6 +939,27 @@ export default function NumerologyView() {
 
       {/* Printable Content Area */}
       <div id="printable-numerology" className="space-y-3.5">
+        {!activeSubAllowed ? (
+          <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
+            <Lock className="w-8 h-8 text-amber-600 mx-auto" />
+            <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+              {isTa ? 'இந்த எண் கணிதப் பிரிவு உங்கள் சந்தாவில் இல்லை' : 'This Numerology Sub-Section Requires a Plan Upgrade'}
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-stone-400">
+              {isTa ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes this sub-section.'}
+            </p>
+            {requestPlanUpgrade && (
+              <button
+                type="button"
+                onClick={() => requestPlanUpgrade(`numerology.${subTab}`, isTa ? 'எண் கணிதம்' : `Numerology (${subTab})`)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+              >
+                <span>{isTa ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+              </button>
+            )}
+          </div>
+        ) : (
+        <>
         {/* ================================================================= */}
         {/* 0. INTERACTIVE NAME CORRECTION & BABY/BUSINESS NAME CHECKER       */}
         {/* ================================================================= */}
@@ -2140,6 +2167,8 @@ export default function NumerologyView() {
             ))}
           </div>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

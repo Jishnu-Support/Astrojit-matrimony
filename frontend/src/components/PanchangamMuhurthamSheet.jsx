@@ -14,8 +14,10 @@ import {
   ChevronUp,
   LayoutGrid,
   List,
+  Lock,
 } from 'lucide-react';
 import { API } from '../api';
+import { useAuth } from '../context/AuthContext';
 import LocationHierarchyInput from './LocationHierarchyInput';
 import AdBannerSlot from './AdBannerSlot';
 import { lookupCoordinates } from '../data/geoCoordinates';
@@ -93,7 +95,14 @@ function formatLocalizedTime(str, isTa) {
 }
 
 export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation = null }) {
+  const { hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
+  const mapMuhurthamSubKey = (catId) => {
+    if (catId === 'business') return 'muhurtham.vehicle';
+    if (catId === 'all') return null;
+    return `muhurtham.${catId}`;
+  };
+  const allowTaraChandra = !hasSubFeatureAccess || hasSubFeatureAccess('muhurtham.tarachandra');
   const tr = useCallback((enText, taText) => (isTa ? taText : enText), [isTa]);
 
   const currentYear = new Date().getFullYear();
@@ -480,23 +489,28 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
               <span className="text-[11px] font-bold uppercase text-slate-500 dark:text-stone-400 mr-1">
                 {tr('Muhurtham Filter:', 'முகூர்த்த வகை:')}
               </span>
-              {MUHURTHAM_FILTERS.map((f) => (
+              {MUHURTHAM_FILTERS.map((f) => {
+                const subKey = mapMuhurthamSubKey(f.id);
+                const subLocked = Boolean(subKey && hasSubFeatureAccess && !hasSubFeatureAccess(subKey));
+                return (
                 <button
                   key={f.id}
                   type="button"
                   onClick={() => setCategoryFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     categoryFilter === f.id
                       ? 'bg-[#7A1A22] text-white border-[#7A1A22] shadow-xs'
                       : 'bg-slate-50 dark:bg-stone-900 text-slate-700 dark:text-stone-300 border-slate-200 dark:border-stone-700 hover:bg-amber-50 dark:hover:bg-stone-800'
                   }`}
                 >
-                  {isTa ? f.ta : f.en}
+                  <span>{isTa ? f.ta : f.en}</span>
+                  {subLocked && <Lock className="w-3 h-3 text-amber-500" />}
                 </button>
-              ))}
+                );
+              })}
             </div>
 
-            {(() => {
+            {allowTaraChandra && (() => {
               const isMarriageCat = categoryFilter === 'marriage';
               const isHousewarmingCat = categoryFilter === 'grihapravesam';
               const isCoupleCat = isMarriageCat || isHousewarmingCat;
@@ -700,6 +714,29 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
 
       {/* FILTERED MUHURTHAM CATEGORY VIEW */}
       {sheet && categoryFilter !== 'all' && (() => {
+        const activeSubKey = mapMuhurthamSubKey(categoryFilter);
+        if (activeSubKey && hasSubFeatureAccess && !hasSubFeatureAccess(activeSubKey)) {
+          return (
+            <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
+              <Lock className="w-8 h-8 text-amber-600 mx-auto" />
+              <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+                {tr('This Muhurtham Category Requires a Plan Upgrade', 'இந்த முகூர்த்தப் பிரிவு உங்கள் சந்தாவில் இல்லை')}
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-stone-400">
+                {tr('Upgrade to a subscription plan that includes this Muhurtham section.', 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.')}
+              </p>
+              {requestPlanUpgrade && (
+                <button
+                  type="button"
+                  onClick={() => requestPlanUpgrade(activeSubKey, tr('Muhurtham Category', 'முகூர்த்தப் பிரிவு'))}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+                >
+                  <span>{tr('View Upgrade Plan →', 'மேம்படுத்தல் திட்டங்களைக் காண்க →')}</span>
+                </button>
+              )}
+            </div>
+          );
+        }
         const filterMap = {
           marriage: {
             titleEn: 'Marriage Muhurtham Dates',

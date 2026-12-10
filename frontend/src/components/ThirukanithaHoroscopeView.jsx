@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { Lock } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import {
   PRESETS,
   RASHIS,
@@ -175,6 +177,56 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
   }, [initialData?.chartStyle]);
 
   const [activeChartKey, setActiveChartKey] = useState('D1');
+  const { hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
+  const isChartAllowed = (key) => !hasSubFeatureAccess || hasSubFeatureAccess(`horoscope.chart.${key}`);
+  const activeChartAllowed = isChartAllowed(activeChartKey);
+
+  const SECTION_SUBKEY = {
+    3: 'horoscope.planets',
+    4: 'horoscope.dasha',
+    5: 'horoscope.sripati',
+    6: 'horoscope.shadbala',
+    7: 'horoscope.shodashavarga',
+    8: 'horoscope.ashtakavarga',
+    9: 'horoscope.chart.Gocharam',
+    10: 'horoscope.hora',
+    11: 'horoscope.shodashavarga',
+    12: 'horoscope.shodashavarga',
+    13: 'horoscope.shodashavarga',
+    14: 'horoscope.shodashavarga',
+    15: 'horoscope.shodashavarga',
+    16: 'horoscope.dasha',
+    17: 'horoscope.shodashavarga',
+    18: 'numerology.correction',
+    19: 'horoscope.shodashavarga',
+    20: 'horoscope.dasha',
+    21: 'horoscope.shodashavarga',
+    22: 'horoscope.shodashavarga',
+  };
+  const isSectionAllowed = (secNum) => {
+    const k = SECTION_SUBKEY[secNum];
+    return !k || !hasSubFeatureAccess || hasSubFeatureAccess(k);
+  };
+  const renderLockedSection = (featureKey = 'horoscope', label = 'Horoscope Section') => (
+    <div className="p-5 border-t border-amber-900/10 dark:border-amber-500/15 bg-amber-50/50 dark:bg-[#1E1815] text-center space-y-2.5">
+      <Lock className="w-6 h-6 text-amber-600 mx-auto" />
+      <div className="text-xs sm:text-sm font-black text-slate-900 dark:text-stone-100">
+        {isTamil ? 'இந்தப் பிரிவு உங்கள் சந்தாத் திட்டத்தில் இல்லை' : 'This Section Requires a Plan Upgrade'}
+      </div>
+      <p className="text-[11px] text-slate-500 dark:text-stone-400">
+        {isTamil ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes this section.'}
+      </p>
+      {requestPlanUpgrade && (
+        <button
+          type="button"
+          onClick={() => requestPlanUpgrade(featureKey, label)}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+        >
+          <span>{isTamil ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+        </button>
+      )}
+    </div>
+  );
   const [dasavargaMode, setDasavargaMode] = useState('bala'); // 'bala' | 'rasi' | 'shodashavarga'
   const [expandedMdIndex, setExpandedMdIndex] = useState(0);
   const [expandedBhuktiKey, setExpandedBhuktiKey] = useState(null);
@@ -253,6 +305,16 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </span>
           <span className="w-6 h-6 rounded-lg bg-amber-900/10 dark:bg-stone-800 text-stone-500 dark:text-stone-400 flex items-center justify-center text-xs">
             🔒
+          </span>
+        </div>
+      );
+    }
+    if (!isSectionAllowed(secNum)) {
+      return (
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700/60 px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs">
+            <Lock className="w-3 h-3" />
+            <span className="hidden sm:inline">{isTamil ? 'சந்தா தேவை' : 'Upgrade Plan'}</span>
           </span>
         </div>
       );
@@ -944,6 +1006,7 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                 {chart.key === 'Gocharam' && <span>🪐</span>}
                 {chart.key === 'Bhava' && <span>🏛️</span>}
                 <span>{isTamil ? chart.nameTa : chart.nameEn}</span>
+                {!isChartAllowed(chart.key) && <Lock className="w-3 h-3 text-amber-500 shrink-0" />}
               </button>
             ))}
           </div>
@@ -974,6 +1037,28 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
             {(() => {
               const activeDef = DIVISIONAL_CHART_DEFS.find(d => d.key === activeChartKey) || DIVISIONAL_CHART_DEFS[0];
               const title = isTamil ? activeDef.nameTa : activeDef.nameEn;
+              if (!activeChartAllowed) {
+                return (
+                  <div className="md:col-span-2 bg-amber-50/60 dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
+                    <Lock className="w-7 h-7 text-amber-600 mx-auto" />
+                    <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+                      {isTamil ? `${title} உங்கள் சந்தாத் திட்டத்தில் இல்லை` : `${title} Requires a Plan Upgrade`}
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-stone-400">
+                      {isTamil ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த சக்கரம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes this divisional chart.'}
+                    </p>
+                    {requestPlanUpgrade && (
+                      <button
+                        type="button"
+                        onClick={() => requestPlanUpgrade(`horoscope.chart.${activeChartKey}`, title)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+                      >
+                        <span>{isTamil ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              }
               const chartData = horoscope.charts[activeChartKey] || horoscope.charts.D1;
               return (
                 <div className="space-y-1.5">
@@ -1290,7 +1375,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[3] && (
+          {openSections[3] && !isSectionAllowed(3) && renderLockedSection()}
+          {openSections[3] && isSectionAllowed(3) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-4">
               {/* SECTION 4: Planetary Positions Table */}
         <div className="bg-white/80 dark:bg-[#251E1A] p-4 sm:p-5 rounded-2xl border border-amber-900/15 dark:border-amber-500/20 shadow-xs space-y-3">
@@ -1419,7 +1505,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[4] && (
+          {openSections[4] && !isSectionAllowed(4) && renderLockedSection()}
+          {openSections[4] && isSectionAllowed(4) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-4">
               {/* SECTION 6: Vimshottari Dasha & Collapsible Bhukti Tables (120 Years) */}
         <div className="bg-white/80 dark:bg-[#251E1A] p-4 sm:p-5 rounded-2xl border border-amber-900/15 dark:border-amber-500/20 shadow-xs space-y-4">
@@ -1917,7 +2004,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[5] && (
+          {openSections[5] && !isSectionAllowed(5) && renderLockedSection()}
+          {openSections[5] && isSectionAllowed(5) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-4">
               {/* SECTION 5: Sripati Bhava Sphutam Table */}
         <div className="bg-white/80 dark:bg-[#251E1A] p-4 sm:p-5 rounded-2xl border border-amber-900/15 dark:border-amber-500/20 shadow-xs space-y-3">
@@ -1988,7 +2076,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[6] && (
+          {openSections[6] && !isSectionAllowed(6) && renderLockedSection()}
+          {openSections[6] && isSectionAllowed(6) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-4">
               {/* SECTION 6: Shadbala & Bhava Bala Analysis (ஜாதகத்தில் ஷட்பலம் & பாவக பலம் ஆய்வு) */}
               {horoscope.shadbala && (
@@ -2169,7 +2258,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[7] && (
+          {openSections[7] && !isSectionAllowed(7) && renderLockedSection()}
+          {openSections[7] && isSectionAllowed(7) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-4">
               {/* Interactive Dasavarga & Shodashavarga Dignity Strength Section (Page 20 Benchmark) */}
           {horoscope.dasavarga && (
@@ -2535,7 +2625,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[8] && (
+          {openSections[8] && !isSectionAllowed(8) && renderLockedSection()}
+          {openSections[8] && isSectionAllowed(8) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-4">
               {/* SECTION 5C: Ashtakavarga & Sarvashtakavarga (அஷ்டகவர்க்கம் & சர்வாஷ்டகவர்க்கம் - 337 பரல்கள்) */}
         {horoscope.ashtakavarga && (
@@ -3131,7 +3222,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[9] && (
+          {openSections[9] && !isSectionAllowed(9) && renderLockedSection()}
+          {openSections[9] && isSectionAllowed(9) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-4">
               {/* SECTION 3C: GOCHARAM (கோச்சாரம் - தற்போதைய கிரக சஞ்சாரம்) */}
         {horoscope.gocharam && (
@@ -3458,7 +3550,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[10] && (
+          {openSections[10] && !isSectionAllowed(10) && renderLockedSection()}
+          {openSections[10] && isSectionAllowed(10) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-4">
               {/* SECTION 3B: ORAI (ஹோரை கணிதம்) */}
         {horoscope.orai && (
@@ -3730,7 +3823,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[11] && (
+          {openSections[11] && !isSectionAllowed(11) && renderLockedSection()}
+          {openSections[11] && isSectionAllowed(11) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-6">
               {/* Introduction Banner */}
               <div className="p-3.5 sm:p-4 rounded-xl bg-amber-50/70 dark:bg-stone-900/50 border border-amber-900/10 dark:border-amber-500/15 text-xs text-stone-700 dark:text-stone-300 leading-relaxed space-y-1.5">
@@ -4120,7 +4214,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[12] && (
+          {openSections[12] && !isSectionAllowed(12) && renderLockedSection()}
+          {openSections[12] && isSectionAllowed(12) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-6">
               {/* Introduction Banner */}
               <div className="p-3.5 sm:p-4 rounded-xl bg-purple-50/70 dark:bg-stone-900/50 border border-purple-900/10 dark:border-purple-500/15 text-xs text-stone-700 dark:text-stone-300 leading-relaxed space-y-1.5">
@@ -4537,7 +4632,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Section Body */}
-          {openSections[13] && (
+          {openSections[13] && !isSectionAllowed(13) && renderLockedSection()}
+          {openSections[13] && isSectionAllowed(13) && (
             <div className="p-4 sm:p-5 border-t border-amber-900/10 dark:border-amber-500/10 space-y-6">
               {/* Tab Selector Pills */}
               <div className="flex flex-wrap items-center gap-1.5 p-1 bg-amber-900/5 dark:bg-stone-800/60 rounded-xl border border-amber-900/10 dark:border-amber-500/15 text-xs font-bold">
@@ -5131,7 +5227,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Section Body */}
-          {openSections[14] && (
+          {openSections[14] && !isSectionAllowed(14) && renderLockedSection()}
+          {openSections[14] && isSectionAllowed(14) && (
             <div className="p-4 sm:p-5 border-t border-amber-900/10 dark:border-amber-500/10 space-y-6">
               {/* Tab Selector Pills */}
               <div className="flex flex-wrap items-center gap-1.5 p-1 bg-amber-900/5 dark:bg-stone-800/60 rounded-xl border border-amber-900/10 dark:border-amber-500/15 text-xs font-bold">
@@ -5492,7 +5589,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Section Body */}
-          {openSections[15] && (
+          {openSections[15] && !isSectionAllowed(15) && renderLockedSection()}
+          {openSections[15] && isSectionAllowed(15) && (
             <div className="p-4 sm:p-5 border-t border-amber-900/10 dark:border-amber-500/10 space-y-6">
               {/* Tab Selector Pills */}
               <div className="flex flex-wrap items-center gap-1.5 p-1 bg-amber-900/5 dark:bg-stone-800/60 rounded-xl border border-amber-900/10 dark:border-amber-500/15 text-xs font-bold">
@@ -5872,7 +5970,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Section Body */}
-          {openSections[16] && (
+          {openSections[16] && !isSectionAllowed(16) && renderLockedSection()}
+          {openSections[16] && isSectionAllowed(16) && (
             <div className="p-4 sm:p-5 border-t border-amber-900/10 dark:border-amber-500/10 space-y-6">
               {/* Tab Selector Pills */}
               <div className="flex flex-wrap items-center gap-1.5 p-1 bg-amber-900/5 dark:bg-stone-800/60 rounded-xl border border-amber-900/10 dark:border-amber-500/15 text-xs font-bold">
@@ -6170,7 +6269,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Body */}
-          {openSections[17] && (
+          {openSections[17] && !isSectionAllowed(17) && renderLockedSection()}
+          {openSections[17] && isSectionAllowed(17) && (
             <div className="p-4 sm:p-6 border-t border-amber-900/10 dark:border-amber-500/10 space-y-6">
               {/* Sub-tab Navigation */}
               <div className="flex flex-wrap gap-2 border-b border-amber-900/10 dark:border-amber-500/10 pb-3">
@@ -6426,7 +6526,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Body */}
-          {openSections[18] && (
+          {openSections[18] && !isSectionAllowed(18) && renderLockedSection()}
+          {openSections[18] && isSectionAllowed(18) && (
             <div className="p-4 sm:p-6 border-t border-amber-900/10 dark:border-amber-500/10 space-y-6">
               {/* Top Highlight Cards: Udal Enn & Uyir Enn */}
               {(() => {
@@ -6706,7 +6807,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Body */}
-          {openSections[19] && (
+          {openSections[19] && !isSectionAllowed(19) && renderLockedSection()}
+          {openSections[19] && isSectionAllowed(19) && (
             <div className="p-4 sm:p-6 border-t border-amber-900/10 dark:border-amber-500/10 space-y-4">
               {/* Summary KPI Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
@@ -6917,7 +7019,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Body */}
-          {openSections[20] && (
+          {openSections[20] && !isSectionAllowed(20) && renderLockedSection()}
+          {openSections[20] && isSectionAllowed(20) && (
             <div className="p-4 sm:p-6 border-t border-amber-900/10 dark:border-amber-500/10 space-y-4">
               {/* Filter Pills */}
               <div className="flex flex-wrap items-center gap-2 border-b border-amber-900/10 dark:border-amber-500/15 pb-2 text-xs">
@@ -7264,7 +7367,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
             ))}
           </button>
 
-          {openSections[21] && (
+          {openSections[21] && !isSectionAllowed(21) && renderLockedSection()}
+          {openSections[21] && isSectionAllowed(21) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15">
               <VarshaPalanSection horoscope={horoscope} isTamil={isTamil} />
             </div>
@@ -7303,7 +7407,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
             ))}
           </button>
 
-          {openSections[22] && (
+          {openSections[22] && !isSectionAllowed(22) && renderLockedSection()}
+          {openSections[22] && isSectionAllowed(22) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15">
               <PariharamSection horoscope={horoscope} isTamil={isTamil} />
             </div>

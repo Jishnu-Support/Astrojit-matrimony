@@ -3,7 +3,7 @@ import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope, IndianRupee, Database
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, MessageCircle, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope, IndianRupee, Database, Lock
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -23,7 +23,7 @@ export default function Sidebar({
   onOpenMatrimony,
   currentView
 }) {
-  const { user, role, logout } = useAuth();
+  const { user, role, logout, hasModuleAccess } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { lang, t } = useLang();
   const [legalTab, setLegalTab] = useState(null);
@@ -44,14 +44,16 @@ export default function Sidebar({
           // Important Admin, Revenue, User & Operations Modules (Top)
           { id: 'overview', label: tr('System Overview', 'கணினி கண்ணோட்டம்'), icon: Shield, badge: isSuperAdmin ? 'Super' : 'Admin' },
           { id: 'revenue', label: tr('Revenue & Payouts', 'வருவாய் & பட்டுவாடா'), icon: IndianRupee, badge: 'Ledger' },
+          { id: 'subscriptions', label: tr('Subscription Plans', 'சந்தாத் திட்டங்கள்'), icon: CreditCard, badge: 'Plans' },
           { id: 'clients', label: tr('All Clients', 'வாடிக்கையாளர்கள்'), icon: Users },
           { id: 'astrologers', label: tr('Astrologer Network', 'ஜோதிடர்கள்'), icon: Compass },
           { id: 'appointments', label: tr('All Appointments', 'அனைத்து முன்பதிவுகள்'), icon: Clock },
           { id: 'vendors', label: tr('Certified Vendors', 'வணிகர்கள்'), icon: Store },
           { id: 'products', label: tr('Marketplace Inventory', 'சந்தை இருப்பு'), icon: ShoppingBag },
           { id: 'orders', label: tr('Orders & Refunds', 'ஆர்டர்கள் & பணம் திரும்ப'), icon: ShoppingBag, badge: 'New' },
-          { id: 'matrimony', label: tr('Matrimony Hub', 'திருமண மையம்'), icon: HeartHandshake, isMatrimonyTab: true },
+          ...(isSuperAdmin ? [{ id: 'matrimony', label: tr('Matrimony Hub', 'திருமண மையம்'), icon: HeartHandshake, isMatrimonyTab: true }] : []),
           { id: 'broadcasts', label: tr('Broadcast Alerts', 'அறிவிப்புகள்'), icon: Megaphone, badge: 'Alert' },
+          ...(isSuperAdmin ? [{ id: 'whatsapp_format', label: tr('WhatsApp Format', 'வாட்ஸ்அப் வடிவம்'), icon: MessageCircle, badge: 'Edit' }] : []),
           { id: 'ads', label: tr('Ad Manager', 'விளம்பர மேலாண்மை'), icon: Megaphone, badge: 'Ads' },
           { id: 'activity_logs', label: tr('Activity Logs', 'செயல்பாட்டுப் பதிவுகள்'), icon: Activity, badge: 'Audit' },
           { id: 'feedback', label: tr('User Feedback', 'பயனர் கருத்துக்கள்'), icon: MessageSquare, badge: 'Admin' },
@@ -73,12 +75,6 @@ export default function Sidebar({
               label: tr('Admins & Super Admins', 'நிர்வாகிகள்'),
               icon: ShieldCheck,
               badge: 'RBAC'
-            },
-            {
-              id: 'subscriptions',
-              label: tr('Subscription Plans', 'சந்தாத் திட்டங்கள்'),
-              icon: CreditCard,
-              badge: 'Plans'
             }
           );
           companyModules.splice(15, 0, {
@@ -104,6 +100,7 @@ export default function Sidebar({
           { id: 'medical', label: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'), icon: Stethoscope, badge: 'NEW' },
           { id: 'library', label: tr('AstroJit Library', 'ஆஸ்ட்ரோஜித் நூலகம்'), icon: BookOpen, badge: 'NEW' },
           { id: 'referred', label: tr('Referred Clients', 'பரிந்துரைக்கப்பட்ட வாடிக்கையாளர்கள்'), icon: Users },
+          { id: 'subscriptions', label: tr('Subscription Plans', 'சந்தாத் திட்டங்கள்'), icon: CreditCard, badge: 'Plans' },
           { id: 'feedback', label: tr('Feedback & Support', 'கருத்து & உதவி'), icon: MessageSquare },
         ];
       case 'vendor':
@@ -122,10 +119,10 @@ export default function Sidebar({
           { id: 'numerology', label: tr('Numerology', 'எண் கணிதம்'), icon: Hash, badge: 'NEW' },
           { id: 'medical', label: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'), icon: Stethoscope, badge: 'NEW' },
           { id: 'matchmaking', label: tr('Marriage Compatibility', 'திருமணப் பொருத்தம்'), icon: HeartHandshake },
-          { id: 'matrimony', label: tr('Vedic Matrimony Portal', 'வைதீக மேட்ரிமோனி'), icon: Heart, badge: 'NEW', isMatrimonyPage: true },
           { id: 'shop', label: tr('Puja & Spiritual Shop', 'பூஜைப் பொருட்கள் அங்காடி'), icon: ShoppingBag },
           { id: 'appointments', label: tr('My Appointments', 'எனது முன்பதிவுகள்'), icon: Clock },
           { id: 'library', label: tr('Astrology Library', 'ஜோதிட நூலகம்'), icon: BookOpen, badge: 'NEW' },
+          { id: 'subscriptions', label: tr('Subscription Plans', 'சந்தாத் திட்டங்கள்'), icon: CreditCard, badge: 'Plans' },
           { id: 'feedback', label: tr('Feedback & Support', 'கருத்து & உதவி'), icon: MessageSquare },
         ];
     }
@@ -223,7 +220,11 @@ export default function Sidebar({
                       <span className="truncate flex-1">{mod.label}</span>
                     )}
 
-                    {!isCollapsed && mod.badge && (
+                    {!isCollapsed && hasModuleAccess && !hasModuleAccess(mod.id) && (
+                      <Lock className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white/90' : 'text-amber-600 dark:text-amber-400'}`} />
+                    )}
+
+                    {!isCollapsed && mod.badge && (!hasModuleAccess || hasModuleAccess(mod.id)) && (
                       <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider ${
                         isSelected
                           ? 'bg-white/20 text-white'
