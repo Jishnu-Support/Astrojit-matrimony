@@ -8,7 +8,7 @@ import Logo from './Logo';
 export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onToggleSidebar, onOpenProfile, onOpenSettings }) {
   const { user, role, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { lang, setLanguage, t } = useLang();
+  const { lang, setLanguage, t, tr } = useLang();
   const [showLangMenu, setShowLangMenu] = useState(false);
 
   const getRoleBadge = () => {
@@ -16,8 +16,8 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
       case 'company':
         return {
           label: user?.adminLevel === 'admin'
-            ? (lang === 'ta' ? 'நிறுவன நிர்வாகி' : 'Company Admin')
-            : (lang === 'ta' ? 'சூப்பர் அட்மின்' : 'Super Admin'),
+            ? tr('Company Admin', 'நிறுவன நிர்வாகி')
+            : tr('Super Admin', 'சூப்பர் அட்மின்'),
           bg: user?.adminLevel === 'admin'
             ? 'bg-indigo-50 dark:bg-indigo-950/35 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/50'
             : 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/50'
@@ -119,7 +119,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
             </button>
 
             {showLangMenu && (
-              <div className="absolute right-0 mt-2 w-44 bg-white dark:bg-stone-900 border border-slate-200 dark:border-stone-700 rounded-xl shadow-xl p-1.5 z-50">
+              <div data-no-translate="true" className="absolute right-0 mt-2 w-44 bg-white dark:bg-stone-900 border border-slate-200 dark:border-stone-700 rounded-xl shadow-xl p-1.5 z-50">
                 <div className="text-[10px] text-slate-400 dark:text-stone-500 uppercase font-bold tracking-wider px-2 py-1 border-b border-slate-100 dark:border-stone-800">
                   {t('selectLanguage')}
                 </div>
@@ -179,7 +179,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
             </>
           ) : (
             <div className="hidden md:flex items-center gap-2">
-              <span className="text-xs text-slate-500 dark:text-stone-400">Welcome to Astrojit</span>
+              <span className="text-xs text-slate-500 dark:text-stone-400">{tr('Welcome to Astrojit', 'ஆஸ்ட்ரோஜித்திற்கு வரவேற்கிறோம்')}</span>
             </div>
           )}
         </div>

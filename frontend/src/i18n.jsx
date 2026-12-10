@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { translateTextToLang } from './utils/multiLangDict';
+import { API } from './api';
 
 export const LANGUAGES = [
   { code: 'en', label: 'English', native: 'English' },
@@ -1825,13 +1827,276 @@ export const translations = {
 
 const LanguageContext = createContext();
 
+// Whole-sentence 6-language translator engine with WeakMap canonical English tracking
+// and persistent localStorage + backend disk cache.
+const englishSourceMap = new WeakMap();
+const appliedLangMap = new WeakMap();
+const attrSourceMap = new WeakMap();
+const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE', 'PRE', 'SVG', 'NOSCRIPT']);
+const INDIAN_SCRIPT_RE = /[\u0900-\u0DFF]/;
+const SKIP_TOKEN_RE = /^(https?:\/\/|mailto:|tel:|CLI-\d+|D\d{1,2}|A4|A5|PDF|OTP|AM|PM|IST|UTC|CRM|RBAC|JIT|FAQ|URL|CSV|JSON|\+?\d[\d\s\-().:₹$%°/]+)$/i;
+
+const memLangCache = { ta: {}, kn: {}, hi: {}, te: {}, bn: {} };
+const loadedFromStorage = {};
+
+function getLangCache(lang) {
+  if (!memLangCache[lang]) memLangCache[lang] = {};
+  if (!loadedFromStorage[lang]) {
+    loadedFromStorage[lang] = true;
+    try {
+      const raw = localStorage.getItem(`astrojit_i18n_v2_${lang}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        for (const [k, v] of Object.entries(parsed || {})) {
+          if (v && typeof v === 'string' && v.trim() !== k.trim()) {
+            memLangCache[lang][k] = v;
+          }
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return memLangCache[lang];
+}
+
+function saveLangCache(lang) {
+  try {
+    const cache = memLangCache[lang] || {};
+    const keys = Object.keys(cache);
+    const trimmed = keys.length > 3500
+      ? Object.fromEntries(keys.slice(-3000).map((k) => [k, cache[k]]))
+      : cache;
+    localStorage.setItem(`astrojit_i18n_v2_${lang}`, JSON.stringify(trimmed));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function shouldTranslateEnglishString(str) {
+  const t = (str || '').trim();
+  if (!t || t.length < 2 || t.length > 1000) return false;
+  if (INDIAN_SCRIPT_RE.test(t)) return false; // Never re-translate text already in an Indian script
+  if (!/[A-Za-z]{2,}/.test(t)) return false;
+  if (SKIP_TOKEN_RE.test(t)) return false;
+  if (/^[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}$/.test(t)) return false;
+  return true;
+}
+
+function isInsideSkippedElement(node) {
+  let el = node?.nodeType === 1 ? node : node?.parentElement;
+  while (el) {
+    if (SKIP_TAGS.has(el.tagName)) return true;
+    if (el.getAttribute && el.getAttribute('data-no-translate') === 'true') return true;
+    el = el.parentElement;
+  }
+  return false;
+}
+
+function lookupWholeTranslation(baseText, lang) {
+  const trimmed = baseText.trim();
+  if (!trimmed) return null;
+  // 1. Local exact dictionary (instant)
+  const dictHit = translateTextToLang(trimmed, lang);
+  if (dictHit && dictHit !== trimmed) {
+    return baseText.replace(trimmed, dictHit);
+  }
+  // 2. LocalStorage / memory cache (instant, never return identical untranslated English)
+  const cache = getLangCache(lang);
+  if (cache[trimmed] && cache[trimmed].trim() !== trimmed) {
+    return baseText.replace(trimmed, cache[trimmed]);
+  }
+  return null;
+}
+
 export function LanguageProvider({ children }) {
   const [lang, setLang] = useState(localStorage.getItem('astrojit_lang') || 'en');
+  const [translatingCount, setTranslatingCount] = useState(0);
+  const isApplyingRef = useRef(false);
+  const inflightRef = useRef(new Set());
 
   const setLanguage = (newLang) => {
     localStorage.setItem('astrojit_lang', newLang);
     setLang(newLang);
   };
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    const root = document.getElementById('root') || document.body;
+    if (!root) return;
+    let active = true;
+
+    const collectAndApply = (container) => {
+      if (!active || isApplyingRef.current) return;
+      isApplyingRef.current = true;
+      const missingSet = new Set();
+      const pendingTextNodes = [];
+      const pendingPlaceholderEls = [];
+
+      const walk = (node) => {
+        if (!node) return;
+        if (node.nodeType === 3) {
+          if (isInsideSkippedElement(node)) return;
+          const current = node.nodeValue || '';
+          const prevAppliedLang = appliedLangMap.get(node);
+
+          // If switching back to English, restore only nodes WE previously translated
+          if (lang === 'en') {
+            if (prevAppliedLang && englishSourceMap.has(node)) {
+              const orig = englishSourceMap.get(node);
+              if (current !== orig) node.nodeValue = orig;
+              appliedLangMap.delete(node);
+            }
+            return;
+          }
+
+          // Determine canonical English source text
+          let baseText = null;
+          if (shouldTranslateEnglishString(current)) {
+            englishSourceMap.set(node, current);
+            baseText = current;
+          } else if (prevAppliedLang && prevAppliedLang !== lang && englishSourceMap.has(node)) {
+            // Node still holds a previous translation from another language; use its saved English source
+            baseText = englishSourceMap.get(node);
+          }
+
+          if (!baseText || !shouldTranslateEnglishString(baseText)) return;
+
+          const hit = lookupWholeTranslation(baseText, lang);
+          if (hit) {
+            if (current !== hit) node.nodeValue = hit;
+            appliedLangMap.set(node, lang);
+          } else {
+            const trimmed = baseText.trim();
+            if (!inflightRef.current.has(`${lang}:${trimmed}`)) {
+              missingSet.add(trimmed);
+            }
+            pendingTextNodes.push({ node, baseText });
+          }
+          return;
+        }
+
+        if (node.nodeType === 1) {
+          if (node.getAttribute && node.getAttribute('data-no-translate') === 'true') return;
+          if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') {
+            const ph = node.getAttribute('placeholder');
+            if (ph) {
+              const saved = attrSourceMap.get(node);
+              if (lang === 'en') {
+                if (saved && ph !== saved) node.setAttribute('placeholder', saved);
+              } else {
+                const basePh = shouldTranslateEnglishString(ph) ? ph : saved;
+                if (basePh && shouldTranslateEnglishString(basePh)) {
+                  attrSourceMap.set(node, basePh);
+                  const hit = lookupWholeTranslation(basePh, lang);
+                  if (hit) {
+                    if (ph !== hit) node.setAttribute('placeholder', hit);
+                  } else {
+                    const trimmed = basePh.trim();
+                    if (!inflightRef.current.has(`${lang}:${trimmed}`)) {
+                      missingSet.add(trimmed);
+                    }
+                    pendingPlaceholderEls.push({ el: node, basePh });
+                  }
+                }
+              }
+            }
+          }
+          if (!SKIP_TAGS.has(node.tagName)) {
+            for (let child = node.firstChild; child; child = child.nextSibling) {
+              walk(child);
+            }
+          }
+        }
+      };
+
+      try {
+        walk(container);
+      } finally {
+        isApplyingRef.current = false;
+      }
+
+      if (lang !== 'en' && missingSet.size > 0) {
+        const allMissing = Array.from(missingSet);
+        allMissing.forEach((s) => inflightRef.current.add(`${lang}:${s}`));
+
+        const CHUNK_SIZE = 30;
+        const chunks = [];
+        for (let i = 0; i < allMissing.length; i += CHUNK_SIZE) {
+          chunks.push(allMissing.slice(i, i + CHUNK_SIZE));
+        }
+
+        // Process chunks sequentially (gentle rate, zero 429 blocks even on 98-page print booklets)
+        (async () => {
+          if (active) setTranslatingCount((c) => c + allMissing.length);
+          for (const chunk of chunks) {
+            if (!active) break;
+            try {
+              const res = await API.translateBatch(lang, chunk);
+              if (!active) break;
+              const map = res?.translations || {};
+              const cache = getLangCache(lang);
+              let added = false;
+              for (const [orig, trText] of Object.entries(map)) {
+                if (trText && typeof trText === 'string' && trText !== orig) {
+                  cache[orig] = trText;
+                  added = true;
+                }
+              }
+              if (added) saveLangCache(lang);
+
+              isApplyingRef.current = true;
+              try {
+                for (const { node, baseText } of pendingTextNodes) {
+                  if (!node.isConnected) continue;
+                  const hit = lookupWholeTranslation(baseText, lang);
+                  if (hit && node.nodeValue !== hit) {
+                    node.nodeValue = hit;
+                    appliedLangMap.set(node, lang);
+                  }
+                }
+                for (const { el, basePh } of pendingPlaceholderEls) {
+                  if (!el.isConnected) continue;
+                  const hit = lookupWholeTranslation(basePh, lang);
+                  if (hit && el.getAttribute('placeholder') !== hit) {
+                    el.setAttribute('placeholder', hit);
+                  }
+                }
+              } finally {
+                isApplyingRef.current = false;
+              }
+            } catch {
+              // ignore transient error
+            } finally {
+              chunk.forEach((s) => inflightRef.current.delete(`${lang}:${s}`));
+              if (active) setTranslatingCount((c) => Math.max(0, c - chunk.length));
+            }
+          }
+        })();
+      }
+    };
+
+    // Run immediately after React commits + a follow-up sweep for late-mounted/animated elements
+    const rafId = requestAnimationFrame(() => collectAndApply(root));
+    const sweepTimer = setTimeout(() => collectAndApply(root), 700);
+
+    let debounceTimer = null;
+    const observer = new MutationObserver(() => {
+      if (!active || isApplyingRef.current || lang === 'en') return;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => collectAndApply(root), 80);
+    });
+
+    observer.observe(root, { childList: true, subtree: true });
+
+    return () => {
+      active = false;
+      cancelAnimationFrame(rafId);
+      clearTimeout(sweepTimer);
+      if (debounceTimer) clearTimeout(debounceTimer);
+      observer.disconnect();
+    };
+  }, [lang]);
 
   // Helper factory that supports both t('key') and t.key
   const createT = (currentLang) => {
@@ -1852,8 +2117,18 @@ export function LanguageProvider({ children }) {
 
   const t = createT(lang);
 
+  // Universal 6-language inline helper: tr(en, ta, kn, hi, te, bn)
+  const tr = (en, ta, kn, hi, te, bn) => {
+    if (lang === 'ta') return ta || translateTextToLang(en, 'ta');
+    if (lang === 'kn') return kn || translateTextToLang(en, 'kn');
+    if (lang === 'hi') return hi || translateTextToLang(en, 'hi');
+    if (lang === 'te') return te || translateTextToLang(en, 'te');
+    if (lang === 'bn') return bn || translateTextToLang(en, 'bn');
+    return en;
+  };
+
   return (
-    <LanguageContext.Provider value={{ lang, setLanguage, t, LANGUAGES }}>
+    <LanguageContext.Provider value={{ lang, setLanguage, t, tr, LANGUAGES, isTranslating: translatingCount > 0 }}>
       {children}
     </LanguageContext.Provider>
   );

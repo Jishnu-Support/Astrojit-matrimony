@@ -2838,23 +2838,32 @@ export default function HoroscopeMultiPagePrint({
                 style={{
                   width: '210mm',
                   maxWidth: '210mm',
-                  height: '297mm',
-                  minHeight: '297mm',
-                  maxHeight: '297mm',
+                  minHeight: '148mm',
+                  height: 'auto',
+                  overflow: 'visible',
                   boxSizing: 'border-box',
                   pageBreakAfter: 'always',
                   breakAfter: 'page',
-                  fontFamily: isTa
-                    ? "'Noto Serif Tamil', 'Source Serif 4', Georgia, serif"
-                    : "'Source Serif 4', Georgia, serif"
+                  fontFamily:
+                    lang === 'ta'
+                      ? "'Noto Serif Tamil', 'Nirmala UI', Georgia, serif"
+                      : lang === 'kn'
+                      ? "'Noto Sans Kannada', 'Nirmala UI', sans-serif"
+                      : lang === 'hi'
+                      ? "'Noto Sans Devanagari', 'Nirmala UI', sans-serif"
+                      : lang === 'te'
+                      ? "'Noto Sans Telugu', 'Nirmala UI', sans-serif"
+                      : lang === 'bn'
+                      ? "'Noto Sans Bengali', 'Nirmala UI', sans-serif"
+                      : "'Source Serif 4', Georgia, serif"
                 }}
               >
-                {/* Maroon & Gold Traditional Outer Frame — lasts strictly for Top Half (~144mm) of the A4 page */}
+                {/* Maroon & Gold Traditional Outer Frame — expands cleanly if Indic text needs extra height (never clips!) */}
                 <div
-                  className="border-[2px] border-[#7A1A22] p-[2px] flex flex-col shrink-0 overflow-hidden bg-white"
-                  style={{ height: '144mm', maxHeight: '144mm' }}
+                  className="border-[2px] border-[#7A1A22] p-[2px] flex flex-col shrink-0 overflow-visible bg-white"
+                  style={{ minHeight: '144mm', height: 'auto', overflow: 'visible' }}
                 >
-                  <div className="border border-amber-500/80 p-2 h-full flex flex-col justify-between bg-white">
+                  <div className="border border-amber-500/80 p-2 flex-1 flex flex-col justify-between bg-white overflow-visible">
                     {/* Running Page Header (Pages 2+) */}
                     {pg.pageNo > 1 && (
                       <div className="flex items-center justify-between gap-2 border-b border-amber-400/70 pb-0.5 mb-1 text-[11.2px] font-bold shrink-0">
@@ -2864,8 +2873,8 @@ export default function HoroscopeMultiPagePrint({
                       </div>
                     )}
 
-                    {/* Main Page Body */}
-                    <div className="flex-1 overflow-hidden min-h-0">
+                    {/* Main Page Body — strictly overflow-visible so zero text is ever hidden */}
+                    <div className="flex-1 overflow-visible">
                       {pg.render()}
                     </div>
 
@@ -2876,9 +2885,6 @@ export default function HoroscopeMultiPagePrint({
                     </div>
                   </div>
                 </div>
-
-                {/* Remaining bottom half of the A4 page intentionally left 100% blank */}
-                <div className="flex-1 bg-white print:bg-white" aria-hidden="true" />
               </div>
             ))
           )}

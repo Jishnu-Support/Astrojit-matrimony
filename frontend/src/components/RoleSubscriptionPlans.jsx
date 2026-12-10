@@ -24,9 +24,8 @@ const CYCLE_LABELS = {
 
 export function SubscriptionStatusBanner({ onOpenPlans }) {
   const { role, subscription } = useAuth();
-  const { lang } = useLang();
+  const { lang, tr } = useLang();
   const isTa = lang === 'ta';
-  const tr = (en, ta) => (isTa ? ta : en);
 
   if (role !== 'astrologer' && role !== 'client') return null;
 
@@ -105,9 +104,8 @@ export function SubscriptionStatusBanner({ onOpenPlans }) {
 
 export function SubscriptionGateCard({ moduleName, moduleKey, onOpenPlans }) {
   const { requestPlanUpgrade } = useAuth();
-  const { lang } = useLang();
+  const { lang, tr } = useLang();
   const isTa = lang === 'ta';
-  const tr = (en, ta) => (isTa ? ta : en);
 
   const handleOpen = () => {
     if (requestPlanUpgrade) {
@@ -150,9 +148,8 @@ export function SubscriptionGateCard({ moduleName, moduleKey, onOpenPlans }) {
 
 export default function RoleSubscriptionPlans() {
   const { role, refreshSubscription, upgradeTarget, clearUpgradeTarget } = useAuth();
-  const { lang } = useLang();
+  const { lang, tr } = useLang();
   const isTa = lang === 'ta';
-  const tr = (en, ta) => (isTa ? ta : en);
 
   const [plans, setPlans] = useState([]);
   const [mySub, setMySub] = useState(null);

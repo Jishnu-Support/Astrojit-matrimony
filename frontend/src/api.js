@@ -99,6 +99,7 @@ export const API = {
   subscribeAlerts: (data) => apiRequest('/alerts/subscribe', 'POST', data),
   getWhatsappTemplate: () => apiRequest('/whatsapp-template', 'GET'),
   updateWhatsappTemplate: (data) => apiRequest('/company/whatsapp-template', 'PUT', data),
+  translateBatch: (targetLang, texts) => apiRequest('/translate-batch', 'POST', { targetLang, texts }),
 
   // 3-B: Slot Booking & Astrologer Status
   getAvailableAstrologers: () => apiRequest('/astrologers/available', 'GET'),

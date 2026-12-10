@@ -57,7 +57,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   const { login } = useAuth();
-  const { lang } = useLang();
+  const { lang, tr: globalTr } = useLang();
   const [legalTab, setLegalTab] = useState(null);
   const [openFaq, setOpenFaq] = useState(0);
   const [activeModuleCat, setActiveModuleCat] = useState('all');
@@ -184,11 +184,11 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   }, []);
 
   const tr = (en, ta, hi, kn, te, bn) => {
-    if (lang === 'ta') return ta || en;
-    if (lang === 'hi') return hi || en;
-    if (lang === 'kn') return kn || en;
-    if (lang === 'te') return te || en;
-    if (lang === 'bn') return bn || en;
+    if (lang === 'ta') return ta || globalTr(en, ta);
+    if (lang === 'hi') return hi || globalTr(en, ta, kn, hi, te, bn);
+    if (lang === 'kn') return kn || globalTr(en, ta, kn, hi, te, bn);
+    if (lang === 'te') return te || globalTr(en, ta, kn, hi, te, bn);
+    if (lang === 'bn') return bn || globalTr(en, ta, kn, hi, te, bn);
     return en;
   };
 
@@ -941,7 +941,9 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                   <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100 dark:border-stone-800">
                     <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-stone-100 flex items-center gap-1.5">
                       <span>{tr('Sign in as', 'உள்நுழைக:')}</span>
-                      <span className="text-amber-700 dark:text-amber-400 capitalize font-extrabold">{selectedRole}</span>
+                      <span className="text-amber-700 dark:text-amber-400 font-extrabold">
+                        {(roles.find((r) => r.id === selectedRole)?.label) || selectedRole}
+                      </span>
                     </h3>
                   </div>
 
@@ -1047,7 +1049,9 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                         onClick={() => onSwitchToRegister(selectedRole)}
                         className="text-amber-700 dark:text-amber-400 hover:underline font-bold cursor-pointer inline-flex items-center gap-0.5"
                       >
-                        <span>{tr('Register as', 'பதிவு செய்க:')} {selectedRole}</span>
+                        <span>
+                          {tr('Register as', 'பதிவு செய்க:')} {(roles.find((r) => r.id === selectedRole)?.label) || selectedRole}
+                        </span>
                         <ArrowRight className="w-3 h-3" />
                       </button>
                     </div>

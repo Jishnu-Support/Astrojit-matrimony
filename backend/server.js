@@ -6061,6 +6061,134 @@ app.delete('/api/company/subscription-plans/:id', authenticate, (req, res) => {
   }
 });
 
+// ============================================================================
+// PLATFORM-WIDE 6-LANGUAGE BATCH TRANSLATION WITH PERSISTENT DISK CACHE
+// ============================================================================
+const TRANSLATION_CACHE_FILE = path.join(__dirname, 'data', 'translation_cache.json');
+let translationCache = { ta: {}, kn: {}, hi: {}, te: {}, bn: {} };
+try {
+  if (fs.existsSync(TRANSLATION_CACHE_FILE)) {
+    const parsed = JSON.parse(fs.readFileSync(TRANSLATION_CACHE_FILE, 'utf8'));
+    if (parsed && typeof parsed === 'object') {
+      for (const lKey of ['ta', 'kn', 'hi', 'te', 'bn']) {
+        const cleanMap = {};
+        for (const [k, v] of Object.entries(parsed[lKey] || {})) {
+          if (typeof v === 'string' && v.trim() && v.trim() !== k.trim()) {
+            cleanMap[k] = v;
+          }
+        }
+        translationCache[lKey] = cleanMap;
+      }
+    }
+  }
+} catch {
+  // start fresh if cache file is unreadable
+}
+
+let translationSaveTimer = null;
+function scheduleTranslationCacheSave() {
+  if (translationSaveTimer) return;
+  translationSaveTimer = setTimeout(() => {
+    translationSaveTimer = null;
+    try {
+      fs.mkdirSync(path.dirname(TRANSLATION_CACHE_FILE), { recursive: true });
+      fs.writeFileSync(TRANSLATION_CACHE_FILE, JSON.stringify(translationCache, null, 2), 'utf8');
+    } catch (err) {
+      console.error('Failed to persist translation cache:', err.message);
+    }
+  }, 800);
+}
+
+async function fetchSingleTranslation(text, targetLang) {
+  // Primary: MyMemory official free REST API (50,000 chars/day with contact email, no automated-query blocks)
+  try {
+    const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|${encodeURIComponent(targetLang)}&de=support@astrojit.co.in`;
+    const mmResp = await fetch(mmUrl);
+    if (mmResp.ok) {
+      const mmData = await mmResp.json();
+      const candidate = mmData?.responseData?.translatedText;
+      if (
+        candidate &&
+        typeof candidate === 'string' &&
+        !candidate.toUpperCase().includes('MYMEMORY WARNING') &&
+        !candidate.toUpperCase().includes('QUERY LENGTH LIMIT')
+      ) {
+        return candidate;
+      }
+    }
+  } catch {
+    // fall through to secondary provider
+  }
+
+  // Secondary fallback: Google Translate endpoint
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const data = await resp.json();
+  if (Array.isArray(data) && Array.isArray(data[0])) {
+    return data[0].map((seg) => (Array.isArray(seg) ? seg[0] : '')).join('') || text;
+  }
+  return text;
+}
+
+app.post('/api/translate-batch', async (req, res) => {
+  try {
+    const { targetLang, texts } = req.body || {};
+    const ALLOWED_LANGS = ['ta', 'kn', 'hi', 'te', 'bn'];
+    if (!ALLOWED_LANGS.includes(targetLang) || !Array.isArray(texts)) {
+      return res.json({ translations: {} });
+    }
+    if (!translationCache[targetLang]) translationCache[targetLang] = {};
+    const langCache = translationCache[targetLang];
+
+    const uniqueTexts = Array.from(
+      new Set(
+        texts
+          .filter((t) => typeof t === 'string' && t.trim().length > 0 && t.trim().length <= 1500)
+          .map((t) => t.trim())
+      )
+    ).slice(0, 400);
+
+    const result = {};
+    const missing = [];
+    for (const txt of uniqueTexts) {
+      if (langCache[txt]) {
+        result[txt] = langCache[txt];
+      } else {
+        missing.push(txt);
+      }
+    }
+
+    if (missing.length > 0) {
+      const CONCURRENCY = 4;
+      let dirty = false;
+      for (let i = 0; i < missing.length; i += CONCURRENCY) {
+        const chunk = missing.slice(i, i + CONCURRENCY);
+        await Promise.all(
+          chunk.map(async (txt) => {
+            try {
+              const translated = await fetchSingleTranslation(txt, targetLang);
+              if (translated && typeof translated === 'string' && translated !== txt) {
+                langCache[txt] = translated;
+                result[txt] = translated;
+                dirty = true;
+              }
+            } catch {
+              // Do not cache failed lookups so they can retry cleanly
+            }
+          })
+        );
+      }
+      if (dirty) scheduleTranslationCacheSave();
+    }
+
+    return res.json({ translations: result });
+  } catch (err) {
+    console.error('Batch translation error:', err.message);
+    return res.json({ translations: {} });
+  }
+});
+
 // Serve frontend static build in production with gzip compression & asset caching
 const frontendDist = path.join(__dirname, '../frontend/dist');
 if (fs.existsSync(frontendDist)) {

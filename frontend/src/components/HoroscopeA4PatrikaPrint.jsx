@@ -412,16 +412,16 @@ export default function HoroscopeA4PatrikaPrint({
         </div>
       </div>
 
-      {/* Strict Single A4 Page (198mm x 285mm fitting inside A4 printable area with double border) */}
+      {/* Flexible A4 Page (expands cleanly to next page if Indic text exceeds 285mm — never clips!) */}
       <div className="w-full overflow-x-auto pb-4">
         <div
           id="astrojit-horoscope-1page"
-          className="w-[198mm] h-[285mm] mx-auto bg-white text-black p-[0.8mm] shadow-lg overflow-hidden print:shadow-none flex flex-col"
-          style={{ pageBreakAfter: 'avoid', breakInside: 'avoid' }}
+          className="w-[198mm] min-h-[285mm] h-auto mx-auto bg-white text-black p-[0.8mm] shadow-lg overflow-visible print:shadow-none flex flex-col"
+          style={{ overflow: 'visible' }}
         >
           {/* Thin Black Double Page Border */}
-          <div className="w-full flex-1 border border-black p-[0.8mm] flex flex-col min-h-0">
-            <div className="w-full flex-1 border border-black/70 px-[3.5mm] py-[2mm] flex flex-col justify-between gap-1 bg-white min-h-0">
+          <div className="w-full flex-1 border border-black p-[0.8mm] flex flex-col overflow-visible">
+            <div className="w-full flex-1 border border-black/70 px-[3.5mm] py-[2mm] flex flex-col justify-between gap-1 bg-white overflow-visible">
 
               {/* 1. HEADER – ASTROLOGY CENTRE DETAILS (Left: AstroJit Logo | Center: Astrologer Details | Right: Astrologer Logo Only) */}
               <div className="border-b border-black pb-1 shrink-0">

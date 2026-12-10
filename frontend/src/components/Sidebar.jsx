@@ -25,15 +25,8 @@ export default function Sidebar({
 }) {
   const { user, role, logout, hasModuleAccess } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { lang, t } = useLang();
+  const { lang, t, tr } = useLang();
   const [legalTab, setLegalTab] = useState(null);
-
-  const tr = (en, ta, kn, hi) => {
-    if (lang === 'ta') return ta || en;
-    if (lang === 'kn') return kn || en;
-    if (lang === 'hi') return hi || en;
-    return en;
-  };
 
   // Define modules according to user role
   const getModules = () => {

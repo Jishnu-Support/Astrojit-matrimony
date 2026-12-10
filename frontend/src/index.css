@@ -127,24 +127,42 @@
     background: white !important;
   }
 
-  /* One-Page Horoscope sheet */
+  /* Multi-Page & 1-Page Horoscope sheets — strictly NO text clipping; overflow flows cleanly to next page */
   .a4-booklet-sheet {
     page-break-after: always !important;
     break-after: page !important;
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    height: 282mm !important;
-    max-height: 282mm !important;
+    min-height: 282mm !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     box-sizing: border-box !important;
   }
 
-  .one-page-sheet {
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    page-break-after: avoid !important;
-    break-after: avoid !important;
+  .half-a4-sheet {
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+    min-height: 144mm !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+  }
+
+  .one-page-sheet,
+  #astrojit-horoscope-1page {
+    page-break-inside: auto !important;
+    break-inside: auto !important;
     width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     margin: 0 auto !important;
+  }
+
+  thead {
+    display: table-header-group !important;
   }
 
   /* Allow Thirukanitha Horoscope Section Accordion Buttons to print as clean headers */
@@ -185,4 +203,60 @@
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
+}
+
+/* ========================================================================= */
+/* STRICT NO-CLIPPING & INDIC-SCRIPT ADJUSTMENT FOR ALL HOROSCOPE PRINTS     */
+/* ========================================================================= */
+.half-a4-sheet *:not(.rounded-full):not(img):not(svg),
+#astrojit-horoscope-1page *:not(.rounded-full):not(img):not(svg) {
+  overflow: visible !important;
+}
+
+.half-a4-sheet table,
+#astrojit-horoscope-1page table {
+  width: 100% !important;
+  table-layout: auto !important;
+}
+
+.half-a4-sheet th,
+.half-a4-sheet td,
+#astrojit-horoscope-1page th,
+#astrojit-horoscope-1page td {
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  white-space: normal !important;
+}
+
+html[lang="ta"] .half-a4-sheet,
+html[lang="kn"] .half-a4-sheet,
+html[lang="hi"] .half-a4-sheet,
+html[lang="te"] .half-a4-sheet,
+html[lang="bn"] .half-a4-sheet {
+  font-size: 92%;
+  line-height: 1.28;
+}
+
+html[lang="ta"] .half-a4-sheet th,
+html[lang="ta"] .half-a4-sheet td,
+html[lang="kn"] .half-a4-sheet th,
+html[lang="kn"] .half-a4-sheet td,
+html[lang="hi"] .half-a4-sheet th,
+html[lang="hi"] .half-a4-sheet td,
+html[lang="te"] .half-a4-sheet th,
+html[lang="te"] .half-a4-sheet td,
+html[lang="bn"] .half-a4-sheet th,
+html[lang="bn"] .half-a4-sheet td {
+  padding-left: 3px !important;
+  padding-right: 3px !important;
+  font-size: 9.2px !important;
+  line-height: 1.25 !important;
+}
+
+html[lang="ta"] #astrojit-horoscope-1page,
+html[lang="kn"] #astrojit-horoscope-1page,
+html[lang="hi"] #astrojit-horoscope-1page,
+html[lang="te"] #astrojit-horoscope-1page,
+html[lang="bn"] #astrojit-horoscope-1page {
+  line-height: 1.26;
 }
