@@ -1530,11 +1530,7 @@ function normalizePlaceForMatch(place) {
   return String(raw).trim().toLowerCase().split(',')[0].trim();
 }
 
-function isExactFiveFieldClientMatch(c, { name, dob, dobTime, gender, dobPlace }) {
-  const nameA = (c?.name || '').trim().replace(/\s+/g, ' ').toLowerCase();
-  const nameB = (name || '').trim().replace(/\s+/g, ' ').toLowerCase();
-  if (!nameA || !nameB || nameA !== nameB) return false;
-
+function isFourFieldBirthMatch(c, { dob, dobTime, gender, dobPlace }) {
   const dobA = (c?.dob || '').trim();
   const dobB = (dob || '').trim();
   if (!dobA || !dobB || dobA !== dobB) return false;
@@ -1557,35 +1553,49 @@ function isExactFiveFieldClientMatch(c, { name, dob, dobTime, gender, dobPlace }
   return true;
 }
 
-// Global 5-field duplicate check across ALL clients (irrespective of referred astrologer)
+function isExactFiveFieldClientMatch(c, { name, dob, dobTime, gender, dobPlace }) {
+  const nameA = (c?.name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const nameB = (name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!nameA || !nameB || nameA !== nameB) return false;
+  return isFourFieldBirthMatch(c, { dob, dobTime, gender, dobPlace });
+}
+
+// Global 4-field birth match lookup across ALL clients (irrespective of astrologer)
+// Considers: DOB, Birth Time, Gender & Place of Birth — returns all matching clients for click-to-autofill
 app.post('/api/clients/check-duplicate', authenticate, (req, res) => {
   try {
-    const { name, dob, dobTime, gender, dobPlace, city } = req.body || {};
+    const { dob, dobTime, gender, dobPlace, city } = req.body || {};
     const resolvedPlace = (typeof dobPlace === 'string' ? dobPlace : (dobPlace?.name || city || '')).trim();
-    if (!name?.trim() || !dob?.trim() || !dobTime?.trim() || !gender?.trim() || !resolvedPlace) {
-      return res.json({ exists: false, client: null });
+    if (!dob?.trim() || !dobTime?.trim() || !gender?.trim() || !resolvedPlace) {
+      return res.json({ exists: false, matches: [], client: null });
     }
     const db = readDb();
-    const match = (db.clients || []).find((c) =>
-      isExactFiveFieldClientMatch(c, {
-        name,
+    const matchedList = (db.clients || []).filter((c) =>
+      isFourFieldBirthMatch(c, {
         dob,
         dobTime,
         gender,
         dobPlace: resolvedPlace,
       }),
     );
-    if (!match) {
-      return res.json({ exists: false, client: null });
+    if (!matchedList.length) {
+      return res.json({ exists: false, matches: [], client: null });
     }
-    const { passwordHash: _, ...safeMatch } = match;
-    const refAstro = (db.astrologers || []).find(
-      (a) => a.id === match.referredByAstrologerId || a.id === match.astrologerId,
-    );
+    const safeMatches = matchedList.map((match) => {
+      const { passwordHash: _, ...safeMatch } = match;
+      const refAstro = (db.astrologers || []).find(
+        (a) => a.id === match.referredByAstrologerId || a.id === match.astrologerId || a.id === match.registeredByAstrologerId,
+      );
+      return {
+        ...safeMatch,
+        referredByName: match.referredByAstrologerName || refAstro?.name || '',
+      };
+    });
     return res.json({
       exists: true,
-      client: safeMatch,
-      referredByName: match.referredByAstrologerName || refAstro?.name || '',
+      matches: safeMatches,
+      client: safeMatches[0],
+      referredByName: safeMatches[0]?.referredByName || '',
     });
   } catch (err) {
     console.error('Duplicate check error:', err);
@@ -2445,9 +2455,22 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
       ? (db.astrologers || []).find((a) => a.id === req.user.id || a.mobile === req.user.mobile)
       : null;
 
+    // Global Client ID lookup: if searching specifically by Client ID (CLI-XXXXXX),
+    // display that particular client's details irrespective of which astrologer owns them.
+    const compactQuery = rawQuery.replace(/[\s-]+/g, '').toLowerCase();
+    const isClientIdQuery = /^cli\d{3,}$/i.test(compactQuery);
+
     const matchedClients = (db.clients || [])
       .filter((c) => {
-        // DATA PRIVACY: If astrologer is searching, ONLY return clients belonging to this astrologer!
+        const cc = (c.clientCode || '').toLowerCase();
+        const ccCompact = cc.replace(/[\s-]+/g, '');
+
+        if (isClientIdQuery) {
+          return Boolean(ccCompact) && (ccCompact === compactQuery || ccCompact.includes(compactQuery));
+        }
+
+        // DATA PRIVACY: For non-Client-ID searches (name, mobile, DOB, place),
+        // ONLY return clients belonging to this astrologer!
         if (isAstrologer && currentAstro) {
           const isOwnClient =
             c.registeredByAstrologerId === currentAstro.id ||
@@ -2458,8 +2481,6 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
               c.astrologerReferralCode.toUpperCase() === currentAstro.referralCode.toUpperCase());
           if (!isOwnClient) return false;
         }
-
-        const cc = (c.clientCode || '').toLowerCase();
         const m = (c.mobile || '').toLowerCase();
         const n = (c.name || '').toLowerCase();
         const dob = (c.dob || '').toLowerCase();

@@ -80,12 +80,19 @@ export default function BirthDetailsIntakeCard({
   const [receiptModalData, setReceiptModalData] = useState(null);
   const [isRegistering, setIsRegistering] = useState(false);
 
-  // Live 5-field global duplicate check (Full Name + DOB + Birth Time + Gender + Place of Birth)
+  // Live 4-field global match list (DOB + Birth Time + Gender + Place of Birth — irrespective of astrologer)
+  // Lists matching existing clients so the astrologer can click one to autofill.
+  // Never shows when an existing client is already selected/loaded via search or click.
+  const [matchingClients, setMatchingClients] = useState([]);
   const [duplicateMatch, setDuplicateMatch] = useState(null);
-  const lastAutoFilledSigRef = useRef('');
 
   useEffect(() => {
-    const nameVal = (clientData.name || '').trim();
+    if (selectedExistingClient?.id || selectedExistingClient?.clientCode) {
+      setMatchingClients([]);
+      setDuplicateMatch(null);
+      return;
+    }
+
     const dobVal = (clientData.dob || '').trim();
     const genderVal = (clientData.gender || '').trim().toLowerCase();
     const placeVal = (typeof clientData.city === 'object' ? clientData.city?.name : (clientData.city || cityInput || '')).trim();
@@ -96,43 +103,39 @@ export default function BirthDetailsIntakeCard({
       clientData.timeState?.period || 'AM'
     );
 
-    if (!nameVal || !dobVal || !genderVal || !placeVal || !time24Val) {
+    if (!dobVal || !genderVal || !placeVal || !time24Val) {
+      setMatchingClients([]);
       setDuplicateMatch(null);
       return;
     }
 
-    const sig = `${nameVal.replace(/\s+/g, ' ').toLowerCase()}|${dobVal}|${time24Val}|${genderVal}|${placeVal.split(',')[0].trim().toLowerCase()}`;
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
         const res = await API.checkDuplicateClient({
-          name: nameVal,
           dob: dobVal,
           dobTime: time24Val,
           gender: genderVal,
           dobPlace: placeVal,
         });
         if (cancelled) return;
-        if (res?.exists && res?.client) {
-          setDuplicateMatch({ client: res.client, referredByName: res.referredByName || '' });
-          if (lastAutoFilledSigRef.current !== sig) {
-            lastAutoFilledSigRef.current = sig;
-            selectClient(res.client);
-          }
-        } else {
-          setDuplicateMatch(null);
-        }
+        const list = Array.isArray(res?.matches)
+          ? res.matches
+          : (res?.exists && res?.client ? [{ ...res.client, referredByName: res.referredByName || '' }] : []);
+        setMatchingClients(list);
+        if (!list.length) setDuplicateMatch(null);
       } catch {
         // ignore network hiccups during live typing
       }
-    }, 450);
+    }, 400);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
   }, [
-    clientData.name,
+    selectedExistingClient?.id,
+    selectedExistingClient?.clientCode,
     clientData.dob,
     clientData.gender,
     clientData.city,
@@ -289,10 +292,12 @@ export default function BirthDetailsIntakeCard({
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
+    setMatchingClients([]);
+    setDuplicateMatch(null);
     selectClient(c);
     setShowDropdown(false);
     setIsSearching(false);
-    setSearchQuery(`${c.name} (${c.mobile || formatDobDDMMYYYY(c.dob, '')})`);
+    setSearchQuery(`${c.name} (${c.clientCode || c.mobile || formatDobDDMMYYYY(c.dob, '')})`);
     setActionFeedback({
       type: 'success',
       message: isTa
@@ -1411,8 +1416,59 @@ Shubham Bhavatu! 🙏`;
           </div>
         </div>
 
-        {/* LIVE 5-FIELD DUPLICATE DETECTED BANNER */}
-        {duplicateMatch?.client && (
+        {/* LIVE 4-FIELD GLOBAL MATCHING CLIENTS LIST (CLICK TO AUTO-FILL) */}
+        {!isExistingClientSelected && matchingClients.length > 0 && (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-600 text-xs space-y-2">
+            <div className="flex items-center gap-2 font-black text-amber-950 dark:text-amber-100">
+              <CheckCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                {isTa
+                  ? `ஒரே பிறப்பு விவரங்கள் (பிறந்த தேதி, நேரம், பாலினம் & பிறந்த ஊர்) கொண்ட வாடிக்கையாளர் (${matchingClients.length}) — விவரங்களை நிரப்ப கிளிக் செய்யவும்:`
+                  : `Matching Registered Client${matchingClients.length > 1 ? 's' : ''} Found (DOB, Birth Time, Gender & Place of Birth) — Click to Auto-Fill:`}
+              </span>
+            </div>
+            <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+              {matchingClients.map((m) => (
+                <button
+                  key={m.id || m.clientCode || `${m.name}-${m.dob}`}
+                  type="button"
+                  onClick={() => handleSelectClient(m)}
+                  className="w-full text-left p-2.5 rounded-lg bg-white dark:bg-[#1E1815] hover:bg-amber-100/80 dark:hover:bg-amber-900/30 border border-amber-300/80 dark:border-amber-700/60 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-black text-stone-900 dark:text-amber-100 text-xs">{m.name}</span>
+                      {m.clientCode && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-mono text-[10px] font-bold border border-amber-300/60">
+                          {m.clientCode}
+                        </span>
+                      )}
+                      {m.referredByName && (
+                        <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400">
+                          • {isTa ? `ஜோதிடர்: ${m.referredByName}` : `Astrologer: ${m.referredByName}`}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-stone-600 dark:text-stone-300 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                      <span>{formatDobDDMMYYYY(m.dob, m.dob)}</span>
+                      <span>• {m.dobTime12 || m.dobTime}</span>
+                      <span className="capitalize">• {m.gender || 'male'}</span>
+                      <span>• {m.dobPlace || m.city || m.nativePlace || '-'}</span>
+                      {m.fatherName && <span>• {isTa ? 'தந்தை:' : 'Father:'} {m.fatherName}</span>}
+                      {m.mobile && <span>• +91 {m.mobile}</span>}
+                    </div>
+                  </div>
+                  <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#7A1A22] text-amber-100 text-[10px] font-bold">
+                    {isTa ? 'தானாக நிரப்ப கிளிக் செய்க' : 'Click to Auto-Fill'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* EXACT DUPLICATE SUBMIT FALLBACK BANNER (ONLY IF NOT ALREADY SELECTED) */}
+        {!isExistingClientSelected && duplicateMatch?.client && matchingClients.length === 0 && (
           <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-600 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <CheckCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -1423,17 +1479,21 @@ Shubham Bhavatu! 🙏`;
                     : `Already Registered: ${duplicateMatch.client.name} ${duplicateMatch.client.clientCode ? `(${duplicateMatch.client.clientCode})` : ''}`}
                 </div>
                 <div className="text-[11px] text-amber-900/80 dark:text-amber-200/80 font-medium">
-                  {isTa
-                    ? 'அனைத்து 5 பிறப்பு விவரங்களும் பொருந்தியுள்ளன. ஏற்கனவே உள்ள விவரங்கள் தானாக நிரப்பப்பட்டுள்ளன — நகல் பதிவு உருவாக்கப்படாது.'
-                    : 'All 5 details (Full Name, DOB, Birth Time, Gender & Place of Birth) matched an existing record. Details have been auto-filled — duplicate entry prevented.'}
                   {duplicateMatch.referredByName && (
-                    <span className="ml-1.5 font-bold text-amber-950 dark:text-amber-100">
-                      • {isTa ? `பரிந்துரைத்த ஜோதிடர்: ${duplicateMatch.referredByName}` : `Mapped Astrologer: ${duplicateMatch.referredByName}`}
+                    <span className="font-bold text-amber-950 dark:text-amber-100">
+                      {isTa ? `பரிந்துரைத்த ஜோதிடர்: ${duplicateMatch.referredByName}` : `Mapped Astrologer: ${duplicateMatch.referredByName}`}
                     </span>
                   )}
                 </div>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => handleSelectClient(duplicateMatch.client)}
+              className="shrink-0 px-3 py-1.5 rounded-lg bg-[#7A1A22] text-amber-100 text-[11px] font-bold cursor-pointer"
+            >
+              {isTa ? 'விவரங்களை நிரப்புக' : 'Load Client Details'}
+            </button>
           </div>
         )}
 
@@ -1451,7 +1511,7 @@ Shubham Bhavatu! 🙏`;
 
             {/* Button 2 FOR ASTROLOGER: Restrict duplicate if matched to existing registered person; otherwise Save/Update */}
             {!shouldHideLookup && (
-              duplicateMatch?.client ? (
+              !isExistingClientSelected && duplicateMatch?.client ? (
                 <button
                   type="button"
                   disabled
