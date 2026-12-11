@@ -17,6 +17,13 @@ const { readDb, writeDb, getPgStatus, initDb } = require('./db');
 const { getDailyPanchangam, calculateKundliMatch, calculateTamilPoruthams, evaluateChevvaiDosha, findMatchingNakshatrasForHoroscope } = require('./astroEngine');
 const { generatePanchangamMuhurthamSheet } = require('./services/panchangamSheetService');
 const { getHdfcConfig, createHdfcSession, getHdfcOrderStatus, verifyHdfcSignature } = require('./hdfcGateway');
+const {
+  getWhatsAppOtpConfig,
+  isWhatsAppOtpLive,
+  checkOtpRateLimit,
+  recordOtpSend,
+  sendWhatsAppOtp,
+} = require('./services/whatsappOtpService');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -354,8 +361,8 @@ app.post('/api/auth/register-otp/verify', (req, res) => {
   }
 });
 
-// Send login OTP (Passwordless / OTP login)
-app.post('/api/auth/login-otp/send', (req, res) => {
+// Send login OTP (Passwordless / OTP login — Meta WhatsApp Cloud API when enabled)
+app.post('/api/auth/login-otp/send', async (req, res) => {
   try {
     const { mobile, role = 'client' } = req.body;
     if (!mobile) {
@@ -383,17 +390,46 @@ app.post('/api/auth/login-otp/send', (req, res) => {
       });
     }
 
+    const deliveryMobile = clean10DigitMobile(account.mobile || cleanMobile);
+    const rateCheck = checkOtpRateLimit(deliveryMobile || cleanMobile, 'login');
+    if (!rateCheck.allowed) {
+      return res.status(429).json({
+        error: rateCheck.error,
+        retryAfterSeconds: rateCheck.retryAfterSeconds,
+      });
+    }
+
     const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    let delivery = { sent: false, mode: 'demo', channel: 'demo' };
+    try {
+      delivery = await sendWhatsAppOtp({
+        mobile: deliveryMobile,
+        otp: generatedOtp,
+        purpose: 'login',
+      });
+    } catch (waErr) {
+      return res.status(502).json({
+        error: waErr.message || 'Failed to deliver WhatsApp OTP. Please try again.',
+      });
+    }
+
+    recordOtpSend(deliveryMobile || cleanMobile, 'login');
     loginOtpStore.set(cleanMobile, {
       otp: generatedOtp,
       expiresAt: Date.now() + 5 * 60 * 1000,
       role,
+      attempts: 0,
     });
 
+    const isLive = delivery.mode === 'whatsapp';
     return res.json({
       success: true,
-      message: `Login OTP sent successfully to +91 ${cleanMobile}`,
-      demoOtp: generatedOtp,
+      channel: delivery.channel,
+      cooldownSeconds: 60,
+      message: isLive
+        ? `Login OTP sent to your WhatsApp (+91 ${deliveryMobile}). Valid for 5 minutes.`
+        : `Login OTP generated for +91 ${deliveryMobile || cleanMobile} (Demo mode — configure Meta WhatsApp Cloud API in backend/.env for live WhatsApp delivery).`,
+      ...(isLive ? {} : { demoOtp: generatedOtp }),
     });
   } catch (error) {
     console.error('Send login OTP error:', error);
@@ -414,15 +450,30 @@ app.post('/api/auth/login-otp/verify', (req, res) => {
     const cleanMobile = isCompany ? mobile.trim() : clean10DigitMobile(mobile);
     const cleanOtp = otp.trim();
     const record = loginOtpStore.get(cleanMobile);
+    const liveWhatsApp = isWhatsAppOtpLive();
 
-    const isValidOtp =
-      (record && record.otp === cleanOtp && Date.now() <= record.expiresAt) ||
-      cleanOtp === '7788' ||
-      cleanOtp === '1234';
+    if (record && Date.now() > record.expiresAt) {
+      loginOtpStore.delete(cleanMobile);
+      return res.status(400).json({ error: 'OTP has expired (5 minutes limit). Please request a new OTP.' });
+    }
+
+    const allowDemoBypass = !liveWhatsApp && (cleanOtp === '7788' || cleanOtp === '1234');
+    const isValidOtp = (record && record.otp === cleanOtp && Date.now() <= record.expiresAt) || allowDemoBypass;
 
     if (!isValidOtp) {
+      if (record) {
+        record.attempts = (record.attempts || 0) + 1;
+        if (record.attempts >= 5) {
+          loginOtpStore.delete(cleanMobile);
+          return res.status(429).json({ error: 'Too many invalid OTP attempts. Please request a new OTP.' });
+        }
+        loginOtpStore.set(cleanMobile, record);
+      }
       return res.status(400).json({ error: 'Invalid or expired OTP code. Please try again.' });
     }
+
+    // Consume OTP on successful verification (strictly one-time use)
+    if (record) loginOtpStore.delete(cleanMobile);
 
     if (isCompany) {
       const companyAdmin = findCompanyAdmin(db, cleanMobile);
@@ -895,9 +946,9 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 // --------------------------------------------------------------------------
-// FORGOT PASSWORD / ACCOUNT RECOVERY ENDPOINTS
+// FORGOT PASSWORD / ACCOUNT RECOVERY ENDPOINTS (Meta WhatsApp Cloud API when enabled)
 // --------------------------------------------------------------------------
-app.post('/api/auth/forgot-password/verify', (req, res) => {
+app.post('/api/auth/forgot-password/verify', async (req, res) => {
   try {
     const { role = 'client', mobile } = req.body;
     if (!mobile) {
@@ -925,29 +976,102 @@ app.post('/api/auth/forgot-password/verify', (req, res) => {
       });
     }
 
-    const maskedMobile = cleanMobile.length >= 4 
-      ? cleanMobile.slice(0, 2) + '****' + cleanMobile.slice(-4)
+    const deliveryMobile = clean10DigitMobile(account.mobile || cleanMobile);
+    const rateCheck = checkOtpRateLimit(deliveryMobile || cleanMobile, 'forgot_password');
+    if (!rateCheck.allowed) {
+      return res.status(429).json({
+        error: rateCheck.error,
+        retryAfterSeconds: rateCheck.retryAfterSeconds,
+      });
+    }
+
+    const maskedMobile = (deliveryMobile || cleanMobile).length >= 4
+      ? (deliveryMobile || cleanMobile).slice(0, 2) + '****' + (deliveryMobile || cleanMobile).slice(-4)
       : '****';
 
-    // Generate a real 6-digit OTP and store it with 10-min expiry
+    // Generate a 6-digit OTP and send via Meta WhatsApp Cloud API (when enabled)
     const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    let delivery = { sent: false, mode: 'demo', channel: 'demo' };
+    try {
+      delivery = await sendWhatsAppOtp({
+        mobile: deliveryMobile,
+        otp: generatedOtp,
+        purpose: 'forgot_password',
+      });
+    } catch (waErr) {
+      return res.status(502).json({
+        error: waErr.message || 'Failed to deliver WhatsApp OTP. Please try again.',
+      });
+    }
+
+    recordOtpSend(deliveryMobile || cleanMobile, 'forgot_password');
     forgotPasswordOtpStore.set(cleanMobile, {
       otp: generatedOtp,
-      expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
+      expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
       role,
+      attempts: 0,
     });
-    console.log(`[ForgotPwd] OTP generated for ${cleanMobile}: ${generatedOtp}`);
+    const isLive = delivery.mode === 'whatsapp';
+    if (!isLive) {
+      console.log(`[ForgotPwd] Demo OTP generated for ${cleanMobile}: ${generatedOtp}`);
+    }
 
     return res.json({
       success: true,
-      message: `Account verified for ${account.name || account.shopName || 'User'}. Verification OTP generated.`,
+      channel: delivery.channel,
+      cooldownSeconds: 60,
+      message: isLive
+        ? `Account verified for ${account.name || account.shopName || 'User'}. Password reset OTP sent to your WhatsApp (+91 ${maskedMobile}).`
+        : `Account verified for ${account.name || account.shopName || 'User'}. Verification OTP generated (Demo mode).`,
       name: account.name || account.shopName || account.contactPerson || 'User',
       maskedMobile,
-      demoOtp: generatedOtp, // shown in UI since no SMS gateway yet
+      ...(isLive ? {} : { demoOtp: generatedOtp }),
     });
   } catch (error) {
     console.error('Forgot password verify error:', error);
     return res.status(500).json({ error: 'Internal server error during account verification' });
+  }
+});
+
+// Super Admin: Check WhatsApp OTP config status & send a test OTP
+app.get('/api/admin/whatsapp-otp/status', authenticate, (req, res) => {
+  if (req.user?.role !== 'company') {
+    return res.status(403).json({ error: 'Super Admin access required.' });
+  }
+  const cfg = getWhatsAppOtpConfig();
+  return res.json({
+    enabled: cfg.enabled,
+    configured: cfg.configured,
+    live: cfg.live,
+    templateName: cfg.templateName,
+    langCode: cfg.langCode,
+    apiVersion: cfg.apiVersion,
+    hasPhoneNumberId: Boolean(cfg.phoneNumberId),
+    hasAccessToken: Boolean(cfg.accessToken),
+  });
+});
+
+app.post('/api/admin/whatsapp-otp/test', authenticate, async (req, res) => {
+  if (req.user?.role !== 'company') {
+    return res.status(403).json({ error: 'Super Admin access required.' });
+  }
+  try {
+    const { mobile } = req.body || {};
+    const cleanMobile = clean10DigitMobile(mobile);
+    if (!cleanMobile || cleanMobile.length !== 10) {
+      return res.status(400).json({ error: 'Please provide a valid 10-digit WhatsApp mobile number.' });
+    }
+    const testOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    const delivery = await sendWhatsAppOtp({ mobile: cleanMobile, otp: testOtp, purpose: 'admin_test' });
+    return res.json({
+      success: true,
+      delivery,
+      message: delivery.mode === 'whatsapp'
+        ? `Test WhatsApp OTP delivered to +91 ${cleanMobile} (wamid: ${delivery.messageId}).`
+        : `Demo mode active (WHATSAPP_OTP_ENABLED=false). Generated test OTP: ${testOtp}`,
+    });
+  } catch (err) {
+    return res.status(502).json({ error: err.message || 'WhatsApp OTP test failed.' });
   }
 });
 
@@ -974,9 +1098,15 @@ app.post('/api/auth/forgot-password/reset', (req, res) => {
     }
     if (Date.now() > otpRecord.expiresAt) {
       forgotPasswordOtpStore.delete(cleanMobile);
-      return res.status(400).json({ error: 'OTP has expired (10 minutes limit). Please request a new one.' });
+      return res.status(400).json({ error: 'OTP has expired (5 minutes limit). Please request a new one.' });
     }
     if (otpRecord.otp !== cleanOtp) {
+      otpRecord.attempts = (otpRecord.attempts || 0) + 1;
+      if (otpRecord.attempts >= 5) {
+        forgotPasswordOtpStore.delete(cleanMobile);
+        return res.status(429).json({ error: 'Too many invalid OTP attempts. Please request a new OTP.' });
+      }
+      forgotPasswordOtpStore.set(cleanMobile, otpRecord);
       return res.status(400).json({ error: 'Invalid OTP. Please check the code and try again.' });
     }
     // OTP is valid — consume it (one-time use)

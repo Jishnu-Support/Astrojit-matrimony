@@ -1829,6 +1829,10 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                 <button type="button" onClick={() => setLegalTab('privacy')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer font-semibold underline-offset-2 hover:underline">
                   {tr('Privacy Policy', 'தனியுரிமைக் கொள்கை')}
                 </button>
+                <span>•</span>
+                <button type="button" onClick={() => setLegalTab('refund')} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer font-semibold underline-offset-2 hover:underline">
+                  {tr('Refund & Cancellation', 'பணம் திரும்ப & ரத்து கொள்கை')}
+                </button>
               </div>
               <div className="pt-1 flex flex-wrap items-center gap-3">
                 <a

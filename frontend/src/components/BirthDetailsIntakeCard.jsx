@@ -55,6 +55,8 @@ export default function BirthDetailsIntakeCard({
   } = useClientBirth();
 
   const shouldHideLookup = Boolean(hideClientLookup || user?.role === 'client');
+  const selectedExistingClient = clientData.selectedClient;
+  const isExistingClientSelected = Boolean(selectedExistingClient?.id || selectedExistingClient?.clientCode);
 
   // Search state for previous clients
   const [searchQuery, setSearchQuery] = useState('');
@@ -743,9 +745,6 @@ Shubham Bhavatu! 🙏`;
       setIsRegistering(false);
     }
   };
-
-  const selectedExistingClient = clientData.selectedClient;
-  const isExistingClientSelected = Boolean(selectedExistingClient?.id || selectedExistingClient?.clientCode);
 
   const handleUpdateClientProfile = async () => {
     if (!clientData.name?.trim()) {
