@@ -3,7 +3,125 @@ import { Bell, Check, Sparkles, MessageCircle, ShieldCheck, Share2, Copy, Extern
 import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
+import { renderLocalizedWhatsappTemplate } from '../utils/multiLangDict';
 import Logo from './Logo';
+
+const MODAL_STRINGS = {
+  en: {
+    title: 'WhatsApp Daily Panchangam Alerts',
+    subtitle: 'Instant morning Panchang, Abhijit Muhurat & Rahu alerts on your mobile',
+    mobileLabel: 'WhatsApp / SMS Mobile Number *',
+    mobileHint: 'Daily sunrise alert will be dispatched to this WhatsApp number',
+    prefsTitle: 'Select Alert Preferences:',
+    pref1: 'Daily Morning Panchangam & Tithi at 06:00 AM',
+    pref2: 'Rahu Kalam Pre-Warning (30 mins before onset)',
+    pref3: 'Auspicious Abhijit Muhurat & Astrological Tips',
+    langLabel: 'WhatsApp Message Language:',
+    quickShare: 'Instant WhatsApp Share',
+    cancel: 'Cancel',
+    activate: 'Activate Free WhatsApp Alerts',
+    readyTitle: 'WhatsApp Dispatch Activated & Ready!',
+    readyDesc: 'Click below to open WhatsApp chat or share with family & friends.',
+    copy: 'Copy Text',
+    copied: 'Copied!',
+    done: 'Done & Close',
+  },
+  ta: {
+    title: 'வாட்ஸ்அப் தினசரி பஞ்சாங்க அறிவிப்புகள்',
+    subtitle: 'தினசரி காலை பஞ்சாங்கம், அபிஜித் முகூர்த்தம் & இராகு கால எச்சரிக்கை',
+    mobileLabel: 'வாட்ஸ்அப் / எஸ்எம்எஸ் மொபைல் எண் *',
+    mobileHint: 'உங்கள் எண்ணுக்கு தினசரி காலை 6:00 மணிக்கு பஞ்சாங்கம் அனுப்பப்படும்',
+    prefsTitle: 'அறிவிப்பு விருப்பங்களைத் தேர்ந்தெடுக்கவும்:',
+    pref1: 'தினசரி காலை பஞ்சாங்கம் & திதி (காலை 06:00)',
+    pref2: 'இராகு கால எச்சரிக்கை (தொடங்குவதற்கு 30 நிமிடங்களுக்கு முன்)',
+    pref3: 'சுப அபிஜித் முகூர்த்தம் & ஜோதிட வழிகாட்டுதல்',
+    langLabel: 'வாட்ஸ்அப் செய்தி மொழி:',
+    quickShare: 'உடனடி வாட்ஸ்அப் பகிர்வு',
+    cancel: 'ரத்து செய்',
+    activate: 'இலவச வாட்ஸ்அப் எச்சரிக்கையை இயக்குக',
+    readyTitle: 'வாட்ஸ்அப் செய்தி தயாராக உள்ளது!',
+    readyDesc: 'கீழே உள்ள பொத்தானை அழுத்தி வாட்ஸ்அப்பில் நேரடியாகத் திறக்கலாம்.',
+    copy: 'நகலெடு',
+    copied: 'நகலெடுக்கப்பட்டது!',
+    done: 'மூடுக',
+  },
+  kn: {
+    title: 'ವಾಟ್ಸಾಪ್ ದೈನಂದಿನ ಪಂಚಾಂಗ ಎಚ್ಚರಿಕೆಗಳು',
+    subtitle: 'ದೈನಂದಿನ ಬೆಳಗಿನ ಪಂಚಾಂಗ, ಅಭಿಜಿತ್ ಮುಹೂರ್ತ ಮತ್ತು ರಾಹು ಕಾಲದ ಮಾಹಿತಿ',
+    mobileLabel: 'ವಾಟ್ಸಾಪ್ / ಎಸ್‌ಎಂಎಸ್ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ *',
+    mobileHint: 'ನಿಮ್ಮ ಸಂಖ್ಯೆಗೆ ಪ್ರತಿದಿನ ಸೂರ್ಯೋದಯಕ್ಕೆ ಪಂಚಾಂಗ ತಲುಪಲಿದೆ',
+    prefsTitle: 'ಎಚ್ಚರಿಕೆ ಆದ್ಯತೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ:',
+    pref1: 'ದೈನಂದಿನ ಬೆಳಗಿನ ಪಂಚಾಂಗ ಮತ್ತು ತಿಥಿ (ಬೆಳಿಗ್ಗೆ 06:00)',
+    pref2: 'ರಾಹು ಕಾಲ ಮುನ್ನೆಚ್ಚರಿಕೆ (30 ನಿಮಿಷಗಳ ಮೊದಲು)',
+    pref3: 'ಶುಭ ಅಭಿಜಿತ್ ಮುಹೂರ್ತ ಮತ್ತು ಜ್ಯೋತಿಷ್ಯ ಸಲಹೆಗಳು',
+    langLabel: 'ವಾಟ್ಸಾಪ್ ಸಂದೇಶ ಭಾಷೆ:',
+    quickShare: 'ತಕ್ಷಣ ವಾಟ್ಸಾಪ್ ಹಂಚಿಕೆ',
+    cancel: 'ರದ್ದುಮಾಡಿ',
+    activate: 'ಉಚಿತ ವಾಟ್ಸಾಪ್ ಎಚ್ಚರಿಕೆ ಸಕ್ರಿಯಗೊಳಿಸಿ',
+    readyTitle: 'ವಾಟ್ಸಾಪ್ ಸಂದೇಶ ಸಿದ್ಧವಾಗಿದೆ!',
+    readyDesc: 'ವಾಟ್ಸಾಪ್‌ನಲ್ಲಿ ತಕ್ಷಣ ತೆರೆಯಲು ಕೆಳಗಿನ ಬಟನ್ ಕ್ಲಿಕ್ ಮಾಡಿ.',
+    copy: 'ನಕಲಿಸಿ',
+    copied: 'ನಕಲಿಸಲಾಗಿದೆ!',
+    done: 'ಮುಚ್ಚಿ',
+  },
+  hi: {
+    title: 'व्हाट्सएप दैनिक पंचांग अलर्ट',
+    subtitle: 'अपने मोबाइल पर तुरंत प्रातः पंचांग, अभिजीत मुहूर्त व राहु काल अलर्ट पाएं',
+    mobileLabel: 'व्हाट्सएप / एसएमएस मोबाइल नंबर *',
+    mobileHint: 'दैनिक सूर्योदय अलर्ट इस व्हाट्सएप नंबर पर भेजा जाएगा',
+    prefsTitle: 'अलर्ट प्राथमिकताएं चुनें:',
+    pref1: 'दैनिक प्रातः पंचांग व तिथि (सुबह 06:00 बजे)',
+    pref2: 'राहु काल पूर्व-चेतावनी (शुरू होने से 30 मिनट पहले)',
+    pref3: 'शुभ अभिजीत मुहूर्त एवं ज्योतिषीय सुझाव',
+    langLabel: 'व्हाट्सएप संदेश भाषा:',
+    quickShare: 'तुरंत व्हाट्सएप शेयर',
+    cancel: 'रद्द करें',
+    activate: 'मुफ्त व्हाट्सएप अलर्ट सक्रिय करें',
+    readyTitle: 'व्हाट्सएप संदेश तैयार है!',
+    readyDesc: 'व्हाट्सएप खोलने या परिवार व मित्रों से साझा करने के लिए नीचे क्लिक करें।',
+    copy: 'कॉपी करें',
+    copied: 'कॉपी हो गया!',
+    done: 'बंद करें',
+  },
+  te: {
+    title: 'వాట్సాప్ రోజువారీ పంచాంగం అలర్ట్‌లు',
+    subtitle: 'మీ మొబైల్‌లో ఉదయం పంచాంగం, అభిజిత్ ముహూర్తం & రాహు కాలం హెచ్చరికలు',
+    mobileLabel: 'వాట్సాప్ / ఎస్ఎంఎస్ మొబైల్ నంబర్ *',
+    mobileHint: 'రోజువారీ సూర్యోదయ అలర్ట్ ఈ వాట్సాప్ నంబర్‌కు పంపబడుతుంది',
+    prefsTitle: 'అలర్ట్ ప్రాధాన్యతలను ఎంచుకోండి:',
+    pref1: 'రోజువారీ ఉదయం పంచాంగం & తిథి (ఉదయం 06:00)',
+    pref2: 'రాహు కాలం ముందస్తు హెచ్చరిక (30 నిమిషాల ముందు)',
+    pref3: 'శుభ అభిజిత్ ముహూర్తం & జ్యోతిష్య సూచనలు',
+    langLabel: 'వాట్సాప్ సందేశ భాష:',
+    quickShare: 'తక్షణ వాట్సాప్ షేర్',
+    cancel: 'రద్దు చేయండి',
+    activate: 'ఉచిత వాట్సాప్ అలర్ట్‌లను ప్రారంభించండి',
+    readyTitle: 'వాట్సాప్ సందేశం సిద్ధంగా ఉంది!',
+    readyDesc: 'వాట్సాప్ తెరవడానికి లేదా కుటుంబంతో పంచుకోవడానికి క్రింద క్లిక్ చేయండి.',
+    copy: 'కాపీ చేయండి',
+    copied: 'కాపీ అయింది!',
+    done: 'మూసివేయండి',
+  },
+  bn: {
+    title: 'হোয়াটসঅ্যাপ দৈনিক পঞ্জিকা সতর্কতা',
+    subtitle: 'আপনার মোবাইলে প্রতিদিনের পঞ্জিকা, অভিজিৎ মুহূর্ত ও রাহু কালের বার্তা',
+    mobileLabel: 'হোয়াটসঅ্যাপ / এসএমএস মোবাইল নম্বর *',
+    mobileHint: 'প্রতিদিন সূর্যোদয়ে এই হোয়াটসঅ্যাপ নম্বরে বার্তা পাঠানো হবে',
+    prefsTitle: 'সতর্কতার পছন্দসমূহ নির্বাচন করুন:',
+    pref1: 'দৈনিক সকালের পঞ্জিকা ও তিথি (সকাল ০৬:০০)',
+    pref2: 'রাহু কাল পূর্ব-সতর্কতা (৩০ মিনিট আগে)',
+    pref3: 'শুভ অভিজিৎ মুহূর্ত ও জ্যোতিষ পরামর্শ',
+    langLabel: 'হোয়াটসঅ্যাপ বার্তার ভাষা:',
+    quickShare: 'তাৎক্ষণিক হোয়াটসঅ্যাপ শেয়ার',
+    cancel: 'বাতিল',
+    activate: 'বিনামূল্যে হোয়াটসঅ্যাপ সতর্কতা চালু করুন',
+    readyTitle: 'হোয়াটসঅ্যাপ বার্তা প্রস্তুত!',
+    readyDesc: 'হোয়াটসঅ্যাপ খুলতে বা শেয়ার করতে নিচে ক্লিক করুন।',
+    copy: 'কপি করুন',
+    copied: 'কপি হয়েছে!',
+    done: 'বন্ধ করুন',
+  },
+};
 
 const WHATSAPP_LANGUAGES = [
   { id: 'en', label: 'English' },
@@ -48,11 +166,22 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
 
   if (!isOpen) return null;
 
+  const ui = MODAL_STRINGS[shareLang] || MODAL_STRINGS.en;
+
+  const buildLocalWhatsappMessage = (targetLang = shareLang) => {
+    const customTpl = waTemplates?.[targetLang] || waTemplates?.en;
+    if (customTpl) {
+      return renderLocalizedWhatsappTemplate(customTpl, panchang, targetLang);
+    }
+    const fallbackTpl = `🌟 Astrojit Daily Vedic Panchangam & Kundli\nDate: {{date}}\nVaara: {{vaara}}\nTithi: {{tithi}}\nNakshatra: {{nakshatra}}\nAbhijit Muhurat: {{abhijit}}\nRahu Kalam: {{rahu}}\n{{url}}`;
+    return renderLocalizedWhatsappTemplate(fallbackTpl, panchang, targetLang);
+  };
+
   const handleSubscribe = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await API.subscribeAlerts({
+      await API.subscribeAlerts({
         mobile,
         receivePanchangam: receivePanchang,
         receiveRahuKalam,
@@ -60,13 +189,20 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
         lang: shareLang,
       });
 
-      setPreviewMsg(res.messagePreview);
-      setDirectUrl(res.whatsappDirectUrl);
-      setShareUrl(res.whatsappShareUrl);
+      const localizedMsg = buildLocalWhatsappMessage(shareLang);
+      let cleanPhone = (mobile || user?.mobile || '').replace(/\D/g, '');
+      if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
+      const dUrl = cleanPhone
+        ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(localizedMsg)}`
+        : `https://api.whatsapp.com/send?text=${encodeURIComponent(localizedMsg)}`;
+      const sUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(localizedMsg)}`;
 
-      // Open WhatsApp directly in new tab/app
-      if (res.whatsappDirectUrl) {
-        window.open(res.whatsappDirectUrl, '_blank');
+      setPreviewMsg(localizedMsg);
+      setDirectUrl(dUrl);
+      setShareUrl(sUrl);
+
+      if (dUrl) {
+        window.open(dUrl, '_blank');
       }
     } catch (err) {
       alert('Subscription failed: ' + err.message);
@@ -83,54 +219,10 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
     }
   };
 
-  const renderWhatsappTemplate = (tpl, targetLang = shareLang) => {
-    const isTa = targetLang === 'ta';
-    const map = {
-      '{{date}}': panchang?.formattedDate || new Date().toLocaleDateString(),
-      '{{tamilDate}}': isTa ? (panchang?.tamilDate?.fullTa || panchang?.tamilDate?.fullEn || '') : (panchang?.tamilDate?.fullEn || ''),
-      '{{city}}': panchang?.city || 'Chennai',
-      '{{vaara}}': panchang?.vaar?.name || panchang?.weekday?.name || '',
-      '{{vaaraLord}}': panchang?.vaar?.lord || panchang?.weekday?.lord || '',
-      '{{tithi}}': panchang?.tithi?.name || '',
-      '{{tithiEnd}}': panchang?.tithi?.endTime || '',
-      '{{paksha}}': panchang?.tithi?.paksha || '',
-      '{{nakshatra}}': panchang?.nakshatra?.name || '',
-      '{{nakshatraEnd}}': panchang?.nakshatra?.endTime || '',
-      '{{nakshatraLord}}': panchang?.nakshatra?.lord || '',
-      '{{yoga}}': panchang?.yoga?.name || '',
-      '{{karana}}': panchang?.karana?.name || '',
-      '{{amirthathiYogam}}': isTa ? (panchang?.amirthathiYogam?.ta || panchang?.amirthathiYogam?.en || '') : (panchang?.amirthathiYogam?.en || ''),
-      '{{nokkuNaal}}': isTa ? (panchang?.nokkuNaal?.ta || panchang?.nokkuNaal?.en || '') : (panchang?.nokkuNaal?.en || ''),
-      '{{soolam}}': isTa ? (panchang?.soolam?.labelTa || panchang?.soolam?.labelEn || '') : (panchang?.soolam?.labelEn || ''),
-      '{{nallaNeramMorning}}': panchang?.nallaNeram?.morning || '',
-      '{{nallaNeramEvening}}': panchang?.nallaNeram?.evening || '',
-      '{{gowriMorning}}': panchang?.gowriNallaNeram?.morning || '',
-      '{{gowriEvening}}': panchang?.gowriNallaNeram?.evening || '',
-      '{{abhijit}}': panchang?.timings?.abhijitMuhurat || '',
-      '{{brahmaMuhurat}}': panchang?.timings?.brahmaMuhurat || '',
-      '{{amritKalam}}': panchang?.timings?.amritKalam || '',
-      '{{rahu}}': panchang?.timings?.rahuKalam || panchang?.rahuKalam || '',
-      '{{yamagandam}}': panchang?.timings?.yamagandam || panchang?.yamagandam || '',
-      '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '',
-      '{{sunrise}}': panchang?.sunMoonTimes?.sunrise || '',
-      '{{sunset}}': panchang?.sunMoonTimes?.sunset || '',
-      '{{moonrise}}': panchang?.sunMoonTimes?.moonrise || '',
-      '{{moonset}}': panchang?.sunMoonTimes?.moonset || '',
-      '{{url}}': 'https://astrojit.co.in/',
-    };
-    let out = String(tpl || '');
-    for (const [k, v] of Object.entries(map)) {
-      out = out.split(k).join(v);
-    }
-    return out;
-  };
-
   const handleQuickShare = () => {
     let cleanPhone = (mobile || user?.mobile || '').replace(/\D/g, '');
     if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
-    const customTpl = waTemplates?.[shareLang] || waTemplates?.en;
-    const defaultText = `🌟 Astrojit Daily Vedic Panchangam & Kundli\nDate: ${panchang?.formattedDate || new Date().toLocaleDateString()}\nVaara: ${panchang?.vaar?.name || ''}\nTithi: ${panchang?.tithi?.name || ''}\nNakshatra: ${panchang?.nakshatra?.name || ''}\nAbhijit Muhurat: ${panchang?.timings?.abhijitMuhurat || ''}\nRahu Kalam: ${panchang?.timings?.rahuKalam || ''}\nhttps://astrojit.co.in/`;
-    const fallbackText = previewMsg || (customTpl ? renderWhatsappTemplate(customTpl, shareLang) : defaultText);
+    const fallbackText = previewMsg || buildLocalWhatsappMessage(shareLang);
     const url = cleanPhone
       ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(fallbackText)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(fallbackText)}`;
@@ -138,16 +230,16 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+    <div data-no-translate="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
       <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-6">
         <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-stone-800">
           <div>
             <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-stone-100 flex items-center gap-2">
               <MessageCircle className="w-5 h-5 text-emerald-600" />
-              <span>{lang === 'ta' ? 'வாட்ஸ்அப் பஞ்சாங்க அறிவிப்புகள்' : lang === 'kn' ? 'ವಾಟ್ಸಾಪ್ ಪಂಚಾಂಗ ಎಚ್ಚರಿಕೆಗಳು' : 'WhatsApp Daily Panchangam Alerts'}</span>
+              <span>{ui.title}</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-stone-400">
-              {lang === 'ta' ? 'தினசரி காலை பஞ்சாங்கம், அபிஜித் முகூர்த்தம் & இராகு கால எச்சரிக்கை' : lang === 'kn' ? 'ದೈನಂದಿನ ಬೆಳಗಿನ ಪಂಚಾಂಗ, ಅಭಿಜಿತ್ ಮುಹೂರ್ತ ಮತ್ತು ರಾಹು ಕಾಲದ ಮಾಹಿತಿ' : 'Instant morning Panchang, Abhijit Muhurat & Rahu alerts on your mobile'}
+              {ui.subtitle}
             </p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 text-lg font-bold px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-stone-800 transition-colors cursor-pointer">
@@ -161,10 +253,10 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
               <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
               <div>
                 <strong className="block text-emerald-900 dark:text-emerald-300 font-bold">
-                  {lang === 'ta' ? 'வாட்ஸ்அப் செய்தி தயாராக உள்ளது!' : lang === 'kn' ? 'ವಾಟ್ಸಾಪ್ ಸಂದೇಶ ಸಿದ್ಧವಾಗಿದೆ!' : 'WhatsApp Dispatch Activated & Ready!'}
+                  {ui.readyTitle}
                 </strong>
                 <span>
-                  {lang === 'ta' ? 'கீழே உள்ள பொத்தானை அழுத்தி வாட்ஸ்அப்பில் நேரடியாகத் திறக்கலாம்.' : lang === 'kn' ? 'ಕೆಳಗಿನ ಬಟನ್ ಕ್ಲಿಕ್ ಮಾಡಿ ವಾಟ್ಸಾಪ್‌ನಲ್ಲಿ ತಕ್ಷಣ ತೆರೆಯಿರಿ.' : 'Click below to open WhatsApp chat or share with family & friends.'}
+                  {ui.readyDesc}
                 </span>
               </div>
             </div>
@@ -211,7 +303,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                   className="bg-white dark:bg-[#1E1815] hover:bg-slate-100 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-300 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-stone-600 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-600 dark:text-stone-400" />}
-                  <span>{copied ? (lang === 'ta' ? 'நகலெடுக்கப்பட்டது!' : 'Copied!') : (lang === 'ta' ? 'நகலெடு' : 'Copy Text')}</span>
+                  <span>{copied ? ui.copied : ui.copy}</span>
                 </button>
               </div>
 
@@ -225,7 +317,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                 onClick={onClose}
                 className="bg-slate-100 dark:bg-stone-800/80 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-300 font-bold px-6 py-2 rounded-xl text-xs transition-colors cursor-pointer"
               >
-                {lang === 'ta' ? 'மூடுக' : lang === 'kn' ? 'ಮುಚ್ಚಿ' : 'Done & Close'}
+                {ui.done}
               </button>
             </div>
           </div>
@@ -233,7 +325,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
           <form onSubmit={handleSubscribe} className="space-y-4 mt-3 text-xs">
             <div>
               <label className="text-slate-800 dark:text-stone-200 font-bold block mb-1">
-                {lang === 'ta' ? 'வாட்ஸ்அப் மொபைல் எண் *' : lang === 'kn' ? 'ವಾಟ್ಸಾಪ್ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ *' : 'WhatsApp / SMS Mobile Number *'}
+                {ui.mobileLabel}
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-slate-500 dark:text-stone-400 font-semibold text-xs">+91</span>
@@ -247,13 +339,13 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                 />
               </div>
               <span className="text-[10px] text-slate-400 mt-1 block">
-                {lang === 'ta' ? 'உங்கள் எண்ணுக்கு தினசரி காலை 6:00 மணிக்கு பஞ்சாங்கம் அனுப்பப்படும்' : lang === 'kn' ? 'ನಿಮ್ಮ ಸಂಖ್ಯೆಗೆ ಪ್ರತಿದಿನ ಬೆಳಿಗ್ಗೆ 6:00 ಗಂಟೆಗೆ ಪಂಚಾಂಗ ತಲುಪಲಿದೆ' : 'Daily sunrise alert will be dispatched to this WhatsApp number'}
+                {ui.mobileHint}
               </span>
             </div>
 
             <div className="space-y-2.5 bg-slate-50 dark:bg-stone-900/70 p-3.5 rounded-2xl border border-slate-200 dark:border-stone-700">
               <span className="text-slate-700 dark:text-stone-300 font-bold block text-[11px] uppercase tracking-wider">
-                {lang === 'ta' ? 'அறிவிப்பு விருப்பங்களைத் தேர்ந்தெடுக்கவும்:' : lang === 'kn' ? 'ಎಚ್ಚರಿಕೆ ಆದ್ಯತೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ:' : 'Select Alert Preferences:'}
+                {ui.prefsTitle}
               </span>
 
               <label className="flex items-center gap-2.5 text-slate-700 dark:text-stone-300 cursor-pointer font-medium">
@@ -263,7 +355,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                   onChange={(e) => setReceivePanchang(e.target.checked)}
                   className="accent-emerald-600 w-4 h-4 rounded cursor-pointer"
                 />
-                <span>{lang === 'ta' ? 'தினசரி காலை பஞ்சாங்கம் & திதி (காலை 06:00)' : lang === 'kn' ? 'ದೈನಂದಿನ ಬೆಳಗಿನ ಪಂಚಾಂಗ ಮತ್ತು ತಿಥಿ (ಬೆಳಿಗ್ಗೆ 06:00)' : 'Daily Morning Panchangam & Tithi at 06:00 AM'}</span>
+                <span>{ui.pref1}</span>
               </label>
 
               <label className="flex items-center gap-2.5 text-slate-700 dark:text-stone-300 cursor-pointer font-medium">
@@ -273,7 +365,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                   onChange={(e) => setReceiveRahuKalam(e.target.checked)}
                   className="accent-emerald-600 w-4 h-4 rounded cursor-pointer"
                 />
-                <span>{lang === 'ta' ? 'இராகு கால எச்சரிக்கை (தொடங்குவதற்கு 30 நிமிடங்களுக்கு முன்)' : lang === 'kn' ? 'ರಾಹು ಕಾಲ ಮುನ್ನೆಚ್ಚರಿಕೆ (30 ನಿಮಿಷಗಳ ಮೊದಲು)' : 'Rahu Kalam Pre-Warning (30 mins before onset)'}</span>
+                <span>{ui.pref2}</span>
               </label>
 
               <label className="flex items-center gap-2.5 text-slate-700 dark:text-stone-300 cursor-pointer font-medium">
@@ -283,7 +375,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                   onChange={(e) => setReceiveHoroscope(e.target.checked)}
                   className="accent-emerald-600 w-4 h-4 rounded cursor-pointer"
                 />
-                <span>{lang === 'ta' ? 'சுப முகூர்த்தம் & நவரத்தின வழிகாட்டுதல்' : lang === 'kn' ? 'ಶುಭ ಮುಹೂರ್ತ ಮತ್ತು ರತ್ನ ಸಲಹೆಗಳು' : 'Auspicious Abhijit Muhurat & Astrological Tips'}</span>
+                <span>{ui.pref3}</span>
               </label>
             </div>
 
@@ -292,19 +384,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-700 dark:text-stone-300 font-bold text-[11px] uppercase tracking-wider flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>
-                    {lang === 'ta'
-                      ? 'வாட்ஸ்அப் செய்தி மொழி:'
-                      : lang === 'kn'
-                      ? 'ವಾಟ್ಸಾಪ್ ಸಂದೇಶ ಭಾಷೆ:'
-                      : lang === 'hi'
-                      ? 'व्हाट्सएप संदेश भाषा:'
-                      : lang === 'te'
-                      ? 'వాట్సాప్ సందేశ భాష:'
-                      : lang === 'bn'
-                      ? 'হোয়াটসঅ্যাপ বার্তার ভাষা:'
-                      : 'WhatsApp Message Language:'}
-                  </span>
+                  <span>{ui.langLabel}</span>
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -332,7 +412,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                 className="px-3.5 py-2 rounded-xl bg-teal-50 dark:bg-teal-950/35 hover:bg-teal-100 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800/50 transition-colors font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5" />
-                <span>{lang === 'ta' ? 'உடனடி பகிர்வு' : lang === 'kn' ? 'ತಕ್ಷಣ ಹಂಚಿಕೊಳ್ಳಿ' : 'Instant WhatsApp Share'}</span>
+                <span>{ui.quickShare}</span>
               </button>
 
               <div className="flex items-center gap-2 justify-end">
@@ -341,7 +421,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                   onClick={onClose}
                   className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700 transition-colors cursor-pointer"
                 >
-                  {t('cancelBtn') || 'Cancel'}
+                  {ui.cancel}
                 </button>
                 <button
                   type="submit"
@@ -349,7 +429,7 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-all shadow-md cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   {loading ? <Sparkles className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
-                  <span>{lang === 'ta' ? 'வாட்ஸ்அப் எச்சரிக்கையை இயக்குக' : lang === 'kn' ? 'ವಾಟ್ಸಾಪ್ ಎಚ್ಚರಿಕೆ ಸಕ್ರಿಯಗೊಳಿಸಿ' : 'Activate Free WhatsApp Alerts'}</span>
+                  <span>{ui.activate}</span>
                 </button>
               </div>
             </div>

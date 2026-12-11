@@ -223,9 +223,15 @@
 .half-a4-sheet td,
 #astrojit-horoscope-1page th,
 #astrojit-horoscope-1page td {
-  word-break: break-word !important;
-  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
   white-space: normal !important;
+}
+
+.half-a4-sheet td:first-child,
+#astrojit-horoscope-1page td:first-child {
+  word-break: keep-all !important;
+  overflow-wrap: normal !important;
 }
 
 html[lang="ta"] .half-a4-sheet,

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { API } from '../api';
 import { useLang } from '../i18n';
+import { renderLocalizedWhatsappTemplate } from '../utils/multiLangDict';
 
 const LANGUAGES = [
   { id: 'en', label: 'English' },
@@ -358,7 +359,7 @@ export default function WhatsappFormatPanel() {
   }, []);
 
   const currentTpl = waTemplates?.[waLang] || '';
-  const renderedPreview = renderTemplateText(currentTpl, livePanchang, waLang);
+  const renderedPreview = renderLocalizedWhatsappTemplate(currentTpl, livePanchang, waLang);
   const presets = buildPresets(waLang);
 
   const updateCurrentTpl = (val) => {

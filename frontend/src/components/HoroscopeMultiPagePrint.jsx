@@ -2704,76 +2704,50 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // ASSEMBLE GRAND TITLE SLIDE + AUTO-NUMBERED INDEX (TOC) + CHAPTER DIVIDERS
+    // ASSEMBLE AUTO-NUMBERED INDEX (TOC) + PER-TITLE DIVIDER SLIDES (1 TO 38)
     // =========================================================================
-    const BOOKLET_CHAPTERS = [
-      { id: 1, partEn: 'PART I', partTa: 'பகுதி I', titleEn: 'Birth Summary, Rasi & Divisional Charts', titleTa: 'பிறப்பு சுருக்கம், ராசி & வர்க்க சக்கரங்கள்', min: 1, max: 12 },
-      { id: 2, partEn: 'PART II', partTa: 'பகுதி II', titleEn: 'Vimshottari Dasha & Bhava Analysis', titleTa: 'விம்ஷோத்தரி தசா & பாவ ஆய்வு', min: 13, max: 14 },
-      { id: 3, partEn: 'PART III', partTa: 'பகுதி III', titleEn: 'Planetary Strengths — Shadbala, Bhava Bala & Ashtakavarga', titleTa: 'கிரக பலம் — ஷட்பலம், பாவ பலம் & அஷ்டவர்க்கம்', min: 15, max: 21 },
-      { id: 4, partEn: 'PART IV', partTa: 'பகுதி IV', titleEn: 'Horas, Upagrahas, Special Lagnas & Friendships', titleTa: 'ஹோரை, உபகிரகங்கள், சிறப்பு லக்னங்கள் & நட்பு', min: 22, max: 31 },
-      { id: 5, partEn: 'PART V', partTa: 'பகுதி V', titleEn: 'Pancha Pakshi, Tara Bala, Numerology & Classical Yogas', titleTa: 'பஞ்ச பட்சி, தாரா பலம், எண் கணிதம் & ஜாதக யோகங்கள்', min: 32, max: 38 },
-    ];
-
     const getSecIdFromPage = (pg) => {
-      const m = String(pg?.key || '').match(/^sec-(\d+)/);
+      const m = String(pg?.key || '').match(/^sec-(?:divider-)?(\d+)/);
       return m ? parseInt(m[1], 10) : null;
     };
 
     const coverPages = pages.filter((p) => String(p.key || '').startsWith('cover-'));
     const bodyPagesRaw = pages.filter((p) => !String(p.key || '').startsWith('cover-'));
 
-    // Build body pages with Chapter Divider Slides (each listing ALL titles in that chapter)
+    // Insert a dedicated Title Divider Slide before EACH AND EVERY selected section (01..38)
     const bodyWithDividers = [];
-    const insertedChapters = new Set();
+    const insertedSectionDividers = new Set();
 
     for (const pg of bodyPagesRaw) {
       const secId = getSecIdFromPage(pg);
-      if (includeDividerSlides && secId) {
-        const ch = BOOKLET_CHAPTERS.find((c) => secId >= c.min && secId <= c.max);
-        if (ch && !insertedChapters.has(ch.id)) {
-          insertedChapters.add(ch.id);
-          const chapterSections = HOROSCOPE_38_SECTIONS.filter(
-            (s) => s.id >= ch.min && s.id <= ch.max && selectedIds.includes(s.id)
-          );
+      if (includeDividerSlides && secId && !insertedSectionDividers.has(secId)) {
+        insertedSectionDividers.add(secId);
+        const secMeta = HOROSCOPE_38_SECTIONS.find((s) => s.id === secId);
+        if (secMeta) {
+          const cleanTitle = (isTa ? secMeta.titleTa : secMeta.titleEn).replace(/^\d+\.\s*/, '');
           bodyWithDividers.push({
-            key: `chapter-divider-${ch.id}`,
-            chapterId: ch.id,
+            key: `sec-divider-${secId}`,
             render: () => (
-              <div className="h-full flex flex-col justify-between bg-gradient-to-b from-[#FFFDF7] via-[#FAF3E0]/60 to-[#FFFDF7] p-2.5 rounded-sm border border-amber-400/60">
-                <div className="text-center border-b-2 border-[#7A1A22]/80 pb-2">
-                  <div className="inline-block px-3.5 py-0.5 rounded-full bg-[#7A1A22] text-amber-100 text-[10.5px] font-black tracking-widest uppercase mb-1">
-                    {isTa ? ch.partTa : ch.partEn}
-                  </div>
-                  <div className="text-[16px] font-black text-[#7A1A22] leading-snug">
-                    {isTa ? ch.titleTa : ch.titleEn}
-                  </div>
-                  <div className="text-[10.5px] font-semibold text-stone-600 mt-0.5">
-                    {isTa
-                      ? `இந்தப் பகுதியில் உள்ள தலைப்புகள் (${chapterSections.length})`
-                      : `Sections Included in This Chapter (${chapterSections.length})`}
-                  </div>
+              <div className="h-full flex flex-col justify-between items-center text-center bg-gradient-to-b from-[#FFFDF7] via-[#FAF3E0]/70 to-[#FFFDF7] p-4 rounded-sm border border-amber-400/70">
+                <div className="w-full flex items-center justify-between border-b border-amber-300/80 pb-1.5 text-[10.5px] font-bold text-amber-900/80">
+                  <span>{invocationText}</span>
+                  <span className="font-mono">{isTa ? `பிரிவு ${String(secId).padStart(2, '0')}` : `SECTION ${String(secId).padStart(2, '0')}`}</span>
                 </div>
 
-                {/* All Titles Included in This Chapter */}
-                <div className="my-2 flex-1 flex items-center">
-                  <div className={`w-full grid ${chapterSections.length > 5 ? 'grid-cols-2' : 'grid-cols-1 max-w-[140mm] mx-auto'} gap-1.5`}>
-                    {chapterSections.map((sec) => (
-                      <div
-                        key={sec.id}
-                        className="flex items-center gap-2 px-2.5 py-1.5 rounded bg-white border border-amber-300/80 shadow-2xs"
-                      >
-                        <span className="w-5 h-5 rounded bg-[#7A1A22] text-amber-100 text-[10px] font-black flex items-center justify-center shrink-0">
-                          {String(sec.id).padStart(2, '0')}
-                        </span>
-                        <span className="text-[11px] font-bold text-stone-900 leading-tight">
-                          {(isTa ? sec.titleTa : sec.titleEn).replace(/^\d+\.\s*/, '')}
-                        </span>
-                      </div>
-                    ))}
+                <div className="my-auto py-4 px-3 space-y-3 max-w-[165mm]">
+                  <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-br from-[#7A1A22] to-[#99222C] text-amber-100 text-[20px] font-black shadow-md border-2 border-amber-400">
+                    {String(secId).padStart(2, '0')}
                   </div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-amber-800">
+                    {isTa ? `✦ பிரிவு ${String(secId).padStart(2, '0')} ✦` : `✦ SECTION ${String(secId).padStart(2, '0')} ✦`}
+                  </div>
+                  <div className="text-[20px] font-black text-[#7A1A22] leading-snug">
+                    {cleanTitle}
+                  </div>
+                  <div className="w-28 h-[2px] bg-gradient-to-r from-transparent via-amber-500 to-transparent mx-auto" />
                 </div>
 
-                <div className="text-center text-[10px] font-bold text-amber-900/80 tracking-wider uppercase border-t border-amber-300/70 pt-1">
+                <div className="w-full text-center text-[10.5px] font-bold text-stone-700 tracking-wide border-t border-amber-300/80 pt-1.5">
                   {nativeName} • {dobDisplay} • {astrologerTitle}
                 </div>
               </div>
@@ -2969,7 +2943,7 @@ export default function HoroscopeMultiPagePrint({
             }`}
           >
             {includeDividerSlides ? <CheckSquare className="w-3.5 h-3.5" /> : <Square className="w-3.5 h-3.5" />}
-            <span>{isTa ? 'பகுதி தலைப்புப் பக்கங்கள்' : 'Chapter Divider Slides'}</span>
+            <span>{isTa ? 'தலைப்புப் பிரிவுப் பக்கங்கள்' : 'Title Divider Slides'}</span>
           </button>
         </div>
 

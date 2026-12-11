@@ -363,6 +363,72 @@ export const VEDIC_TERMS = [
   ['Chaturdashi', 'சதுர்தசி', 'ಚತುರ್ದಶಿ', 'चतुर्दशी', 'చతుర్దశి', 'চতুর্দশী'],
   ['Purnima', 'பௌர்ணமி', 'ಹುಣ್ಣಿಮೆ', 'पूर्णिमा', 'పౌర్ణమి', 'পূর্ণিমা'],
   ['Amavasya', 'அமாவாசை', 'ಅಮಾವಾಸ್ಯೆ', 'अमावस्या', 'అమావాస్య', 'অমাবস্যা'],
+
+  // 12 Gregorian Months
+  ['January', 'ஜனவரி', 'ಜನವರಿ', 'जनवरी', 'జనవరి', 'জানুয়ারি'],
+  ['February', 'பிப்ரவரி', 'ಫೆಬ್ರವರಿ', 'फ़रवरी', 'ఫిబ్రవరి', 'ফেব্রুয়ারি'],
+  ['March', 'மார்ச்', 'ಮಾರ್ಚ್', 'मार्च', 'మార్చి', 'মার্চ'],
+  ['April', 'ஏப்ரல்', 'ಏಪ್ರಿಲ್', 'अप्रैल', 'ఏప్రిల్', 'এপ্রিল'],
+  ['May', 'மே', 'ಮೇ', 'मई', 'మే', 'মে'],
+  ['June', 'ஜூன்', 'ಜೂನ್', 'जून', 'జూన్', 'জুন'],
+  ['July', 'ஜூலை', 'ಜುಲೈ', 'जुलाई', 'జూలై', 'জুলাই'],
+  ['August', 'ஆகஸ்ட்', 'ಆಗಸ್ಟ್', 'अगस्त', 'ఆగస్టు', 'আগস্ট'],
+  ['September', 'செப்டம்பர்', 'ಸೆಪ್ಟೆಂಬರ್', 'सितंबर', 'సెప్టెంబర్', 'সেপ্টেম্বর'],
+  ['October', 'அக்டோபர்', 'ಅಕ್ಟೋಬರ್', 'अक्टूबर', 'అక్టోబర్', 'অক্টোবর'],
+  ['November', 'நவம்பர்', 'ನವೆಂಬರ್', 'नवंबर', 'నవంబర్', 'নভেম্বর'],
+  ['December', 'டிசம்பர்', 'ಡಿಸೆಂಬರ್', 'दिसंबर', 'డిసెంబర్', 'ডিসেম্বর'],
+
+  // 27 Nitya Yogas & 11 Karanas
+  ['Vishkumbha', 'விஷ்கம்பம்', 'ವಿಷ್ಕುಂಭ', 'विष्कुम्भ', 'విష్కంభం', 'বিষ্কুম্ভ'],
+  ['Priti', 'பிரீதி', 'ಪ್ರೀತಿ', 'प्रीति', 'ప్రీతి', 'প্রীতি'],
+  ['Ayushman', 'ஆயுஷ்மான்', 'ಆಯುಷ್ಮಾನ್', 'आयुष्मान', 'ఆయుష్మాన్', 'আয়ুষ্মান'],
+  ['Saubhagya', 'சௌபாக்கியம்', 'ಸೌಭಾಗ್ಯ', 'सौभाग्य', 'సౌభాగ్యం', 'সৌভাগ্য'],
+  ['Shobhana', 'சோபனம்', 'ಶೋಭನ', 'शोभन', 'శోభనం', 'শোভন'],
+  ['Atiganda', 'அதிகண்டம்', 'ಅತಿಗಂಡ', 'अतिगण्ड', 'అతిగండం', 'অতিগণ্ড'],
+  ['Sukarma', 'சுகர்மம்', 'ಸುಕರ್ಮ', 'सुकर्मा', 'సుకర్మ', 'সুকর্মা'],
+  ['Dhriti', 'திருதி', 'ಧೃತಿ', 'धृति', 'ధృతి', 'ধৃতি'],
+  ['Shula', 'சூலம்', 'ಶೂಲ', 'शूल', 'శూలం', 'শূল'],
+  ['Ganda', 'கண்டம்', 'ಗಂಡ', 'गण्ड', 'గండం', 'গণ্ড'],
+  ['Vriddhi', 'விருத்தி', 'ವೃದ್ಧಿ', 'वृद्धि', 'వృద్ధి', 'বৃদ্ধি'],
+  ['Dhruva', 'துருவம்', 'ಧ್ರುವ', 'ध्रुव', 'ధ్రువం', 'ধ্রুব'],
+  ['Vyaghata', 'வியாகாதம்', 'ವ್ಯಾಘಾತ', 'व्याघात', 'వ్యాఘాతం', 'ব্যাঘাত'],
+  ['Harshana', 'ஹர்ஷணம்', 'ಹರ್ಷಣ', 'हर्षण', 'హర్షణం', 'হর্ষণ'],
+  ['Vajra', 'வஜ்ரம்', 'ವಜ್ರ', 'वज्र', 'వజ్రం', 'বজ্র'],
+  ['Siddhi', 'சித்தி', 'ಸಿದ್ಧಿ', 'सिद्धि', 'సిద్ధి', 'সিদ্ধি'],
+  ['Vyatipata', 'வியதீபாதம்', 'ವ್ಯತೀಪಾತ', 'व्यतीपात', 'వ్యతీపాతం', 'ব্যতীপাত'],
+  ['Variyan', 'வரீயான்', 'ವರೀಯಾನ್', 'वरीयान', 'వరీయాన్', 'বরীয়ান'],
+  ['Parigha', 'பரிகம்', 'ಪರಿಘ', 'परिघ', 'పరిఘం', 'পরিঘ'],
+  ['Shiva', 'சிவம்', 'ಶಿವ', 'शिव', 'శివం', 'শিব'],
+  ['Siddha', 'சித்தம்', 'ಸಿದ್ಧ', 'सिद्ध', 'సిద్ధం', 'সিদ্ধ'],
+  ['Sadhya', 'சாத்தியம்', 'ಸಾಧ್ಯ', 'साध्य', 'సాధ్యం', 'সাধ্য'],
+  ['Shubha', 'சுபம்', 'ಶುಭ', 'शुभ', 'శుభం', 'শুভ'],
+  ['Shukla', 'சுக்லம்', 'ಶುಕ್ಲ', 'शुक्ल', 'శుక్లం', 'শুক্ল'],
+  ['Brahma', 'பிரம்மம்', 'ಬ್ರಹ್ಮ', 'ब्रह्म', 'బ్రహ్మం', 'ব্রহ্ম'],
+  ['Indra', 'ஐந்திரம்', 'ಇಂದ್ರ', 'इन्द्र', 'ఇంద్రం', 'ইন্দ্র'],
+  ['Vaidhriti', 'வைதிருதி', 'ವೈಧೃತಿ', 'वैधृति', 'వైధృతి', 'বৈধৃতি'],
+  ['Bava', 'பவம்', 'ಬವ', 'बव', 'బవ', 'বব'],
+  ['Balava', 'பாலவம்', 'ಬಾಲವ', 'बालव', 'బాలవ', 'বালব'],
+  ['Kaulava', 'கௌலவம்', 'ಕೌಲವ', 'कौलव', 'కౌలవ', 'কৌলব'],
+  ['Taitila', 'தைதுலம்', 'ತೈತಿಲ', 'तैतिल', 'తైతుల', 'তৈতিল'],
+  ['Garaja', 'கரசை', 'ಗರಜ', 'गरज', 'గరజ', 'গরজ'],
+  ['Vanija', 'வணிசை', 'ವಣಿಜ', 'वणिज', 'వణిజ', 'বণিক'],
+  ['Vishti', 'பத்திரை', 'ವಿಷ್ಟಿ', 'विष्टि', 'విష్టి', 'বিষ্টি'],
+  ['Shakuni', 'சகுனி', 'ಶಕುನಿ', 'शकुनि', 'శకుని', 'শকুনি'],
+  ['Chatushpada', 'சதுஷ்பாதம்', 'ಚತುಷ್ಪಾದ', 'चतुष्पाद', 'చతుష్పాద', 'চতুষ্পদ'],
+  ['Naga', 'நாகவம்', 'ನಾಗ', 'नाग', 'నాగ', 'নাগ'],
+  ['Kimstughna', 'கிம்ஸ்துக்னம்', 'ಕಿಂಸ್ತುಘ್ನ', 'किंस्तुघ्न', 'కింస్తుఘ్న', 'কিংস্তুঘ্ন'],
+
+  // Directions & Common Panchangam Words
+  ['North', 'வடக்கு', 'ಉತ್ತರ', 'उत्तर', 'ఉత్తరం', 'উত্তর'],
+  ['South', 'தெற்கு', 'ದಕ್ಷಿಣ', 'दक्षिण', 'దక్షిణం', 'দক্ষিণ'],
+  ['East', 'கிழக்கு', 'ಪೂರ್ವ', 'पूर्व', 'తూర్పు', 'পূর্ব'],
+  ['West', 'மேற்கு', 'ಪಶ್ಚಿಮ', 'पश्चिम', 'పడమర', 'পশ্চিম'],
+  ['Remedy', 'பரிகாரம்', 'ಪರಿಹಾರ', 'उपाय', 'పరిహారం', 'প্রতিকার'],
+  ['Sesame Oil', 'நல்லெண்ணெய்', 'ಎಳ್ಳೆಣ್ಣೆ', 'तिल का तेल', 'నువ్వుల నూనె', 'তিলের তেল'],
+  ['Milk', 'பால்', 'ಹಾಲು', 'दूध', 'పాలు', 'দুধ'],
+  ['Curd', 'தயிர்', 'ಮೊಸರು', 'दही', 'పెరుగు', 'দই'],
+  ['Jaggery', 'வெல்லம்', 'ಬೆಲ್ಲ', 'गुड़', 'బెల్లం', 'গুড়'],
+  ['Chennai', 'சென்னை', 'ಚೆನ್ನೈ', 'चेन्नई', 'చెన్నై', 'চেন্নাই'],
 ];
 
 // Build fast lookup tables per language (case-insensitive exact map + compiled phrase regex)
@@ -461,6 +527,82 @@ function translateStructuredVedicValue(text, lang) {
   const re = new RegExp(`(?<![A-Za-z])(${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![A-Za-z])`, 'gi');
   out = out.replace(re, (m) => vedicLookup.get(m.toLowerCase()) || m);
   return out !== text ? out : null;
+}
+
+// Localize any Panchangam value string (Date, Vaara, Tithi, Nakshatra, Yoga, Karana, Soolam, etc.) into targetLang
+export function localizePanchangValue(value, lang) {
+  if (!value || typeof value !== 'string' || !lang || lang === 'en') return value || '';
+  const idx = LANG_INDEX[lang];
+  if (!idx || idx <= 0) return value;
+
+  const lookup = new Map();
+  for (const row of VEDIC_TERMS) {
+    if (row[0] && row[idx]) lookup.set(row[0].toLowerCase(), row[idx]);
+  }
+  lookup.set('paksha', ['Paksha', 'பக்ஷம்', 'ಪಕ್ಷ', 'पक्ष', 'పక్షం', 'পক্ষ'][idx]);
+  lookup.set('shukla', ['Shukla', 'சுக்ல', 'ಶುಕ್ಲ', 'शुक्ल', 'శుక్ల', 'শুক্ল'][idx]);
+  lookup.set('krishna', ['Krishna', 'கிருஷ்ண', 'ಕೃಷ್ಣ', 'कृष्ण', 'కృష్ణ', 'কৃষ্ণ'][idx]);
+  lookup.set('amirtha yogam', ['Amirtha Yogam', 'அமிர்த யோகம்', 'ಅಮೃತ ಯೋಗ', 'अमृत योग', 'అమృత యోగం', 'অমৃত যোগ'][idx]);
+  lookup.set('siddha yogam', ['Siddha Yogam', 'சித்த யோகம்', 'ಸಿದ್ಧ ಯೋಗ', 'सिद्ध योग', 'సిద్ధ యోగం', 'সিদ্ধ যোগ'][idx]);
+  lookup.set('marana yogam', ['Marana Yogam', 'மரண யோகம்', 'ಮರಣ ಯೋಗ', 'मरण योग', 'మరణ యోగం', 'মরণ যোগ'][idx]);
+  lookup.set('keel nokku naal', ['Keel Nokku Naal', 'கீழ் நோக்கு நாள்', 'ಕೀಳ್ ನೋಕ್ಕು ನಾಳ್', 'अधोमुख दिन', 'అధోముఖ దినం', 'অধোমুখ দিন'][idx]);
+  lookup.set('mel nokku naal', ['Mel Nokku Naal', 'மேல் நோக்கு நாள்', 'ಮೇಲ್ ನೋಕ್ಕು ನಾಳ್', 'ऊर्ध्वमुख दिन', 'ఊర్ధ్వముఖ దినం', 'ঊর্ধ্বমুখ দিন'][idx]);
+  lookup.set('sama nokku naal', ['Sama Nokku Naal', 'சம நோக்கு நாள்', 'ಸಮ ನೋಕ್ಕು ನಾಳ್', 'सममुख दिन', 'సమముఖ దినం', 'সমমুখ দিন'][idx]);
+
+  const keys = Array.from(lookup.keys()).sort((a, b) => b.length - a.length);
+  const re = new RegExp(`(?<![A-Za-z])(${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![A-Za-z])`, 'gi');
+  return value.replace(re, (m) => lookup.get(m.toLowerCase()) || m);
+}
+
+export function renderLocalizedWhatsappTemplate(tpl, panchang, lang = 'en') {
+  const isTa = lang === 'ta';
+  const loc = (v) => localizePanchangValue(v || '', lang);
+  const map = {
+    '{{date}}': loc(panchang?.formattedDate || new Date().toLocaleDateString()),
+    '{{tamilDate}}': isTa
+      ? (panchang?.tamilDate?.fullTa || panchang?.tamilDate?.fullEn || '')
+      : loc(panchang?.tamilDate?.fullEn || ''),
+    '{{city}}': loc(panchang?.city || 'Chennai'),
+    '{{vaara}}': loc(panchang?.vaar?.name || panchang?.weekday?.name || ''),
+    '{{vaaraLord}}': loc(panchang?.vaar?.lord || panchang?.weekday?.lord || ''),
+    '{{tithi}}': loc(panchang?.tithi?.name || ''),
+    '{{tithiEnd}}': panchang?.tithi?.endTime || '',
+    '{{paksha}}': loc(panchang?.tithi?.paksha || ''),
+    '{{nakshatra}}': loc(panchang?.nakshatra?.name || ''),
+    '{{nakshatraEnd}}': panchang?.nakshatra?.endTime || '',
+    '{{nakshatraLord}}': loc(panchang?.nakshatra?.lord || ''),
+    '{{yoga}}': loc(panchang?.yoga?.name || ''),
+    '{{karana}}': loc(panchang?.karana?.name || ''),
+    '{{amirthathiYogam}}': isTa
+      ? (panchang?.amirthathiYogam?.ta || panchang?.amirthathiYogam?.en || '')
+      : loc(panchang?.amirthathiYogam?.en || ''),
+    '{{nokkuNaal}}': isTa
+      ? (panchang?.nokkuNaal?.ta || panchang?.nokkuNaal?.en || '')
+      : loc(panchang?.nokkuNaal?.en || ''),
+    '{{soolam}}': isTa
+      ? (panchang?.soolam?.labelTa || panchang?.soolam?.labelEn || '')
+      : loc(panchang?.soolam?.labelEn || ''),
+    '{{nallaNeramMorning}}': panchang?.nallaNeram?.morning || '',
+    '{{nallaNeramEvening}}': panchang?.nallaNeram?.evening || '',
+    '{{gowriMorning}}': panchang?.gowriNallaNeram?.morning || '',
+    '{{gowriEvening}}': panchang?.gowriNallaNeram?.evening || '',
+    '{{abhijit}}': panchang?.timings?.abhijitMuhurat || '',
+    '{{brahmaMuhurat}}': panchang?.timings?.brahmaMuhurat || '',
+    '{{amritKalam}}': panchang?.timings?.amritKalam || '',
+    '{{rahu}}': panchang?.timings?.rahuKalam || panchang?.rahuKalam || '',
+    '{{yamagandam}}': panchang?.timings?.yamagandam || panchang?.yamagandam || '',
+    '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '',
+    '{{sunrise}}': panchang?.sunMoonTimes?.sunrise || '',
+    '{{sunset}}': panchang?.sunMoonTimes?.sunset || '',
+    '{{moonrise}}': panchang?.sunMoonTimes?.moonrise || '',
+    '{{moonset}}': panchang?.sunMoonTimes?.moonset || '',
+    '{{url}}': 'https://astrojit.co.in/',
+  };
+  let out = String(tpl || '');
+  for (const [k, v] of Object.entries(map)) {
+    out = out.split(k).join(v);
+  }
+  return out;
 }
 
 export function translateTextToLang(text, lang) {
