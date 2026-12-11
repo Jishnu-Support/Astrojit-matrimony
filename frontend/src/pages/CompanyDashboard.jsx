@@ -842,8 +842,10 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       if (clientReferralFilter === 'direct' && cl.astrologerReferralCode) return false;
                       if (clientReferralFilter !== 'all' && clientReferralFilter !== 'direct' && cl.astrologerReferralCode !== clientReferralFilter) return false;
                       if (q) {
+                        const qCompact = q.replace(/[\s-]+/g, '');
+                        const ccCompact = (cl.clientCode || '').replace(/[\s-]+/g, '').toLowerCase();
                         const hay = `${cl.name || ''} ${cl.mobile || ''} ${cl.clientCode || ''} ${cl.dobPlace || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''}`.toLowerCase();
-                        if (!hay.includes(q)) return false;
+                        if (!hay.includes(q) && !(ccCompact && ccCompact.includes(qCompact))) return false;
                       }
                       return true;
                     });

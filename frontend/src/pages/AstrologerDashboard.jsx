@@ -559,7 +559,34 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   const [copiedCode, setCopiedCode] = useState(false);
   const [referredData, setReferredData] = useState({ totalReferred: 0, clients: [] });
   const [referredCategoryFilter, setReferredCategoryFilter] = useState('all'); // 'all' | 'horoscope' | 'matchmaking'
+  const [referredSearchQuery, setReferredSearchQuery] = useState('');
+  const [referredGlobalMatches, setReferredGlobalMatches] = useState([]);
   const [loadingReferred, setLoadingReferred] = useState(false);
+
+  // Global Client ID (CLI-...) lookup inside My Clients / Referrals search bar
+  useEffect(() => {
+    const raw = referredSearchQuery.trim();
+    const compact = raw.replace(/[\s-]+/g, '').toLowerCase();
+    if (!/^cli\d{2,}$/i.test(compact)) {
+      setReferredGlobalMatches([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await API.searchClients(raw);
+        if (!cancelled) {
+          setReferredGlobalMatches(Array.isArray(res?.clients) ? res.clients : []);
+        }
+      } catch {
+        if (!cancelled) setReferredGlobalMatches([]);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [referredSearchQuery]);
 
   // Instantly load/refresh referred clients list
   const loadReferredClients = useCallback(async () => {
@@ -1734,7 +1761,7 @@ Shubham Bhavatu! 🙏`;
                   type="text"
                   value={selfBookClientQuery}
                   onChange={(e) => handleSelfBookClientSearch(e.target.value)}
-                  placeholder={lang === 'ta' ? 'பெயர் அல்லது மொபைல் எண்...' : 'Type client name or mobile...'}
+                  placeholder={lang === 'ta' ? 'Client ID (CLI-...), பெயர் அல்லது மொபைல் எண்...' : 'Type Client ID (CLI-...), name or mobile...'}
                   className="w-full bg-white dark:bg-stone-900 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 font-medium"
                 />
                 {selfBookClientResults.length > 0 && !selfBookSelectedClient && (
@@ -4308,44 +4335,94 @@ Shubham Bhavatu! 🙏`;
             </div>
           </div>
 
-          {referredData.clients.length === 0 ? (
-            <div className="text-center py-10 text-slate-400 text-xs">
-              {t('noReferredClientsYet')}
-            </div>
-          ) : (() => {
+          {(() => {
             const getClientCats = (cl) => (Array.isArray(cl.categories) && cl.categories.length ? cl.categories : [cl.clientCategory || 'horoscope']);
             const horoscopeClientsCount = referredData.clients.filter((cl) => getClientCats(cl).includes('horoscope')).length;
             const matchmakingClientsCount = referredData.clients.filter((cl) => getClientCats(cl).includes('matchmaking')).length;
-            const filteredReferredClients = referredData.clients.filter((cl) => {
-              if (referredCategoryFilter === 'all') return true;
-              return getClientCats(cl).includes(referredCategoryFilter);
+            const q = referredSearchQuery.trim().toLowerCase();
+            const qCompact = q.replace(/[\s-]+/g, '');
+            const isGlobalCliSearch = /^cli\d{2,}$/i.test(qCompact);
+
+            const baseClients = isGlobalCliSearch
+              ? (() => {
+                  const merged = [...referredGlobalMatches];
+                  const seen = new Set(merged.map((m) => m.id || m.clientCode));
+                  for (const cl of referredData.clients) {
+                    const ccCompact = (cl.clientCode || '').replace(/[\s-]+/g, '').toLowerCase();
+                    if (ccCompact && ccCompact.includes(qCompact) && !seen.has(cl.id || cl.clientCode)) {
+                      seen.add(cl.id || cl.clientCode);
+                      merged.push(cl);
+                    }
+                  }
+                  return merged;
+                })()
+              : referredData.clients;
+
+            const filteredReferredClients = baseClients.filter((cl) => {
+              if (!isGlobalCliSearch && referredCategoryFilter !== 'all' && !getClientCats(cl).includes(referredCategoryFilter)) {
+                return false;
+              }
+              if (q && !isGlobalCliSearch) {
+                const hay = `${cl.clientCode || ''} ${cl.name || ''} ${cl.mobile || ''} ${cl.dobPlace || ''} ${cl.dob || ''}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+              }
+              return true;
             });
+
             return (
               <div className="space-y-3">
-                {/* Category Differentiation Tabs */}
-                <div className="flex flex-wrap items-center gap-2 pb-1">
-                  {[
-                    { id: 'all', label: lang === 'ta' ? `அனைத்தும் (${referredData.clients.length})` : `All Clients (${referredData.clients.length})` },
-                    { id: 'horoscope', label: lang === 'ta' ? `ஜாதக வாடிக்கையாளர்கள் (${horoscopeClientsCount})` : `Horoscope Clients (${horoscopeClientsCount})` },
-                    { id: 'matchmaking', label: lang === 'ta' ? `திருமணப் பொருத்த வாடிக்கையாளர்கள் (${matchmakingClientsCount})` : `Marriage Match Making Clients (${matchmakingClientsCount})` }
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setReferredCategoryFilter(tab.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                        referredCategoryFilter === tab.id
-                          ? (tab.id === 'matchmaking'
-                              ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
-                              : 'bg-indigo-600 text-white border-indigo-600 shadow-xs')
-                          : 'bg-slate-50 dark:bg-stone-900 text-slate-700 dark:text-stone-300 border-slate-200 dark:border-stone-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+                {/* Category Differentiation Tabs + Global Client ID Search Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      { id: 'all', label: lang === 'ta' ? `அனைத்தும் (${referredData.clients.length})` : `All Clients (${referredData.clients.length})` },
+                      { id: 'horoscope', label: lang === 'ta' ? `ஜாதக வாடிக்கையாளர்கள் (${horoscopeClientsCount})` : `Horoscope Clients (${horoscopeClientsCount})` },
+                      { id: 'matchmaking', label: lang === 'ta' ? `திருமணப் பொருத்த வாடிக்கையாளர்கள் (${matchmakingClientsCount})` : `Marriage Match Making Clients (${matchmakingClientsCount})` }
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setReferredCategoryFilter(tab.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                          referredCategoryFilter === tab.id
+                            ? (tab.id === 'matchmaking'
+                                ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                                : 'bg-indigo-600 text-white border-indigo-600 shadow-xs')
+                            : 'bg-slate-50 dark:bg-stone-900 text-slate-700 dark:text-stone-300 border-slate-200 dark:border-stone-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative w-full sm:w-72">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={referredSearchQuery}
+                      onChange={(e) => setReferredSearchQuery(e.target.value)}
+                      placeholder={lang === 'ta' ? 'Client ID (CLI-...), பெயர், மொபைல்...' : 'Search Client ID (CLI-...), Name, Mobile...'}
+                      className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-medium text-slate-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    />
+                    {referredSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setReferredSearchQuery('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
+                {filteredReferredClients.length === 0 ? (
+                  <div className="text-center py-10 text-slate-400 text-xs">
+                    {referredSearchQuery
+                      ? (lang === 'ta' ? 'பொருந்தும் வாடிக்கையாளர் கிடைக்கவில்லை.' : 'No matching client found.')
+                      : t('noReferredClientsYet')}
+                  </div>
+                ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
@@ -4462,6 +4539,7 @@ Shubham Bhavatu! 🙏`;
                 </tbody>
               </table>
             </div>
+                )}
               </div>
             );
           })()}

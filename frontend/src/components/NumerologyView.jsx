@@ -393,6 +393,7 @@ export default function NumerologyView() {
 
   // Referred Clients Quick-Search State (for Astrologer)
   const [referredClients, setReferredClients] = useState([]);
+  const [globalClientMatches, setGlobalClientMatches] = useState([]);
   const [clientSearch, setClientSearch] = useState('');
   const [showClientDropdown, setShowClientDropdown] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
@@ -410,13 +411,57 @@ export default function NumerologyView() {
     return () => { active = false; };
   }, [role]);
 
+  // Global Client ID (CLI-...) lookup irrespective of astrologer
+  useEffect(() => {
+    if (role !== 'astrologer') return;
+    const raw = clientSearch.trim();
+    const compact = raw.replace(/[\s-]+/g, '').toLowerCase();
+    if (!/^cli\d{2,}$/i.test(compact)) {
+      setGlobalClientMatches([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await API.searchClients(raw);
+        if (!cancelled) {
+          setGlobalClientMatches(Array.isArray(res?.clients) ? res.clients : []);
+        }
+      } catch {
+        if (!cancelled) setGlobalClientMatches([]);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [role, clientSearch]);
+
   const filteredClients = useMemo(() => {
     const q = clientSearch.trim().toLowerCase();
+    const qCompact = q.replace(/[\s-]+/g, '');
     if (!q) return referredClients.slice(0, 12);
-    return referredClients
-      .filter((c) => (c.name || '').toLowerCase().includes(q) || (c.mobile || '').includes(q))
-      .slice(0, 12);
-  }, [referredClients, clientSearch]);
+    const localHits = referredClients.filter((c) => {
+      const cc = (c.clientCode || '').toLowerCase();
+      const ccCompact = cc.replace(/[\s-]+/g, '');
+      return (
+        (c.name || '').toLowerCase().includes(q) ||
+        (c.mobile || '').includes(q) ||
+        cc.includes(q) ||
+        (ccCompact && ccCompact.includes(qCompact))
+      );
+    });
+    const merged = [...globalClientMatches];
+    const seen = new Set(merged.map((m) => m.id || m._id || m.clientCode));
+    for (const c of localHits) {
+      const key = c.id || c._id || c.clientCode;
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(c);
+      }
+    }
+    return merged.slice(0, 12);
+  }, [referredClients, globalClientMatches, clientSearch]);
 
   const handleSelectReferredClient = (client) => {
     if (!client) return;
@@ -812,9 +857,9 @@ export default function NumerologyView() {
                   setShowClientDropdown(true);
                 }}
                 placeholder={
-                  referredClients.length
-                    ? (isTa ? `பெயர் அல்லது மொபைல் எண் தேடுங்கள் (${referredClients.length} வாடிக்கையாளர்கள்)...` : `Search client by name or mobile (${referredClients.length} referred clients)...`)
-                    : (isTa ? 'பரிந்துரைக்கப்பட்ட வாடிக்கையாளர்கள் இல்லை' : 'No referred clients loaded yet')
+                  isTa
+                    ? `Client ID (CLI-...), பெயர் அல்லது மொபைல் எண் தேடுங்கள்...`
+                    : `Search by Client ID (CLI-...), Name or Mobile...`
                 }
                 className="w-full pl-9 pr-8 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-[#FFFDF7] dark:bg-stone-900 text-xs font-semibold"
               />
@@ -842,7 +887,14 @@ export default function NumerologyView() {
                       className="w-full text-left px-3.5 py-2 hover:bg-amber-50 dark:hover:bg-amber-950/30 flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <div>
-                        <div className="text-xs font-bold text-[#7A1A22] dark:text-amber-300">{c.name || '---'}</div>
+                        <div className="text-xs font-bold text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                          <span>{c.name || '---'}</span>
+                          {c.clientCode && (
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-100/80 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200">
+                              {c.clientCode}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-stone-500">
                           {c.mobile || ''} {c.dob ? `• DOB: ${String(c.dob).slice(0, 10)}` : ''}
                         </div>

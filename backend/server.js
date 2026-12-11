@@ -2588,7 +2588,7 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
     // Global Client ID lookup: if searching specifically by Client ID (CLI-XXXXXX),
     // display that particular client's details irrespective of which astrologer owns them.
     const compactQuery = rawQuery.replace(/[\s-]+/g, '').toLowerCase();
-    const isClientIdQuery = /^cli\d{3,}$/i.test(compactQuery);
+    const isClientIdQuery = /^cli\d{2,}$/i.test(compactQuery);
 
     const matchedClients = (db.clients || [])
       .filter((c) => {
