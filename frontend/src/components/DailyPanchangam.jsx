@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import TabDisclaimer from './TabDisclaimer';
 import { Sun, Moon, ShieldAlert, Award, ChevronLeft, ChevronRight, Sparkles, MessageCircle, MapPin, Search, X, Printer, Clock } from 'lucide-react';
 import { useLang } from '../i18n';
 import { API } from '../api';
@@ -2615,6 +2616,7 @@ export default function DailyPanchangam() {
 
       <AlertsSubscriptionModal isOpen={showAlertModal} onClose={() => setShowAlertModal(false)} panchang={panchang} />
       <AdBannerSlot placement="panchangam" />
+      <TabDisclaimer variant="panchangam" />
     </div>
   );
 }

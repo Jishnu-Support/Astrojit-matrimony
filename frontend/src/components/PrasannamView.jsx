@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import TabDisclaimer from './TabDisclaimer';
 import {
   Compass,
   Clock,
@@ -1023,6 +1024,7 @@ export default function PrasannamView() {
           </div>
         </div>
       )}
+      <TabDisclaimer variant="prasannam" />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import TabDisclaimer from './TabDisclaimer';
 import {
   Search,
   MapPin,
@@ -1692,6 +1693,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
         </div>
       )}
       <AdBannerSlot placement="muhurtham" />
+      <TabDisclaimer variant="panchangam" />
     </div>
   );
 }

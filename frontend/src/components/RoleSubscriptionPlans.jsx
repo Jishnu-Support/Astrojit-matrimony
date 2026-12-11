@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import TabDisclaimer from './TabDisclaimer';
 import {
   CreditCard,
   CheckCircle2,
@@ -603,6 +604,7 @@ export default function RoleSubscriptionPlans() {
           })}
         </div>
       )}
+      <TabDisclaimer variant="subscription" />
     </div>
   );
 }

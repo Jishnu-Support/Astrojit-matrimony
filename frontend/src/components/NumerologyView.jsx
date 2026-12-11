@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import TabDisclaimer from './TabDisclaimer';
 import {
   Baby, Car, Briefcase, Hash, Printer, Sparkles, Plus, Trash2,
   CheckCircle2, AlertTriangle, XCircle, Grid3X3, Wand2, ArrowRight, RotateCcw,
@@ -2170,6 +2171,7 @@ export default function NumerologyView() {
         </>
         )}
       </div>
+      <TabDisclaimer variant="numerology" />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import TabDisclaimer from './TabDisclaimer';
 import { Sparkles, Compass, Send, CheckCircle2, X, AlertCircle, Calendar, User, Heart } from 'lucide-react';
 import { useLang } from '../i18n';
 import { API } from '../api';
@@ -294,6 +295,7 @@ export default function AstrologerConsultationModal({
                 <span>{submitting ? tr('Submitting...', 'அனுப்பப்படுகிறது...') : tr('Submit Consultation Request', 'ஆய்வுக் கோரிக்கை சமர்ப்பி')}</span>
               </button>
             </div>
+            <TabDisclaimer variant="consultation" className="mt-2" />
           </form>
         )}
       </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import TabDisclaimer from './TabDisclaimer';
 import { getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import {
   Heart,
@@ -1800,6 +1801,7 @@ export default function KundliMatchmaking() {
           </div>
         )}
       </div>
+      <TabDisclaimer variant="matchmaking" />
     </div>
   );
 }

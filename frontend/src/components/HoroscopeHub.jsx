@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import TabDisclaimer from './TabDisclaimer';
 import {
   Sparkles,
   Printer,
@@ -256,6 +257,7 @@ export default function HoroscopeHub({
           )}
         </div>
       )}
+      <TabDisclaimer variant="horoscope" />
     </div>
   );
 }

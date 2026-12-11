@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import TabDisclaimer from './TabDisclaimer';
 import { Baby, Sparkles, ShieldAlert, ShieldCheck, Calendar, Printer } from 'lucide-react';
 import { useLang } from '../i18n';
 import { calculateThirukanithaHoroscope, RASHIS } from '../utils/thirukanithaEngine';
@@ -699,6 +700,7 @@ export default function BabyNamingView() {
         </div>
       </div>
       )}
+      <TabDisclaimer variant="babyNaming" />
     </div>
   );
 }
