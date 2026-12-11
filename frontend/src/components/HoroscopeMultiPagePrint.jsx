@@ -183,7 +183,8 @@ const HOROSCOPE_38_SECTIONS = [
   { id: 35, titleEn: '35. Planetary Dignities, Aspects & Conjunctions', titleTa: '35. கிரக நிலை, பார்வை & சேர்க்கை' },
   { id: 36, titleEn: '36. Astro-Numerology (Chaldean System)', titleTa: '36. எண் கணிதம் (சால்டியன் முறை)' },
   { id: 37, titleEn: '37. Jathaga Yogas (Classical Combinations)', titleTa: '37. ஜாதக யோகங்கள் (பாரம்பரிய அமைப்புகள்)' },
-  { id: 38, titleEn: '38. Vimshottari Maha Dashas & Significations', titleTa: '38. விம்சோத்தரி மகாதிசை & புக்தி முழுப் பலன்கள்' }
+  { id: 38, titleEn: '38. Vimshottari Maha Dashas & Significations', titleTa: '38. விம்சோத்தரி மகாதிசை & புக்தி முழுப் பலன்கள்' },
+  { id: 39, titleEn: '39. Medical Astrology (Ayur Jyotish)', titleTa: '39. மருத்துவ ஜோதிடம் (ஆயுர் ஜோதிடம்)' }
 ];
 
 // Compact South Indian Chart for Half-A4 Booklet
@@ -2700,7 +2701,283 @@ export default function HoroscopeMultiPagePrint({
     }
 
     // =========================================================================
-    // ASSEMBLE AUTO-NUMBERED INDEX (TOC) + PER-TITLE DIVIDER SLIDES (1 TO 38)
+    // SECTION 39: MEDICAL ASTROLOGY (AYUR JYOTISH) — 2 CLEAN HALF-A4 PAGES
+    // =========================================================================
+    if (selectedIds.includes(39)) {
+      const MED_SIGN_LORDS = ['mars', 'venus', 'mercury', 'moon', 'sun', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'saturn', 'jupiter'];
+      const MED_SHAD_REQ = { sun: 5.0, moon: 6.0, mars: 5.0, mercury: 7.0, jupiter: 6.5, venus: 5.5, saturn: 5.0 };
+      const MED_SIGN_BODY = [
+        { en: 'Head, Brain, Eyes & Cranium', ta: 'தலை, மூளை, கண்கள்', dosha: 'pitta' },
+        { en: 'Throat, Neck, Thyroid & Voice', ta: 'தொண்டை, கழுத்து, தைராய்டு', dosha: 'kapha' },
+        { en: 'Lungs, Shoulders, Arms & Nerves', ta: 'நுரையீரல், தோள்பட்டை, நரம்பு', dosha: 'vata' },
+        { en: 'Chest, Heart, Stomach & Fluids', ta: 'மார்பு, இதயம், வயிறு', dosha: 'kapha' },
+        { en: 'Heart, Upper Spine & Circulation', ta: 'இதயம், முதுகெலும்பு, இரத்தம்', dosha: 'pitta' },
+        { en: 'Digestion, Intestines & Metabolism', ta: 'செரிமானம், குடல், வளர்சிதை மாற்றம்', dosha: 'vata' },
+        { en: 'Kidneys, Lower Back & Hormones', ta: 'சிறுநீரகம், கீழ் முதுகு, ஹார்மோன்', dosha: 'vata' },
+        { en: 'Reproductive & Excretory Systems', ta: 'இனப்பெருக்க & கழிவு உறுப்புகள்', dosha: 'kapha' },
+        { en: 'Hips, Thighs, Liver & Sciatic Nerves', ta: 'இடுப்பு, தொடை, கல்லீரல்', dosha: 'pitta' },
+        { en: 'Knees, Bones, Joints, Teeth & Skin', ta: 'முழங்கால், எலும்பு, மூட்டு, தோல்', dosha: 'vata' },
+        { en: 'Ankles, Calves & Blood Circulation', ta: 'கணுக்கால், இரத்த ஓட்டம்', dosha: 'vata' },
+        { en: 'Feet, Lymphatic System & Sleep', ta: 'பாதங்கள், நிணநீர் & தூக்கம்', dosha: 'kapha' },
+      ];
+      const MED_PLANET_INFO = {
+        sun: { en: 'Sun', ta: 'சூரியன்', dosha: 'pitta', sysEn: 'Heart, Eyesight, Bones & Immunity', sysTa: 'இதயம், கண், எலும்பு & நோய் எதிர்ப்பு', remEn: 'Morning sunlight, Surya Namaskar & balanced meals.', remTa: 'காலை சூரிய நமஸ்காரம் & சத்தான உணவு.' },
+        moon: { en: 'Moon', ta: 'சந்திரன்', dosha: 'kapha', sysEn: 'Mind, Lungs, Blood & Hydration', sysTa: 'மனம், நுரையீரல், இரத்தம் & நீர்ச்சத்து', remEn: 'Hydration, pranayama & steady sleep routine.', remTa: 'போதுமான நீர், பிராணாயாமம் & சீரான தூக்கம்.' },
+        mars: { en: 'Mars', ta: 'செவ்வாய்', dosha: 'pitta', sysEn: 'Blood Pressure, Muscles & Heat', sysTa: 'இரத்த அழுத்தம், தசை & உடல் சூடு', remEn: 'Avoid excess spice/heat; practice cooling breathwork.', remTa: 'அதிக காரம்/சூடு தவிர்த்தல் & உடற்பயிற்சி.' },
+        mercury: { en: 'Mercury', ta: 'புதன்', dosha: 'vata', sysEn: 'Nervous System, Skin & Speech', sysTa: 'நரம்பு மண்டலம், தோல் & பேச்சு', remEn: 'Mindful rest, green vegetables & stress reduction.', remTa: 'பச்சை காய்கறிகள், ஓய்வு & மன அழுத்தக் குறைப்பு.' },
+        jupiter: { en: 'Jupiter', ta: 'குரு', dosha: 'kapha', sysEn: 'Liver, Pancreas, Weight & Sugar', sysTa: 'கல்லீரல், கணையம், சர்க்கரை & எடை', remEn: 'Moderate sweets/fats, daily walking & light dinner.', remTa: 'இனிப்பு/கொழுப்பு குறைப்பு & தினசரி நடைப்பயிற்சி.' },
+        venus: { en: 'Venus', ta: 'சுக்கிரன்', dosha: 'kapha', sysEn: 'Kidneys, Hormones, Eyes & Vitality', sysTa: 'சிறுநீரகம், ஹார்மோன் & கண் நலம்', remEn: 'Pure hydration, clean diet & balanced lifestyle.', remTa: 'சுத்தமான நீர், சீரான உணவு & ஆரோக்கிய வாழ்க்கை.' },
+        saturn: { en: 'Saturn', ta: 'சனி', dosha: 'vata', sysEn: 'Joints, Bones, Teeth & Chronic Fatigue', sysTa: 'மூட்டு, எலும்பு, பல் & உடல் சோர்வு', remEn: 'Warm oil massage, gentle yoga & calcium-rich diet.', remTa: 'எண்ணெய் தேய்ப்பு, யோகா & கால்சியம் சத்து.' },
+        rahu: { en: 'Rahu', ta: 'ராகு', dosha: 'vata', sysEn: 'Allergies, Anxiety & Unclear Symptoms', sysTa: 'ஒவ்வாமை, மனக்கவலை & நரம்பு அழுத்தம்', remEn: 'Fresh unprocessed foods, grounding meditation & regular checkups.', remTa: 'புதிய இயற்கை உணவு, தியானம் & மருத்துவ பரிசோதனை.' },
+        ketu: { en: 'Ketu', ta: 'கேது', dosha: 'pitta', sysEn: 'Subtle Fevers, Immunity & Sleep', sysTa: 'மறைமுக காய்ச்சல், தூக்கம் & நோய் எதிர்ப்பு', remEn: 'Spiritual calmness, clean water & herbal wellness.', remTa: 'ஆன்மீக அமைதி, சுத்தமான நீர் & இயற்கை உணவு.' },
+      };
+      const normPid = (p) => {
+        const raw = String(p?.id || p?.key || p?.nameEn || p?.name || '').toLowerCase();
+        if (raw.includes('sun') || raw.includes('surya')) return 'sun';
+        if (raw.includes('moon') || raw.includes('chandra')) return 'moon';
+        if (raw.includes('mars') || raw.includes('kuja') || raw.includes('chev')) return 'mars';
+        if (raw.includes('merc') || raw.includes('budh')) return 'mercury';
+        if (raw.includes('jup') || raw.includes('guru')) return 'jupiter';
+        if (raw.includes('ven') || raw.includes('shuk')) return 'venus';
+        if (raw.includes('sat') || raw.includes('shani')) return 'saturn';
+        if (raw.includes('rah')) return 'rahu';
+        if (raw.includes('ket')) return 'ketu';
+        return '';
+      };
+
+      const lagnaRasiIdx = typeof summary?.lagnaRasi === 'number' ? summary.lagnaRasi : 0;
+      const moonRasiIdxLocal = typeof summary?.moonRasi === 'number' ? summary.moonRasi : 0;
+      const lagnaDegVal = Number(summary?.lagnaLon ?? summary?.lagnaDeg ?? lagnaRasiIdx * 30) || 0;
+      const planetsRaw = Array.isArray(horoscope?.planets) ? horoscope.planets : [];
+      const normPlanets = planetsRaw.map((p) => ({ ...p, pid: normPid(p) })).filter((p) => p.pid && MED_PLANET_INFO[p.pid]);
+      const moonObjMed = normPlanets.find((p) => p.pid === 'moon');
+      const moonLonVal = Number(moonObjMed?.lon ?? moonObjMed?.siderealLon ?? summary?.moonLon ?? moonRasiIdxLocal * 30) || 0;
+
+      const dScores = { vata: 0, pitta: 0, kapha: 0 };
+      const addD = (d, w) => { if (d && dScores[d] !== undefined) dScores[d] += w; };
+      addD(MED_SIGN_BODY[lagnaRasiIdx]?.dosha, 30);
+      addD(MED_SIGN_BODY[moonRasiIdxLocal]?.dosha, 25);
+      normPlanets.forEach((p) => {
+        const w = (p.pid === 'sun' || p.pid === 'moon') ? 15 : ([1, 6, 8].includes(p.bhava) ? 12 : 8);
+        addD(MED_PLANET_INFO[p.pid].dosha, w);
+      });
+      const dTotal = Math.max(1, dScores.vata + dScores.pitta + dScores.kapha);
+      const vataPct = Math.round((dScores.vata / dTotal) * 100);
+      const pittaPct = Math.round((dScores.pitta / dTotal) * 100);
+      const kaphaPct = Math.max(0, 100 - vataPct - pittaPct);
+      const dominantDosha = [
+        { k: 'vata', v: vataPct, en: 'Vata (Air & Space)', ta: 'வாதம் (காற்று & ஆகாயம்)' },
+        { k: 'pitta', v: pittaPct, en: 'Pitta (Fire & Water)', ta: 'பித்தம் (நெருப்பு & நீர்)' },
+        { k: 'kapha', v: kaphaPct, en: 'Kapha (Earth & Water)', ta: 'கபம் (நிலம் & நீர்)' },
+      ].sort((a, b) => b.v - a.v)[0];
+
+      const drekPart = Math.floor((((lagnaDegVal % 30) + 30) % 30) / 10);
+      const drek22Idx = (lagnaRasiIdx + 7 + drekPart * 4) % 12;
+      const khareshaId = MED_SIGN_LORDS[drek22Idx];
+      const nav64Idx = ((Math.floor((((moonLonVal % 360) + 360) % 360) / (30 / 9)) % 12) + 7) % 12;
+      const nav64LordId = MED_SIGN_LORDS[nav64Idx];
+
+      const healthHouses = [
+        { bhava: 1, en: '1st (Vitality & Immunity)', ta: '1-ஆம் வீடு (உயிர்சக்தி)' },
+        { bhava: 6, en: '6th (Roga / Acute Health)', ta: '6-ஆம் வீடு (ரோக ஸ்தானம்)' },
+        { bhava: 8, en: '8th (Ayur / Chronic)', ta: '8-ஆம் வீடு (ஆயுள் ஸ்தானம்)' },
+        { bhava: 12, en: '12th (Vyaya / Sleep)', ta: '12-ஆம் வீடு (விரயம் / தூக்கம்)' },
+      ].map((h) => {
+        const rIdx = (lagnaRasiIdx + h.bhava - 1) % 12;
+        const occs = normPlanets.filter((p) => p.bhava === h.bhava || p.rasi === rIdx);
+        const lordId = MED_SIGN_LORDS[rIdx] || 'sun';
+        return {
+          ...h,
+          rasiLabel: isTa ? (SIGN_NAMES[rIdx]?.ta || '') : (SIGN_NAMES[rIdx]?.en || ''),
+          lordLabel: isTa ? MED_PLANET_INFO[lordId]?.ta : MED_PLANET_INFO[lordId]?.en,
+          bodyLabel: isTa ? MED_SIGN_BODY[rIdx]?.ta : MED_SIGN_BODY[rIdx]?.en,
+          occLabel: occs.length ? occs.map((o) => (isTa ? MED_PLANET_INFO[o.pid].ta : MED_PLANET_INFO[o.pid].en)).join(', ') : (isTa ? 'இல்லை' : 'None'),
+        };
+      });
+
+      const totalShadRow = horoscope?.shadbala?.grahaRows?.find((r) => r.isTotal);
+      const medShadbala = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'].map((pid, idx) => {
+        const rupas = parseFloat(totalShadRow?.vals?.[idx] || 0);
+        const req = MED_SHAD_REQ[pid] || 5.5;
+        const pct = rupas > 0 ? Math.min(130, Math.round((rupas / req) * 100)) : 0;
+        return {
+          pid,
+          name: isTa ? MED_PLANET_INFO[pid].ta : MED_PLANET_INFO[pid].en,
+          sys: isTa ? MED_PLANET_INFO[pid].sysTa : MED_PLANET_INFO[pid].sysEn,
+          rupas,
+          req,
+          pct,
+          isLow: rupas > 0 && rupas < req,
+        };
+      });
+
+      const watchpoints = [];
+      const seenWp = new Set();
+      normPlanets.forEach((p) => {
+        const isDusthana = [6, 8, 12].includes(p.bhava);
+        const dig = String(p.dignity || '').toLowerCase();
+        const isWeak = dig.includes('debilitated') || dig.includes('enemy') || dig.includes('neecha');
+        if ((isDusthana || isWeak || p.isRetrograde) && !seenWp.has(p.pid)) {
+          seenWp.add(p.pid);
+          watchpoints.push({
+            pid: p.pid,
+            name: isTa ? MED_PLANET_INFO[p.pid].ta : MED_PLANET_INFO[p.pid].en,
+            house: p.bhava || '-',
+            sys: isTa ? MED_PLANET_INFO[p.pid].sysTa : MED_PLANET_INFO[p.pid].sysEn,
+            rem: isTa ? MED_PLANET_INFO[p.pid].remTa : MED_PLANET_INFO[p.pid].remEn,
+          });
+        }
+      });
+
+      pages.push({
+        key: 'sec-39-a',
+        render: () => (
+          <div className="h-full flex flex-col">
+            <A5SectionBanner
+              num="39"
+              titleEn="Medical Astrology (Ayur Jyotish) — Constitution & Health Houses"
+              titleTa="மருத்துவ ஜோதிடம் (ஆயுர் ஜோதிடம்) — திரிதோஷம் & ஆரோக்கிய வீடுகள்"
+              badge="Ayur Jyotish"
+              isTa={isTa}
+            />
+            <div className="space-y-2.5 flex-1">
+              <div className="p-2 rounded border border-amber-300/80 bg-[#FFFDF7]">
+                <div className="flex items-center justify-between text-[11px] font-black text-[#7A1A22] mb-1.5">
+                  <span>{isTa ? 'ஆயுர்வேத திரிதோஷ அமைப்பு' : 'Ayurvedic Tridosha Constitution (Prakriti)'}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px]">
+                    {isTa ? `முதன்மை: ${dominantDosha.ta}` : `Dominant: ${dominantDosha.en}`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[10.5px]">
+                  {[
+                    { label: isTa ? 'வாதம்' : 'Vata (Air)', pct: vataPct, bar: 'bg-sky-600' },
+                    { label: isTa ? 'பித்தம்' : 'Pitta (Fire)', pct: pittaPct, bar: 'bg-amber-600' },
+                    { label: isTa ? 'கபம்' : 'Kapha (Water)', pct: kaphaPct, bar: 'bg-emerald-600' },
+                  ].map((d) => (
+                    <div key={d.label} className="p-1.5 rounded bg-white border border-stone-200">
+                      <div className="flex justify-between font-bold text-stone-800">
+                        <span>{d.label}</span>
+                        <span>{d.pct}%</span>
+                      </div>
+                      <div className="w-full h-1.5 bg-stone-200 rounded-full mt-1 overflow-hidden">
+                        <div className={`h-full ${d.bar}`} style={{ width: `${d.pct}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[10.5px]">
+                <div className="p-2 rounded border border-amber-300/80 bg-amber-50/40">
+                  <div className="font-black text-[#7A1A22]">{isTa ? '22-ஆம் திரேக்காணம் (கரேசன்)' : '22nd Drekkana (Kharesha)'}</div>
+                  <div className="text-stone-800 font-semibold mt-0.5">
+                    {isTa ? SIGN_NAMES[drek22Idx]?.ta : SIGN_NAMES[drek22Idx]?.en} • {isTa ? 'அதிபதி:' : 'Lord:'}{' '}
+                    <strong>{isTa ? MED_PLANET_INFO[khareshaId]?.ta : MED_PLANET_INFO[khareshaId]?.en}</strong>
+                  </div>
+                </div>
+                <div className="p-2 rounded border border-amber-300/80 bg-amber-50/40">
+                  <div className="font-black text-[#7A1A22]">{isTa ? '64-ஆம் நவாம்சம்' : '64th Navamsa Indicator'}</div>
+                  <div className="text-stone-800 font-semibold mt-0.5">
+                    {isTa ? SIGN_NAMES[nav64Idx]?.ta : SIGN_NAMES[nav64Idx]?.en} • {isTa ? 'அதிபதி:' : 'Lord:'}{' '}
+                    <strong>{isTa ? MED_PLANET_INFO[nav64LordId]?.ta : MED_PLANET_INFO[nav64LordId]?.en}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <table className="w-full border-collapse text-[10.5px] border border-stone-300">
+                <thead>
+                  <tr className="bg-[#FAF3E0] text-[#7A1A22] font-black">
+                    <th className="p-1.5 border border-stone-300 text-left">{isTa ? 'ஆரோக்கிய வீடு' : 'Health House'}</th>
+                    <th className="p-1.5 border border-stone-300 text-left">{isTa ? 'ராசி / அதிபதி' : 'Sign / Lord'}</th>
+                    <th className="p-1.5 border border-stone-300 text-left">{isTa ? 'கிரகங்கள்' : 'Planets'}</th>
+                    <th className="p-1.5 border border-stone-300 text-left">{isTa ? 'காலபுருஷ உடல் உறுப்பு' : 'Body System'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {healthHouses.map((h) => (
+                    <tr key={h.bhava}>
+                      <td className="p-1.5 border border-stone-300 font-bold text-[#7A1A22]">{isTa ? h.ta : h.en}</td>
+                      <td className="p-1.5 border border-stone-300">{h.rasiLabel} ({h.lordLabel})</td>
+                      <td className="p-1.5 border border-stone-300 font-semibold">{h.occLabel}</td>
+                      <td className="p-1.5 border border-stone-300">{h.bodyLabel}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ),
+      });
+
+      pages.push({
+        key: 'sec-39-b',
+        render: () => (
+          <div className="h-full flex flex-col">
+            <A5SectionBanner
+              num="39"
+              titleEn="Medical Astrology — Planetary Immunity & Wellness Guidance"
+              titleTa="மருத்துவ ஜோதிடம் — கிரக ஆரோக்கிய பலம் & நல்வாழ்வு வழிகாட்டி"
+              badge="Part 2"
+              isTa={isTa}
+            />
+            <div className="space-y-2.5 flex-1">
+              <table className="w-full border-collapse text-[10.5px] border border-stone-300">
+                <thead>
+                  <tr className="bg-[#FAF3E0] text-[#7A1A22] font-black">
+                    <th className="p-1 border border-stone-300 text-left">{isTa ? 'கிரகம்' : 'Planet'}</th>
+                    <th className="p-1 border border-stone-300 text-center">{isTa ? 'ஷட்பல ரூபா' : 'Shadbala'}</th>
+                    <th className="p-1 border border-stone-300 text-center">{isTa ? 'நிலை' : 'Strength'}</th>
+                    <th className="p-1 border border-stone-300 text-left">{isTa ? 'தொடர்புடைய உடல் அமைப்பு' : 'Associated Body Systems'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {medShadbala.map((row) => (
+                    <tr key={row.pid}>
+                      <td className="p-1 border border-stone-300 font-bold text-[#7A1A22]">{row.name}</td>
+                      <td className="p-1 border border-stone-300 text-center font-mono">{row.rupas ? `${row.rupas.toFixed(2)} / ${row.req}` : '—'}</td>
+                      <td className={`p-1 border border-stone-300 text-center font-bold ${row.isLow ? 'text-rose-700' : 'text-emerald-700'}`}>
+                        {row.rupas ? `${row.pct}%` : '—'}
+                      </td>
+                      <td className="p-1 border border-stone-300">{row.sys}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {watchpoints.length > 0 && (
+                <div className="p-2 rounded border border-amber-300/80 bg-[#FFFDF7] space-y-1">
+                  <div className="text-[11px] font-black text-[#7A1A22]">
+                    {isTa ? 'கவனிக்க வேண்டிய உடல் அமைப்புகள் & வாழ்வியல் வழிகாட்டி' : 'Key Health Watchpoints & Wellness Guidance'}
+                  </div>
+                  {watchpoints.slice(0, 5).map((wp) => (
+                    <div key={wp.pid} className="text-[10.2px] leading-snug border-t border-amber-200/70 pt-1">
+                      <strong className="text-[#7A1A22]">{wp.name}</strong> ({isTa ? `வீடு ${wp.house}` : `H${wp.house}`} — {wp.sys}):{' '}
+                      <span className="text-stone-700">{wp.rem}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="p-2 rounded border border-amber-400/70 bg-amber-50/70 text-[9.5px] text-amber-950 leading-snug">
+                <strong>{isTa ? 'மருத்துவப் பொறுப்புத் துறப்பு:' : 'Medical Disclaimer:'}</strong>{' '}
+                {isTa
+                  ? 'மருத்துவ ஜோதிடம் பாரம்பரிய ஆன்மீக நல வழிகாட்டுதலுக்காக மட்டுமே; இது தகுதியான மருத்துவரின் பரிசோதனை அல்லது சிகிச்சைக்கு மாற்றாகாது.'
+                  : 'Vedic Medical Astrology is strictly for traditional spiritual & educational awareness and is NOT a substitute for licensed medical diagnosis or treatment.'}
+              </div>
+
+              <div className="text-center pt-1">
+                <span className="text-[13px] font-black text-[#7A1A22] tracking-widest border-b-2 border-[#7A1A22] pb-0.5">
+                  {isTa ? '|| சுபம் ||' : '|| SUBHAM ||'}
+                </span>
+              </div>
+            </div>
+          </div>
+        ),
+      });
+    }
+
+    // =========================================================================
+    // ASSEMBLE AUTO-NUMBERED INDEX (TOC) + PER-TITLE DIVIDER SLIDES (1 TO 39)
     // =========================================================================
     const getSecIdFromPage = (pg) => {
       const m = String(pg?.key || '').match(/^sec-(?:divider-)?(\d+)/);
@@ -2829,15 +3106,15 @@ export default function HoroscopeMultiPagePrint({
             </div>
             <div>
               <h2 className="text-base font-black text-[#7A1A22] dark:text-[#E8838B] tracking-tight flex flex-wrap items-center gap-2">
-                <span>{isTa ? 'முழுமையான 38-பிரிவு ஜாதக புத்தகம்' : 'Complete 38-Section Horoscope Booklet'}</span>
+                <span>{isTa ? 'முழுமையான 39-பிரிவு ஜாதக புத்தகம்' : 'Complete 39-Section Horoscope Booklet'}</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 font-bold border border-amber-300 dark:border-amber-700/60">
                   {isTa ? 'Half A4 (A5: 148 × 210 மி.மீ)' : 'Half A4 (A5: 148 × 210 mm)'}
                 </span>
               </h2>
               <p className="text-[13px] text-stone-600 dark:text-stone-400">
                 {isTa
-                  ? 'பக்கங்கள் 1–3 (முகப்பு, இறை வணக்கம், ஜோதிடர் & ஆஸ்ட்ரோஜித் விவரம்) + 38 ஜாதகப் பிரிவுகள் முழுமையாக.'
-                  : 'Pages 1–3 (Native Cover, Sacred Invocations, Astrologer & AstroJit Details) + all 38 complete Horoscope sections.'}
+                  ? 'பக்கங்கள் 1–3 (முகப்பு, இறை வணக்கம், ஜோதிடர் & ஆஸ்ட்ரோஜித் விவரம்) + 39 ஜாதகப் பிரிவுகள் (மருத்துவ ஜோதிடம் உட்பட) முழுமையாக.'
+                  : 'Pages 1–3 (Native Cover, Sacred Invocations, Astrologer & Astrojit Details) + all 39 complete Horoscope sections (including Medical Astrology).'}
               </p>
             </div>
           </div>

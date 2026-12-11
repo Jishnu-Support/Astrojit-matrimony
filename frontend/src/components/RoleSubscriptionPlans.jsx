@@ -13,6 +13,7 @@ import {
   ArrowRight,
   X,
   Tag,
+  Printer,
 } from 'lucide-react';
 import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -149,7 +150,7 @@ export function SubscriptionGateCard({ moduleName, moduleKey, onOpenPlans }) {
 }
 
 export default function RoleSubscriptionPlans() {
-  const { role, refreshSubscription, upgradeTarget, clearUpgradeTarget } = useAuth();
+  const { user, role, refreshSubscription, upgradeTarget, clearUpgradeTarget } = useAuth();
   const { lang, tr } = useLang();
   const isTa = lang === 'ta';
 
@@ -389,6 +390,146 @@ export default function RoleSubscriptionPlans() {
       setCheckoutErr(err.message || tr('Failed to complete payment.', 'கட்டணத்தை முடிக்க முடியவில்லை.'));
     } finally {
       setVerifyingOrder(false);
+    }
+  };
+
+  const handlePrintReceipt = (p) => {
+    if (!p) return;
+    const esc = (v) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const orderId = p.orderId || p.id || '-';
+    const txnId = p.transactionId || `INV-${String(orderId).slice(-8)}`;
+    const planName = p.planName || p.referenceId || 'Astrojit Subscription Plan';
+    const cycle = p.billingCycle || 'monthly';
+    const amount = Number(p.amountInr ?? 0).toFixed(2);
+    const origAmount = Number(p.originalAmountInr ?? p.amountInr ?? 0).toFixed(2);
+    const discount = Number(p.discountInr ?? 0).toFixed(2);
+    const coupon = p.couponCode || p.appliedCouponCode || '';
+    const dateStr = p.paidAt || (p.createdAt ? new Date(p.createdAt).toLocaleString(isTa ? 'ta-IN' : 'en-IN') : new Date().toLocaleString());
+    const customerName = p.userName || user?.name || (role === 'astrologer' ? 'Astrologer' : 'Client');
+    const customerMobile = p.userMobile || user?.mobile || '-';
+    const roleText = role === 'astrologer' ? (isTa ? 'ஜோதிடர்' : 'Astrologer') : (isTa ? 'வாடிக்கையாளர்' : 'Client');
+    const statusText = (p.status || 'paid').toLowerCase() === 'paid' ? (isTa ? 'செலுத்தப்பட்டது (PAID)' : 'PAID') : String(p.status || '').toUpperCase();
+    const logoUrl = `${window.location.origin}/astrojit-horizontal.png`;
+
+    const html = `<!DOCTYPE html>
+<html lang="${isTa ? 'ta' : 'en'}">
+<head>
+  <meta charset="UTF-8" />
+  <title>Astrojit Payment Receipt - ${esc(orderId)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; font-family: "Nirmala UI", "Segoe UI", Arial, sans-serif; color: #1e293b; background: #f8fafc; padding: 20px; }
+    .toolbar { max-width: 720px; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 10px; }
+    .btn { background: #7A1A22; color: #FEF3C7; border: none; padding: 9px 18px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .btn-sec { background: #e2e8f0; color: #1e293b; }
+    .sheet { max-width: 720px; margin: 0 auto; background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgba(15,23,42,0.08); }
+    .header { background: linear-gradient(135deg, #7A1A22 0%, #5E1218 100%); color: #fffbeb; padding: 22px 26px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .logo-wrap { background: #ffffff; padding: 6px 12px; border-radius: 10px; display: inline-flex; align-items: center; }
+    .logo-wrap img { height: 36px; width: auto; object-fit: contain; }
+    .title-right { text-align: right; }
+    .title-right h1 { margin: 0; font-size: 18px; letter-spacing: 0.5px; color: #FDE68A; }
+    .title-right p { margin: 3px 0 0; font-size: 11px; color: #fef3c7; opacity: 0.9; }
+    .body { padding: 24px 26px; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    .box { background: #faf6ee; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 14px; font-size: 12px; line-height: 1.55; }
+    .box h3 { margin: 0 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: #9a3412; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 10.5px; font-weight: 800; background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+    th { background: #7A1A22; color: #fffbeb; text-align: left; padding: 9px 12px; font-size: 11.5px; }
+    td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+    .right { text-align: right; }
+    .summary { width: 280px; margin-left: auto; margin-top: 14px; font-size: 12.5px; }
+    .summary-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed #cbd5e1; }
+    .summary-total { display: flex; justify-content: space-between; padding: 9px 0 0; font-size: 16px; font-weight: 900; color: #7A1A22; }
+    .footer { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 26px; font-size: 11px; color: #475569; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .toolbar { display: none !important; }
+      .sheet { box-shadow: none; border-radius: 0; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button class="btn btn-sec" onclick="window.close()">${isTa ? 'மூடு' : 'Close'}</button>
+    <button class="btn" onclick="window.print()">${isTa ? 'அச்சிடு / PDF சேமி' : 'Print / Save PDF'}</button>
+  </div>
+  <div class="sheet">
+    <div class="header">
+      <div class="logo-wrap"><img src="${logoUrl}" alt="Astrojit" /></div>
+      <div class="title-right">
+        <h1>${isTa ? 'அதிகாரப்பூர்வ கட்டண ரசீது' : 'OFFICIAL PAYMENT RECEIPT'}</h1>
+        <p>Astrojit • Jishnu Infotech Private Limited</p>
+        <p>https://astrojit.co.in • +91 95668 23219</p>
+      </div>
+    </div>
+    <div class="body">
+      <div class="meta-grid">
+        <div class="box">
+          <h3>${isTa ? 'வாடிக்கையாளர் விவரம்' : 'Billed To'}</h3>
+          <div><strong>${esc(customerName)}</strong> (${esc(roleText)})</div>
+          <div>${isTa ? 'மொபைல்:' : 'Mobile:'} ${esc(customerMobile)}</div>
+          <div>${isTa ? 'மின்னஞ்சல்:' : 'Email:'} ${esc(user?.email || '-')}</div>
+        </div>
+        <div class="box">
+          <h3>${isTa ? 'ரசீது விவரம்' : 'Receipt Details'}</h3>
+          <div><strong>${isTa ? 'ஆர்டர் எண்:' : 'Order ID:'}</strong> ${esc(orderId)}</div>
+          <div><strong>${isTa ? 'பரிவர்த்தனை எண்:' : 'Transaction ID:'}</strong> ${esc(txnId)}</div>
+          <div><strong>${isTa ? 'தேதி:' : 'Date:'}</strong> ${esc(dateStr)}</div>
+          <div style="margin-top:4px;"><span class="badge">${esc(statusText)}</span></div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>${isTa ? 'சேவை / சந்தா திட்டம்' : 'Description / Subscription Plan'}</th>
+            <th>${isTa ? 'காலம்' : 'Billing Cycle'}</th>
+            <th class="right">${isTa ? 'தொகை (INR)' : 'Amount (INR)'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>${esc(planName)}</strong>${coupon ? `<br/><span style="font-size:11px;color:#047857;">${isTa ? 'பயன்படுத்தப்பட்ட கூப்பன்:' : 'Promo Code Applied:'} ${esc(coupon)}</span>` : ''}</td>
+            <td style="text-transform:capitalize;">${esc(cycle)}</td>
+            <td class="right">₹${origAmount}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="summary">
+        <div class="summary-row"><span>${isTa ? 'திட்ட விலை' : 'Subtotal'}</span><span>₹${origAmount}</span></div>
+        ${Number(discount) > 0 ? `<div class="summary-row" style="color:#047857;font-weight:700;"><span>${isTa ? 'கூப்பன் தள்ளுபடி' : 'Discount'}</span><span>-₹${discount}</span></div>` : ''}
+        <div class="summary-total"><span>${isTa ? 'மொத்தம் செலுத்தியது' : 'Total Paid'}</span><span>₹${amount}</span></div>
+      </div>
+
+      <p style="margin-top:22px;font-size:11px;color:#64748b;">
+        ${isTa
+          ? 'இது கணினி மூலம் உருவாக்கப்பட்ட அதிகாரப்பூர்வ டிஜிட்டல் கட்டண ரசீது. கையொப்பம் தேவையில்லை. உதவிக்கு astrojit.co.in@gmail.com அல்லது +91 95668 23219-ஐ தொடர்பு கொள்ளவும்.'
+          : 'This is a computer-generated official digital payment receipt and requires no physical signature. For billing support, contact astrojit.co.in@gmail.com or +91 95668 23219.'}
+      </p>
+    </div>
+    <div class="footer">
+      <span><strong>Astrojit</strong> • https://astrojit.co.in</span>
+      <span>Powered by <strong>Jishnu Infotech Private Limited</strong> • www.jishnuinfotech.com</span>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank', 'width=820,height=920');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
     }
   };
 
@@ -777,7 +918,8 @@ export default function RoleSubscriptionPlans() {
                   <th className="py-1.5 pr-3">{tr('Plan', 'திட்டம்')}</th>
                   <th className="py-1.5 pr-3">{tr('Amount', 'தொகை')}</th>
                   <th className="py-1.5 pr-3">{tr('Status', 'நிலை')}</th>
-                  <th className="py-1.5">{tr('Date', 'தேதி')}</th>
+                  <th className="py-1.5 pr-3">{tr('Date', 'தேதி')}</th>
+                  <th className="py-1.5 text-right">{tr('Invoice', 'ரசீது')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800/70">
@@ -800,8 +942,18 @@ export default function RoleSubscriptionPlans() {
                         {p.status === 'paid' ? tr('Paid', 'செலுத்தப்பட்டது') : p.status}
                       </span>
                     </td>
-                    <td className="py-1.5 text-[11px] text-stone-500">
+                    <td className="py-1.5 pr-3 text-[11px] text-stone-500">
                       {p.createdAt ? new Date(p.createdAt).toLocaleDateString(isTa ? 'ta-IN' : 'en-IN') : '-'}
+                    </td>
+                    <td className="py-1.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handlePrintReceipt(p)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 hover:bg-[#7A1A22] hover:text-amber-100 text-[#7A1A22] dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/60 text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        <Printer className="w-3 h-3" />
+                        <span>{tr('Receipt', 'ரசீது')}</span>
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -873,16 +1025,35 @@ export default function RoleSubscriptionPlans() {
                       <span className="text-stone-700 dark:text-stone-300">{checkoutReceipt.paidAt}</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCheckoutReceipt(null);
-                      setCheckoutSession(null);
-                    }}
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#99222C] text-amber-100 font-black cursor-pointer shadow-md"
-                  >
-                    {tr('Done — Start Using Plan', 'முடிந்தது — திட்டத்தைப் பயன்படுத்துக')}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePrintReceipt({
+                          ...checkoutReceipt,
+                          billingCycle: checkoutSession?.billingCycle || 'monthly',
+                          originalAmountInr: checkoutSession?.originalAmountInr ?? checkoutReceipt.amountInr,
+                          discountInr: checkoutSession?.discountInr ?? 0,
+                          couponCode: checkoutSession?.appliedCouponCode || '',
+                          status: 'paid',
+                        })
+                      }
+                      className="flex-1 py-2.5 px-3 rounded-xl border border-[#7A1A22] text-[#7A1A22] dark:text-amber-300 dark:border-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-black cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>{tr('Print / Save Receipt', 'ரசீது அச்சிடு / PDF')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckoutReceipt(null);
+                        setCheckoutSession(null);
+                      }}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#99222C] text-amber-100 font-black cursor-pointer shadow-md"
+                    >
+                      {tr('Done', 'முடிந்தது')}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <>
