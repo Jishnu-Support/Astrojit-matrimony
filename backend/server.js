@@ -6066,6 +6066,17 @@ app.delete('/api/company/subscription-plans/:id', authenticate, (req, res) => {
 // ============================================================================
 const TRANSLATION_CACHE_FILE = path.join(__dirname, 'data', 'translation_cache.json');
 let translationCache = { ta: {}, kn: {}, hi: {}, te: {}, bn: {} };
+function isCleanTranslation(orig, candidate) {
+  if (!candidate || typeof candidate !== 'string') return false;
+  const c = candidate.trim();
+  if (!c || c === orig.trim()) return false;
+  if (c.toUpperCase().includes('MYMEMORY WARNING') || c.toUpperCase().includes('QUERY LENGTH LIMIT')) return false;
+  // Reject KDE/gettext .po metadata garbage from crowdsourced TM
+  if (c.includes('_:') || c.includes('&apos;') || c.includes('&quot;') || c.includes('WEEKDAY and MONTH')) return false;
+  if (orig.trim().length <= 12 && c.length > orig.trim().length * 5 + 20) return false;
+  return true;
+}
+
 try {
   if (fs.existsSync(TRANSLATION_CACHE_FILE)) {
     const parsed = JSON.parse(fs.readFileSync(TRANSLATION_CACHE_FILE, 'utf8'));
@@ -6073,7 +6084,7 @@ try {
       for (const lKey of ['ta', 'kn', 'hi', 'te', 'bn']) {
         const cleanMap = {};
         for (const [k, v] of Object.entries(parsed[lKey] || {})) {
-          if (typeof v === 'string' && v.trim() && v.trim() !== k.trim()) {
+          if (isCleanTranslation(k, v)) {
             cleanMap[k] = v;
           }
         }
@@ -6107,12 +6118,7 @@ async function fetchSingleTranslation(text, targetLang) {
     if (mmResp.ok) {
       const mmData = await mmResp.json();
       const candidate = mmData?.responseData?.translatedText;
-      if (
-        candidate &&
-        typeof candidate === 'string' &&
-        !candidate.toUpperCase().includes('MYMEMORY WARNING') &&
-        !candidate.toUpperCase().includes('QUERY LENGTH LIMIT')
-      ) {
+      if (isCleanTranslation(text, candidate)) {
         return candidate;
       }
     }

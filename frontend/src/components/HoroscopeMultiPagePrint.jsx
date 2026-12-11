@@ -334,6 +334,8 @@ export default function HoroscopeMultiPagePrint({
   });
   const [chartStyle, setChartStyle] = useState(() => birthData?.chartStyle || 'south');
   const [selectedIds, setSelectedIds] = useState(() => HOROSCOPE_38_SECTIONS.map(s => s.id));
+  const [includeIndexPage, setIncludeIndexPage] = useState(true);
+  const [includeDividerSlides, setIncludeDividerSlides] = useState(true);
 
   useEffect(() => {
     setLetterhead(getInitialLetterhead(user, isTa));
@@ -2701,8 +2703,150 @@ export default function HoroscopeMultiPagePrint({
       });
     }
 
-    return pages.map((p, idx) => ({ ...p, pageNo: idx + 1, totalPages: pages.length }));
-  }, [horoscope, selectedIds, isTa, birthData, chartStyle, letterhead, companyBranding, user, astrologerTitle, astrologerSubTitle, astrologerAddress, astrologerContact, invocationText, nativeName, dobDisplay, summary]);
+    // =========================================================================
+    // ASSEMBLE GRAND TITLE SLIDE + AUTO-NUMBERED INDEX (TOC) + CHAPTER DIVIDERS
+    // =========================================================================
+    const BOOKLET_CHAPTERS = [
+      { id: 1, partEn: 'PART I', partTa: 'பகுதி I', titleEn: 'Birth Summary, Rasi & Divisional Charts', titleTa: 'பிறப்பு சுருக்கம், ராசி & வர்க்க சக்கரங்கள்', min: 1, max: 12 },
+      { id: 2, partEn: 'PART II', partTa: 'பகுதி II', titleEn: 'Vimshottari Dasha & Bhava Analysis', titleTa: 'விம்ஷோத்தரி தசா & பாவ ஆய்வு', min: 13, max: 14 },
+      { id: 3, partEn: 'PART III', partTa: 'பகுதி III', titleEn: 'Planetary Strengths — Shadbala, Bhava Bala & Ashtakavarga', titleTa: 'கிரக பலம் — ஷட்பலம், பாவ பலம் & அஷ்டவர்க்கம்', min: 15, max: 21 },
+      { id: 4, partEn: 'PART IV', partTa: 'பகுதி IV', titleEn: 'Horas, Upagrahas, Special Lagnas & Friendships', titleTa: 'ஹோரை, உபகிரகங்கள், சிறப்பு லக்னங்கள் & நட்பு', min: 22, max: 31 },
+      { id: 5, partEn: 'PART V', partTa: 'பகுதி V', titleEn: 'Pancha Pakshi, Tara Bala, Numerology & Classical Yogas', titleTa: 'பஞ்ச பட்சி, தாரா பலம், எண் கணிதம் & ஜாதக யோகங்கள்', min: 32, max: 38 },
+    ];
+
+    const getSecIdFromPage = (pg) => {
+      const m = String(pg?.key || '').match(/^sec-(\d+)/);
+      return m ? parseInt(m[1], 10) : null;
+    };
+
+    const coverPages = pages.filter((p) => String(p.key || '').startsWith('cover-'));
+    const bodyPagesRaw = pages.filter((p) => !String(p.key || '').startsWith('cover-'));
+
+    // Build body pages with Chapter Divider Slides (each listing ALL titles in that chapter)
+    const bodyWithDividers = [];
+    const insertedChapters = new Set();
+
+    for (const pg of bodyPagesRaw) {
+      const secId = getSecIdFromPage(pg);
+      if (includeDividerSlides && secId) {
+        const ch = BOOKLET_CHAPTERS.find((c) => secId >= c.min && secId <= c.max);
+        if (ch && !insertedChapters.has(ch.id)) {
+          insertedChapters.add(ch.id);
+          const chapterSections = HOROSCOPE_38_SECTIONS.filter(
+            (s) => s.id >= ch.min && s.id <= ch.max && selectedIds.includes(s.id)
+          );
+          bodyWithDividers.push({
+            key: `chapter-divider-${ch.id}`,
+            chapterId: ch.id,
+            render: () => (
+              <div className="h-full flex flex-col justify-between bg-gradient-to-b from-[#FFFDF7] via-[#FAF3E0]/60 to-[#FFFDF7] p-2.5 rounded-sm border border-amber-400/60">
+                <div className="text-center border-b-2 border-[#7A1A22]/80 pb-2">
+                  <div className="inline-block px-3.5 py-0.5 rounded-full bg-[#7A1A22] text-amber-100 text-[10.5px] font-black tracking-widest uppercase mb-1">
+                    {isTa ? ch.partTa : ch.partEn}
+                  </div>
+                  <div className="text-[16px] font-black text-[#7A1A22] leading-snug">
+                    {isTa ? ch.titleTa : ch.titleEn}
+                  </div>
+                  <div className="text-[10.5px] font-semibold text-stone-600 mt-0.5">
+                    {isTa
+                      ? `இந்தப் பகுதியில் உள்ள தலைப்புகள் (${chapterSections.length})`
+                      : `Sections Included in This Chapter (${chapterSections.length})`}
+                  </div>
+                </div>
+
+                {/* All Titles Included in This Chapter */}
+                <div className="my-2 flex-1 flex items-center">
+                  <div className={`w-full grid ${chapterSections.length > 5 ? 'grid-cols-2' : 'grid-cols-1 max-w-[140mm] mx-auto'} gap-1.5`}>
+                    {chapterSections.map((sec) => (
+                      <div
+                        key={sec.id}
+                        className="flex items-center gap-2 px-2.5 py-1.5 rounded bg-white border border-amber-300/80 shadow-2xs"
+                      >
+                        <span className="w-5 h-5 rounded bg-[#7A1A22] text-amber-100 text-[10px] font-black flex items-center justify-center shrink-0">
+                          {String(sec.id).padStart(2, '0')}
+                        </span>
+                        <span className="text-[11px] font-bold text-stone-900 leading-tight">
+                          {(isTa ? sec.titleTa : sec.titleEn).replace(/^\d+\.\s*/, '')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="text-center text-[10px] font-bold text-amber-900/80 tracking-wider uppercase border-t border-amber-300/70 pt-1">
+                  {nativeName} • {dobDisplay} • {astrologerTitle}
+                </div>
+              </div>
+            ),
+          });
+        }
+      }
+      bodyWithDividers.push(pg);
+    }
+
+    // Split Index entries into chunks of 20 items per Half-A4 page (10 left + 10 right) so zero clipping
+    const selectedSectionsMeta = HOROSCOPE_38_SECTIONS.filter((s) => selectedIds.includes(s.id));
+    const indexChunks = [];
+    if (includeIndexPage && selectedSectionsMeta.length > 0) {
+      for (let i = 0; i < selectedSectionsMeta.length; i += 20) {
+        indexChunks.push(selectedSectionsMeta.slice(i, i + 20));
+      }
+    }
+
+    // Reserve exact positions first so we can compute 100% accurate live page numbers for every section
+    const indexPlaceholders = indexChunks.map((_, idx) => ({ key: `index-page-${idx + 1}`, render: () => null }));
+    const assembled = [...coverPages, ...indexPlaceholders, ...bodyWithDividers];
+
+    const sectionStartPageMap = {};
+    assembled.forEach((p, idx) => {
+      const sId = getSecIdFromPage(p);
+      if (sId && !sectionStartPageMap[sId]) {
+        sectionStartPageMap[sId] = idx + 1;
+      }
+    });
+
+    // Now hydrate Index (Table of Contents) pages with exact live page numbers
+    const indexPagesHydrated = indexChunks.map((chunk, idx) => ({
+      key: `index-page-${idx + 1}`,
+      render: () => (
+        <div className="h-full flex flex-col">
+          <A5SectionBanner
+            num="IDX"
+            titleEn={`Table of Contents / Index${indexChunks.length > 1 ? ` (${idx + 1}/${indexChunks.length})` : ''}`}
+            titleTa={`பொருளடக்கம் / அட்டவணை${indexChunks.length > 1 ? ` (${idx + 1}/${indexChunks.length})` : ''}`}
+            badge={`${selectedSectionsMeta.length} ${isTa ? 'பிரிவுகள்' : 'Sections'}`}
+            isTa={isTa}
+          />
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 flex-1 content-start pt-0.5">
+            {chunk.map((sec) => {
+              const pgNum = sectionStartPageMap[sec.id] || '—';
+              return (
+                <div
+                  key={sec.id}
+                  className="flex items-center justify-between gap-1.5 border-b border-dotted border-amber-400/80 py-0.5 text-[10.5px]"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-black text-[#7A1A22] shrink-0">
+                      {String(sec.id).padStart(2, '0')}.
+                    </span>
+                    <span className="font-semibold text-stone-800 leading-tight">
+                      {(isTa ? sec.titleTa : sec.titleEn).replace(/^\d+\.\s*/, '')}
+                    </span>
+                  </div>
+                  <span className="font-mono font-black text-[#7A1A22] bg-amber-50 px-1.5 py-0.2 rounded border border-amber-300/70 shrink-0 text-[10px]">
+                    {pgNum}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ),
+    }));
+
+    const finalPages = [...coverPages, ...indexPagesHydrated, ...bodyWithDividers];
+    return finalPages.map((p, idx) => ({ ...p, pageNo: idx + 1, totalPages: finalPages.length }));
+  }, [horoscope, selectedIds, includeIndexPage, includeDividerSlides, isTa, birthData, chartStyle, letterhead, companyBranding, user, astrologerTitle, astrologerSubTitle, astrologerAddress, astrologerContact, invocationText, nativeName, dobDisplay, summary]);
 
   return (
     <div className="space-y-4">
@@ -2799,6 +2943,34 @@ export default function HoroscopeMultiPagePrint({
           <button type="button" onClick={clearAll} className="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800/80 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-500 dark:text-stone-400 text-[13px] font-bold cursor-pointer">
             {isTa ? 'அனைத்தும் நீக்கு' : 'Clear All'}
           </button>
+
+          <span className="h-4 w-px bg-stone-300 dark:bg-stone-700 mx-1 hidden sm:inline-block" />
+
+          <button
+            type="button"
+            onClick={() => setIncludeIndexPage((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[12px] font-bold cursor-pointer transition-all ${
+              includeIndexPage
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-800 dark:text-emerald-300'
+                : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500'
+            }`}
+          >
+            {includeIndexPage ? <CheckSquare className="w-3.5 h-3.5" /> : <Square className="w-3.5 h-3.5" />}
+            <span>{isTa ? 'பொருளடக்கம் (Index)' : 'Index (TOC)'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIncludeDividerSlides((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[12px] font-bold cursor-pointer transition-all ${
+              includeDividerSlides
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-800 dark:text-emerald-300'
+                : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500'
+            }`}
+          >
+            {includeDividerSlides ? <CheckSquare className="w-3.5 h-3.5" /> : <Square className="w-3.5 h-3.5" />}
+            <span>{isTa ? 'பகுதி தலைப்புப் பக்கங்கள்' : 'Chapter Divider Slides'}</span>
+          </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
@@ -2880,8 +3052,20 @@ export default function HoroscopeMultiPagePrint({
 
                     {/* Running Page Footer */}
                     <div className="border-t border-amber-400/70 mt-1 pt-0.5 flex justify-between items-center text-[11px] text-stone-600 font-mono shrink-0">
-                      <span>{printedDateTime} • Thirukanitha Ephemeris (Lahiri)</span>
-                      <span>AstroJit • Page {pg.pageNo} of {pg.totalPages}</span>
+                      <span>{printedDateTime} • {isTa ? 'திருக்கணித பஞ்சாங்கம் (லஹிரி)' : 'Thirukanitha Ephemeris (Lahiri)'}</span>
+                      <span data-no-translate="true">
+                        {isTa
+                          ? `ஆஸ்ட்ரோஜித் • பக்கம் ${pg.pageNo} / ${pg.totalPages}`
+                          : lang === 'kn'
+                          ? `ಆಸ್ಟ್ರೋಜಿತ್ • ಪುಟ ${pg.pageNo} / ${pg.totalPages}`
+                          : lang === 'hi'
+                          ? `एस्ट्रोजित • पृष्ठ ${pg.pageNo} / ${pg.totalPages}`
+                          : lang === 'te'
+                          ? `ఆస్ట్రోజిత్ • పేజీ ${pg.pageNo} / ${pg.totalPages}`
+                          : lang === 'bn'
+                          ? `অ্যাস্ট্রোজিত • পৃষ্ঠা ${pg.pageNo} / ${pg.totalPages}`
+                          : `AstroJit • Page ${pg.pageNo} / ${pg.totalPages}`}
+                      </span>
                     </div>
                   </div>
                 </div>

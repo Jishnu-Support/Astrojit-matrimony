@@ -1844,11 +1844,17 @@ function getLangCache(lang) {
   if (!loadedFromStorage[lang]) {
     loadedFromStorage[lang] = true;
     try {
-      const raw = localStorage.getItem(`astrojit_i18n_v2_${lang}`);
+      const raw = localStorage.getItem(`astrojit_i18n_v3_${lang}`);
       if (raw) {
         const parsed = JSON.parse(raw);
         for (const [k, v] of Object.entries(parsed || {})) {
-          if (v && typeof v === 'string' && v.trim() !== k.trim()) {
+          if (
+            v &&
+            typeof v === 'string' &&
+            v.trim() !== k.trim() &&
+            !v.includes('_:') &&
+            !v.includes('&apos;')
+          ) {
             memLangCache[lang][k] = v;
           }
         }
@@ -1867,7 +1873,7 @@ function saveLangCache(lang) {
     const trimmed = keys.length > 3500
       ? Object.fromEntries(keys.slice(-3000).map((k) => [k, cache[k]]))
       : cache;
-    localStorage.setItem(`astrojit_i18n_v2_${lang}`, JSON.stringify(trimmed));
+    localStorage.setItem(`astrojit_i18n_v3_${lang}`, JSON.stringify(trimmed));
   } catch {
     // ignore quota errors
   }
@@ -1875,7 +1881,7 @@ function saveLangCache(lang) {
 
 function shouldTranslateEnglishString(str) {
   const t = (str || '').trim();
-  if (!t || t.length < 2 || t.length > 1000) return false;
+  if (!t || t.length < 3 || t.length > 1000) return false;
   if (INDIAN_SCRIPT_RE.test(t)) return false; // Never re-translate text already in an Indian script
   if (!/[A-Za-z]{2,}/.test(t)) return false;
   if (SKIP_TOKEN_RE.test(t)) return false;
