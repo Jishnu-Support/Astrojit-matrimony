@@ -1831,10 +1831,11 @@ const LanguageContext = createContext();
 // and persistent localStorage + backend disk cache.
 const englishSourceMap = new WeakMap();
 const appliedLangMap = new WeakMap();
+const appliedValueMap = new WeakMap();
 const attrSourceMap = new WeakMap();
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE', 'PRE', 'SVG', 'NOSCRIPT']);
 const INDIAN_SCRIPT_RE = /[\u0900-\u0DFF]/;
-const SKIP_TOKEN_RE = /^(https?:\/\/|mailto:|tel:|CLI-\d+|D\d{1,2}|A4|A5|PDF|OTP|AM|PM|IST|UTC|CRM|RBAC|JIT|FAQ|URL|CSV|JSON|\+?\d[\d\s\-().:₹$%°/]+)$/i;
+const SKIP_TOKEN_RE = /^(https?:\/\/|mailto:|tel:|CLI-\d+|AJ_[A-Z0-9_]+|D\d{1,2}|A4|A5|PDF|OTP|AM|PM|IST|UTC|CRM|RBAC|JIT|FAQ|URL|CSV|JSON|UPI|QR|CVV|SSL|INR|VISA|RUPAY|MASTERCARD|EN|TA|KN|HI|TE|BN|\+?\d[\d\s\-().:₹$%°/]+)$/i;
 
 const memLangCache = { ta: {}, kn: {}, hi: {}, te: {}, bn: {} };
 const loadedFromStorage = {};
@@ -1861,7 +1862,7 @@ function getLangCache(lang) {
   if (!loadedFromStorage[lang]) {
     loadedFromStorage[lang] = true;
     try {
-      const raw = localStorage.getItem(`astrojit_i18n_v4_${lang}`);
+      const raw = localStorage.getItem(`astrojit_i18n_v5_${lang}`);
       if (raw) {
         const parsed = JSON.parse(raw);
         for (const [k, v] of Object.entries(parsed || {})) {
@@ -1884,7 +1885,7 @@ function saveLangCache(lang) {
     const trimmed = keys.length > 3500
       ? Object.fromEntries(keys.slice(-3000).map((k) => [k, cache[k]]))
       : cache;
-    localStorage.setItem(`astrojit_i18n_v4_${lang}`, JSON.stringify(trimmed));
+    localStorage.setItem(`astrojit_i18n_v5_${lang}`, JSON.stringify(trimmed));
   } catch {
     // ignore quota errors
   }
@@ -1956,27 +1957,35 @@ export function LanguageProvider({ children }) {
           if (isInsideSkippedElement(node)) return;
           const current = node.nodeValue || '';
           const prevAppliedLang = appliedLangMap.get(node);
+          const wasWrittenByUs = Boolean(prevAppliedLang) && appliedValueMap.get(node) === current;
 
-          // If switching back to English, restore only nodes WE previously translated
+          // If switching back to English, restore only nodes that still hold OUR translated text
           if (lang === 'en') {
-            if (prevAppliedLang && englishSourceMap.has(node)) {
+            if (wasWrittenByUs && englishSourceMap.has(node)) {
               const orig = englishSourceMap.get(node);
               if (current !== orig) node.nodeValue = orig;
-              appliedLangMap.delete(node);
             }
+            appliedLangMap.delete(node);
+            appliedValueMap.delete(node);
             return;
           }
 
-          // Determine canonical English source text
+          // Determine canonical English source text accurately
           let baseText = null;
-          if (prevAppliedLang && prevAppliedLang !== lang && englishSourceMap.has(node)) {
-            // Node holds our previous translation from another language; always use its saved English source
+          if (wasWrittenByUs && englishSourceMap.has(node)) {
+            // Node still holds our own previous translation
+            if (prevAppliedLang === lang) return; // Already translated into active language
             baseText = englishSourceMap.get(node);
-          } else if (!prevAppliedLang && shouldTranslateEnglishString(current)) {
+          } else if (shouldTranslateEnglishString(current)) {
+            // Fresh or React-updated English text node
             englishSourceMap.set(node, current);
+            appliedLangMap.delete(node);
+            appliedValueMap.delete(node);
             baseText = current;
-          } else if (prevAppliedLang === lang && englishSourceMap.has(node)) {
-            // Already translated into the active language; leave untouched
+          } else {
+            // React rendered native non-English text directly; do not touch
+            appliedLangMap.delete(node);
+            appliedValueMap.delete(node);
             return;
           }
 
@@ -1986,6 +1995,7 @@ export function LanguageProvider({ children }) {
           if (hit) {
             if (current !== hit) node.nodeValue = hit;
             appliedLangMap.set(node, lang);
+            appliedValueMap.set(node, hit);
           } else {
             const trimmed = baseText.trim();
             if (!inflightRef.current.has(`${lang}:${trimmed}`)) {
@@ -2073,6 +2083,7 @@ export function LanguageProvider({ children }) {
                   if (hit && node.nodeValue !== hit) {
                     node.nodeValue = hit;
                     appliedLangMap.set(node, lang);
+                    appliedValueMap.set(node, hit);
                   }
                 }
                 for (const { el, basePh } of pendingPlaceholderEls) {

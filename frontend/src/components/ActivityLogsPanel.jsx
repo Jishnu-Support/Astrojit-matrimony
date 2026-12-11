@@ -26,7 +26,7 @@ export default function ActivityLogsPanel() {
   const SECTION_TABS = [
     { id: 'all', en: 'All Sections', ta: 'அனைத்து பிரிவுகள்' },
     { id: 'auth', en: 'Auth & Logins', ta: 'உள்நுழைவு' },
-    { id: 'payments', en: 'Payments (HDFC)', ta: 'கட்டணங்கள்' },
+    { id: 'payments', en: 'Payments', ta: 'கட்டணங்கள்' },
     { id: 'subscriptions', en: 'Subscriptions', ta: 'சந்தாத் திட்டங்கள்' },
     { id: 'admin', en: 'Admin & RBAC', ta: 'நிர்வாகம்' },
     { id: 'library', en: 'Library Books', ta: 'நூலகம்' },

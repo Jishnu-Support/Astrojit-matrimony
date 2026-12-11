@@ -239,6 +239,8 @@ export const API = {
   getSubscriptionPlans: (includeAll = false) => apiRequest(`/subscription-plans${includeAll ? '?all=1' : ''}`, 'GET'),
   getMySubscription: () => apiRequest('/subscriptions/my', 'GET'),
   activateSubscription: (planId, couponCode = '') => apiRequest('/subscriptions/activate', 'POST', { planId, couponCode }),
+  createSubscriptionHdfcCheckout: (planId, couponCode = '', returnUrl = '') =>
+    apiRequest('/subscriptions/hdfc/checkout', 'POST', { planId, couponCode, returnUrl }),
   validateCoupon: (code, planId = '') => apiRequest('/coupons/validate', 'POST', { code, planId }),
   getCompanyCoupons: () => apiRequest('/company/coupons', 'GET'),
   createCompanyCoupon: (data) => apiRequest('/company/coupons', 'POST', data),

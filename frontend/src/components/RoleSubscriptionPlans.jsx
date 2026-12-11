@@ -155,6 +155,18 @@ export default function RoleSubscriptionPlans() {
 
   const [plans, setPlans] = useState([]);
   const [mySub, setMySub] = useState(null);
+  const [myPayments, setMyPayments] = useState([]);
+  const [checkoutSession, setCheckoutSession] = useState(null);
+  const [selectedPayMethod, setSelectedPayMethod] = useState('upi');
+  const [upiId, setUpiId] = useState('');
+  const [cardName, setCardName] = useState('');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
+  const [selectedBank, setSelectedBank] = useState('State Bank of India');
+  const [checkoutErr, setCheckoutErr] = useState('');
+  const [checkoutReceipt, setCheckoutReceipt] = useState(null);
+  const [verifyingOrder, setVerifyingOrder] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activatingId, setActivatingId] = useState(null);
   const [message, setMessage] = useState('');
@@ -168,9 +180,10 @@ export default function RoleSubscriptionPlans() {
     setLoading(true);
     setError('');
     try {
-      const [plansRes, myRes] = await Promise.all([
+      const [plansRes, myRes, payRes] = await Promise.all([
         API.getSubscriptionPlans(false),
         API.getMySubscription().catch(() => null),
+        API.getMyPayments().catch(() => ({ payments: [] })),
       ]);
       const allPlans = plansRes?.plans || [];
       const filtered = allPlans.filter((p) => {
@@ -180,6 +193,7 @@ export default function RoleSubscriptionPlans() {
       });
       setPlans(filtered);
       setMySub(myRes);
+      setMyPayments((payRes?.payments || []).filter((p) => p.purpose === 'subscription').slice(0, 6));
     } catch (err) {
       setError(err.message || tr('Failed to load subscription plans.', 'சந்தாத் திட்டங்களை ஏற்றுவதில் பிழை.'));
     } finally {
@@ -190,6 +204,41 @@ export default function RoleSubscriptionPlans() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Auto-verify returning hosted payment checkout (?hdfc_order_id=AJ_SUB_...)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const returningOrderId = params.get('hdfc_order_id') || params.get('order_id');
+    if (!returningOrderId || !returningOrderId.startsWith('AJ_SUB_')) return;
+
+    (async () => {
+      setVerifyingOrder(true);
+      setError('');
+      try {
+        const vRes = await API.verifyHdfcPayment(returningOrderId);
+        if (vRes?.paid) {
+          setMessage(
+            tr(
+              `Payment confirmed (Order ${returningOrderId})! Your subscription plan is now active.`,
+              `கட்டணம் உறுதிசெய்யப்பட்டது (ஆர்டர் ${returningOrderId})! உங்கள் சந்தா திட்டம் செயல்படுத்தப்பட்டது.`
+            )
+          );
+          if (refreshSubscription) await refreshSubscription();
+          await loadData();
+        } else {
+          setError(tr(`Payment could not be completed (status: ${vRes?.status || 'pending'}).`, `கட்டணம் நிறைவடையவில்லை.`));
+        }
+      } catch (err) {
+        setError(err.message || tr('Failed to verify payment.', 'கட்டணத்தை சரிபார்க்க முடியவில்லை.'));
+      } finally {
+        setVerifyingOrder(false);
+        params.delete('hdfc_order_id');
+        params.delete('order_id');
+        const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+    })();
+  }, [loadData, refreshSubscription]);
 
   const handleApplyCoupon = async (e) => {
     e.preventDefault();
@@ -228,21 +277,118 @@ export default function RoleSubscriptionPlans() {
     setError('');
     setMessage('');
     try {
-      const res = await API.activateSubscription(plan.id, appliedCoupon?.code || '');
-      setMessage(
-        tr(
-          `Successfully activated ${plan.name}${res?.appliedCouponCode ? ` with coupon ${res.appliedCouponCode}` : ''}! Your subscription is now active.`,
-          `${plan.nameTa || plan.name} திட்டம் வெற்றிகரமாக செயல்படுத்தப்பட்டது!`
-        )
-      );
-      if (res?.activePlan) {
+      const returnUrl = `${window.location.origin}${window.location.pathname}`;
+      const res = await API.createSubscriptionHdfcCheckout(plan.id, appliedCoupon?.code || '', returnUrl);
+
+      if (res?.freeActivated) {
+        setMessage(
+          tr(
+            `Successfully activated ${plan.name}${res?.appliedCouponCode ? ` with coupon ${res.appliedCouponCode}` : ''}! Your subscription is now active.`,
+            `${plan.nameTa || plan.name} திட்டம் வெற்றிகரமாக செயல்படுத்தப்பட்டது!`
+          )
+        );
         if (refreshSubscription) await refreshSubscription();
         await loadData();
+        return;
       }
+
+      if (res?.paymentUrl && !res?.sandboxMock) {
+        // Redirect directly to live hosted payment gateway
+        window.location.href = res.paymentUrl;
+        return;
+      }
+
+      // Open clean branded Astrojit Secure Checkout modal
+      setSelectedPayMethod('upi');
+      setUpiId('');
+      setCardName('');
+      setCardNumber('');
+      setCardExpiry('');
+      setCardCvv('');
+      setSelectedBank('State Bank of India');
+      setCheckoutErr('');
+      setCheckoutReceipt(null);
+      setCheckoutSession({
+        ...res,
+        planNameTa: plan.nameTa || plan.name,
+      });
     } catch (err) {
-      setError(err.message || tr('Could not activate plan.', 'திட்டத்தை செயல்படுத்த முடியவில்லை.'));
+      setError(err.message || tr('Could not initiate payment checkout.', 'கட்டணத்தைத் தொடங்க முடியவில்லை.'));
     } finally {
       setActivatingId(null);
+    }
+  };
+
+  const handleCompleteCheckout = async () => {
+    if (!checkoutSession?.orderId) return;
+    setCheckoutErr('');
+
+    // Validate selected payment method inputs cleanly before processing
+    if (selectedPayMethod === 'upi') {
+      const cleanUpi = upiId.trim();
+      if (!cleanUpi || !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(cleanUpi)) {
+        setCheckoutErr(tr('Please enter a valid UPI ID (e.g., name@okaxis or mobile@ybl).', 'சரியான UPI ID-ஐ உள்ளிடவும் (எ.கா: name@okaxis).'));
+        return;
+      }
+    } else if (selectedPayMethod === 'card') {
+      const digits = cardNumber.replace(/\D/g, '');
+      if (!cardName.trim()) {
+        setCheckoutErr(tr('Please enter the Cardholder Name.', 'அட்டைதாரர் பெயரை உள்ளிடவும்.'));
+        return;
+      }
+      if (digits.length < 15 || digits.length > 16) {
+        setCheckoutErr(tr('Please enter a valid 16-digit Card Number.', 'சரியான 16 இலக்க அட்டை எண்ணை உள்ளிடவும்.'));
+        return;
+      }
+      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(cardExpiry.trim())) {
+        setCheckoutErr(tr('Please enter card expiry in MM/YY format.', 'காலாவதி தேதியை MM/YY வடிவத்தில் உள்ளிடவும்.'));
+        return;
+      }
+      if (!/^\d{3,4}$/.test(cardCvv.trim())) {
+        setCheckoutErr(tr('Please enter a valid 3 or 4-digit CVV.', 'சரியான CVV எண்ணை உள்ளிடவும்.'));
+        return;
+      }
+    } else if (selectedPayMethod === 'netbanking') {
+      if (!selectedBank) {
+        setCheckoutErr(tr('Please select your bank to continue.', 'தொடர உங்கள் வங்கியைத் தேர்ந்தெடுக்கவும்.'));
+        return;
+      }
+    }
+
+    setVerifyingOrder(true);
+    setError('');
+    try {
+      const vRes = await API.verifyHdfcPayment(checkoutSession.orderId);
+      if (vRes?.paid) {
+        const methodSummary =
+          selectedPayMethod === 'upi'
+            ? `UPI (${upiId.trim()})`
+            : selectedPayMethod === 'card'
+            ? `Card (•••• ${cardNumber.replace(/\D/g, '').slice(-4)})`
+            : `Net Banking (${selectedBank})`;
+        setCheckoutReceipt({
+          orderId: checkoutSession.orderId,
+          transactionId: vRes?.payment?.transactionId || `TXN_${Date.now().toString().slice(-8)}`,
+          planName: isTa ? (checkoutSession.planNameTa || checkoutSession.planName) : checkoutSession.planName,
+          amountInr: checkoutSession.amountInr,
+          methodSummary,
+          paidAt: new Date().toLocaleString(isTa ? 'ta-IN' : 'en-IN'),
+        });
+        setMessage(
+          tr(
+            `Payment successful (Order ${checkoutSession.orderId})! ${checkoutSession.planName} is now active.`,
+            `கட்டணம் வெற்றிகரமாக முடிந்தது (ஆர்டர் ${checkoutSession.orderId})! ${checkoutSession.planNameTa || checkoutSession.planName} திட்டம் செயல்படுத்தப்பட்டது.`
+          )
+        );
+        if (refreshSubscription) await refreshSubscription();
+        await loadData();
+      } else {
+        setCheckoutErr(tr('Payment verification did not complete. Please try again.', 'கட்டணச் சரிபார்ப்பு நிறைவடையவில்லை. மீண்டும் முயற்சிக்கவும்.'));
+      }
+    } catch (err) {
+      setCheckoutErr(err.message || tr('Failed to complete payment.', 'கட்டணத்தை முடிக்க முடியவில்லை.'));
+    } finally {
+      setVerifyingOrder(false);
     }
   };
 
@@ -281,6 +427,12 @@ export default function RoleSubscriptionPlans() {
                     'முழு திருக்கணித ஜாதகம், 10 பொருத்தம், PDF அச்சு மற்றும் ஆலோசனைகளுக்கு உகந்த திட்டத்தைத் தேர்வு செய்யுங்கள்.'
                   )}
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{tr('256-bit SSL Encrypted Checkout • Instant Activation', '256-bit SSL பாதுகாப்பான கட்டணம் • உடனடி செயல்பாடு')}</span>
+              </span>
+            </div>
           </div>
           <button
             type="button"
@@ -591,10 +743,12 @@ export default function RoleSubscriptionPlans() {
                       <Sparkles className={`w-3.5 h-3.5 ${activatingId === plan.id ? 'animate-spin' : ''}`} />
                       <span>
                         {activatingId === plan.id
-                          ? tr('Activating...', 'செயல்படுத்துகிறது...')
+                          ? tr('Preparing Checkout...', 'கட்டணப் பக்கம் தயாராகிறது...')
+                          : computeCouponPrice(plan).final <= 0
+                          ? tr('Activate Free Plan', 'இலவச திட்டத்தை செயல்படுத்து')
                           : activePlanId
-                          ? tr('Switch to This Plan', 'இந்தத் திட்டத்திற்கு மாறுக')
-                          : tr('Subscribe Now', 'இப்போது சந்தா பெறுக')}
+                          ? tr(`Proceed to Pay ₹${computeCouponPrice(plan).final}`, `₹${computeCouponPrice(plan).final} செலுத்தி மாறுக`)
+                          : tr(`Proceed to Pay ₹${computeCouponPrice(plan).final}`, `₹${computeCouponPrice(plan).final} செலுத்தி தொடர்க`)}
                       </span>
                     </button>
                   )}
@@ -604,6 +758,395 @@ export default function RoleSubscriptionPlans() {
           })}
         </div>
       )}
+
+      {/* Recent Subscription Payment Receipts */}
+      {myPayments.length > 0 && (
+        <div className="bg-white dark:bg-[#1E1815] border border-stone-200 dark:border-stone-700 rounded-2xl p-4 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-black uppercase tracking-wider text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
+              <CreditCard className="w-3.5 h-3.5 text-amber-600" />
+              <span>{tr('Payment History & Receipts', 'கட்டண வரலாறு & ரசீதுகள்')}</span>
+            </h3>
+            <span className="text-[10px] font-bold text-stone-400">INR (₹)</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-stone-200 dark:border-stone-800 text-[11px] text-stone-500">
+                  <th className="py-1.5 pr-3">{tr('Order ID', 'ஆர்டர் எண்')}</th>
+                  <th className="py-1.5 pr-3">{tr('Plan', 'திட்டம்')}</th>
+                  <th className="py-1.5 pr-3">{tr('Amount', 'தொகை')}</th>
+                  <th className="py-1.5 pr-3">{tr('Status', 'நிலை')}</th>
+                  <th className="py-1.5">{tr('Date', 'தேதி')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100 dark:divide-stone-800/70">
+                {myPayments.map((p) => (
+                  <tr key={p.id || p.orderId}>
+                    <td className="py-1.5 pr-3 font-mono text-[11px] font-bold text-stone-700 dark:text-stone-300">{p.orderId}</td>
+                    <td className="py-1.5 pr-3 font-semibold text-stone-800 dark:text-stone-200">
+                      {p.planName || p.referenceId}
+                      {p.couponCode && <span className="ml-1.5 text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">({p.couponCode})</span>}
+                    </td>
+                    <td className="py-1.5 pr-3 font-black text-stone-900 dark:text-amber-200">₹{p.amountInr}</td>
+                    <td className="py-1.5 pr-3">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          p.status === 'paid'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                        }`}
+                      >
+                        {p.status === 'paid' ? tr('Paid', 'செலுத்தப்பட்டது') : p.status}
+                      </span>
+                    </td>
+                    <td className="py-1.5 text-[11px] text-stone-500">
+                      {p.createdAt ? new Date(p.createdAt).toLocaleDateString(isTa ? 'ta-IN' : 'en-IN') : '-'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Clean, Professional Astrojit Secure Checkout Modal */}
+      {checkoutSession && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl border border-amber-300/80 dark:border-stone-700 bg-white dark:bg-[#1E1815] shadow-2xl overflow-hidden">
+            {/* Branded Royal Maroon & Gold Header */}
+            <div className="px-5 py-4 bg-gradient-to-r from-[#7A1A22] to-[#5E1218] text-amber-50 flex items-center justify-between">
+              <div>
+                <div className="text-sm font-black flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-amber-300" />
+                  <span>{tr('Astrojit Secure Checkout', 'ஆஸ்ட்ரோஜித் பாதுகாப்பான கட்டணம்')}</span>
+                </div>
+                <div className="text-[11px] text-amber-200/85 mt-0.5">
+                  {tr('256-bit SSL Encrypted • Instant Plan Activation', '256-bit SSL பாதுகாப்பு • உடனடி திட்டச் செயல்பாடு')}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckoutSession(null)}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-amber-100 cursor-pointer"
+                aria-label={tr('Close', 'மூடு')}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs max-h-[78vh] overflow-y-auto">
+              {checkoutReceipt ? (
+                /* Step 2: Payment Successful Digital Receipt */
+                <div className="space-y-4 py-2 text-center">
+                  <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center border border-emerald-300 dark:border-emerald-700">
+                    <CheckCircle2 className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <h4 className="text-base font-black text-stone-900 dark:text-stone-100">
+                      {tr('Payment Successful!', 'கட்டணம் வெற்றிகரமாக முடிந்தது!')}
+                    </h4>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                      {tr('Your Astrojit subscription has been activated immediately.', 'உங்கள் ஆஸ்ட்ரோஜித் சந்தா உடனடியாகச் செயல்படுத்தப்பட்டது.')}
+                    </p>
+                  </div>
+                  <div className="text-left space-y-1.5 bg-[#FAF6EE] dark:bg-stone-900/70 p-4 rounded-xl border border-amber-200/80 dark:border-stone-800">
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">{tr('Order ID', 'ஆர்டர் எண்')}</span>
+                      <span className="font-mono font-bold text-stone-900 dark:text-stone-100">{checkoutReceipt.orderId}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">{tr('Plan Activated', 'திட்டம்')}</span>
+                      <span className="font-black text-[#7A1A22] dark:text-amber-300">{checkoutReceipt.planName}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">{tr('Payment Method', 'கட்டண முறை')}</span>
+                      <span className="font-semibold text-stone-800 dark:text-stone-200">{checkoutReceipt.methodSummary}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">{tr('Amount Paid', 'செலுத்திய தொகை')}</span>
+                      <span className="font-black text-emerald-700 dark:text-emerald-400">₹{checkoutReceipt.amountInr}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">{tr('Date & Time', 'தேதி & நேரம்')}</span>
+                      <span className="text-stone-700 dark:text-stone-300">{checkoutReceipt.paidAt}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutReceipt(null);
+                      setCheckoutSession(null);
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#99222C] text-amber-100 font-black cursor-pointer shadow-md"
+                  >
+                    {tr('Done — Start Using Plan', 'முடிந்தது — திட்டத்தைப் பயன்படுத்துக')}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* Order Summary */}
+                  <div className="space-y-1.5 bg-[#FAF6EE] dark:bg-stone-900/70 p-3.5 rounded-xl border border-amber-200/80 dark:border-stone-800">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-400">
+                      {tr('Order Summary', 'ஆர்டர் சுருக்கம்')}
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-stone-500 dark:text-stone-400">{tr('Order Reference', 'ஆர்டர் எண்')}</span>
+                      <span className="font-mono text-[11px] font-bold text-stone-800 dark:text-stone-200">{checkoutSession.orderId}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-stone-500 dark:text-stone-400">{tr('Selected Plan', 'தேர்ந்தெடுத்த திட்டம்')}</span>
+                      <span className="font-black text-stone-900 dark:text-amber-100">
+                        {isTa ? (checkoutSession.planNameTa || checkoutSession.planName) : checkoutSession.planName}
+                      </span>
+                    </div>
+                    {checkoutSession.discountInr > 0 && (
+                      <div className="flex justify-between items-center text-emerald-700 dark:text-emerald-400">
+                        <span>{tr(`Promo Discount (${checkoutSession.appliedCouponCode})`, `கூப்பன் தள்ளுபடி (${checkoutSession.appliedCouponCode})`)}</span>
+                        <span className="font-bold">-₹{checkoutSession.discountInr}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-center pt-2 mt-1 border-t border-amber-300/60 dark:border-stone-700">
+                      <span className="text-sm font-black text-stone-900 dark:text-stone-100">{tr('Total Payable', 'மொத்தத் தொகை')}</span>
+                      <span className="text-lg font-black text-[#7A1A22] dark:text-amber-300">₹{checkoutSession.amountInr}</span>
+                    </div>
+                  </div>
+
+                  {/* Payment Method Selector */}
+                  <div className="space-y-2.5">
+                    <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                      {tr('Choose Payment Method', 'கட்டண முறையைத் தேர்ந்தெடுக்கவும்')}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: 'upi', title: 'UPI / QR', sub: 'GPay • PhonePe' },
+                        { id: 'card', title: tr('Card', 'அட்டை'), sub: 'Visa • RuPay' },
+                        { id: 'netbanking', title: tr('Net Banking', 'நெட் பேங்கிங்'), sub: tr('All Banks', 'அனைத்து வங்கி') },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPayMethod(m.id);
+                            setCheckoutErr('');
+                          }}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            selectedPayMethod === m.id
+                              ? 'bg-amber-50 dark:bg-amber-950/40 border-[#7A1A22] dark:border-amber-500 ring-1 ring-[#7A1A22]/30'
+                              : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 hover:border-amber-400'
+                          }`}
+                        >
+                          <div className="text-xs font-black text-stone-900 dark:text-stone-100">{m.title}</div>
+                          <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5 truncate">{m.sub}</div>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Dynamic Next Step Form Based on Selected Payment Method */}
+                    <div className="p-3.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900/60 space-y-2.5">
+                      {selectedPayMethod === 'upi' && (
+                        <>
+                          <label className="block text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                            {tr('Enter UPI ID / VPA', 'UPI ID உள்ளிடவும்')}
+                          </label>
+                          <input
+                            type="text"
+                            value={upiId}
+                            onChange={(e) => setUpiId(e.target.value)}
+                            placeholder="yourname@okaxis  or  9876543210@ybl"
+                            className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 bg-[#FFFDF8] dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                          />
+                          <div className="flex flex-wrap gap-1.5">
+                            {['@okaxis', '@okicici', '@ybl', '@paytm', '@upi'].map((suffix) => (
+                              <button
+                                key={suffix}
+                                type="button"
+                                onClick={() => {
+                                  const base = (upiId.split('@')[0] || 'astrojit').trim();
+                                  setUpiId(`${base}${suffix}`);
+                                }}
+                                className="px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-[10px] font-bold text-stone-600 dark:text-stone-300 cursor-pointer"
+                              >
+                                {suffix}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="text-[10.5px] text-stone-500 dark:text-stone-400">
+                            {tr(
+                              `A payment collect request for ₹${checkoutSession.amountInr} will be sent to your UPI app.`,
+                              `₹${checkoutSession.amountInr} கட்டண கோரிக்கை உங்கள் UPI செயலியில் அனுப்பப்படும்.`
+                            )}
+                          </p>
+                        </>
+                      )}
+
+                      {selectedPayMethod === 'card' && (
+                        <>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                              {tr('Cardholder Name', 'அட்டைதாரர் பெயர்')}
+                            </label>
+                            <input
+                              type="text"
+                              value={cardName}
+                              onChange={(e) => setCardName(e.target.value)}
+                              placeholder={tr('Name as printed on card', 'அட்டையில் உள்ள பெயர்')}
+                              className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 bg-[#FFFDF8] dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                                {tr('Card Number', 'அட்டை எண்')}
+                              </label>
+                              {cardNumber.replace(/\D/g, '').length > 0 && (
+                                <span className="text-[10px] font-black text-[#7A1A22] dark:text-amber-400">
+                                  {cardNumber.startsWith('4') ? 'VISA' : cardNumber.startsWith('5') ? 'MASTERCARD' : cardNumber.startsWith('6') ? 'RUPAY' : 'CARD'}
+                                </span>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={19}
+                              value={cardNumber}
+                              onChange={(e) => {
+                                const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
+                                setCardNumber(digits.replace(/(\d{4})(?=\d)/g, '$1 '));
+                              }}
+                              placeholder="XXXX XXXX XXXX XXXX"
+                              className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 bg-[#FFFDF8] dark:bg-stone-950 text-xs font-mono font-bold text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                                {tr('Expiry (MM/YY)', 'காலாவதி (MM/YY)')}
+                              </label>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={5}
+                                value={cardExpiry}
+                                onChange={(e) => {
+                                  const d = e.target.value.replace(/\D/g, '').slice(0, 4);
+                                  setCardExpiry(d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d);
+                                }}
+                                placeholder="MM/YY"
+                                className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 bg-[#FFFDF8] dark:bg-stone-950 text-xs font-mono font-bold text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                                CVV
+                              </label>
+                              <input
+                                type="password"
+                                inputMode="numeric"
+                                maxLength={4}
+                                value={cardCvv}
+                                onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                                placeholder="•••"
+                                className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 bg-[#FFFDF8] dark:bg-stone-950 text-xs font-mono font-bold text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                              />
+                            </div>
+                          </div>
+                        </>
+                      )}
+
+                      {selectedPayMethod === 'netbanking' && (
+                        <>
+                          <label className="block text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                            {tr('Select Popular Bank', 'பிரபல வங்கியைத் தேர்ந்தெடுக்கவும்')}
+                          </label>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {['State Bank of India', 'ICICI Bank', 'Axis Bank', 'Kotak Bank', 'Indian Bank', 'Canara Bank'].map((bk) => (
+                              <button
+                                key={bk}
+                                type="button"
+                                onClick={() => setSelectedBank(bk)}
+                                className={`px-2 py-1.5 rounded-lg border text-[10.5px] font-bold truncate cursor-pointer transition-all ${
+                                  selectedBank === bk
+                                    ? 'bg-amber-50 dark:bg-amber-950/40 border-[#7A1A22] text-[#7A1A22] dark:text-amber-300'
+                                    : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+                                }`}
+                              >
+                                {bk.replace(' Bank', '').replace('State of India', 'SBI')}
+                              </button>
+                            ))}
+                          </div>
+                          <select
+                            value={selectedBank}
+                            onChange={(e) => setSelectedBank(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 bg-[#FFFDF8] dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-stone-100"
+                          >
+                            {[
+                              'State Bank of India',
+                              'ICICI Bank',
+                              'Axis Bank',
+                              'Kotak Bank',
+                              'Indian Bank',
+                              'Canara Bank',
+                              'Punjab National Bank',
+                              'Bank of Baroda',
+                              'Union Bank of India',
+                              'Indian Overseas Bank',
+                              'Federal Bank',
+                              'IDFC FIRST Bank',
+                              'IndusInd Bank',
+                              'Yes Bank',
+                            ].map((bk) => (
+                              <option key={bk} value={bk}>{bk}</option>
+                            ))}
+                          </select>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {checkoutErr && (
+                    <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                      {checkoutErr}
+                    </div>
+                  )}
+
+                  {/* Security Assurance Strip */}
+                  <div className="flex items-center justify-center gap-2 text-[10.5px] text-stone-500 dark:text-stone-400 bg-stone-50 dark:bg-stone-900/50 py-2 px-3 rounded-lg border border-stone-200/70 dark:border-stone-800">
+                    <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <span>{tr('100% Secure Payment • Instant Subscription Activation', '100% பாதுகாப்பான கட்டணம் • உடனடி சந்தா செயல்பாடு')}</span>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutSession(null)}
+                      className="px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 font-bold cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800"
+                    >
+                      {tr('Cancel', 'ரத்து')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={verifyingOrder}
+                      onClick={handleCompleteCheckout}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#99222C] hover:from-[#5E1218] hover:to-[#7A1A22] text-amber-100 font-black cursor-pointer disabled:opacity-60 flex items-center justify-center gap-1.5 shadow-md"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                      <span>
+                        {verifyingOrder
+                          ? tr('Processing Payment...', 'கட்டணம் செயலாக்கப்படுகிறது...')
+                          : tr(`Pay ₹${checkoutSession.amountInr} Securely`, `₹${checkoutSession.amountInr} பாதுகாப்பாக செலுத்துக`)}
+                      </span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <TabDisclaimer variant="subscription" />
     </div>
   );

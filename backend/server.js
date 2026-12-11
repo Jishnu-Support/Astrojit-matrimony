@@ -5616,6 +5616,21 @@ app.post('/api/payments/hdfc/verify', authenticate, async (req, res) => {
       }
     }
 
+    let subscriptionResult = null;
+    if (verification.paid && db.payments[idx].purpose === 'subscription' && db.payments[idx].referenceId && !db.payments[idx].subscriptionActivated) {
+      subscriptionResult = activateSubscriptionInDb(db, {
+        userId: db.payments[idx].userId,
+        userRole: db.payments[idx].userRole || req.user.role,
+        planId: db.payments[idx].referenceId,
+        couponCode: db.payments[idx].couponCode || '',
+        paymentOrderId: orderId,
+        paidAmountInr: db.payments[idx].amountInr,
+      });
+      if (subscriptionResult && !subscriptionResult.error) {
+        db.payments[idx].subscriptionActivated = true;
+      }
+    }
+
     logActivity({
       actorId: req.user.id,
       actorName: db.payments[idx].userName || 'User',
@@ -5632,7 +5647,8 @@ app.post('/api/payments/hdfc/verify', authenticate, async (req, res) => {
       paid: Boolean(verification.paid),
       status: db.payments[idx].status,
       sandboxMock: Boolean(verification.sandboxMock),
-      payment: db.payments[idx]
+      payment: db.payments[idx],
+      subscription: subscriptionResult && !subscriptionResult.error ? subscriptionResult : null
     });
   } catch (error) {
     res.status(500).json({ error: error.message || 'Failed to verify HDFC payment' });
@@ -5657,9 +5673,23 @@ app.post('/api/payments/hdfc/webhook', (req, res) => {
     if (!Array.isArray(db.payments)) db.payments = [];
     const idx = db.payments.findIndex((p) => p.orderId === orderId);
     if (idx !== -1) {
-      db.payments[idx].status = statusRaw === 'CHARGED' ? 'paid' : statusRaw.toLowerCase();
+      const isPaid = statusRaw === 'CHARGED';
+      db.payments[idx].status = isPaid ? 'paid' : statusRaw.toLowerCase();
       db.payments[idx].transactionId = payload.txn_id || payload?.content?.order?.txn_id || db.payments[idx].transactionId;
       db.payments[idx].updatedAt = new Date().toISOString();
+      if (isPaid && db.payments[idx].purpose === 'subscription' && db.payments[idx].referenceId && !db.payments[idx].subscriptionActivated) {
+        const subRes = activateSubscriptionInDb(db, {
+          userId: db.payments[idx].userId,
+          userRole: db.payments[idx].userRole || 'client',
+          planId: db.payments[idx].referenceId,
+          couponCode: db.payments[idx].couponCode || '',
+          paymentOrderId: orderId,
+          paidAmountInr: db.payments[idx].amountInr,
+        });
+        if (subRes && !subRes.error) {
+          db.payments[idx].subscriptionActivated = true;
+        }
+      }
       writeDb(db);
     }
     res.json({ received: true });
@@ -6286,15 +6316,124 @@ app.patch('/api/company/referral-commissions/:id', authenticate, (req, res) => {
   }
 });
 
-app.post('/api/subscriptions/activate', authenticate, (req, res) => {
+function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '', paymentOrderId = '', paidAmountInr = null }) {
+  ensureCouponsAndReferralConfig(db);
+  const plans = ensureSubscriptionPlans(db);
+  const plan = plans.find((p) => p.id === planId && p.active !== false);
+  if (!plan) return { statusCode: 404, error: 'Active subscription plan not found' };
+  const roleAllowed = plan.targetRole === userRole || (userRole === 'client' && plan.targetRole === 'matrimony');
+  if (!roleAllowed) {
+    return { statusCode: 403, error: `This plan (${plan.name}) is for ${plan.targetRole} accounts.` };
+  }
+
+  const list = getUserCollectionByRole(db, userRole);
+  const account = list.find((u) => u.id === userId);
+  if (!account) return { statusCode: 404, error: 'Account not found' };
+
+  let finalPriceInr = Number(plan.priceInr || 0);
+  let discountInr = 0;
+  let appliedCouponCode = '';
+  if (couponCode && String(couponCode).trim()) {
+    const check = evaluateCouponForPlan(db, couponCode, plan, userRole);
+    if (check.valid) {
+      discountInr = check.discountInr;
+      finalPriceInr = check.finalPriceInr;
+      appliedCouponCode = check.coupon.code;
+      check.coupon.usedCount = Number(check.coupon.usedCount || 0) + 1;
+      check.coupon.updatedAt = new Date().toISOString();
+    } else if (!paymentOrderId) {
+      return { statusCode: 400, error: check.error };
+    }
+  }
+  if (paidAmountInr !== null && Number.isFinite(Number(paidAmountInr))) {
+    finalPriceInr = Number(paidAmountInr);
+  }
+
+  const now = new Date();
+  const exp = new Date(now);
+  if (plan.billingCycle === 'yearly') exp.setFullYear(exp.getFullYear() + 1);
+  else if (plan.billingCycle === 'quarterly') exp.setMonth(exp.getMonth() + 3);
+  else exp.setMonth(exp.getMonth() + 1);
+
+  account.activePlanId = plan.id;
+  account.subscriptionStartedAt = now.toISOString();
+  account.subscriptionExpiresAt = exp.toISOString();
+  account.lastPaidAmountInr = finalPriceInr;
+  if (paymentOrderId) account.lastPaymentOrderId = paymentOrderId;
+  if (appliedCouponCode) account.lastAppliedCoupon = appliedCouponCode;
+  if (userRole === 'client') {
+    const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
+    if (ent.allowedModules.includes('matchmaking')) {
+      account.isMatchmakingSubscribed = true;
+    }
+  }
+
+  // Track Astrologer Referral Commission automatically if enabled & account was referred by an astrologer
+  if (db.referralConfig?.enabled && finalPriceInr > 0 && Number(db.referralConfig.commissionPercent) > 0) {
+    const refAstro = (db.astrologers || []).find(
+      (a) =>
+        (account.referredByAstrologerId && a.id === account.referredByAstrologerId) ||
+        (account.astrologerReferralCode && a.referralCode && a.referralCode.toUpperCase() === String(account.astrologerReferralCode).toUpperCase())
+    );
+    if (refAstro && refAstro.id !== account.id) {
+      const commPct = Number(db.referralConfig.commissionPercent);
+      const commInr = Math.round((finalPriceInr * commPct) / 100);
+      if (commInr > 0) {
+        db.referralCommissions.unshift({
+          id: `comm-${uuidv4().slice(0, 8)}`,
+          astrologerId: refAstro.id,
+          astrologerName: refAstro.name || refAstro.mobile,
+          clientId: account.id,
+          clientName: account.name || account.mobile,
+          planId: plan.id,
+          planName: plan.name,
+          orderAmountInr: finalPriceInr,
+          paymentOrderId: paymentOrderId || null,
+          couponCode: appliedCouponCode || null,
+          commissionPercent: commPct,
+          commissionInr: commInr,
+          status: 'pending',
+          createdAt: now.toISOString(),
+        });
+      }
+    }
+  }
+
+  logActivity({
+    actorId: account.id,
+    actorName: account.name || account.mobile || userRole,
+    actorRole: userRole,
+    action: 'subscription_activated',
+    module: 'subscriptions',
+    targetId: plan.id,
+    summary: `Activated ${plan.name} (₹${finalPriceInr}/${plan.billingCycle}${paymentOrderId ? ` • HDFC Order: ${paymentOrderId}` : ''}${appliedCouponCode ? ` • Coupon: ${appliedCouponCode}` : ''})`,
+  }, db);
+
+  return {
+    message: `Activated ${plan.name}`,
+    activePlanId: plan.id,
+    activePlan: { ...plan, entitlements: normalizeEntitlements(plan.entitlements || {}, plan.targetRole) },
+    subscriptionStartedAt: account.subscriptionStartedAt,
+    subscriptionExpiresAt: account.subscriptionExpiresAt,
+    finalPriceInr,
+    discountInr,
+    appliedCouponCode,
+    paymentOrderId: paymentOrderId || null,
+  };
+}
+
+// Create HDFC SmartGateway checkout session for a subscription plan (server-side price & coupon validation)
+app.post('/api/subscriptions/hdfc/checkout', authenticate, async (req, res) => {
   try {
-    const { planId, couponCode = '' } = req.body || {};
+    const { planId, couponCode = '', returnUrl = '' } = req.body || {};
     if (!planId) return res.status(400).json({ error: 'planId is required' });
+
     const db = readDb();
     ensureCouponsAndReferralConfig(db);
     const plans = ensureSubscriptionPlans(db);
     const plan = plans.find((p) => p.id === planId && p.active !== false);
     if (!plan) return res.status(404).json({ error: 'Active subscription plan not found' });
+
     const roleAllowed = plan.targetRole === req.user.role || (req.user.role === 'client' && plan.targetRole === 'matrimony');
     if (!roleAllowed) {
       return res.status(403).json({ error: `This plan (${plan.name}) is for ${plan.targetRole} accounts.` });
@@ -6304,7 +6443,8 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
     const account = list.find((u) => u.id === req.user.id);
     if (!account) return res.status(404).json({ error: 'Account not found' });
 
-    let finalPriceInr = Number(plan.priceInr || 0);
+    const originalPriceInr = Number(plan.priceInr || 0);
+    let finalPriceInr = originalPriceInr;
     let discountInr = 0;
     let appliedCouponCode = '';
     if (couponCode && String(couponCode).trim()) {
@@ -6313,79 +6453,118 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
       discountInr = check.discountInr;
       finalPriceInr = check.finalPriceInr;
       appliedCouponCode = check.coupon.code;
-      check.coupon.usedCount = Number(check.coupon.usedCount || 0) + 1;
-      check.coupon.updatedAt = new Date().toISOString();
     }
 
-    const now = new Date();
-    const exp = new Date(now);
-    if (plan.billingCycle === 'yearly') exp.setFullYear(exp.getFullYear() + 1);
-    else if (plan.billingCycle === 'quarterly') exp.setMonth(exp.getMonth() + 3);
-    else exp.setMonth(exp.getMonth() + 1);
-
-    account.activePlanId = plan.id;
-    account.subscriptionStartedAt = now.toISOString();
-    account.subscriptionExpiresAt = exp.toISOString();
-    account.lastPaidAmountInr = finalPriceInr;
-    if (appliedCouponCode) account.lastAppliedCoupon = appliedCouponCode;
-    if (req.user.role === 'client') {
-      const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
-      if (ent.allowedModules.includes('matchmaking')) {
-        account.isMatchmakingSubscribed = true;
-      }
+    // Free plan or 100%-discount coupon activates immediately without gateway redirect
+    if (finalPriceInr <= 0) {
+      const subRes = activateSubscriptionInDb(db, {
+        userId: req.user.id,
+        userRole: req.user.role,
+        planId: plan.id,
+        couponCode: appliedCouponCode,
+      });
+      if (subRes.error) return res.status(subRes.statusCode || 400).json({ error: subRes.error });
+      writeDb(db);
+      return res.json({
+        freeActivated: true,
+        ...subRes,
+      });
     }
 
-    // Track Astrologer Referral Commission automatically if enabled & account was referred by an astrologer
-    if (db.referralConfig?.enabled && finalPriceInr > 0 && Number(db.referralConfig.commissionPercent) > 0) {
-      const refAstro = (db.astrologers || []).find(
-        (a) =>
-          (account.referredByAstrologerId && a.id === account.referredByAstrologerId) ||
-          (account.astrologerReferralCode && a.referralCode && a.referralCode.toUpperCase() === String(account.astrologerReferralCode).toUpperCase())
-      );
-      if (refAstro && refAstro.id !== account.id) {
-        const commPct = Number(db.referralConfig.commissionPercent);
-        const commInr = Math.round((finalPriceInr * commPct) / 100);
-        if (commInr > 0) {
-          db.referralCommissions.unshift({
-            id: `comm-${uuidv4().slice(0, 8)}`,
-            astrologerId: refAstro.id,
-            astrologerName: refAstro.name || refAstro.mobile,
-            clientId: account.id,
-            clientName: account.name || account.mobile,
-            planId: plan.id,
-            planName: plan.name,
-            orderAmountInr: finalPriceInr,
-            couponCode: appliedCouponCode || null,
-            commissionPercent: commPct,
-            commissionInr: commInr,
-            status: 'pending',
-            createdAt: now.toISOString(),
-          });
-        }
-      }
-    }
+    if (!Array.isArray(db.payments)) db.payments = [];
+    const orderId = `AJ_SUB_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
+    const baseReturn = returnUrl || getHdfcConfig().returnUrl;
+    const returnWithOrder = baseReturn.includes('?')
+      ? `${baseReturn}&hdfc_order_id=${encodeURIComponent(orderId)}`
+      : `${baseReturn}?hdfc_order_id=${encodeURIComponent(orderId)}`;
 
-    writeDb(db);
+    const session = await createHdfcSession({
+      orderId,
+      amountInr: finalPriceInr,
+      customerId: account.id,
+      customerEmail: account.email || '',
+      customerPhone: account.mobile || '',
+      firstName: account.name || 'Astrojit User',
+      description: `Astrojit ${plan.name} (${plan.billingCycle})`,
+      returnUrl: returnWithOrder,
+    });
+
+    const now = new Date().toISOString();
+    const record = {
+      id: uuidv4(),
+      orderId,
+      gateway: 'hdfc_smartgateway',
+      userId: account.id,
+      userRole: req.user.role,
+      userName: account.name || '',
+      userMobile: account.mobile || '',
+      purpose: 'subscription',
+      referenceId: plan.id,
+      planName: plan.name,
+      billingCycle: plan.billingCycle,
+      couponCode: appliedCouponCode || '',
+      originalAmountInr: originalPriceInr,
+      discountInr,
+      amountInr: Number(finalPriceInr.toFixed(2)),
+      currency: 'INR',
+      status: 'created',
+      sandboxMock: Boolean(session.sandboxMock),
+      subscriptionActivated: false,
+      transactionId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    db.payments.push(record);
     logActivity({
       actorId: account.id,
       actorName: account.name || account.mobile || req.user.role,
       actorRole: req.user.role,
-      action: 'subscription_activated',
-      module: 'subscriptions',
-      targetId: plan.id,
-      summary: `Activated ${plan.name} (₹${finalPriceInr}/${plan.billingCycle}${appliedCouponCode ? ` • Coupon: ${appliedCouponCode}` : ''})`,
-    });
+      action: 'hdfc_subscription_session_created',
+      module: 'payments',
+      severity: 'info',
+      targetId: orderId,
+      summary: `HDFC SmartGateway checkout created for ${plan.name} (₹${finalPriceInr.toFixed(2)}${appliedCouponCode ? ` • Coupon: ${appliedCouponCode}` : ''})`,
+    }, db);
+    writeDb(db);
 
-    res.json({
-      message: `Activated ${plan.name}`,
-      activePlanId: plan.id,
-      activePlan: { ...plan, entitlements: normalizeEntitlements(plan.entitlements || {}, plan.targetRole) },
-      subscriptionStartedAt: account.subscriptionStartedAt,
-      subscriptionExpiresAt: account.subscriptionExpiresAt,
-      finalPriceInr,
+    return res.json({
+      freeActivated: false,
+      gateway: 'HDFC SmartGateway',
+      hdfcConfigured: getHdfcConfig().configured,
+      orderId,
+      paymentUrl: session.paymentUrl,
+      sdkPayload: session.sdkPayload || null,
+      sandboxMock: Boolean(session.sandboxMock),
+      status: session.status,
+      planId: plan.id,
+      planName: plan.name,
+      billingCycle: plan.billingCycle,
+      originalAmountInr: originalPriceInr,
       discountInr,
+      amountInr: Number(finalPriceInr.toFixed(2)),
       appliedCouponCode,
+      payment: record,
     });
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'Failed to initiate HDFC SmartGateway checkout' });
+  }
+});
+
+app.post('/api/subscriptions/activate', authenticate, (req, res) => {
+  try {
+    const { planId, couponCode = '' } = req.body || {};
+    if (!planId) return res.status(400).json({ error: 'planId is required' });
+    const db = readDb();
+    const subRes = activateSubscriptionInDb(db, {
+      userId: req.user.id,
+      userRole: req.user.role,
+      planId,
+      couponCode,
+    });
+    if (subRes.error) return res.status(subRes.statusCode || 400).json({ error: subRes.error });
+    writeDb(db);
+    res.json(subRes);
   } catch {
     res.status(500).json({ error: 'Failed to activate subscription plan' });
   }
@@ -6610,32 +6789,62 @@ function scheduleTranslationCacheSave() {
   }, 800);
 }
 
+async function fetchBatchGoogleTranslation(texts, targetLang) {
+  if (!texts.length) return {};
+  const SEP = '\n[[[AJSEP]]]\n';
+  const joined = texts.join(SEP);
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(joined)}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`Google Translate HTTP ${resp.status}`);
+  const data = await resp.json();
+  if (!Array.isArray(data) || !Array.isArray(data[0])) return {};
+  const fullTranslated = data[0].map((seg) => (Array.isArray(seg) ? seg[0] : '')).join('');
+  const parts = fullTranslated.split(/\s*\[\[\[AJSEP\]\]\]\s*/);
+  if (parts.length !== texts.length) {
+    throw new Error('Batch separator mismatch');
+  }
+  const out = {};
+  for (let i = 0; i < texts.length; i++) {
+    const candidate = (parts[i] || '').trim();
+    if (isCleanTranslation(texts[i], candidate, targetLang)) {
+      out[texts[i]] = candidate;
+    }
+  }
+  return out;
+}
+
 async function fetchSingleTranslation(text, targetLang) {
-  // Primary: MyMemory official free REST API (50,000 chars/day with contact email, no automated-query blocks)
+  // Primary: Google Translate (cleanest grammar & spelling for Indian languages)
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
+    const resp = await fetch(url);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (Array.isArray(data) && Array.isArray(data[0])) {
+        const gCandidate = data[0].map((seg) => (Array.isArray(seg) ? seg[0] : '')).join('').trim();
+        if (isCleanTranslation(text, gCandidate, targetLang)) {
+          return gCandidate;
+        }
+      }
+    }
+  } catch {
+    // fall through to high-confidence MyMemory fallback
+  }
+
+  // Secondary fallback: MyMemory ONLY when confidence match >= 0.85 (blocks low-quality crowdsourced noise)
   try {
     const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|${encodeURIComponent(targetLang)}&de=support@astrojit.co.in`;
     const mmResp = await fetch(mmUrl);
     if (mmResp.ok) {
       const mmData = await mmResp.json();
+      const matchScore = Number(mmData?.responseData?.match ?? 0);
       const candidate = mmData?.responseData?.translatedText;
-      if (isCleanTranslation(text, candidate, targetLang)) {
+      if (matchScore >= 0.85 && isCleanTranslation(text, candidate, targetLang)) {
         return candidate.trim();
       }
     }
   } catch {
-    // fall through to secondary provider
-  }
-
-  // Secondary fallback: Google Translate endpoint
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  const data = await resp.json();
-  if (Array.isArray(data) && Array.isArray(data[0])) {
-    const gCandidate = data[0].map((seg) => (Array.isArray(seg) ? seg[0] : '')).join('').trim();
-    if (isCleanTranslation(text, gCandidate, targetLang)) {
-      return gCandidate;
-    }
+    // ignore fallback error
   }
   return null;
 }
@@ -6653,7 +6862,7 @@ app.post('/api/translate-batch', async (req, res) => {
     const uniqueTexts = Array.from(
       new Set(
         texts
-          .filter((t) => typeof t === 'string' && t.trim().length > 0 && t.trim().length <= 1500)
+          .filter((t) => typeof t === 'string' && t.trim().length >= 3 && t.trim().length <= 1500)
           .map((t) => t.trim())
       )
     ).slice(0, 400);
@@ -6661,7 +6870,7 @@ app.post('/api/translate-batch', async (req, res) => {
     const result = {};
     const missing = [];
     for (const txt of uniqueTexts) {
-      if (langCache[txt]) {
+      if (langCache[txt] && isCleanTranslation(txt, langCache[txt], targetLang)) {
         result[txt] = langCache[txt];
       } else {
         missing.push(txt);
@@ -6669,24 +6878,45 @@ app.post('/api/translate-batch', async (req, res) => {
     }
 
     if (missing.length > 0) {
-      const CONCURRENCY = 4;
       let dirty = false;
-      for (let i = 0; i < missing.length; i += CONCURRENCY) {
-        const chunk = missing.slice(i, i + CONCURRENCY);
-        await Promise.all(
-          chunk.map(async (txt) => {
+      // Group into small batches (~10 strings or ~1200 chars) for fast, accurate Google Translate with zero 429s
+      const batches = [];
+      let curBatch = [];
+      let curLen = 0;
+      for (const txt of missing) {
+        if (curBatch.length >= 10 || (curBatch.length > 0 && curLen + txt.length > 1200)) {
+          batches.push(curBatch);
+          curBatch = [];
+          curLen = 0;
+        }
+        curBatch.push(txt);
+        curLen += txt.length + 14;
+      }
+      if (curBatch.length > 0) batches.push(curBatch);
+
+      for (const batch of batches) {
+        try {
+          const batchMap = await fetchBatchGoogleTranslation(batch, targetLang);
+          for (const [orig, tr] of Object.entries(batchMap)) {
+            langCache[orig] = tr;
+            result[orig] = tr;
+            dirty = true;
+          }
+        } catch {
+          // Fallback to single-item lookup only for failed batch
+          for (const txt of batch) {
             try {
               const translated = await fetchSingleTranslation(txt, targetLang);
-              if (translated && typeof translated === 'string' && translated !== txt) {
+              if (translated && isCleanTranslation(txt, translated, targetLang)) {
                 langCache[txt] = translated;
                 result[txt] = translated;
                 dirty = true;
               }
             } catch {
-              // Do not cache failed lookups so they can retry cleanly
+              // Do not cache failed lookups
             }
-          })
-        );
+          }
+        }
       }
       if (dirty) scheduleTranslationCacheSave();
     }
