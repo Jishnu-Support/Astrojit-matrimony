@@ -36,6 +36,8 @@ import {
   HeartHandshake,
   GitCompare,
   Trash2,
+  Search,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
