@@ -33,6 +33,7 @@ import {
   DataBackupExportPanel
 } from '../components/AdminOperationsPanels';
 import WhatsappFormatPanel from '../components/WhatsappFormatPanel';
+import CouponsReferralsPanel from '../components/CouponsReferralsPanel';
 import { useClientBirth } from '../context/ClientBirthContext';
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
@@ -678,6 +679,8 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
           {/* TAB: SUPER ADMIN EDITABLE SUBSCRIPTION PLANS */}
           {activeTab === 'subscriptions' && isSuperAdmin && <SubscriptionPlansPanel />}
+
+          {activeTab === 'coupons' && isSuperAdmin && <CouponsReferralsPanel />}
 
           {/* TAB: SPONSORED AD MANAGER */}
           {activeTab === 'ads' && <AdManagerPanel />}

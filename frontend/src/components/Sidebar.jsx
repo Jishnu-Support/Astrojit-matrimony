@@ -3,7 +3,7 @@ import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, MessageCircle, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope, IndianRupee, Database, Lock
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, MessageCircle, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope, IndianRupee, Database, Lock, Tag
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -38,6 +38,7 @@ export default function Sidebar({
           { id: 'overview', label: tr('System Overview', 'கணினி கண்ணோட்டம்'), icon: Shield, badge: isSuperAdmin ? 'Super' : 'Admin' },
           { id: 'revenue', label: tr('Revenue & Payouts', 'வருவாய் & பட்டுவாடா'), icon: IndianRupee, badge: 'Ledger' },
           { id: 'subscriptions', label: tr('Subscription Plans', 'சந்தாத் திட்டங்கள்'), icon: CreditCard, badge: 'Plans' },
+          ...(isSuperAdmin ? [{ id: 'coupons', label: tr('Coupons & Referrals', 'கூப்பன் & பரிந்துரை'), icon: Tag, badge: 'Promo' }] : []),
           { id: 'clients', label: tr('All Clients', 'வாடிக்கையாளர்கள்'), icon: Users },
           { id: 'astrologers', label: tr('Astrologer Network', 'ஜோதிடர்கள்'), icon: Compass },
           { id: 'appointments', label: tr('All Appointments', 'அனைத்து முன்பதிவுகள்'), icon: Clock },

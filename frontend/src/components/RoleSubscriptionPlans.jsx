@@ -11,6 +11,7 @@ import {
   Lock,
   ArrowRight,
   X,
+  Tag,
 } from 'lucide-react';
 import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -157,6 +158,10 @@ export default function RoleSubscriptionPlans() {
   const [activatingId, setActivatingId] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponErr, setCouponErr] = useState('');
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -185,15 +190,47 @@ export default function RoleSubscriptionPlans() {
     loadData();
   }, [loadData]);
 
+  const handleApplyCoupon = async (e) => {
+    e.preventDefault();
+    if (!couponInput.trim()) return;
+    setCheckingCoupon(true);
+    setCouponErr('');
+    try {
+      const samplePlanId = plans[0]?.id || '';
+      const res = await API.validateCoupon(couponInput.trim().toUpperCase(), samplePlanId);
+      if (res?.valid && res?.coupon) {
+        setAppliedCoupon(res.coupon);
+      }
+    } catch (err) {
+      setAppliedCoupon(null);
+      setCouponErr(err.message || tr('Invalid coupon code.', 'தவறான கூப்பன் குறியீடு.'));
+    } finally {
+      setCheckingCoupon(false);
+    }
+  };
+
+  const computeCouponPrice = (plan) => {
+    const orig = Number(plan.priceInr || 0);
+    if (!appliedCoupon) return { orig, final: orig, discount: 0 };
+    if (appliedCoupon.targetRole !== 'all' && appliedCoupon.targetRole !== plan.targetRole) {
+      return { orig, final: orig, discount: 0 };
+    }
+    const disc =
+      appliedCoupon.discountType === 'flat'
+        ? Math.min(orig, Math.max(0, Number(appliedCoupon.discountValue || 0)))
+        : Math.round((orig * Math.min(100, Math.max(0, Number(appliedCoupon.discountValue || 0)))) / 100);
+    return { orig, final: Math.max(0, orig - disc), discount: disc };
+  };
+
   const handleActivate = async (plan) => {
     setActivatingId(plan.id);
     setError('');
     setMessage('');
     try {
-      const res = await API.activateSubscription(plan.id);
+      const res = await API.activateSubscription(plan.id, appliedCoupon?.code || '');
       setMessage(
         tr(
-          `Successfully activated ${plan.name}! Your subscription is now active.`,
+          `Successfully activated ${plan.name}${res?.appliedCouponCode ? ` with coupon ${res.appliedCouponCode}` : ''}! Your subscription is now active.`,
           `${plan.nameTa || plan.name} திட்டம் வெற்றிகரமாக செயல்படுத்தப்பட்டது!`
         )
       );
@@ -346,6 +383,48 @@ export default function RoleSubscriptionPlans() {
             </button>
           </div>
         )}
+
+        {/* Promo / Coupon Code Bar */}
+        <form onSubmit={handleApplyCoupon} className="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-slate-100 dark:border-stone-800">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-stone-300 shrink-0">
+            <Tag className="w-3.5 h-3.5 text-amber-600" />
+            <span>{tr('Promo / Coupon Code:', 'கூப்பன் குறியீடு:')}</span>
+          </div>
+          <div className="flex items-center gap-2 flex-1 max-w-sm">
+            <input
+              type="text"
+              value={couponInput}
+              onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+              placeholder="e.g. LAUNCH20"
+              className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-xs font-mono font-bold uppercase text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+            />
+            <button
+              type="submit"
+              disabled={checkingCoupon || !couponInput.trim()}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+            >
+              {checkingCoupon ? '...' : tr('Apply', 'பயன்படுத்து')}
+            </button>
+            {appliedCoupon && (
+              <button
+                type="button"
+                onClick={() => { setAppliedCoupon(null); setCouponInput(''); setCouponErr(''); }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
+                title="Remove Coupon"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          {appliedCoupon && (
+            <span className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-lg">
+              ✓ {appliedCoupon.code} ({appliedCoupon.discountType === 'flat' ? `₹${appliedCoupon.discountValue}` : `${appliedCoupon.discountValue}%`} OFF)
+            </span>
+          )}
+          {couponErr && (
+            <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">{couponErr}</span>
+          )}
+        </form>
       </div>
 
       {/* Plans Grid */}
@@ -428,24 +507,38 @@ export default function RoleSubscriptionPlans() {
                   </div>
 
                   {/* Price */}
-                  <div className="flex items-baseline gap-2 pt-1">
-                    <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
-                      ₹{Number(plan.priceInr || 0).toLocaleString('en-IN')}
-                    </span>
-                    <span className="text-xs text-slate-500 dark:text-stone-400 font-semibold">
-                      / {isTa ? cycle.ta : cycle.en}
-                    </span>
-                    {hasDiscount && (
-                      <>
-                        <span className="text-xs text-slate-400 line-through">
-                          ₹{Number(plan.originalPriceInr).toLocaleString('en-IN')}
+                  {(() => {
+                    const cp = computeCouponPrice(plan);
+                    return (
+                      <div className="flex items-baseline gap-2 pt-1 flex-wrap">
+                        <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
+                          ₹{Number(cp.final).toLocaleString('en-IN')}
                         </span>
-                        <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
-                          -{savePct}%
+                        <span className="text-xs text-slate-500 dark:text-stone-400 font-semibold">
+                          / {isTa ? cycle.ta : cycle.en}
                         </span>
-                      </>
-                    )}
-                  </div>
+                        {cp.discount > 0 ? (
+                          <>
+                            <span className="text-xs text-slate-400 line-through">
+                              ₹{Number(cp.orig).toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
+                              -₹{cp.discount} ({appliedCoupon.code})
+                            </span>
+                          </>
+                        ) : hasDiscount ? (
+                          <>
+                            <span className="text-xs text-slate-400 line-through">
+                              ₹{Number(plan.originalPriceInr).toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
+                              -{savePct}%
+                            </span>
+                          </>
+                        ) : null}
+                      </div>
+                    );
+                  })()}
 
                   {/* Features List */}
                   <ul className="space-y-2 pt-2 border-t border-slate-100 dark:border-stone-800 text-xs text-slate-700 dark:text-stone-300">

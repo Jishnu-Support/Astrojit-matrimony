@@ -5865,11 +5865,282 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
 });
 
 // Authenticated user: Activate a subscription plan (post-payment or plan switch)
+function ensureCouponsAndReferralConfig(db) {
+  let dirty = false;
+  if (!Array.isArray(db.coupons)) {
+    const now = new Date().toISOString();
+    db.coupons = [
+      {
+        id: 'cpn-launch20',
+        code: 'LAUNCH20',
+        description: '20% Launch Offer on Astrologer & Client Plans',
+        discountType: 'percent',
+        discountValue: 20,
+        targetRole: 'all',
+        maxUses: 0,
+        usedCount: 0,
+        expiresAt: '',
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: 'cpn-astro100',
+        code: 'ASTRO100',
+        description: 'Flat ₹100 Off for Astrologers',
+        discountType: 'flat',
+        discountValue: 100,
+        targetRole: 'astrologer',
+        maxUses: 0,
+        usedCount: 0,
+        expiresAt: '',
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+    dirty = true;
+  }
+  if (!db.referralConfig || typeof db.referralConfig !== 'object') {
+    db.referralConfig = {
+      enabled: true,
+      commissionPercent: 15,
+      referredDiscountPercent: 5,
+      minPayoutInr: 500,
+      notes: 'Astrologers earn commission when their referred clients activate a paid subscription plan.',
+      updatedAt: new Date().toISOString(),
+    };
+    dirty = true;
+  }
+  if (!Array.isArray(db.referralCommissions)) {
+    db.referralCommissions = [];
+    dirty = true;
+  }
+  if (dirty) writeDb(db);
+}
+
+function evaluateCouponForPlan(db, rawCode, plan, userRole) {
+  ensureCouponsAndReferralConfig(db);
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) return { valid: false, error: 'Please enter a coupon code.' };
+  const coupon = db.coupons.find((c) => String(c.code || '').toUpperCase() === code);
+  if (!coupon) return { valid: false, error: `Coupon "${code}" not found.` };
+  if (coupon.active === false) return { valid: false, error: `Coupon "${code}" is inactive.` };
+  if (coupon.expiresAt) {
+    const expDate = new Date(coupon.expiresAt);
+    if (!Number.isNaN(expDate.getTime()) && expDate.getTime() < Date.now() - 86400000) {
+      return { valid: false, error: `Coupon "${code}" has expired.` };
+    }
+  }
+  if (coupon.maxUses > 0 && Number(coupon.usedCount || 0) >= Number(coupon.maxUses)) {
+    return { valid: false, error: `Coupon "${code}" usage limit has been reached.` };
+  }
+  if (coupon.targetRole && coupon.targetRole !== 'all' && coupon.targetRole !== userRole && coupon.targetRole !== plan.targetRole) {
+    return { valid: false, error: `Coupon "${code}" is valid only for ${coupon.targetRole} plans.` };
+  }
+  const origPrice = Number(plan.priceInr || 0);
+  let discountInr = 0;
+  if (coupon.discountType === 'flat') {
+    discountInr = Math.min(origPrice, Math.max(0, Number(coupon.discountValue || 0)));
+  } else {
+    const pct = Math.min(100, Math.max(0, Number(coupon.discountValue || 0)));
+    discountInr = Math.round((origPrice * pct) / 100);
+  }
+  const finalPriceInr = Math.max(0, origPrice - discountInr);
+  return { valid: true, coupon, originalPriceInr: origPrice, discountInr, finalPriceInr };
+}
+
+// Validate a promo/coupon code against a plan
+app.post('/api/coupons/validate', authenticate, (req, res) => {
+  try {
+    const { code, planId } = req.body || {};
+    const db = readDb();
+    const plans = ensureSubscriptionPlans(db);
+    const plan = planId ? plans.find((p) => p.id === planId) : { priceInr: 0, targetRole: req.user.role };
+    if (planId && !plan) return res.status(404).json({ error: 'Plan not found' });
+    const result = evaluateCouponForPlan(db, code, plan, req.user.role);
+    if (!result.valid) return res.status(400).json({ error: result.error });
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to validate coupon code' });
+  }
+});
+
+// Super Admin: Get all coupons, referral config & referral commissions
+app.get('/api/company/coupons', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  ensureCouponsAndReferralConfig(db);
+  return res.json({
+    coupons: db.coupons,
+    referralConfig: db.referralConfig,
+    referralCommissions: db.referralCommissions,
+  });
+});
+
+// Super Admin: Create coupon
+app.post('/api/company/coupons', authenticate, (req, res) => {
+  try {
+    if (req.user.role !== 'company' || req.user.adminLevel === 'admin') {
+      return res.status(403).json({ error: 'Only Super Admin can manage coupons.' });
+    }
+    const db = readDb();
+    ensureCouponsAndReferralConfig(db);
+    const {
+      code,
+      description = '',
+      discountType = 'percent',
+      discountValue = 10,
+      targetRole = 'all',
+      maxUses = 0,
+      expiresAt = '',
+      active = true,
+    } = req.body || {};
+    const cleanCode = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!cleanCode || cleanCode.length < 3) {
+      return res.status(400).json({ error: 'Coupon code must be at least 3 alphanumeric characters.' });
+    }
+    if (db.coupons.some((c) => c.code.toUpperCase() === cleanCode)) {
+      return res.status(409).json({ error: `Coupon code "${cleanCode}" already exists.` });
+    }
+    const now = new Date().toISOString();
+    const newCoupon = {
+      id: `cpn-${uuidv4().slice(0, 8)}`,
+      code: cleanCode,
+      description: String(description || '').trim(),
+      discountType: discountType === 'flat' ? 'flat' : 'percent',
+      discountValue: Math.max(0, Number(discountValue) || 0),
+      targetRole: ['all', 'astrologer', 'client'].includes(targetRole) ? targetRole : 'all',
+      maxUses: Math.max(0, parseInt(maxUses, 10) || 0),
+      usedCount: 0,
+      expiresAt: String(expiresAt || '').trim(),
+      active: active !== false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.coupons.unshift(newCoupon);
+    writeDb(db);
+    logActivity({
+      actorId: req.user.id,
+      actorName: req.user.name || 'Super Admin',
+      actorRole: req.user.role,
+      action: 'coupon_created',
+      module: 'coupons',
+      targetId: newCoupon.id,
+      summary: `Created coupon ${newCoupon.code} (${newCoupon.discountType === 'flat' ? `₹${newCoupon.discountValue}` : `${newCoupon.discountValue}%`} off)`,
+    });
+    return res.status(201).json({ coupon: newCoupon });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to create coupon' });
+  }
+});
+
+// Super Admin: Update coupon
+app.patch('/api/company/coupons/:id', authenticate, (req, res) => {
+  try {
+    if (req.user.role !== 'company' || req.user.adminLevel === 'admin') {
+      return res.status(403).json({ error: 'Only Super Admin can edit coupons.' });
+    }
+    const db = readDb();
+    ensureCouponsAndReferralConfig(db);
+    const coupon = db.coupons.find((c) => c.id === req.params.id);
+    if (!coupon) return res.status(404).json({ error: 'Coupon not found' });
+    const { code, description, discountType, discountValue, targetRole, maxUses, expiresAt, active } = req.body || {};
+    if (code !== undefined) {
+      const cleanCode = String(code).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (cleanCode.length >= 3) coupon.code = cleanCode;
+    }
+    if (description !== undefined) coupon.description = String(description).trim();
+    if (discountType !== undefined) coupon.discountType = discountType === 'flat' ? 'flat' : 'percent';
+    if (discountValue !== undefined) coupon.discountValue = Math.max(0, Number(discountValue) || 0);
+    if (targetRole !== undefined && ['all', 'astrologer', 'client'].includes(targetRole)) coupon.targetRole = targetRole;
+    if (maxUses !== undefined) coupon.maxUses = Math.max(0, parseInt(maxUses, 10) || 0);
+    if (expiresAt !== undefined) coupon.expiresAt = String(expiresAt || '').trim();
+    if (active !== undefined) coupon.active = Boolean(active);
+    coupon.updatedAt = new Date().toISOString();
+    writeDb(db);
+    return res.json({ coupon });
+  } catch {
+    return res.status(500).json({ error: 'Failed to update coupon' });
+  }
+});
+
+// Super Admin: Delete coupon
+app.delete('/api/company/coupons/:id', authenticate, (req, res) => {
+  try {
+    if (req.user.role !== 'company' || req.user.adminLevel === 'admin') {
+      return res.status(403).json({ error: 'Only Super Admin can delete coupons.' });
+    }
+    const db = readDb();
+    ensureCouponsAndReferralConfig(db);
+    const idx = db.coupons.findIndex((c) => c.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Coupon not found' });
+    const [removed] = db.coupons.splice(idx, 1);
+    writeDb(db);
+    return res.json({ deleted: true, id: removed.id });
+  } catch {
+    return res.status(500).json({ error: 'Failed to delete coupon' });
+  }
+});
+
+// Super Admin: Update Astrologer Referral Commission Configuration
+app.put('/api/company/referral-config', authenticate, (req, res) => {
+  try {
+    if (req.user.role !== 'company' || req.user.adminLevel === 'admin') {
+      return res.status(403).json({ error: 'Only Super Admin can edit referral commission settings.' });
+    }
+    const db = readDb();
+    ensureCouponsAndReferralConfig(db);
+    const { enabled, commissionPercent, referredDiscountPercent, minPayoutInr, notes } = req.body || {};
+    if (enabled !== undefined) db.referralConfig.enabled = Boolean(enabled);
+    if (commissionPercent !== undefined) db.referralConfig.commissionPercent = Math.min(80, Math.max(0, Number(commissionPercent) || 0));
+    if (referredDiscountPercent !== undefined) db.referralConfig.referredDiscountPercent = Math.min(50, Math.max(0, Number(referredDiscountPercent) || 0));
+    if (minPayoutInr !== undefined) db.referralConfig.minPayoutInr = Math.max(0, Number(minPayoutInr) || 0);
+    if (notes !== undefined) db.referralConfig.notes = String(notes || '').trim();
+    db.referralConfig.updatedAt = new Date().toISOString();
+    writeDb(db);
+    logActivity({
+      actorId: req.user.id,
+      actorName: req.user.name || 'Super Admin',
+      actorRole: req.user.role,
+      action: 'referral_config_updated',
+      module: 'coupons',
+      summary: `Updated Astrologer Referral Commission to ${db.referralConfig.commissionPercent}% (Enabled: ${db.referralConfig.enabled})`,
+    });
+    return res.json({ referralConfig: db.referralConfig });
+  } catch {
+    return res.status(500).json({ error: 'Failed to update referral commission settings' });
+  }
+});
+
+// Super Admin: Mark referral commission payout status (pending -> paid)
+app.patch('/api/company/referral-commissions/:id', authenticate, (req, res) => {
+  try {
+    if (req.user.role !== 'company' || req.user.adminLevel === 'admin') {
+      return res.status(403).json({ error: 'Only Super Admin can update referral commission payouts.' });
+    }
+    const db = readDb();
+    ensureCouponsAndReferralConfig(db);
+    const entry = db.referralCommissions.find((r) => r.id === req.params.id);
+    if (!entry) return res.status(404).json({ error: 'Commission record not found' });
+    const { status, payoutReference } = req.body || {};
+    if (status === 'paid' || status === 'pending') entry.status = status;
+    if (payoutReference !== undefined) entry.payoutReference = String(payoutReference || '').trim();
+    if (entry.status === 'paid') entry.paidAt = new Date().toISOString();
+    writeDb(db);
+    return res.json({ commission: entry });
+  } catch {
+    return res.status(500).json({ error: 'Failed to update commission status' });
+  }
+});
+
 app.post('/api/subscriptions/activate', authenticate, (req, res) => {
   try {
-    const { planId } = req.body || {};
+    const { planId, couponCode = '' } = req.body || {};
     if (!planId) return res.status(400).json({ error: 'planId is required' });
     const db = readDb();
+    ensureCouponsAndReferralConfig(db);
     const plans = ensureSubscriptionPlans(db);
     const plan = plans.find((p) => p.id === planId && p.active !== false);
     if (!plan) return res.status(404).json({ error: 'Active subscription plan not found' });
@@ -5882,6 +6153,19 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
     const account = list.find((u) => u.id === req.user.id);
     if (!account) return res.status(404).json({ error: 'Account not found' });
 
+    let finalPriceInr = Number(plan.priceInr || 0);
+    let discountInr = 0;
+    let appliedCouponCode = '';
+    if (couponCode && String(couponCode).trim()) {
+      const check = evaluateCouponForPlan(db, couponCode, plan, req.user.role);
+      if (!check.valid) return res.status(400).json({ error: check.error });
+      discountInr = check.discountInr;
+      finalPriceInr = check.finalPriceInr;
+      appliedCouponCode = check.coupon.code;
+      check.coupon.usedCount = Number(check.coupon.usedCount || 0) + 1;
+      check.coupon.updatedAt = new Date().toISOString();
+    }
+
     const now = new Date();
     const exp = new Date(now);
     if (plan.billingCycle === 'yearly') exp.setFullYear(exp.getFullYear() + 1);
@@ -5891,12 +6175,45 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
     account.activePlanId = plan.id;
     account.subscriptionStartedAt = now.toISOString();
     account.subscriptionExpiresAt = exp.toISOString();
+    account.lastPaidAmountInr = finalPriceInr;
+    if (appliedCouponCode) account.lastAppliedCoupon = appliedCouponCode;
     if (req.user.role === 'client') {
       const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
       if (ent.allowedModules.includes('matchmaking')) {
         account.isMatchmakingSubscribed = true;
       }
     }
+
+    // Track Astrologer Referral Commission automatically if enabled & account was referred by an astrologer
+    if (db.referralConfig?.enabled && finalPriceInr > 0 && Number(db.referralConfig.commissionPercent) > 0) {
+      const refAstro = (db.astrologers || []).find(
+        (a) =>
+          (account.referredByAstrologerId && a.id === account.referredByAstrologerId) ||
+          (account.astrologerReferralCode && a.referralCode && a.referralCode.toUpperCase() === String(account.astrologerReferralCode).toUpperCase())
+      );
+      if (refAstro && refAstro.id !== account.id) {
+        const commPct = Number(db.referralConfig.commissionPercent);
+        const commInr = Math.round((finalPriceInr * commPct) / 100);
+        if (commInr > 0) {
+          db.referralCommissions.unshift({
+            id: `comm-${uuidv4().slice(0, 8)}`,
+            astrologerId: refAstro.id,
+            astrologerName: refAstro.name || refAstro.mobile,
+            clientId: account.id,
+            clientName: account.name || account.mobile,
+            planId: plan.id,
+            planName: plan.name,
+            orderAmountInr: finalPriceInr,
+            couponCode: appliedCouponCode || null,
+            commissionPercent: commPct,
+            commissionInr: commInr,
+            status: 'pending',
+            createdAt: now.toISOString(),
+          });
+        }
+      }
+    }
+
     writeDb(db);
     logActivity({
       actorId: account.id,
@@ -5905,7 +6222,7 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
       action: 'subscription_activated',
       module: 'subscriptions',
       targetId: plan.id,
-      summary: `Activated ${plan.name} (₹${plan.priceInr}/${plan.billingCycle})`,
+      summary: `Activated ${plan.name} (₹${finalPriceInr}/${plan.billingCycle}${appliedCouponCode ? ` • Coupon: ${appliedCouponCode}` : ''})`,
     });
 
     res.json({
@@ -5913,7 +6230,10 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
       activePlanId: plan.id,
       activePlan: { ...plan, entitlements: normalizeEntitlements(plan.entitlements || {}, plan.targetRole) },
       subscriptionStartedAt: account.subscriptionStartedAt,
-      subscriptionExpiresAt: account.subscriptionExpiresAt
+      subscriptionExpiresAt: account.subscriptionExpiresAt,
+      finalPriceInr,
+      discountInr,
+      appliedCouponCode,
     });
   } catch {
     res.status(500).json({ error: 'Failed to activate subscription plan' });
@@ -6066,14 +6386,37 @@ app.delete('/api/company/subscription-plans/:id', authenticate, (req, res) => {
 // ============================================================================
 const TRANSLATION_CACHE_FILE = path.join(__dirname, 'data', 'translation_cache.json');
 let translationCache = { ta: {}, kn: {}, hi: {}, te: {}, bn: {} };
-function isCleanTranslation(orig, candidate) {
+const TARGET_SCRIPT_RE = {
+  ta: /[\u0B80-\u0BFF]/, // Tamil
+  kn: /[\u0C80-\u0CFF]/, // Kannada
+  hi: /[\u0900-\u097F]/, // Devanagari (Hindi)
+  te: /[\u0C00-\u0C7F]/, // Telugu
+  bn: /[\u0980-\u09FF]/, // Bengali
+};
+
+function isCleanTranslation(orig, candidate, targetLang) {
   if (!candidate || typeof candidate !== 'string') return false;
   const c = candidate.trim();
-  if (!c || c === orig.trim()) return false;
+  const o = (orig || '').trim();
+  if (!c || c.toLowerCase() === o.toLowerCase()) return false;
   if (c.toUpperCase().includes('MYMEMORY WARNING') || c.toUpperCase().includes('QUERY LENGTH LIMIT')) return false;
-  // Reject KDE/gettext .po metadata garbage from crowdsourced TM
-  if (c.includes('_:') || c.includes('&apos;') || c.includes('&quot;') || c.includes('WEEKDAY and MONTH')) return false;
-  if (orig.trim().length <= 12 && c.length > orig.trim().length * 5 + 20) return false;
+  // Reject KDE/gettext/KGeography .po/.kgm metadata garbage and UTF-8 mojibake from crowdsourced TM
+  if (
+    c.includes('_:') ||
+    c.includes('&apos;') ||
+    c.includes('&quot;') ||
+    c.includes('WEEKDAY and MONTH') ||
+    /\.kgm\b/i.test(c) ||
+    /à[®¯²³¤¥°±¦§]/u.test(c)
+  ) {
+    return false;
+  }
+  // Every supported non-English target language uses its own Indic Unicode script;
+  // reject pure-Latin/English garbage like "Happy onam", "india. kgm", "polaachify", etc.
+  if (targetLang && TARGET_SCRIPT_RE[targetLang] && !TARGET_SCRIPT_RE[targetLang].test(c)) {
+    return false;
+  }
+  if (o.length <= 12 && c.length > o.length * 5 + 20) return false;
   return true;
 }
 
@@ -6081,14 +6424,20 @@ try {
   if (fs.existsSync(TRANSLATION_CACHE_FILE)) {
     const parsed = JSON.parse(fs.readFileSync(TRANSLATION_CACHE_FILE, 'utf8'));
     if (parsed && typeof parsed === 'object') {
+      let purged = false;
       for (const lKey of ['ta', 'kn', 'hi', 'te', 'bn']) {
         const cleanMap = {};
         for (const [k, v] of Object.entries(parsed[lKey] || {})) {
-          if (isCleanTranslation(k, v)) {
+          if (isCleanTranslation(k, v, lKey)) {
             cleanMap[k] = v;
+          } else {
+            purged = true;
           }
         }
         translationCache[lKey] = cleanMap;
+      }
+      if (purged) {
+        fs.writeFileSync(TRANSLATION_CACHE_FILE, JSON.stringify(translationCache, null, 2), 'utf8');
       }
     }
   }
@@ -6118,8 +6467,8 @@ async function fetchSingleTranslation(text, targetLang) {
     if (mmResp.ok) {
       const mmData = await mmResp.json();
       const candidate = mmData?.responseData?.translatedText;
-      if (isCleanTranslation(text, candidate)) {
-        return candidate;
+      if (isCleanTranslation(text, candidate, targetLang)) {
+        return candidate.trim();
       }
     }
   } catch {
@@ -6132,9 +6481,12 @@ async function fetchSingleTranslation(text, targetLang) {
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const data = await resp.json();
   if (Array.isArray(data) && Array.isArray(data[0])) {
-    return data[0].map((seg) => (Array.isArray(seg) ? seg[0] : '')).join('') || text;
+    const gCandidate = data[0].map((seg) => (Array.isArray(seg) ? seg[0] : '')).join('').trim();
+    if (isCleanTranslation(text, gCandidate, targetLang)) {
+      return gCandidate;
+    }
   }
-  return text;
+  return null;
 }
 
 app.post('/api/translate-batch', async (req, res) => {

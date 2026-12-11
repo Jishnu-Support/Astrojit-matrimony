@@ -543,10 +543,6 @@ export default function HoroscopeMultiPagePrint({
               </div>
             </div>
           </div>
-
-          <div className="border-t border-amber-400/70 pt-1 text-center text-[11.8px] font-bold text-[#7A1A22] shrink-0">
-            {astrologerTitle} {astrologerContact ? `• ${astrologerContact}` : ''}
-          </div>
         </div>
       )
     });

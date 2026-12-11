@@ -1,0 +1,26 @@
+{
+  "name": "Astrojit — Vedic Astrology & Panchangam",
+  "short_name": "Astrojit",
+  "description": "Thirukanitha Daily Panchangam, D1–D60 Horoscopes, Branded A4 Print, Marriage Match Making, Muhurtham, Prasannam, Numerology & Google Meet Consultations.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FBF8F1",
+  "theme_color": "#7A1A22",
+  "categories": ["lifestyle", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/astrojit-emblem.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/astrojit-emblem.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

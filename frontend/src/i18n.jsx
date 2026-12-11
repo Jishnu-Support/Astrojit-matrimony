@@ -1838,23 +1838,34 @@ const SKIP_TOKEN_RE = /^(https?:\/\/|mailto:|tel:|CLI-\d+|D\d{1,2}|A4|A5|PDF|OTP
 
 const memLangCache = { ta: {}, kn: {}, hi: {}, te: {}, bn: {} };
 const loadedFromStorage = {};
+const TARGET_SCRIPT_RE = {
+  ta: /[\u0B80-\u0BFF]/,
+  kn: /[\u0C80-\u0CFF]/,
+  hi: /[\u0900-\u097F]/,
+  te: /[\u0C00-\u0C7F]/,
+  bn: /[\u0980-\u09FF]/,
+};
+
+function isCleanClientTranslation(orig, val, lang) {
+  if (!val || typeof val !== 'string') return false;
+  const v = val.trim();
+  const o = (orig || '').trim();
+  if (!v || v.toLowerCase() === o.toLowerCase()) return false;
+  if (v.includes('_:') || v.includes('&apos;') || v.includes('&quot;') || /\.kgm\b/i.test(v)) return false;
+  if (TARGET_SCRIPT_RE[lang] && !TARGET_SCRIPT_RE[lang].test(v)) return false;
+  return true;
+}
 
 function getLangCache(lang) {
   if (!memLangCache[lang]) memLangCache[lang] = {};
   if (!loadedFromStorage[lang]) {
     loadedFromStorage[lang] = true;
     try {
-      const raw = localStorage.getItem(`astrojit_i18n_v3_${lang}`);
+      const raw = localStorage.getItem(`astrojit_i18n_v4_${lang}`);
       if (raw) {
         const parsed = JSON.parse(raw);
         for (const [k, v] of Object.entries(parsed || {})) {
-          if (
-            v &&
-            typeof v === 'string' &&
-            v.trim() !== k.trim() &&
-            !v.includes('_:') &&
-            !v.includes('&apos;')
-          ) {
+          if (isCleanClientTranslation(k, v, lang)) {
             memLangCache[lang][k] = v;
           }
         }
@@ -1873,7 +1884,7 @@ function saveLangCache(lang) {
     const trimmed = keys.length > 3500
       ? Object.fromEntries(keys.slice(-3000).map((k) => [k, cache[k]]))
       : cache;
-    localStorage.setItem(`astrojit_i18n_v3_${lang}`, JSON.stringify(trimmed));
+    localStorage.setItem(`astrojit_i18n_v4_${lang}`, JSON.stringify(trimmed));
   } catch {
     // ignore quota errors
   }
@@ -1958,12 +1969,15 @@ export function LanguageProvider({ children }) {
 
           // Determine canonical English source text
           let baseText = null;
-          if (shouldTranslateEnglishString(current)) {
+          if (prevAppliedLang && prevAppliedLang !== lang && englishSourceMap.has(node)) {
+            // Node holds our previous translation from another language; always use its saved English source
+            baseText = englishSourceMap.get(node);
+          } else if (!prevAppliedLang && shouldTranslateEnglishString(current)) {
             englishSourceMap.set(node, current);
             baseText = current;
-          } else if (prevAppliedLang && prevAppliedLang !== lang && englishSourceMap.has(node)) {
-            // Node still holds a previous translation from another language; use its saved English source
-            baseText = englishSourceMap.get(node);
+          } else if (prevAppliedLang === lang && englishSourceMap.has(node)) {
+            // Already translated into the active language; leave untouched
+            return;
           }
 
           if (!baseText || !shouldTranslateEnglishString(baseText)) return;
@@ -2044,8 +2058,8 @@ export function LanguageProvider({ children }) {
               const cache = getLangCache(lang);
               let added = false;
               for (const [orig, trText] of Object.entries(map)) {
-                if (trText && typeof trText === 'string' && trText !== orig) {
-                  cache[orig] = trText;
+                if (isCleanClientTranslation(orig, trText, lang)) {
+                  cache[orig] = trText.trim();
                   added = true;
                 }
               }
