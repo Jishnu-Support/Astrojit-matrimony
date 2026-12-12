@@ -152,15 +152,26 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
   }, [lang, isOpen]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setPreviewMsg(null);
+      return;
+    }
     let mounted = true;
     API.getWhatsappTemplate()
       .then((res) => {
         if (mounted && res?.templates) setWaTemplates(res.templates);
       })
       .catch(() => {});
+
+    const onTemplateUpdated = (ev) => {
+      if (mounted && ev?.detail) {
+        setWaTemplates(ev.detail);
+      }
+    };
+    window.addEventListener('astrojit:whatsapp-template-updated', onTemplateUpdated);
     return () => {
       mounted = false;
+      window.removeEventListener('astrojit:whatsapp-template-updated', onTemplateUpdated);
     };
   }, [isOpen]);
 
@@ -402,6 +413,23 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
                     {l.label}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* Live Synced Daily Panchangam Alert Format Preview */}
+            <div className="bg-[#EFEAE2] dark:bg-stone-900/80 border border-[#d1d7db] dark:border-stone-700 rounded-2xl p-3 space-y-1.5">
+              <div className="flex items-center justify-between text-[10.5px] font-bold text-emerald-800 dark:text-emerald-300">
+                <span>
+                  {shareLang === 'ta'
+                    ? 'தினசரி பஞ்சாங்க எச்சரிக்கை வடிவம் (நேரடி முன்னோட்டம்)'
+                    : 'Daily Panchangam Alert Format (Live Preview)'}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9.5px]">
+                  {shareLang.toUpperCase()}
+                </span>
+              </div>
+              <div className="bg-white dark:bg-[#1E1815] p-2.5 rounded-xl text-slate-900 dark:text-stone-100 whitespace-pre-line leading-relaxed text-[10.5px] font-mono border-l-4 border-emerald-500 max-h-36 overflow-y-auto">
+                {buildLocalWhatsappMessage(shareLang)}
               </div>
             </div>
 

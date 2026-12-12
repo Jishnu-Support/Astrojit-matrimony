@@ -3218,41 +3218,91 @@ const DEFAULT_WHATSAPP_TEMPLATES = {
 };
 
 const WHATSAPP_TEMPLATE_PLACEHOLDERS = [
-  '{{date}}', '{{tamilDate}}', '{{city}}', '{{vaara}}', '{{vaaraLord}}',
-  '{{tithi}}', '{{tithiEnd}}', '{{paksha}}', '{{nakshatra}}', '{{nakshatraEnd}}', '{{nakshatraLord}}',
-  '{{yoga}}', '{{karana}}', '{{amirthathiYogam}}', '{{nokkuNaal}}', '{{soolam}}',
+  '{{ganeshaSloka}}', '{{date}}', '{{tamilDate}}', '{{city}}', '{{vaara}}', '{{vaaraLord}}', '{{vaaraNature}}',
+  '{{tithi}}', '{{paksha}}', '{{tithiDeity}}', '{{tithiStart}}', '{{tithiEnd}}',
+  '{{nakshatra}}', '{{nakshatraLord}}', '{{nakshatraDeity}}', '{{nakshatraStart}}', '{{nakshatraEnd}}',
+  '{{yoga}}', '{{yogaNature}}', '{{yogaStart}}', '{{yogaEnd}}',
+  '{{karana}}', '{{karanaType}}', '{{karanaStart}}', '{{karanaEnd}}',
+  '{{samvatsara}}', '{{shakaSamvat}}', '{{vikramSamvat}}', '{{masa}}', '{{ayana}}', '{{ritu}}', '{{sankalpam}}',
+  '{{chandrashtamamRasi}}', '{{chandrashtamamStars}}', '{{vratam}}',
+  '{{soolam}}', '{{nokkuNaal}}', '{{nokkuNaalDetails}}', '{{amirthathiYogam}}', '{{amirthathiPeriods}}',
   '{{nallaNeramMorning}}', '{{nallaNeramEvening}}', '{{gowriMorning}}', '{{gowriEvening}}',
-  '{{abhijit}}', '{{brahmaMuhurat}}', '{{amritKalam}}',
+  '{{gowriDaySlots}}', '{{gowriNightSlots}}', '{{abhijit}}', '{{brahmaMuhurat}}', '{{amritKalam}}',
+  '{{bestTimesToday}}', '{{subhaHoraikal}}',
   '{{rahu}}', '{{yamagandam}}', '{{kuligai}}',
-  '{{sunrise}}', '{{sunset}}', '{{moonrise}}', '{{moonset}}', '{{url}}',
+  '{{sunrise}}', '{{sunset}}', '{{moonrise}}', '{{moonset}}',
+  '{{lagnaTransitions}}', '{{dayGrahaHorai}}', '{{nightGrahaHorai}}', '{{url}}',
 ];
 
 function renderWhatsappTemplate(tpl, panchang, lang = 'en') {
   const isTa = lang === 'ta';
+  const bestTimesStr = Array.isArray(panchang?.bestTimesToday)
+    ? panchang.bestTimesToday.map((s, i) => `${i + 1}. ${isTa ? (s.labelTa || s.labelEn) : s.labelEn}: ${s.time}`).join(' | ')
+    : '';
+  const lagnaStr = Array.isArray(panchang?.lagnaTransitions)
+    ? panchang.lagnaTransitions.map((lg) => `${isTa ? (lg.rasiTamil || lg.rasiName) : lg.rasiName}: ${lg.startTime}–${lg.endTime}`).join(' | ')
+    : '';
+  const amirthathiPeriodsStr = panchang?.amirthathiYogam
+    ? (panchang.amirthathiYogam.periods || [panchang.amirthathiYogam]).map((per) => {
+        const title = isTa ? (per.ta || per.en) : (per.en || '');
+        const range = per.startTime && per.endTime ? ` (${per.startTime} → ${per.endTime})` : '';
+        return `${title}${range}`;
+      }).join(' | ')
+    : '';
   const map = {
+    '{{ganeshaSloka}}': isTa
+      ? 'ஓம் ஸ்ரீ கணேசாய நம: — சுக்லாம்பரதரம் விஷ்ணும் சசிவர்ணம் சதுர்புஜம் | ப்ரஸன்ன வதனம் த்யாயேத் ஸர்வ விக்னோப சாந்தயே ||'
+      : 'Om Sri Ganeshaya Namah — Shuklambaradharam Vishnum Shashivarnam Chaturbhujam | Prasannavadanam Dhyayet Sarva Vighnopashantaye ||',
     '{{date}}': panchang?.formattedDate || new Date().toLocaleDateString(),
     '{{tamilDate}}': isTa ? (panchang?.tamilDate?.fullTa || panchang?.tamilDate?.fullEn || '') : (panchang?.tamilDate?.fullEn || ''),
     '{{city}}': panchang?.city || 'Chennai',
     '{{vaara}}': panchang?.vaar?.name || panchang?.weekday?.name || '',
     '{{vaaraLord}}': panchang?.vaar?.lord || panchang?.weekday?.lord || '',
+    '{{vaaraNature}}': panchang?.vaar?.nature || panchang?.weekday?.nature || '',
     '{{tithi}}': panchang?.tithi?.name || '',
+    '{{tithiStart}}': panchang?.tithi?.startTime || '',
     '{{tithiEnd}}': panchang?.tithi?.endTime || '',
+    '{{tithiDeity}}': panchang?.tithi?.deity || '',
     '{{paksha}}': panchang?.tithi?.paksha || '',
     '{{nakshatra}}': panchang?.nakshatra?.name || '',
+    '{{nakshatraStart}}': panchang?.nakshatra?.startTime || '',
     '{{nakshatraEnd}}': panchang?.nakshatra?.endTime || '',
     '{{nakshatraLord}}': panchang?.nakshatra?.lord || '',
+    '{{nakshatraDeity}}': panchang?.nakshatra?.deity || '',
     '{{yoga}}': panchang?.yoga?.name || '',
+    '{{yogaNature}}': panchang?.yoga?.nature || '',
+    '{{yogaStart}}': panchang?.yoga?.startTime || '',
+    '{{yogaEnd}}': panchang?.yoga?.endTime || '',
     '{{karana}}': panchang?.karana?.name || '',
+    '{{karanaType}}': panchang?.karana?.type || '',
+    '{{karanaStart}}': panchang?.karana?.startTime || '',
+    '{{karanaEnd}}': panchang?.karana?.endTime || '',
+    '{{samvatsara}}': isTa ? (panchang?.tamilDate?.yearTa || panchang?.tamilDate?.yearEn || '') : (panchang?.tamilDate?.yearEn || ''),
+    '{{shakaSamvat}}': panchang?.astronomicalData?.shakaSamvat || '',
+    '{{vikramSamvat}}': panchang?.astronomicalData?.vikramSamvat || '',
+    '{{masa}}': isTa ? (panchang?.tamilDate?.monthTa || panchang?.tamilDate?.monthEn || '') : (panchang?.tamilDate?.monthEn || ''),
+    '{{ayana}}': panchang?.astronomicalData?.ayana || '',
+    '{{ritu}}': panchang?.astronomicalData?.ritu || '',
+    '{{sankalpam}}': '',
+    '{{chandrashtamamRasi}}': '',
+    '{{chandrashtamamStars}}': '',
+    '{{vratam}}': '',
     '{{amirthathiYogam}}': isTa ? (panchang?.amirthathiYogam?.ta || panchang?.amirthathiYogam?.en || '') : (panchang?.amirthathiYogam?.en || ''),
+    '{{amirthathiPeriods}}': amirthathiPeriodsStr,
     '{{nokkuNaal}}': isTa ? (panchang?.nokkuNaal?.ta || panchang?.nokkuNaal?.en || '') : (panchang?.nokkuNaal?.en || ''),
+    '{{nokkuNaalDetails}}': isTa ? (panchang?.nokkuNaal?.descTa || '') : (panchang?.nokkuNaal?.descEn || ''),
     '{{soolam}}': isTa ? (panchang?.soolam?.labelTa || panchang?.soolam?.labelEn || '') : (panchang?.soolam?.labelEn || ''),
     '{{nallaNeramMorning}}': panchang?.nallaNeram?.morning || '',
     '{{nallaNeramEvening}}': panchang?.nallaNeram?.evening || '',
     '{{gowriMorning}}': panchang?.gowriNallaNeram?.morning || '',
     '{{gowriEvening}}': panchang?.gowriNallaNeram?.evening || '',
+    '{{gowriDaySlots}}': '',
+    '{{gowriNightSlots}}': '',
     '{{abhijit}}': panchang?.timings?.abhijitMuhurat || '',
     '{{brahmaMuhurat}}': panchang?.timings?.brahmaMuhurat || '',
     '{{amritKalam}}': panchang?.timings?.amritKalam || '',
+    '{{bestTimesToday}}': bestTimesStr,
+    '{{subhaHoraikal}}': '',
     '{{rahu}}': panchang?.timings?.rahuKalam || panchang?.rahuKalam || '',
     '{{yamagandam}}': panchang?.timings?.yamagandam || panchang?.yamagandam || '',
     '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '',
@@ -3260,6 +3310,9 @@ function renderWhatsappTemplate(tpl, panchang, lang = 'en') {
     '{{sunset}}': panchang?.sunMoonTimes?.sunset || '',
     '{{moonrise}}': panchang?.sunMoonTimes?.moonrise || '',
     '{{moonset}}': panchang?.sunMoonTimes?.moonset || '',
+    '{{lagnaTransitions}}': lagnaStr,
+    '{{dayGrahaHorai}}': '',
+    '{{nightGrahaHorai}}': '',
     '{{url}}': 'https://astrojit.co.in/',
   };
   let out = String(tpl || '');

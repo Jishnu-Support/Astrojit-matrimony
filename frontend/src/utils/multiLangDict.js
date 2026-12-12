@@ -1,6 +1,7 @@
 // Comprehensive 6-Language Dictionary for Astrojit Platform
 // Languages: en (English), ta (Tamil), kn (Kannada), hi (Hindi), te (Telugu), bn (Bengali)
 // Format: [en, ta, kn, hi, te, bn]
+import { buildExtendedPanchangFields } from './panchangAlertData';
 
 export const LANG_INDEX = { en: 0, ta: 1, kn: 2, hi: 3, te: 4, bn: 5 };
 
@@ -596,7 +597,9 @@ export function localizePanchangValue(value, lang) {
 export function renderLocalizedWhatsappTemplate(tpl, panchang, lang = 'en') {
   const isTa = lang === 'ta';
   const loc = (v) => localizePanchangValue(v || '', lang);
+  const extended = buildExtendedPanchangFields(panchang, lang, loc);
   const map = {
+    ...extended,
     '{{date}}': loc(panchang?.formattedDate || new Date().toLocaleDateString()),
     '{{tamilDate}}': isTa
       ? (panchang?.tamilDate?.fullTa || panchang?.tamilDate?.fullEn || '')

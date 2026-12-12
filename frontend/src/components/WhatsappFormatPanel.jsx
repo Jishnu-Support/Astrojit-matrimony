@@ -35,66 +35,122 @@ const FIELD_GROUPS = [
   {
     id: 'calendar',
     labels: {
-      en: 'Calendar & Location',
-      ta: 'நாட்காட்டி & இடம்',
-      kn: 'ಕ್ಯಾಲೆಂಡರ್ ಮತ್ತು ಸ್ಥಳ',
-      hi: 'कैलेंडर और स्थान',
-      te: 'క్యాలెండర్ & ప్రదేశం',
-      bn: 'পঞ্জিকা ও স্থান',
+      en: 'Invocation & Calendar',
+      ta: 'துதி & நாட்காட்டி',
+      kn: 'ಪ್ರಾರ್ಥನೆ ಮತ್ತು ಕ್ಯಾಲೆಂಡರ್',
+      hi: 'प्रार्थना और कैलेंडर',
+      te: 'ప్రార్థన & క్యాలెండర్',
+      bn: 'প্রার্থনা ও পঞ্জিকা',
     },
     icon: Calendar,
     fields: [
+      { key: '{{ganeshaSloka}}', emoji: '🕉️', labels: { en: 'Ganesha Sloka', ta: 'விநாயகர் துதி', kn: 'ಗಣೇಶ ಶ್ಲೋಕ', hi: 'गणेश श्लोक', te: 'గణేశ శ్లోకం', bn: 'গণেশ শ্লোক' } },
       { key: '{{date}}', emoji: '📅', labels: { en: 'Date', ta: 'தேதி', kn: 'ದಿನಾಂಕ', hi: 'दिनांक', te: 'తేదీ', bn: 'তারিখ' } },
       { key: '{{tamilDate}}', emoji: '🗓️', labels: { en: 'Tamil Date', ta: 'தமிழ் தேதி', kn: 'ತಮಿಳು ದಿನಾಂಕ', hi: 'तमिल तिथि', te: 'తమిళ తేదీ', bn: 'তামিল তারিখ' } },
       { key: '{{city}}', emoji: '📍', labels: { en: 'City / Location', ta: 'இடம்', kn: 'ಸ್ಥಳ', hi: 'स्थान', te: 'నగరం', bn: 'স্থান' } },
       { key: '{{vaara}}', emoji: '☀️', labels: { en: 'Vaara (Weekday)', ta: 'கிழமை', kn: 'ವಾರ', hi: 'वार', te: 'వారం', bn: 'বার' } },
       { key: '{{vaaraLord}}', emoji: '🪐', labels: { en: 'Weekday Lord', ta: 'கிழமை அதிபதி', kn: 'ವಾರ ಅಧಿಪತಿ', hi: 'वार स्वामी', te: 'వారాధిపతి', bn: 'বার অধিপতি' } },
+      { key: '{{vaaraNature}}', emoji: '📜', labels: { en: 'Weekday Nature', ta: 'கிழமை பலன்', kn: 'ವಾರ ಸ್ವಭಾವ', hi: 'वार स्वभाव', te: 'వార స్వభావం', bn: 'বার স্বভাব' } },
     ],
   },
   {
     id: 'pancha',
     labels: {
-      en: 'Pancha Angas & Yoga',
-      ta: 'பஞ்சாங்கம் & யோகம்',
-      kn: 'ಪಂಚಾಂಗ ಮತ್ತು ಯೋಗ',
-      hi: 'पंचांग और योग',
-      te: 'పంచాంగం & యోగం',
-      bn: 'পঞ্চাঙ্গ ও যোগ',
+      en: 'Pancha Angas (1–5)',
+      ta: 'பஞ்சாங்கம் (1–5)',
+      kn: 'ಪಂಚಾಂಗ (1–5)',
+      hi: 'पंचांग (1–5)',
+      te: 'పంచాంగం (1–5)',
+      bn: 'পঞ্চাঙ্গ (1–5)',
     },
     icon: Star,
     fields: [
       { key: '{{tithi}}', emoji: '🌕', labels: { en: 'Tithi', ta: 'திதி', kn: 'ತಿಥಿ', hi: 'तिथि', te: 'తిథి', bn: 'তিথি' } },
-      { key: '{{tithiEnd}}', emoji: '⏳', labels: { en: 'Tithi End Time', ta: 'திதி முடிவு', kn: 'ತಿಥಿ ಅಂತ್ಯ', hi: 'तिथि समाप्ति', te: 'తిథి ముగింపు', bn: 'তিথি শেষ' } },
       { key: '{{paksha}}', emoji: '🌓', labels: { en: 'Paksha', ta: 'பக்ஷம்', kn: 'ಪಕ್ಷ', hi: 'पक्ष', te: 'పక్షం', bn: 'পক্ষ' } },
+      { key: '{{tithiDeity}}', emoji: '🛕', labels: { en: 'Tithi Deity', ta: 'திதி தெய்வம்', kn: 'ತಿಥಿ ದೇವತೆ', hi: 'तिथि देवता', te: 'తిథి దేవత', bn: 'তিথি দেবতা' } },
+      { key: '{{tithiStart}}', emoji: '▶️', labels: { en: 'Tithi Start Time', ta: 'திதி ஆரம்பம்', kn: 'ತಿಥಿ ಪ್ರಾರಂಭ', hi: 'तिथि प्रारंभ', te: 'తిథి ప్రారంభం', bn: 'তিথি শুরু' } },
+      { key: '{{tithiEnd}}', emoji: '⏳', labels: { en: 'Tithi End Time', ta: 'திதி முடிவு', kn: 'ತಿಥಿ ಅಂತ್ಯ', hi: 'तिथि समाप्ति', te: 'తిథి ముగింపు', bn: 'তিথি শেষ' } },
       { key: '{{nakshatra}}', emoji: '⭐', labels: { en: 'Nakshatra', ta: 'நட்சத்திரம்', kn: 'ನಕ್ಷತ್ರ', hi: 'नक्षत्र', te: 'నక్షత్రం', bn: 'নক্ষত্র' } },
-      { key: '{{nakshatraEnd}}', emoji: '⏳', labels: { en: 'Nakshatra End Time', ta: 'நட்சத்திர முடிவு', kn: 'ನಕ್ಷತ್ರ ಅಂತ್ಯ', hi: 'नक्षत्र समाप्ति', te: 'నక్షత్ర ముగింపు', bn: 'নক্ষত্র শেষ' } },
       { key: '{{nakshatraLord}}', emoji: '✨', labels: { en: 'Nakshatra Lord', ta: 'நட்சத்திர அதிபதி', kn: 'ನಕ್ಷತ್ರ ಅಧಿಪತಿ', hi: 'नक्षत्र स्वामी', te: 'నక్షత్రాధిపతి', bn: 'নক্ষত্র অধিপতি' } },
+      { key: '{{nakshatraDeity}}', emoji: '🛕', labels: { en: 'Nakshatra Deity', ta: 'நட்சத்திர தெய்வம்', kn: 'ನಕ್ಷತ್ರ ದೇವತೆ', hi: 'नक्षत्र देवता', te: 'నక్షత్ర దేవత', bn: 'নক্ষত্র দেবতা' } },
+      { key: '{{nakshatraStart}}', emoji: '▶️', labels: { en: 'Nakshatra Start', ta: 'நட்சத்திர ஆரம்பம்', kn: 'ನಕ್ಷತ್ರ ಪ್ರಾರಂಭ', hi: 'नक्षत्र प्रारंभ', te: 'నక్షత్ర ప్రారంభం', bn: 'নক্ষত্র শুরু' } },
+      { key: '{{nakshatraEnd}}', emoji: '⏳', labels: { en: 'Nakshatra End', ta: 'நட்சத்திர முடிவு', kn: 'ನಕ್ಷತ್ರ ಅಂತ್ಯ', hi: 'नक्षत्र समाप्ति', te: 'నక్షత్ర ముగింపు', bn: 'নক্ষত্র শেষ' } },
       { key: '{{yoga}}', emoji: '🧘', labels: { en: 'Yogam', ta: 'யோகம்', kn: 'ಯೋಗ', hi: 'योग', te: 'యోగం', bn: 'যোগ' } },
+      { key: '{{yogaNature}}', emoji: '⚖️', labels: { en: 'Yoga Nature', ta: 'யோக பலன்', kn: 'ಯೋಗ ಸ್ವಭಾವ', hi: 'योग स्वभाव', te: 'యోగ స్వభావం', bn: 'যোগ প্রকৃতি' } },
+      { key: '{{yogaStart}}', emoji: '▶️', labels: { en: 'Yoga Start', ta: 'யோகம் ஆரம்பம்', kn: 'ಯೋಗ ಪ್ರಾರಂಭ', hi: 'योग प्रारंभ', te: 'యోగం ప్రారంభం', bn: 'যোগ শুরু' } },
+      { key: '{{yogaEnd}}', emoji: '⏳', labels: { en: 'Yoga End', ta: 'யோகம் முடிவு', kn: 'ಯೋಗ ಅಂತ್ಯ', hi: 'योग समाप्ति', te: 'యోగం ముగింపు', bn: 'যোগ শেষ' } },
       { key: '{{karana}}', emoji: '📿', labels: { en: 'Karanam', ta: 'கரணம்', kn: 'ಕರಣ', hi: 'करण', te: 'కరణం', bn: 'করণ' } },
-      { key: '{{amirthathiYogam}}', emoji: '🪷', labels: { en: 'Amirthathi Yogam', ta: 'அமிர்தாதி யோகம்', kn: 'ಅಮೃತಾದಿ ಯೋಗ', hi: 'अमृतादि योग', te: 'అమృతాది యోగం', bn: 'অমৃতাদি যোগ' } },
-      { key: '{{nokkuNaal}}', emoji: '🧭', labels: { en: 'Nokku Naal', ta: 'நோக்கு நாள்', kn: 'ನೋಕ್ಕು ನಾಳ್', hi: 'नोक्कु नाल', te: 'నోక్కు నాళ్', bn: 'নোক্কু নাল' } },
+      { key: '{{karanaType}}', emoji: '🔖', labels: { en: 'Karana Type', ta: 'கரண வகை', kn: 'ಕರಣ ಪ್ರಕಾರ', hi: 'करण प्रकार', te: 'కరణ రకం', bn: 'করণ ধরন' } },
+      { key: '{{karanaStart}}', emoji: '▶️', labels: { en: 'Karana Start', ta: 'கரணம் ஆரம்பம்', kn: 'ಕರಣ ಪ್ರಾರಂಭ', hi: 'करण प्रारंभ', te: 'కరణం ప్రారంభం', bn: 'করণ শুরু' } },
+      { key: '{{karanaEnd}}', emoji: '⏳', labels: { en: 'Karana End', ta: 'கரணம் முடிவு', kn: 'ಕರಣ ಅಂತ್ಯ', hi: 'करण समाप्ति', te: 'కరణం ముగింపు', bn: 'করণ শেষ' } },
+    ],
+  },
+  {
+    id: 'pillars',
+    labels: {
+      en: 'Pillars (6–9) & Sankalpam',
+      ta: 'அங்கங்கள் (6–9) & சங்கல்பம்',
+      kn: 'ಸ್ತಂಭಗಳು (6–9) & ಸಂಕಲ್ಪ',
+      hi: 'संवत्सर (6–9) व संकल्प',
+      te: 'సంవత్సర (6–9) & సంకల్పం',
+      bn: 'সংবৎসর (6–9) ও সঙ্কল্প',
+    },
+    icon: Layers,
+    fields: [
+      { key: '{{samvatsara}}', emoji: '🗓️', labels: { en: 'Year Name (Samvatsara)', ta: 'வருடத்தின் பெயர்', kn: 'ಸಂವತ್ಸರ', hi: 'संवत्सर (वर्ष)', te: 'సంవత్సరం పేరు', bn: 'সংবৎসর (বর্ষ)' } },
+      { key: '{{shakaSamvat}}', emoji: '📆', labels: { en: 'Shaka Samvat', ta: 'சக வருடம்', kn: 'ಶಕ ಸಂವತ್ಸರ', hi: 'शक संवत', te: 'శక సంవత్సరం', bn: 'শকাব্দ' } },
+      { key: '{{vikramSamvat}}', emoji: '📆', labels: { en: 'Vikram Samvat', ta: 'விக்ரம வருடம்', kn: 'ವಿಕ್ರಮ ಸಂವತ್ಸರ', hi: 'विक्रम संवत', te: 'విక్రమ సంవత్సరం', bn: 'বিক্রম সংবৎ' } },
+      { key: '{{masa}}', emoji: '🌙', labels: { en: 'Month Name (Masa)', ta: 'மாதத்தின் பெயர்', kn: 'ಮಾಸ', hi: 'मास (महीना)', te: 'మాసం పేరు', bn: 'মাস' } },
+      { key: '{{ayana}}', emoji: '🧭', labels: { en: 'Ayanam', ta: 'அயனம்', kn: 'ಅಯನ', hi: 'अयन', te: 'అయనం', bn: 'অয়ন' } },
+      { key: '{{ritu}}', emoji: '🍃', labels: { en: 'Ritu (Season)', ta: 'ருது (பருவகாலம்)', kn: 'ಋತು', hi: 'ऋतु (मौसम)', te: 'ఋతువు', bn: 'ঋতু' } },
+      { key: '{{sankalpam}}', emoji: '🙏', labels: { en: 'Daily Sankalpam', ta: 'தினசரி சங்கல்பம்', kn: 'ದೈನಂದಿನ ಸಂಕಲ್ಪ', hi: 'दैनिक संकल्प', te: 'దైనిక సంకల్పం', bn: 'দৈনিক সঙ্কল্প' } },
+    ],
+  },
+  {
+    id: 'specials',
+    labels: {
+      en: 'Alerts & Tamil Specials',
+      ta: 'சந்திராஷ்டமம், விரதம் & சிறப்பு',
+      kn: 'ಚಂದ್ರಾಷ್ಟಮ, ವ್ರತ & ವಿಶೇಷ',
+      hi: 'चंद्राष्टम, व्रत व विशेष',
+      te: 'చంద్రాష్టమం, వ్రతం & విశేషం',
+      bn: 'চন্দ্রাষ্টম, ব্রত ও বিশেষ',
+    },
+    icon: Sparkles,
+    fields: [
+      { key: '{{chandrashtamamRasi}}', emoji: '🔴', labels: { en: 'Chandrashtamam Rasi', ta: 'சந்திராஷ்டம ராசி', kn: 'ಚಂದ್ರಾಷ್ಟಮ ರಾಶಿ', hi: 'चंद्राष्टम राशि', te: 'చంద్రాష్టమ రాశి', bn: 'চন্দ্রাষ্টম রাশি' } },
+      { key: '{{chandrashtamamStars}}', emoji: '⭐', labels: { en: 'Chandrashtamam Stars', ta: 'சந்திராஷ்டம நட்சத்திரம்', kn: 'ಚಂದ್ರಾಷ್ಟಮ ನಕ್ಷತ್ರ', hi: 'चंद्राष्टम नक्षत्र', te: 'చంద్రాష్టమ నక్షత్రం', bn: 'চন্দ্রাষ্টম নক্ষত্র' } },
+      { key: '{{vratam}}', emoji: '🙏', labels: { en: 'Vratam & Special Days', ta: 'விரதம் / விசேஷ நாட்கள்', kn: 'ವ್ರತ / ವಿಶೇಷ ದಿನಗಳು', hi: 'व्रत व विशेष पर्व', te: 'వ్రతం / విశేష దినాలు', bn: 'ব্রত ও বিশেষ দিন' } },
       { key: '{{soolam}}', emoji: '🔱', labels: { en: 'Soolam & Pariharam', ta: 'சூலம் & பரிகாரம்', kn: 'ಶೂಲ ಮತ್ತು ಪರಿಹಾರ', hi: 'दिशा शूल व उपाय', te: 'శూలం & పరిహారం', bn: 'শূল ও প্রতিকার' } },
+      { key: '{{nokkuNaal}}', emoji: '🧭', labels: { en: 'Nokku Naal', ta: 'நோக்கு நாள்', kn: 'ನೋಕ್ಕು ನಾಳ್', hi: 'नोक्कु नाल', te: 'నోక్కు నాళ్', bn: 'নোক্কু নাল' } },
+      { key: '{{nokkuNaalDetails}}', emoji: '📝', labels: { en: 'Nokku Naal Details', ta: 'நோக்கு நாள் விளக்கம்', kn: 'ನೋಕ್ಕು ನಾಳ್ ವಿವರ', hi: 'नोक्कु नाल विवरण', te: 'నోక్కు నాళ్ వివరణ', bn: 'নোক্কু নাল বিবরণ' } },
+      { key: '{{amirthathiYogam}}', emoji: '🪷', labels: { en: 'Amirthathi Yogam', ta: 'அமிர்தாதி யோகம்', kn: 'ಅಮೃತಾದಿ ಯೋಗ', hi: 'अमृतादि योग', te: 'అమృతాది యోగం', bn: 'অমৃতাদি যোগ' } },
+      { key: '{{amirthathiPeriods}}', emoji: '🕒', labels: { en: 'Amirthathi Full Periods', ta: 'அமிர்தாதி யோக நேரங்கள்', kn: 'ಅಮೃತಾದಿ ಯೋಗ ಅವಧಿ', hi: 'अमृतादि योग अवधि', te: 'అమృతాది యోగ సమయాలు', bn: 'অমৃতাদি যোগ সময়' } },
     ],
   },
   {
     id: 'auspicious',
     labels: {
-      en: 'Auspicious Timings',
-      ta: 'சுப நேரங்கள்',
-      kn: 'ಶುಭ ಸಮಯಗಳು',
-      hi: 'शुभ समय',
-      te: 'శుభ సమయాలు',
-      bn: 'শুভ সময়',
+      en: 'Auspicious & Best Times',
+      ta: 'சுப & சிறந்த நேரங்கள்',
+      kn: 'ಶುಭ & ಉತ್ತಮ ಸಮಯಗಳು',
+      hi: 'शुभ व श्रेष्ठ समय',
+      te: 'శుభ & ఉత్తమ సమయాలు',
+      bn: 'শুভ ও সেরা সময়',
     },
     icon: Sparkles,
     fields: [
+      { key: '{{abhijit}}', emoji: '🌟', labels: { en: 'Abhijit Muhurat', ta: 'அபிஜித் முகூர்த்தம்', kn: 'ಅಭಿಜಿತ್ ಮುಹೂರ್ತ', hi: 'अभिजीत मुहूर्त', te: 'అభిజిత్ ముహూర్తం', bn: 'অভিজিৎ মুহূর্ত' } },
+      { key: '{{brahmaMuhurat}}', emoji: '🕉️', labels: { en: 'Brahma Muhurat', ta: 'பிரம்ம முகூர்த்தம்', kn: 'ಬ್ರಹ್ಮ ಮುಹೂರ್ತ', hi: 'ब्रह्म मुहूर्त', te: 'బ్రహ్మ ముహూర్తం', bn: 'ব্রহ্ম মুহূর্ত' } },
+      { key: '{{amritKalam}}', emoji: '💫', labels: { en: 'Amrit Kalam', ta: 'அமிர்த காலம்', kn: 'ಅಮೃತ ಕಾಲ', hi: 'अमृत काल', te: 'అమృత కాలం', bn: 'অমৃত কাল' } },
       { key: '{{nallaNeramMorning}}', emoji: '✨', labels: { en: 'Nalla Neram (AM)', ta: 'காலை நல்ல நேரம்', kn: 'ಬೆಳಗಿನ ಒಳ್ಳೆಯ ಸಮಯ', hi: 'प्रातः शुभ समय', te: 'ఉదయం మంచి సమయం', bn: 'সকালের শুভ সময়' } },
       { key: '{{nallaNeramEvening}}', emoji: '✨', labels: { en: 'Nalla Neram (PM)', ta: 'மாலை நல்ல நேரம்', kn: 'ಸಂಜೆಯ ಒಳ್ಳೆಯ ಸಮಯ', hi: 'सायं शुभ समय', te: 'సాయంత్రం మంచి సమయం', bn: 'বিকেলের শুভ সময়' } },
       { key: '{{gowriMorning}}', emoji: '🌼', labels: { en: 'Gowri Nalla Neram (AM)', ta: 'கௌரி காலை நல்ல நேரம்', kn: 'ಗೌರಿ ಬೆಳಗಿನ ಸಮಯ', hi: 'गौरी प्रातः शुभ समय', te: 'గౌరీ ఉదయం శుభ సమయం', bn: 'গৌরী সকাল শুভ সময়' } },
       { key: '{{gowriEvening}}', emoji: '🌼', labels: { en: 'Gowri Nalla Neram (PM)', ta: 'கௌரி மாலை நல்ல நேரம்', kn: 'ಗೌರಿ ಸಂಜೆ ಸಮಯ', hi: 'गौरी सायं शुभ समय', te: 'గౌరీ సాయంత్రం శుభ సమయం', bn: 'গৌরী বিকেল শুভ সময়' } },
-      { key: '{{abhijit}}', emoji: '🌟', labels: { en: 'Abhijit Muhurat', ta: 'அபிஜித் முகூர்த்தம்', kn: 'ಅಭಿಜಿತ್ ಮುಹೂರ್ತ', hi: 'अभिजीत मुहूर्त', te: 'అభిజిత్ ముహూర్తం', bn: 'অভিজিৎ মুহূর্ত' } },
-      { key: '{{brahmaMuhurat}}', emoji: '🕉️', labels: { en: 'Brahma Muhurat', ta: 'பிரம்ம முகூர்த்தம்', kn: 'ಬ್ರಹ್ಮ ಮುಹೂರ್ತ', hi: 'ब्रह्म मुहूर्त', te: 'బ్రహ్మ ముహూర్తం', bn: 'ব্রহ্ম মুহূর্ত' } },
-      { key: '{{amritKalam}}', emoji: '💫', labels: { en: 'Amrit Kalam', ta: 'அமிர்த காலம்', kn: 'ಅಮೃತ ಕಾಲ', hi: 'अमृत काल', te: 'అమృత కాలం', bn: 'অমৃত কাল' } },
+      { key: '{{gowriDaySlots}}', emoji: '☀️', labels: { en: 'Daytime Gowri Slots', ta: 'பகல் கௌரி நல்ல நேரம்', kn: 'ಹಗಲು ಗೌರಿ ಶುಭ ಸಮಯ', hi: 'दिन के गौरी शुभ समय', te: 'పగలు గౌరీ శుభ సమయాలు', bn: 'দিনের গৌরী শুভ সময়' } },
+      { key: '{{gowriNightSlots}}', emoji: '🌙', labels: { en: 'Nighttime Gowri Slots', ta: 'இரவு கௌரி நல்ல நேரம்', kn: 'ರಾತ್ರಿ ಗೌರಿ ಶುಭ ಸಮಯ', hi: 'रात्रि के गौरी शुभ समय', te: 'రాత్రి గౌరీ శుభ సమయాలు', bn: 'রাতের গৌরী শুভ সময়' } },
+      { key: '{{bestTimesToday}}', emoji: '🏆', labels: { en: 'Best Time Today (Top 3)', ta: 'இன்றைய சிறந்த சுப நேரங்கள்', kn: 'ಇಂದಿನ ಉತ್ತಮ ಸಮಯಗಳು', hi: 'आज के सर्वश्रेष्ठ समय', te: 'నేటి ఉత్తమ సమయాలు', bn: 'আজকের সেরা শুভ সময়' } },
+      { key: '{{subhaHoraikal}}', emoji: '⏰', labels: { en: 'Subha Neram (Horaikal)', ta: 'சுப நேரம் (சுபஹோரைகள்)', kn: 'ಶುಭ ಹೋರೆಗಳು', hi: 'शुभ होरा समय', te: 'శుభ హోరలు', bn: 'শুভ হোরা সময়' } },
     ],
   },
   {
@@ -117,12 +173,12 @@ const FIELD_GROUPS = [
   {
     id: 'sunmoon',
     labels: {
-      en: 'Sun, Moon & Link',
-      ta: 'சூரியன், சந்திரன் & இணைப்பு',
-      kn: 'ಸೂರ್ಯ, ಚಂದ್ರ ಮತ್ತು ಲಿಂಕ್',
-      hi: 'सूर्य, चंद्र व लिंक',
-      te: 'సూర్య, చంద్ర & లింక్',
-      bn: 'সূর্য, চন্দ্র ও লিঙ্ক',
+      en: 'Sun, Moon, Lagna & Horai',
+      ta: 'சூரியன், சந்திரன், லக்னம் & ஹோரை',
+      kn: 'ಸೂರ್ಯ, ಚಂದ್ರ, ಲಗ್ನ & ಹೋರೆ',
+      hi: 'सूर्य, चंद्र, लग्न व होरा',
+      te: 'సూర్య, చంద్ర, లగ్నం & హోర',
+      bn: 'সূর্য, চন্দ্র, লগ্ন ও হোরা',
     },
     icon: Sun,
     fields: [
@@ -130,6 +186,9 @@ const FIELD_GROUPS = [
       { key: '{{sunset}}', emoji: '🌇', labels: { en: 'Sunset', ta: 'சூரியாஸ்தமனம்', kn: 'ಸೂರ್ಯಾಸ್ತ', hi: 'सूर्यास्त', te: 'సూర్యాస్తమయం', bn: 'সূর্যাস্ত' } },
       { key: '{{moonrise}}', emoji: '🌙', labels: { en: 'Moonrise', ta: 'சந்திரோதயம்', kn: 'ಚಂದ್ರೋದಯ', hi: 'चन्द्रोदय', te: 'చంద్రోదయం', bn: 'চন্দ্রোদয়' } },
       { key: '{{moonset}}', emoji: '🌚', labels: { en: 'Moonset', ta: 'சந்திராஸ்தமனம்', kn: 'ಚಂದ್ರಾಸ್ತ', hi: 'चन्द्रास्त', te: 'చంద్రాస్తమయం', bn: 'চন্দ্রাস্ত' } },
+      { key: '{{lagnaTransitions}}', emoji: '🧭', labels: { en: '12 Lagna Transition Table', ta: '12 லக்ன நேர அட்டவணை', kn: '12 ಲಗ್ನ ಸಮಯ ಪಟ್ಟಿ', hi: '12 लग्न समय सारणी', te: '12 లగ్న సమయ పట్టిక', bn: '১২ লগ্ন সময়সূচী' } },
+      { key: '{{dayGrahaHorai}}', emoji: '☀️', labels: { en: 'Day Graha Horai (6AM–6PM)', ta: 'பகல் கிரக ஹோரை', kn: 'ಹಗಲು ಗ್ರಹ ಹೋರೆ', hi: 'दिन ग्रह होरा', te: 'పగలు గ్రహ హోర', bn: 'দিনের গ্রহ হোরা' } },
+      { key: '{{nightGrahaHorai}}', emoji: '🌙', labels: { en: 'Night Graha Horai (6PM–6AM)', ta: 'இரவு கிரக ஹோரை', kn: 'ರಾತ್ರಿ ಗ್ರಹ ಹೋರೆ', hi: 'रात्रि ग्रह होरा', te: 'రాత్రి గ్రహ హోర', bn: 'রাতের গ্রহ হোরা' } },
       { key: '{{url}}', emoji: '🌐', labels: { en: 'Website Link', ta: 'இணையதள முகவரி', kn: 'ವೆಬ್‌ಸೈಟ್ ಲಿಂಕ್', hi: 'वेबसाइट लिंक', te: 'వెబ్‌సైట్ లింక్', bn: 'ওয়েবসাইট লিঙ্ক' } },
     ],
   },
@@ -233,9 +292,9 @@ function buildPresets(lang) {
     },
     {
       id: 'full',
-      name: 'Full Panchangam',
-      desc: 'All Daily Panchangam titles',
-      template: `🕉️ *${d.fullTitle}* 🕉️\n──────────────\n📅 *${d.date}:* {{date}}\n🗓️ *${d.tdate}:* {{tamilDate}}\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}} (${d.lord}: {{vaaraLord}})\n\n🌕 ${d.tithi}: {{tithi}} ({{paksha}}) | ${d.ends}: {{tithiEnd}}\n⭐ ${d.nak}: {{nakshatra}} (${d.lord}: {{nakshatraLord}}) | ${d.ends}: {{nakshatraEnd}}\n🧘 ${d.yoga}: {{yoga}} | 📿 ${d.karana}: {{karana}}\n🪷 ${d.amir}: {{amirthathiYogam}}\n🧭 ${d.nokku}: {{nokkuNaal}}\n🔱 ${d.soolam}: {{soolam}}\n\n*${d.ausp}*\n✨ ${d.nallaAm}: {{nallaNeramMorning}}\n✨ ${d.nallaPm}: {{nallaNeramEvening}}\n🌼 ${d.gowri}: {{gowriMorning}} | {{gowriEvening}}\n🌟 ${d.abhijit}: {{abhijit}}\n🕉️ ${d.brahma}: {{brahmaMuhurat}}\n\n*${d.inausp}*\n⚠️ ${d.rahu}: {{rahu}}\n⏱️ ${d.yama}: {{yamagandam}}\n🕰️ ${d.kuli}: {{kuligai}}\n\n🌅 ${d.sun}: {{sunrise}} | 🌇 ${d.set}: {{sunset}}\n──────────────\n🌐 {{url}}`,
+      name: 'Full Panchangam (All Lines)',
+      desc: 'Every Daily Panchangam detail',
+      template: `🕉️ *${d.fullTitle}* 🕉️\n{{ganeshaSloka}}\n──────────────\n📅 *${d.date}:* {{date}}\n🗓️ *${d.tdate}:* {{tamilDate}}\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}} (${d.lord}: {{vaaraLord}}) — {{vaaraNature}}\n\n🌕 *${d.tithi}:* {{tithi}} ({{paksha}}) | {{tithiStart}} – {{tithiEnd}}\n⭐ *${d.nak}:* {{nakshatra}} (${d.lord}: {{nakshatraLord}}) | {{nakshatraStart}} – {{nakshatraEnd}}\n🧘 *${d.yoga}:* {{yoga}} ({{yogaNature}}) | {{yogaStart}} – {{yogaEnd}}\n📿 *${d.karana}:* {{karana}} ({{karanaType}}) | {{karanaStart}} – {{karanaEnd}}\n\n🗓️ *Samvatsara:* {{samvatsara}} (Shaka {{shakaSamvat}}) | *Masa:* {{masa}} | *Ayana:* {{ayana}} | *Ritu:* {{ritu}}\n🙏 *Sankalpam:* {{sankalpam}}\n\n🔴 *Chandrashtamam:* {{chandrashtamamRasi}} ({{chandrashtamamStars}})\n🙏 *Vratam:* {{vratam}}\n🔱 *${d.soolam}:* {{soolam}}\n🧭 *${d.nokku}:* {{nokkuNaal}} — {{nokkuNaalDetails}}\n🪷 *${d.amir}:* {{amirthathiPeriods}}\n\n*${d.ausp}*\n✨ ${d.nallaAm}: {{nallaNeramMorning}} | ${d.nallaPm}: {{nallaNeramEvening}}\n🌼 ${d.gowri}: {{gowriMorning}} | {{gowriEvening}}\n☀️ Gowri Day: {{gowriDaySlots}}\n🌙 Gowri Night: {{gowriNightSlots}}\n🌟 ${d.abhijit}: {{abhijit}} | 🕉️ ${d.brahma}: {{brahmaMuhurat}} | 💫 Amrit: {{amritKalam}}\n🏆 Best Times: {{bestTimesToday}}\n⏰ Subha Horaikal: {{subhaHoraikal}}\n\n*${d.inausp}*\n⚠️ ${d.rahu}: {{rahu}} | ⏱️ ${d.yama}: {{yamagandam}} | 🕰️ ${d.kuli}: {{kuligai}}\n\n🌅 ${d.sun}: {{sunrise}} | 🌇 ${d.set}: {{sunset}} | 🌙 {{moonrise}} | 🌚 {{moonset}}\n🧭 *12 Lagnas:* {{lagnaTransitions}}\n☀️ *Day Horai:* {{dayGrahaHorai}}\n🌙 *Night Horai:* {{nightGrahaHorai}}\n──────────────\n🌐 {{url}}`,
     },
     {
       id: 'blessing',
@@ -419,8 +478,11 @@ export default function WhatsappFormatPanel() {
     setWaSavedMsg('');
     try {
       const res = await API.updateWhatsappTemplate({ templates: waTemplates });
-      if (res?.templates) setWaTemplates(res.templates);
-      setWaSavedMsg('Saved! All Daily Panchangam WhatsApp shares now use this format.');
+      if (res?.templates) {
+        setWaTemplates(res.templates);
+        window.dispatchEvent(new CustomEvent('astrojit:whatsapp-template-updated', { detail: res.templates }));
+      }
+      setWaSavedMsg('Saved! Daily Panchangam Alerts & WhatsApp shares now use this exact format.');
       setTimeout(() => setWaSavedMsg(''), 4000);
     } catch (err) {
       alert(err.message || 'Failed to save WhatsApp template');
@@ -434,7 +496,10 @@ export default function WhatsappFormatPanel() {
     setWaSaving(true);
     try {
       const res = await API.updateWhatsappTemplate({ reset: true });
-      if (res?.templates) setWaTemplates(res.templates);
+      if (res?.templates) {
+        setWaTemplates(res.templates);
+        window.dispatchEvent(new CustomEvent('astrojit:whatsapp-template-updated', { detail: res.templates }));
+      }
       setWaSavedMsg('Templates reset to default.');
       setTimeout(() => setWaSavedMsg(''), 3000);
     } catch (err) {
