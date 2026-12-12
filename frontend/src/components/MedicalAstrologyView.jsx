@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { RASHIS } from '../utils/thirukanithaEngine';
 import { printElementById } from '../utils/printHelper';
+import { computeExtendedAyurJyotish } from '../utils/medicalAstrologyExtras';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -161,13 +162,97 @@ const DOSHA_GUIDANCE = {
 
 const ORGAN_SYSTEMS = [
   { id: 'all', en: 'All Systems', ta: 'அனைத்தும்', planets: [], signs: [] },
-  { id: 'cardiac', en: 'Cardiac & Blood', ta: 'இதயம் & இரத்தம்', planets: ['sun', 'moon', 'mars'], signs: [3, 4] },
-  { id: 'digestion', en: 'Digestion & Liver', ta: 'செரிமானம் & கல்லீரல்', planets: ['mercury', 'jupiter', 'sun'], signs: [5, 8] },
-  { id: 'joints', en: 'Joints & Bones', ta: 'மூட்டு & எலும்பு', planets: ['saturn', 'sun'], signs: [9, 10] },
-  { id: 'nervous', en: 'Nervous & Stress', ta: 'நரம்பு & மன அழுத்தம்', planets: ['mercury', 'rahu', 'moon'], signs: [2, 5] },
-  { id: 'respiratory', en: 'Respiratory & ENT', ta: 'சுவாசம் & தொண்டை', planets: ['moon', 'mercury', 'venus'], signs: [1, 2, 3] },
-  { id: 'renal', en: 'Renal & Hormonal', ta: 'சிறுநீரகம் & ஹார்மோன்', planets: ['venus', 'jupiter', 'mars'], signs: [6, 7] },
-  { id: 'sleep', en: 'Sleep & Immunity', ta: 'தூக்கம் & நோய் எதிர்ப்பு', planets: ['ketu', 'moon', 'saturn'], signs: [11] }
+  {
+    id: 'cardiac',
+    en: 'Cardiac & Blood',
+    ta: 'இதயம் & இரத்தம்',
+    planets: ['sun', 'moon', 'mars'],
+    signs: [3, 4],
+    organsEn: 'Heart, circulation, blood pressure, hemoglobin & arterial vitality',
+    organsTa: 'இதயம், இரத்த ஓட்டம், இரத்த அழுத்தம் & ஹீமோகுளோபின்',
+    careEn: 'Warm low-sodium meals, pomegranate/beetroot, 30-min brisk walk, Anulom Vilom & stress moderation.',
+    careTa: 'குறைந்த உப்பு உணவு, மாதுளை/பீட்ரூட், 30 நிமிட நடைப்பயிற்சி & அனுலோம் விலோம் பிராணாயாமம்.',
+    remedyEn: 'Aditya Hridayam / Surya Arghyam at sunrise; donate wheat or jaggery on Sundays.',
+    remedyTa: 'சூரிய உதயத்தில் ஆதித்ய ஹ்ருதயம் / சூரிய நமஸ்காரம்; ஞாயிற்றுக்கிழமை கோதுமை/வெல்லம் தானம்.',
+  },
+  {
+    id: 'digestion',
+    en: 'Digestion & Liver',
+    ta: 'செரிமானம் & கல்லீரல்',
+    planets: ['mercury', 'jupiter', 'sun'],
+    signs: [5, 8],
+    organsEn: 'Stomach, intestines, liver, pancreas, metabolism & blood sugar balance',
+    organsTa: 'வயிறு, குடல், கல்லீரல், கணையம் & செரிமான சக்தி',
+    careEn: 'Warm freshly cooked food, cumin-ginger-fennel infusion, avoid late-night heavy dinners & refined sugar.',
+    careTa: 'சூடான சமைத்த உணவு, சீரகம்-இஞ்சி-சோம்பு நீர், இரவு கனமான உணவு & சர்க்கரை தவிர்த்தல்.',
+    remedyEn: 'Offer turmeric/yellow dal on Thursdays (Guru) and green moong on Wednesdays (Budha).',
+    remedyTa: 'வியாழன் மஞ்சள்/கடலைப்பருப்பு தானம் (குரு) & புதன் பாசிப்பயறு தானம் (புதன்).',
+  },
+  {
+    id: 'joints',
+    en: 'Joints & Bones',
+    ta: 'மூட்டு & எலும்பு',
+    planets: ['saturn', 'sun'],
+    signs: [9, 10],
+    organsEn: 'Knees, spine, skeletal frame, teeth, cartilage & calcium absorption',
+    organsTa: 'முழங்கால், முதுகெலும்பு, எலும்புகள், பற்கள் & மூட்டு வலிமை',
+    careEn: 'Morning sunlight (Vitamin D), warm sesame oil Abhyanga massage, gentle stretching & calcium-rich foods.',
+    careTa: 'காலை சூரிய ஒளி (வைட்டமின் D), நல்லெண்ணெய் மசாஜ், மென்மையான யோகா & கால்சியம் சத்து உணவு.',
+    remedyEn: 'Light sesame oil lamp on Saturdays; practice Surya Namaskar & gentle joint mobility daily.',
+    remedyTa: 'சனிக்கிழமை எள் தீபம் ஏற்றுதல்; தினமும் மிதமான சூரிய நமஸ்காரம் & மூட்டுப் பயிற்சி.',
+  },
+  {
+    id: 'nervous',
+    en: 'Nervous & Stress',
+    ta: 'நரம்பு & மன அழுத்தம்',
+    planets: ['mercury', 'rahu', 'moon'],
+    signs: [2, 5],
+    organsEn: 'Nervous system, brain chemistry, anxiety response, focus & mental calm',
+    organsTa: 'நரம்பு மண்டலம், மூளை செயல்பாடு, மன அமைதி & கவனம்',
+    careEn: 'Digital sunset 1 hr before bed, Brahmi/Ashwagandha guidance, Bhramari Pranayama & consistent sleep schedule.',
+    careTa: 'தூங்கும் முன் திரை தவிர்த்தல், பிராமரி பிராணாயாமம், தியானம் & சீரான தூக்க நேரம்.',
+    remedyEn: 'Chant Vishnu Sahasranamam (Mercury) or Shiva Panchakshari / Durga mantra for mental clarity.',
+    remedyTa: 'விஷ்ணு சஹஸ்ரநாமம் (புதன்) அல்லது சிவ பஞ்சாட்சரம் / துர்கா வழிபாடு.',
+  },
+  {
+    id: 'respiratory',
+    en: 'Respiratory & ENT',
+    ta: 'சுவாசம் & தொண்டை',
+    planets: ['moon', 'mercury', 'venus'],
+    signs: [1, 2, 3],
+    organsEn: 'Lungs, bronchi, sinuses, throat, vocal cords & seasonal allergies',
+    organsTa: 'நுரையீரல், மூச்சுக்குழாய், சைனஸ், தொண்டை & சளி-ஒவ்வாமை',
+    careEn: 'Warm tulsi-pepper-ginger tea, avoid iced drinks/curd at night, steam inhalation & Nadi Shodhana breathing.',
+    careTa: 'துளசி-மிளகு-இஞ்சி கஷாயம், இரவு தயிர்/குளிர் பானம் தவிர்த்தல் & நாடி சோதன பிராணாயாமம்.',
+    remedyEn: 'Monday Shiva Abhishekam (Moon) & breathing exercises at sunrise for lung vitality.',
+    remedyTa: 'திங்கட்கிழமை சிவ வழிபாடு (சந்திரன்) & காலை சுத்தமான காற்றில் மூச்சுப்பயிற்சி.',
+  },
+  {
+    id: 'renal',
+    en: 'Renal & Hormonal',
+    ta: 'சிறுநீரகம் & ஹார்மோன்',
+    planets: ['venus', 'jupiter', 'mars'],
+    signs: [6, 7],
+    organsEn: 'Kidneys, urinary tract, endocrine/thyroid balance & reproductive health',
+    organsTa: 'சிறுநீரகம், சிறுநீர் பாதை, தைராய்டு & ஹார்மோன் சமநிலை',
+    careEn: 'Adequate warm hydration, barley/coriander seed water, low-processed diet & pelvic/core yoga postures.',
+    careTa: 'போதுமான வெதுவெதுப்பான நீர், பார்லி/கொத்தமல்லி நீர், பதப்படுத்திய உணவு தவிர்த்தல்.',
+    remedyEn: 'Friday Mahalakshmi / Shukra prayer; donate white rice or milk products for hormonal harmony.',
+    remedyTa: 'வெள்ளிக்கிழமை மகாலட்சுமி வழிபாடு (சுக்கிரன்) & வெள்ளை அரிசி/பால் தானம்.',
+  },
+  {
+    id: 'sleep',
+    en: 'Sleep & Immunity',
+    ta: 'தூக்கம் & நோய் எதிர்ப்பு',
+    planets: ['ketu', 'moon', 'saturn'],
+    signs: [11],
+    organsEn: 'Deep restorative sleep, lymphatic drainage, immune resilience & subtle energy',
+    organsTa: 'ஆழ்ந்த தூக்கம், நிணநீர் சுழற்சி & நோய் எதிர்ப்பு சக்தி',
+    careEn: 'Light dinner before 8 PM, warm turmeric milk/herbal tea, foot massage with ghee/sesame oil & Yoga Nidra.',
+    careTa: 'இரவு 8 மணிக்குள் எளிய உணவு, மஞ்சள் பால், பாதத்திற்கு எண்ணெய் தேய்த்தல் & யோக நித்ரா.',
+    remedyEn: 'Ganesha Atharvashirsha (Ketu) & Dhanvantari Mantra for deep sleep and immune strength.',
+    remedyTa: 'விநாயகர் வழிபாடு (கேது) & ஸ்ரீ தன்வந்திரி மந்திர பாராயணம்.',
+  }
 ];
 
 function normalizePlanetId(p) {
@@ -365,6 +450,17 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
       return ['saturn', 'rahu', 'ketu', 'mars', 'jupiter'].includes(pid) && [1, 6, 8, 12].includes(Number(hMoon));
     });
 
+    const extras = computeExtendedAyurJyotish({
+      horoscope,
+      normalizedPlanets,
+      lagnaRasi,
+      moonRasi,
+      lagnaDeg,
+      moonLon,
+      isTa,
+      RASHIS,
+    });
+
     return {
       lagnaRasi,
       moonRasi,
@@ -380,7 +476,8 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
       watchpoints,
       dashaTimeline: dashaTimeline.slice(0, 8),
       curDasha,
-      cautionTransits
+      cautionTransits,
+      extras,
     };
   }, [horoscope, isTa]);
 
@@ -403,9 +500,45 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
   const primaryGuide = DOSHA_GUIDANCE[analysis.primaryDosha];
   const nativeName = birthData?.name || horoscope?.summary?.name || (isTa ? 'வாடிக்கையாளர்' : 'Client');
   const activeSysObj = ORGAN_SYSTEMS.find((s) => s.id === systemFilter) || ORGAN_SYSTEMS[0];
-  const filteredWatchpoints = systemFilter === 'all'
-    ? analysis.watchpoints
-    : analysis.watchpoints.filter((w) => activeSysObj.planets.includes(w.pid));
+  const isFiltered = systemFilter !== 'all';
+
+  const filteredWatchpoints = isFiltered
+    ? analysis.watchpoints.filter((w) => activeSysObj.planets.includes(w.pid))
+    : analysis.watchpoints;
+
+  const filteredShadbala = isFiltered
+    ? analysis.shadbalaList.filter((sb) => activeSysObj.planets.includes(sb.pid))
+    : analysis.shadbalaList;
+
+  const filteredDashaTimeline = isFiltered
+    ? analysis.dashaTimeline.filter((dt) => {
+        const mdId = normalizePlanetId({ name: dt.mdName });
+        const bhId = normalizePlanetId({ name: dt.bhName });
+        return activeSysObj.planets.includes(mdId) || activeSysObj.planets.includes(bhId);
+      })
+    : analysis.dashaTimeline;
+
+  // Compute live status for the selected Organ/System Spotlight card
+  const systemRulingPlanets = isFiltered
+    ? (horoscope?.planets || [])
+        .map((p) => ({ ...p, pid: normalizePlanetId(p) }))
+        .filter((p) => activeSysObj.planets.includes(p.pid))
+        .map((p) => {
+          const sb = analysis.shadbalaList.find((s) => s.pid === p.pid);
+          const wp = analysis.watchpoints.find((w) => w.pid === p.pid);
+          const rIdx = typeof p.rasi === 'number' ? p.rasi : (typeof p.rasiIdx === 'number' ? p.rasiIdx : -1);
+          return {
+            pid: p.pid,
+            name: isTa ? PLANET_HEALTH_PROFILE[p.pid]?.ta : PLANET_HEALTH_PROFILE[p.pid]?.en,
+            bhava: p.bhava || '—',
+            rasiName: rIdx >= 0 ? (isTa ? RASHIS[rIdx]?.ta : RASHIS[rIdx]?.en) : '',
+            rupas: sb ? `${sb.rupas.toFixed(2)} / ${sb.reqRupas}` : null,
+            isLow: Boolean(sb?.isLow || wp?.isWeak || wp?.isRetrograde),
+          };
+        })
+    : [];
+  const systemAttentionCount = systemRulingPlanets.filter((p) => p.isLow).length;
+  const systemStatus = systemAttentionCount >= 2 ? 'attention' : systemAttentionCount === 1 ? 'moderate' : 'strong';
 
   const handlePrint = () => {
     const safeName = String(nativeName).replace(/\s+/g, '_');
@@ -468,6 +601,96 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
 
       {/* Printable Report Body */}
       <div id="printable-medical-astrology" className="space-y-4">
+        {/* Active Organ / System Focus Spotlight Card (shown immediately when a system filter is selected) */}
+        {isFiltered && (
+          <div className="bg-emerald-50/70 dark:bg-emerald-950/25 border-2 border-emerald-400 dark:border-emerald-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-emerald-200 dark:border-emerald-800/60">
+              <div className="flex items-center gap-2">
+                <HeartPulse className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                <h3 className="text-sm font-black text-emerald-950 dark:text-emerald-200">
+                  {isTa ? `தேர்ந்தெடுத்த உடல் மண்டலம்: ${activeSysObj.ta}` : `Focused System Analysis: ${activeSysObj.en}`}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={`text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                  systemStatus === 'strong'
+                    ? 'bg-emerald-600 text-white'
+                    : systemStatus === 'moderate'
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-rose-600 text-white'
+                }`}>
+                  {systemStatus === 'strong'
+                    ? (isTa ? 'நல்ல பலம்' : 'Strong Vitality')
+                    : systemStatus === 'moderate'
+                    ? (isTa ? 'மிதமான கவனம்' : 'Moderate Watch')
+                    : (isTa ? 'சிறப்பு கவனம் தேவை' : 'Needs Special Care')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSystemFilter('all')}
+                  className="px-2.5 py-0.5 rounded-full bg-white dark:bg-stone-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 text-[10.5px] font-bold hover:bg-emerald-100 cursor-pointer"
+                >
+                  {isTa ? 'அனைத்தையும் காட்டு' : 'Show All Systems'}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="bg-white/90 dark:bg-[#1E1815] border border-emerald-200/80 dark:border-stone-700 rounded-xl p-3 space-y-1.5">
+                <div className="font-bold text-slate-900 dark:text-stone-100">
+                  {isTa ? 'தொடர்புடைய உறுப்புகள் & காலபுருஷ ராசிகள்' : 'Governed Organs & Kalapurusha Signs'}
+                </div>
+                <p className="text-slate-600 dark:text-stone-300 leading-relaxed">
+                  {isTa ? activeSysObj.organsTa : activeSysObj.organsEn}
+                </p>
+                <div className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-400">
+                  {isTa ? 'ராசிகள்:' : 'Ruling Signs:'}{' '}
+                  {activeSysObj.signs.map((sIdx) => (isTa ? RASHIS[sIdx]?.ta : RASHIS[sIdx]?.en)).join(', ')}
+                </div>
+              </div>
+
+              <div className="bg-white/90 dark:bg-[#1E1815] border border-emerald-200/80 dark:border-stone-700 rounded-xl p-3 space-y-1.5">
+                <div className="font-bold text-slate-900 dark:text-stone-100">
+                  {isTa ? 'இந்த ஜாதகத்தில் ஆட்சி கிரக நிலை' : 'Ruling Planets in This Chart'}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {systemRulingPlanets.map((rp) => (
+                    <span
+                      key={rp.pid}
+                      className={`px-2 py-1 rounded-lg border text-[11px] font-bold ${
+                        rp.isLow
+                          ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300'
+                          : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                      }`}
+                    >
+                      {rp.name} • {isTa ? `${rp.bhava}-ம் வீடு` : `H${rp.bhava}`}{rp.rasiName ? ` (${rp.rasiName})` : ''}{rp.rupas ? ` • ${rp.rupas}` : ''}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="bg-white/90 dark:bg-[#1E1815] border border-emerald-200/80 dark:border-stone-700 rounded-xl p-3">
+                <div className="font-bold text-emerald-900 dark:text-emerald-300 mb-0.5">
+                  {isTa ? 'ஆயுர்வேத & தடுப்பு பராமரிப்பு' : 'Targeted Preventive Care & Diet'}
+                </div>
+                <p className="text-slate-700 dark:text-stone-300 leading-relaxed">
+                  {isTa ? activeSysObj.careTa : activeSysObj.careEn}
+                </p>
+              </div>
+              <div className="bg-white/90 dark:bg-[#1E1815] border border-amber-200/80 dark:border-stone-700 rounded-xl p-3">
+                <div className="font-bold text-amber-900 dark:text-amber-300 mb-0.5">
+                  {isTa ? 'பாரம்பரிய வேத பரிகாரம்' : 'Traditional Vedic Remedy'}
+                </div>
+                <p className="text-slate-700 dark:text-stone-300 leading-relaxed">
+                  {isTa ? activeSysObj.remedyTa : activeSysObj.remedyEn}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* 1. Ayurvedic Prakriti / Dosha Constitution */}
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-stone-800">
@@ -559,12 +782,19 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
 
         {/* Feature #2: Shadbala Immunity & Planetary Strength Bars */}
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
-          <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-300 flex items-center gap-2 pb-2 border-b border-indigo-100 dark:border-indigo-900/40">
-            <BarChart3 className="w-4 h-4 text-indigo-600" />
-            {isTa ? 'ஷட்பல நோய் எதிர்ப்பு சக்தி & கிரக பலம்' : 'Shadbala Immunity & Planetary Strength (Rupas)'}
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-100 dark:border-indigo-900/40">
+            <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-300 flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-indigo-600" />
+              {isTa ? 'ஷட்பல நோய் எதிர்ப்பு சக்தி & கிரக பலம்' : 'Shadbala Immunity & Planetary Strength (Rupas)'}
+            </h3>
+            {isFiltered && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                {isTa ? `வடிகட்டி: ${activeSysObj.ta}` : `Filtered: ${activeSysObj.en}`}
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-            {analysis.shadbalaList.map((sb) => (
+            {(filteredShadbala.length > 0 ? filteredShadbala : analysis.shadbalaList).map((sb) => (
               <div key={sb.pid} className={`p-2.5 rounded-xl border ${
                 sb.isLow
                   ? 'border-rose-200 dark:border-rose-800/50 bg-rose-50/40 dark:bg-rose-950/20'
@@ -600,9 +830,11 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
             {analysis.houseCards.map((hc) => {
               const highlighted = systemFilter !== 'all' && (activeSysObj.signs.includes(hc.rasiIdx) || activeSysObj.planets.includes(hc.lordKey));
               return (
-                <div key={hc.bhava} className={`p-3.5 rounded-xl border space-y-1.5 text-xs ${
+                <div key={hc.bhava} className={`p-3.5 rounded-xl border space-y-1.5 text-xs transition-all ${
                   highlighted
-                    ? 'border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20'
+                    ? 'border-2 border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 shadow-xs'
+                    : isFiltered
+                    ? 'border-slate-200 dark:border-stone-800 bg-slate-50/40 dark:bg-stone-900/30 opacity-55'
                     : 'border-slate-200 dark:border-stone-700 bg-slate-50/50 dark:bg-stone-900/40'
                 }`}>
                   <div className="flex items-center justify-between gap-2">
@@ -704,7 +936,7 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
             </div>
           )}
 
-          {analysis.dashaTimeline.length > 0 && (
+          {filteredDashaTimeline.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -715,7 +947,7 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                  {analysis.dashaTimeline.map((dt, idx) => (
+                  {filteredDashaTimeline.map((dt, idx) => (
                     <tr key={idx} className={dt.isCurrent ? 'bg-indigo-50/50 dark:bg-indigo-950/20' : ''}>
                       <td className="py-1.5 px-2 font-bold">
                         {dt.mdName} - {dt.bhName}
@@ -782,6 +1014,205 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
             </div>
           </div>
         </div>
+
+        {/* Feature #6: D6 (Shashtamsa) & D30 (Trimsamsa) Health Divisional Analysis */}
+        {analysis.extras?.d6d30 && (
+          <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3 text-xs">
+            <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-300 flex items-center gap-2 pb-2 border-b border-indigo-100 dark:border-indigo-900/40">
+              <Compass className="w-4 h-4 text-indigo-600" />
+              {isTa ? 'D6 (ஷஷ்டாம்சம்) & D30 (திரிம்சாம்சம்) மருத்துவ வர்க்க பகுப்பாய்வு' : 'D6 (Shashtamsa) & D30 (Trimsamsa) Health Divisional Analysis'}
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/40 space-y-1.5">
+                <div className="font-bold text-indigo-900 dark:text-indigo-300">
+                  {isTa ? 'D6 ஷஷ்டாம்சம் (நோய் எதிர்ப்பு & விரைவு மீட்பு)' : 'D6 Shashtamsa (Acute Illness, Immunity & Recovery)'}
+                </div>
+                <div>
+                  <strong>{isTa ? 'D6 லக்னம்:' : 'D6 Lagna:'}</strong> {analysis.extras.d6d30.d6LagnaName} •{' '}
+                  <strong>{isTa ? 'D6 6-ஆம் அதிபதி:' : 'D6 6th Lord:'}</strong> {analysis.extras.d6d30.d6SixthLordName}
+                </div>
+                <div className="text-slate-600 dark:text-stone-400">
+                  <strong>{isTa ? 'D6 6/8/12-ல் உள்ள கிரகங்கள்:' : 'Planets in D6 6/8/12 Houses:'}</strong>{' '}
+                  {analysis.extras.d6d30.d6PlanetsIn6812.length > 0
+                    ? analysis.extras.d6d30.d6PlanetsIn6812.join(', ')
+                    : (isTa ? 'முக்கிய பாதிப்பு இல்லை (நல்ல எதிர்ப்பு சக்தி)' : 'None (Strong acute-illness resilience)')}
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-rose-50/40 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-800/40 space-y-1.5">
+                <div className="font-bold text-rose-900 dark:text-rose-300">
+                  {isTa ? 'D30 திரிம்சாம்சம் (நீண்டகால / மறைமுக உணர்திறன்)' : 'D30 Trimsamsa (Chronic & Hidden Vulnerabilities)'}
+                </div>
+                <div>
+                  <strong>{isTa ? 'D30 லக்னம்:' : 'D30 Lagna:'}</strong> {analysis.extras.d6d30.d30LagnaName} ({analysis.extras.d6d30.d30LagnaLordName}) •{' '}
+                  <strong>{isTa ? 'D30 சந்திரன்:' : 'D30 Moon:'}</strong> {analysis.extras.d6d30.d30MoonName} ({analysis.extras.d6d30.d30MoonLordName})
+                </div>
+                <div className="text-slate-600 dark:text-stone-400">
+                  <strong>{isTa ? 'செவ்வாய் / சனி திரிம்சாம்ச கிரகங்கள்:' : 'Mars / Saturn Trimsamsa Planets:'}</strong>{' '}
+                  {analysis.extras.d6d30.d30SensitiveList.length > 0
+                    ? analysis.extras.d6d30.d30SensitiveList.join(', ')
+                    : (isTa ? 'எதுவுமில்லை (பாதுகாப்பான நிலை)' : 'None (Well-protected Trimsamsa)')}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Feature #7: Maraka & Badhaka Planet Indicators + Feature #8: Ashtakavarga Health Resilience Score */}
+        {analysis.extras?.marakaBadhaka && analysis.extras?.ashtakavargaHealth && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            {/* Maraka & Badhaka */}
+            <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+              <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300 flex items-center gap-2 pb-2 border-b border-rose-100 dark:border-rose-900/40">
+                <ShieldAlert className="w-4 h-4 text-rose-600" />
+                {isTa ? 'மாரக & பாதக கிரக குறியீடுகள்' : 'Maraka & Badhaka Planet Indicators'}
+              </h3>
+              <div className="space-y-2">
+                <div className="p-2.5 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-800/40 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="font-bold text-slate-900 dark:text-stone-100">{isTa ? '2-ஆம் வீட்டு மாரக அதிபதி:' : '2nd Lord (Maraka):'}</span>{' '}
+                    <span className="font-semibold text-rose-800 dark:text-rose-300">{analysis.extras.marakaBadhaka.maraka2.lord}</span>{' '}
+                    <span className="text-slate-500">({analysis.extras.marakaBadhaka.maraka2.sign})</span>
+                  </div>
+                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-800">
+                    {isTa ? `${analysis.extras.marakaBadhaka.maraka2.house}-ம் வீடு` : `Placed H${analysis.extras.marakaBadhaka.maraka2.house}`}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-800/40 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="font-bold text-slate-900 dark:text-stone-100">{isTa ? '7-ஆம் வீட்டு மாரக அதிபதி:' : '7th Lord (Maraka):'}</span>{' '}
+                    <span className="font-semibold text-rose-800 dark:text-rose-300">{analysis.extras.marakaBadhaka.maraka7.lord}</span>{' '}
+                    <span className="text-slate-500">({analysis.extras.marakaBadhaka.maraka7.sign})</span>
+                  </div>
+                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-800">
+                    {isTa ? `${analysis.extras.marakaBadhaka.maraka7.house}-ம் வீடு` : `Placed H${analysis.extras.marakaBadhaka.maraka7.house}`}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="font-bold text-slate-900 dark:text-stone-100">
+                      {isTa
+                        ? `பாதகாதிபதி (${analysis.extras.marakaBadhaka.badhaka.houseNum}-ம் வீடு · ${analysis.extras.marakaBadhaka.badhaka.modalityTa}):`
+                        : `Badhaka Lord (H${analysis.extras.marakaBadhaka.badhaka.houseNum} · ${analysis.extras.marakaBadhaka.badhaka.modalityEn}):`}
+                    </span>{' '}
+                    <span className="font-semibold text-amber-900 dark:text-amber-300">{analysis.extras.marakaBadhaka.badhaka.lord}</span>{' '}
+                    <span className="text-slate-500">({analysis.extras.marakaBadhaka.badhaka.sign})</span>
+                  </div>
+                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-amber-200 dark:border-amber-800">
+                    {isTa ? `${analysis.extras.marakaBadhaka.badhaka.placedHouse}-ம் வீடு` : `Placed H${analysis.extras.marakaBadhaka.badhaka.placedHouse}`}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-stone-400 leading-relaxed pt-0.5">
+                  {isTa
+                    ? 'குறிப்பு: மாரக / பாதக கிரகங்களின் தசா-புக்தி காலங்களில் வழக்கமான ஆரோக்கிய பரிசோதனை & தடுப்பு பராமரிப்பு மிகவும் உதவும்.'
+                    : 'Guidance: Schedule timely preventive checkups and disciplined lifestyle care during Dasha/Bhukti periods of Maraka or Badhaka lords.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Ashtakavarga Health Resilience Score */}
+            <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
+                <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-emerald-600" />
+                  {isTa ? 'அஷ்டவர்க்க ஆரோக்கிய எதிர்ப்பு திறன் (SAV)' : 'Ashtakavarga Health Resilience (SAV)'}
+                </h3>
+                <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                  {analysis.extras.ashtakavargaHealth.resilienceScore} / 100
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {analysis.extras.ashtakavargaHealth.houses.map((h) => (
+                  <div key={h.bhava} className={`p-2.5 rounded-xl border ${
+                    h.good
+                      ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/40'
+                      : 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/40'
+                  }`}>
+                    <div className="flex items-center justify-between font-bold mb-1">
+                      <span className="text-slate-800 dark:text-stone-200">{isTa ? h.labelTa : h.labelEn}</span>
+                      <span className={h.good ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                        {h.bindus} {isTa ? 'பரல்' : 'Bindus'}
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-stone-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${h.good ? 'bg-emerald-600' : 'bg-amber-500'}`}
+                        style={{ width: `${Math.min(100, Math.round((h.bindus / 40) * 100))}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-stone-400 leading-relaxed">
+                {isTa
+                  ? '1-ஆம் வீட்டில் 28+ பரல்கள் நல்ல உயிர்சக்தியையும், 6-ஆம் வீட்டை விட 1-ஆம் வீடு அதிகமாக இருப்பது நோயை வெல்லும் எதிர்ப்பு சக்தியையும் காட்டும்.'
+                  : '28+ SAV bindus in the 1st house indicate strong vitality; 1st house SAV ≥ 6th house SAV supports strong recovery over acute illness.'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Feature #9: Nakshatra Body Part & Sacred Medicinal Tree + Feature #10: Medical Checkup & Surgery Muhurtham */}
+        {analysis.extras?.nakshatraRemedy && analysis.extras?.medicalMuhurtham && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            {/* Nakshatra Body Part & Herbal Tree */}
+            <div className="bg-white dark:bg-[#1E1815] border border-emerald-200 dark:border-emerald-800/50 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-2.5">
+              <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 flex items-center gap-2 pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
+                <Sparkles className="w-4 h-4 text-emerald-600" />
+                {isTa ? 'ஜென்ம நட்சத்திர உடல் பகுதி & ஸ்தல விருட்சம்' : 'Janma Nakshatra Body Part & Sacred Tree (Vriksha)'}
+              </h3>
+              <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/40 space-y-1.5">
+                <div>
+                  <strong>{isTa ? 'ஜென்ம நட்சத்திரம்:' : 'Janma Nakshatra:'}</strong>{' '}
+                  <span className="font-bold text-emerald-900 dark:text-emerald-200">
+                    {isTa ? analysis.extras.nakshatraRemedy.ta : analysis.extras.nakshatraRemedy.en}
+                  </span>
+                </div>
+                <div>
+                  <strong>{isTa ? 'நட்சத்திர உடல் பகுதி (அங்கம்):' : 'Nakshatra Body Region:'}</strong>{' '}
+                  {isTa ? analysis.extras.nakshatraRemedy.bodyTa : analysis.extras.nakshatraRemedy.bodyEn}
+                </div>
+                <div>
+                  <strong>{isTa ? 'ஸ்தல விருட்சம் (மருத்துவ மரம்):' : 'Sacred Medicinal Tree (Sthala Vriksham):'}</strong>{' '}
+                  <span className="font-bold text-amber-800 dark:text-amber-300">
+                    {isTa ? analysis.extras.nakshatraRemedy.treeTa : analysis.extras.nakshatraRemedy.treeEn}
+                  </span>
+                </div>
+                <div className="text-slate-700 dark:text-stone-300 pt-1 border-t border-emerald-200/60 dark:border-emerald-800/40">
+                  <strong>{isTa ? 'நல பரிகாரம்:' : 'Healing Practice:'}</strong>{' '}
+                  {isTa ? analysis.extras.nakshatraRemedy.remedyTa : analysis.extras.nakshatraRemedy.remedyEn}
+                </div>
+              </div>
+            </div>
+
+            {/* Medical Checkup & Surgery Muhurtham Guide */}
+            <div className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-2.5">
+              <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300 flex items-center gap-2 pb-2 border-b border-amber-100 dark:border-amber-900/40">
+                <Sun className="w-4 h-4 text-amber-600" />
+                {isTa ? 'மருத்துவ பரிசோதனை & சிகிச்சை முகூர்த்த வழிகாட்டி' : 'Auspicious Muhurtham for Checkups & Treatment'}
+              </h3>
+              <div className="space-y-2">
+                <div className="p-2.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/40">
+                  <strong className="text-emerald-900 dark:text-emerald-300">{isTa ? 'உகந்த கிழமைகள்:' : 'Favourable Weekdays:'}</strong>{' '}
+                  <span className="text-slate-700 dark:text-stone-300">
+                    {isTa ? analysis.extras.medicalMuhurtham.bestWeekdaysTa : analysis.extras.medicalMuhurtham.bestWeekdaysEn}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-800/40">
+                  <strong className="text-indigo-900 dark:text-indigo-300">{isTa ? 'மருந்து தொடங்க சிறந்த நட்சத்திரங்கள்:' : 'Best Healing Nakshatras:'}</strong>{' '}
+                  <span className="text-slate-700 dark:text-stone-300">
+                    {isTa ? analysis.extras.medicalMuhurtham.bestNakshatrasTa : analysis.extras.medicalMuhurtham.bestNakshatrasEn}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-800/40">
+                  <strong className="text-rose-900 dark:text-rose-300">{isTa ? 'தவிர்க்க வேண்டிய நாட்கள்:' : 'Days to Avoid (Personalized):'}</strong>{' '}
+                  <span className="text-slate-700 dark:text-stone-300">
+                    {isTa ? analysis.extras.medicalMuhurtham.avoidTa : analysis.extras.medicalMuhurtham.avoidEn}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Medical Disclaimer */}
         <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/40 flex items-start gap-2.5 text-[11px] text-amber-900 dark:text-amber-200">
