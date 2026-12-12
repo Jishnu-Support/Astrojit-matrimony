@@ -1,6 +1,6 @@
-// Astrojit Lightweight PWA Service Worker (Network-first for HTML & APIs, safe static caching)
-const CACHE_NAME = 'astrojit-pwa-v1';
-const PRECACHE_URLS = ['/', '/manifest.json', '/astrojit-emblem.webp', '/astrojit-emblem.png'];
+// Astrojit Lightweight PWA Service Worker (Network-first for HTML, never caches stale hashed /assets/)
+const CACHE_NAME = 'astrojit-pwa-v2';
+const PRECACHE_URLS = ['/manifest.json', '/astrojit-emblem.webp', '/astrojit-emblem.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -22,19 +22,29 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  // Never intercept backend API requests
-  if (url.pathname.startsWith('/api')) return;
+  // Never intercept backend APIs or Vite hashed /assets/ bundles
+  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/assets/')) return;
 
-  // Network-first strategy so users always get fresh updates when online
+  // Network-first strategy so users always get fresh index.html on deploy
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.status === 200 && url.origin === self.location.origin) {
+        if (
+          response &&
+          response.status === 200 &&
+          url.origin === self.location.origin &&
+          request.mode !== 'navigate'
+        ) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
         }
         return response;
       })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
+      .catch(() => {
+        if (request.mode === 'navigate') {
+          return caches.match('/').then((cached) => cached || Response.error());
+        }
+        return caches.match(request);
+      })
   );
 });

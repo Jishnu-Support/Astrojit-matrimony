@@ -12,14 +12,41 @@ import DarkSkyBackdrop from './components/DarkSkyBackdrop';
 import GalaxyBackdrop from './components/GalaxyBackdrop';
 import DawnSkyBackdrop from './components/DawnSkyBackdrop';
 
-const Register = lazy(() => import('./pages/Register'));
-const ClientDashboard = lazy(() => import('./pages/ClientDashboard'));
-const AstrologerDashboard = lazy(() => import('./pages/AstrologerDashboard'));
-const VendorDashboard = lazy(() => import('./pages/VendorDashboard'));
-const CompanyDashboard = lazy(() => import('./pages/CompanyDashboard'));
-const AstroJitMatrimonyPage = lazy(() => import('./pages/AstroJitMatrimonyPage'));
-const ProfileModal = lazy(() => import('./components/ProfileModal'));
-const SettingsModal = lazy(() => import('./components/SettingsModal'));
+// Auto-recover from stale chunk errors after a fresh deployment (1-time reload guard)
+function isChunkLoadError(err) {
+  const msg = String(err?.message || err || '');
+  return (
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    msg.includes('Loading chunk') ||
+    msg.includes('Loading CSS chunk')
+  );
+}
+
+function lazyWithRetry(importer) {
+  return lazy(() =>
+    importer().catch((err) => {
+      if (isChunkLoadError(err)) {
+        const key = 'astrojit_chunk_reloaded';
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          window.location.reload();
+          return new Promise(() => {});
+        }
+      }
+      throw err;
+    })
+  );
+}
+
+const Register = lazyWithRetry(() => import('./pages/Register'));
+const ClientDashboard = lazyWithRetry(() => import('./pages/ClientDashboard'));
+const AstrologerDashboard = lazyWithRetry(() => import('./pages/AstrologerDashboard'));
+const VendorDashboard = lazyWithRetry(() => import('./pages/VendorDashboard'));
+const CompanyDashboard = lazyWithRetry(() => import('./pages/CompanyDashboard'));
+const AstroJitMatrimonyPage = lazyWithRetry(() => import('./pages/AstroJitMatrimonyPage'));
+const ProfileModal = lazyWithRetry(() => import('./components/ProfileModal'));
+const SettingsModal = lazyWithRetry(() => import('./components/SettingsModal'));
 
 const PageLoader = () => (
   <div className="min-h-[50vh] flex flex-col items-center justify-center py-12 text-amber-800 dark:text-amber-400">
@@ -220,6 +247,13 @@ class ErrorBoundary extends React.Component {
   }
   componentDidCatch(error, errorInfo) {
     console.error("ErrorBoundary caught an error:", error, errorInfo);
+    if (isChunkLoadError(error)) {
+      const key = 'astrojit_chunk_reloaded';
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1');
+        window.location.reload();
+      }
+    }
   }
   render() {
     if (this.state.hasError) {
