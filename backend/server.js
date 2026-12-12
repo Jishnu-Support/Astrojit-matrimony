@@ -5809,6 +5809,27 @@ const ALL_PLAN_SUBFEATURES = [
   'shop.store',
 ];
 
+const PRINT_LIMIT_KEYS = [
+  { key: 'horoscopeOnePage', label: 'Horoscope 1-Page Print' },
+  { key: 'horoscopeMultiPage', label: 'Horoscope Multi-Page Booklet' },
+  { key: 'matchmaking', label: 'Marriage Matchmaking Print' },
+  { key: 'panchangam', label: 'Daily Panchangam Print' },
+  { key: 'muhurtham', label: 'Muhurtham Sheet Print' },
+  { key: 'medical', label: 'Medical Astrology Print' },
+  { key: 'numerology', label: 'Numerology Print' },
+  { key: 'prasannam', label: 'Prasannam / Jamakol Print' },
+  { key: 'babyNaming', label: 'Baby Naming Print' },
+  { key: 'registrationSlip', label: 'Client Registration Slip' },
+];
+
+function normalizePrintLimits(raw = {}) {
+  const out = {};
+  for (const item of PRINT_LIMIT_KEYS) {
+    out[item.key] = Math.max(0, parseInt(raw?.[item.key], 10) || 0);
+  }
+  return out;
+}
+
 function normalizeEntitlements(raw = {}, targetRole = 'client') {
   const defaultModules = targetRole === 'vendor' ? ['panchangam'] : ALL_PLAN_MODULES;
   const mods = Array.isArray(raw.allowedModules)
@@ -5823,6 +5844,8 @@ function normalizeEntitlements(raw = {}, targetRole = 'client') {
     allowedSubFeatures: subs,
     maxHoroscopesPerMonth: Math.max(0, parseInt(raw.maxHoroscopesPerMonth, 10) || 0),
     maxMatchesPerMonth: Math.max(0, parseInt(raw.maxMatchesPerMonth, 10) || 0),
+    maxPrintsPerMonth: Math.max(0, parseInt(raw.maxPrintsPerMonth, 10) || 0),
+    printLimits: normalizePrintLimits(raw.printLimits || {}),
     maxProductListings: Math.max(0, parseInt(raw.maxProductListings, 10) || 0),
     allowPdfExport: raw.allowPdfExport !== false,
     allowAiInsights: raw.allowAiInsights !== false,
@@ -6116,12 +6139,13 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
           allowedSubFeatures: ALL_PLAN_SUBFEATURES,
           maxHoroscopesPerMonth: 0,
           maxMatchesPerMonth: 0,
+          maxPrintsPerMonth: 0,
           canPrintA4: true,
           canExportPdf: true
         },
         subscriptionStartedAt: null,
         subscriptionExpiresAt: null,
-        usageThisMonth: { horoscopes: 0, matches: 0 }
+        usageThisMonth: { horoscopes: 0, matches: 0, prints: 0 }
       });
     }
     const db = readDb();
@@ -6149,7 +6173,12 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
       ? normalizeEntitlements(activePlan.entitlements || {}, activePlan.targetRole)
       : null;
     const monthKey = getCurrentMonthKey();
-    const usage = (account.subscriptionUsage && account.subscriptionUsage[monthKey]) || { horoscopes: 0, matches: 0 };
+    const rawUsage = (account.subscriptionUsage && account.subscriptionUsage[monthKey]) || {};
+    const usage = {
+      horoscopes: Number(rawUsage.horoscopes || 0),
+      matches: Number(rawUsage.matches || 0),
+      prints: Number(rawUsage.prints || 0),
+    };
 
     res.json({
       activePlanId: activePlan?.id || null,
@@ -6164,6 +6193,105 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
     });
   } catch {
     res.status(500).json({ error: 'Failed to load subscription status' });
+  }
+});
+
+// Enforce & consume 1 monthly print quota before A4 PDF / Print
+app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
+  try {
+    if (req.user.role === 'company') {
+      return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+    }
+    const db = readDb();
+    const plans = ensureSubscriptionPlans(db);
+    const list = getUserCollectionByRole(db, req.user.role);
+    const account = list.find((u) => u.id === req.user.id);
+    if (!account) return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+
+    const rawActivePlan = account.activePlanId
+      ? plans.find((p) => p.id === account.activePlanId && p.active !== false) || null
+      : null;
+
+    if (!rawActivePlan) {
+      return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+    }
+
+    let effectiveExpiresAt = account.subscriptionExpiresAt || null;
+    if (rawActivePlan.validityMode === 'fixed_date' && rawActivePlan.fixedExpiryDate) {
+      const fixedEndMs = getFixedExpiryEndMs(rawActivePlan.fixedExpiryDate);
+      if (fixedEndMs) effectiveExpiresAt = new Date(fixedEndMs).toISOString();
+    }
+    const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
+    if (expMs && Date.now() > expMs) {
+      return res.status(403).json({
+        allowed: false,
+        error: `Your ${rawActivePlan.name} plan has expired. Please upgrade your subscription plan to print.`,
+      });
+    }
+
+    const ent = normalizeEntitlements(rawActivePlan.entitlements || {}, rawActivePlan.targetRole);
+    if (ent.allowPdfExport === false) {
+      return res.status(403).json({
+        allowed: false,
+        error: `A4 Print / PDF export is not included in your ${rawActivePlan.name} plan. Please upgrade.`,
+      });
+    }
+
+    const mKey = getCurrentMonthKey();
+    account.subscriptionUsage = account.subscriptionUsage || {};
+    const curUsage = account.subscriptionUsage[mKey] || { horoscopes: 0, matches: 0, prints: 0, printsByType: {} };
+    const currentPrints = Number(curUsage.prints || 0);
+    const printsByType = { ...(curUsage.printsByType || {}) };
+    const rawType = String(req.body?.printType || '').trim();
+    const matchedTypeDef = PRINT_LIMIT_KEYS.find((p) => p.key === rawType) || null;
+    const typeKey = matchedTypeDef ? matchedTypeDef.key : '';
+    const typeLimit = typeKey ? Number(ent.printLimits?.[typeKey] || 0) : 0;
+    const currentTypePrints = typeKey ? Number(printsByType[typeKey] || 0) : 0;
+
+    if (typeKey && typeLimit > 0 && currentTypePrints >= typeLimit) {
+      return res.status(403).json({
+        allowed: false,
+        printType: typeKey,
+        used: currentTypePrints,
+        limit: typeLimit,
+        error: `Monthly ${matchedTypeDef.label} limit (${typeLimit}) reached on your ${rawActivePlan.name} plan. Please upgrade for more prints.`,
+      });
+    }
+
+    if (ent.maxPrintsPerMonth > 0 && currentPrints >= ent.maxPrintsPerMonth) {
+      return res.status(403).json({
+        allowed: false,
+        used: currentPrints,
+        limit: ent.maxPrintsPerMonth,
+        error: `Total Monthly Print limit (${ent.maxPrintsPerMonth}) reached on your ${rawActivePlan.name} plan. Please upgrade for more prints.`,
+      });
+    }
+
+    if (typeKey) {
+      printsByType[typeKey] = currentTypePrints + 1;
+    }
+
+    account.subscriptionUsage[mKey] = {
+      horoscopes: Number(curUsage.horoscopes || 0),
+      matches: Number(curUsage.matches || 0),
+      prints: currentPrints + 1,
+      printsByType,
+    };
+    writeDb(db);
+    return res.json({
+      allowed: true,
+      unlimited: ent.maxPrintsPerMonth === 0 && typeLimit === 0,
+      printType: typeKey || 'general',
+      used: currentPrints + 1,
+      typeUsed: typeKey ? printsByType[typeKey] : currentPrints + 1,
+      typeLimit,
+      limit: ent.maxPrintsPerMonth,
+      remaining: typeLimit > 0
+        ? Math.max(0, typeLimit - printsByType[typeKey])
+        : (ent.maxPrintsPerMonth > 0 ? Math.max(0, ent.maxPrintsPerMonth - (currentPrints + 1)) : null),
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to verify print quota' });
   }
 });
 

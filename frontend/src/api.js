@@ -238,6 +238,7 @@ export const API = {
   // Super Admin Editable Subscription Plans
   getSubscriptionPlans: (includeAll = false) => apiRequest(`/subscription-plans${includeAll ? '?all=1' : ''}`, 'GET'),
   getMySubscription: () => apiRequest('/subscriptions/my', 'GET'),
+  consumePrintQuota: (printType = '') => apiRequest('/subscriptions/consume-print', 'POST', { printType }),
   activateSubscription: (planId, couponCode = '') => apiRequest('/subscriptions/activate', 'POST', { planId, couponCode }),
   createSubscriptionHdfcCheckout: (planId, couponCode = '', returnUrl = '') =>
     apiRequest('/subscriptions/hdfc/checkout', 'POST', { planId, couponCode, returnUrl }),

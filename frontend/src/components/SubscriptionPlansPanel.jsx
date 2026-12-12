@@ -168,11 +168,31 @@ const MODULE_OPTIONS = [
 
 const ALL_SUBFEATURE_IDS = MODULE_OPTIONS.flatMap((m) => m.subs.map((s) => s.id));
 
+const PRINT_LIMIT_FIELDS = [
+  { key: 'horoscopeOnePage', en: 'Horoscope 1-Page Print', ta: '1-பக்க ஜாதக அச்சு' },
+  { key: 'horoscopeMultiPage', en: 'Horoscope Multi-Page Booklet', ta: 'பல-பக்க ஜாதகப் புத்தகம்' },
+  { key: 'matchmaking', en: 'Marriage Matchmaking Print', ta: 'திருமணப் பொருத்த அச்சு' },
+  { key: 'panchangam', en: 'Daily Panchangam Print', ta: 'தினசரி பஞ்சாங்க அச்சு' },
+  { key: 'muhurtham', en: 'Muhurtham Sheet Print', ta: 'முகூர்த்த அட்டவணை அச்சு' },
+  { key: 'medical', en: 'Medical Astrology Print', ta: 'மருத்துவ ஜோதிட அச்சு' },
+  { key: 'numerology', en: 'Numerology Print', ta: 'எண் கணித அச்சு' },
+  { key: 'prasannam', en: 'Prasannam / Jamakol Print', ta: 'பிரசன்ன அச்சு' },
+  { key: 'babyNaming', en: 'Baby Naming Print', ta: 'குழந்தை பெயர் அச்சு' },
+  { key: 'registrationSlip', en: 'Client Registration Slip', ta: 'வாடிக்கையாளர் பதிவு சீட்டு' },
+];
+
+const DEFAULT_PRINT_LIMITS = PRINT_LIMIT_FIELDS.reduce((acc, f) => {
+  acc[f.key] = 0;
+  return acc;
+}, {});
+
 const DEFAULT_ENTITLEMENTS = {
   allowedModules: MODULE_OPTIONS.map((m) => m.id),
   allowedSubFeatures: ALL_SUBFEATURE_IDS,
   maxHoroscopesPerMonth: 0,
   maxMatchesPerMonth: 0,
+  maxPrintsPerMonth: 0,
+  printLimits: { ...DEFAULT_PRINT_LIMITS },
   maxProductListings: 0,
   allowPdfExport: true,
   allowAiInsights: true,
@@ -244,6 +264,10 @@ export default function SubscriptionPlansPanel() {
       entitlements: {
         ...DEFAULT_ENTITLEMENTS,
         ...(plan.entitlements || {}),
+        printLimits: {
+          ...DEFAULT_PRINT_LIMITS,
+          ...(plan.entitlements?.printLimits || {}),
+        },
         allowedModules: Array.isArray(plan.entitlements?.allowedModules)
           ? plan.entitlements.allowedModules
           : DEFAULT_ENTITLEMENTS.allowedModules,
@@ -279,6 +303,11 @@ export default function SubscriptionPlansPanel() {
           allowedSubFeatures: form.entitlements?.allowedSubFeatures || ALL_SUBFEATURE_IDS,
           maxHoroscopesPerMonth: Math.max(0, parseInt(form.entitlements?.maxHoroscopesPerMonth, 10) || 0),
           maxMatchesPerMonth: Math.max(0, parseInt(form.entitlements?.maxMatchesPerMonth, 10) || 0),
+          maxPrintsPerMonth: Math.max(0, parseInt(form.entitlements?.maxPrintsPerMonth, 10) || 0),
+          printLimits: PRINT_LIMIT_FIELDS.reduce((acc, f) => {
+            acc[f.key] = Math.max(0, parseInt(form.entitlements?.printLimits?.[f.key], 10) || 0);
+            return acc;
+          }, {}),
           maxProductListings: Math.max(0, parseInt(form.entitlements?.maxProductListings, 10) || 0),
           allowPdfExport: form.entitlements?.allowPdfExport !== false,
           allowAiInsights: form.entitlements?.allowAiInsights !== false,
@@ -679,7 +708,7 @@ export default function SubscriptionPlansPanel() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
                   {tr('Max Horoscopes / Month (0 = Unlimited)', 'மாத ஜாதக வரம்பு (0 = வரம்பற்றது)')}
@@ -706,6 +735,18 @@ export default function SubscriptionPlansPanel() {
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
+                  {tr('Total Prints Cap / Month (0 = Unlimited)', 'மொத்த மாத அச்சு வரம்பு (0 = வரம்பற்றது)')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.entitlements?.maxPrintsPerMonth ?? 0}
+                  onChange={(e) => setForm({ ...form, entitlements: { ...form.entitlements, maxPrintsPerMonth: e.target.value } })}
+                  className="w-full px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
                   {tr('Max Vendor Listings (0 = Unlimited)', 'விற்பனையாளர் பொருட்கள் வரம்பு')}
                 </label>
                 <input
@@ -715,6 +756,39 @@ export default function SubscriptionPlansPanel() {
                   onChange={(e) => setForm({ ...form, entitlements: { ...form.entitlements, maxProductListings: e.target.value } })}
                   className="w-full px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono"
                 />
+              </div>
+            </div>
+
+            {/* Separate Monthly Print Limits per Document Type */}
+            <div className="p-3 rounded-xl bg-amber-50/50 dark:bg-stone-900/60 border border-amber-200/80 dark:border-stone-700 space-y-2">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+                {tr('Separate Monthly Print Limits by Report Type (0 = Unlimited)', 'ஒவ்வொரு அச்சு வகைக்குமான தனித்தனி மாத வரம்பு (0 = வரம்பற்றது)')}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                {PRINT_LIMIT_FIELDS.map((pf) => (
+                  <div key={pf.key}>
+                    <label className="block text-[10.5px] font-bold text-stone-600 dark:text-stone-400 mb-0.5 truncate" title={isTa ? pf.ta : pf.en}>
+                      {isTa ? pf.ta : pf.en}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.entitlements?.printLimits?.[pf.key] ?? 0}
+                      onChange={(e) => setForm({
+                        ...form,
+                        entitlements: {
+                          ...form.entitlements,
+                          printLimits: {
+                            ...DEFAULT_PRINT_LIMITS,
+                            ...(form.entitlements?.printLimits || {}),
+                            [pf.key]: e.target.value,
+                          },
+                        },
+                      })}
+                      className="w-full px-2.5 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono text-xs"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -821,6 +895,12 @@ export default function SubscriptionPlansPanel() {
                     <span><strong>{tr('Sub-Sections:', 'உட்பிரிவுகள்:')}</strong> {plan.entitlements.allowedSubFeatures?.length ?? ALL_SUBFEATURE_IDS.length}</span>
                     <span><strong>{tr('Matches:', 'பொருத்தம்:')}</strong> {plan.entitlements.maxMatchesPerMonth || '∞'}</span>
                     <span><strong>{tr('Charts:', 'ஜாதகம்:')}</strong> {plan.entitlements.maxHoroscopesPerMonth || '∞'}</span>
+                    <span><strong>{tr('Prints:', 'அச்சு:')}</strong> {plan.entitlements.maxPrintsPerMonth || '∞'}</span>
+                    {PRINT_LIMIT_FIELDS.filter((pf) => Number(plan.entitlements?.printLimits?.[pf.key] || 0) > 0).map((pf) => (
+                      <span key={pf.key} className="text-amber-800 dark:text-amber-300">
+                        <strong>{isTa ? pf.ta : pf.en}:</strong> {plan.entitlements.printLimits[pf.key]}
+                      </span>
+                    ))}
                     {plan.targetRole === 'vendor' && (
                       <span><strong>{tr('Listings:', 'பொருட்கள்:')}</strong> {plan.entitlements.maxProductListings || '∞'}</span>
                     )}

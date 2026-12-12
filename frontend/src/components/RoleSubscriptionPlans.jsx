@@ -898,9 +898,34 @@ export default function RoleSubscriptionPlans() {
                         : tr('Unlimited Matches', 'வரம்பற்ற பொருத்தம்')}
                     </span>
                     {ent.allowPdfExport !== false && (
-                      <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-[10px] font-bold text-amber-800 dark:text-amber-300">
-                        {tr('A4 PDF Export', 'A4 PDF அச்சு')}
-                      </span>
+                      <>
+                        <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                          {ent.maxPrintsPerMonth > 0
+                            ? `${ent.maxPrintsPerMonth} ${tr('Total Prints/mo', 'மொத்த அச்சு/மாதம்')}`
+                            : tr('Unlimited A4 Prints', 'வரம்பற்ற A4 அச்சு')}
+                        </span>
+                        {[
+                          { key: 'horoscopeOnePage', en: '1-Page Print', ta: '1-பக்க அச்சு' },
+                          { key: 'horoscopeMultiPage', en: 'Multi-Page Booklet', ta: 'பல-பக்க புத்தகம்' },
+                          { key: 'matchmaking', en: 'Matchmaking Print', ta: 'பொருத்த அச்சு' },
+                          { key: 'panchangam', en: 'Panchangam Print', ta: 'பஞ்சாங்க அச்சு' },
+                          { key: 'muhurtham', en: 'Muhurtham Print', ta: 'முகூர்த்த அச்சு' },
+                          { key: 'medical', en: 'Medical Print', ta: 'மருத்துவ அச்சு' },
+                          { key: 'numerology', en: 'Numerology Print', ta: 'எண் கணித அச்சு' },
+                          { key: 'prasannam', en: 'Prasannam Print', ta: 'பிரசன்ன அச்சு' },
+                          { key: 'babyNaming', en: 'Baby Naming Print', ta: 'பெயர் அச்சு' },
+                          { key: 'registrationSlip', en: 'Reg. Slip Print', ta: 'பதிவு சீட்டு' },
+                        ]
+                          .filter((pf) => Number(ent.printLimits?.[pf.key] || 0) > 0)
+                          .map((pf) => (
+                            <span
+                              key={pf.key}
+                              className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-[10px] font-bold text-emerald-800 dark:text-emerald-300"
+                            >
+                              {isTa ? pf.ta : pf.en}: {ent.printLimits[pf.key]}/mo
+                            </span>
+                          ))}
+                      </>
                     )}
                   </div>
                 </div>
