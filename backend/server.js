@@ -276,9 +276,23 @@ const loginOtpStore = new Map();
 // In-memory store for forgot-password OTPs: mobile -> { otp, expiresAt, role }
 const forgotPasswordOtpStore = new Map();
 
+// Pre-launch registration pause (automatically opens on Dec 14, 2026 00:00 IST)
+const REGISTRATION_LAUNCH_AT_MS = new Date('2026-12-14T00:00:00+05:30').getTime();
+const REGISTRATION_PAUSED_MESSAGE = 'New registrations are paused until Dec 14th. We are launching Astrojit on Dec 14th!';
+function isRegistrationPaused() {
+  return Date.now() < REGISTRATION_LAUNCH_AT_MS;
+}
+
 // Send registration OTP
 app.post('/api/auth/register-otp/send', (req, res) => {
   try {
+    if (isRegistrationPaused()) {
+      return res.status(403).json({
+        error: REGISTRATION_PAUSED_MESSAGE,
+        paused: true,
+        launchDate: '2026-12-14',
+      });
+    }
     const { mobile, role = 'client' } = req.body;
     const cleanMobile = clean10DigitMobile(mobile);
     if (!cleanMobile || cleanMobile.length !== 10) {

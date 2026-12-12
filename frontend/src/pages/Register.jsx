@@ -24,7 +24,11 @@ import LocationHierarchyInput from '../components/LocationHierarchyInput';
 import OtpMobileInput from '../components/OtpMobileInput';
 import LegalPolicyModal from '../components/LegalPolicyModal';
 
+const REGISTRATION_LAUNCH_AT_MS = new Date('2026-12-14T00:00:00+05:30').getTime();
+const REGISTRATION_PAUSED_MESSAGE = 'New registrations are paused until Dec 14th. We are launching Astrojit on Dec 14th!';
+
 export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
+  const isRegistrationPaused = Date.now() < REGISTRATION_LAUNCH_AT_MS;
   const { registerClient, registerAstrologer, registerVendor } = useAuth();
   const [selectedRole, setSelectedRole] = useState(defaultRole === 'company' ? 'client' : defaultRole);
   const [astroType, setAstroType] = useState('individual');
@@ -60,6 +64,11 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
   const handleClientSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (isRegistrationPaused) {
+      setError(REGISTRATION_PAUSED_MESSAGE);
+      return;
+    }
 
     if (!isMobileVerified) {
       setError('Please verify your 10-digit mobile number with OTP before completing registration.');
@@ -111,6 +120,11 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
     e.preventDefault();
     setError('');
 
+    if (isRegistrationPaused) {
+      setError(REGISTRATION_PAUSED_MESSAGE);
+      return;
+    }
+
     if (!isMobileVerified) {
       setError('Please verify your 10-digit mobile number with OTP before completing registration.');
       return;
@@ -159,6 +173,11 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
   const handleVendorSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (isRegistrationPaused) {
+      setError(REGISTRATION_PAUSED_MESSAGE);
+      return;
+    }
 
     if (!isMobileVerified) {
       setError('Please verify your 10-digit mobile number with OTP before completing registration.');
@@ -254,6 +273,19 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
 
       {/* Form Container */}
       <div className="bg-white dark:bg-[#1A1513] border border-amber-200/80 dark:border-stone-800 rounded-2xl p-4 sm:p-7 shadow-xs">
+        {isRegistrationPaused && (
+          <div className="mb-4 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 dark:from-amber-950/40 dark:via-stone-900 dark:to-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 text-xs p-3.5 rounded-xl font-bold flex items-start gap-2.5 shadow-xs">
+            <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div className="text-[12px] font-black text-[#7A1A22] dark:text-amber-300">
+                Astrojit Grand Launch — December 14th
+              </div>
+              <p className="font-semibold text-amber-900 dark:text-amber-200/90 leading-relaxed">
+                {REGISTRATION_PAUSED_MESSAGE}
+              </p>
+            </div>
+          </div>
+        )}
         {error && (
           <div className="mb-4 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-400 text-xs p-3 rounded-xl font-medium flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
