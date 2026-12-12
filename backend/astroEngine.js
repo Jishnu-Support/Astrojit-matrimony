@@ -3522,6 +3522,148 @@ function computePanchangTamilDate(year, month, day, lat, lon, utcOffset) {
 /**
  * Daily Panchangam for Calendar (supports city coordinates, UTC offset, & reckoning)
  */
+const MONTHLY_TRANSIT_CACHE = new Map();
+
+function computeMonthlyPlanetaryTransits(year, month, utcOffset = 5.5, reckoning = 'thirukanitha') {
+  const cacheKey = `${year}-${month}-${utcOffset}-${reckoning}`;
+  if (MONTHLY_TRANSIT_CACHE.has(cacheKey)) {
+    return MONTHLY_TRANSIT_CACHE.get(cacheKey);
+  }
+
+  const vakyaOffset = reckoning === 'vakya' ? 0.32 : 0;
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const startUtcMs = Date.UTC(year, month - 1, 1, 0, 0, 0) - utcOffset * 3600000;
+  const endUtcMs = Date.UTC(year, month - 1, daysInMonth, 23, 59, 59) - utcOffset * 3600000;
+
+  const getAyAt = (tObj) => {
+    const tC = tObj.tt / 36525.0;
+    const tlt = Astronomy.e_tilt(tObj);
+    return normalizeDeg(23.857092 + (5029.0966 * tC + 1.11161 * tC * tC) / 3600.0 + tlt.dpsi / 3600.0);
+  };
+
+  const getLonAtMs = (planetKey, utcMs) => {
+    const tObj = Astronomy.MakeTime(new Date(utcMs));
+    const ay = getAyAt(tObj);
+    if (planetKey === 'Rahu' || planetKey === 'Ketu') {
+      const tC = tObj.tt / 36525.0;
+      const rahu = normalizeDeg(125.04452 - 1934.136261 * tC + 0.0020708 * tC * tC - ay - vakyaOffset);
+      return planetKey === 'Rahu' ? rahu : normalizeDeg(rahu + 180);
+    }
+    const body = Astronomy.Body[planetKey];
+    return normalizeDeg(Astronomy.Ecliptic(Astronomy.GeoVector(body, tObj, true)).elon - ay - vakyaOffset);
+  };
+
+  const isRetroAtMs = (planetKey, utcMs) => {
+    if (planetKey === 'Sun' || planetKey === 'Moon') return false;
+    if (planetKey === 'Rahu' || planetKey === 'Ketu') return true;
+    const l1 = getLonAtMs(planetKey, utcMs);
+    const l2 = getLonAtMs(planetKey, utcMs + 3600000);
+    let diff = l2 - l1;
+    if (diff > 180) diff -= 360;
+    if (diff < -180) diff += 360;
+    return diff < 0;
+  };
+
+  const formatLocalDateTime = (utcMs) => {
+    const localDate = new Date(utcMs + utcOffset * 3600000);
+    const y = localDate.getUTCFullYear();
+    const m = localDate.getUTCMonth();
+    const d = localDate.getUTCDate();
+    const hr24 = localDate.getUTCHours();
+    const min = localDate.getUTCMinutes();
+    const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const ampm = hr24 >= 12 ? 'PM' : 'AM';
+    const hr12 = hr24 % 12 === 0 ? 12 : hr24 % 12;
+    return {
+      dateIso: `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+      dateLabel: `${String(d).padStart(2, '0')} ${monthsShort[m]} ${y}`,
+      timeLabel: `${String(hr12).padStart(2, '0')}:${String(min).padStart(2, '0')} ${ampm}`,
+    };
+  };
+
+  const scanPlanets = (planetList, stepMs, checkStations = false) => {
+    const events = [];
+    for (const planetKey of planetList) {
+      let prevMs = startUtcMs;
+      let prevRasi = Math.floor(getLonAtMs(planetKey, prevMs) / 30) % 12;
+      let prevRetro = checkStations ? isRetroAtMs(planetKey, prevMs) : false;
+
+      for (let curMs = startUtcMs + stepMs; curMs <= endUtcMs + stepMs; curMs += stepMs) {
+        const sampleMs = Math.min(curMs, endUtcMs);
+        const curRasi = Math.floor(getLonAtMs(planetKey, sampleMs) / 30) % 12;
+
+        if (curRasi !== prevRasi) {
+          // Bisect to exact 1-minute precision
+          let lo = prevMs;
+          let hi = sampleMs;
+          for (let iter = 0; iter < 12; iter++) {
+            const mid = Math.floor((lo + hi) / 2);
+            const midRasi = Math.floor(getLonAtMs(planetKey, mid) / 30) % 12;
+            if (midRasi === prevRasi) lo = mid;
+            else hi = mid;
+          }
+          const exactMs = hi;
+          const dt = formatLocalDateTime(exactMs);
+          events.push({
+            planet: planetKey,
+            type: 'rasi_change',
+            fromRasiIndex: prevRasi,
+            toRasiIndex: curRasi,
+            fromRasiName: RASHIS[prevRasi]?.name || '',
+            toRasiName: RASHIS[curRasi]?.name || '',
+            isRetrograde: isRetroAtMs(planetKey, exactMs),
+            timestampMs: exactMs,
+            ...dt,
+          });
+          prevRasi = curRasi;
+        }
+
+        if (checkStations && !['Sun', 'Moon', 'Rahu', 'Ketu'].includes(planetKey)) {
+          const curRetro = isRetroAtMs(planetKey, sampleMs);
+          if (curRetro !== prevRetro) {
+            let lo = prevMs;
+            let hi = sampleMs;
+            for (let iter = 0; iter < 12; iter++) {
+              const mid = Math.floor((lo + hi) / 2);
+              if (isRetroAtMs(planetKey, mid) === prevRetro) lo = mid;
+              else hi = mid;
+            }
+            const exactMs = hi;
+            const rIdx = Math.floor(getLonAtMs(planetKey, exactMs) / 30) % 12;
+            const dt = formatLocalDateTime(exactMs);
+            events.push({
+              planet: planetKey,
+              type: curRetro ? 'retrograde_start' : 'retrograde_end',
+              fromRasiIndex: rIdx,
+              toRasiIndex: rIdx,
+              fromRasiName: RASHIS[rIdx]?.name || '',
+              toRasiName: RASHIS[rIdx]?.name || '',
+              isRetrograde: curRetro,
+              timestampMs: exactMs,
+              ...dt,
+            });
+            prevRetro = curRetro;
+          }
+        }
+
+        prevMs = sampleMs;
+        if (sampleMs >= endUtcMs) break;
+      }
+    }
+    return events.sort((a, b) => a.timestampMs - b.timestampMs);
+  };
+
+  const monthlyTransits = scanPlanets(['Sun', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'], 6 * 3600000, true);
+  const monthlyMoonTransits = scanPlanets(['Moon'], 3 * 3600000, false);
+
+  const result = { monthlyTransits, monthlyMoonTransits };
+  if (MONTHLY_TRANSIT_CACHE.size > 48) {
+    MONTHLY_TRANSIT_CACHE.clear();
+  }
+  MONTHLY_TRANSIT_CACHE.set(cacheKey, result);
+  return result;
+}
+
 function getDailyPanchangam(dateStr, options = {}) {
   let year, month, day;
   if (dateStr && /^\d{4}-\d{2}-\d{2}/.test(String(dateStr))) {
@@ -3888,6 +4030,8 @@ function getDailyPanchangam(dateStr, options = {}) {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
 
+  const { monthlyTransits, monthlyMoonTransits } = computeMonthlyPlanetaryTransits(year, month, utcOffset, reckoning);
+
   return {
     date: isoDate,
     formattedDate,
@@ -3929,6 +4073,8 @@ function getDailyPanchangam(dateStr, options = {}) {
       ritu
     },
     gocharam,
+    monthlyTransits,
+    monthlyMoonTransits,
     lagnaTransitions,
     nallaNeram,
     gowriNallaNeram,

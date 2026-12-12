@@ -1086,6 +1086,7 @@ export default function DailyPanchangam() {
 
   const [sankalpamTradition, setSankalpamTradition] = useState('smarta'); // 'smarta' | 'vaishnava'
   const [sankalpamDeity, setSankalpamDeity] = useState('');
+  const [showMoonTransits, setShowMoonTransits] = useState(false);
 
   // Dynamic Multilingual Daily Sankalpam values from live Panchangam
   const sankalpamInfo = useMemo(
@@ -2554,7 +2555,7 @@ export default function DailyPanchangam() {
                                   }`}
                                 >
                                   {shortMap[p.key] || p.key.slice(0, 2)}
-                                  {p.isRetrograde && p.key !== 'Rahu' && p.key !== 'Ketu' ? (lang === 'ta' ? '(வ)' : '(R)') : ''}
+                                  {p.isRetrograde ? (lang === 'ta' ? ' (வ)' : ' (R)') : ''}
                                 </span>
                               ))}
                             </div>
@@ -2592,7 +2593,7 @@ export default function DailyPanchangam() {
                                 {pName}
                                 {g.isRetrograde && (
                                   <span className="ml-1 text-[10px] font-bold px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
-                                    {lang === 'ta' ? 'வக்ரம்' : 'R'}
+                                    {lang === 'ta' ? '(வக்ரம்)' : '(R)'}
                                   </span>
                                 )}
                               </td>
@@ -2617,6 +2618,134 @@ export default function DailyPanchangam() {
                     </table>
                   </div>
                 </div>
+
+                {/* Current Month Planetary Position Changes (Rasi Transits & Retrograde Stations) */}
+                {Array.isArray(panchang.monthlyTransits) && (
+                  <div className="pt-3 border-t border-amber-200/70 dark:border-amber-800/40 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#7A1A22] dark:text-amber-300">
+                          {lang === 'ta'
+                            ? 'இந்த மாத கிரக பெயர்ச்சி & வக்ர மாற்றங்கள்'
+                            : 'Current Month Planetary Position Changes (Sign Transits & Retrograde)'}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 dark:text-stone-400">
+                          {lang === 'ta'
+                            ? 'தேர்ந்தெடுத்த மாதத்தில் நடக்கும் அனைத்து ராசி மாற்றங்கள் மற்றும் வக்ர / நிவர்த்தி நேரங்கள்'
+                            : 'Exact date & local time of every planetary Rasi change and Retrograde (R) / Direct shift this month'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowMoonTransits(false)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                            !showMoonTransits
+                              ? 'bg-[#7A1A22] text-white border-[#7A1A22]'
+                              : 'bg-white dark:bg-stone-900 text-slate-600 dark:text-stone-300 border-amber-200 dark:border-stone-700 hover:bg-amber-50'
+                          }`}
+                        >
+                          {lang === 'ta'
+                            ? `முக்கிய கிரகங்கள் (${panchang.monthlyTransits.length})`
+                            : `Major Planets (${panchang.monthlyTransits.length})`}
+                        </button>
+                        {Array.isArray(panchang.monthlyMoonTransits) && panchang.monthlyMoonTransits.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowMoonTransits(true)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                              showMoonTransits
+                                ? 'bg-[#7A1A22] text-white border-[#7A1A22]'
+                                : 'bg-white dark:bg-stone-900 text-slate-600 dark:text-stone-300 border-amber-200 dark:border-stone-700 hover:bg-amber-50'
+                            }`}
+                          >
+                            {lang === 'ta'
+                              ? `+ சந்திரன் (${panchang.monthlyMoonTransits.length})`
+                              : `+ Moon Transits (${panchang.monthlyMoonTransits.length})`}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const list = showMoonTransits
+                        ? [...panchang.monthlyTransits, ...(panchang.monthlyMoonTransits || [])].sort((a, b) => a.timestampMs - b.timestampMs)
+                        : panchang.monthlyTransits;
+                      if (list.length === 0) {
+                        return (
+                          <p className="text-xs text-slate-500 dark:text-stone-400 italic">
+                            {lang === 'ta' ? 'இந்த மாதத்தில் முக்கிய கிரக பெயர்ச்சி இல்லை.' : 'No major planetary sign changes this month.'}
+                          </p>
+                        );
+                      }
+                      return (
+                        <div className="overflow-x-auto rounded-xl border border-amber-200/70 dark:border-stone-700">
+                          <table className="w-full text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-amber-50/90 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-b border-amber-200 dark:border-amber-800/50">
+                                <th className="text-left py-2 px-2.5 font-bold">{lang === 'ta' ? 'தேதி & நேரம்' : 'Date & Time'}</th>
+                                <th className="text-left py-2 px-2.5 font-bold">{lang === 'ta' ? 'கிரகம்' : 'Planet'}</th>
+                                <th className="text-left py-2 px-2.5 font-bold">{lang === 'ta' ? 'ராசி / நிலை மாற்றம்' : 'Position Change'}</th>
+                                <th className="text-left py-2 px-2.5 font-bold">{lang === 'ta' ? 'வகை' : 'Event'}</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-amber-100 dark:divide-stone-800">
+                              {list.map((tr, idx) => {
+                                const pName = PLANET_NAMES[lang]?.[tr.planet] || tr.planet;
+                                const fromObj = RASI_LIST[tr.fromRasiIndex];
+                                const toObj = RASI_LIST[tr.toRasiIndex];
+                                const fromName = lang === 'ta' ? (fromObj?.ta || tr.fromRasiName) : (fromObj?.en || tr.fromRasiName);
+                                const toName = lang === 'ta' ? (toObj?.ta || tr.toRasiName) : (toObj?.en || tr.toRasiName);
+                                const isToday = tr.dateIso === (panchang.date || selectedDate);
+                                return (
+                                  <tr
+                                    key={`${tr.planet}-${tr.type}-${idx}`}
+                                    className={isToday ? 'bg-amber-100/60 dark:bg-amber-950/40' : 'hover:bg-amber-50/40 dark:hover:bg-stone-900/50'}
+                                  >
+                                    <td className="py-1.5 px-2.5 font-mono text-[11px] text-slate-700 dark:text-stone-300 whitespace-nowrap">
+                                      <span className="font-bold text-slate-900 dark:text-stone-100">{tr.dateLabel}</span>{' '}
+                                      <span className="text-slate-500 dark:text-stone-400">{tr.timeLabel}</span>
+                                    </td>
+                                    <td className="py-1.5 px-2.5 font-bold text-slate-900 dark:text-stone-100 whitespace-nowrap">
+                                      {pName}
+                                      {tr.isRetrograde && (
+                                        <span className="ml-1 text-[10px] font-bold px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
+                                          {lang === 'ta' ? '(வ)' : '(R)'}
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-1.5 px-2.5 font-semibold text-amber-900 dark:text-amber-300 whitespace-nowrap">
+                                      {tr.type === 'rasi_change' ? (
+                                        <span>{fromName} → {toName}</span>
+                                      ) : (
+                                        <span>{toName}</span>
+                                      )}
+                                    </td>
+                                    <td className="py-1.5 px-2.5 whitespace-nowrap">
+                                      {tr.type === 'rasi_change' ? (
+                                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                                          {lang === 'ta' ? 'ராசி பெயர்ச்சி' : 'Sign Change'}
+                                        </span>
+                                      ) : tr.type === 'retrograde_start' ? (
+                                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
+                                          {lang === 'ta' ? 'வக்ர ஆரம்பம் (R)' : 'Turns Retrograde (R)'}
+                                        </span>
+                                      ) : (
+                                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300">
+                                          {lang === 'ta' ? 'வக்ர நிவர்த்தி' : 'Turns Direct'}
+                                        </span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
               </div>
             );
           })()}
