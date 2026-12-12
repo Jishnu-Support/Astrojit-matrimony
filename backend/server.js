@@ -6008,6 +6008,54 @@ function ensureSubscriptionPlans(db) {
       });
       changed = true;
     }
+    if (!db.subscriptionPlans.some((p) => p.id === 'plan-client-trial') && !deleted.includes('plan-client-trial')) {
+      db.subscriptionPlans.unshift({
+        id: 'plan-client-trial',
+        name: 'Client Launch Trial',
+        nameTa: 'வாடிக்கையாளர் இலவச சோதனை',
+        targetRole: 'client',
+        billingCycle: 'trial',
+        priceInr: 0,
+        originalPriceInr: 299,
+        badge: 'Free Trial',
+        isTrial: true,
+        validityMode: 'fixed_date',
+        fixedExpiryDate: '2026-12-31',
+        active: true,
+        features: [
+          'Free Launch Trial access to Daily Panchangam, Horoscope & Matchmaking',
+          'Fixed Validity: Active for all users until 31 Dec 2026',
+          'Upgrade anytime to a paid monthly or annual plan'
+        ],
+        createdAt: now,
+        updatedAt: now
+      });
+      changed = true;
+    }
+    if (!db.subscriptionPlans.some((p) => p.id === 'plan-astrologer-trial') && !deleted.includes('plan-astrologer-trial')) {
+      db.subscriptionPlans.unshift({
+        id: 'plan-astrologer-trial',
+        name: 'Astrologer Launch Trial',
+        nameTa: 'ஜோதிடர் இலவச சோதனை',
+        targetRole: 'astrologer',
+        billingCycle: 'trial',
+        priceInr: 0,
+        originalPriceInr: 999,
+        badge: 'Free Trial',
+        isTrial: true,
+        validityMode: 'fixed_date',
+        fixedExpiryDate: '2026-12-31',
+        active: true,
+        features: [
+          'Free Launch Trial access to Horoscope, 1-Page & Multi-Page PDF, Matchmaking & CRM',
+          'Fixed Validity: Active for all astrologers until 31 Dec 2026',
+          'Seamless upgrade to Starter, Pro, or Elite plans after trial'
+        ],
+        createdAt: now,
+        updatedAt: now
+      });
+      changed = true;
+    }
     if (!db.subscriptionPlans.some((p) => p.id === 'plan-astrologer-elite') && !deleted.includes('plan-astrologer-elite')) {
       db.subscriptionPlans.push({
         id: 'plan-astrologer-elite',
@@ -6049,6 +6097,12 @@ app.get('/api/subscription-plans', (req, res) => {
   }
 });
 
+function getFixedExpiryEndMs(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr).trim())) return null;
+  const ms = new Date(`${String(dateStr).trim()}T23:59:59+05:30`).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
 // Authenticated user: Get active subscription plan, entitlements & monthly usage
 app.get('/api/subscriptions/my', authenticate, (req, res) => {
   try {
@@ -6076,9 +6130,21 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
     const account = list.find((u) => u.id === req.user.id);
     if (!account) return res.status(404).json({ error: 'Account not found' });
 
-    const activePlan = account.activePlanId
+    const rawActivePlan = account.activePlanId
       ? plans.find((p) => p.id === account.activePlanId && p.active !== false) || null
       : null;
+
+    // Strict Fixed-Date & Expiry Enforcement:
+    // If plan uses fixed_date (e.g., 2026-12-31), it stops working after that date for ALL users irrespective of activation date.
+    let effectiveExpiresAt = account.subscriptionExpiresAt || null;
+    if (rawActivePlan?.validityMode === 'fixed_date' && rawActivePlan?.fixedExpiryDate) {
+      const fixedEndMs = getFixedExpiryEndMs(rawActivePlan.fixedExpiryDate);
+      if (fixedEndMs) effectiveExpiresAt = new Date(fixedEndMs).toISOString();
+    }
+    const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
+    const isExpired = Boolean(rawActivePlan && expMs && Date.now() > expMs);
+
+    const activePlan = isExpired ? null : rawActivePlan;
     const entitlements = activePlan
       ? normalizeEntitlements(activePlan.entitlements || {}, activePlan.targetRole)
       : null;
@@ -6089,8 +6155,11 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
       activePlanId: activePlan?.id || null,
       activePlan,
       entitlements,
+      expired: isExpired,
+      expiredPlanName: isExpired ? (rawActivePlan?.name || '') : null,
+      usedTrialPlanIds: Array.isArray(account.usedTrialPlanIds) ? account.usedTrialPlanIds : [],
       subscriptionStartedAt: account.subscriptionStartedAt || null,
-      subscriptionExpiresAt: account.subscriptionExpiresAt || null,
+      subscriptionExpiresAt: effectiveExpiresAt,
       usageThisMonth: usage
     });
   } catch {
@@ -6403,10 +6472,36 @@ function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '
   }
 
   const now = new Date();
-  const exp = new Date(now);
-  if (plan.billingCycle === 'yearly') exp.setFullYear(exp.getFullYear() + 1);
-  else if (plan.billingCycle === 'quarterly') exp.setMonth(exp.getMonth() + 3);
-  else exp.setMonth(exp.getMonth() + 1);
+  let exp = new Date(now);
+
+  // Enforce fixed global expiry date (e.g., 2026-12-31) irrespective of activation date
+  if (plan.validityMode === 'fixed_date' && plan.fixedExpiryDate) {
+    const fixedEndMs = getFixedExpiryEndMs(plan.fixedExpiryDate);
+    if (!fixedEndMs) {
+      return { statusCode: 400, error: 'Invalid fixed expiry date configured on this plan.' };
+    }
+    if (now.getTime() > fixedEndMs) {
+      return { statusCode: 400, error: `This plan expired on ${plan.fixedExpiryDate} and can no longer be activated.` };
+    }
+    exp = new Date(fixedEndMs);
+  } else if (plan.billingCycle === 'yearly') {
+    exp.setFullYear(exp.getFullYear() + 1);
+  } else if (plan.billingCycle === 'quarterly') {
+    exp.setMonth(exp.getMonth() + 3);
+  } else {
+    exp.setMonth(exp.getMonth() + 1);
+  }
+
+  // Prevent re-activating the same Trial plan more than once per account
+  if (plan.isTrial || plan.billingCycle === 'trial') {
+    const usedTrials = Array.isArray(account.usedTrialPlanIds) ? account.usedTrialPlanIds : [];
+    if (usedTrials.includes(plan.id) && account.activePlanId !== plan.id) {
+      return { statusCode: 400, error: 'You have already used this trial plan.' };
+    }
+    if (!usedTrials.includes(plan.id)) {
+      account.usedTrialPlanIds = [...usedTrials, plan.id];
+    }
+  }
 
   account.activePlanId = plan.id;
   account.subscriptionStartedAt = now.toISOString();
@@ -6638,7 +6733,10 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
       originalPriceInr = 0,
       badge = '',
       features = [],
-      active = true
+      active = true,
+      isTrial = false,
+      validityMode = 'cycle',
+      fixedExpiryDate = ''
     } = req.body || {};
 
     if (!name || !String(name).trim()) {
@@ -6649,16 +6747,25 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
       return res.status(400).json({ error: 'Valid priceInr is required' });
     }
 
+    const cleanValidityMode = validityMode === 'fixed_date' ? 'fixed_date' : 'cycle';
+    const cleanFixedExpiry = cleanValidityMode === 'fixed_date' ? String(fixedExpiryDate || '').trim() : '';
+    if (cleanValidityMode === 'fixed_date' && !getFixedExpiryEndMs(cleanFixedExpiry)) {
+      return res.status(400).json({ error: 'Valid fixedExpiryDate (YYYY-MM-DD) is required for fixed validity plans.' });
+    }
+
     const now = new Date().toISOString();
     const newPlan = {
       id: `plan-${uuidv4().slice(0, 8)}`,
       name: String(name).trim(),
       nameTa: String(nameTa || '').trim(),
       targetRole: ['client', 'astrologer', 'matrimony', 'vendor'].includes(targetRole) ? targetRole : 'client',
-      billingCycle: ['monthly', 'quarterly', 'yearly', 'one_time'].includes(billingCycle) ? billingCycle : 'monthly',
+      billingCycle: ['trial', 'monthly', 'quarterly', 'yearly', 'one_time'].includes(billingCycle) ? billingCycle : 'monthly',
       priceInr: Number(price.toFixed(2)),
       originalPriceInr: Number((Number(originalPriceInr) || 0).toFixed(2)),
       badge: String(badge || '').trim(),
+      isTrial: Boolean(isTrial || billingCycle === 'trial'),
+      validityMode: cleanValidityMode,
+      fixedExpiryDate: cleanFixedExpiry,
       features: Array.isArray(features)
         ? features.map((f) => String(f).trim()).filter(Boolean)
         : String(features || '').split('\n').map((f) => f.trim()).filter(Boolean),
@@ -6697,15 +6804,28 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
 
     const body = req.body || {};
     const curr = db.subscriptionPlans[idx];
+    const nextValidityMode = body.validityMode !== undefined
+      ? (body.validityMode === 'fixed_date' ? 'fixed_date' : 'cycle')
+      : (curr.validityMode || 'cycle');
+    const nextFixedExpiry = nextValidityMode === 'fixed_date'
+      ? String(body.fixedExpiryDate !== undefined ? body.fixedExpiryDate : (curr.fixedExpiryDate || '')).trim()
+      : '';
+    if (nextValidityMode === 'fixed_date' && !getFixedExpiryEndMs(nextFixedExpiry)) {
+      return res.status(400).json({ error: 'Valid fixedExpiryDate (YYYY-MM-DD) is required for fixed validity plans.' });
+    }
+    const nextCycle = body.billingCycle !== undefined ? body.billingCycle : curr.billingCycle;
     const updated = {
       ...curr,
       name: body.name !== undefined ? String(body.name).trim() : curr.name,
       nameTa: body.nameTa !== undefined ? String(body.nameTa).trim() : curr.nameTa,
       targetRole: body.targetRole !== undefined ? body.targetRole : curr.targetRole,
-      billingCycle: body.billingCycle !== undefined ? body.billingCycle : curr.billingCycle,
+      billingCycle: nextCycle,
       priceInr: body.priceInr !== undefined ? Number(Number(body.priceInr).toFixed(2)) : curr.priceInr,
       originalPriceInr: body.originalPriceInr !== undefined ? Number((Number(body.originalPriceInr) || 0).toFixed(2)) : curr.originalPriceInr,
       badge: body.badge !== undefined ? String(body.badge).trim() : curr.badge,
+      isTrial: body.isTrial !== undefined ? Boolean(body.isTrial) : Boolean(curr.isTrial || nextCycle === 'trial'),
+      validityMode: nextValidityMode,
+      fixedExpiryDate: nextFixedExpiry,
       active: body.active !== undefined ? Boolean(body.active) : curr.active,
       features: body.features !== undefined
         ? (Array.isArray(body.features)

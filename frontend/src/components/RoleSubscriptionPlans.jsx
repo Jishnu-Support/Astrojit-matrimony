@@ -20,10 +20,25 @@ import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 
 const CYCLE_LABELS = {
+  trial: { en: 'trial', ta: 'சோதனை' },
   monthly: { en: 'month', ta: 'மாதம்' },
   quarterly: { en: 'quarter', ta: 'காலாண்டு' },
   yearly: { en: 'year', ta: 'ஆண்டு' },
+  one_time: { en: 'one time', ta: 'ஒருமுறை' },
 };
+
+function formatFixedDateLabel(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function isFixedPlanExpired(plan) {
+  if (plan?.validityMode !== 'fixed_date' || !plan?.fixedExpiryDate) return false;
+  const endMs = new Date(`${plan.fixedExpiryDate}T23:59:59+05:30`).getTime();
+  return Number.isFinite(endMs) && Date.now() > endMs;
+}
 
 export function SubscriptionStatusBanner({ onOpenPlans }) {
   const { role, subscription } = useAuth();
@@ -721,6 +736,19 @@ export default function RoleSubscriptionPlans() {
         </form>
       </div>
 
+      {/* Expired Subscription / Trial Notice */}
+      {mySub?.expired && (
+        <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 rounded-2xl p-3.5 flex items-center gap-2.5 text-xs text-rose-900 dark:text-rose-200 font-semibold">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>
+            {tr(
+              `Your ${mySub.expiredPlanName || 'plan'} expired on ${mySub.subscriptionExpiresAt ? new Date(mySub.subscriptionExpiresAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'the cutoff date'}. Please choose a plan below to continue uninterrupted access.`,
+              `உங்கள் ${mySub.expiredPlanName || 'திட்டம்'} காலாவதியாகிவிட்டது. தடையற்ற சேவைக்கு கீழே உள்ள திட்டத்தைத் தேர்வு செய்யவும்.`
+            )}
+          </span>
+        </div>
+      )}
+
       {/* Plans Grid */}
       {loading ? (
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-10 text-center text-xs font-bold text-slate-500">
@@ -804,32 +832,45 @@ export default function RoleSubscriptionPlans() {
                   {(() => {
                     const cp = computeCouponPrice(plan);
                     return (
-                      <div className="flex items-baseline gap-2 pt-1 flex-wrap">
-                        <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
-                          ₹{Number(cp.final).toLocaleString('en-IN')}
-                        </span>
-                        <span className="text-xs text-slate-500 dark:text-stone-400 font-semibold">
-                          / {isTa ? cycle.ta : cycle.en}
-                        </span>
-                        {cp.discount > 0 ? (
-                          <>
-                            <span className="text-xs text-slate-400 line-through">
-                              ₹{Number(cp.orig).toLocaleString('en-IN')}
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
+                            {Number(cp.final) <= 0 ? tr('FREE', 'இலவசம்') : `₹${Number(cp.final).toLocaleString('en-IN')}`}
+                          </span>
+                          <span className="text-xs text-slate-500 dark:text-stone-400 font-semibold">
+                            / {isTa ? cycle.ta : cycle.en}
+                          </span>
+                          {cp.discount > 0 ? (
+                            <>
+                              <span className="text-xs text-slate-400 line-through">
+                                ₹{Number(cp.orig).toLocaleString('en-IN')}
+                              </span>
+                              <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
+                                -₹{cp.discount} ({appliedCoupon.code})
+                              </span>
+                            </>
+                          ) : hasDiscount ? (
+                            <>
+                              <span className="text-xs text-slate-400 line-through">
+                                ₹{Number(plan.originalPriceInr).toLocaleString('en-IN')}
+                              </span>
+                              <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
+                                -{savePct}%
+                              </span>
+                            </>
+                          ) : null}
+                        </div>
+                        {plan.validityMode === 'fixed_date' && plan.fixedExpiryDate && (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                            <Calendar className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>
+                              {tr(
+                                `Valid till ${formatFixedDateLabel(plan.fixedExpiryDate)} (Fixed for all)`,
+                                `${formatFixedDateLabel(plan.fixedExpiryDate)} வரை செல்லுபடியாகும் (நிலையான தேதி)`
+                              )}
                             </span>
-                            <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
-                              -₹{cp.discount} ({appliedCoupon.code})
-                            </span>
-                          </>
-                        ) : hasDiscount ? (
-                          <>
-                            <span className="text-xs text-slate-400 line-through">
-                              ₹{Number(plan.originalPriceInr).toLocaleString('en-IN')}
-                            </span>
-                            <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
-                              -{savePct}%
-                            </span>
-                          </>
-                        ) : null}
+                          </div>
+                        )}
                       </div>
                     );
                   })()}
@@ -865,34 +906,69 @@ export default function RoleSubscriptionPlans() {
                 </div>
 
                 <div className="pt-4 mt-4 border-t border-slate-100 dark:border-stone-800">
-                  {isCurrent ? (
-                    <button
-                      type="button"
-                      disabled
-                      className="w-full py-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 font-black text-xs flex items-center justify-center gap-1.5 cursor-default"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{tr('Current Active Plan', 'தற்போதைய திட்டம்')}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={activatingId === plan.id}
-                      onClick={() => handleActivate(plan)}
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-                    >
-                      <Sparkles className={`w-3.5 h-3.5 ${activatingId === plan.id ? 'animate-spin' : ''}`} />
-                      <span>
-                        {activatingId === plan.id
-                          ? tr('Preparing Checkout...', 'கட்டணப் பக்கம் தயாராகிறது...')
-                          : computeCouponPrice(plan).final <= 0
-                          ? tr('Activate Free Plan', 'இலவச திட்டத்தை செயல்படுத்து')
-                          : activePlanId
-                          ? tr(`Proceed to Pay ₹${computeCouponPrice(plan).final}`, `₹${computeCouponPrice(plan).final} செலுத்தி மாறுக`)
-                          : tr(`Proceed to Pay ₹${computeCouponPrice(plan).final}`, `₹${computeCouponPrice(plan).final} செலுத்தி தொடர்க`)}
-                      </span>
-                    </button>
-                  )}
+                  {(() => {
+                    const fixedExpired = isFixedPlanExpired(plan);
+                    const trialAlreadyUsed = Boolean(
+                      (plan.isTrial || plan.billingCycle === 'trial') &&
+                      !isCurrent &&
+                      Array.isArray(mySub?.usedTrialPlanIds) &&
+                      mySub.usedTrialPlanIds.includes(plan.id)
+                    );
+                    if (isCurrent) {
+                      return (
+                        <button
+                          type="button"
+                          disabled
+                          className="w-full py-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 font-black text-xs flex items-center justify-center gap-1.5 cursor-default"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>{tr('Current Active Plan', 'தற்போதைய திட்டம்')}</span>
+                        </button>
+                      );
+                    }
+                    if (fixedExpired || trialAlreadyUsed) {
+                      return (
+                        <button
+                          type="button"
+                          disabled
+                          className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-stone-800 text-slate-500 dark:text-stone-400 font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>
+                            {fixedExpired
+                              ? tr(`Offer Ended (${formatFixedDateLabel(plan.fixedExpiryDate)})`, `சலுகை முடிந்தது (${formatFixedDateLabel(plan.fixedExpiryDate)})`)
+                              : tr('Trial Already Used', 'சோதனைத் திட்டம் பயன்படுத்தப்பட்டது')}
+                          </span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <button
+                        type="button"
+                        disabled={activatingId === plan.id}
+                        onClick={() => handleActivate(plan)}
+                        className={`w-full py-2.5 rounded-xl font-black text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 ${
+                          plan.isTrial || plan.billingCycle === 'trial'
+                            ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white'
+                            : 'bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white'
+                        }`}
+                      >
+                        <Sparkles className={`w-3.5 h-3.5 ${activatingId === plan.id ? 'animate-spin' : ''}`} />
+                        <span>
+                          {activatingId === plan.id
+                            ? tr('Activating...', 'செயல்படுத்தப்படுகிறது...')
+                            : computeCouponPrice(plan).final <= 0
+                            ? tr(
+                                plan.isTrial || plan.billingCycle === 'trial' ? 'Activate Free Trial' : 'Activate Free Plan',
+                                plan.isTrial || plan.billingCycle === 'trial' ? 'இலவச சோதனையைத் தொடங்கு' : 'இலவச திட்டத்தை செயல்படுத்து'
+                              )
+                            : activePlanId
+                            ? tr(`Proceed to Pay ₹${computeCouponPrice(plan).final}`, `₹${computeCouponPrice(plan).final} செலுத்தி மாறுக`)
+                            : tr(`Proceed to Pay ₹${computeCouponPrice(plan).final}`, `₹${computeCouponPrice(plan).final} செலுத்தி தொடர்க`)}
+                        </span>
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
             );

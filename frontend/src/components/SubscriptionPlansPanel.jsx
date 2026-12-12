@@ -187,6 +187,9 @@ const EMPTY_FORM = {
   priceInr: '',
   originalPriceInr: '',
   badge: '',
+  isTrial: false,
+  validityMode: 'cycle',
+  fixedExpiryDate: '',
   featuresText: '',
   active: true,
   entitlements: { ...DEFAULT_ENTITLEMENTS }
@@ -233,6 +236,9 @@ export default function SubscriptionPlansPanel() {
       priceInr: String(plan.priceInr ?? ''),
       originalPriceInr: String(plan.originalPriceInr ?? ''),
       badge: plan.badge || '',
+      isTrial: Boolean(plan.isTrial || plan.billingCycle === 'trial'),
+      validityMode: plan.validityMode === 'fixed_date' ? 'fixed_date' : 'cycle',
+      fixedExpiryDate: plan.fixedExpiryDate || '',
       featuresText: Array.isArray(plan.features) ? plan.features.join('\n') : '',
       active: plan.active !== false,
       entitlements: {
@@ -264,6 +270,9 @@ export default function SubscriptionPlansPanel() {
         priceInr: Number(form.priceInr),
         originalPriceInr: Number(form.originalPriceInr) || 0,
         badge: form.badge.trim(),
+        isTrial: Boolean(form.isTrial || form.billingCycle === 'trial'),
+        validityMode: form.validityMode === 'fixed_date' ? 'fixed_date' : 'cycle',
+        fixedExpiryDate: form.validityMode === 'fixed_date' ? String(form.fixedExpiryDate || '').trim() : '',
         features: form.featuresText.split('\n').map((s) => s.trim()).filter(Boolean),
         entitlements: {
           allowedModules: form.entitlements?.allowedModules || DEFAULT_ENTITLEMENTS.allowedModules,
@@ -431,9 +440,25 @@ export default function SubscriptionPlansPanel() {
               <label className="block font-bold text-stone-600 dark:text-stone-400 mb-1">{tr('Billing Cycle', 'கால அளவு')}</label>
               <select
                 value={form.billingCycle}
-                onChange={(e) => setForm({ ...form, billingCycle: e.target.value })}
+                onChange={(e) => {
+                  const nextCycle = e.target.value;
+                  if (nextCycle === 'trial') {
+                    setForm({
+                      ...form,
+                      billingCycle: 'trial',
+                      isTrial: true,
+                      priceInr: '0',
+                      badge: form.badge || 'Free Trial',
+                      validityMode: 'fixed_date',
+                      fixedExpiryDate: form.fixedExpiryDate || '2026-12-31',
+                    });
+                  } else {
+                    setForm({ ...form, billingCycle: nextCycle, isTrial: false });
+                  }
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-bold"
               >
+                <option value="trial">Trial (Free)</option>
                 <option value="monthly">Monthly</option>
                 <option value="quarterly">Quarterly</option>
                 <option value="yearly">Yearly</option>
@@ -463,6 +488,67 @@ export default function SubscriptionPlansPanel() {
                 />
               </div>
             </div>
+          </div>
+
+          {/* Validity Mode: Standard Cycle vs Fixed Global Expiry Date */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/50">
+            <div>
+              <label className="block font-bold text-amber-900 dark:text-amber-300 mb-1">
+                {tr('Validity Option', 'செல்லுபடியாகும் முறை')}
+              </label>
+              <select
+                value={form.validityMode}
+                onChange={(e) => setForm({
+                  ...form,
+                  validityMode: e.target.value,
+                  fixedExpiryDate: e.target.value === 'fixed_date' ? (form.fixedExpiryDate || '2026-12-31') : '',
+                })}
+                className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-bold"
+              >
+                <option value="cycle">{tr('Standard Cycle (From Activation)', 'வழக்கமான காலம் (செயல்படுத்திய நாளிலிருந்து)')}</option>
+                <option value="fixed_date">{tr('Fixed End Date (Same for All Users)', 'நிலையான இறுதி தேதி (அனைவருக்கும் ஒரே தேதி)')}</option>
+              </select>
+            </div>
+
+            {form.validityMode === 'fixed_date' && (
+              <div>
+                <label className="block font-bold text-amber-900 dark:text-amber-300 mb-1">
+                  {tr('Fixed Valid Till Date*', 'நிலையான முடிவு தேதி*')}
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={form.fixedExpiryDate}
+                  onChange={(e) => setForm({ ...form, fixedExpiryDate: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono font-bold"
+                />
+              </div>
+            )}
+
+            <div className="flex items-center">
+              <label className="inline-flex items-center gap-2 font-bold text-stone-700 dark:text-stone-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.isTrial)}
+                  onChange={(e) => setForm({
+                    ...form,
+                    isTrial: e.target.checked,
+                    priceInr: e.target.checked ? '0' : form.priceInr,
+                  })}
+                  className="w-4 h-4 accent-emerald-600 rounded"
+                />
+                <span>{tr('Mark as One-Time Trial Plan', 'ஒருமுறை இலவச சோதனைத் திட்டம்')}</span>
+              </label>
+            </div>
+
+            {form.validityMode === 'fixed_date' && form.fixedExpiryDate && (
+              <div className="sm:col-span-3 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                ⚠️ {tr(
+                  `Strict Fixed Cutoff: This plan will automatically expire after ${form.fixedExpiryDate} (11:59 PM IST) for ALL users, irrespective of when they activated it.`,
+                  `கண்டிப்பான கால வரம்பு: பயனர்கள் எப்போது செயல்படுத்தினாலும் ${form.fixedExpiryDate} (இரவு 11:59) பிறகு இந்தத் திட்டம் தானாக முடிவடையும்.`
+                )}
+              </div>
+            )}
           </div>
 
           <div className="text-xs">
@@ -742,13 +828,20 @@ export default function SubscriptionPlansPanel() {
                   </div>
                 )}
 
-                <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-black text-[#7A1A22] dark:text-amber-300">₹{plan.priceInr}</span>
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="text-2xl font-black text-[#7A1A22] dark:text-amber-300">
+                    {Number(plan.priceInr) === 0 ? tr('FREE', 'இலவசம்') : `₹${plan.priceInr}`}
+                  </span>
                   {plan.originalPriceInr > plan.priceInr && (
                     <span className="text-xs line-through text-stone-400">₹{plan.originalPriceInr}</span>
                   )}
                   <span className="text-xs font-semibold text-stone-500">/ {plan.billingCycle}</span>
                 </div>
+                {plan.validityMode === 'fixed_date' && plan.fixedExpiryDate && (
+                  <div className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200">
+                    📅 {tr(`Fixed Validity for All: Valid till ${plan.fixedExpiryDate}`, `அனைவருக்கும் நிலையான காலம்: ${plan.fixedExpiryDate} வரை`)}
+                  </div>
+                )}
 
                 <ul className="space-y-1 text-xs text-stone-600 dark:text-stone-300 pt-1 border-t border-stone-100 dark:border-stone-800">
                   {(plan.features || []).map((f, idx) => (
