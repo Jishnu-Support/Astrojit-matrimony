@@ -1591,10 +1591,19 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {publicPlans
-                .filter((p) => plansRoleFilter === 'all' || p.targetRole === plansRoleFilter)
-                .map((plan) => {
+            {(() => {
+              const filteredPublicPlans = publicPlans.filter(
+                (p) => plansRoleFilter === 'all' || p.targetRole === plansRoleFilter
+              );
+              const gridClass =
+                filteredPublicPlans.length === 1
+                  ? 'grid grid-cols-1 max-w-md mx-auto gap-4 sm:gap-5'
+                  : filteredPublicPlans.length === 2
+                  ? 'grid grid-cols-1 md:grid-cols-2 max-w-3xl mx-auto gap-4 sm:gap-5'
+                  : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5';
+              return (
+            <div className={gridClass}>
+              {filteredPublicPlans.map((plan) => {
                   const hasDiscount = Number(plan.originalPriceInr) > Number(plan.priceInr);
                   const savePct = hasDiscount
                     ? Math.round(((plan.originalPriceInr - plan.priceInr) / plan.originalPriceInr) * 100)
@@ -1686,6 +1695,8 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                   );
                 })}
             </div>
+              );
+            })()}
           </section>
         )}
 
