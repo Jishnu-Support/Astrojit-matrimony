@@ -841,10 +841,18 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         </div>
       )}
 
+      {/* Official Matchmaking Disclaimer (Print + Screen) */}
+      <div className="border border-amber-400/80 rounded-sm p-2 bg-amber-50/70 text-[10.5px] text-amber-950 leading-snug break-inside-avoid">
+        <strong>{isTa ? 'பொறுப்புத் துறப்பு:' : 'Disclaimer:'}</strong>{' '}
+        {isTa
+          ? 'அனைத்துத் திருமணப் பொருத்த மதிப்பெண்களும் (12 பொருத்தங்கள், 36 குண அஷ்டகூடம், பாவசாம்யம் & தோஷங்கள்) திருக்கணித முறைப்படி (லஹிரி அயனாம்சம்) பாரம்பரிய வழிகாட்டுதலுக்காக மட்டுமே கணிக்கப்படுகின்றன. இறுதி முடிவு குடும்பத்தினர் மற்றும் தகுதியான ஜோதிடரின் ஆலோசனைக்கு உட்பட்டது.'
+          : 'All marriage matchmaking scores (12 Poruthams, 36-Guna Ashtakoota, Paavasamyam & Doshas) are computed mathematically via Thirukanitha Ephemeris (Lahiri Ayanamsha) for traditional guidance only. Final marriage decisions rest with the families and a qualified astrologer.'}
+      </div>
+
       {/* Footer */}
       <div className="border-t border-amber-400/70 pt-1.5 flex justify-between items-center text-[11px] text-stone-600 font-mono">
         <span>{formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))} • Thirukanitha Ephemeris (Lahiri)</span>
-        <span>AstroJit • Official A4 Matchmaking Report</span>
+        <span>Astrojit • Official A4 Matchmaking Report</span>
       </div>
     </div>
   );

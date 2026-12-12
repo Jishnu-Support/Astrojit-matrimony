@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import TabDisclaimer from './TabDisclaimer';
+import { NAK_TO_RASIS, filterRasiListByNakIndex, filterNakListByRasiIndex } from '../utils/nakshatraRasiMap';
 import { Sun, Moon, ShieldAlert, Award, ChevronLeft, ChevronRight, Sparkles, MessageCircle, MapPin, Search, X, Printer, Clock } from 'lucide-react';
 import { useLang } from '../i18n';
 import { API } from '../api';
@@ -1001,15 +1002,30 @@ export default function DailyPanchangam() {
   const handleJanmaNakSelect = (val) => {
     const idx = Number(val);
     setJanmaNakIdx(idx);
-    if (idx >= 0) localStorage.setItem('astrojit_janma_nak', String(idx));
-    else localStorage.removeItem('astrojit_janma_nak');
+    if (idx >= 0) {
+      localStorage.setItem('astrojit_janma_nak', String(idx));
+      const validRasis = NAK_TO_RASIS[idx] || [];
+      if (validRasis.length === 1 || (validRasis.length > 1 && !validRasis.includes(janmaRasiIdx))) {
+        setJanmaRasiIdx(validRasis[0]);
+        localStorage.setItem('astrojit_janma_rasi', String(validRasis[0]));
+      }
+    } else {
+      localStorage.removeItem('astrojit_janma_nak');
+    }
   };
 
   const handleJanmaRasiSelect = (val) => {
     const idx = Number(val);
     setJanmaRasiIdx(idx);
-    if (idx >= 0) localStorage.setItem('astrojit_janma_rasi', String(idx));
-    else localStorage.removeItem('astrojit_janma_rasi');
+    if (idx >= 0) {
+      localStorage.setItem('astrojit_janma_rasi', String(idx));
+      if (janmaNakIdx >= 0 && !(NAK_TO_RASIS[janmaNakIdx] || []).includes(idx)) {
+        setJanmaNakIdx(-1);
+        localStorage.removeItem('astrojit_janma_nak');
+      }
+    } else {
+      localStorage.removeItem('astrojit_janma_rasi');
+    }
   };
 
   const personalTaraChandra = useMemo(() => {
@@ -2366,7 +2382,7 @@ export default function DailyPanchangam() {
                   className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-[#16110E] text-xs font-bold text-slate-900 dark:text-stone-100 cursor-pointer"
                 >
                   <option value={-1}>{lang === 'ta' ? '-- நட்சத்திரம் தேர்வு செய்க --' : '-- Select Janma Nakshatra --'}</option>
-                  {NAKSHATRA_LIST.map((n) => (
+                  {filterNakListByRasiIndex(NAKSHATRA_LIST, janmaNakIdx >= 0 ? -1 : janmaRasiIdx).map((n) => (
                     <option key={n.idx} value={n.idx}>{lang === 'ta' ? n.ta : n.en}</option>
                   ))}
                 </select>
@@ -2382,7 +2398,7 @@ export default function DailyPanchangam() {
                   className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-[#16110E] text-xs font-bold text-slate-900 dark:text-stone-100 cursor-pointer"
                 >
                   <option value={-1}>{lang === 'ta' ? '-- ராசி தேர்வு செய்க --' : '-- Select Janma Rasi --'}</option>
-                  {RASI_LIST.map((r) => (
+                  {filterRasiListByNakIndex(RASI_LIST, janmaNakIdx).map((r) => (
                     <option key={r.idx} value={r.idx}>{lang === 'ta' ? r.ta : r.en}</option>
                   ))}
                 </select>

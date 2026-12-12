@@ -1079,6 +1079,8 @@ export default function KundliMatchmaking() {
             </div>
           </div>
 
+          <TabDisclaimer variant="matchmaking" className="!mt-0" />
+
           {/* View Tab Switcher */}
           <div className="flex flex-wrap border-b border-slate-200 dark:border-stone-700 text-xs font-bold gap-2 pb-1">
             <button

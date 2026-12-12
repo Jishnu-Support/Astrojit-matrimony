@@ -162,12 +162,67 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
     else localStorage.removeItem(key);
   };
 
-  const handleJanmaNakChange = (val) => persistIdx('astrojit_janma_nak', setJanmaNakIdx, val);
-  const handleJanmaRasiChange = (val) => persistIdx('astrojit_janma_rasi', setJanmaRasiIdx, val);
-  const handleMaleNakChange = (val) => persistIdx('astrojit_muhurtham_male_nak', setMaleNakIdx, val);
-  const handleMaleRasiChange = (val) => persistIdx('astrojit_muhurtham_male_rasi', setMaleRasiIdx, val);
-  const handleFemaleNakChange = (val) => persistIdx('astrojit_muhurtham_female_nak', setFemaleNakIdx, val);
-  const handleFemaleRasiChange = (val) => persistIdx('astrojit_muhurtham_female_rasi', setFemaleRasiIdx, val);
+  // Exact Vedic mapping: each Nakshatra belongs to 1 Rasi (18 stars) or 2 Rasis (9 dual-sign stars);
+  // conversely, each Rasi contains exactly 3 Nakshatras.
+  const NAK_TO_RASIS = [
+    [0], [0], [0, 1],        // 0 Ashwini, 1 Bharani, 2 Krittika
+    [1], [1, 2], [2],        // 3 Rohini, 4 Mrigashira, 5 Ardra
+    [2, 3], [3], [3],        // 6 Punarvasu, 7 Pushya, 8 Ashlesha
+    [4], [4], [4, 5],        // 9 Magha, 10 P.Phalguni, 11 U.Phalguni
+    [5], [5, 6], [6],        // 12 Hasta, 13 Chitra, 14 Swati
+    [6, 7], [7], [7],        // 15 Vishakha, 16 Anuradha, 17 Jyeshtha
+    [8], [8], [8, 9],        // 18 Mula, 19 P.Ashadha, 20 U.Ashadha
+    [9], [9, 10], [10],      // 21 Shravana, 22 Dhanishta, 23 Shatabhisha
+    [10, 11], [11], [11],    // 24 P.Bhadra, 25 U.Bhadra, 26 Revati
+  ];
+
+  const getFilteredRasisForNak = (nakIdx) => {
+    if (nakIdx < 0 || !NAK_TO_RASIS[nakIdx]) return RASI_LIST;
+    const allowed = new Set(NAK_TO_RASIS[nakIdx]);
+    return RASI_LIST.filter((r) => allowed.has(r.idx));
+  };
+
+  const getFilteredNaksForRasi = (rasiIdx) => {
+    if (rasiIdx < 0) return NAKSHATRA_LIST;
+    return NAKSHATRA_LIST.filter((n) => (NAK_TO_RASIS[n.idx] || []).includes(rasiIdx));
+  };
+
+  const handleLinkedNakChange = (nakStorageKey, setNak, rasiStorageKey, setRasi, curRasiIdx, val) => {
+    const nIdx = Number(val);
+    persistIdx(nakStorageKey, setNak, nIdx);
+    if (nIdx >= 0 && NAK_TO_RASIS[nIdx]) {
+      const validRasis = NAK_TO_RASIS[nIdx];
+      if (validRasis.length === 1) {
+        persistIdx(rasiStorageKey, setRasi, validRasis[0]);
+      } else if (!validRasis.includes(curRasiIdx)) {
+        persistIdx(rasiStorageKey, setRasi, validRasis[0]);
+      }
+    }
+  };
+
+  const handleLinkedRasiChange = (rasiStorageKey, setRasi, nakStorageKey, setNak, curNakIdx, val) => {
+    const rIdx = Number(val);
+    persistIdx(rasiStorageKey, setRasi, rIdx);
+    if (rIdx >= 0 && curNakIdx >= 0) {
+      const validRasis = NAK_TO_RASIS[curNakIdx] || [];
+      if (!validRasis.includes(rIdx)) {
+        persistIdx(nakStorageKey, setNak, -1);
+      }
+    }
+  };
+
+  const handleJanmaNakChange = (val) =>
+    handleLinkedNakChange('astrojit_janma_nak', setJanmaNakIdx, 'astrojit_janma_rasi', setJanmaRasiIdx, janmaRasiIdx, val);
+  const handleJanmaRasiChange = (val) =>
+    handleLinkedRasiChange('astrojit_janma_rasi', setJanmaRasiIdx, 'astrojit_janma_nak', setJanmaNakIdx, janmaNakIdx, val);
+  const handleMaleNakChange = (val) =>
+    handleLinkedNakChange('astrojit_muhurtham_male_nak', setMaleNakIdx, 'astrojit_muhurtham_male_rasi', setMaleRasiIdx, maleRasiIdx, val);
+  const handleMaleRasiChange = (val) =>
+    handleLinkedRasiChange('astrojit_muhurtham_male_rasi', setMaleRasiIdx, 'astrojit_muhurtham_male_nak', setMaleNakIdx, maleNakIdx, val);
+  const handleFemaleNakChange = (val) =>
+    handleLinkedNakChange('astrojit_muhurtham_female_nak', setFemaleNakIdx, 'astrojit_muhurtham_female_rasi', setFemaleRasiIdx, femaleRasiIdx, val);
+  const handleFemaleRasiChange = (val) =>
+    handleLinkedRasiChange('astrojit_muhurtham_female_rasi', setFemaleRasiIdx, 'astrojit_muhurtham_female_nak', setFemaleNakIdx, femaleNakIdx, val);
 
   const getPersonBadgeFor = useCallback((nakIdx, rasiIdx, row) => {
     if (nakIdx < 0 && rasiIdx < 0) return null;
@@ -556,42 +611,40 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                     )}
                   </div>
 
-                  {/* Single Person Inputs (Shown for non-couple categories & All) */}
-                  {!isCoupleCat && (
+                  {/* Single Person Inputs (Shown ONLY for single-person categories like Naming, Vehicle, Business, Homam) */}
+                  {isSingleRequired && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
-                      {isSingleRequired && (
-                        <div className="lg:col-span-4 text-[11px] font-bold text-amber-900 dark:text-amber-200">
-                          {requiredSingleLabels[categoryFilter]}
-                        </div>
-                      )}
-                      <div className={isSingleRequired ? 'lg:col-span-4' : 'lg:col-span-6'}>
+                      <div className="lg:col-span-4 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                        {requiredSingleLabels[categoryFilter]}
+                      </div>
+                      <div className="lg:col-span-4">
                         <select
                           value={janmaNakIdx}
                           onChange={(e) => handleJanmaNakChange(e.target.value)}
                           className={`w-full px-2.5 py-1.5 rounded-lg border bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer ${
-                            isSingleRequired && janmaNakIdx < 0
+                            janmaNakIdx < 0
                               ? 'border-rose-300 dark:border-rose-700'
                               : 'border-amber-300 dark:border-amber-700'
                           }`}
                         >
-                          <option value={-1}>{tr('-- Select Janma Nakshatra --', '-- ஜென்ம நட்சத்திரம் தேர்வு செய்க --')}{isSingleRequired ? ' *' : ''}</option>
-                          {NAKSHATRA_LIST.map((n) => (
+                          <option value={-1}>{tr('-- Select Janma Nakshatra --', '-- ஜென்ம நட்சத்திரம் தேர்வு செய்க --')} *</option>
+                          {getFilteredNaksForRasi(janmaNakIdx >= 0 ? -1 : janmaRasiIdx).map((n) => (
                             <option key={n.idx} value={n.idx}>{isTa ? n.ta : n.en}</option>
                           ))}
                         </select>
                       </div>
-                      <div className={isSingleRequired ? 'lg:col-span-4' : 'lg:col-span-6'}>
+                      <div className="lg:col-span-4">
                         <select
                           value={janmaRasiIdx}
                           onChange={(e) => handleJanmaRasiChange(e.target.value)}
                           className={`w-full px-2.5 py-1.5 rounded-lg border bg-white dark:bg-[#16110E] text-xs font-semibold text-slate-800 dark:text-stone-200 cursor-pointer ${
-                            isSingleRequired && janmaRasiIdx < 0
+                            janmaRasiIdx < 0
                               ? 'border-rose-300 dark:border-rose-700'
                               : 'border-amber-300 dark:border-amber-700'
                           }`}
                         >
-                          <option value={-1}>{tr('-- Select Janma Rasi --', '-- ஜென்ம ராசி தேர்வு செய்க --')}{isSingleRequired ? ' *' : ''}</option>
-                          {RASI_LIST.map((r) => (
+                          <option value={-1}>{tr('-- Select Janma Rasi --', '-- ஜென்ம ராசி தேர்வு செய்க --')} *</option>
+                          {getFilteredRasisForNak(janmaNakIdx).map((r) => (
                             <option key={r.idx} value={r.idx}>{isTa ? r.ta : r.en}</option>
                           ))}
                         </select>
@@ -601,7 +654,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
 
                   {/* Couple Inputs: Male/Husband & Female/Wife (Shown for Marriage, Housewarming, and All Sheet) */}
                   {(isCoupleCat || categoryFilter === 'all') && (
-                    <div className={`grid grid-cols-1 lg:grid-cols-2 gap-2.5 ${categoryFilter === 'all' ? 'pt-2 border-t border-amber-200/80 dark:border-amber-800/40' : ''}`}>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
                       {/* Male / Husband */}
                       <div className="bg-white/80 dark:bg-[#16110E]/70 border border-amber-200/80 dark:border-stone-700 rounded-lg p-2 space-y-1.5">
                         <div className="text-[11px] font-extrabold text-slate-800 dark:text-amber-200 flex items-center justify-between">
@@ -624,7 +677,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                             }`}
                           >
                             <option value={-1}>{tr('-- Nakshatra --', '-- நட்சத்திரம் --')}{isMarriageCat ? ' *' : ''}</option>
-                            {NAKSHATRA_LIST.map((n) => (
+                            {getFilteredNaksForRasi(maleNakIdx >= 0 ? -1 : maleRasiIdx).map((n) => (
                               <option key={n.idx} value={n.idx}>{isTa ? n.ta : n.en}</option>
                             ))}
                           </select>
@@ -638,7 +691,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                             }`}
                           >
                             <option value={-1}>{tr('-- Rasi --', '-- ராசி --')}{isMarriageCat ? ' *' : ''}</option>
-                            {RASI_LIST.map((r) => (
+                            {getFilteredRasisForNak(maleNakIdx).map((r) => (
                               <option key={r.idx} value={r.idx}>{isTa ? r.ta : r.en}</option>
                             ))}
                           </select>
@@ -667,7 +720,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                             }`}
                           >
                             <option value={-1}>{tr('-- Nakshatra --', '-- நட்சத்திரம் --')}{isMarriageCat ? ' *' : ''}</option>
-                            {NAKSHATRA_LIST.map((n) => (
+                            {getFilteredNaksForRasi(femaleNakIdx >= 0 ? -1 : femaleRasiIdx).map((n) => (
                               <option key={n.idx} value={n.idx}>{isTa ? n.ta : n.en}</option>
                             ))}
                           </select>
@@ -681,7 +734,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                             }`}
                           >
                             <option value={-1}>{tr('-- Rasi --', '-- ராசி --')}{isMarriageCat ? ' *' : ''}</option>
-                            {RASI_LIST.map((r) => (
+                            {getFilteredRasisForNak(femaleNakIdx).map((r) => (
                               <option key={r.idx} value={r.idx}>{isTa ? r.ta : r.en}</option>
                             ))}
                           </select>

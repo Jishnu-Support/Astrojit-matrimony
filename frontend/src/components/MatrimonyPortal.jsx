@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { API } from '../api';
 import { formatNakshatra, formatRasi, formatDosha, formatMaritalStatus } from '../matrimonyLocalization';
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
+import { NAK_TO_RASIS } from '../utils/nakshatraRasiMap';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import MarriageBiodataModal from './MarriageBiodataModal';
 import AdBannerSlot from './AdBannerSlot';
@@ -1772,14 +1773,32 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         </label>
                         <select
                           value={formData.starNakshatra}
-                          onChange={(e) => setFormData({ ...formData, starNakshatra: e.target.value })}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const nIdx = NAKSHATRA_OPTIONS.indexOf(val);
+                            const validRasiIdxs = nIdx >= 0 ? (NAK_TO_RASIS[nIdx] || []) : [];
+                            const curRasiIdx = RASI_OPTIONS.indexOf(formData.rasiMoonSign);
+                            let nextRasi = formData.rasiMoonSign;
+                            if (validRasiIdxs.length === 1) {
+                              nextRasi = RASI_OPTIONS[validRasiIdxs[0]] || '';
+                            } else if (validRasiIdxs.length > 1 && !validRasiIdxs.includes(curRasiIdx)) {
+                              nextRasi = RASI_OPTIONS[validRasiIdxs[0]] || '';
+                            }
+                            setFormData({ ...formData, starNakshatra: val, rasiMoonSign: nextRasi });
+                          }}
                           className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-bold text-rose-700 dark:text-rose-400 focus:ring-2 focus:ring-rose-400"
                           required
                         >
                           <option value="">{tr('Select Nakshatra', 'நட்சத்திரத்தைத் தேர்ந்தெடுக்கவும்', 'ನಕ್ಷತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ', 'नक्षत्र चुनें')}</option>
-                          {NAKSHATRA_OPTIONS.map((n) => (
-                            <option key={n} value={n}>{formatNakshatra(n, lang)}</option>
-                          ))}
+                          {(() => {
+                            const curRasiIdx = !formData.starNakshatra ? RASI_OPTIONS.indexOf(formData.rasiMoonSign) : -1;
+                            const filteredNaks = curRasiIdx >= 0
+                              ? NAKSHATRA_OPTIONS.filter((_, i) => (NAK_TO_RASIS[i] || []).includes(curRasiIdx))
+                              : NAKSHATRA_OPTIONS;
+                            return filteredNaks.map((n) => (
+                              <option key={n} value={n}>{formatNakshatra(n, lang)}</option>
+                            ));
+                          })()}
                         </select>
                       </div>
 
@@ -1789,14 +1808,29 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         </label>
                         <select
                           value={formData.rasiMoonSign}
-                          onChange={(e) => setFormData({ ...formData, rasiMoonSign: e.target.value })}
+                          onChange={(e) => {
+                            const rVal = e.target.value;
+                            const rIdx = RASI_OPTIONS.indexOf(rVal);
+                            const nIdx = NAKSHATRA_OPTIONS.indexOf(formData.starNakshatra);
+                            const nextNak = (rIdx >= 0 && nIdx >= 0 && !(NAK_TO_RASIS[nIdx] || []).includes(rIdx))
+                              ? ''
+                              : formData.starNakshatra;
+                            setFormData({ ...formData, rasiMoonSign: rVal, starNakshatra: nextNak });
+                          }}
                           className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-bold text-rose-700 dark:text-rose-400 focus:ring-2 focus:ring-rose-400"
                           required
                         >
                           <option value="">{tr('Select Rasi', 'ராசியைத் தேர்ந்தெடுக்கவும்', 'ರಾಶಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ', 'राशि चुनें')}</option>
-                          {RASI_OPTIONS.map((r) => (
-                            <option key={r} value={r}>{formatRasi(r, lang)}</option>
-                          ))}
+                          {(() => {
+                            const nIdx = NAKSHATRA_OPTIONS.indexOf(formData.starNakshatra);
+                            const validRasiIdxs = nIdx >= 0 ? (NAK_TO_RASIS[nIdx] || []) : null;
+                            const filteredRasis = validRasiIdxs
+                              ? RASI_OPTIONS.filter((_, i) => validRasiIdxs.includes(i))
+                              : RASI_OPTIONS;
+                            return filteredRasis.map((r) => (
+                              <option key={r} value={r}>{formatRasi(r, lang)}</option>
+                            ));
+                          })()}
                         </select>
                       </div>
 

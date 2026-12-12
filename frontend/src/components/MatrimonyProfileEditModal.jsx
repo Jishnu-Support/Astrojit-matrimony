@@ -14,6 +14,30 @@ import {
   formatDosha,
   formatMaritalStatus
 } from '../matrimonyLocalization';
+import { NAK_TO_RASIS } from '../utils/nakshatraRasiMap';
+
+const NAKSHATRA_KEYS = Object.keys(NAKSHATRA_MAP);
+const CANONICAL_RASIS = [
+  'Mesha (Aries)', 'Vrishabha (Taurus)', 'Mithuna (Gemini)', 'Karkata (Cancer)',
+  'Simha (Leo)', 'Kanya (Virgo)', 'Tula (Libra)', 'Vrishchika (Scorpio)',
+  'Dhanus (Sagittarius)', 'Makara (Capricorn)', 'Kumbha (Aquarius)', 'Meena (Pisces)'
+];
+const RASI_ALIAS_TO_IDX = {
+  mesha: 0, aries: 0, vrishabha: 1, rishabham: 1, taurus: 1, mithuna: 2, gemini: 2,
+  karkata: 3, cancer: 3, simha: 4, leo: 4, kanya: 5, virgo: 5, tula: 6, thula: 6, libra: 6,
+  vrishchika: 7, scorpio: 7, dhanus: 8, sagittarius: 8, makara: 9, capricorn: 9,
+  kumbha: 10, aquarius: 10, meena: 11, pisces: 11
+};
+const resolveRasiIdx = (raw) => {
+  if (!raw) return -1;
+  const exact = CANONICAL_RASIS.indexOf(raw);
+  if (exact >= 0) return exact;
+  const low = String(raw).toLowerCase();
+  for (const [key, idx] of Object.entries(RASI_ALIAS_TO_IDX)) {
+    if (low.includes(key)) return idx;
+  }
+  return -1;
+};
 
 const AVATAR_PRESETS = [
   { label: 'Groom 1', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&auto=format&fit=crop&q=80', gender: 'Groom' },
@@ -460,12 +484,31 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   </label>
                   <select
                     value={formData.starNakshatra}
-                    onChange={(e) => handleChange('starNakshatra', e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const nIdx = NAKSHATRA_KEYS.indexOf(val);
+                      const validRasiIdxs = nIdx >= 0 ? (NAK_TO_RASIS[nIdx] || []) : [];
+                      const curRasiIdx = resolveRasiIdx(formData.rasiMoonSign);
+                      let nextRasi = formData.rasiMoonSign;
+                      if (validRasiIdxs.length === 1) {
+                        nextRasi = CANONICAL_RASIS[validRasiIdxs[0]];
+                      } else if (validRasiIdxs.length > 1 && !validRasiIdxs.includes(curRasiIdx)) {
+                        nextRasi = CANONICAL_RASIS[validRasiIdxs[0]];
+                      }
+                      setFormData(prev => ({ ...prev, starNakshatra: val, rasiMoonSign: nextRasi }));
+                    }}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold text-rose-700 dark:text-rose-400 focus:ring-2 focus:ring-rose-400"
                   >
-                    {Object.keys(NAKSHATRA_MAP).map(k => (
-                      <option key={k} value={k}>{formatNakshatra(k, lang)}</option>
-                    ))}
+                    <option value="">-- {tr('Select', 'தேர்வு செய்க', 'ಆಯ್ಕೆಮಾಡಿ', 'चुनें')} --</option>
+                    {(() => {
+                      const curRasiIdx = !formData.starNakshatra ? resolveRasiIdx(formData.rasiMoonSign) : -1;
+                      const list = curRasiIdx >= 0
+                        ? NAKSHATRA_KEYS.filter((_, i) => (NAK_TO_RASIS[i] || []).includes(curRasiIdx))
+                        : NAKSHATRA_KEYS;
+                      return list.map(k => (
+                        <option key={k} value={k}>{formatNakshatra(k, lang)}</option>
+                      ));
+                    })()}
                   </select>
                 </div>
 
@@ -474,13 +517,30 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                     {tr('Rasi / Moon Sign*', 'ராசி*', 'ರಾಶಿ*', 'राशि*')}
                   </label>
                   <select
-                    value={formData.rasiMoonSign}
-                    onChange={(e) => handleChange('rasiMoonSign', e.target.value)}
+                    value={resolveRasiIdx(formData.rasiMoonSign) >= 0 ? CANONICAL_RASIS[resolveRasiIdx(formData.rasiMoonSign)] : formData.rasiMoonSign}
+                    onChange={(e) => {
+                      const rVal = e.target.value;
+                      const rIdx = resolveRasiIdx(rVal);
+                      const nIdx = NAKSHATRA_KEYS.indexOf(formData.starNakshatra);
+                      let nextNak = formData.starNakshatra;
+                      if (rIdx >= 0 && nIdx >= 0 && !(NAK_TO_RASIS[nIdx] || []).includes(rIdx)) {
+                        nextNak = '';
+                      }
+                      setFormData(prev => ({ ...prev, rasiMoonSign: rVal, starNakshatra: nextNak }));
+                    }}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold text-rose-700 dark:text-rose-400 focus:ring-2 focus:ring-rose-400"
                   >
-                    {Object.keys(RASI_MAP).map(k => (
-                      <option key={k} value={k}>{formatRasi(k, lang)}</option>
-                    ))}
+                    <option value="">-- {tr('Select', 'தேர்வு செய்க', 'ಆಯ್ಕೆಮಾಡಿ', 'चुनें')} --</option>
+                    {(() => {
+                      const nIdx = NAKSHATRA_KEYS.indexOf(formData.starNakshatra);
+                      const validRasiIdxs = nIdx >= 0 ? (NAK_TO_RASIS[nIdx] || []) : null;
+                      const list = validRasiIdxs
+                        ? CANONICAL_RASIS.filter((_, i) => validRasiIdxs.includes(i))
+                        : CANONICAL_RASIS;
+                      return list.map(k => (
+                        <option key={k} value={k}>{formatRasi(k, lang)}</option>
+                      ));
+                    })()}
                   </select>
                 </div>
 
@@ -489,11 +549,12 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                     {tr('Lagnam / Ascendant', 'லக்னம்', 'ಲಗ್ನ', 'लग्न')}
                   </label>
                   <select
-                    value={formData.lagnamAscendant}
+                    value={resolveRasiIdx(formData.lagnamAscendant) >= 0 ? CANONICAL_RASIS[resolveRasiIdx(formData.lagnamAscendant)] : formData.lagnamAscendant}
                     onChange={(e) => handleChange('lagnamAscendant', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-medium text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
                   >
-                    {Object.keys(RASI_MAP).map(k => (
+                    <option value="">-- {tr('Select', 'தேர்வு செய்க', 'ಆಯ್ಕೆಮಾಡಿ', 'चुनें')} --</option>
+                    {CANONICAL_RASIS.map(k => (
                       <option key={k} value={k}>{formatRasi(k, lang)}</option>
                     ))}
                   </select>

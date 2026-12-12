@@ -48,9 +48,9 @@ export default function TabDisclaimer({ variant = 'horoscope', className = '' })
 
   return (
     <div
-      className={`mt-4 px-3 py-2 rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-stone-50/70 dark:bg-stone-900/40 text-[11px] leading-relaxed text-stone-500 dark:text-stone-400 flex items-start gap-2 print:hidden ${className}`}
+      className={`mt-4 px-3.5 py-2.5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/25 text-[11.5px] leading-relaxed text-stone-700 dark:text-stone-300 flex items-start gap-2 break-inside-avoid ${className}`}
     >
-      <Info className="w-3.5 h-3.5 text-amber-600/80 dark:text-amber-400/80 shrink-0 mt-0.5" />
+      <Info className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
       <span>{isTa ? entry.ta : entry.en}</span>
     </div>
   );
