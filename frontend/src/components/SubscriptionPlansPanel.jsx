@@ -854,7 +854,15 @@ export default function SubscriptionPlansPanel() {
       {loading ? (
         <div className="text-center py-8 text-xs text-stone-500">{tr('Loading subscription plans...', 'திட்டங்கள் ஏற்றப்படுகின்றன...')}</div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div
+          className={
+            visiblePlans.length === 1
+              ? 'grid grid-cols-1 max-w-md mx-auto gap-3.5'
+              : visiblePlans.length === 2
+              ? 'grid grid-cols-1 md:grid-cols-2 max-w-3xl mx-auto gap-3.5'
+              : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5'
+          }
+        >
           {visiblePlans.map((plan) => (
             <div
               key={plan.id}

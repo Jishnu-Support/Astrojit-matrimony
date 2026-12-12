@@ -759,7 +759,15 @@ export default function RoleSubscriptionPlans() {
           {tr('No subscription plans configured for your role yet.', 'உங்கள் பிரிவிற்கான சந்தாத் திட்டங்கள் இன்னும் அமைக்கப்படவில்லை.')}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div
+          className={
+            plans.length === 1
+              ? 'grid grid-cols-1 max-w-md mx-auto gap-4'
+              : plans.length === 2
+              ? 'grid grid-cols-1 md:grid-cols-2 max-w-3xl mx-auto gap-4'
+              : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
+          }
+        >
           {plans.map((plan) => {
             const isCurrent = activePlanId === plan.id;
             const cycle = CYCLE_LABELS[plan.billingCycle] || CYCLE_LABELS.monthly;

@@ -141,6 +141,7 @@ export const API = {
   deleteCompanyClient: (id) => apiRequest(`/company/clients/${id}`, 'DELETE'),
   purgeAllCompanyData: () => apiRequest('/company/purge-all-data', 'POST'),
   getCompanyAstrologers: () => apiRequest('/company/astrologers', 'GET'),
+  deleteCompanyAstrologer: (id) => apiRequest(`/company/astrologers/${id}`, 'DELETE'),
   getCompanyVendors: () => apiRequest('/company/vendors', 'GET'),
   getCompanyProducts: () => apiRequest('/company/products', 'GET'),
   getCompanyMatrimonyProfiles: () => apiRequest('/company/matrimony', 'GET'),

@@ -3940,6 +3940,31 @@ app.get('/api/company/astrologers', authenticate, (req, res) => {
   res.json(safeAstros);
 });
 
+app.delete('/api/company/astrologers/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const { id } = req.params;
+  const target = (db.astrologers || []).find((a) => a.id === id);
+  if (!target) {
+    return res.status(404).json({ error: 'Astrologer not found' });
+  }
+  db.astrologers = (db.astrologers || []).filter((a) => a.id !== id);
+  logActivity({
+    actorId: req.user.id,
+    actorName: req.user.name || 'Super Admin',
+    actorRole: req.user.role,
+    action: 'DELETE_ASTROLOGER',
+    module: 'admin',
+    severity: 'critical',
+    targetId: id,
+    summary: `Deleted astrologer record: ${target.name || id} (${target.mobile || 'no mobile'})`,
+    ip: req.ip,
+  }, db);
+  writeDb(db);
+  res.json({ message: 'Astrologer deleted successfully' });
+});
+
 app.get('/api/company/vendors', authenticate, (req, res) => {
   const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;
@@ -3958,32 +3983,59 @@ app.get('/api/company/products', authenticate, (req, res) => {
   res.json(db.products);
 });
 
-// #2: Revenue, Payments & Payout Ledger
+// #2: Revenue, Payments & Payout Ledger (Paid Subscription Plans Only)
 app.get('/api/company/revenue-payouts', authenticate, (req, res) => {
   const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;
   const { db } = authCtx;
-  const appointments = db.appointments || [];
-  const orders = db.orders || [];
-  const payouts = db.payouts || [];
+  const payments = Array.isArray(db.payments) ? db.payments : [];
+  const payouts = Array.isArray(db.payouts) ? db.payouts : [];
 
-  const consultationRevenue = appointments
-    .filter((a) => a.status !== 'cancelled')
-    .reduce((sum, a) => sum + (Number(a.fee) || 500), 0);
-  const marketplaceRevenue = orders
-    .filter((o) => o.status !== 'cancelled' && o.status !== 'refunded')
-    .reduce((sum, o) => sum + (Number(o.totalAmount || o.amount) || 0), 0);
+  // Strictly include ONLY subscription plans bought by paying an amount > 0
+  const paidSubscriptions = payments
+    .filter(
+      (p) =>
+        p.purpose === 'subscription' &&
+        String(p.status || '').toLowerCase() === 'paid' &&
+        Number(p.amountInr) > 0
+    )
+    .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
+
+  const astrologerPaid = paidSubscriptions.filter((p) => p.userRole === 'astrologer');
+  const clientPaid = paidSubscriptions.filter((p) => p.userRole !== 'astrologer');
+
+  const totalSubscriptionRevenue = paidSubscriptions.reduce((sum, p) => sum + Number(p.amountInr || 0), 0);
+  const astrologerSubscriptionRevenue = astrologerPaid.reduce((sum, p) => sum + Number(p.amountInr || 0), 0);
+  const clientSubscriptionRevenue = clientPaid.reduce((sum, p) => sum + Number(p.amountInr || 0), 0);
   const totalSettledPayouts = payouts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
   res.json({
     summary: {
-      consultationRevenue,
-      marketplaceRevenue,
-      totalGrossRevenue: consultationRevenue + marketplaceRevenue,
-      totalSettledPayouts,
-      totalAppointments: appointments.length,
-      totalOrders: orders.length
+      totalGrossRevenue: totalSubscriptionRevenue,
+      totalSubscriptionRevenue,
+      totalPaidSubscriptions: paidSubscriptions.length,
+      astrologerSubscriptionRevenue,
+      astrologerPaidCount: astrologerPaid.length,
+      clientSubscriptionRevenue,
+      clientPaidCount: clientPaid.length,
+      totalSettledPayouts
     },
+    paidSubscriptions: paidSubscriptions.map((p) => ({
+      id: p.id,
+      orderId: p.orderId,
+      transactionId: p.transactionId || '',
+      userId: p.userId,
+      userName: p.userName || 'Subscriber',
+      userMobile: p.userMobile || '',
+      userRole: p.userRole || 'client',
+      planId: p.referenceId || '',
+      planName: p.planName || 'Subscription Plan',
+      billingCycle: p.billingCycle || '',
+      couponCode: p.couponCode || '',
+      amountInr: Number(p.amountInr || 0),
+      paymentMethod: p.paymentMethod || '',
+      paidAt: p.updatedAt || p.createdAt
+    })),
     payouts: [...payouts].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   });
 });

@@ -80,6 +80,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [matrimonySearch, setMatrimonySearch] = useState('');
   const [matrimonyFilter, setMatrimonyFilter] = useState('all');
   const [selectedMatrimonyProfile, setSelectedMatrimonyProfile] = useState(null);
+  const [selectedAstrologer, setSelectedAstrologer] = useState(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -287,6 +288,23 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
       await API.deleteCompanyClient(clientId);
       setClients((prev) => prev.filter((c) => c.id !== clientId && c.mobile !== clientId));
       setActionSuccessMsg(tr('Client deleted successfully.', 'வாடிக்கையாளர் நீக்கப்பட்டார்.'));
+      setTimeout(() => setActionSuccessMsg(''), 3000);
+    } catch (err) {
+      alert('Delete failed: ' + (err.message || 'Error'));
+    }
+  };
+
+  const handleDeleteAstrologer = async (astro) => {
+    const confirmPrompt = tr(
+      `Are you sure you want to permanently delete astrologer "${astro.name}" (${astro.mobile || astro.id})?`,
+      `ஜோதிடர் "${astro.name}" (${astro.mobile || astro.id}) கணக்கை நிரந்தரமாக நீக்க விரும்புகிறீர்களா?`
+    );
+    if (!window.confirm(confirmPrompt)) return;
+    try {
+      await API.deleteCompanyAstrologer(astro.id);
+      setAstrologers((prev) => prev.filter((a) => a.id !== astro.id));
+      if (selectedAstrologer?.id === astro.id) setSelectedAstrologer(null);
+      setActionSuccessMsg(tr('Astrologer deleted successfully.', 'ஜோதிடர் கணக்கு நீக்கப்பட்டது.'));
       setTimeout(() => setActionSuccessMsg(''), 3000);
     } catch (err) {
       alert('Delete failed: ' + (err.message || 'Error'));
@@ -1048,12 +1066,13 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       <th className="py-2 px-2.5">Specializations</th>
                       <th className="py-2 px-2.5">Referral Code</th>
                       <th className="py-2 px-2.5 text-right">Referred Clients</th>
+                      <th className="py-2 px-2.5 text-right">{tr('Actions', 'செயல்கள்')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
                     {astrologers.length === 0 ? (
                       <tr>
-                        <td colSpan="7" className="py-8 text-center text-slate-400 font-medium">
+                        <td colSpan="8" className="py-8 text-center text-slate-400 font-medium">
                           {tr('No registered astrologers found.', 'பதிவு செய்யப்பட்ட ஜோதிடர்கள் இல்லை.')}
                         </td>
                       </tr>
@@ -1078,10 +1097,170 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                         <td className="py-2.5 px-2.5 text-right font-black text-indigo-800 dark:text-indigo-300">
                           {a.referredClientsCount || 0}
                         </td>
+                        <td className="py-2.5 px-2.5 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAstrologer(a)}
+                              title={tr('View Astrologer Details', 'ஜோதிடர் விவரம் பார்க்க')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] cursor-pointer transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>{tr('View', 'பார்க்க')}</span>
+                            </button>
+                            {isSuperAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAstrologer(a)}
+                                title={tr('Delete Astrologer', 'ஜோதிடரை நீக்கு')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-bold text-[11px] cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>{tr('Delete', 'நீக்கு')}</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {/* Astrologer Detail View Modal */}
+          {selectedAstrologer && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl max-w-2xl w-full max-h-[88vh] overflow-y-auto shadow-2xl">
+                <div className="sticky top-0 bg-gradient-to-r from-[#5C1219] to-[#7A1A22] text-white px-5 py-4 flex items-center justify-between rounded-t-2xl">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {selectedAstrologer.logoUrl ? (
+                      <img src={selectedAstrologer.logoUrl} alt="" className="w-10 h-10 rounded-xl object-cover bg-white/90 p-0.5 shrink-0" />
+                    ) : (
+                      <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0">
+                        <Building2 className="w-5 h-5 text-amber-200" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-black truncate">{selectedAstrologer.name}</h3>
+                      <p className="text-[11px] text-amber-200/90">
+                        {selectedAstrologer.type === 'company' ? tr('Astrology Firm / Centre', 'ஜோதிட மையம் / நிறுவனம்') : tr('Individual Astrologer', 'தனிப்பட்ட ஜோதிடர்')}
+                        {selectedAstrologer.referralCode ? ` • ${selectedAstrologer.referralCode}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAstrologer(null)}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="p-5 space-y-4 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                        <Phone className="w-3 h-3" /> {tr('Mobile & Email', 'மொபைல் & மின்னஞ்சல்')}
+                      </div>
+                      <div className="font-mono font-bold text-amber-800 dark:text-amber-300 mt-1">{selectedAstrologer.mobile || '—'}</div>
+                      <div className="text-slate-600 dark:text-stone-400 mt-0.5 break-all">{selectedAstrologer.email || '—'}</div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                        <Award className="w-3 h-3" /> {tr('Subscription & Referrals', 'சந்தா & பரிந்துரைகள்')}
+                      </div>
+                      <div className="font-bold text-emerald-700 dark:text-emerald-400 mt-1">
+                        {selectedAstrologer.subscriptionPlanName || tr('No Active Plan', 'செயலில் திட்டம் இல்லை')}
+                      </div>
+                      <div className="text-slate-600 dark:text-stone-400 mt-0.5">
+                        {tr('Referred Clients', 'பரிந்துரைத்த வாடிக்கையாளர்கள்')}: <strong>{selectedAstrologer.referredClientsCount || 0}</strong>
+                        {selectedAstrologer.subscriptionExpiresAt ? ` • Exp: ${formatDobDDMMYYYY(selectedAstrologer.subscriptionExpiresAt)}` : ''}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800 sm:col-span-2">
+                      <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                        <MapPin className="w-3 h-3" /> {tr('Address / Studio Location', 'முகவரி / மைய இடம்')}
+                      </div>
+                      <div className="text-slate-800 dark:text-stone-200 mt-1">{selectedAstrologer.address || '—'}</div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                        <Briefcase className="w-3 h-3" /> {tr('Specializations', 'சிறப்புத் துறைகள்')}
+                      </div>
+                      <div className="text-slate-800 dark:text-stone-200 mt-1">
+                        {Array.isArray(selectedAstrologer.specializations)
+                          ? selectedAstrologer.specializations.join(', ')
+                          : (selectedAstrologer.specializations || '—')}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                        <GraduationCap className="w-3 h-3" /> {tr('Experience & Qualification', 'அனுபவம் & தகுதி')}
+                      </div>
+                      <div className="text-slate-800 dark:text-stone-200 mt-1">
+                        {selectedAstrologer.experience ? `${selectedAstrologer.experience} yrs` : '—'}
+                        {selectedAstrologer.qualification ? ` • ${selectedAstrologer.qualification}` : ''}
+                      </div>
+                      {selectedAstrologer.consultationFee && (
+                        <div className="text-[11px] text-slate-500 mt-0.5">Fee: ₹{selectedAstrologer.consultationFee}</div>
+                      )}
+                    </div>
+
+                    {selectedAstrologer.googleMeetLink && (
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800 sm:col-span-2">
+                        <div className="text-[10px] font-bold uppercase text-slate-400">Google Meet Link</div>
+                        <a
+                          href={selectedAstrologer.googleMeetLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-indigo-600 dark:text-indigo-400 underline break-all mt-1 inline-block"
+                        >
+                          {selectedAstrologer.googleMeetLink}
+                        </a>
+                      </div>
+                    )}
+
+                    {selectedAstrologer.bio && (
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800 sm:col-span-2">
+                        <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Bio / About', 'விவரம்')}</div>
+                        <p className="text-slate-700 dark:text-stone-300 mt-1 whitespace-pre-wrap">{selectedAstrologer.bio}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-stone-800">
+                    <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5" />
+                      {tr('Registered', 'பதிவு தேதி')}: {selectedAstrologer.createdAt ? formatDobDDMMYYYY(selectedAstrologer.createdAt) : '—'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAstrologer(selectedAstrologer)}
+                          className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{tr('Delete Astrologer', 'நீக்கு')}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAstrologer(null)}
+                        className="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 font-bold cursor-pointer"
+                      >
+                        {tr('Close', 'மூடு')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}

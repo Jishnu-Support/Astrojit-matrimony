@@ -58,27 +58,120 @@ export function RevenuePayoutsPanel({ isSuperAdmin, astrologers = [], vendors = 
   };
 
   const sum = data?.summary || {};
+  const paidSubscriptions = data?.paidSubscriptions || [];
   const payouts = data?.payouts || [];
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-slate-500 uppercase">Total Gross Revenue</div>
-          <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1">₹{Number(sum.totalGrossRevenue || 0).toLocaleString()}</div>
+          <div className="text-[11px] font-bold text-slate-500 uppercase">
+            Paid Subscriptions ({sum.totalPaidSubscriptions || 0})
+          </div>
+          <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1">
+            ₹{Number(sum.totalSubscriptionRevenue || 0).toLocaleString()}
+          </div>
         </div>
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-slate-500 uppercase">Consultations ({sum.totalAppointments || 0})</div>
-          <div className="text-2xl font-black text-indigo-700 dark:text-indigo-400 mt-1">₹{Number(sum.consultationRevenue || 0).toLocaleString()}</div>
+          <div className="text-[11px] font-bold text-slate-500 uppercase">
+            Astrologer Plans ({sum.astrologerPaidCount || 0})
+          </div>
+          <div className="text-2xl font-black text-indigo-700 dark:text-indigo-400 mt-1">
+            ₹{Number(sum.astrologerSubscriptionRevenue || 0).toLocaleString()}
+          </div>
         </div>
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-slate-500 uppercase">Marketplace ({sum.totalOrders || 0})</div>
-          <div className="text-2xl font-black text-amber-700 dark:text-amber-400 mt-1">₹{Number(sum.marketplaceRevenue || 0).toLocaleString()}</div>
+          <div className="text-[11px] font-bold text-slate-500 uppercase">
+            Client &amp; Other Plans ({sum.clientPaidCount || 0})
+          </div>
+          <div className="text-2xl font-black text-amber-700 dark:text-amber-400 mt-1">
+            ₹{Number(sum.clientSubscriptionRevenue || 0).toLocaleString()}
+          </div>
         </div>
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4">
           <div className="text-[11px] font-bold text-slate-500 uppercase">Settled Payouts</div>
-          <div className="text-2xl font-black text-rose-700 dark:text-rose-400 mt-1">₹{Number(sum.totalSettledPayouts || 0).toLocaleString()}</div>
+          <div className="text-2xl font-black text-rose-700 dark:text-rose-400 mt-1">
+            ₹{Number(sum.totalSettledPayouts || 0).toLocaleString()}
+          </div>
         </div>
+      </div>
+
+      {/* Paid Subscription Plans Ledger (Only paid purchases with amount > 0) */}
+      <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 space-y-3 text-xs">
+        <div className="flex justify-between items-center flex-wrap gap-2">
+          <div>
+            <h3 className="font-bold text-sm text-slate-900 dark:text-stone-100">
+              Paid Subscription Purchases ({paidSubscriptions.length})
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-stone-400">
+              Displays only completed subscription plans purchased by paying an amount (free trials &amp; unpaid orders excluded).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => downloadBlob('astrojit_paid_subscriptions.csv', toCsv(paidSubscriptions, [
+              { key: 'orderId', label: 'Order ID' },
+              { key: 'transactionId', label: 'Transaction ID' },
+              { key: 'userName', label: 'Subscriber' },
+              { key: 'userRole', label: 'Role' },
+              { key: 'planName', label: 'Plan Name' },
+              { key: 'billingCycle', label: 'Cycle' },
+              { key: 'couponCode', label: 'Coupon' },
+              { key: 'amountInr', label: 'Paid Amount (INR)' },
+              { key: 'paidAt', label: 'Paid Date' }
+            ]), 'text/csv')}
+            className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-stone-800 font-bold cursor-pointer flex items-center gap-1"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </button>
+        </div>
+        {loading ? (
+          <p className="text-slate-400">Loading...</p>
+        ) : paidSubscriptions.length === 0 ? (
+          <p className="text-slate-400 py-4 text-center">No paid subscription plan purchases recorded yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500">
+                  <th className="py-2 px-2">Subscriber</th>
+                  <th className="py-2 px-2">Role</th>
+                  <th className="py-2 px-2">Plan</th>
+                  <th className="py-2 px-2">Order / Txn ID</th>
+                  <th className="py-2 px-2">Paid Amount</th>
+                  <th className="py-2 px-2">Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paidSubscriptions.map((sub) => (
+                  <tr key={sub.id || sub.orderId} className="border-b border-slate-100 dark:border-stone-800">
+                    <td className="py-2 px-2">
+                      <div className="font-bold text-slate-800 dark:text-stone-100">{sub.userName}</div>
+                      {sub.userMobile && <div className="text-[10px] text-slate-400">{sub.userMobile}</div>}
+                    </td>
+                    <td className="py-2 px-2 capitalize">{sub.userRole}</td>
+                    <td className="py-2 px-2">
+                      <div className="font-semibold text-slate-800 dark:text-stone-200">{sub.planName}</div>
+                      <div className="text-[10px] text-slate-400 capitalize">
+                        {sub.billingCycle}{sub.couponCode ? ` • Coupon: ${sub.couponCode}` : ''}
+                      </div>
+                    </td>
+                    <td className="py-2 px-2 font-mono text-[11px] text-slate-600 dark:text-stone-400">
+                      <div>{sub.orderId}</div>
+                      {sub.transactionId && <div className="text-[10px] text-slate-400">{sub.transactionId}</div>}
+                    </td>
+                    <td className="py-2 px-2 font-black text-emerald-700 dark:text-emerald-400">
+                      ₹{Number(sub.amountInr || 0).toLocaleString()}
+                    </td>
+                    <td className="py-2 px-2 text-slate-500">
+                      {sub.paidAt ? formatDobDDMMYYYY(sub.paidAt) : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {isSuperAdmin && (
