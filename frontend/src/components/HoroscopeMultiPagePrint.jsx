@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Printer,
   CheckSquare,
@@ -213,35 +213,50 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
 
   return (
     <div className={`border border-[#7A1A22] bg-white flex flex-col rounded-[2px] overflow-hidden ${sizeClass}`}>
-      <div className={`bg-[#7A1A22] text-amber-100 font-bold text-center tracking-wide uppercase truncate px-1.5 shrink-0 ${compact ? 'text-[10.8px] py-[2px]' : 'text-[13.5px] py-[3px]'}`}>
+      <div className={`bg-[#7A1A22] text-amber-100 font-bold text-center tracking-wide uppercase truncate px-1.5 shrink-0 ${compact ? 'text-[10.8px] py-[2px]' : 'text-[13px] py-[2.5px]'}`}>
         {title}
       </div>
-      <div className="grid grid-cols-4 grid-rows-4 flex-1 relative">
+      <div
+        className="grid grid-cols-4 flex-1 min-h-0 overflow-hidden relative"
+        style={{ gridTemplateRows: 'repeat(4, minmax(0, 1fr))' }}
+      >
         {SOUTH_INDIAN_CELLS.map((cell) => {
           const items = getItemsForRasi(cell.rasi);
           const isLagna = cell.rasi === effectiveLagnaRasi;
           const sign = SIGN_NAMES[cell.rasi];
+          const totalCount = items.length + (isLagna && !items.some((it) => (typeof it === 'string' ? it : it?.id) === 'lagna') ? 1 : 0);
+          const denseFontClass = compact
+            ? totalCount >= 6
+              ? 'text-[7.2px] leading-[1.02]'
+              : totalCount >= 4
+              ? 'text-[8.2px] leading-[1.05]'
+              : 'text-[9.5px] leading-[1.1]'
+            : totalCount >= 6
+            ? 'text-[8.8px] leading-[1.05]'
+            : totalCount >= 4
+            ? 'text-[10.5px] leading-[1.08]'
+            : 'text-[12.5px] leading-[1.12]';
           return (
             <div
               key={cell.rasi}
               style={{ gridRowStart: cell.row + 1, gridColumnStart: cell.col + 1 }}
-              className={`border border-stone-300 ${compact ? 'p-0.5' : 'p-1'} flex flex-col justify-between overflow-hidden ${
+              className={`border border-stone-300 ${compact ? 'p-[1.5px]' : 'p-[2.5px]'} flex flex-col justify-between min-h-0 min-w-0 overflow-hidden ${
                 isLagna ? 'bg-amber-50/90' : 'bg-white'
               }`}
             >
-              <div className="flex justify-between items-center leading-none">
-                <span className={`${compact ? 'text-[9px]' : 'text-[11.2px]'} text-stone-400 font-semibold`}>
+              <div className="flex justify-between items-center leading-none shrink-0">
+                <span className={`${compact ? 'text-[8.5px]' : 'text-[10.5px]'} text-stone-400 font-semibold`}>
                   {isTa ? sign?.shortTa : sign?.shortEn}
                 </span>
                 {isLagna && (
-                  <span className={`${compact ? 'text-[9px]' : 'text-[11.2px]'} font-black text-[#7A1A22]`}>
+                  <span className={`${compact ? 'text-[8.5px]' : 'text-[10.5px]'} font-black text-[#7A1A22]`}>
                     {isTa ? 'லக்' : 'Lag'}
                   </span>
                 )}
               </div>
-              <div className={`flex flex-wrap gap-x-1 leading-[1.12] items-center justify-center my-auto`}>
+              <div className={`flex flex-wrap ${totalCount >= 5 ? 'gap-x-0.5 gap-y-0' : 'gap-x-1 gap-y-0.5'} items-center justify-center content-center flex-1 min-h-0 overflow-hidden`}>
                 {isLagna && !items.some((it) => (typeof it === 'string' ? it : it?.id) === 'lagna') && (
-                  <span className={`${compact ? 'text-[10.2px]' : 'text-[13px]'} font-black text-[#7A1A22]`}>
+                  <span className={`${denseFontClass} font-black text-[#7A1A22]`}>
                     {isTa ? 'லக்' : 'Lag'}
                   </span>
                 )}
@@ -255,7 +270,7 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
                   return (
                     <span
                       key={idx}
-                      className={`${compact ? (isLongLabel ? 'text-[7.5px] leading-tight text-center break-all' : 'text-[9.5px]') : 'text-[13px]'} ${
+                      className={`${compact && isLongLabel ? 'text-[7.2px] leading-tight text-center break-all' : denseFontClass} ${
                         id === 'lagna' ? 'font-black text-[#7A1A22]' : id === 'moon' ? 'font-bold text-indigo-800' : 'font-bold text-stone-900'
                       }`}
                     >
@@ -1559,20 +1574,53 @@ export default function HoroscopeMultiPagePrint({
                     </tbody>
                   </table>
                 </div>
-                {shodList.length > 0 && (
-                  <div className="border border-amber-300 bg-[#FAF3E0]/70 p-2 rounded-sm">
-                    <div className="font-black text-[#7A1A22] text-[11px] mb-1">{isTa ? 'சோத்திய பிண்ட பலன் & கோசார விதி' : 'Shodhya Pinda Astrological Insights'}</div>
-                    <div className={`grid grid-cols-2 gap-x-2.5 gap-y-1 leading-[1.2] ${isTa ? 'text-[9.3px]' : 'text-[9.8px]'}`}>
-                      {shodList.map((sh, i) => (
-                        <div key={i}><strong>{isTa ? sh.nameTa : sh.nameEn} ({sh.shodhyaPinda}):</strong> {isTa ? sh.insightTa : sh.insightEn}</div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <div className="border border-amber-300 bg-[#FAF3E0]/60 px-2.5 py-1.5 rounded-sm text-[10px] text-stone-700 leading-snug">
+                  <strong className="text-[#7A1A22]">{isTa ? 'சோத்திய பிண்ட சூத்திரம்:' : 'Shodhya Pinda Formula:'}</strong>{' '}
+                  {isTa
+                    ? 'திரிகோண சோதனை + ஏகாதிபத்திய சோதனைக்குப் பின் கிடைக்கும் பரல்களை ராசி குணகம் (ராசி பிண்டம்) மற்றும் கிரக குணகம் (கிரக பிண்டம்) ஆகியவற்றுடன் பெருக்கிக் கூட்டினால் சோத்திய பிண்டம் கிடைக்கும்.'
+                    : 'After Trikona & Ekadhipatya reductions, multiplying remaining bindus by Rasi Multipliers (Rasi Pinda) and Planet Multipliers (Graha Pinda) yields each planet’s Shodhya Pinda.'}
+                </div>
               </div>
             </div>
           )
         });
+
+        if (shodList.length > 0) {
+          pages.push({
+            key: 'sec-20-insights',
+            render: () => (
+              <div className="h-full flex flex-col justify-between overflow-hidden">
+                <div>
+                  <A5SectionBanner
+                    num="20"
+                    titleEn="Shodhya Pinda Astrological Insights & Transit Rules"
+                    titleTa="சோத்திய பிண்ட பலன் & கோசார விதி"
+                    badge={isTa ? 'பகுதி 2 / 2' : 'PART 2 / 2'}
+                    isTa={isTa}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    {shodList.map((sh, i) => (
+                      <div
+                        key={i}
+                        className="border border-amber-300/80 bg-[#FAF3E0]/55 px-2.5 py-1.5 rounded-sm leading-[1.28]"
+                      >
+                        <div className="font-black text-[#7A1A22] text-[10.5px] mb-0.5 flex items-center justify-between">
+                          <span>{isTa ? sh.nameTa : sh.nameEn}</span>
+                          <span className="font-mono text-[10px] bg-amber-100 px-1.5 py-[0.5px] rounded text-[#7A1A22]">
+                            {sh.shodhyaPinda}
+                          </span>
+                        </div>
+                        <div className={`${isTa ? 'text-[9.6px]' : 'text-[10px]'} text-stone-800`}>
+                          {isTa ? sh.insightTa : sh.insightEn}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )
+          });
+        }
 
       }
 
@@ -3095,6 +3143,31 @@ export default function HoroscopeMultiPagePrint({
     return finalPages.map((p, idx) => ({ ...p, pageNo: idx + 1, totalPages: finalPages.length }));
   }, [horoscope, selectedIds, includeIndexPage, includeDividerSlides, isTa, birthData, chartStyle, letterhead, companyBranding, user, astrologerTitle, astrologerSubTitle, astrologerAddress, astrologerContact, invocationText, nativeName, dobDisplay, summary]);
 
+  const pagesContainerRef = useRef(null);
+
+  // Strict A5 Auto-Fit Guard: ensures every page body fits cleanly inside its exact 142mm A5 frame with zero clipping
+  useLayoutEffect(() => {
+    const root = pagesContainerRef.current;
+    if (!root) return;
+    const fitAllPages = () => {
+      const slots = root.querySelectorAll('.a5-body-slot');
+      slots.forEach((slot) => {
+        const content = slot.firstElementChild;
+        if (!content) return;
+        content.style.zoom = '1';
+        const availH = slot.clientHeight;
+        const neededH = content.scrollHeight;
+        if (availH > 0 && neededH > availH + 1) {
+          const ratio = Math.max(0.72, Math.min(1, (availH - 1) / neededH));
+          content.style.zoom = ratio.toFixed(4);
+        }
+      });
+    };
+    fitAllPages();
+    const t = setTimeout(fitAllPages, 150);
+    return () => clearTimeout(t);
+  }, [generatedPages, lang]);
+
   return (
     <div className="space-y-4">
       {/* TOP INTERACTIVE CONTROL BAR (Screen Only) */}
@@ -3242,9 +3315,9 @@ export default function HoroscopeMultiPagePrint({
         </div>
       </div>
 
-      {/* A4 MULTI-PAGE PRINT CANVAS (210 x 297 mm; Bordered Content Strictly on Top Half 144 mm, Bottom Half Blank) */}
+      {/* STRICT A5 / HALF-A4 MULTI-PAGE PRINT CANVAS (Exact 210 x 148 mm A5 Landscape Frame on Top Half of A4) */}
       <div className="w-full overflow-x-auto pb-8">
-        <div id="astrojit-horoscope-multipage" className="space-y-6 print:space-y-0">
+        <div id="astrojit-horoscope-multipage" ref={pagesContainerRef} className="space-y-6 print:space-y-0">
           {generatedPages.length === 0 ? (
             <div className="bg-white dark:bg-[#1E1815] p-8 text-center text-stone-500 dark:text-stone-400 border border-stone-300 dark:border-stone-600 max-w-[210mm] mx-auto rounded-xl">
               {isTa ? 'எந்தப் பிரிவும் தேர்ந்தெடுக்கப்படவில்லை.' : 'No sections selected. Please select sections above.'}
@@ -3253,13 +3326,14 @@ export default function HoroscopeMultiPagePrint({
             generatedPages.map((pg) => (
               <div
                 key={pg.key}
-                className="bg-white text-black mx-auto shadow-xl p-2.5 print:p-0 print:shadow-none print:break-after-page half-a4-sheet flex flex-col justify-start"
+                className="bg-white text-black mx-auto shadow-xl p-[3mm] print:p-0 print:shadow-none print:break-after-page half-a4-sheet flex flex-col justify-start"
                 style={{
                   width: '210mm',
                   maxWidth: '210mm',
+                  height: '148mm',
                   minHeight: '148mm',
-                  height: 'auto',
-                  overflow: 'visible',
+                  maxHeight: '148mm',
+                  overflow: 'hidden',
                   boxSizing: 'border-box',
                   pageBreakAfter: 'always',
                   breakAfter: 'page',
@@ -3277,28 +3351,30 @@ export default function HoroscopeMultiPagePrint({
                       : "'Source Serif 4', Georgia, serif"
                 }}
               >
-                {/* Maroon & Gold Traditional Outer Frame — expands cleanly if Indic text needs extra height (never clips!) */}
+                {/* Maroon & Gold Traditional Outer Frame — STRICT 142mm A5 height across every single page */}
                 <div
-                  className="border-[2px] border-[#7A1A22] p-[2px] flex flex-col shrink-0 overflow-visible bg-white"
-                  style={{ minHeight: '144mm', height: 'auto', overflow: 'visible' }}
+                  className="border-[2px] border-[#7A1A22] p-[2px] flex flex-col shrink-0 overflow-hidden bg-white a5-strict-frame"
+                  style={{ height: '142mm', minHeight: '142mm', maxHeight: '142mm', overflow: 'hidden', boxSizing: 'border-box' }}
                 >
-                  <div className="border border-amber-500/80 p-2 flex-1 flex flex-col justify-between bg-white overflow-visible">
+                  <div className="border border-amber-500/80 p-2 flex-1 min-h-0 flex flex-col justify-between bg-white overflow-hidden">
                     {/* Running Page Header (Pages 2+) */}
                     {pg.pageNo > 1 && (
-                      <div className="flex items-center justify-between gap-2 border-b border-amber-400/70 pb-0.5 mb-1 text-[11.2px] font-bold shrink-0">
+                      <div className="flex items-center justify-between gap-2 border-b border-amber-400/70 pb-0.5 mb-1 text-[11px] font-bold shrink-0">
                         <span className="text-[#7A1A22] shrink-0">{nativeName} • {dobDisplay}</span>
-                        <span className="uppercase text-stone-600 text-center flex-1 leading-tight">{astrologerTitle}</span>
+                        <span className="uppercase text-stone-600 text-center flex-1 leading-tight truncate">{astrologerTitle}</span>
                         <span className="font-mono text-[#7A1A22] shrink-0">{pg.pageNo} / {pg.totalPages}</span>
                       </div>
                     )}
 
-                    {/* Main Page Body — strictly overflow-visible so zero text is ever hidden */}
-                    <div className="flex-1 overflow-visible">
-                      {pg.render()}
+                    {/* Main Page Body — strictly bounded inside A5 height with automatic scale-to-fit */}
+                    <div className="flex-1 min-h-0 overflow-hidden a5-body-slot">
+                      <div className="h-full w-full">
+                        {pg.render()}
+                      </div>
                     </div>
 
                     {/* Running Page Footer */}
-                    <div className="border-t border-amber-400/70 mt-1 pt-0.5 flex justify-between items-center text-[11px] text-stone-600 font-mono shrink-0">
+                    <div className="border-t border-amber-400/70 mt-1 pt-0.5 flex justify-between items-center text-[10.8px] text-stone-600 font-mono shrink-0">
                       <span>{printedDateTime} • {isTa ? 'திருக்கணித பஞ்சாங்கம் (லஹிரி)' : 'Thirukanitha Ephemeris (Lahiri)'}</span>
                       <span data-no-translate="true">
                         {isTa

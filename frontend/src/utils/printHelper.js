@@ -168,6 +168,15 @@ export async function printElementById(elementId, customTitle = 'Astrojit_Docume
             break-inside: avoid !important;
             box-sizing: border-box !important;
             background: #ffffff !important;
+            overflow: hidden !important;
+          }
+          .a5-strict-frame {
+            width: 100% !important;
+            height: 142mm !important;
+            min-height: 142mm !important;
+            max-height: 142mm !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
           }
           #astrojit-horoscope-1page {
             width: 198mm !important;
