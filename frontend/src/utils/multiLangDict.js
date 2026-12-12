@@ -588,6 +588,8 @@ export function localizePanchangValue(value, lang) {
   lookup.set('keel nokku naal', ['Keel Nokku Naal', 'கீழ் நோக்கு நாள்', 'ಕೀಳ್ ನೋಕ್ಕು ನಾಳ್', 'अधोमुख दिन', 'అధోముఖ దినం', 'অধোমুখ দিন'][idx]);
   lookup.set('mel nokku naal', ['Mel Nokku Naal', 'மேல் நோக்கு நாள்', 'ಮೇಲ್ ನೋಕ್ಕು ನಾಳ್', 'ऊर्ध्वमुख दिन', 'ఊర్ధ్వముఖ దినం', 'ঊর্ধ্বমুখ দিন'][idx]);
   lookup.set('sama nokku naal', ['Sama Nokku Naal', 'சம நோக்கு நாள்', 'ಸಮ ನೋಕ್ಕು ನಾಳ್', 'सममुख दिन', 'సమముఖ దినం', 'সমমুখ দিন'][idx]);
+  lookup.set('no moonrise', ['No Moonrise', 'சந்திரோதயம் இல்லை', 'ಚಂದ್ರೋದಯವಿಲ್ಲ', 'चन्द्रोदय नहीं', 'చంద్రోదయం లేదు', 'চন্দ্রোদয় নেই'][idx]);
+  lookup.set('no moonset', ['No Moonset', 'சந்திராஸ்தமனம் இல்லை', 'ಚಂದ್ರಾಸ್ತವಿಲ್ಲ', 'चन्द्रास्त नहीं', 'చంద్రాస్తమయం లేదు', 'চন্দ্রাস্ত নেই'][idx]);
 
   const keys = Array.from(lookup.keys()).sort((a, b) => b.length - a.length);
   const re = new RegExp(`(?<![A-Za-z])(${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![A-Za-z])`, 'gi');
@@ -636,8 +638,8 @@ export function renderLocalizedWhatsappTemplate(tpl, panchang, lang = 'en') {
     '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '',
     '{{sunrise}}': panchang?.sunMoonTimes?.sunrise || '',
     '{{sunset}}': panchang?.sunMoonTimes?.sunset || '',
-    '{{moonrise}}': panchang?.sunMoonTimes?.moonrise || '',
-    '{{moonset}}': panchang?.sunMoonTimes?.moonset || '',
+    '{{moonrise}}': loc(panchang?.sunMoonTimes?.moonrise || ''),
+    '{{moonset}}': loc(panchang?.sunMoonTimes?.moonset || ''),
     '{{url}}': 'https://astrojit.co.in/',
   };
   let out = String(tpl || '');

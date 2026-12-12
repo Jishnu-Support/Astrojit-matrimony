@@ -3579,16 +3579,22 @@ function getDailyPanchangam(dateStr, options = {}) {
   const abhijitMuhurat = `${formatTime12Hr(solarNoonDec - muhurtaHalf)} - ${formatTime12Hr(solarNoonDec + muhurtaHalf)}`;
   const brahmaMuhurat = `${formatTime12Hr(tSunrise - 1.6)} - ${formatTime12Hr(tSunrise - 0.8)}`;
 
-  // Astronomical Moonrise & Moonset via astronomy-engine Observer
-  let moonriseStr = '01:30 PM';
-  let moonsetStr = '01:15 AM';
+  // Astronomical Moonrise & Moonset via astronomy-engine Observer (strictly within local calendar day 00:00–23:59)
+  let moonriseStr = 'No Moonrise';
+  let moonsetStr = 'No Moonset';
   try {
     const observer = new Astronomy.Observer(lat, lon, 0);
-    const localMidnightUtc = new Date(Date.UTC(year, month - 1, day, 0, 0, 0) - utcOffset * 3600000);
-    const moonRiseEvt = Astronomy.SearchRiseSet(Astronomy.Body.Moon, observer, +1, localMidnightUtc, 1.2);
-    const moonSetEvt = Astronomy.SearchRiseSet(Astronomy.Body.Moon, observer, -1, localMidnightUtc, 1.2);
-    if (moonRiseEvt?.date) moonriseStr = formatUtcDateToLocal12Hr(moonRiseEvt.date, utcOffset) || moonriseStr;
-    if (moonSetEvt?.date) moonsetStr = formatUtcDateToLocal12Hr(moonSetEvt.date, utcOffset) || moonsetStr;
+    const localMidnightUtcMs = Date.UTC(year, month - 1, day, 0, 0, 0) - utcOffset * 3600000;
+    const nextLocalMidnightUtcMs = localMidnightUtcMs + 86400000;
+    const localMidnightUtc = new Date(localMidnightUtcMs);
+    const moonRiseEvt = Astronomy.SearchRiseSet(Astronomy.Body.Moon, observer, +1, localMidnightUtc, 1.0);
+    const moonSetEvt = Astronomy.SearchRiseSet(Astronomy.Body.Moon, observer, -1, localMidnightUtc, 1.0);
+    if (moonRiseEvt?.date && moonRiseEvt.date.getTime() >= localMidnightUtcMs && moonRiseEvt.date.getTime() < nextLocalMidnightUtcMs) {
+      moonriseStr = formatUtcDateToLocal12Hr(moonRiseEvt.date, utcOffset) || moonriseStr;
+    }
+    if (moonSetEvt?.date && moonSetEvt.date.getTime() >= localMidnightUtcMs && moonSetEvt.date.getTime() < nextLocalMidnightUtcMs) {
+      moonsetStr = formatUtcDateToLocal12Hr(moonSetEvt.date, utcOffset) || moonsetStr;
+    }
   } catch {
     // Fallback preserved above
   }

@@ -1,7 +1,7 @@
 /**
  * Complete Daily Panchangam -> WhatsApp Alert Placeholder Builder
- * Computes every single line & section displayed in DailyPanchangam.jsx
- * so the Super Admin Format Studio and Daily Panchangam Alerts stay 100% in sync.
+ * Formats every Daily Panchangam line & section into clean, attractive,
+ * properly aligned WhatsApp-ready text in all 6 languages.
  */
 import { buildSankalpamData } from './sankalpamHelper';
 import {
@@ -12,12 +12,21 @@ import {
 } from './taraChandrabalam';
 
 const GANESHA_SLOKA = {
-  en: 'Om Sri Ganeshaya Namah — Shuklambaradharam Vishnum Shashivarnam Chaturbhujam | Prasannavadanam Dhyayet Sarva Vighnopashantaye ||',
-  ta: 'ஓம் ஸ்ரீ கணேசாய நம: — சுக்லாம்பரதரம் விஷ்ணும் சசிவர்ணம் சதுர்புஜம் | ப்ரஸன்ன வதனம் த்யாயேத் ஸர்வ விக்னோப சாந்தயே ||',
-  kn: 'ಓಂ ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ — ಶುಕ್ಲಾಂಬರಧರಂ ವಿಷ್ಣುಂ ಶಶಿವರ್ಣಂ ಚತುರ್ಭುಜಂ | ಪ್ರಸನ್ನವದನಂ ಧ್ಯಾಯೇತ್ ಸರ್ವ ವಿಘ್ನೋಪಶಾಂತಯೇ ||',
-  hi: 'ॐ श्री गणेशाय नमः — शुक्लाम्बरधरं विष्णुं शशिवर्णं चतुर्भुजम् | प्रसन्नवदनं ध्यायेत् सर्वविघ्नोपशान्तये ||',
-  te: 'ఓం శ్రీ గణేశాయ నమః — శుక్లాంబరధరం విష్ణుం శశివర్ణం చతుర్భుజం | ప్రసన్నవదనం ధ్యాయేత్ సర్వ విఘ్నోపశాంతయే ||',
-  bn: 'ওঁ শ্রী গণেশায় নমঃ — শুক্লাম্বরধরং বিষ্ণুং শশিবর্ণং চতুর্ভুজম্ | প্রসন্নবদনং ধ্যায়্যেৎ সর্ববিঘ্নোপশান্তয়ে ||',
+  en: `🕉️ *Om Sri Ganeshaya Namah*\n_Shuklambaradharam Vishnum_\n_Shashivarnam Chaturbhujam |_\n_Prasannavadanam Dhyayet_\n_Sarva Vighnopashantaye ||_`,
+  ta: `🕉️ *ஓம் ஸ்ரீ கணேசாய நம:*\n_சுக்லாம்பரதரம் விஷ்ணும்_\n_சசிவர்ணம் சதுர்புஜம் |_\n_ப்ரஸன்ன வதனம் த்யாயேத்_\n_ஸர்வ விக்னோப சாந்தயே ||_`,
+  kn: `🕉️ *ಓಂ ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ*\n_ಶುಕ್ಲಾಂಬರಧರಂ ವಿಷ್ಣುಂ_\n_ಶಶಿವರ್ಣಂ ಚತುರ್ಭುಜಂ |_\n_ಪ್ರಸನ್ನವದನಂ ಧ್ಯಾಯೇತ್_\n_ಸರ್ವ ವಿಘ್ನೋಪಶಾಂತಯೇ ||_`,
+  hi: `🕉️ *ॐ श्री गणेशाय नमः*\n_शुक्लाम्बरधरं विष्णुं_\n_शशिवर्णं चतुर्भुजम् |_\n_प्रसन्नवदनं ध्यायेत्_\n_सर्वविघ्नोपशान्तये ||_`,
+  te: `🕉️ *ఓం శ్రీ గణేశాయ నమః*\n_శుక్లాంబరధరం విష్ణుం_\n_శశివర్ణం చతుర్భుజం |_\n_ప్రసన్నవదనం ధ్యాయేత్_\n_సర్వ విఘ్నోపశాంతయే ||_`,
+  bn: `🕉️ *ওঁ শ্রী গণেশায় নমঃ*\n_শুক্লাম্বরধরং বিষ্ণুং_\n_শশিবর্ণং চতুর্ভুজম্ |_\n_প্রসন্নবদনং ধ্যায়্যেৎ_\n_সর্ববিঘ্নোপশান্তয়ে ||_`,
+};
+
+const ISHTA_DEVATA_LABEL = {
+  en: 'Ishta Devata',
+  ta: 'இஷ்ட தெய்வம்',
+  kn: 'ಇಷ್ಟ ದೇವತೆ',
+  hi: 'इष्ट देवता',
+  te: 'ఇష్ట దేవత',
+  bn: 'ইষ্ট দেবতা',
 };
 
 const HORA_CYCLE = [
@@ -156,10 +165,22 @@ export function buildExtendedPanchangFields(panchang, lang = 'en', loc = (v) => 
   const shakaSamvat = panchang?.astronomicalData?.shakaSamvat || '';
   const vikramSamvat = panchang?.astronomicalData?.vikramSamvat || '';
 
+  // Professionally aligned WhatsApp Sankalpam:
+  // - Omits "Sri Parameshwara Preethyartham" and leaves a clean blank space (______________)
+  // - Highlights *(Ishta Devata)* in brackets
   let sankalpamText = '';
   if (sankalpamInfo) {
-    const pillarLine = sankalpamInfo.pillars.map((p) => `${p.value} ${p.suffix}`.trim()).join(', ');
-    sankalpamText = `${sankalpamInfo.ui.opening} ${sankalpamInfo.preethyartham} ${sankalpamInfo.ui.preamble} ${pillarLine} — ${sankalpamInfo.ui.closingPre} ${sankalpamInfo.deityText} ${sankalpamInfo.ui.closingPost}`.replace(/\s+/g, ' ').trim();
+    const ishtaLabel = ISHTA_DEVATA_LABEL[lang] || ISHTA_DEVATA_LABEL.en;
+    const p = sankalpamInfo.pillars;
+    const line1Pillars = p.slice(0, 5).map((item) => `*${item.value}* ${item.suffix}`.trim()).join(', ');
+    const line2Pillars = p.slice(5, 10).map((item) => `*${item.value}* ${item.suffix}`.trim()).join(', ');
+    sankalpamText = [
+      `${sankalpamInfo.ui.opening} ______________,`,
+      `_${sankalpamInfo.ui.preamble}_`,
+      `• ${line1Pillars}`,
+      `• ${line2Pillars}`,
+      `${sankalpamInfo.ui.closingPre} *(${ishtaLabel})* ${sankalpamInfo.ui.closingPost}`,
+    ].join('\n');
   }
 
   // 2. Chandrashtamam & Vratam
@@ -213,7 +234,7 @@ export function buildExtendedPanchangFields(panchang, lang = 'en', loc = (v) => 
           ? `${panchang.nokkuNaal.endTime} பிறகு: ${panchang.nokkuNaal.next.ta} (${panchang.nokkuNaal.next.nakNameTa})`
           : `After ${panchang.nokkuNaal.endTime}: ${loc(panchang.nokkuNaal.next.en)} (${loc(panchang.nokkuNaal.next.nakNameEn)})`)
       : '';
-    nokkuNaalDetails = [desc, nextStr].filter(Boolean).join(' | ');
+    nokkuNaalDetails = [desc, nextStr].filter(Boolean).join('\n  ↳ ');
   }
 
   let amirthathiPeriods = '';
@@ -224,56 +245,58 @@ export function buildExtendedPanchangFields(panchang, lang = 'en', loc = (v) => 
       const nak = isTa ? (per.nakNameTa || per.nakNameEn || '') : loc(per.nakNameEn || '');
       const end = per.endTime === 'Next Sunrise' && isTa ? 'மறுநாள் உதயம்' : (per.endTime || '');
       const range = per.startTime && end ? ` (${per.startTime} → ${end})` : '';
-      return `${title}${nak ? ` [${nak}]` : ''}${range}`;
-    }).join(' | ');
+      return `• *${title}*${nak ? ` — ${nak}` : ''}${range}`;
+    }).join('\n');
   }
 
-  // 4. Best Times Today (Smart Muhurtham Finder)
+  // 4. Best Times Today (Smart Muhurtham Finder — clean bulleted lines)
   const bestTimesToday = Array.isArray(panchang?.bestTimesToday) && panchang.bestTimesToday.length > 0
     ? panchang.bestTimesToday.map((slot, i) => (
-        `${i + 1}. ${isTa ? (slot.labelTa || slot.labelEn) : slot.labelEn}: ${slot.time}`
-      )).join(' | ')
+        `${i + 1}. *${isTa ? (slot.labelTa || slot.labelEn) : slot.labelEn}:* ${slot.time}`
+      )).join('\n')
     : '';
 
-  // 5. Subha Neram (Subha Horaikal)
+  // 5. Subha Neram (Subha Horaikal — clean aligned lines)
   const subha = SUBHA_TABLE[dow] || SUBHA_TABLE[0];
   const subhaHoraikal = isTa
-    ? `காலை: ${subha.morningTa} | பகல்: ${subha.afternoonTa} | இரவு: ${subha.nightTa} (${subha.actTa})`
-    : `Morning: ${subha.morningEn} | Afternoon: ${subha.afternoonEn} | Night: ${subha.nightEn} (${subha.actEn})`;
+    ? `• காலை: ${subha.morningTa}\n• பகல்: ${subha.afternoonTa}\n• இரவு: ${subha.nightTa}\n• _சுப காரியங்கள்:_ ${subha.actTa}`
+    : `• Morning: ${subha.morningEn}\n• Afternoon: ${subha.afternoonEn}\n• Night: ${subha.nightEn}\n• _Best For:_ ${subha.actEn}`;
 
   // 6. Gowri Nalla Neram — Full Daytime & Nighttime Auspicious Slots
   const gowriDaySlots = (GOWRI_DAY[dow] || GOWRI_DAY[0])
     .map((k, idx) => ({ time: GOWRI_DAY_SLOTS[idx], ...GOWRI_META[k] }))
     .filter((s) => s.auspicious)
-    .map((s) => `${s.time} (${isTa ? s.ta : s.en})`)
-    .join(', ');
+    .map((s) => `• ${s.time} (${isTa ? s.ta : s.en})`)
+    .join('\n');
 
   const gowriNightSlots = (GOWRI_NIGHT[dow] || GOWRI_NIGHT[0])
     .map((k, idx) => ({ time: GOWRI_NIGHT_SLOTS[idx], ...GOWRI_META[k] }))
     .filter((s) => s.auspicious)
-    .map((s) => `${s.time} (${isTa ? s.ta : s.en})`)
-    .join(', ');
+    .map((s) => `• ${s.time} (${isTa ? s.ta : s.en})`)
+    .join('\n');
 
-  // 7. Daily 12 Lagna Transition Table
-  const lagnaTransitions = Array.isArray(panchang?.lagnaTransitions) && panchang.lagnaTransitions.length > 0
-    ? panchang.lagnaTransitions.map((lg) => {
-        const rObj = RASI_LIST[lg.rasiIndex];
-        const rName = isTa ? (rObj?.ta || lg.rasiTamil || lg.rasiName) : loc(rObj?.en || lg.rasiName);
-        return `${rName}: ${lg.startTime}–${lg.endTime}`;
-      }).join(' | ')
-    : '';
+  // 7. Daily 12 Lagna Transition Table (clean 2-per-line pairs)
+  let lagnaTransitions = '';
+  if (Array.isArray(panchang?.lagnaTransitions) && panchang.lagnaTransitions.length > 0) {
+    const items = panchang.lagnaTransitions.map((lg) => {
+      const rObj = RASI_LIST[lg.rasiIndex];
+      const rName = isTa ? (rObj?.ta || lg.rasiTamil || lg.rasiName) : loc(rObj?.en || lg.rasiName);
+      return `• *${rName}:* ${lg.startTime} – ${lg.endTime}`;
+    });
+    lagnaTransitions = items.join('\n');
+  }
 
-  // 8. Day & Night Graha Horai Schedules
+  // 8. Day & Night Graha Horai Schedules (clean aligned lines)
   const startIdx = DAY_START_HORA_IDX[dow] ?? 0;
   const dayGrahaHorai = Array.from({ length: 12 }, (_, i) => {
     const h = HORA_CYCLE[(startIdx + i) % 7];
-    return `${fmtHour12(6 + i)}–${fmtHour12(7 + i)}: ${isTa ? h.ta : loc(h.en)}`;
-  }).join(' | ');
+    return `• ${fmtHour12(6 + i)} – ${fmtHour12(7 + i)} : *${isTa ? h.ta : loc(h.en)}*`;
+  }).join('\n');
 
   const nightGrahaHorai = Array.from({ length: 12 }, (_, i) => {
     const h = HORA_CYCLE[(startIdx + 12 + i) % 7];
-    return `${fmtHour12(18 + i)}–${fmtHour12(19 + i)}: ${isTa ? h.ta : loc(h.en)}`;
-  }).join(' | ');
+    return `• ${fmtHour12(18 + i)} – ${fmtHour12(19 + i)} : *${isTa ? h.ta : loc(h.en)}*`;
+  }).join('\n');
 
   return {
     '{{ganeshaSloka}}': GANESHA_SLOKA[lang] || GANESHA_SLOKA.en,

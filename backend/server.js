@@ -3251,8 +3251,8 @@ function renderWhatsappTemplate(tpl, panchang, lang = 'en') {
     : '';
   const map = {
     '{{ganeshaSloka}}': isTa
-      ? 'ஓம் ஸ்ரீ கணேசாய நம: — சுக்லாம்பரதரம் விஷ்ணும் சசிவர்ணம் சதுர்புஜம் | ப்ரஸன்ன வதனம் த்யாயேத் ஸர்வ விக்னோப சாந்தயே ||'
-      : 'Om Sri Ganeshaya Namah — Shuklambaradharam Vishnum Shashivarnam Chaturbhujam | Prasannavadanam Dhyayet Sarva Vighnopashantaye ||',
+      ? '🕉️ *ஓம் ஸ்ரீ கணேசாய நம:*\n_சுக்லாம்பரதரம் விஷ்ணும்_\n_சசிவர்ணம் சதுர்புஜம் |_\n_ப்ரஸன்ன வதனம் த்யாயேத்_\n_ஸர்வ விக்னோப சாந்தயே ||_'
+      : '🕉️ *Om Sri Ganeshaya Namah*\n_Shuklambaradharam Vishnum_\n_Shashivarnam Chaturbhujam |_\n_Prasannavadanam Dhyayet_\n_Sarva Vighnopashantaye ||_',
     '{{date}}': panchang?.formattedDate || new Date().toLocaleDateString(),
     '{{tamilDate}}': isTa ? (panchang?.tamilDate?.fullTa || panchang?.tamilDate?.fullEn || '') : (panchang?.tamilDate?.fullEn || ''),
     '{{city}}': panchang?.city || 'Chennai',

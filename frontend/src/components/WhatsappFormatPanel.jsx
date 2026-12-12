@@ -203,11 +203,17 @@ function buildPresets(lang) {
       bless: '_May today bring you peace, clarity, and auspicious success in all your endeavors._',
       date: 'Date', tdate: 'Tamil Date', city: 'City', vaara: 'Vaara', lord: 'Lord',
       tithi: 'Tithi', ends: 'Ends', nak: 'Nakshatra', yoga: 'Yoga', karana: 'Karana',
-      amir: 'Amirthathi Yogam', nokku: 'Nokku Naal', soolam: 'Soolam',
+      samvat: 'Samvatsara', shaka: 'Shaka', masa: 'Masa', ayana: 'Ayana', ritu: 'Ritu',
+      sankalpam: 'Daily Puja Sankalpam', chandra: 'Chandrashtamam', vratam: 'Vratam & Special Days',
+      amir: 'Amirthathi Yogam', nokku: 'Nokku Naal', soolam: 'Soolam & Pariharam',
       ausp: 'Auspicious Timings', nallaAm: 'Nalla Neram (AM)', nallaPm: 'Nalla Neram (PM)',
-      gowri: 'Gowri Nalla Neram', abhijit: 'Abhijit Muhurat', brahma: 'Brahma Muhurat',
+      gowri: 'Gowri Nalla Neram', gowriDay: 'Daytime Gowri Slots', gowriNight: 'Nighttime Gowri Slots',
+      abhijit: 'Abhijit Muhurat', brahma: 'Brahma Muhurat', amrit: 'Amrit Kalam',
+      bestTimes: 'Best Time Today', subha: 'Subha Neram (Horaikal)',
       inausp: 'Inauspicious Timings', rahu: 'Rahu Kalam', yama: 'Yamagandam', kuli: 'Kuligai',
-      sun: 'Sunrise', set: 'Sunset', footer: 'Live Panchangam & Horoscope',
+      sunMoon: 'Sun & Moon Timings', sun: 'Sunrise', set: 'Sunset', mrise: 'Moonrise', mset: 'Moonset',
+      lagnas: 'Daily 12 Lagna Timings', dayHorai: 'Day Graha Horai (6 AM – 6 PM)', nightHorai: 'Night Graha Horai (6 PM – 6 AM)',
+      footer: 'Live Panchangam & Horoscope',
     },
     ta: {
       title: 'ஆஸ்ட்ரோஜித் தினசரி வேத பஞ்சாங்கம்',
@@ -216,11 +222,17 @@ function buildPresets(lang) {
       bless: '_இன்றைய நாள் உங்களுக்கு அமைதி, ஆரோக்கியம் மற்றும் அனைத்து சுப காரிய வெற்றியையும் தரட்டும்!_',
       date: 'தேதி', tdate: 'தமிழ் தேதி', city: 'இடம்', vaara: 'கிழமை', lord: 'அதிபதி',
       tithi: 'திதி', ends: 'முடிவு', nak: 'நட்சத்திரம்', yoga: 'யோகம்', karana: 'கரணம்',
-      amir: 'அமிர்தாதி யோகம்', nokku: 'நோக்கு நாள்', soolam: 'சூலம்',
+      samvat: 'வருடம்', shaka: 'சக வருடம்', masa: 'மாதம்', ayana: 'அயனம்', ritu: 'ருது',
+      sankalpam: 'தினசரி பூஜை சங்கல்பம்', chandra: 'சந்திராஷ்டமம்', vratam: 'விரதம் / விசேஷ நாட்கள்',
+      amir: 'அமிர்தாதி யோகம்', nokku: 'நோக்கு நாள்', soolam: 'சூலம் & பரிகாரம்',
       ausp: 'சுப நேரங்கள்', nallaAm: 'காலை நல்ல நேரம்', nallaPm: 'மாலை நல்ல நேரம்',
-      gowri: 'கௌரி நல்ல நேரம்', abhijit: 'அபிஜித் முகூர்த்தம்', brahma: 'பிரம்ம முகூர்த்தம்',
+      gowri: 'கௌரி நல்ல நேரம்', gowriDay: 'பகல் கௌரி நல்ல நேரம்', gowriNight: 'இரவு கௌரி நல்ல நேரம்',
+      abhijit: 'அபிஜித் முகூர்த்தம்', brahma: 'பிரம்ம முகூர்த்தம்', amrit: 'அமிர்த காலம்',
+      bestTimes: 'இன்றைய சிறந்த சுப நேரங்கள்', subha: 'சுப நேரம் (சுபஹோரைகள்)',
       inausp: 'தவிர்க்க வேண்டிய நேரங்கள்', rahu: 'இராகு காலம்', yama: 'எமகண்டம்', kuli: 'குளிகை',
-      sun: 'சூரியோதயம்', set: 'சூரியாஸ்தமனம்', footer: 'நேரலை பஞ்சாங்கம் & ஜாதகம்',
+      sunMoon: 'சூரிய & சந்திர உதய/அஸ்தமனம்', sun: 'சூரியோதயம்', set: 'சூரியாஸ்தமனம்', mrise: 'சந்திரோதயம்', mset: 'சந்திராஸ்தமனம்',
+      lagnas: 'இன்றைய 12 லக்ன நேரங்கள்', dayHorai: 'பகல் கிரக ஹோரை (6 AM – 6 PM)', nightHorai: 'இரவு கிரக ஹோரை (6 PM – 6 AM)',
+      footer: 'நேரலை பஞ்சாங்கம் & ஜாதகம்',
     },
     kn: {
       title: 'ಆಸ್ಟ್ರೋಜಿತ್ ದೈನಂದಿನ ವೈದಿಕ ಪಂಚಾಂಗ',
@@ -229,11 +241,17 @@ function buildPresets(lang) {
       bless: '_ಇಂದಿನ ದಿನವು ನಿಮಗೆ ಸುಖ, ಶಾಂತಿ ಮತ್ತು ಸಮೃದ್ಧಿಯನ್ನು ತರಲಿ!_',
       date: 'ದಿನಾಂಕ', tdate: 'ತಮಿಳು ದಿನಾಂಕ', city: 'ಸ್ಥಳ', vaara: 'ವಾರ', lord: 'ಅಧಿಪತಿ',
       tithi: 'ತಿಥಿ', ends: 'ಅಂತ್ಯ', nak: 'ನಕ್ಷತ್ರ', yoga: 'ಯೋಗ', karana: 'ಕರಣ',
-      amir: 'ಅಮೃತಾದಿ ಯೋಗ', nokku: 'ನೋಕ್ಕು ನಾಳ್', soolam: 'ಶೂಲ',
+      samvat: 'ಸಂವತ್ಸರ', shaka: 'ಶಕ', masa: 'ಮಾಸ', ayana: 'ಅಯನ', ritu: 'ಋತು',
+      sankalpam: 'ದೈನಂದಿನ ಪೂಜಾ ಸಂಕಲ್ಪ', chandra: 'ಚಂದ್ರಾಷ್ಟಮ', vratam: 'ವ್ರತ & ವಿಶೇಷ ದಿನಗಳು',
+      amir: 'ಅಮೃತಾದಿ ಯೋಗ', nokku: 'ನೋಕ್ಕು ನಾಳ್', soolam: 'ಶೂಲ & ಪರಿಹಾರ',
       ausp: 'ಶುಭ ಸಮಯಗಳು', nallaAm: 'ಬೆಳಗಿನ ಒಳ್ಳೆಯ ಸಮಯ', nallaPm: 'ಸಂಜೆಯ ಒಳ್ಳೆಯ ಸಮಯ',
-      gowri: 'ಗೌರಿ ಶುಭ ಸಮಯ', abhijit: 'ಅಭಿಜಿತ್ ಮುಹೂರ್ತ', brahma: 'ಬ್ರಹ್ಮ ಮುಹೂರ್ತ',
+      gowri: 'ಗೌರಿ ಶುಭ ಸಮಯ', gowriDay: 'ಹಗಲು ಗೌರಿ ಶುಭ ಸಮಯ', gowriNight: 'ರಾತ್ರಿ ಗೌರಿ ಶುಭ ಸಮಯ',
+      abhijit: 'ಅಭಿಜಿತ್ ಮುಹೂರ್ತ', brahma: 'ಬ್ರಹ್ಮ ಮುಹೂರ್ತ', amrit: 'ಅಮೃತ ಕಾಲ',
+      bestTimes: 'ಇಂದಿನ ಉತ್ತಮ ಸಮಯಗಳು', subha: 'ಶುಭ ಹೋರೆಗಳು',
       inausp: 'ಅಶುಭ ಸಮಯಗಳು', rahu: 'ರಾಹು ಕಾಲ', yama: 'ಯಮಗಂಡ ಕಾಲ', kuli: 'ಗುಳಿಕ ಕಾಲ',
-      sun: 'ಸೂರ್ಯೋದಯ', set: 'ಸೂರ್ಯಾಸ್ತ', footer: 'ದೈನಂದಿನ ಪಂಚಾಂಗ & ಕುಂಡಲಿ',
+      sunMoon: 'ಸೂರ್ಯ ಮತ್ತು ಚಂದ್ರ ಸಮಯ', sun: 'ಸೂರ್ಯೋದಯ', set: 'ಸೂರ್ಯಾಸ್ತ', mrise: 'ಚಂದ್ರೋದಯ', mset: 'ಚಂದ್ರಾಸ್ತ',
+      lagnas: '12 ಲಗ್ನ ಸಮಯ ಪಟ್ಟಿ', dayHorai: 'ಹಗಲು ಗ್ರಹ ಹೋರೆ (6 AM – 6 PM)', nightHorai: 'ರಾತ್ರಿ ಗ್ರಹ ಹೋರೆ (6 PM – 6 AM)',
+      footer: 'ದೈನಂದಿನ ಪಂಚಾಂಗ & ಕುಂಡಲಿ',
     },
     hi: {
       title: 'एस्ट्रोजित दैनिक वैदिक पंचांग',
@@ -242,11 +260,17 @@ function buildPresets(lang) {
       bless: '_आपका दिन शुभ, समृद्ध एवं मंगलमय हो!_',
       date: 'दिनांक', tdate: 'तमिल तिथि', city: 'स्थान', vaara: 'वार', lord: 'स्वामी',
       tithi: 'तिथि', ends: 'समाप्ति', nak: 'नक्षत्र', yoga: 'योग', karana: 'करण',
-      amir: 'अमृतादि योग', nokku: 'नोक्कु नाल', soolam: 'दिशा शूल',
+      samvat: 'संवत्सर', shaka: 'शक', masa: 'मास', ayana: 'अयन', ritu: 'ऋतु',
+      sankalpam: 'दैनिक पूजा संकल्प', chandra: 'चंद्राष्टम', vratam: 'व्रत व विशेष पर्व',
+      amir: 'अमृतादि योग', nokku: 'नोक्कु नाल', soolam: 'दिशा शूल व उपाय',
       ausp: 'शुभ समय', nallaAm: 'प्रातः शुभ समय', nallaPm: 'सायं शुभ समय',
-      gowri: 'गौरी शुभ समय', abhijit: 'अभिजीत मुहूर्त', brahma: 'ब्रह्म मुहूर्त',
+      gowri: 'गौरी शुभ समय', gowriDay: 'दिन के गौरी शुभ समय', gowriNight: 'रात्रि के गौरी शुभ समय',
+      abhijit: 'अभिजीत मुहूर्त', brahma: 'ब्रह्म मुहूर्त', amrit: 'अमृत काल',
+      bestTimes: 'आज के सर्वश्रेष्ठ समय', subha: 'शुभ होरा समय',
       inausp: 'अशुभ समय', rahu: 'राहु काल', yama: 'यमगंडम', kuli: 'गुलिक काल',
-      sun: 'सूर्योदय', set: 'सूर्यास्त', footer: 'दैनिक पंचांग एवं कुंडली',
+      sunMoon: 'सूर्य एवं चंद्र समय', sun: 'सूर्योदय', set: 'सूर्यास्त', mrise: 'चन्द्रोदय', mset: 'चन्द्रास्त',
+      lagnas: '12 लग्न समय सारणी', dayHorai: 'दिन ग्रह होरा (6 AM – 6 PM)', nightHorai: 'रात्रि ग्रह होरा (6 PM – 6 AM)',
+      footer: 'दैनिक पंचांग एवं कुंडली',
     },
     te: {
       title: 'ఆస్ట్రోజిత్ రోజువారీ వైదిక పంచాంగం',
@@ -255,11 +279,17 @@ function buildPresets(lang) {
       bless: '_ఈ రోజు మీకు సుఖశాంతులు మరియు సకల శుభాలు కలుగుగాక!_',
       date: 'తేదీ', tdate: 'తమిళ తేదీ', city: 'నగరం', vaara: 'వారం', lord: 'అధిపతి',
       tithi: 'తిథి', ends: 'ముగింపు', nak: 'నక్షత్రం', yoga: 'యోగం', karana: 'కరణం',
-      amir: 'అమృతాది యోగం', nokku: 'నోక్కు నాళ్', soolam: 'శూలం',
+      samvat: 'సంవత్సరం', shaka: 'శక', masa: 'మాసం', ayana: 'అయనం', ritu: 'ఋతువు',
+      sankalpam: 'దైనిక పూజా సంకల్పం', chandra: 'చంద్రాష్టమం', vratam: 'వ్రతం & విశేష దినాలు',
+      amir: 'అమృతాది యోగం', nokku: 'నోక్కు నాళ్', soolam: 'శూలం & పరిహారం',
       ausp: 'శుభ సమయాలు', nallaAm: 'ఉదయం మంచి సమయం', nallaPm: 'సాయంత్రం మంచి సమయం',
-      gowri: 'గౌరీ శుభ సమయం', abhijit: 'అభిజిత్ ముహూర్తం', brahma: 'బ్రహ్మ ముహూర్తం',
+      gowri: 'గౌరీ శుభ సమయం', gowriDay: 'పగలు గౌరీ శుభ సమయాలు', gowriNight: 'రాత్రి గౌరీ శుభ సమయాలు',
+      abhijit: 'అభిజిత్ ముహూర్తం', brahma: 'బ్రహ్మ ముహూర్తం', amrit: 'అమృత కాలం',
+      bestTimes: 'నేటి ఉత్తమ సమయాలు', subha: 'శుభ హోరలు',
       inausp: 'అశుభ సమయాలు', rahu: 'రాహు కాలం', yama: 'యమగండం', kuli: 'గుళిక కాలం',
-      sun: 'సూర్యోదయం', set: 'సూర్యాస్తమయం', footer: 'ప్రత్యక్ష పంచాంగం & కుండలి',
+      sunMoon: 'సూర్య & చంద్ర సమయాలు', sun: 'సూర్యోదయం', set: 'సూర్యాస్తమయం', mrise: 'చంద్రోదయం', mset: 'చంద్రాస్తమయం',
+      lagnas: '12 లగ్న సమయ పట్టిక', dayHorai: 'పగలు గ్రహ హోర (6 AM – 6 PM)', nightHorai: 'రాత్రి గ్రహ హోర (6 PM – 6 AM)',
+      footer: 'ప్రత్యక్ష పంచాంగం & కుండలి',
     },
     bn: {
       title: 'অ্যাস্ট্রোজিত দৈনিক বৈদিক পঞ্জিকা',
@@ -268,11 +298,17 @@ function buildPresets(lang) {
       bless: '_আপনার দিনটি শুভ, শান্তিময় ও কল্যাণময় হোক!_',
       date: 'তারিখ', tdate: 'তামিল তারিখ', city: 'স্থান', vaara: 'বার', lord: 'অধিপতি',
       tithi: 'তিথি', ends: 'শেষ', nak: 'নক্ষত্র', yoga: 'যোগ', karana: 'করণ',
-      amir: 'অমৃতাদি যোগ', nokku: 'নোক্কু নাল', soolam: 'শূল',
+      samvat: 'সংবৎসর', shaka: 'শকাব্দ', masa: 'মাস', ayana: 'অয়ন', ritu: 'ঋতু',
+      sankalpam: 'দৈনিক পূজা সঙ্কল্প', chandra: 'চন্দ্রাষ্টম', vratam: 'ব্রত ও বিশেষ দিন',
+      amir: 'অমৃতাদি যোগ', nokku: 'নোক্কু নাল', soolam: 'শূল ও প্রতিকার',
       ausp: 'শুভ সময়', nallaAm: 'সকালের শুভ সময়', nallaPm: 'বিকেলের শুভ সময়',
-      gowri: 'গৌরী শুভ সময়', abhijit: 'অভিজিৎ মুহূর্ত', brahma: 'ব্রহ্ম মুহূর্ত',
+      gowri: 'গৌরী শুভ সময়', gowriDay: 'দিনের গৌরী শুভ সময়', gowriNight: 'রাতের গৌরী শুভ সময়',
+      abhijit: 'অভিজিৎ মুহূর্ত', brahma: 'ব্রহ্ম মুহূর্ত', amrit: 'অমৃত কাল',
+      bestTimes: 'আজকের সেরা শুভ সময়', subha: 'শুভ হোরা সময়',
       inausp: 'অশুভ সময়', rahu: 'রাহু কাল', yama: 'যমগণ্ডম', kuli: 'গুলিক কাল',
-      sun: 'সূর্যোদয়', set: 'সূর্যাস্ত', footer: 'লাইভ পঞ্জিকা ও কুষ্ঠি',
+      sunMoon: 'সূর্য ও চন্দ্র সময়', sun: 'সূর্যোদয়', set: 'সূর্যাস্ত', mrise: 'চন্দ্রোদয়', mset: 'চন্দ্রাস্ত',
+      lagnas: '১২ লগ্ন সময়সূচী', dayHorai: 'দিনের গ্রহ হোরা (6 AM – 6 PM)', nightHorai: 'রাতের গ্রহ হোরা (6 PM – 6 AM)',
+      footer: 'লাইভ পঞ্জিকা ও কুষ্ঠি',
     },
   };
   const d = L[lang] || L.en;
@@ -282,25 +318,25 @@ function buildPresets(lang) {
       id: 'compact',
       name: 'Compact',
       desc: 'Short & clean daily summary',
-      template: `🌟 *${d.title}*\n📅 ${d.date}: {{date}}\n☀️ ${d.vaara}: {{vaara}}\n🌕 ${d.tithi}: {{tithi}}\n⭐ ${d.nak}: {{nakshatra}}\n✨ ${d.abhijit}: {{abhijit}}\n⚠️ ${d.rahu}: {{rahu}}\n🌐 {{url}}`,
+      template: `🌟 *${d.title}*\n━━━━━━━━━━━━━━━━━━\n📅 *${d.date}:* {{date}}\n☀️ *${d.vaara}:* {{vaara}}\n🌕 *${d.tithi}:* {{tithi}}\n⭐ *${d.nak}:* {{nakshatra}}\n✨ *${d.abhijit}:* {{abhijit}}\n⚠️ *${d.rahu}:* {{rahu}}\n━━━━━━━━━━━━━━━━━━\n🌐 {{url}}`,
     },
     {
       id: 'standard',
       name: 'Standard Pro',
       desc: 'Structured with bold headers',
-      template: `🌟 *${d.title}* 🌟\n──────────────\n📅 *${d.date}:* {{date}} ({{tamilDate}})\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}}\n🌕 *${d.tithi}:* {{tithi}} (${d.ends}: {{tithiEnd}})\n⭐ *${d.nak}:* {{nakshatra}} (${d.ends}: {{nakshatraEnd}})\n🧘 *${d.yoga}:* {{yoga}} | *${d.karana}:* {{karana}}\n\n✨ *${d.ausp}*\n• ${d.nallaAm}: {{nallaNeramMorning}}\n• ${d.nallaPm}: {{nallaNeramEvening}}\n• ${d.abhijit}: {{abhijit}}\n\n⚠️ *${d.inausp}*\n• ${d.rahu}: {{rahu}}\n• ${d.yama}: {{yamagandam}}\n• ${d.kuli}: {{kuligai}}\n──────────────\n🌐 *${d.footer}:* {{url}}`,
+      template: `🌟 *${d.title}* 🌟\n━━━━━━━━━━━━━━━━━━\n📅 *${d.date}:* {{date}}\n🗓️ *${d.tdate}:* {{tamilDate}}\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}}\n\n🌕 *${d.tithi}:* {{tithi}} (${d.ends}: {{tithiEnd}})\n⭐ *${d.nak}:* {{nakshatra}} (${d.ends}: {{nakshatraEnd}})\n🧘 *${d.yoga}:* {{yoga}} | 📿 *${d.karana}:* {{karana}}\n\n✨ *${d.ausp}*\n• ${d.nallaAm}: {{nallaNeramMorning}}\n• ${d.nallaPm}: {{nallaNeramEvening}}\n• ${d.abhijit}: {{abhijit}}\n\n⚠️ *${d.inausp}*\n• ${d.rahu}: {{rahu}}\n• ${d.yama}: {{yamagandam}}\n• ${d.kuli}: {{kuligai}}\n━━━━━━━━━━━━━━━━━━\n🌐 *${d.footer}:* {{url}}`,
     },
     {
       id: 'full',
       name: 'Full Panchangam (All Lines)',
       desc: 'Every Daily Panchangam detail',
-      template: `🕉️ *${d.fullTitle}* 🕉️\n{{ganeshaSloka}}\n──────────────\n📅 *${d.date}:* {{date}}\n🗓️ *${d.tdate}:* {{tamilDate}}\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}} (${d.lord}: {{vaaraLord}}) — {{vaaraNature}}\n\n🌕 *${d.tithi}:* {{tithi}} ({{paksha}}) | {{tithiStart}} – {{tithiEnd}}\n⭐ *${d.nak}:* {{nakshatra}} (${d.lord}: {{nakshatraLord}}) | {{nakshatraStart}} – {{nakshatraEnd}}\n🧘 *${d.yoga}:* {{yoga}} ({{yogaNature}}) | {{yogaStart}} – {{yogaEnd}}\n📿 *${d.karana}:* {{karana}} ({{karanaType}}) | {{karanaStart}} – {{karanaEnd}}\n\n🗓️ *Samvatsara:* {{samvatsara}} (Shaka {{shakaSamvat}}) | *Masa:* {{masa}} | *Ayana:* {{ayana}} | *Ritu:* {{ritu}}\n🙏 *Sankalpam:* {{sankalpam}}\n\n🔴 *Chandrashtamam:* {{chandrashtamamRasi}} ({{chandrashtamamStars}})\n🙏 *Vratam:* {{vratam}}\n🔱 *${d.soolam}:* {{soolam}}\n🧭 *${d.nokku}:* {{nokkuNaal}} — {{nokkuNaalDetails}}\n🪷 *${d.amir}:* {{amirthathiPeriods}}\n\n*${d.ausp}*\n✨ ${d.nallaAm}: {{nallaNeramMorning}} | ${d.nallaPm}: {{nallaNeramEvening}}\n🌼 ${d.gowri}: {{gowriMorning}} | {{gowriEvening}}\n☀️ Gowri Day: {{gowriDaySlots}}\n🌙 Gowri Night: {{gowriNightSlots}}\n🌟 ${d.abhijit}: {{abhijit}} | 🕉️ ${d.brahma}: {{brahmaMuhurat}} | 💫 Amrit: {{amritKalam}}\n🏆 Best Times: {{bestTimesToday}}\n⏰ Subha Horaikal: {{subhaHoraikal}}\n\n*${d.inausp}*\n⚠️ ${d.rahu}: {{rahu}} | ⏱️ ${d.yama}: {{yamagandam}} | 🕰️ ${d.kuli}: {{kuligai}}\n\n🌅 ${d.sun}: {{sunrise}} | 🌇 ${d.set}: {{sunset}} | 🌙 {{moonrise}} | 🌚 {{moonset}}\n🧭 *12 Lagnas:* {{lagnaTransitions}}\n☀️ *Day Horai:* {{dayGrahaHorai}}\n🌙 *Night Horai:* {{nightGrahaHorai}}\n──────────────\n🌐 {{url}}`,
+      template: `✨ *${d.fullTitle}* ✨\n━━━━━━━━━━━━━━━━━━\n{{ganeshaSloka}}\n━━━━━━━━━━━━━━━━━━\n📅 *${d.date}:* {{date}}\n🗓️ *${d.tdate}:* {{tamilDate}}\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}} (${d.lord}: {{vaaraLord}})\n   _{{vaaraNature}}_\n\n🌕 *${d.tithi}:* {{tithi}} ({{paksha}})\n   ⏱️ {{tithiStart}} – {{tithiEnd}}\n⭐ *${d.nak}:* {{nakshatra}} (${d.lord}: {{nakshatraLord}})\n   ⏱️ {{nakshatraStart}} – {{nakshatraEnd}}\n🧘 *${d.yoga}:* {{yoga}} ({{yogaNature}})\n   ⏱️ {{yogaStart}} – {{yogaEnd}}\n📿 *${d.karana}:* {{karana}} ({{karanaType}})\n   ⏱️ {{karanaStart}} – {{karanaEnd}}\n\n🗓️ *${d.samvat}:* {{samvatsara}} (${d.shaka} {{shakaSamvat}})\n🌙 *${d.masa}:* {{masa}} | 🧭 *${d.ayana}:* {{ayana}} | 🍃 *${d.ritu}:* {{ritu}}\n\n🙏 *${d.sankalpam}*\n{{sankalpam}}\n\n━━━━━━━━━━━━━━━━━━\n🔴 *${d.chandra}:* {{chandrashtamamRasi}}\n   ⭐ {{chandrashtamamStars}}\n🙏 *${d.vratam}:* {{vratam}}\n🔱 *${d.soolam}:* {{soolam}}\n🧭 *${d.nokku}:* {{nokkuNaal}}\n   _{{nokkuNaalDetails}}_\n🪷 *${d.amir}:*\n{{amirthathiPeriods}}\n\n━━━━━━━━━━━━━━━━━━\n✨ *${d.ausp}*\n• ${d.abhijit}: {{abhijit}}\n• ${d.brahma}: {{brahmaMuhurat}}\n• ${d.amrit}: {{amritKalam}}\n• ${d.nallaAm}: {{nallaNeramMorning}}\n• ${d.nallaPm}: {{nallaNeramEvening}}\n• ${d.gowri}: {{gowriMorning}} | {{gowriEvening}}\n\n☀️ *${d.gowriDay}*\n{{gowriDaySlots}}\n\n🌙 *${d.gowriNight}*\n{{gowriNightSlots}}\n\n🏆 *${d.bestTimes}*\n{{bestTimesToday}}\n\n⏰ *${d.subha}*\n{{subhaHoraikal}}\n\n━━━━━━━━━━━━━━━━━━\n⚠️ *${d.inausp}*\n• ${d.rahu}: {{rahu}}\n• ${d.yama}: {{yamagandam}}\n• ${d.kuli}: {{kuligai}}\n\n🌅 *${d.sunMoon}*\n• ${d.sun}: {{sunrise}} | ${d.set}: {{sunset}}\n• ${d.mrise}: {{moonrise}} | ${d.mset}: {{moonset}}\n\n🧭 *${d.lagnas}*\n{{lagnaTransitions}}\n\n☀️ *${d.dayHorai}*\n{{dayGrahaHorai}}\n\n🌙 *${d.nightHorai}*\n{{nightGrahaHorai}}\n━━━━━━━━━━━━━━━━━━\n🌐 *${d.footer}:* {{url}}`,
     },
     {
       id: 'blessing',
       name: 'Devotional Card',
       desc: 'Warm morning blessing + timings',
-      template: `🙏 *${d.greet}* 🙏\n\n📅 {{date}} | {{tamilDate}}\n🌕 *${d.tithi}:* {{tithi}} | ⭐ *${d.nak}:* {{nakshatra}}\n✨ *${d.nallaAm}:* {{nallaNeramMorning}}\n⚠️ *${d.rahu}:* {{rahu}}\n\n${d.bless}\n\n🌐 {{url}}`,
+      template: `🙏 *${d.greet}* 🙏\n━━━━━━━━━━━━━━━━━━\n{{ganeshaSloka}}\n\n📅 *${d.date}:* {{date}} | {{tamilDate}}\n🌕 *${d.tithi}:* {{tithi}} | ⭐ *${d.nak}:* {{nakshatra}}\n✨ *${d.nallaAm}:* {{nallaNeramMorning}}\n⚠️ *${d.rahu}:* {{rahu}}\n\n${d.bless}\n━━━━━━━━━━━━━━━━━━\n🌐 {{url}}`,
     },
   ];
 }
@@ -425,19 +461,58 @@ export default function WhatsappFormatPanel() {
     setWaTemplates((prev) => ({ ...(prev || {}), [waLang]: val }));
   };
 
-  const toggleFieldInTemplate = (field) => {
+  const MULTILINE_BLOCK_KEYS = new Set([
+    '{{sankalpam}}',
+    '{{amirthathiPeriods}}',
+    '{{bestTimesToday}}',
+    '{{subhaHoraikal}}',
+    '{{gowriDaySlots}}',
+    '{{gowriNightSlots}}',
+    '{{lagnaTransitions}}',
+    '{{dayGrahaHorai}}',
+    '{{nightGrahaHorai}}',
+  ]);
+
+  const formatFieldInsertion = (field) => {
     const label = field.labels?.[waLang] || field.labels?.en || '';
+    if (field.key === '{{url}}') return `🌐 {{url}}`;
+    if (field.key === '{{ganeshaSloka}}') return `{{ganeshaSloka}}`;
+    if (MULTILINE_BLOCK_KEYS.has(field.key)) {
+      return `${field.emoji} *${label}*\n${field.key}`;
+    }
+    return `${field.emoji} *${label}:* ${field.key}`;
+  };
+
+  const toggleFieldInTemplate = (field) => {
     if (currentTpl.includes(field.key)) {
+      const label = field.labels?.[waLang] || field.labels?.en || '';
+      const headerLine = `${field.emoji} *${label}*`;
       const nextLines = currentTpl
         .split('\n')
-        .filter((ln) => !ln.includes(field.key));
-      updateCurrentTpl(nextLines.join('\n'));
+        .filter((ln) => !ln.includes(field.key) && ln.trim() !== headerLine);
+      updateCurrentTpl(nextLines.join('\n').replace(/\n{3,}/g, '\n\n'));
     } else {
-      const lineToAdd =
-        field.key === '{{url}}'
-          ? `🌐 {{url}}`
-          : `${field.emoji} *${label}:* ${field.key}`;
+      const lineToAdd = formatFieldInsertion(field);
       const next = currentTpl.trim() ? `${currentTpl.trimEnd()}\n${lineToAdd}` : lineToAdd;
+      updateCurrentTpl(next);
+    }
+  };
+
+  const toggleAllInGroup = (group) => {
+    const allPresent = group.fields.every((f) => currentTpl.includes(f.key));
+    if (allPresent) {
+      const keys = new Set(group.fields.map((f) => f.key));
+      const headers = new Set(group.fields.map((f) => `${f.emoji} *${f.labels?.[waLang] || f.labels?.en || ''}*`));
+      const nextLines = currentTpl
+        .split('\n')
+        .filter((ln) => !Array.from(keys).some((k) => ln.includes(k)) && !headers.has(ln.trim()));
+      updateCurrentTpl(nextLines.join('\n').replace(/\n{3,}/g, '\n\n'));
+    } else {
+      const toAdd = group.fields
+        .filter((f) => !currentTpl.includes(f.key))
+        .map((f) => formatFieldInsertion(f));
+      if (toAdd.length === 0) return;
+      const next = currentTpl.trim() ? `${currentTpl.trimEnd()}\n${toAdd.join('\n')}` : toAdd.join('\n');
       updateCurrentTpl(next);
     }
   };
@@ -600,46 +675,62 @@ export default function WhatsappFormatPanel() {
       </div>
 
       {/* 3. GROUPED DAILY PANCHANGAM TITLES TOGGLE BUILDER */}
-      <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-stone-800">
           <div>
             <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-stone-100">
-              Daily Panchangam Titles — {activeLangLabel} (Click to Add / Remove)
+              Daily Panchangam Fields — {activeLangLabel}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-stone-400">
-              Every Daily Panchangam section is linked directly to live Thirukanitha calculations.
+              Click any field below to add or remove it from the WhatsApp Daily Panchangam Alert format.
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {FIELD_GROUPS.map((g) => {
-              const Icon = g.icon;
-              const active = activeGroup === g.id;
-              const count = g.fields.filter((f) => currentTpl.includes(f.key)).length;
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => setActiveGroup(g.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                    active
-                      ? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-xs'
-                      : 'bg-slate-100 dark:bg-stone-800 text-slate-600 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{g.labels?.[waLang] || g.labels?.en}</span>
-                  {count > 0 && (
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300'}`}>
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <button
+            type="button"
+            onClick={() => toggleAllInGroup(activeGroupObj)}
+            className="px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 text-[11px] font-bold transition-colors cursor-pointer"
+          >
+            {activeGroupObj.fields.every((f) => currentTpl.includes(f.key))
+              ? 'Remove All in Tab'
+              : `+ Add All (${activeGroupObj.fields.length})`}
+          </button>
         </div>
 
-        <div className="flex flex-wrap gap-2 pt-1">
+        {/* Clean Dedicated Category Tab Strip */}
+        <div className="flex flex-wrap gap-1.5">
+          {FIELD_GROUPS.map((g) => {
+            const Icon = g.icon;
+            const active = activeGroup === g.id;
+            const count = g.fields.filter((f) => currentTpl.includes(f.key)).length;
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setActiveGroup(g.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
+                  active
+                    ? 'bg-slate-900 dark:bg-emerald-600 text-white border-slate-900 dark:border-emerald-600 shadow-xs'
+                    : 'bg-slate-50 dark:bg-stone-900 text-slate-600 dark:text-stone-300 border-slate-200 dark:border-stone-700 hover:bg-slate-100 dark:hover:bg-stone-800'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{g.labels?.[waLang] || g.labels?.en}</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                  active
+                    ? 'bg-white/20 text-white'
+                    : count > 0
+                    ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-slate-200/70 dark:bg-stone-800 text-slate-500'
+                }`}>
+                  {count}/{g.fields.length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Structured Field Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 pt-1">
           {activeGroupObj.fields.map((field) => {
             const isIncluded = currentTpl.includes(field.key);
             const label = field.labels?.[waLang] || field.labels?.en;
@@ -647,22 +738,23 @@ export default function WhatsappFormatPanel() {
               <button
                 key={field.key}
                 type="button"
+                title={field.key}
                 onClick={() => toggleFieldInTemplate(field)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left text-xs font-bold transition-all cursor-pointer ${
                   isIncluded
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200 shadow-2xs'
-                    : 'bg-white dark:bg-stone-900 border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-300 hover:border-emerald-300 hover:bg-emerald-50/30'
+                    ? 'bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200 shadow-2xs'
+                    : 'bg-slate-50/50 dark:bg-stone-900/70 border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-300 hover:border-emerald-300 hover:bg-emerald-50/30'
                 }`}
               >
-                <span className={`w-4 h-4 rounded-md flex items-center justify-center text-[10px] font-black ${
+                <span className={`w-4 h-4 rounded-md flex items-center justify-center text-[10px] font-black shrink-0 ${
                   isIncluded
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-100 dark:bg-stone-800 text-slate-400'
+                    : 'bg-slate-200/80 dark:bg-stone-800 text-slate-400'
                 }`}>
                   {isIncluded ? '✓' : '+'}
                 </span>
-                <span>{field.emoji}</span>
-                <span>{label}</span>
+                <span className="shrink-0">{field.emoji}</span>
+                <span className="truncate">{label}</span>
               </button>
             );
           })}
@@ -791,18 +883,37 @@ export default function WhatsappFormatPanel() {
               </span>
             </div>
 
-            <div className="rounded-2xl bg-[#E7F6EC] dark:bg-[#0B141A] border border-emerald-200/80 dark:border-stone-800 p-4 min-h-[300px] max-h-[380px] overflow-y-auto">
-              <div className="bg-white dark:bg-[#005C4B] rounded-2xl rounded-tl-none p-3.5 shadow-sm border border-emerald-100 dark:border-emerald-900/40 max-w-[95%] space-y-1">
-                <div className="text-xs text-slate-800 dark:text-stone-100 leading-relaxed whitespace-pre-wrap font-sans">
-                  {renderedPreview.split('\n').map((line, idx) => (
-                    <div key={idx} className={line === '' ? 'h-2' : ''}>
-                      <FormattedWhatsAppLine line={line} />
-                    </div>
-                  ))}
+            <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-stone-700 shadow-xs">
+              {/* WhatsApp Authentic Top Bar */}
+              <div className="bg-[#075E54] dark:bg-[#1F2C34] px-3.5 py-2.5 flex items-center justify-between text-white">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-full bg-emerald-400/20 border border-emerald-300/40 flex items-center justify-center text-xs font-black">
+                    🕉️
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold leading-tight">Astrojit Daily Panchangam</div>
+                    <div className="text-[10px] text-emerald-200/90 leading-tight">Official Daily Alerts • {activeLangLabel}</div>
+                  </div>
                 </div>
-                <div className="flex items-center justify-end gap-1 pt-1 text-[10px] text-slate-400 dark:text-emerald-200/70">
-                  <span>{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                  <span className="text-sky-500 font-bold">✓✓</span>
+                <span className="text-[9.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/15 text-emerald-100">
+                  Live
+                </span>
+              </div>
+
+              {/* WhatsApp Chat Canvas */}
+              <div className="bg-[#EFEAE2] dark:bg-[#0B141A] p-4 min-h-[300px] max-h-[420px] overflow-y-auto">
+                <div className="bg-white dark:bg-[#005C4B] rounded-2xl rounded-tl-xs p-3.5 shadow-sm border border-black/5 dark:border-emerald-900/40 max-w-[96%] space-y-1">
+                  <div className="text-xs text-slate-800 dark:text-stone-100 leading-relaxed whitespace-pre-wrap font-sans break-words">
+                    {renderedPreview.split('\n').map((line, idx) => (
+                      <div key={idx} className={line === '' ? 'h-2' : ''}>
+                        <FormattedWhatsAppLine line={line} />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-end gap-1 pt-1 text-[10px] text-slate-400 dark:text-emerald-200/70">
+                    <span>{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span className="text-sky-500 font-bold">✓✓</span>
+                  </div>
                 </div>
               </div>
             </div>
