@@ -6255,6 +6255,8 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
       usedTrialPlanIds: Array.isArray(account.usedTrialPlanIds) ? account.usedTrialPlanIds : [],
       subscriptionStartedAt: account.subscriptionStartedAt || null,
       subscriptionExpiresAt: effectiveExpiresAt,
+      lastPaidAmountInr: account.lastPaidAmountInr !== undefined ? Number(account.lastPaidAmountInr) : null,
+      lastAppliedCoupon: account.lastAppliedCoupon || null,
       usageThisMonth: usage
     });
   } catch {

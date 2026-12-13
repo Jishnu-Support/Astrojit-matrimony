@@ -1681,18 +1681,9 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                           )}
                         </div>
 
-                        {(isPromoOnlyPeriod || (plan.validityMode === 'fixed_date' && plan.fixedExpiryDate)) && (
-                          <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-2 text-[11px] font-bold text-amber-950 dark:text-amber-200 space-y-1">
-                            {plan.validityMode === 'fixed_date' && plan.fixedExpiryDate && (
-                              <div>
-                                📅 {tr(`Fixed Validity for All: Valid ${formatUntilDate(plan.fixedExpiryDate)} 2026`, `அனைவருக்கும் நிலையான காலம்: ${formatUntilDate(plan.fixedExpiryDate)} 2026`)}
-                              </div>
-                            )}
-                            {isPromoOnlyPeriod && (
-                              <div className="text-amber-900 dark:text-amber-300">
-                                🎟️ {tr('Use a Promo Code to unlock this pack for FREE!', 'சலுகைக் குறியீட்டை (Promo Code) பயன்படுத்தி இந்தத் திட்டத்தை இலவசமாகத் திறக்கலாம்!')}
-                              </div>
-                            )}
+                        {isPromoOnlyPeriod && (
+                          <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-2 text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                            🎟️ {tr('Use a Promo Code to unlock this pack for FREE!', 'சலுகைக் குறியீட்டை (Promo Code) பயன்படுத்தி இந்தத் திட்டத்தை இலவசமாகத் திறக்கலாம்!')}
                           </div>
                         )}
 

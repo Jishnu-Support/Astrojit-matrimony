@@ -960,16 +960,45 @@ export default function RoleSubscriptionPlans() {
                     const cycleLabel = isFixedOrOneTime
                       ? formatUntilShortDate(plan.fixedExpiryDate || '2026-12-31', isTa)
                       : `/ ${isTa ? cycle.ta : cycle.en}`;
+                    const activatedViaPromo = Boolean(
+                      isCurrent &&
+                      mySub?.lastPaidAmountInr !== null &&
+                      mySub?.lastPaidAmountInr !== undefined &&
+                      Number(mySub.lastPaidAmountInr) < Number(plan.priceInr || 0)
+                    );
+                    const displayFinal = activatedViaPromo ? Number(mySub.lastPaidAmountInr) : Number(cp.final);
+                    const displayCrossed = activatedViaPromo
+                      ? Number(plan.priceInr || 0)
+                      : cp.discount > 0
+                      ? Number(cp.orig)
+                      : hasDiscount
+                      ? Number(plan.originalPriceInr)
+                      : 0;
                     return (
                       <div className="space-y-2 pt-1">
                         <div className="flex items-baseline gap-2 flex-wrap">
                           <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
-                            {Number(cp.final) <= 0 ? tr('FREE', 'இலவசம்') : `₹${Number(cp.final).toLocaleString('en-IN')}`}
+                            {activatedViaPromo
+                              ? `₹${displayFinal.toLocaleString('en-IN')}`
+                              : displayFinal <= 0
+                              ? tr('FREE', 'இலவசம்')
+                              : `₹${displayFinal.toLocaleString('en-IN')}`}
                           </span>
                           <span className="text-xs text-slate-500 dark:text-stone-400 font-semibold">
                             {cycleLabel}
                           </span>
-                          {cp.discount > 0 ? (
+                          {activatedViaPromo ? (
+                            <>
+                              <span className="text-xs text-slate-400 line-through">
+                                ₹{displayCrossed.toLocaleString('en-IN')}
+                              </span>
+                              {mySub?.lastAppliedCoupon && (
+                                <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
+                                  ✓ {mySub.lastAppliedCoupon}
+                                </span>
+                              )}
+                            </>
+                          ) : cp.discount > 0 ? (
                             <>
                               <span className="text-xs text-slate-400 line-through">
                                 ₹{Number(cp.orig).toLocaleString('en-IN')}
@@ -989,24 +1018,9 @@ export default function RoleSubscriptionPlans() {
                             </>
                           ) : null}
                         </div>
-                        {(isPromoOnlyMode || (plan.validityMode === 'fixed_date' && plan.fixedExpiryDate)) && (
-                          <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-2 text-[11px] font-bold text-amber-950 dark:text-amber-200 space-y-1">
-                            {plan.validityMode === 'fixed_date' && plan.fixedExpiryDate && (
-                              <div className="flex items-center gap-1.5">
-                                <Calendar className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                <span>
-                                  {tr(
-                                    `Fixed Validity for All: Valid ${formatUntilShortDate(plan.fixedExpiryDate, false)} 2026`,
-                                    `அனைவருக்கும் நிலையான காலம்: ${formatUntilShortDate(plan.fixedExpiryDate, true)} 2026`
-                                  )}
-                                </span>
-                              </div>
-                            )}
-                            {isPromoOnlyMode && (
-                              <div className="text-amber-900 dark:text-amber-300">
-                                🎟️ {tr('Use a Promo Code to unlock this pack for FREE!', 'சலுகைக் குறியீட்டை (Promo Code) பயன்படுத்தி இந்தத் திட்டத்தை இலவசமாகத் திறக்கலாம்!')}
-                              </div>
-                            )}
+                        {!isCurrent && isPromoOnlyMode && (
+                          <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-2 text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                            🎟️ {tr('Use a Promo Code to unlock this pack for FREE!', 'சலுகைக் குறியீட்டை (Promo Code) பயன்படுத்தி இந்தத் திட்டத்தை இலவசமாகத் திறக்கலாம்!')}
                           </div>
                         )}
                       </div>
