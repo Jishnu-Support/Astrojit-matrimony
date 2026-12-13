@@ -81,6 +81,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [matrimonyFilter, setMatrimonyFilter] = useState('all');
   const [selectedMatrimonyProfile, setSelectedMatrimonyProfile] = useState(null);
   const [selectedAstrologer, setSelectedAstrologer] = useState(null);
+  const [selectedVendor, setSelectedVendor] = useState(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -305,6 +306,48 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
       setAstrologers((prev) => prev.filter((a) => a.id !== astro.id));
       if (selectedAstrologer?.id === astro.id) setSelectedAstrologer(null);
       setActionSuccessMsg(tr('Astrologer deleted successfully.', 'ஜோதிடர் கணக்கு நீக்கப்பட்டது.'));
+      setTimeout(() => setActionSuccessMsg(''), 3000);
+    } catch (err) {
+      alert('Delete failed: ' + (err.message || 'Error'));
+    }
+  };
+
+  const handleToggleVendorStatus = async (vendor) => {
+    const isCurrentlyInactive = vendor.status === 'inactive';
+    const nextStatus = isCurrentlyInactive ? 'active' : 'inactive';
+    const confirmPrompt = isCurrentlyInactive
+      ? tr(`Activate vendor "${vendor.shopName}"?`, `"${vendor.shopName}" விற்பனையாளரை மீண்டும் செயல்படுத்தவா?`)
+      : tr(`Mark vendor "${vendor.shopName}" as Inactive?`, `"${vendor.shopName}" விற்பனையாளரை செயலற்றதாக (Inactive) மாற்றவா?`);
+    if (!window.confirm(confirmPrompt)) return;
+    try {
+      await API.updateCompanyVendorStatus(vendor.id, nextStatus);
+      setVendors((prev) => prev.map((v) => (v.id === vendor.id ? { ...v, status: nextStatus } : v)));
+      if (selectedVendor?.id === vendor.id) {
+        setSelectedVendor((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+      }
+      setActionSuccessMsg(
+        nextStatus === 'inactive'
+          ? tr('Vendor marked as Inactive.', 'விற்பனையாளர் செயலற்றதாக மாற்றப்பட்டார்.')
+          : tr('Vendor activated successfully.', 'விற்பனையாளர் செயல்படுத்தப்பட்டார்.')
+      );
+      setTimeout(() => setActionSuccessMsg(''), 3000);
+    } catch (err) {
+      alert('Status update failed: ' + (err.message || 'Error'));
+    }
+  };
+
+  const handleDeleteVendor = async (vendor) => {
+    const confirmPrompt = tr(
+      `Are you sure you want to permanently delete vendor "${vendor.shopName}" (${vendor.mobile || vendor.id}) and their listed items?`,
+      `"${vendor.shopName}" (${vendor.mobile || vendor.id}) விற்பனையாளரையும் அவரின் பொருட்களையும் நிரந்தரமாக நீக்க விரும்புகிறீர்களா?`
+    );
+    if (!window.confirm(confirmPrompt)) return;
+    try {
+      await API.deleteCompanyVendor(vendor.id);
+      setVendors((prev) => prev.filter((v) => v.id !== vendor.id));
+      setProducts((prev) => prev.filter((p) => p.vendorId !== vendor.id));
+      if (selectedVendor?.id === vendor.id) setSelectedVendor(null);
+      setActionSuccessMsg(tr('Vendor deleted successfully.', 'விற்பனையாளர் நீக்கப்பட்டார்.'));
       setTimeout(() => setActionSuccessMsg(''), 3000);
     } catch (err) {
       alert('Delete failed: ' + (err.message || 'Error'));
@@ -1282,31 +1325,184 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       <th className="py-2 px-2.5">City</th>
                       <th className="py-2 px-2.5">GST / MSME</th>
                       <th className="py-2 px-2.5">UPI ID</th>
+                      <th className="py-2 px-2.5">Status</th>
                       <th className="py-2.5 px-2.5 text-right">Items Listed</th>
+                      <th className="py-2.5 px-2.5 text-right">{tr('Actions', 'செயல்கள்')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
                     {vendors.length === 0 ? (
                       <tr>
-                        <td colSpan="7" className="py-8 text-center text-slate-400 font-medium">
+                        <td colSpan="9" className="py-8 text-center text-slate-400 font-medium">
                           {tr('No verified vendors found.', 'விற்பனையாளர்கள் இல்லை.')}
                         </td>
                       </tr>
-                    ) : vendors.map((v) => (
-                      <tr key={v.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
+                    ) : vendors.map((v) => {
+                      const isInactive = v.status === 'inactive';
+                      return (
+                      <tr key={v.id} className={`hover:bg-amber-50/40 dark:hover:bg-stone-800/70 ${isInactive ? 'opacity-65' : ''}`}>
                         <td className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100">{v.shopName}</td>
                         <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{v.contactPerson}</td>
                         <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">{v.mobile}</td>
                         <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{v.city}</td>
                         <td className="py-2.5 px-2.5 font-mono text-slate-500 dark:text-stone-400">{v.gstNumber}</td>
                         <td className="py-2.5 px-2.5 text-emerald-700 dark:text-emerald-400 font-medium">{v.upiId}</td>
+                        <td className="py-2.5 px-2.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            isInactive
+                              ? 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border-stone-300 dark:border-stone-700'
+                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+                          }`}>
+                            {isInactive ? tr('Inactive', 'செயலற்றது') : tr('Active', 'செயலில்')}
+                          </span>
+                        </td>
                         <td className="py-2.5 px-2.5 text-right font-black text-amber-800 dark:text-amber-300">
                           {v.productsCount || 0}
                         </td>
+                        <td className="py-2.5 px-2.5 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedVendor(v)}
+                              title={tr('View Vendor Details', 'விற்பனையாளர் விவரம் பார்க்க')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] cursor-pointer transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>{tr('View', 'பார்க்க')}</span>
+                            </button>
+                            {isSuperAdmin && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleVendorStatus(v)}
+                                  title={isInactive ? tr('Activate Vendor', 'செயல்படுத்து') : tr('Mark Inactive', 'செயலற்றதாக்கு')}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer transition-colors ${
+                                    isInactive
+                                      ? 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                                      : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                                  }`}
+                                >
+                                  {isInactive ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                                  <span>{isInactive ? tr('Activate', 'செயல்படுத்து') : tr('Inactive', 'செயலற்றது')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteVendor(v)}
+                                  title={tr('Delete Vendor', 'விற்பனையாளரை நீக்கு')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-bold text-[11px] cursor-pointer transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>{tr('Delete', 'நீக்கு')}</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {/* Vendor Detail View Modal */}
+          {selectedVendor && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl max-w-xl w-full max-h-[88vh] overflow-y-auto shadow-2xl">
+                <div className="sticky top-0 bg-gradient-to-r from-[#5C1219] to-[#7A1A22] text-white px-5 py-4 flex items-center justify-between rounded-t-2xl">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0">
+                      <Store className="w-5 h-5 text-amber-200" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-black truncate">{selectedVendor.shopName}</h3>
+                      <p className="text-[11px] text-amber-200/90">
+                        {selectedVendor.category || tr('Merchant Partner', 'விற்பனையாளர்')} •{' '}
+                        {selectedVendor.status === 'inactive' ? tr('Inactive', 'செயலற்றது') : tr('Active', 'செயலில்')}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedVendor(null)}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="p-5 space-y-4 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Contact Person & Mobile', 'தொடர்பு நபர் & மொபைல்')}</div>
+                      <div className="font-bold text-slate-900 dark:text-stone-100 mt-1">{selectedVendor.contactPerson || '—'}</div>
+                      <div className="font-mono font-bold text-amber-800 dark:text-amber-300 mt-0.5">{selectedVendor.mobile || '—'}</div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">{tr('GST / MSME & UPI ID', 'GST / MSME & UPI')}</div>
+                      <div className="font-mono text-slate-800 dark:text-stone-200 mt-1">{selectedVendor.gstNumber || '—'}</div>
+                      <div className="font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">{selectedVendor.upiId || '—'}</div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800 sm:col-span-2">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Store Address & Location', 'கடை முகவரி')}</div>
+                      <div className="text-slate-800 dark:text-stone-200 mt-1">
+                        {[selectedVendor.address, selectedVendor.city, selectedVendor.state, selectedVendor.country, selectedVendor.pincode]
+                          .filter(Boolean)
+                          .join(', ') || '—'}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Items Listed', 'பட்டியலிடப்பட்ட பொருட்கள்')}</div>
+                      <div className="text-lg font-black text-amber-800 dark:text-amber-300 mt-0.5">{selectedVendor.productsCount || 0}</div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Registered Date', 'பதிவு தேதி')}</div>
+                      <div className="font-semibold text-slate-700 dark:text-stone-300 mt-1">
+                        {selectedVendor.createdAt ? formatDobDDMMYYYY(selectedVendor.createdAt) : '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-stone-800">
+                    {isSuperAdmin && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVendorStatus(selectedVendor)}
+                          className={`px-3.5 py-1.5 rounded-xl font-bold cursor-pointer inline-flex items-center gap-1.5 ${
+                            selectedVendor.status === 'inactive'
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              : 'bg-amber-600 hover:bg-amber-700 text-white'
+                          }`}
+                        >
+                          {selectedVendor.status === 'inactive' ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                          <span>{selectedVendor.status === 'inactive' ? tr('Activate Vendor', 'செயல்படுத்து') : tr('Mark Inactive', 'செயலற்றதாக்கு')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteVendor(selectedVendor)}
+                          className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{tr('Delete', 'நீக்கு')}</span>
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVendor(null)}
+                      className="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 font-bold cursor-pointer"
+                    >
+                      {tr('Close', 'மூடு')}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}

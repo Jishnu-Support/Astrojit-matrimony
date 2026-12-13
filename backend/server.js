@@ -4029,8 +4029,62 @@ app.get('/api/company/vendors', authenticate, (req, res) => {
   res.json(db.vendors.map((v) => {
     const { passwordHash, ...data } = v;
     const prodCount = db.products.filter((p) => p.vendorId === v.id).length;
-    return { ...data, productsCount: prodCount };
+    return { ...data, status: v.status || 'active', productsCount: prodCount };
   }));
+});
+
+app.put('/api/company/vendors/:id/status', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const { id } = req.params;
+  const nextStatus = req.body?.status === 'inactive' ? 'inactive' : 'active';
+  const idx = (db.vendors || []).findIndex((v) => v.id === id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Vendor not found' });
+  }
+  db.vendors[idx].status = nextStatus;
+  db.vendors[idx].updatedAt = new Date().toISOString();
+  logActivity({
+    actorId: req.user.id,
+    actorName: req.user.name || 'Super Admin',
+    actorRole: req.user.role,
+    action: 'UPDATE_VENDOR_STATUS',
+    module: 'admin',
+    severity: 'warning',
+    targetId: id,
+    summary: `Marked vendor ${db.vendors[idx].shopName || id} as ${nextStatus}`,
+    ip: req.ip,
+  }, db);
+  writeDb(db);
+  const { passwordHash, ...safeVendor } = db.vendors[idx];
+  res.json({ message: `Vendor marked as ${nextStatus}`, vendor: safeVendor });
+});
+
+app.delete('/api/company/vendors/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const { id } = req.params;
+  const target = (db.vendors || []).find((v) => v.id === id);
+  if (!target) {
+    return res.status(404).json({ error: 'Vendor not found' });
+  }
+  db.vendors = (db.vendors || []).filter((v) => v.id !== id);
+  db.products = (db.products || []).filter((p) => p.vendorId !== id);
+  logActivity({
+    actorId: req.user.id,
+    actorName: req.user.name || 'Super Admin',
+    actorRole: req.user.role,
+    action: 'DELETE_VENDOR',
+    module: 'admin',
+    severity: 'critical',
+    targetId: id,
+    summary: `Deleted vendor record: ${target.shopName || id} (${target.mobile || 'no mobile'})`,
+    ip: req.ip,
+  }, db);
+  writeDb(db);
+  res.json({ message: 'Vendor deleted successfully' });
 });
 
 app.get('/api/company/products', authenticate, (req, res) => {
