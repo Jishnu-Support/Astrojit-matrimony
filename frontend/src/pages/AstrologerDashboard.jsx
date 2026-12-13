@@ -1011,31 +1011,37 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     }
   };
 
-  // Auto-refresh consultation notes whenever viewing Client History tab for an active client
+  // Strictly sync & isolate consultation notes to ONLY the currently active/searched client
   useEffect(() => {
-    if (activeTab !== 'search') return;
     const lookup =
-      clientProfile?.mobile ||
-      clientProfile?.clientCode ||
-      clientProfile?.id ||
-      activeBirthData?.mobile ||
-      activeBirthData?.clientCode ||
       activeBirthData?.id ||
-      selectedClientMobile;
-    if (!lookup) return;
+      activeBirthData?.clientCode ||
+      activeBirthData?.mobile ||
+      selectedClientMobile ||
+      '';
+
+    if (!lookup) {
+      setClientNotes([]);
+      return;
+    }
+
+    // Immediately clear previous client's notes before fetching the newly searched client's notes
+    setClientNotes([]);
+    if (activeTab !== 'search') return;
+
     let cancelled = false;
     API.getClientProfileByMobile(lookup)
       .then((data) => {
         if (!cancelled) {
-          if (data?.client && !clientProfile) setClientProfile(data.client);
-          if (Array.isArray(data?.consultationHistory)) {
-            setClientNotes(data.consultationHistory);
-          }
+          if (data?.client) setClientProfile(data.client);
+          setClientNotes(Array.isArray(data?.consultationHistory) ? data.consultationHistory : []);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setClientNotes([]);
+      });
     return () => { cancelled = true; };
-  }, [activeTab, clientProfile?.id, clientProfile?.mobile, activeBirthData?.id, activeBirthData?.mobile, selectedClientMobile]);
+  }, [activeTab, activeBirthData?.id, activeBirthData?.clientCode, activeBirthData?.mobile, activeBirthData?.name, selectedClientMobile]);
 
   const handleCalculateActiveMatch = async () => {
     const isP1Manual = person1Mode === 'manual' || !(activeBirthData?.name && activeBirthData?.dob);
@@ -1256,14 +1262,16 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     const notes = formData.get('notes');
     const remediesSuggested = formData.get('remediesSuggested');
     const targetMobile = (activeBirthData?.mobile || selectedClientMobile || '').trim();
+    const targetClientId = (activeBirthData?.id || activeBirthData?.clientCode || clientProfile?.id || '').trim();
 
-    if (!targetMobile) {
+    if (!targetMobile && !targetClientId) {
       alert(lang === 'ta' ? 'வாடிக்கையாளர் கைபேசி எண் இல்லை. முதலில் வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்.' : 'Client mobile number is missing. Please select a client first.');
       return;
     }
 
     try {
       const res = await API.saveConsultationNote({
+        clientId: targetClientId || undefined,
         clientMobile: targetMobile,
         consultationDate,
         query,

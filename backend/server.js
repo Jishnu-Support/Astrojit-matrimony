@@ -1457,26 +1457,40 @@ app.get('/api/client/profile-by-mobile/:mobile', authenticate, (req, res) => {
     const db = readDb();
     const lookupKey = req.params.mobile.trim();
     const cleanedLookup = clean10DigitMobile(lookupKey);
-    const client = db.clients.find(
-      (c) =>
-        c.mobile === lookupKey ||
-        (cleanedLookup && cleanedLookup.length === 10 && clean10DigitMobile(c.mobile) === cleanedLookup) ||
-        (c.clientCode && c.clientCode.toUpperCase() === lookupKey.toUpperCase()) ||
-        c.id === lookupKey
-    );
+    // Prioritize exact client ID / Global Client Code first so family members sharing a mobile never collide
+    const client =
+      db.clients.find(
+        (c) =>
+          c.id === lookupKey ||
+          (c.clientCode && c.clientCode.toUpperCase() === lookupKey.toUpperCase())
+      ) ||
+      db.clients.find(
+        (c) =>
+          c.mobile === lookupKey ||
+          (cleanedLookup && cleanedLookup.length === 10 && clean10DigitMobile(c.mobile) === cleanedLookup)
+      );
 
     if (!client) {
       return res.status(404).json({ error: 'Client with this mobile number does not exist.' });
     }
 
     const clientCleanMobile = clean10DigitMobile(client.mobile || '');
+    const clientNormName = String(client.name || '').trim().toLowerCase();
     const clientConsultations = (db.consultations || [])
       .filter((c) => {
-        if (c.clientId && c.clientId === client.id) return true;
+        // Strict isolation: if note has clientId, it belongs ONLY to that exact client
+        if (c.clientId) {
+          return c.clientId === client.id;
+        }
+        // Legacy notes without clientId: match by normalized mobile (and name if recorded)
         const noteCleanMobile = clean10DigitMobile(c.clientMobile || '');
-        if (clientCleanMobile && noteCleanMobile && noteCleanMobile === clientCleanMobile) return true;
-        if (client.mobile && (c.clientMobile || '').trim() === client.mobile.trim()) return true;
-        return false;
+        const mobileMatches =
+          (clientCleanMobile && noteCleanMobile && noteCleanMobile === clientCleanMobile) ||
+          (client.mobile && (c.clientMobile || '').trim() === client.mobile.trim());
+        if (!mobileMatches) return false;
+        const noteNormName = String(c.clientName || '').trim().toLowerCase();
+        if (noteNormName && clientNormName && noteNormName !== clientNormName) return false;
+        return true;
       })
       .sort((a, b) => new Date(b.date || b.consultationDate || 0) - new Date(a.date || a.consultationDate || 0));
 
