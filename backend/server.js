@@ -1439,17 +1439,29 @@ app.get('/api/client/profile-by-mobile/:mobile', authenticate, (req, res) => {
   try {
     const db = readDb();
     const lookupKey = req.params.mobile.trim();
+    const cleanedLookup = clean10DigitMobile(lookupKey);
     const client = db.clients.find(
-      (c) => c.mobile === lookupKey || c.clientCode === lookupKey || c.id === lookupKey
+      (c) =>
+        c.mobile === lookupKey ||
+        (cleanedLookup && cleanedLookup.length === 10 && clean10DigitMobile(c.mobile) === cleanedLookup) ||
+        (c.clientCode && c.clientCode.toUpperCase() === lookupKey.toUpperCase()) ||
+        c.id === lookupKey
     );
 
     if (!client) {
       return res.status(404).json({ error: 'Client with this mobile number does not exist.' });
     }
 
-    const clientConsultations = db.consultations.filter(
-      (c) => c.clientMobile === req.params.mobile.trim()
-    );
+    const clientCleanMobile = clean10DigitMobile(client.mobile || '');
+    const clientConsultations = (db.consultations || [])
+      .filter((c) => {
+        if (c.clientId && c.clientId === client.id) return true;
+        const noteCleanMobile = clean10DigitMobile(c.clientMobile || '');
+        if (clientCleanMobile && noteCleanMobile && noteCleanMobile === clientCleanMobile) return true;
+        if (client.mobile && (c.clientMobile || '').trim() === client.mobile.trim()) return true;
+        return false;
+      })
+      .sort((a, b) => new Date(b.date || b.consultationDate || 0) - new Date(a.date || a.consultationDate || 0));
 
     return res.json({
       client,

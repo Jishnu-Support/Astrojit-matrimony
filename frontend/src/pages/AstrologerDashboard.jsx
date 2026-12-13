@@ -1000,7 +1000,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       const data = await API.getClientProfileByMobile(mobile);
       const cl = data.client || data;
       setClientProfile(cl);
-      setClientNotes(data.consultationHistory || []);
+      setClientNotes(Array.isArray(data.consultationHistory) ? data.consultationHistory : []);
       // Keep shared ClientBirthContext updated across Horoscope, Search, and Matchmaking
       selectClient(cl);
       refreshCalculations();
@@ -1010,6 +1010,32 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       setLoadingClient(false);
     }
   };
+
+  // Auto-refresh consultation notes whenever viewing Client History tab for an active client
+  useEffect(() => {
+    if (activeTab !== 'search') return;
+    const lookup =
+      clientProfile?.mobile ||
+      clientProfile?.clientCode ||
+      clientProfile?.id ||
+      activeBirthData?.mobile ||
+      activeBirthData?.clientCode ||
+      activeBirthData?.id ||
+      selectedClientMobile;
+    if (!lookup) return;
+    let cancelled = false;
+    API.getClientProfileByMobile(lookup)
+      .then((data) => {
+        if (!cancelled) {
+          if (data?.client && !clientProfile) setClientProfile(data.client);
+          if (Array.isArray(data?.consultationHistory)) {
+            setClientNotes(data.consultationHistory);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeTab, clientProfile?.id, clientProfile?.mobile, activeBirthData?.id, activeBirthData?.mobile, selectedClientMobile]);
 
   const handleCalculateActiveMatch = async () => {
     const isP1Manual = person1Mode === 'manual' || !(activeBirthData?.name && activeBirthData?.dob);
@@ -2579,12 +2605,15 @@ Shubham Bhavatu! 🙏`;
 
           {/* Consultation Notes Section */}
           <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-5 shadow-xs space-y-4">
-            <h4 className="font-bold text-slate-900 dark:text-stone-100 text-sm flex items-center gap-2 border-b border-slate-100 dark:border-stone-800 pb-2">
+            <h4 className="font-bold text-slate-900 dark:text-stone-100 text-sm flex items-center gap-2 flex-wrap border-b border-slate-100 dark:border-stone-800 pb-2">
               <FileText className="w-4 h-4 text-indigo-600" />
               <span>{lang === 'ta' ? 'ஆலோசனை குறிப்புகள் & பரிகாரங்கள்' : 'Consultation History & Astrologer Notes'}</span>
               {(activeBirthData?.mobile || selectedClientMobile) && (
                 <span className="text-xs font-mono font-normal text-slate-500 dark:text-stone-400">({activeBirthData?.mobile || selectedClientMobile})</span>
               )}
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                {clientNotes.length} {lang === 'ta' ? 'குறிப்புகள்' : (clientNotes.length === 1 ? 'Note' : 'Notes')}
+              </span>
             </h4>
 
             {/* Add note form */}
