@@ -1608,13 +1608,32 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                   const savePct = hasDiscount
                     ? Math.round(((plan.originalPriceInr - plan.priceInr) / plan.originalPriceInr) * 100)
                     : 0;
-                  const cycleText =
-                    plan.billingCycle === 'yearly'
-                      ? tr('year', 'ஆண்டு')
-                      : plan.billingCycle === 'quarterly'
-                      ? tr('quarter', 'காலாண்டு')
-                      : tr('month', 'மாதம்');
+                  const isPromoOnlyPeriod = Date.now() <= new Date('2026-12-31T23:59:59+05:30').getTime();
+                  const formatUntilDate = (iso) => {
+                    if (!iso) return tr('until 31st Dec', 'டிசம்பர் 31 வரை');
+                    const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+                    if (Number.isNaN(d.getTime())) return tr('until 31st Dec', 'டிசம்பர் 31 வரை');
+                    const day = d.getDate();
+                    const ord = (day % 10 === 1 && day !== 11) ? 'st' : (day % 10 === 2 && day !== 12) ? 'nd' : (day % 10 === 3 && day !== 13) ? 'rd' : 'th';
+                    const mon = d.toLocaleDateString('en-IN', { month: 'short' });
+                    return lang === 'ta' ? `${mon} ${day} வரை` : `until ${day}${ord} ${mon}`;
+                  };
+                  const isFixedOrOneTime = (plan.validityMode === 'fixed_date' && plan.fixedExpiryDate) || plan.billingCycle === 'one_time';
+                  const cycleText = isFixedOrOneTime
+                    ? formatUntilDate(plan.fixedExpiryDate || '2026-12-31')
+                    : plan.billingCycle === 'yearly'
+                    ? `/ ${tr('year', 'ஆண்டு')}`
+                    : plan.billingCycle === 'quarterly'
+                    ? `/ ${tr('quarter', 'காலாண்டு')}`
+                    : `/ ${tr('month', 'மாதம்')}`;
                   const ent = plan.entitlements || {};
+                  const horoscopeLimit =
+                    Number(ent.maxHoroscopesPerMonth || 0) ||
+                    Number(ent.printLimits?.horoscopeOnePage || 0) ||
+                    Number(ent.printLimits?.horoscopeMultiPage || 0);
+                  const matchLimit =
+                    Number(ent.maxMatchesPerMonth || 0) ||
+                    Number(ent.printLimits?.matchmaking || 0);
 
                   return (
                     <div
@@ -1641,12 +1660,14 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                           )}
                         </div>
 
-                        <div className="flex items-baseline gap-2 pt-1">
+                        <div className="flex items-baseline gap-2 pt-1 flex-wrap">
                           <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
-                            ₹{Number(plan.priceInr || 0).toLocaleString('en-IN')}
+                            {Number(plan.priceInr || 0) === 0
+                              ? tr('FREE', 'இலவசம்')
+                              : `₹${Number(plan.priceInr || 0).toLocaleString('en-IN')}`}
                           </span>
                           <span className="text-xs text-slate-500 dark:text-stone-400 font-semibold">
-                            / {cycleText}
+                            {cycleText}
                           </span>
                           {hasDiscount && (
                             <>
@@ -1660,6 +1681,21 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                           )}
                         </div>
 
+                        {(isPromoOnlyPeriod || (plan.validityMode === 'fixed_date' && plan.fixedExpiryDate)) && (
+                          <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-2 text-[11px] font-bold text-amber-950 dark:text-amber-200 space-y-1">
+                            {plan.validityMode === 'fixed_date' && plan.fixedExpiryDate && (
+                              <div>
+                                📅 {tr(`Fixed Validity for All: Valid ${formatUntilDate(plan.fixedExpiryDate)} 2026`, `அனைவருக்கும் நிலையான காலம்: ${formatUntilDate(plan.fixedExpiryDate)} 2026`)}
+                              </div>
+                            )}
+                            {isPromoOnlyPeriod && (
+                              <div className="text-amber-900 dark:text-amber-300">
+                                🎟️ {tr('Use a Promo Code to unlock this pack for FREE!', 'சலுகைக் குறியீட்டை (Promo Code) பயன்படுத்தி இந்தத் திட்டத்தை இலவசமாகத் திறக்கலாம்!')}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         <ul className="space-y-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-700 dark:text-stone-300">
                           {(plan.features || []).slice(0, 6).map((feat, fIdx) => (
                             <li key={fIdx} className="flex items-start gap-2">
@@ -1670,14 +1706,14 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                         </ul>
 
                         <div className="flex flex-wrap gap-1.5 pt-1">
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-stone-300">
-                            {ent.maxHoroscopesPerMonth > 0
-                              ? `${ent.maxHoroscopesPerMonth} ${tr('Horoscopes/mo', 'ஜாதகம்/மாதம்')}`
+                          <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10.5px] font-bold text-slate-700 dark:text-stone-300">
+                            {horoscopeLimit > 0
+                              ? `${horoscopeLimit} ${tr('Horoscopes', 'ஜாதகங்கள்')}`
                               : tr('Unlimited Horoscopes', 'வரம்பற்ற ஜாதகம்')}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-stone-300">
-                            {ent.maxMatchesPerMonth > 0
-                              ? `${ent.maxMatchesPerMonth} ${tr('Matches/mo', 'பொருத்தம்/மாதம்')}`
+                          <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10.5px] font-bold text-slate-700 dark:text-stone-300">
+                            {matchLimit > 0
+                              ? `${matchLimit} ${tr('Matches', 'பொருத்தங்கள்')}`
                               : tr('Unlimited Matches', 'வரம்பற்ற பொருத்தம்')}
                           </span>
                         </div>

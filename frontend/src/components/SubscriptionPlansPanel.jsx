@@ -923,7 +923,11 @@ export default function SubscriptionPlansPanel() {
                   {plan.originalPriceInr > plan.priceInr && (
                     <span className="text-xs line-through text-stone-400">₹{plan.originalPriceInr}</span>
                   )}
-                  <span className="text-xs font-semibold text-stone-500">/ {plan.billingCycle}</span>
+                  <span className="text-xs font-semibold text-stone-500">
+                    {(plan.validityMode === 'fixed_date' && plan.fixedExpiryDate) || plan.billingCycle === 'one_time'
+                      ? tr('until 31st Dec', 'டிசம்பர் 31 வரை')
+                      : `/ ${plan.billingCycle}`}
+                  </span>
                 </div>
                 {plan.validityMode === 'fixed_date' && plan.fixedExpiryDate && (
                   <div className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200">
