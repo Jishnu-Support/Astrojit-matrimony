@@ -276,27 +276,18 @@ const loginOtpStore = new Map();
 // In-memory store for forgot-password OTPs: mobile -> { otp, expiresAt, role }
 const forgotPasswordOtpStore = new Map();
 
-// Pre-launch registration pause (automatically opens on Dec 14, 2026 00:00 IST)
-const REGISTRATION_LAUNCH_AT_MS = new Date('2026-12-14T00:00:00+05:30').getTime();
-const REGISTRATION_PAUSED_MESSAGE = 'New registrations are paused until Dec 14th. We are launching Astrojit on Dec 14th!';
-function isRegistrationPaused() {
-  return Date.now() < REGISTRATION_LAUNCH_AT_MS;
-}
-
-// Send registration OTP
-app.post('/api/auth/register-otp/send', (req, res) => {
+// Send registration OTP (via live WhatsApp Cloud API when WHATSAPP_OTP_ENABLED=true)
+app.post('/api/auth/register-otp/send', async (req, res) => {
   try {
-    if (isRegistrationPaused()) {
-      return res.status(403).json({
-        error: REGISTRATION_PAUSED_MESSAGE,
-        paused: true,
-        launchDate: '2026-12-14',
-      });
-    }
     const { mobile, role = 'client' } = req.body;
     const cleanMobile = clean10DigitMobile(mobile);
     if (!cleanMobile || cleanMobile.length !== 10) {
       return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+    }
+
+    const rateCheck = checkOtpRateLimit(cleanMobile, 'register');
+    if (!rateCheck.allowed) {
+      return res.status(429).json({ error: rateCheck.error || 'Please wait before requesting another OTP.' });
     }
 
     const db = readDb();
@@ -319,16 +310,38 @@ app.post('/api/auth/register-otp/send', (req, res) => {
 
     // Generate random 6-digit OTP
     const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    let delivery = { sent: false, mode: 'demo', channel: 'demo' };
+    try {
+      delivery = await sendWhatsAppOtp({
+        mobile: cleanMobile,
+        otp: generatedOtp,
+        purpose: 'register',
+      });
+    } catch (waErr) {
+      return res.status(502).json({
+        error: waErr.message || 'Failed to deliver WhatsApp OTP. Please try again.',
+      });
+    }
+
+    recordOtpSend(cleanMobile, 'register');
     registrationOtpStore.set(cleanMobile, {
       otp: generatedOtp,
       expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes validity
       verified: false,
     });
 
+    const isLiveDelivered = Boolean(delivery?.sent);
+    const isWhatsAppLive = delivery.mode === 'whatsapp';
     return res.json({
       success: true,
-      message: `OTP sent successfully to +91 ${cleanMobile}`,
-      demoOtp: generatedOtp, // returned for instant SMS-ready testing & UI feedback
+      channel: delivery.channel || (isLiveDelivered ? delivery.mode : 'demo'),
+      message: isWhatsAppLive
+        ? `Verification OTP sent to your WhatsApp (+91 ${cleanMobile})`
+        : delivery.mode === 'sms'
+        ? `Verification OTP sent to +91 ${cleanMobile} (SMS / Voice Call)`
+        : `OTP sent successfully to +91 ${cleanMobile}`,
+      ...(isLiveDelivered ? {} : { demoOtp: generatedOtp }),
     });
   } catch (error) {
     console.error('Send registration OTP error:', error);
@@ -435,14 +448,16 @@ app.post('/api/auth/login-otp/send', async (req, res) => {
       attempts: 0,
     });
 
-    const isLive = delivery.mode === 'whatsapp';
+    const isLive = Boolean(delivery?.sent);
     return res.json({
       success: true,
       channel: delivery.channel,
       cooldownSeconds: 60,
-      message: isLive
+      message: delivery.mode === 'whatsapp'
         ? `Login OTP sent to your WhatsApp (+91 ${deliveryMobile}). Valid for 5 minutes.`
-        : `Login OTP generated for +91 ${deliveryMobile || cleanMobile} (Demo mode — configure Meta WhatsApp Cloud API in backend/.env for live WhatsApp delivery).`,
+        : delivery.mode === 'sms'
+        ? `Login OTP sent to +91 ${deliveryMobile} (SMS / Voice Call). Valid for 5 minutes.`
+        : `Login OTP generated for +91 ${deliveryMobile || cleanMobile} (Demo mode — configure WhatsApp or 2Factor in backend/.env for live delivery).`,
       ...(isLive ? {} : { demoOtp: generatedOtp }),
     });
   } catch (error) {
@@ -1025,7 +1040,7 @@ app.post('/api/auth/forgot-password/verify', async (req, res) => {
       role,
       attempts: 0,
     });
-    const isLive = delivery.mode === 'whatsapp';
+    const isLive = Boolean(delivery?.sent);
     if (!isLive) {
       console.log(`[ForgotPwd] Demo OTP generated for ${cleanMobile}: ${generatedOtp}`);
     }
@@ -1034,8 +1049,10 @@ app.post('/api/auth/forgot-password/verify', async (req, res) => {
       success: true,
       channel: delivery.channel,
       cooldownSeconds: 60,
-      message: isLive
+      message: delivery.mode === 'whatsapp'
         ? `Account verified for ${account.name || account.shopName || 'User'}. Password reset OTP sent to your WhatsApp (+91 ${maskedMobile}).`
+        : delivery.mode === 'sms'
+        ? `Account verified for ${account.name || account.shopName || 'User'}. Password reset OTP sent to +91 ${maskedMobile} (SMS / Voice Call).`
         : `Account verified for ${account.name || account.shopName || 'User'}. Verification OTP generated (Demo mode).`,
       name: account.name || account.shopName || account.contactPerson || 'User',
       maskedMobile,

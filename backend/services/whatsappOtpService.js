@@ -19,12 +19,27 @@ function getWhatsAppOtpConfig() {
   const apiVersion = (process.env.WHATSAPP_API_VERSION || 'v21.0').trim();
   const defaultCountryCode = (process.env.WHATSAPP_OTP_DEFAULT_COUNTRY_CODE || '91').replace(/\D/g, '') || '91';
   const includeCopyButton = String(process.env.WHATSAPP_OTP_INCLUDE_COPY_BUTTON || 'true').toLowerCase() !== 'false';
+  const supportContact = (process.env.WHATSAPP_OTP_SUPPORT_CONTACT || '+91 95668 23219').trim();
+  const explicitParamCount = parseInt(process.env.WHATSAPP_OTP_PARAM_COUNT || '0', 10);
+  const paramCount =
+    explicitParamCount > 0
+      ? explicitParamCount
+      : ['astrojit', 'astrojit_verify_otp'].includes(templateName.toLowerCase())
+      ? 3
+      : 1;
+  const twoFactorApiKey = (process.env.TWOFACTOR_API_KEY || '').trim();
+  const twoFactorTemplate = (process.env.TWOFACTOR_OTP_TEMPLATE || 'OTP1').trim();
 
   const configured = Boolean(phoneNumberId && accessToken);
+  const twoFactorConfigured = Boolean(twoFactorApiKey);
   return {
     enabled,
     configured,
-    live: enabled && configured,
+    live: (enabled && configured) || twoFactorConfigured,
+    whatsappLive: enabled && configured,
+    twoFactorConfigured,
+    twoFactorApiKey,
+    twoFactorTemplate,
     phoneNumberId,
     accessToken,
     templateName,
@@ -32,6 +47,8 @@ function getWhatsAppOtpConfig() {
     apiVersion,
     defaultCountryCode,
     includeCopyButton,
+    supportContact,
+    paramCount,
   };
 }
 
@@ -112,24 +129,62 @@ async function callMetaCloudApi(cfg, toNumber, components) {
   return { ok: resp.ok, status: resp.status, data };
 }
 
+async function callTwoFactorSmsOtp(cfg, rawMobile, otp, purpose = 'login') {
+  const digits = String(rawMobile || '').replace(/\D/g, '');
+  const clean10 = digits.length >= 10 ? digits.slice(-10) : digits;
+  if (!clean10 || clean10.length !== 10) {
+    throw new Error('A valid 10-digit Indian mobile number is required for SMS OTP.');
+  }
+  const encodedKey = encodeURIComponent(cfg.twoFactorApiKey);
+  const encodedOtp = encodeURIComponent(String(otp));
+  const encodedTpl = encodeURIComponent(cfg.twoFactorTemplate || 'OTP1');
+
+  const urls = [
+    `https://2factor.in/API/V1/${encodedKey}/SMS/+91${clean10}/${encodedOtp}/${encodedTpl}`,
+    `https://2factor.in/API/V1/${encodedKey}/SMS/+91${clean10}/${encodedOtp}`,
+  ];
+
+  let lastData = null;
+  for (const url of urls) {
+    const resp = await fetch(url, { method: 'GET' });
+    const data = await resp.json().catch(() => ({}));
+    lastData = data;
+    if (resp.ok && String(data?.Status || '').toLowerCase() === 'success') {
+      console.log(`[2Factor SMS OTP:${purpose}] Delivered to +91${clean10} (session: ${data.Details})`);
+      return {
+        sent: true,
+        mode: 'sms',
+        channel: 'sms',
+        provider: '2factor',
+        messageId: data.Details || null,
+        to: `91${clean10}`,
+      };
+    }
+  }
+  const errMsg = lastData?.Details || '2Factor SMS OTP delivery failed';
+  console.error(`[2Factor SMS OTP:${purpose}] Failed for +91${clean10}:`, lastData);
+  throw new Error(`Could not deliver SMS OTP (${errMsg}).`);
+}
+
 /**
- * Send a 6-digit OTP via Meta WhatsApp Cloud API.
- * If WHATSAPP_OTP_ENABLED is false (dev mode), returns { sent: false, mode: 'demo' } without failing.
+ * Send a 6-digit OTP via Meta WhatsApp Cloud API (Primary) with automatic 2Factor.in SMS OTP fallback.
+ * If neither WhatsApp nor 2Factor is configured, returns { sent: false, mode: 'demo' } without failing.
  */
 async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
   const cfg = getWhatsAppOtpConfig();
 
-  if (!cfg.enabled) {
+  if (!cfg.whatsappLive && !cfg.twoFactorConfigured) {
     return {
       sent: false,
       mode: 'demo',
       channel: 'demo',
-      message: 'WhatsApp OTP is in demo mode (set WHATSAPP_OTP_ENABLED=true in backend/.env to send live WhatsApp OTPs).',
+      message: 'OTP is in demo mode (configure WhatsApp Cloud API or TWOFACTOR_API_KEY in backend/.env).',
     };
   }
 
-  if (!cfg.configured) {
-    throw new Error('WhatsApp OTP is enabled but WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ACCESS_TOKEN is missing in backend/.env.');
+  // If WhatsApp is not active/configured, send directly via 2Factor SMS OTP
+  if (!cfg.whatsappLive && cfg.twoFactorConfigured) {
+    return callTwoFactorSmsOtp(cfg, mobile, otp, purpose);
   }
 
   const toNumber = formatWhatsAppRecipient(mobile, cfg.defaultCountryCode);
@@ -137,9 +192,31 @@ async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
     throw new Error('A valid 10-digit WhatsApp mobile number is required to receive OTP.');
   }
 
+  const purposeLabelMap = {
+    login: 'Astrojit Login',
+    register: 'Astrojit Registration',
+    forgot_password: 'Astrojit Password Reset',
+    admin_test: 'Astrojit Verification',
+  };
+  const purposeLabel = purposeLabelMap[purpose] || 'Astrojit Verification';
+
+  const bodyParams =
+    cfg.paramCount >= 3
+      ? [
+          { type: 'text', text: String(otp) },
+          { type: 'text', text: purposeLabel },
+          { type: 'text', text: cfg.supportContact },
+        ]
+      : cfg.paramCount === 2
+      ? [
+          { type: 'text', text: String(otp) },
+          { type: 'text', text: purposeLabel },
+        ]
+      : [{ type: 'text', text: String(otp) }];
+
   const bodyComponent = {
     type: 'body',
-    parameters: [{ type: 'text', text: String(otp) }],
+    parameters: bodyParams,
   };
 
   const primaryComponents = cfg.includeCopyButton
@@ -163,7 +240,10 @@ async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
 
   if (!result.ok) {
     const metaErr = result.data?.error?.error_user_msg || result.data?.error?.message || `Meta API HTTP ${result.status}`;
-    console.error(`[WhatsApp OTP:${purpose}] Meta Cloud API error for ${toNumber}:`, result.data);
+    console.warn(`[WhatsApp OTP:${purpose}] Meta Cloud API error for ${toNumber} (${metaErr}) — attempting 2Factor SMS fallback...`);
+    if (cfg.twoFactorConfigured) {
+      return callTwoFactorSmsOtp(cfg, mobile, otp, purpose);
+    }
     throw new Error(`Could not deliver WhatsApp OTP (${metaErr}). Please ensure this number is active on WhatsApp.`);
   }
 

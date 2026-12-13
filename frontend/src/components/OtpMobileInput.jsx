@@ -3,9 +3,6 @@ import { Phone, ShieldCheck, CheckCircle2, AlertCircle, RefreshCw, KeyRound } fr
 import { API } from '../api';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 
-const REGISTRATION_LAUNCH_AT_MS = new Date('2026-12-14T00:00:00+05:30').getTime();
-const REGISTRATION_PAUSED_MESSAGE = 'New registrations are paused until Dec 14th. We are launching Astrojit on Dec 14th!';
-
 export default function OtpMobileInput({
   mobile,
   setMobile,
@@ -15,7 +12,6 @@ export default function OtpMobileInput({
   theme = 'amber',
   required = true,
 }) {
-  const isRegistrationPaused = Date.now() < REGISTRATION_LAUNCH_AT_MS;
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -46,10 +42,6 @@ export default function OtpMobileInput({
   };
 
   const handleSendOtp = async () => {
-    if (isRegistrationPaused) {
-      setFeedback({ type: 'notice', text: REGISTRATION_PAUSED_MESSAGE });
-      return;
-    }
     if (!mobile || mobile.length !== 10) {
       setFeedback({ type: 'error', text: 'Please enter a valid 10-digit mobile number first.' });
       return;
@@ -162,7 +154,7 @@ export default function OtpMobileInput({
             <button
               type="button"
               onClick={handleSendOtp}
-              disabled={!isRegistrationPaused && (isSending || countdown > 0 || mobile.length !== 10)}
+              disabled={isSending || countdown > 0 || mobile.length !== 10}
               className={`px-3.5 py-2 rounded-xl text-white font-bold text-xs transition-all shadow-xs cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${btnBgClass}`}
             >
               {isSending ? (
@@ -211,14 +203,6 @@ export default function OtpMobileInput({
               {isVerifying ? 'Verifying...' : 'Verify OTP'}
             </button>
           </div>
-        </div>
-      )}
-
-      {/* Pre-launch pause notice */}
-      {isRegistrationPaused && !feedback && (
-        <div className="p-2.5 rounded-xl text-[11px] font-bold flex items-start gap-2 bg-amber-50 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60">
-          <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <span>{REGISTRATION_PAUSED_MESSAGE}</span>
         </div>
       )}
 
