@@ -1,5 +1,5 @@
-// Astrojit Lightweight PWA Service Worker (Network-first for HTML, never caches stale hashed /assets/)
-const CACHE_NAME = 'astrojit-pwa-v2';
+// Astrojit Lightweight PWA Service Worker (Safe static icon/manifest caching only; never blocks page navigation or Vite chunks)
+const CACHE_NAME = 'astrojit-pwa-v3';
 const PRECACHE_URLS = ['/manifest.json', '/astrojit-emblem.webp', '/astrojit-emblem.png'];
 
 self.addEventListener('install', (event) => {
@@ -21,30 +21,22 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+  // Never intercept page navigations, backend APIs, or Vite hashed /assets/ bundles
+  if (request.mode === 'navigate') return;
   const url = new URL(request.url);
-  // Never intercept backend APIs or Vite hashed /assets/ bundles
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api') || url.pathname.startsWith('/assets/')) return;
 
-  // Network-first strategy so users always get fresh index.html on deploy
+  // Network-first for lightweight static files (icons, manifest)
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (
-          response &&
-          response.status === 200 &&
-          url.origin === self.location.origin &&
-          request.mode !== 'navigate'
-        ) {
+        if (response && response.status === 200) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
         }
         return response;
       })
-      .catch(() => {
-        if (request.mode === 'navigate') {
-          return caches.match('/').then((cached) => cached || Response.error());
-        }
-        return caches.match(request);
-      })
+      .catch(() => caches.match(request))
   );
 });
