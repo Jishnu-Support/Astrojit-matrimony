@@ -1397,10 +1397,48 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
                       <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
-                        <Phone className="w-3 h-3" /> {tr('Mobile & Email', 'மொபைல் & மின்னஞ்சல்')}
+                        <UserCheck className="w-3 h-3" /> {tr('Account & Login Info', 'கணக்கு & உள்நுழைவு')}
+                      </div>
+                      <div className="mt-1 space-y-0.5 text-slate-700 dark:text-stone-300">
+                        <div>
+                          <span className="text-slate-400">Type:</span>{' '}
+                          <strong className="text-slate-900 dark:text-stone-100">
+                            {selectedAstrologer.type === 'company' ? 'Astrology Firm / Centre' : 'Individual Astrologer'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-400">Username:</span>{' '}
+                          <span className="font-mono font-bold text-slate-900 dark:text-stone-100">{selectedAstrologer.username || selectedAstrologer.mobile || '—'}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400">Referral Code:</span>{' '}
+                          <span className="font-mono font-bold text-amber-800 dark:text-amber-300">{selectedAstrologer.referralCode || '—'}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400">Account ID:</span>{' '}
+                          <span className="font-mono text-[11px] text-slate-500">{selectedAstrologer.id || '—'}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                        <Phone className="w-3 h-3" /> {tr('Contact Details', 'தொடர்பு விவரங்கள்')}
                       </div>
                       <div className="font-mono font-bold text-amber-800 dark:text-amber-300 mt-1">{selectedAstrologer.mobile || '—'}</div>
-                      <div className="text-slate-600 dark:text-stone-400 mt-0.5 break-all">{selectedAstrologer.email || '—'}</div>
+                      <div className="text-slate-600 dark:text-stone-400 mt-0.5 break-all">
+                        <span className="text-slate-400">Email:</span> {selectedAstrologer.email || '—'}
+                      </div>
+                      {selectedAstrologer.contactPerson && (
+                        <div className="text-slate-700 dark:text-stone-300 mt-0.5">
+                          <span className="text-slate-400">Contact Person:</span> <strong>{selectedAstrologer.contactPerson}</strong>
+                        </div>
+                      )}
+                      {selectedAstrologer.gstNumber && (
+                        <div className="text-slate-700 dark:text-stone-300 mt-0.5 font-mono">
+                          <span className="text-slate-400 font-sans">GSTIN:</span> <strong>{selectedAstrologer.gstNumber}</strong>
+                        </div>
+                      )}
                     </div>
 
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
@@ -1416,11 +1454,47 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       </div>
                     </div>
 
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
+                      <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                        <ShieldCheck className="w-3 h-3" /> {tr('Platform Status & Rates', 'நிலை & கட்டணம்')}
+                      </div>
+                      <div className="mt-1 space-y-0.5 text-slate-700 dark:text-stone-300">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${selectedAstrologer.verified !== false ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-slate-200 text-slate-600'}`}>
+                            {selectedAstrologer.verified !== false ? 'Verified' : 'Unverified'}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${selectedAstrologer.isOnline ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300' : 'bg-slate-200 text-slate-600'}`}>
+                            {selectedAstrologer.isOnline ? 'Online' : 'Offline'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-stone-400 pt-0.5">
+                          Rating: <strong>{selectedAstrologer.rating ?? 5.0} ★</strong> • Consultations: <strong>{selectedAstrologer.consultationsCount ?? 0}</strong>
+                          {selectedAstrologer.consultationFee
+                            ? ` • Fee: ₹${selectedAstrologer.consultationFee}`
+                            : (selectedAstrologer.ratePerMinute ? ` • ₹${selectedAstrologer.ratePerMinute}/min` : '')}
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800 sm:col-span-2">
                       <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
-                        <MapPin className="w-3 h-3" /> {tr('Address / Studio Location', 'முகவரி / மைய இடம்')}
+                        <MapPin className="w-3 h-3" /> {tr('Address & Location', 'முகவரி & இடம்')}
                       </div>
-                      <div className="text-slate-800 dark:text-stone-200 mt-1">{selectedAstrologer.address || '—'}</div>
+                      <div className="text-slate-800 dark:text-stone-200 font-medium mt-1">{selectedAstrologer.address || '—'}</div>
+                      <div className="grid grid-cols-3 gap-2 mt-2 pt-2 border-t border-slate-200/70 dark:border-stone-800 text-[11px]">
+                        <div>
+                          <span className="text-slate-400 block text-[10px] uppercase font-bold">City</span>
+                          <span className="font-semibold text-slate-800 dark:text-stone-200">{selectedAstrologer.city || '—'}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block text-[10px] uppercase font-bold">State</span>
+                          <span className="font-semibold text-slate-800 dark:text-stone-200">{selectedAstrologer.state || '—'}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block text-[10px] uppercase font-bold">Country</span>
+                          <span className="font-semibold text-slate-800 dark:text-stone-200">{selectedAstrologer.country || '—'}</span>
+                        </div>
+                      </div>
                     </div>
 
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
@@ -1436,15 +1510,27 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
                       <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
-                        <GraduationCap className="w-3 h-3" /> {tr('Experience & Qualification', 'அனுபவம் & தகுதி')}
+                        <GraduationCap className="w-3 h-3" /> {tr('Experience & Languages', 'அனுபவம் & மொழிகள்')}
                       </div>
                       <div className="text-slate-800 dark:text-stone-200 mt-1">
-                        {selectedAstrologer.experience ? `${selectedAstrologer.experience} yrs` : '—'}
+                        <span className="text-slate-400">Experience:</span>{' '}
+                        <strong>
+                          {selectedAstrologer.experience
+                            ? (/yr|year/i.test(String(selectedAstrologer.experience))
+                              ? selectedAstrologer.experience
+                              : `${selectedAstrologer.experience} yrs`)
+                            : '—'}
+                        </strong>
                         {selectedAstrologer.qualification ? ` • ${selectedAstrologer.qualification}` : ''}
                       </div>
-                      {selectedAstrologer.consultationFee && (
-                        <div className="text-[11px] text-slate-500 mt-0.5">Fee: ₹{selectedAstrologer.consultationFee}</div>
-                      )}
+                      <div className="text-slate-700 dark:text-stone-300 mt-0.5">
+                        <span className="text-slate-400">Languages:</span>{' '}
+                        <strong>
+                          {Array.isArray(selectedAstrologer.languages)
+                            ? selectedAstrologer.languages.join(', ')
+                            : (selectedAstrologer.languages || '—')}
+                        </strong>
+                      </div>
                     </div>
 
                     {selectedAstrologer.googleMeetLink && (
@@ -1461,12 +1547,10 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       </div>
                     )}
 
-                    {selectedAstrologer.bio && (
-                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800 sm:col-span-2">
-                        <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Bio / About', 'விவரம்')}</div>
-                        <p className="text-slate-700 dark:text-stone-300 mt-1 whitespace-pre-wrap">{selectedAstrologer.bio}</p>
-                      </div>
-                    )}
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800 sm:col-span-2">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Bio / About', 'விவரம்')}</div>
+                      <p className="text-slate-700 dark:text-stone-300 mt-1 whitespace-pre-wrap">{selectedAstrologer.bio || '—'}</p>
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-stone-800">
