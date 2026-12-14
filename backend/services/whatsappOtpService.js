@@ -14,12 +14,12 @@ function getWhatsAppOtpConfig() {
   const enabled = String(process.env.WHATSAPP_OTP_ENABLED || 'false').toLowerCase() === 'true';
   const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
   const accessToken = (process.env.WHATSAPP_ACCESS_TOKEN || '').trim();
-  const templateName = (process.env.WHATSAPP_OTP_TEMPLATE_NAME || 'astrojit_auth_otp').trim();
-  const langCode = (process.env.WHATSAPP_OTP_LANG_CODE || 'en_US').trim();
+  const templateName = (process.env.WHATSAPP_OTP_TEMPLATE_NAME || 'astrojit_otp').trim();
+  const langCode = (process.env.WHATSAPP_OTP_LANG_CODE || (templateName === 'astrojit_otp' ? 'en' : 'en_US')).trim();
   const apiVersion = (process.env.WHATSAPP_API_VERSION || 'v21.0').trim();
   const defaultCountryCode = (process.env.WHATSAPP_OTP_DEFAULT_COUNTRY_CODE || '91').replace(/\D/g, '') || '91';
   const includeCopyButton = String(process.env.WHATSAPP_OTP_INCLUDE_COPY_BUTTON || 'true').toLowerCase() !== 'false';
-  const supportContact = (process.env.WHATSAPP_OTP_SUPPORT_CONTACT || '+91 95668 23219').trim();
+  const supportContact = (process.env.WHATSAPP_OTP_SUPPORT_CONTACT || '+919566823219').trim().slice(0, 15);
   const explicitParamCount = parseInt(process.env.WHATSAPP_OTP_PARAM_COUNT || '0', 10);
   const paramCount =
     explicitParamCount > 0
@@ -192,13 +192,14 @@ async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
     throw new Error('A valid 10-digit WhatsApp mobile number is required to receive OTP.');
   }
 
+  // Meta AUTHENTICATION templates enforce a strict 15-character max per parameter
   const purposeLabelMap = {
-    login: 'Astrojit Login',
-    register: 'Astrojit Registration',
-    forgot_password: 'Astrojit Password Reset',
-    admin_test: 'Astrojit Verification',
+    login: 'Login',
+    register: 'Registration',
+    forgot_password: 'Password Reset',
+    admin_test: 'Verification',
   };
-  const purposeLabel = purposeLabelMap[purpose] || 'Astrojit Verification';
+  const purposeLabel = (purposeLabelMap[purpose] || 'Verification').slice(0, 15);
 
   const bodyParams =
     cfg.paramCount >= 3
@@ -233,9 +234,18 @@ async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
 
   let result = await callMetaCloudApi(cfg, toNumber, primaryComponents);
 
-  // Automatic fallback: if template has no Copy Code button (Meta error 132000 / parameter mismatch), retry body-only
+  // Automatic fallback: if template has no Copy Code button (Meta error 132000), retry body-only
   if (!result.ok && cfg.includeCopyButton && result.data?.error?.code === 132000) {
     result = await callMetaCloudApi(cfg, toNumber, [bodyComponent]);
+  }
+
+  // Automatic fallback: if configured template fails with parameter/template error, retry approved 1-param astrojit_otp (en)
+  if (!result.ok && cfg.templateName !== 'astrojit_otp' && [132000, 132001, 132018].includes(result.data?.error?.code)) {
+    const fallbackComponents = [
+      { type: 'body', parameters: [{ type: 'text', text: String(otp) }] },
+      { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String(otp) }] },
+    ];
+    result = await callMetaCloudApi({ ...cfg, templateName: 'astrojit_otp', langCode: 'en' }, toNumber, fallbackComponents);
   }
 
   if (!result.ok) {
