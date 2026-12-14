@@ -3923,6 +3923,124 @@ app.get('/api/company/clients', authenticate, (req, res) => {
   res.json(db.clients.map((c) => { const { passwordHash, ...data } = c; return data; }));
 });
 
+// Company Super Admin ONLY: Direct registration of Client (no OTP required) + return shareable credentials
+app.post('/api/company/clients', authenticate, (req, res) => {
+  try {
+    const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+    if (!authCtx) return;
+    const { db } = authCtx;
+
+    const {
+      name,
+      gender = 'male',
+      fatherName = '',
+      motherName = '',
+      dob = '',
+      dobTime = '',
+      dobPlace = '',
+      country = 'India',
+      state = 'Tamil Nadu',
+      city = '',
+      lat,
+      lon,
+      mobile,
+      password,
+      email = '',
+      astrologerReferralCode = '',
+    } = req.body || {};
+
+    const cleanMobile = clean10DigitMobile(mobile);
+    const resolvedPlace = (city || dobPlace || '').trim();
+    const rawPassword = String(password || '').trim();
+
+    if (!name || !String(name).trim() || !cleanMobile || !rawPassword) {
+      return res.status(400).json({
+        error: 'Full Name, 10-Digit Mobile Number, and Password are required.',
+      });
+    }
+    if (rawPassword.length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+    }
+
+    const existing = (db.clients || []).find(
+      (c) => clean10DigitMobile(c.mobile) === cleanMobile || clean10DigitMobile(c.username) === cleanMobile
+    );
+    if (existing) {
+      return res.status(400).json({ error: 'A client with this mobile number is already registered.' });
+    }
+
+    let clientCode = 'CLI-' + Math.floor(100000 + Math.random() * 900000);
+    while ((db.clients || []).some((c) => c.clientCode === clientCode)) {
+      clientCode = 'CLI-' + Math.floor(100000 + Math.random() * 900000);
+    }
+
+    const salt = bcrypt.genSaltSync(8);
+    const passwordHash = bcrypt.hashSync(rawPassword, salt);
+
+    const newClient = {
+      id: 'client-' + uuidv4().substring(0, 8),
+      clientCode,
+      name: String(name).trim(),
+      gender: String(gender || 'male').toLowerCase(),
+      fatherName: String(fatherName || '').trim(),
+      motherName: String(motherName || '').trim(),
+      dob: String(dob || '').trim(),
+      dobTime: String(dobTime || '').trim(),
+      country: String(country || 'India').trim(),
+      state: String(state || 'Tamil Nadu').trim(),
+      city: String(city || resolvedPlace || '').trim(),
+      dobPlace: resolvedPlace,
+      nativePlace: resolvedPlace,
+      currentResidence: resolvedPlace,
+      lat: typeof lat === 'number' ? lat : (parseFloat(lat) || 11.6643),
+      lon: typeof lon === 'number' ? lon : (parseFloat(lon) || 78.1460),
+      mobile: cleanMobile,
+      username: cleanMobile,
+      email: String(email || '').trim(),
+      religion: 'Hindu',
+      passwordHash,
+      astrologerReferralCode: String(astrologerReferralCode || '').trim().toUpperCase(),
+      registeredBySuperAdmin: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    db.clients = db.clients || [];
+    db.clients.push(newClient);
+
+    logActivity({
+      actorId: req.user.id,
+      actorName: req.user.name || 'Super Admin',
+      actorRole: req.user.role,
+      action: 'CREATE_CLIENT',
+      module: 'admin',
+      severity: 'info',
+      targetId: newClient.id,
+      summary: `Super Admin registered client ${newClient.name} (${cleanMobile}, ${clientCode})`,
+      ip: req.ip,
+    }, db);
+
+    writeDb(db);
+
+    const { passwordHash: _, ...safeClient } = newClient;
+    return res.status(201).json({
+      message: 'Client registered successfully',
+      client: safeClient,
+      credentials: {
+        role: 'client',
+        name: newClient.name,
+        clientCode: newClient.clientCode,
+        username: cleanMobile,
+        mobile: cleanMobile,
+        password: rawPassword,
+        loginUrl: 'https://astrojit.co.in/',
+      },
+    });
+  } catch (error) {
+    console.error('Super Admin create client error:', error);
+    return res.status(500).json({ error: 'Failed to register client' });
+  }
+});
+
 // Company Super Admin ONLY: Delete single registered client
 app.delete('/api/company/clients/:id', authenticate, (req, res) => {
   const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
@@ -3995,6 +4113,129 @@ app.get('/api/company/astrologers', authenticate, (req, res) => {
     return { ...data, referredClientsCount: referredCount };
   });
   res.json(safeAstros);
+});
+
+// Company Super Admin ONLY: Direct registration of Astrologer (no OTP required) + return shareable credentials
+app.post('/api/company/astrologers', authenticate, (req, res) => {
+  try {
+    const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+    if (!authCtx) return;
+    const { db } = authCtx;
+
+    const {
+      type = 'individual',
+      name,
+      contactPerson = '',
+      mobile,
+      password,
+      email = '',
+      country = 'India',
+      state = 'Tamil Nadu',
+      city = '',
+      address = '',
+      specializations = 'Vedic Astrology',
+      experience = '5+ Years',
+      languages = 'English, Tamil',
+      bio = '',
+      gstNumber = '',
+    } = req.body || {};
+
+    const cleanMobile = clean10DigitMobile(mobile);
+    const rawPassword = String(password || '').trim();
+
+    if (!name || !String(name).trim() || !cleanMobile || !rawPassword || !String(address || city).trim()) {
+      return res.status(400).json({
+        error: 'Name / Firm Name, 10-Digit Mobile Number, Password, and Address/City are required.',
+      });
+    }
+    if (rawPassword.length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+    }
+
+    const existing = (db.astrologers || []).find(
+      (a) => clean10DigitMobile(a.mobile) === cleanMobile || clean10DigitMobile(a.username) === cleanMobile
+    );
+    if (existing) {
+      return res.status(400).json({ error: 'An astrologer with this mobile number is already registered.' });
+    }
+
+    const cleanPrefix = String(name).replace(/[^a-zA-Z]/g, '').slice(0, 4).toUpperCase();
+    let referralCode = `JIT-${cleanPrefix || 'ASTRO'}-${Math.floor(100 + Math.random() * 900)}`;
+    while ((db.astrologers || []).some((a) => a.referralCode === referralCode)) {
+      referralCode = `JIT-${cleanPrefix || 'ASTRO'}-${Math.floor(100 + Math.random() * 900)}`;
+    }
+
+    const salt = bcrypt.genSaltSync(8);
+    const passwordHash = bcrypt.hashSync(rawPassword, salt);
+
+    const newAstrologer = {
+      id: 'astro-' + uuidv4().substring(0, 8),
+      type: type === 'company' ? 'company' : 'individual',
+      name: String(name).trim(),
+      contactPerson: type === 'company' ? String(contactPerson || '').trim() : undefined,
+      mobile: cleanMobile,
+      username: cleanMobile,
+      email: String(email || '').trim(),
+      passwordHash,
+      country: String(country || 'India').trim(),
+      state: String(state || 'Tamil Nadu').trim(),
+      city: String(city || '').trim(),
+      address: String(address || city || '').trim(),
+      specializations: Array.isArray(specializations)
+        ? specializations
+        : String(specializations || 'Vedic Astrology').split(',').map((s) => s.trim()).filter(Boolean),
+      experience: String(experience || '5+ Years').trim(),
+      languages: String(languages || 'English, Tamil').trim(),
+      bio: String(bio || 'Professional Astrological Consultant dedicated to authentic Vedic guidance.').trim(),
+      gstNumber: type === 'company' ? String(gstNumber || '').trim() : undefined,
+      referralCode,
+      verified: true,
+      rating: 5.0,
+      consultationsCount: 0,
+      isOnline: true,
+      ratePerMinute: 25,
+      availableSlots: [],
+      slotsByDate: {},
+      registeredBySuperAdmin: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    db.astrologers = db.astrologers || [];
+    db.astrologers.push(newAstrologer);
+
+    logActivity({
+      actorId: req.user.id,
+      actorName: req.user.name || 'Super Admin',
+      actorRole: req.user.role,
+      action: 'CREATE_ASTROLOGER',
+      module: 'admin',
+      severity: 'info',
+      targetId: newAstrologer.id,
+      summary: `Super Admin registered astrologer ${newAstrologer.name} (${cleanMobile}, ${referralCode})`,
+      ip: req.ip,
+    }, db);
+
+    writeDb(db);
+
+    const { passwordHash: _, ...safeAstro } = newAstrologer;
+    return res.status(201).json({
+      message: 'Astrologer registered successfully',
+      astrologer: { ...safeAstro, referredClientsCount: 0 },
+      credentials: {
+        role: 'astrologer',
+        type: newAstrologer.type,
+        name: newAstrologer.name,
+        referralCode: newAstrologer.referralCode,
+        username: cleanMobile,
+        mobile: cleanMobile,
+        password: rawPassword,
+        loginUrl: 'https://astrojit.co.in/',
+      },
+    });
+  } catch (error) {
+    console.error('Super Admin create astrologer error:', error);
+    return res.status(500).json({ error: 'Failed to register astrologer' });
+  }
 });
 
 app.delete('/api/company/astrologers/:id', authenticate, (req, res) => {

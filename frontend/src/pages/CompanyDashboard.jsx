@@ -3,7 +3,7 @@ import {
   Shield, Users, Compass, Store, ShoppingBag, FileText, Search, Sparkles,
   Building2, UserCheck, CheckCircle2, Heart, ShieldCheck, Trash2, Eye, X,
   Filter, Phone, MapPin, Briefcase, GraduationCap, Calendar, Award,
-  UserPlus, Key, Lock, Unlock, Crown, Edit3
+  UserPlus, Key, Lock, Unlock, Crown, Edit3, Copy, Check, Share2, RefreshCw
 } from 'lucide-react';
 import { API } from '../api';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
@@ -84,6 +84,35 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [selectedVendor, setSelectedVendor] = useState(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState('');
   const [loading, setLoading] = useState(true);
+
+  // Super Admin Direct Registration (Astrologer / Client) + Credential Sharing
+  const [registerModalRole, setRegisterModalRole] = useState(null); // null | 'astrologer' | 'client'
+  const [registerForm, setRegisterForm] = useState({
+    type: 'individual',
+    name: '',
+    contactPerson: '',
+    gender: 'male',
+    mobile: '',
+    password: '',
+    email: '',
+    address: '',
+    city: '',
+    state: 'Tamil Nadu',
+    country: 'India',
+    specializations: 'Vedic Astrology',
+    experience: '5+ Years',
+    languages: 'English, Tamil',
+    dob: '',
+    dobTime: '',
+    dobPlace: '',
+    fatherName: '',
+    motherName: '',
+    astrologerReferralCode: '',
+  });
+  const [registeringUser, setRegisteringUser] = useState(false);
+  const [registerError, setRegisterError] = useState('');
+  const [createdCredentials, setCreatedCredentials] = useState(null);
+  const [copiedCreds, setCopiedCreds] = useState(false);
 
   const [selectedClientMobile, setSelectedClientMobile] = useState(null);
   const [clientProfile, setClientProfile] = useState(null);
@@ -310,6 +339,144 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
     } catch (err) {
       alert('Delete failed: ' + (err.message || 'Error'));
     }
+  };
+
+  const generateStrongPassword = () => {
+    const digits = Math.floor(1000 + Math.random() * 9000);
+    return `Astro@${digits}`;
+  };
+
+  const openRegisterModal = (role) => {
+    setRegisterModalRole(role);
+    setRegisterError('');
+    setCreatedCredentials(null);
+    setCopiedCreds(false);
+    setRegisterForm({
+      type: 'individual',
+      name: '',
+      contactPerson: '',
+      gender: 'male',
+      mobile: '',
+      password: generateStrongPassword(),
+      email: '',
+      address: '',
+      city: '',
+      state: 'Tamil Nadu',
+      country: 'India',
+      specializations: 'Vedic Astrology, Matchmaking',
+      experience: '5+ Years',
+      languages: 'English, Tamil',
+      dob: '',
+      dobTime: '',
+      dobPlace: '',
+      fatherName: '',
+      motherName: '',
+      astrologerReferralCode: '',
+    });
+  };
+
+  const handleRegisterUser = async (e) => {
+    e.preventDefault();
+    if (!registerModalRole) return;
+    setRegisterError('');
+    setRegisteringUser(true);
+    try {
+      if (registerModalRole === 'astrologer') {
+        const res = await API.createCompanyAstrologer({
+          type: registerForm.type,
+          name: registerForm.name,
+          contactPerson: registerForm.contactPerson,
+          mobile: registerForm.mobile,
+          password: registerForm.password,
+          email: registerForm.email,
+          address: registerForm.address || registerForm.city,
+          city: registerForm.city,
+          state: registerForm.state,
+          country: registerForm.country,
+          specializations: registerForm.specializations,
+          experience: registerForm.experience,
+          languages: registerForm.languages,
+        });
+        if (res?.astrologer) {
+          setAstrologers((prev) => [res.astrologer, ...prev]);
+        }
+        setCreatedCredentials(res?.credentials || null);
+        setActionSuccessMsg(tr('Astrologer registered! Share credentials below.', 'ஜோதிடர் பதிவு செய்யப்பட்டார்! உள்நுழைவு விவரங்களை பகிரவும்.'));
+        setTimeout(() => setActionSuccessMsg(''), 4000);
+      } else {
+        const res = await API.createCompanyClient({
+          name: registerForm.name,
+          gender: registerForm.gender,
+          mobile: registerForm.mobile,
+          password: registerForm.password,
+          email: registerForm.email,
+          dob: registerForm.dob,
+          dobTime: registerForm.dobTime,
+          dobPlace: registerForm.dobPlace || registerForm.city,
+          city: registerForm.city || registerForm.dobPlace,
+          state: registerForm.state,
+          country: registerForm.country,
+          fatherName: registerForm.fatherName,
+          motherName: registerForm.motherName,
+          astrologerReferralCode: registerForm.astrologerReferralCode,
+        });
+        if (res?.client) {
+          setClients((prev) => [res.client, ...prev]);
+        }
+        setCreatedCredentials(res?.credentials || null);
+        setActionSuccessMsg(tr('Client registered! Share credentials below.', 'வாடிக்கையாளர் பதிவு செய்யப்பட்டார்! உள்நுழைவு விவரங்களை பகிரவும்.'));
+        setTimeout(() => setActionSuccessMsg(''), 4000);
+      }
+    } catch (err) {
+      setRegisterError(err.message || 'Registration failed');
+    } finally {
+      setRegisteringUser(false);
+    }
+  };
+
+  const buildCredentialsMessage = (creds) => {
+    if (!creds) return '';
+    const roleLabel = creds.role === 'astrologer' ? 'Astrologer' : 'Client';
+    const idLine = creds.role === 'astrologer'
+      ? `🆔 Referral Code: ${creds.referralCode}`
+      : `🆔 Global Client ID: ${creds.clientCode}`;
+    return [
+      `🙏 Welcome to Astrojit!`,
+      ``,
+      `Your ${roleLabel} account has been registered by Astrojit Headquarters.`,
+      ``,
+      `👤 Name: ${creds.name}`,
+      idLine,
+      `📱 Login Mobile / Username: ${creds.username}`,
+      `🔑 Password: ${creds.password}`,
+      `🌐 Login Portal: ${creds.loginUrl || 'https://astrojit.co.in/'}`,
+      ``,
+      `Please log in using the ${roleLabel} portal at ${creds.loginUrl || 'https://astrojit.co.in/'}.`,
+      ``,
+      `— Team Astrojit (Jishnu Infotech Private Limited)`,
+    ].join('\n');
+  };
+
+  const handleCopyCredentials = async () => {
+    if (!createdCredentials) return;
+    const text = buildCredentialsMessage(createdCredentials);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedCreds(true);
+      setTimeout(() => setCopiedCreds(false), 2500);
+    } catch {
+      window.prompt('Copy credentials below:', text);
+    }
+  };
+
+  const handleShareCredentialsWhatsApp = () => {
+    if (!createdCredentials) return;
+    const text = buildCredentialsMessage(createdCredentials);
+    const digits = String(createdCredentials.mobile || createdCredentials.username || '').replace(/\D/g, '').slice(-10);
+    const waUrl = digits.length === 10
+      ? `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`
+      : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleToggleVendorStatus = async (vendor) => {
@@ -858,9 +1025,21 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
               ) : (
                 <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-6 shadow-xs space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-stone-800 pb-2.5">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-stone-100">
-                      {tr('Registered Clients Database', 'பதிவு செய்யப்பட்ட வாடிக்கையாளர்கள்')}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-stone-100">
+                        {tr('Registered Clients Database', 'பதிவு செய்யப்பட்ட வாடிக்கையாளர்கள்')}
+                      </h3>
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => openRegisterModal('client')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>{tr('Register Client', 'வாடிக்கையாளர் பதிவு')}</span>
+                        </button>
+                      )}
+                    </div>
                     {(() => {
                       const getCats = (cl) => (Array.isArray(cl.categories) && cl.categories.length ? cl.categories : [cl.clientCategory || 'horoscope']);
                       const hCount = clients.filter((cl) => getCats(cl).includes('horoscope')).length;
@@ -1094,9 +1273,21 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           {/* TAB 3: ASTROLOGERS */}
           {activeTab === 'astrologers' && (
             <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-6 shadow-xs space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-stone-100 border-b border-slate-100 dark:border-stone-800 pb-2.5">
-                Practicing Astrologers & Firms Directory
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-stone-800 pb-2.5">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-stone-100">
+                  {tr('Practicing Astrologers & Firms Directory', 'ஜோதிடர்கள் & நிறுவனங்கள் பட்டியல்')}
+                </h3>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => openRegisterModal('astrologer')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>{tr('Register Astrologer', 'ஜோதிடர் பதிவு')}</span>
+                  </button>
+                )}
+              </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -2394,6 +2585,395 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                   </button>
                 </div>
               </form>
+            </div>
+          )}
+
+          {/* SUPER ADMIN DIRECT REGISTRATION MODAL (ASTROLOGER / CLIENT) + CREDENTIALS SHARE */}
+          {registerModalRole && (
+            <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4 text-xs">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-stone-800 pb-2.5">
+                  <h3 className="font-black text-sm text-slate-900 dark:text-stone-100 flex items-center gap-2">
+                    <UserPlus className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      {registerModalRole === 'astrologer'
+                        ? tr('Register New Astrologer / Firm', 'புதிய ஜோதிடர் / நிறுவனம் பதிவு')
+                        : tr('Register New Client', 'புதிய வாடிக்கையாளர் பதிவு')}
+                    </span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegisterModalRole(null);
+                      setCreatedCredentials(null);
+                    }}
+                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {createdCredentials ? (
+                  <div className="space-y-4">
+                    <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 flex items-start gap-2.5">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-black text-emerald-900 dark:text-emerald-200 text-xs">
+                          {createdCredentials.role === 'astrologer'
+                            ? tr('Astrologer Account Created Successfully!', 'ஜோதிடர் கணக்கு வெற்றிகரமாக உருவாக்கப்பட்டது!')
+                            : tr('Client Account Created Successfully!', 'வாடிக்கையாளர் கணக்கு வெற்றிகரமாக உருவாக்கப்பட்டது!')}
+                        </p>
+                        <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
+                          {tr('Share these login credentials directly with the user via WhatsApp or Copy.', 'இந்த உள்நுழைவு விவரங்களை WhatsApp அல்லது Copy மூலம் பயனருக்குப் பகிரவும்.')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-stone-900/80 p-4 space-y-2">
+                      <div className="flex justify-between gap-2 border-b border-amber-200/60 dark:border-stone-800 pb-1.5">
+                        <span className="text-slate-500 dark:text-stone-400 font-semibold">Name</span>
+                        <span className="font-bold text-slate-900 dark:text-stone-100">{createdCredentials.name}</span>
+                      </div>
+                      <div className="flex justify-between gap-2 border-b border-amber-200/60 dark:border-stone-800 pb-1.5">
+                        <span className="text-slate-500 dark:text-stone-400 font-semibold">
+                          {createdCredentials.role === 'astrologer' ? 'Referral Code' : 'Global Client ID'}
+                        </span>
+                        <span className="font-mono font-black text-amber-800 dark:text-amber-300">
+                          {createdCredentials.referralCode || createdCredentials.clientCode}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2 border-b border-amber-200/60 dark:border-stone-800 pb-1.5">
+                        <span className="text-slate-500 dark:text-stone-400 font-semibold">Login Mobile / Username</span>
+                        <span className="font-mono font-black text-slate-900 dark:text-stone-100">{createdCredentials.username}</span>
+                      </div>
+                      <div className="flex justify-between gap-2 border-b border-amber-200/60 dark:border-stone-800 pb-1.5">
+                        <span className="text-slate-500 dark:text-stone-400 font-semibold">Password</span>
+                        <span className="font-mono font-black text-rose-700 dark:text-rose-400">{createdCredentials.password}</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500 dark:text-stone-400 font-semibold">Login URL</span>
+                        <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">{createdCredentials.loginUrl}</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleCopyCredentials}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-stone-800 dark:hover:bg-stone-700 text-white font-bold cursor-pointer transition-colors"
+                      >
+                        {copiedCreds ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                        <span>{copiedCreds ? tr('Copied!', 'நகலெடுக்கப்பட்டது!') : tr('Copy Credentials', 'விவரங்களை நகலெடு')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleShareCredentialsWhatsApp}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer transition-colors"
+                      >
+                        <Share2 className="w-4 h-4" />
+                        <span>{tr('Share via WhatsApp', 'WhatsApp-இல் பகிர்')}</span>
+                      </button>
+                    </div>
+
+                    <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-stone-800">
+                      <button
+                        type="button"
+                        onClick={() => openRegisterModal(registerModalRole)}
+                        className="text-xs font-bold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                      >
+                        + {registerModalRole === 'astrologer' ? tr('Register Another Astrologer', 'மற்றொரு ஜோதிடரை பதிவு செய்') : tr('Register Another Client', 'மற்றொரு வாடிக்கையாளரை பதிவு செய்')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRegisterModalRole(null);
+                          setCreatedCredentials(null);
+                        }}
+                        className="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-slate-800 dark:text-stone-200 font-bold cursor-pointer"
+                      >
+                        {tr('Done', 'முடிந்தது')}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <form onSubmit={handleRegisterUser} className="space-y-3">
+                    {registerError && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold">
+                        {registerError}
+                      </div>
+                    )}
+
+                    {registerModalRole === 'astrologer' ? (
+                      <>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Account Type</label>
+                            <select
+                              value={registerForm.type}
+                              onChange={(e) => setRegisterForm({ ...registerForm, type: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            >
+                              <option value="individual">Individual Astrologer</option>
+                              <option value="company">Astrology Firm / Centre</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">10-Digit Mobile *</label>
+                            <input
+                              type="tel"
+                              required
+                              maxLength={10}
+                              placeholder="e.g. 9876543210"
+                              value={registerForm.mobile}
+                              onChange={(e) => setRegisterForm({ ...registerForm, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-mono"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">
+                            {registerForm.type === 'company' ? 'Firm / Centre Name *' : 'Astrologer Full Name *'}
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder={registerForm.type === 'company' ? 'e.g. Sri Balaji Jothidalayam' : 'e.g. Murugan S'}
+                            value={registerForm.name}
+                            onChange={(e) => setRegisterForm({ ...registerForm, name: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                          />
+                        </div>
+
+                        {registerForm.type === 'company' && (
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Contact Person</label>
+                            <input
+                              type="text"
+                              placeholder="Primary contact name"
+                              value={registerForm.contactPerson}
+                              onChange={(e) => setRegisterForm({ ...registerForm, contactPerson: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Login Password *</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              required
+                              minLength={4}
+                              value={registerForm.password}
+                              onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
+                              className="flex-1 bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-mono"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setRegisterForm({ ...registerForm, password: generateStrongPassword() })}
+                              title="Generate Password"
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 font-bold cursor-pointer"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              <span>Auto</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Address *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Street, Area, Landmark"
+                            value={registerForm.address}
+                            onChange={(e) => setRegisterForm({ ...registerForm, address: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">City</label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Hosur / Chennai"
+                              value={registerForm.city}
+                              onChange={(e) => setRegisterForm({ ...registerForm, city: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">State</label>
+                            <input
+                              type="text"
+                              value={registerForm.state}
+                              onChange={(e) => setRegisterForm({ ...registerForm, state: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Specializations</label>
+                            <input
+                              type="text"
+                              value={registerForm.specializations}
+                              onChange={(e) => setRegisterForm({ ...registerForm, specializations: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Languages</label>
+                            <input
+                              type="text"
+                              value={registerForm.languages}
+                              onChange={(e) => setRegisterForm({ ...registerForm, languages: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Client Full Name *</label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. Ramesh Kumar"
+                              value={registerForm.name}
+                              onChange={(e) => setRegisterForm({ ...registerForm, name: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Gender</label>
+                            <select
+                              value={registerForm.gender}
+                              onChange={(e) => setRegisterForm({ ...registerForm, gender: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            >
+                              <option value="male">Male</option>
+                              <option value="female">Female</option>
+                              <option value="other">Other</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">10-Digit Mobile *</label>
+                            <input
+                              type="tel"
+                              required
+                              maxLength={10}
+                              placeholder="e.g. 9876543210"
+                              value={registerForm.mobile}
+                              onChange={(e) => setRegisterForm({ ...registerForm, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-mono"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Login Password *</label>
+                            <div className="flex gap-1.5">
+                              <input
+                                type="text"
+                                required
+                                minLength={4}
+                                value={registerForm.password}
+                                onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
+                                className="flex-1 min-w-0 bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-stone-100 font-mono"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setRegisterForm({ ...registerForm, password: generateStrongPassword() })}
+                                title="Generate Password"
+                                className="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 font-bold cursor-pointer"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Date of Birth</label>
+                            <input
+                              type="date"
+                              value={registerForm.dob}
+                              onChange={(e) => setRegisterForm({ ...registerForm, dob: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Birth Time</label>
+                            <input
+                              type="time"
+                              value={registerForm.dobTime}
+                              onChange={(e) => setRegisterForm({ ...registerForm, dobTime: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Birth Place / City</label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Salem"
+                              value={registerForm.dobPlace}
+                              onChange={(e) => setRegisterForm({ ...registerForm, dobPlace: e.target.value, city: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Astrologer Referral (Optional)</label>
+                            <select
+                              value={registerForm.astrologerReferralCode}
+                              onChange={(e) => setRegisterForm({ ...registerForm, astrologerReferralCode: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            >
+                              <option value="">Direct (No Referral)</option>
+                              {astrologers.map((a) => (
+                                <option key={a.id} value={a.referralCode}>
+                                  {a.name} ({a.referralCode})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-stone-800">
+                      <button
+                        type="button"
+                        onClick={() => setRegisterModalRole(null)}
+                        className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-stone-700 font-bold text-slate-700 dark:text-stone-300 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={registeringUser}
+                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {registeringUser
+                          ? tr('Registering...', 'பதிவு செய்யப்படுகிறது...')
+                          : registerModalRole === 'astrologer'
+                            ? tr('Register & Generate Credentials', 'பதிவு செய்து விவரம் உருவாக்கு')
+                            : tr('Register & Generate Credentials', 'பதிவு செய்து விவரம் உருவாக்கு')}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
             </div>
           )}
 
