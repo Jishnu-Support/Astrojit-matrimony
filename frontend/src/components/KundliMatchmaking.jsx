@@ -25,10 +25,13 @@ import {
   GitCompare,
   Moon,
   MapPin,
+  Printer,
 } from 'lucide-react';
 import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
+import { printElementById } from '../utils/printHelper';
+import MatchmakingRequestA4Print from './MatchmakingRequestA4Print';
 import TamilPoruthamCard from './TamilPoruthamCard';
 import GujaDashaChart from './GujaDashaChart';
 import RahuKetuChart from './RahuKetuChart';
@@ -1076,7 +1079,40 @@ export default function KundliMatchmaking() {
                   {selfResult.totalScore ?? '-'}/36 <span className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-400">({getCompatibilityLocalized(selfResult.compatibility, selfResult.totalScore)})</span>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const safeName = `${(girl.name || 'Bride').replace(/\s+/g, '_')}_${(boy.name || 'Groom').replace(/\s+/g, '_')}`;
+                  printElementById('astrojit-matchmaking-self-a4', `${safeName}_Matchmaking_14_Sections_A4`, {
+                    pageSize: 'A4 portrait',
+                    pageMargin: '6mm',
+                    printType: 'matchmaking',
+                  });
+                }}
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#99222C] hover:from-[#5C1017] hover:to-[#7A1A22] text-amber-100 text-xs font-bold shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>{lang === 'ta' ? 'முழு அறிக்கை அச்சு (14 பிரிவுகள்)' : 'Print All 14 Sections (A4)'}</span>
+              </button>
             </div>
+          </div>
+
+          {/* Off-screen Full 14-Section A4 Printable Container for Instant Matchmaking */}
+          <div className="fixed left-[-9999px] top-0 pointer-events-none" aria-hidden="true">
+            <MatchmakingRequestA4Print
+              elementId="astrojit-matchmaking-self-a4"
+              req={{
+                girl,
+                boy,
+                clientName: user?.name || girl.name || 'Client',
+                clientMobile: user?.mobile || '',
+                status: 'completed',
+                createdAt: new Date().toISOString(),
+                matchReport: selfResult,
+              }}
+              user={user}
+              lang={lang}
+            />
           </div>
 
           <TabDisclaimer variant="matchmaking" className="!mt-0" />

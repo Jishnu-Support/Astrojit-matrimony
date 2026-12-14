@@ -2,6 +2,86 @@ import React from 'react';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { translateEntity } from '../matchmakingI18n';
+import { NAKSHATRAS } from '../utils/thirukanithaEngine';
+
+const PAAVA_MALEFICS = [
+  { name: 'Mars', en: 'Mars', ta: 'செவ்வாய்' },
+  { name: 'Saturn', en: 'Saturn', ta: 'சனி' },
+  { name: 'Sun', en: 'Sun', ta: 'சூரியன்' },
+  { name: 'Rahu', en: 'Rahu', ta: 'ராகு' },
+];
+const PAAVA_HOUSES = new Set([1, 2, 4, 7, 8, 12]);
+const PAAVA_DIGNIFIED = {
+  Mars: new Set([0, 7, 9]),
+  Saturn: new Set([6, 9, 10]),
+  Sun: new Set([0, 4]),
+};
+
+function computePersonPaavaPrint(person = {}) {
+  const cells = person.chartCells || [];
+  const planetSignMap = {};
+  cells.forEach((cell) => {
+    (cell.occupants || []).forEach((occ) => {
+      if (occ?.name) planetSignMap[occ.name] = cell.signIdx;
+    });
+  });
+
+  const lagnaIdx = typeof person.lagnaRasiIdx === 'number' ? person.lagnaRasiIdx : planetSignMap.Lagna;
+  const moonIdx = typeof person.moonRasiIdx === 'number' ? person.moonRasiIdx : planetSignMap.Moon;
+  const venusIdx = typeof person.venusRasiIdx === 'number' ? person.venusRasiIdx : planetSignMap.Venus;
+  const jupiterIdx = typeof person.jupiterRasiIdx === 'number' ? person.jupiterRasiIdx : planetSignMap.Jupiter;
+
+  const isJupProtected = (pIdx) => {
+    if (typeof jupiterIdx !== 'number' || typeof pIdx !== 'number') return false;
+    const h = ((pIdx - jupiterIdx + 12) % 12) + 1;
+    return h === 1 || h === 5 || h === 7 || h === 9;
+  };
+
+  const evalRef = (refIdx, weight) => {
+    if (typeof refIdx !== 'number') return { hits: [], score: 0 };
+    const hits = [];
+    let score = 0;
+    PAAVA_MALEFICS.forEach((mp) => {
+      const pIdx = planetSignMap[mp.name];
+      if (typeof pIdx === 'number') {
+        const house = ((pIdx - refIdx + 12) % 12) + 1;
+        if (PAAVA_HOUSES.has(house)) {
+          const cancelled = Boolean(PAAVA_DIGNIFIED[mp.name]?.has(pIdx)) || isJupProtected(pIdx);
+          const eff = cancelled ? 0 : weight;
+          score += eff;
+          hits.push({ ...mp, house, weight: eff, cancelled });
+        }
+      }
+    });
+    return { hits, score: Number(score.toFixed(1)) };
+  };
+
+  const fromLagna = evalRef(lagnaIdx, 1.0);
+  const fromMoon = evalRef(moonIdx, 0.5);
+  const fromVenus = evalRef(venusIdx, 0.5);
+  const totalPoints = Number((fromLagna.score + fromMoon.score + fromVenus.score).toFixed(1));
+  return { name: person.name, fromLagna, fromMoon, fromVenus, totalPoints };
+}
+
+function resolveStarAndPadaPrint(person = {}, fallback = {}) {
+  const starName = person.star || fallback.nakshatra || fallback.star || '';
+  const starTa = person.starTamil || fallback.nakshatraTamil || '';
+  let starIdx = typeof person.starIdx === 'number' ? person.starIdx : -1;
+  if (starIdx < 0 && starName) {
+    const norm = starName.trim().toLowerCase();
+    starIdx = NAKSHATRAS.findIndex(
+      (n) => n.en.toLowerCase() === norm || norm.includes(n.en.toLowerCase()) || n.en.toLowerCase().includes(norm)
+    );
+  }
+  if (starIdx < 0 && starTa) {
+    const normTa = starTa.trim();
+    starIdx = NAKSHATRAS.findIndex((n) => n.ta === normTa);
+  }
+  if (starIdx < 0) starIdx = 0;
+  const pada = Math.max(1, Math.min(4, Number(person.pada || fallback.pada || 1)));
+  const nakObj = NAKSHATRAS[starIdx] || NAKSHATRAS[0];
+  return { starIdx, starEn: nakObj.en, starTa: nakObj.ta, pada, absPada: starIdx * 4 + (pada - 1) };
+}
 
 const SOUTH_CELLS = [
   { row: 0, col: 0, rasi: 11 },
@@ -98,7 +178,7 @@ function PrintMiniRasiChart({ chartCells = [], title, subtitle, isTa, highlightR
   );
 }
 
-export default function MatchmakingRequestA4Print({ req, user, lang = 'en', reviewDraft = null }) {
+export default function MatchmakingRequestA4Print({ req, user, lang = 'en', reviewDraft = null, elementId = 'astrojit-matchmaking-req-a4' }) {
   if (!req) return null;
 
   const isTa = lang === 'ta';
@@ -149,6 +229,57 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
   const guru = report.guruAnalysis || {};
   const dasaSandhi = report.dasaSandhiAnalysis || {};
   const matchNaks = report.matchingNakshatrasAnalysis || {};
+
+  // 13. Paavasamyam calculation (matching PaavasamyamMatchCard.jsx)
+  const girlPaava = computePersonPaavaPrint(guja.girl || {});
+  const boyPaava = computePersonPaavaPrint(guja.boy || {});
+  const paavaDiff = Number(Math.abs(boyPaava.totalPoints - girlPaava.totalPoints).toFixed(1));
+  const paavaSignedDiff = Number((boyPaava.totalPoints - girlPaava.totalPoints).toFixed(1));
+  let paavaVerdictEn = 'Balanced (Paavasamyam Achieved)';
+  let paavaVerdictTa = 'உத்தமம் — பாவசாம்யம் சமநிலையில் உள்ளது';
+  let paavaSummaryEn = 'Bride and Groom carry balanced malefic strength across Lagna, Moon, and Venus (1, 2, 4, 7, 8, 12 houses).';
+  let paavaSummaryTa = 'மணமகள் மற்றும் மணமகன் ஜாதகங்களில் லக்னம், சந்திரன், சுக்கிரன் வழியான பாவ கிரக பலம் சமநிலையில் உள்ளது.';
+  if (paavaSignedDiff < -1.5 || paavaDiff > 3.0) {
+    paavaVerdictEn = paavaSignedDiff < -1.5 ? 'Imbalanced — Bride Paava Exceeds Groom' : 'Imbalanced — Remedies Advised';
+    paavaVerdictTa = paavaSignedDiff < -1.5 ? 'கவனம் தேவை — மணமகள் பாவம் அதிகம் (பரிகாரம் பரிந்துரை)' : 'கவனம் தேவை — பாவசாம்ய வேறுபாடு (பரிகாரம் பரிந்துரை)';
+    paavaSummaryEn = paavaSignedDiff < -1.5
+      ? `Bride Paava (${girlPaava.totalPoints}) exceeds Groom (${boyPaava.totalPoints}) by ${paavaDiff} pts. Classical Paavasamyam requires Groom Paava >= Bride Paava (within 1.5 pts); consult for Pariharam.`
+      : `Paava point difference is ${paavaDiff} pts. Consult for suitable Pariharam before marriage.`;
+    paavaSummaryTa = paavaSignedDiff < -1.5
+      ? `மணமகள் பாவ புள்ளிகள் (${girlPaava.totalPoints}) மணமகனை விட (${boyPaava.totalPoints}) ${paavaDiff} புள்ளிகள் அதிகம். சாஸ்திரப்படி மணமகன் பாவம் >= மணமகள் பாவம் இருக்க வேண்டும்; பரிகாரம் பரிந்துரைக்கப்படுகிறது.`
+      : `இரு ஜாதகங்களுக்கும் இடையே ${paavaDiff} பாவ புள்ளிகள் வேறுபாடு உள்ளது. திருமணத்திற்கு முன் தகுந்த பரிகாரம் பரிந்துரைக்கப்படுகிறது.`;
+  } else if (paavaDiff > 1.0) {
+    paavaVerdictEn = paavaSignedDiff >= 0 ? 'Acceptable (Groom >= Bride Paava)' : 'Moderate Match (Minor Variance)';
+    paavaVerdictTa = paavaSignedDiff >= 0 ? 'ஏற்புடையது (மணமகன் பாவம் >= மணமகள் பாவம்)' : 'மத்திமம் (சிறிய பாவ வேறுபாடு)';
+    paavaSummaryEn = `Mild Paava difference (${paavaDiff} pts), acceptable in classical matchmaking when other Poruthams align.`;
+    paavaSummaryTa = `சிறிய அளவிலான (${paavaDiff} புள்ளிகள்) பாவ வேறுபாடு உள்ளது; மற்ற பொருத்தங்கள் நன்றாக இருந்தால் ஏற்கத்தக்கது.`;
+  }
+
+  // 14. Vainasigam (88th Pada / 22nd Star) calculation (matching VainasigamMatchCard.jsx)
+  const vGirl = resolveStarAndPadaPrint(guja.girl || {}, tp.girlDetails || report.girl || {});
+  const vBoy = resolveStarAndPadaPrint(guja.boy || {}, tp.boyDetails || report.boy || {});
+  const brideToGroomPada = ((vBoy.absPada - vGirl.absPada + 108) % 108) + 1;
+  const groomToBridePada = ((vGirl.absPada - vBoy.absPada + 108) % 108) + 1;
+  const brideToGroomStar = ((vBoy.starIdx - vGirl.starIdx + 27) % 27) + 1;
+  const groomToBrideStar = ((vGirl.starIdx - vBoy.starIdx + 27) % 27) + 1;
+  const hasExact88B2G = brideToGroomPada === 88;
+  const hasExact88G2B = groomToBridePada === 88;
+  const has22Star = brideToGroomStar === 22 || groomToBrideStar === 22;
+  let vainVerdictEn = 'Porunthum — No Vainasigam (88th Pada) Dosham';
+  let vainVerdictTa = 'பொருந்தும் — வைநாசிகம் (88-ம் பாத தோஷம்) இல்லை';
+  let vainSummaryEn = 'Neither Bride-to-Groom nor Groom-to-Bride Nakshatra Pada falls on the 88th Pada (22nd star, 4th Pada).';
+  let vainSummaryTa = 'மணமகள்–மணமகன் இருவரது நட்சத்திர பாதங்களும் 88-வது பாதத்தில் (22-ம் நட்சத்திரம்) அமையாததால் வைநாசிக தோஷம் இல்லை.';
+  if (hasExact88B2G || hasExact88G2B) {
+    vainVerdictEn = 'Vainasigam Dosham Present (88th Pada Match)';
+    vainVerdictTa = 'வைநாசிக தோஷம் உள்ளது (88-ம் பாத தோஷம்)';
+    vainSummaryEn = `${hasExact88B2G ? 'Groom’s Pada is the 88th Pada from Bride’s Pada' : 'Bride’s Pada is the 88th Pada from Groom’s Pada'} (22nd Nakshatra). Classical texts advise avoiding this match or performing remedial Shanti.`;
+    vainSummaryTa = `${hasExact88B2G ? 'மணமகளின் நட்சத்திர பாதத்திலிருந்து மணமகன் பாதம் 88-வது பாதமாகவும்' : 'மணமகன் நட்சத்திர பாதத்திலிருந்து மணமகள் பாதம் 88-வது பாதமாகவும்'} (22-ம் நட்சத்திரம்) அமைவதால் வைநாசிக தோஷம் உள்ளது.`;
+  } else if (has22Star) {
+    vainVerdictEn = '22nd Nakshatra Proximity (Not Exact 88th Pada)';
+    vainVerdictTa = '22-ம் நட்சத்திரம் அமைந்துள்ளது (துல்லிய 88-ம் பாதம் அல்ல)';
+    vainSummaryEn = 'Stars are 22nd apart, though not the exact 88th Pada. Verify carefully with Dinam, Mahendram, and Vedhai Poruthams.';
+    vainSummaryTa = 'நட்சத்திர எண்ணிக்கையில் 22-வதாக அமைந்தாலும் 88-வது பாதமாக இல்லை; தினம், மகேந்திரம் மற்றும் வேதைப் பொருத்தங்களுடன் ஒப்பிட்டுப் பார்க்கவும்.';
+  }
 
   const girlInfo = req.girl || {};
   const boyInfo = req.boy || {};
@@ -278,7 +409,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
 
   return (
     <div
-      id="astrojit-matchmaking-req-a4"
+      id={elementId}
       className="bg-white text-black mx-auto p-3 space-y-3"
       style={{
         width: '190mm',
@@ -315,7 +446,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
       <div className="space-y-2 break-inside-avoid">
         <div className="bg-[#7A1A22] text-amber-100 px-3 py-1.5 rounded-sm flex items-center justify-between">
           <span className="text-[13.5px] font-black uppercase tracking-wide">
-            {isTa ? 'திருமணப் பொருத்த முழு ஆய்வு அறிக்கை (12 பிரிவுகள்)' : 'COMPLETE VEDIC MARRIAGE MATCHMAKING REPORT (ALL 12 SECTIONS)'}
+            {isTa ? 'திருமணப் பொருத்த முழு ஆய்வு அறிக்கை (14 பிரிவுகள்)' : 'COMPLETE VEDIC MARRIAGE MATCHMAKING REPORT (ALL 14 SECTIONS)'}
           </span>
           <span className="text-[11.5px] font-mono">
             {req.createdAt ? formatDobDDMMYYYY(req.createdAt.slice(0, 10)) : formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}
@@ -825,6 +956,77 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
               <div><strong className="text-amber-800">{isTa ? `மத்திமம் (${matchNaks?.forBoy?.counts?.madhyamam ?? 0}):` : `Madhyamam (${matchNaks?.forBoy?.counts?.madhyamam ?? 0}):`}</strong> {formatStarItems(matchNaks?.forBoy?.madhyamam) || '---'}</div>
               <div><strong className="text-rose-800">{isTa ? `தவிர்க்க (${matchNaks?.forBoy?.counts?.avoid ?? 0}):` : `Avoid (${matchNaks?.forBoy?.counts?.avoid ?? 0}):`}</strong> {formatStarItems(matchNaks?.forBoy?.avoid) || '---'}</div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 13. Paavasamyam (Malefic Balance across Lagna, Moon & Venus) */}
+      <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
+        {sectionHeader(
+          13,
+          'Paavasamyam (Malefic Balance — Lagna, Moon & Venus)',
+          'பாவசாம்ய பொருத்தம் (லக்னம், சந்திரன், சுக்கிரன்)',
+          `${isTa ? 'வேறுபாடு' : 'Diff'}: ${paavaDiff} pts`
+        )}
+        <div className="p-2.5 space-y-2 text-[11px]">
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: isTa ? `மணமகள் (${girlInfo.name || 'Bride'})` : `Bride (${girlInfo.name || 'Bride'})`, data: girlPaava, border: 'border-rose-200', titleCls: 'text-rose-900' },
+              { label: isTa ? `மணமகன் (${boyInfo.name || 'Groom'})` : `Groom (${boyInfo.name || 'Groom'})`, data: boyPaava, border: 'border-indigo-200', titleCls: 'text-indigo-900' },
+            ].map((side, si) => {
+              const fmtHits = (hits) =>
+                hits.length > 0
+                  ? hits.map((h) => `${isTa ? h.ta : h.en} (${h.house}H${h.cancelled ? (isTa ? ' நிவர்த்தி' : ' Cancelled') : ''})`).join(', ')
+                  : (isTa ? 'இல்லை' : 'None');
+              return (
+                <div key={si} className={`border ${side.border} rounded p-2 bg-white space-y-1`}>
+                  <div className={`font-black ${side.titleCls} border-b ${side.border} pb-0.5 flex justify-between`}>
+                    <span>{side.label}</span>
+                    <span>{side.data.totalPoints} {isTa ? 'புள்ளிகள்' : 'Pts'}</span>
+                  </div>
+                  <div><strong>{isTa ? 'லக்னத்திலிருந்து (×1.0):' : 'From Lagna (×1.0):'}</strong> {side.data.fromLagna.score} — {fmtHits(side.data.fromLagna.hits)}</div>
+                  <div><strong>{isTa ? 'சந்திரனிலிருந்து (×0.5):' : 'From Moon (×0.5):'}</strong> {side.data.fromMoon.score} — {fmtHits(side.data.fromMoon.hits)}</div>
+                  <div><strong>{isTa ? 'சுக்கிரனிலிருந்து (×0.5):' : 'From Venus (×0.5):'}</strong> {side.data.fromVenus.score} — {fmtHits(side.data.fromVenus.hits)}</div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="border-t border-stone-200 pt-1 text-stone-800 leading-snug">
+            <strong>{isTa ? 'பாவசாம்ய தீர்ப்பு:' : 'Paavasamyam Verdict:'}</strong>{' '}
+            <span className="font-black text-[#7A1A22]">{isTa ? paavaVerdictTa : paavaVerdictEn}</span> — {isTa ? paavaSummaryTa : paavaSummaryEn}
+          </div>
+        </div>
+      </div>
+
+      {/* 14. Vainasigam (88th Pada / 22nd Star Dosham Check) */}
+      <div className="border border-stone-400 rounded-sm overflow-hidden bg-[#FDFBF7] break-inside-avoid">
+        {sectionHeader(
+          14,
+          'Vainasigam (88th Pada / 22nd Star Dosham Check)',
+          'வைநாசிகப் பொருத்தம் (88-ம் பாத தோஷ ஆய்வு)',
+          isTa ? vainVerdictTa : vainVerdictEn
+        )}
+        <div className="p-2.5 space-y-2 text-[11px]">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="border border-rose-200 rounded p-2 bg-white space-y-0.5">
+              <div className="font-black text-rose-900 border-b border-rose-200 pb-0.5 flex justify-between">
+                <span>{isTa ? 'மணமகள் → மணமகன் (முதன்மை)' : 'Bride → Groom (Primary)'}</span>
+                <span>{isTa ? `${brideToGroomPada}-ம் பாதம்` : `Pada #${brideToGroomPada}`}</span>
+              </div>
+              <div><strong>{isTa ? 'மணமகள் நட்சத்திரம்:' : 'Bride Star:'}</strong> {isTa ? vGirl.starTa : vGirl.starEn} ({isTa ? `பாதம் ${vGirl.pada}` : `Pada ${vGirl.pada}`})</div>
+              <div><strong>{isTa ? 'நட்சத்திர எண்ணிக்கை:' : 'Star Count:'}</strong> {brideToGroomStar} / 27 ({isTa ? '22-வது தவிர்க்கவும்' : 'Avoid 22nd'})</div>
+            </div>
+            <div className="border border-indigo-200 rounded p-2 bg-white space-y-0.5">
+              <div className="font-black text-indigo-900 border-b border-indigo-200 pb-0.5 flex justify-between">
+                <span>{isTa ? 'மணமகன் → மணமகள் (எதிர்)' : 'Groom → Bride (Reverse)'}</span>
+                <span>{isTa ? `${groomToBridePada}-ம் பாதம்` : `Pada #${groomToBridePada}`}</span>
+              </div>
+              <div><strong>{isTa ? 'மணமகன் நட்சத்திரம்:' : 'Groom Star:'}</strong> {isTa ? vBoy.starTa : vBoy.starEn} ({isTa ? `பாதம் ${vBoy.pada}` : `Pada ${vBoy.pada}`})</div>
+              <div><strong>{isTa ? 'நட்சத்திர எண்ணிக்கை:' : 'Star Count:'}</strong> {groomToBrideStar} / 27 ({isTa ? '22-வது தவிர்க்கவும்' : 'Avoid 22nd'})</div>
+            </div>
+          </div>
+          <div className="border-t border-stone-200 pt-1 text-stone-800 leading-snug">
+            <strong>{isTa ? 'வைநாசிக விளக்கம்:' : 'Vainasigam Explanation:'}</strong> {isTa ? vainSummaryTa : vainSummaryEn}
           </div>
         </div>
       </div>
