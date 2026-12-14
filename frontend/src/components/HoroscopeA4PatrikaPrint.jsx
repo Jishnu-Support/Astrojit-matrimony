@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { Printer, Monitor, Sparkles } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
@@ -80,7 +80,7 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
 
   return (
     <div className="border border-black bg-white">
-      <div className="grid grid-cols-4 grid-rows-4 w-full h-[55mm] text-[10.5px] leading-tight">
+      <div className={`grid grid-cols-4 grid-rows-4 w-full ${isTa ? 'h-[50mm] text-[9.8px]' : 'h-[55mm] text-[10.5px]'} leading-tight`}>
         {[0, 1, 2, 3].map(r =>
           [0, 1, 2, 3].map(c => {
             if ((r === 1 || r === 2) && (c === 1 || c === 2)) {
@@ -350,6 +350,22 @@ export default function HoroscopeA4PatrikaPrint({
     ? (isTa ? `சர்ப்ப அச்சு (${rahuHouse}/${ketuHouse})` : `Axis ${rahuHouse}/${ketuHouse}`)
     : (isTa ? `சமநிலை (${rahuHouse}/${ketuHouse})` : `Balanced (${rahuHouse}/${ketuHouse})`);
 
+  const pageOuterRef = useRef(null);
+  const pageInnerRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const outer = pageOuterRef.current;
+    const inner = pageInnerRef.current;
+    if (!outer || !inner) return;
+    inner.style.zoom = '1';
+    const availableH = outer.clientHeight - 16;
+    const contentH = inner.scrollHeight;
+    if (availableH > 0 && contentH > availableH) {
+      const ratio = Math.max(0.84, Math.min(1, (availableH - 4) / contentH));
+      inner.style.zoom = ratio.toFixed(3);
+    }
+  }, [isTa, lang, chartStyle, horoscope, birthData, letterhead]);
+
   const handlePrint = () => {
     printElementById('astrojit-horoscope-1page', `${nativeName.replace(/\s+/g, '_')}_Jathagam_A4`, {
       pageSize: 'A4 portrait',
@@ -412,16 +428,20 @@ export default function HoroscopeA4PatrikaPrint({
         </div>
       </div>
 
-      {/* Flexible A4 Page (expands cleanly to next page if Indic text exceeds 285mm — never clips!) */}
+      {/* Strict Single-Page A4 Frame (guaranteed to fit double border + footer cleanly within 1 A4 page in Tamil & English) */}
       <div className="w-full overflow-x-auto pb-4">
         <div
           id="astrojit-horoscope-1page"
-          className="w-[198mm] min-h-[285mm] h-auto mx-auto bg-white text-black p-[0.8mm] shadow-lg overflow-visible print:shadow-none flex flex-col"
-          style={{ overflow: 'visible' }}
+          ref={pageOuterRef}
+          className="w-[198mm] h-[285mm] max-h-[285mm] mx-auto bg-white text-black p-[0.8mm] shadow-lg overflow-hidden print:shadow-none flex flex-col"
         >
           {/* Thin Black Double Page Border */}
-          <div className="w-full flex-1 border border-black p-[0.8mm] flex flex-col overflow-visible">
-            <div className="w-full flex-1 border border-black/70 px-[3.5mm] py-[2mm] flex flex-col justify-between gap-1 bg-white overflow-visible">
+          <div className="w-full flex-1 border border-black p-[0.8mm] flex flex-col overflow-hidden">
+            <div className="w-full flex-1 border border-black/70 px-[3.5mm] py-[1.8mm] flex flex-col bg-white overflow-hidden">
+              <div
+                ref={pageInnerRef}
+                className={`w-full flex-1 flex flex-col justify-between ${isTa ? 'gap-[2.5px]' : 'gap-1'}`}
+              >
 
               {/* 1. HEADER – ASTROLOGY CENTRE DETAILS (Left: AstroJit Logo | Center: Astrologer Details | Right: Astrologer Logo Only) */}
               <div className="border-b border-black pb-1 shrink-0">
@@ -434,7 +454,7 @@ export default function HoroscopeA4PatrikaPrint({
                     <img
                       src="/astrojit-logo.webp"
                       alt="AstroJit"
-                      className="h-[19mm] w-auto max-w-[43mm] object-contain shrink-0"
+                      className={`${isTa ? 'h-[16.5mm]' : 'h-[19mm]'} w-auto max-w-[43mm] object-contain shrink-0`}
                       onError={e => { e.target.style.display = 'none'; }}
                     />
                   </div>
@@ -467,7 +487,7 @@ export default function HoroscopeA4PatrikaPrint({
                       <img
                         src={letterhead.astrologerLogo}
                         alt="Astrologer Logo"
-                        className="h-[19mm] w-auto max-w-[43mm] object-contain rounded border border-black/50 bg-white p-0.5 shrink-0"
+                        className={`${isTa ? 'h-[16.5mm]' : 'h-[19mm]'} w-auto max-w-[43mm] object-contain rounded border border-black/50 bg-white p-0.5 shrink-0`}
                         onError={e => { e.target.style.display = 'none'; }}
                       />
                     )}
@@ -476,11 +496,11 @@ export default function HoroscopeA4PatrikaPrint({
               </div>
 
               {/* 2. TWO-COLUMN JATHAGAM PERSONAL DETAILS & ASTROLOGICAL ANALYSIS (14 Left / 11 Right) */}
-              <div className="grid grid-cols-2 gap-3 border border-black/80 px-2.5 py-1 text-[10px] leading-[1.3] font-serif bg-white flex-1 text-black">
+              <div className={`grid grid-cols-2 gap-3 border border-black/80 px-2.5 ${isTa ? 'py-0.5 text-[9.1px] leading-[1.2]' : 'py-1 text-[10px] leading-[1.3]'} font-serif bg-white flex-1 text-black`}>
                 {/* LEFT COLUMN – Birth & Astrological Details (14 Fields) */}
                 <div className="border-r border-black/50 pr-2.5 flex flex-col justify-between divide-y divide-black/20">
                   {leftColumnRows.map((row, idx) => (
-                    <div key={idx} className="grid grid-cols-[44%_8px_1fr] items-start py-[1.5px]">
+                    <div key={idx} className={`grid grid-cols-[44%_8px_1fr] items-start ${isTa ? 'py-[1px]' : 'py-[1.5px]'}`}>
                       <span className="font-bold text-black text-left">{row.label}</span>
                       <span className="font-bold text-black text-center">:</span>
                       <span className="font-semibold text-black break-words">{row.value}</span>
@@ -491,7 +511,7 @@ export default function HoroscopeA4PatrikaPrint({
                 {/* RIGHT COLUMN – Horoscope & Planetary Analysis (11 Fields) */}
                 <div className="flex flex-col justify-between divide-y divide-black/20">
                   {rightColumnRows.map((row, idx) => (
-                    <div key={idx} className="grid grid-cols-[42%_8px_1fr] items-start py-[2px]">
+                    <div key={idx} className={`grid grid-cols-[42%_8px_1fr] items-start ${isTa ? 'py-[1.2px]' : 'py-[2px]'}`}>
                       <span className="font-bold text-black text-left">{row.label}</span>
                       <span className="font-bold text-black text-center">:</span>
                       <span className="font-semibold text-black break-words">{row.value}</span>
@@ -506,7 +526,7 @@ export default function HoroscopeA4PatrikaPrint({
                   <span>{isTa ? 'கிரக நிலைகள் அட்டவணை (நிராயண)' : 'Planetary Positions – Graha Nilai (Nirayana)'}</span>
                   <span>{isTa ? '★ வர்கோத்தமம்' : '★ Vargottama'}</span>
                 </div>
-                <table className="w-full text-[9.5px] text-left border-collapse text-black">
+                <table className={`w-full ${isTa ? 'text-[8.8px]' : 'text-[9.5px]'} text-left border-collapse text-black`}>
                   <thead>
                     <tr className="bg-stone-50 font-bold border-b border-black/60 text-black">
                       <th className="py-0.5 px-1.5 border-r border-black/30">{isTa ? 'கிரகம்' : 'Planet'}</th>
@@ -527,20 +547,21 @@ export default function HoroscopeA4PatrikaPrint({
                       const lordEn = starObj.lord;
                       const lordText = isTa ? (NAKSHATRA_LORD_TA[lordEn] || lordEn) : lordEn;
                       const isVargottama = !isLagna && !isMandi && p.rasi === p.navamsa;
+                      const cellPy = isTa ? 'py-[1.5px]' : 'py-[2px]';
                       return (
                         <tr key={p.id} className={isLagna ? 'bg-amber-50/60 font-bold' : ''}>
-                          <td className="py-[2px] px-1.5 font-bold border-r border-black/25 whitespace-nowrap text-black">
+                          <td className={`${cellPy} px-1.5 font-bold border-r border-black/25 whitespace-nowrap text-black`}>
                             {isTa ? p.info.ta : p.info.en}
                             {p.isRetrograde ? (isTa ? ' (வ)' : ' (R)') : ''}
                             {isVargottama ? ' ★' : ''}
                           </td>
-                          <td className="py-[2px] px-1.5 font-mono font-semibold border-r border-black/25 whitespace-nowrap text-black">{p.dms}</td>
-                          <td className="py-[2px] px-1.5 font-medium border-r border-black/25 whitespace-nowrap text-black">{isTa ? starObj.ta : starObj.en}</td>
-                          <td className="py-[2px] px-1 text-center font-bold border-r border-black/25 text-black">{p.pada}</td>
-                          <td className="py-[2px] px-1.5 font-medium border-r border-black/25 whitespace-nowrap text-black">{lordText}</td>
-                          <td className="py-[2px] px-1.5 font-medium border-r border-black/25 whitespace-nowrap text-black">{isTa ? RASHIS[p.rasi]?.ta : RASHIS[p.rasi]?.en}</td>
-                          <td className="py-[2px] px-1.5 font-mono font-semibold border-r border-black/25 whitespace-nowrap text-black">{p.degInSign}</td>
-                          <td className="py-[2px] px-1.5 font-bold whitespace-nowrap text-black">
+                          <td className={`${cellPy} px-1.5 font-mono font-semibold border-r border-black/25 whitespace-nowrap text-black`}>{p.dms}</td>
+                          <td className={`${cellPy} px-1.5 font-medium border-r border-black/25 whitespace-nowrap text-black`}>{isTa ? starObj.ta : starObj.en}</td>
+                          <td className={`${cellPy} px-1 text-center font-bold border-r border-black/25 text-black`}>{p.pada}</td>
+                          <td className={`${cellPy} px-1.5 font-medium border-r border-black/25 whitespace-nowrap text-black`}>{lordText}</td>
+                          <td className={`${cellPy} px-1.5 font-medium border-r border-black/25 whitespace-nowrap text-black`}>{isTa ? RASHIS[p.rasi]?.ta : RASHIS[p.rasi]?.en}</td>
+                          <td className={`${cellPy} px-1.5 font-mono font-semibold border-r border-black/25 whitespace-nowrap text-black`}>{p.degInSign}</td>
+                          <td className={`${cellPy} px-1.5 font-bold whitespace-nowrap text-black`}>
                             {isLagna || isMandi ? '---' : (isTa ? p.dignityTa : p.dignityEn)}
                           </td>
                         </tr>
@@ -551,7 +572,7 @@ export default function HoroscopeA4PatrikaPrint({
               </div>
 
               {/* 4. TWO SOUTH INDIAN CHARTS SIDE BY SIDE (RASI & NAVAMSA) */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 shrink-0">
                 {chartStyle === 'south' ? (
                   <>
                     <SouthIndianChartBox
@@ -569,7 +590,7 @@ export default function HoroscopeA4PatrikaPrint({
                   </>
                 ) : (
                   <>
-                    <div className="h-[57mm] border border-black bg-white p-1 flex items-center justify-center overflow-hidden">
+                    <div className={`${isTa ? 'h-[50mm]' : 'h-[57mm]'} border border-black bg-white p-1 flex items-center justify-center overflow-hidden`}>
                       <NorthIndianChartGrid
                         centerTitle={isTa ? 'ராசி கட்டம் (D1)' : 'Rasi Chart (D1)'}
                         centerSub={RASHIS[lagnaRasi] ? (isTa ? RASHIS[lagnaRasi].ta : RASHIS[lagnaRasi].en) : ''}
@@ -580,7 +601,7 @@ export default function HoroscopeA4PatrikaPrint({
                         fitHeight={true}
                       />
                     </div>
-                    <div className="h-[57mm] border border-black bg-white p-1 flex items-center justify-center overflow-hidden">
+                    <div className={`${isTa ? 'h-[50mm]' : 'h-[57mm]'} border border-black bg-white p-1 flex items-center justify-center overflow-hidden`}>
                       <NorthIndianChartGrid
                         centerTitle={isTa ? 'நவாம்ச கட்டம் (D9)' : 'Navamsa Chart (D9)'}
                         centerSub={(() => {
@@ -599,10 +620,10 @@ export default function HoroscopeA4PatrikaPrint({
               </div>
 
               {/* 5. VIMSHOTTARI DASHA & BHUKTI INFORMATION + MAHADASHA BHODHAGAR, VEDHAGAR, PASAGAR, KARAGAR */}
-              <div className="border border-black/80 px-2 py-1 text-[9.8px] leading-[1.3] bg-stone-50/40 space-y-0.5 shrink-0 text-black">
-                <div className="font-black text-[10px] border-b border-black/60 pb-0.5 uppercase flex items-center justify-between text-black">
+              <div className={`border border-black/80 px-2 ${isTa ? 'py-0.5 text-[8.9px] leading-[1.2]' : 'py-1 text-[9.8px] leading-[1.3]'} bg-stone-50/40 space-y-0.5 shrink-0 text-black`}>
+                <div className={`font-black ${isTa ? 'text-[9.4px]' : 'text-[10px]'} border-b border-black/60 pb-0.5 uppercase flex items-center justify-between text-black`}>
                   <span>{isTa ? 'விம்சோத்தரி தசா & புக்தி விவரம்' : 'Vimshottari Dasha & Bhukti Information'}</span>
-                  <span className="text-[9.2px] font-bold text-black">
+                  <span className="text-[9px] font-bold text-black">
                     {isTa ? `ஜனன தசை இருப்பு: ${dashaBalance.textTa || '---'}` : `Birth Balance: ${dashaBalance.textEn || '---'}`}
                   </span>
                 </div>
@@ -624,7 +645,7 @@ export default function HoroscopeA4PatrikaPrint({
                   </div>
                 </div>
                 {/* Mahadasha Bhodhagar (Bhogan), Vedhagar, Pasagar, Karagar */}
-                <div className="border-t border-black/40 pt-1 grid grid-cols-4 gap-2 text-[9.5px] text-black">
+                <div className={`border-t border-black/40 pt-0.5 grid grid-cols-4 gap-2 ${isTa ? 'text-[8.7px]' : 'text-[9.5px]'} text-black`}>
                   <div>
                     <span className="font-semibold text-black">{isTa ? 'மகாதிசை போகன்:' : 'Bodhagar (Bhogan):'}</span>{' '}
                     <strong>{mdRoleRow ? (isTa ? mdRoleRow.bhoganTa : mdRoleRow.bhoganEn) : '---'}</strong>
@@ -645,10 +666,10 @@ export default function HoroscopeA4PatrikaPrint({
               </div>
 
               {/* 6. ADDITIONAL ASTROLOGICAL + LUCKY & TRADITIONAL REFERENCE INFO */}
-              <div className="grid grid-cols-2 gap-2 text-[9.4px] leading-[1.28] shrink-0 text-black">
+              <div className={`grid grid-cols-2 gap-2 ${isTa ? 'text-[8.7px] leading-[1.2]' : 'text-[9.4px] leading-[1.28]'} shrink-0 text-black`}>
                 {/* Additional Astrological Information */}
-                <div className="border border-black/80 px-2 py-1 space-y-0.5">
-                  <div className="font-black text-[9.8px] border-b border-black/60 pb-0.5 uppercase text-black">
+                <div className={`border border-black/80 px-2 ${isTa ? 'py-0.5 space-y-[1.5px]' : 'py-1 space-y-0.5'}`}>
+                  <div className={`font-black ${isTa ? 'text-[9.2px]' : 'text-[9.8px]'} border-b border-black/60 pb-0.5 uppercase text-black`}>
                     {isTa ? 'கூடுதல் ஜோதிட விவரங்கள்' : 'Additional Astrological Information'}
                   </div>
                   <div>
@@ -678,8 +699,8 @@ export default function HoroscopeA4PatrikaPrint({
                 </div>
 
                 {/* Lucky & Traditional Reference Information */}
-                <div className="border border-black/80 px-2 py-1 space-y-0.5">
-                  <div className="font-black text-[9.8px] border-b border-black/60 pb-0.5 uppercase text-black">
+                <div className={`border border-black/80 px-2 ${isTa ? 'py-0.5 space-y-[1.5px]' : 'py-1 space-y-0.5'}`}>
+                  <div className={`font-black ${isTa ? 'text-[9.2px]' : 'text-[9.8px]'} border-b border-black/60 pb-0.5 uppercase text-black`}>
                     {isTa ? 'அதிர்ஷ்ட & பாரம்பரிய குறிப்புகள்' : 'Lucky & Traditional Reference'}
                   </div>
                   <div>
@@ -708,12 +729,13 @@ export default function HoroscopeA4PatrikaPrint({
               </div>
 
               {/* 7. FOOTER – SOFTWARE ATTRIBUTION */}
-              <div className="border-t border-black pt-0.5 flex items-center justify-center text-[8.5px] text-black font-bold shrink-0 whitespace-nowrap">
+              <div className="border-t border-black pt-[2px] pb-[1px] flex items-center justify-center text-center text-[8.2px] leading-tight text-black font-bold shrink-0">
                 <span>
                   {isTa
                     ? 'மென்பொருள்: Astrojit @ astrojit.co.in powered by Jishnu Infotech Private Limited @ jishnuinfotech.com +91 95668 23219'
                     : 'Software : Astrojit @ astrojit.co.in powered by Jishnu Infotech Private Limited @ jishnuinfotech.com +91 95668 23219'}
                 </span>
+              </div>
               </div>
             </div>
           </div>
