@@ -303,6 +303,18 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
     }
 
     if (existing) {
+      logActivity({
+        actorId: `reg-${cleanMobile}`,
+        actorName: `+91 ${cleanMobile}`,
+        actorRole: role,
+        action: 'REGISTRATION_OTP_DUPLICATE',
+        module: 'auth',
+        severity: 'warning',
+        targetId: cleanMobile,
+        summary: `Registration OTP attempted for already-registered ${role} mobile +91 ${cleanMobile}`,
+        ip: req.ip,
+      }, db);
+      writeDb(db);
       return res.status(400).json({
         error: `An account with mobile number ${cleanMobile} is already registered as ${role}. Please sign in.`,
       });
@@ -319,6 +331,18 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
         purpose: 'register',
       });
     } catch (waErr) {
+      logActivity({
+        actorId: `reg-${cleanMobile}`,
+        actorName: `+91 ${cleanMobile}`,
+        actorRole: role,
+        action: 'REGISTRATION_OTP_FAILED',
+        module: 'auth',
+        severity: 'warning',
+        targetId: cleanMobile,
+        summary: `Registration OTP requested for ${role} mobile +91 ${cleanMobile} (Delivery error: ${waErr.message || 'failed'})`,
+        ip: req.ip,
+      }, db);
+      writeDb(db);
       return res.status(502).json({
         error: waErr.message || 'Failed to deliver WhatsApp OTP. Please try again.',
       });
@@ -333,6 +357,20 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
 
     const isLiveDelivered = Boolean(delivery?.sent);
     const isWhatsAppLive = delivery.mode === 'whatsapp';
+    const channelLabel = isWhatsAppLive ? 'WhatsApp' : delivery.mode === 'sms' ? 'SMS/Voice' : 'Demo';
+    logActivity({
+      actorId: `reg-${cleanMobile}`,
+      actorName: `+91 ${cleanMobile}`,
+      actorRole: role,
+      action: 'REGISTRATION_OTP_SENT',
+      module: 'auth',
+      severity: 'info',
+      targetId: cleanMobile,
+      summary: `Registration OTP requested for ${role} mobile +91 ${cleanMobile} (Channel: ${channelLabel})`,
+      ip: req.ip,
+    }, db);
+    writeDb(db);
+
     return res.json({
       success: true,
       channel: delivery.channel || (isLiveDelivered ? delivery.mode : 'demo'),
