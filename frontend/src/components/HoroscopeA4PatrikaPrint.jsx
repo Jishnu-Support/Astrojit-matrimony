@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useEffect, useRef, useLayoutEffect } from 'react';
-import { Printer, Monitor, Sparkles } from 'lucide-react';
+import { Printer, Monitor, Sparkles, FileText } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
-import { getInitialLetterhead } from './LetterheadBrandingModal';
+import LetterheadBrandingModal, { getInitialLetterhead } from './LetterheadBrandingModal';
 import {
   calculateThirukanithaHoroscope,
   RASHIS,
@@ -164,7 +164,9 @@ export default function HoroscopeA4PatrikaPrint({
   const isTa = lang === 'ta';
 
   const [letterhead, setLetterhead] = useState(() => getInitialLetterhead(user, isTa));
+  const [showLetterheadModal, setShowLetterheadModal] = useState(false);
   const [chartStyle, setChartStyle] = useState(() => birthData?.chartStyle || 'south');
+  const canEditLetterhead = user?.role === 'company' || user?.role === 'astrologer';
 
   useEffect(() => {
     setLetterhead(getInitialLetterhead(user, isTa));
@@ -406,6 +408,17 @@ export default function HoroscopeA4PatrikaPrint({
             </button>
           </div>
 
+          {canEditLetterhead && (
+            <button
+              type="button"
+              onClick={() => setShowLetterheadModal(true)}
+              className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-xs font-bold cursor-pointer flex items-center gap-1.5"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>{isTa ? 'லெட்டர்ஹெட் திருத்து' : 'Edit Letterhead'}</span>
+            </button>
+          )}
+
           {onSwitchToScreen && (
             <button
               type="button"
@@ -444,50 +457,52 @@ export default function HoroscopeA4PatrikaPrint({
               >
 
               {/* 1. HEADER – ASTROLOGY CENTRE DETAILS (Left: AstroJit Logo | Center: Astrologer Details | Right: Astrologer Logo Only) */}
-              <div className="border-b border-black pb-1 shrink-0">
-                <div className="text-center text-[9.5px] font-bold text-black tracking-wider uppercase mb-0.5">
-                  {invocationText}
-                </div>
+              <div className="border-b-[1.5px] border-black pb-1.5 shrink-0">
+                {invocationText && (
+                  <div className="text-center text-[9px] font-bold text-stone-800 tracking-[0.14em] uppercase mb-0.5">
+                    {invocationText}
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   {/* Left: AstroJit Logo ONLY (Enlarged) */}
-                  <div className="w-[44mm] shrink-0 flex items-center justify-start">
+                  <div className="w-[42mm] shrink-0 flex items-center justify-start">
                     <img
                       src="/astrojit-logo.webp"
                       alt="AstroJit"
-                      className={`${isTa ? 'h-[16.5mm]' : 'h-[19mm]'} w-auto max-w-[43mm] object-contain shrink-0`}
+                      className={`${isTa ? 'h-[16mm]' : 'h-[18mm]'} w-auto max-w-[41mm] object-contain shrink-0`}
                       onError={e => { e.target.style.display = 'none'; }}
                     />
                   </div>
 
                   {/* Center: Astrology Centre & Astrologer Name + Address */}
-                  <div className="flex-1 text-center px-1 min-w-0">
-                    <div className="text-[14px] font-black text-black leading-tight">
+                  <div className="flex-1 text-center px-1.5 min-w-0 space-y-[2px]">
+                    <div className={`${isTa ? 'text-[13px]' : 'text-[14px]'} font-black text-black tracking-wide uppercase leading-tight`}>
                       {astrologerTitle}
                     </div>
                     {astrologerSubTitle && (
-                      <div className="text-[10.5px] font-bold text-black leading-tight mt-0.5">
+                      <div className="text-[10px] font-bold text-stone-800 tracking-wide leading-tight">
                         {astrologerSubTitle}
                       </div>
                     )}
                     {astrologerAddress && (
-                      <div className="text-[9.5px] font-medium text-black leading-tight mt-0.5">
+                      <div className="text-[9px] font-medium text-stone-700 leading-tight">
                         {astrologerAddress}
                       </div>
                     )}
                     {astrologerContact && (
-                      <div className="text-[9.5px] font-mono font-semibold text-black leading-tight mt-0.5">
+                      <div className="text-[9px] font-semibold text-black tracking-tight leading-tight tabular-nums">
                         {astrologerContact}
                       </div>
                     )}
                   </div>
 
                   {/* Right: Astrologer Uploaded Logo ONLY (Enlarged, no name/Thirukanitha text) */}
-                  <div className="w-[44mm] shrink-0 flex items-center justify-end">
+                  <div className="w-[42mm] shrink-0 flex items-center justify-end">
                     {letterhead?.astrologerLogo && (
                       <img
                         src={letterhead.astrologerLogo}
                         alt="Astrologer Logo"
-                        className={`${isTa ? 'h-[16.5mm]' : 'h-[19mm]'} w-auto max-w-[43mm] object-contain rounded border border-black/50 bg-white p-0.5 shrink-0`}
+                        className={`${isTa ? 'h-[16mm]' : 'h-[18mm]'} w-auto max-w-[41mm] object-contain rounded border border-black/40 bg-white p-0.5 shrink-0`}
                         onError={e => { e.target.style.display = 'none'; }}
                       />
                     )}
@@ -496,27 +511,50 @@ export default function HoroscopeA4PatrikaPrint({
               </div>
 
               {/* 2. TWO-COLUMN JATHAGAM PERSONAL DETAILS & ASTROLOGICAL ANALYSIS (14 Left / 11 Right) */}
-              <div className={`grid grid-cols-2 gap-3 border border-black/80 px-2.5 ${isTa ? 'py-0.5 text-[9.1px] leading-[1.2]' : 'py-1 text-[10px] leading-[1.3]'} font-serif bg-white flex-1 text-black`}>
-                {/* LEFT COLUMN – Birth & Astrological Details (14 Fields) */}
-                <div className="border-r border-black/50 pr-2.5 flex flex-col justify-between divide-y divide-black/20">
-                  {leftColumnRows.map((row, idx) => (
-                    <div key={idx} className={`grid grid-cols-[44%_8px_1fr] items-start ${isTa ? 'py-[1px]' : 'py-[1.5px]'}`}>
-                      <span className="font-bold text-black text-left">{row.label}</span>
-                      <span className="font-bold text-black text-center">:</span>
-                      <span className="font-semibold text-black break-words">{row.value}</span>
-                    </div>
-                  ))}
+              <div className="border border-black/80 bg-white flex-1 flex flex-col overflow-hidden text-black font-sans">
+                {/* Crisp Shaded Section Header Bar matching Planetary Positions */}
+                <div className="grid grid-cols-2 bg-stone-100 border-b border-black/70 text-[9.5px] font-black uppercase tracking-wide text-black shrink-0">
+                  <div className="px-2.5 py-[2.5px] border-r border-black/60">
+                    {isTa ? 'பிறப்பு & தனிப்பட்ட விவரங்கள்' : 'Birth & Personal Details'}
+                  </div>
+                  <div className="px-2.5 py-[2.5px]">
+                    {isTa ? 'ஜோதிட அடிப்படை விவரங்கள்' : 'Astrological Summary'}
+                  </div>
                 </div>
 
-                {/* RIGHT COLUMN – Horoscope & Planetary Analysis (11 Fields) */}
-                <div className="flex flex-col justify-between divide-y divide-black/20">
-                  {rightColumnRows.map((row, idx) => (
-                    <div key={idx} className={`grid grid-cols-[42%_8px_1fr] items-start ${isTa ? 'py-[1.2px]' : 'py-[2px]'}`}>
-                      <span className="font-bold text-black text-left">{row.label}</span>
-                      <span className="font-bold text-black text-center">:</span>
-                      <span className="font-semibold text-black break-words">{row.value}</span>
-                    </div>
-                  ))}
+                {/* Flush 2-Column Structured Grid (Zero floating border gaps) */}
+                <div className={`grid grid-cols-2 flex-1 ${isTa ? 'text-[9px] leading-[1.22]' : 'text-[9.6px] leading-[1.28]'} tabular-nums`}>
+                  {/* LEFT COLUMN – Birth & Astrological Details (14 Fields) */}
+                  <div className="border-r border-black/60 flex flex-col">
+                    {leftColumnRows.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className={`grid grid-cols-[44%_10px_1fr] items-center px-2.5 flex-1 ${
+                          idx < leftColumnRows.length - 1 ? 'border-b border-black/15' : ''
+                        } ${idx % 2 === 1 ? 'bg-stone-50/70' : 'bg-white'} ${isTa ? 'py-[1.5px]' : 'py-[2px]'}`}
+                      >
+                        <span className="font-semibold text-stone-700 text-left">{row.label}</span>
+                        <span className="font-bold text-stone-500 text-center">:</span>
+                        <span className="font-bold text-black break-words">{row.value}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* RIGHT COLUMN – Horoscope & Planetary Analysis (11 Fields) */}
+                  <div className="flex flex-col">
+                    {rightColumnRows.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className={`grid grid-cols-[41%_10px_1fr] items-center px-2.5 flex-1 ${
+                          idx < rightColumnRows.length - 1 ? 'border-b border-black/15' : ''
+                        } ${idx % 2 === 1 ? 'bg-stone-50/70' : 'bg-white'} ${isTa ? 'py-[2px]' : 'py-[2.5px]'}`}
+                      >
+                        <span className="font-semibold text-stone-700 text-left">{row.label}</span>
+                        <span className="font-bold text-stone-500 text-center">:</span>
+                        <span className="font-bold text-black break-words">{row.value}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -741,6 +779,13 @@ export default function HoroscopeA4PatrikaPrint({
           </div>
         </div>
       </div>
+      <LetterheadBrandingModal
+        isOpen={showLetterheadModal}
+        onClose={() => setShowLetterheadModal(false)}
+        letterhead={letterhead}
+        onSave={(updated) => setLetterhead(updated)}
+        isTa={isTa}
+      />
     </div>
   );
 }

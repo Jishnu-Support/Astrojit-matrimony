@@ -4,21 +4,21 @@ import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
 
 export const DEFAULT_LETTERHEAD_TA = {
-  line1: 'ஸ்ரீ பாலாஜி ஜோதிட நிலையம் • திருக்கணித பஞ்சாங்கம்',
-  line2: 'SAI BALAJI ASTROLOGICAL RESEARCH CENTRE',
-  address1: 'Salem, தமிழ்நாடு - 636001',
-  address2: 'சென்னை & பெங்களூரு கிளைகள்',
-  phoneEmail: 'தொலைபேசி: +91 98765 43210 | மின்னஞ்சல்: astro@astrojit.com',
+  line1: 'அஸ்ட்ரோஜித் ஜோதிட & வாஸ்து ஆராய்ச்சி மையம்',
+  line2: 'திருக்கணித பஞ்சாங்கம் • பாரம்பரிய வேத ஜோதிட சேவை',
+  address1: 'தமிழ்நாடு, இந்தியா',
+  address2: 'https://astrojit.co.in',
+  phoneEmail: 'தொலைபேசி: +91 95668 23219 | மின்னஞ்சல்: support@astrojit.co.in',
   invocation: '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||',
   astrologerLogo: ''
 };
 
 export const DEFAULT_LETTERHEAD_EN = {
-  line1: 'ASTROJIT VEDIC ASTROLOGY & SPIRITUAL RESEARCH CENTRE',
-  line2: 'Authentic Vedic Natal Horoscope Dossier',
-  address1: 'Salem, Tamil Nadu - 636001',
-  address2: 'Chennai & Bengaluru Branches',
-  phoneEmail: 'Phone: +91 98765 43210 | Email: astro@astrojit.com',
+  line1: 'ASTROJIT VEDIC ASTROLOGY & RESEARCH CENTRE',
+  line2: 'Thirukanitha Panchangam • Authentic Vedic Horoscope Services',
+  address1: 'Tamil Nadu, India',
+  address2: 'https://astrojit.co.in',
+  phoneEmail: 'Phone: +91 95668 23219 | Email: support@astrojit.co.in',
   invocation: '|| Om Sri Ganeshayah Namaha ||',
   astrologerLogo: ''
 };
@@ -126,6 +126,7 @@ export default function LetterheadBrandingModal({
     try {
       // 1. Save to localStorage for instant universal persistence
       localStorage.setItem('astrojit_letterhead', JSON.stringify(form));
+      window.dispatchEvent(new Event('astrojit-letterhead-updated'));
 
       // 2. Call parent onSave for immediate live view update
       if (onSave) {
