@@ -114,6 +114,32 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [createdCredentials, setCreatedCredentials] = useState(null);
   const [copiedCreds, setCopiedCreds] = useState(false);
 
+  const DEFAULT_CREDENTIAL_TEMPLATE = [
+    '🙏 Welcome to Astrojit!',
+    '',
+    'Your {{role}} account has been registered.',
+    '',
+    '👤 Name: {{name}}',
+    '🆔 {{idLabel}}: {{idValue}}',
+    '📱 Login Mobile / Username: {{username}}',
+    '🔑 Password: {{password}}',
+    '🌐 Login Portal: {{loginUrl}}',
+    '',
+    'Please log in using the {{role}} portal at {{loginUrl}}.',
+  ].join('\n');
+
+  const [credentialTemplate, setCredentialTemplate] = useState(() => {
+    try {
+      return localStorage.getItem('astrojit_superadmin_credential_template') || DEFAULT_CREDENTIAL_TEMPLATE;
+    } catch {
+      return DEFAULT_CREDENTIAL_TEMPLATE;
+    }
+  });
+  const [editingTemplateMode, setEditingTemplateMode] = useState(false);
+  const [templateDraft, setTemplateDraft] = useState('');
+  const [editableShareMessage, setEditableShareMessage] = useState('');
+  const [templateSavedBadge, setTemplateSavedBadge] = useState(false);
+
   const [selectedClientMobile, setSelectedClientMobile] = useState(null);
   const [clientProfile, setClientProfile] = useState(null);
   const [clientNotes, setClientNotes] = useState([]);
@@ -400,7 +426,10 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
         if (res?.astrologer) {
           setAstrologers((prev) => [res.astrologer, ...prev]);
         }
-        setCreatedCredentials(res?.credentials || null);
+        const creds = res?.credentials || null;
+        setCreatedCredentials(creds);
+        setEditableShareMessage(buildCredentialsMessage(creds, credentialTemplate));
+        setEditingTemplateMode(false);
         setActionSuccessMsg(tr('Astrologer registered! Share credentials below.', 'ஜோதிடர் பதிவு செய்யப்பட்டார்! உள்நுழைவு விவரங்களை பகிரவும்.'));
         setTimeout(() => setActionSuccessMsg(''), 4000);
       } else {
@@ -423,7 +452,10 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
         if (res?.client) {
           setClients((prev) => [res.client, ...prev]);
         }
-        setCreatedCredentials(res?.credentials || null);
+        const creds = res?.credentials || null;
+        setCreatedCredentials(creds);
+        setEditableShareMessage(buildCredentialsMessage(creds, credentialTemplate));
+        setEditingTemplateMode(false);
         setActionSuccessMsg(tr('Client registered! Share credentials below.', 'வாடிக்கையாளர் பதிவு செய்யப்பட்டார்! உள்நுழைவு விவரங்களை பகிரவும்.'));
         setTimeout(() => setActionSuccessMsg(''), 4000);
       }
@@ -434,32 +466,55 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
     }
   };
 
-  const buildCredentialsMessage = (creds) => {
+  const buildCredentialsMessage = (creds, tplOverride = null) => {
     if (!creds) return '';
     const roleLabel = creds.role === 'astrologer' ? 'Astrologer' : 'Client';
-    const idLine = creds.role === 'astrologer'
-      ? `🆔 Referral Code: ${creds.referralCode}`
-      : `🆔 Global Client ID: ${creds.clientCode}`;
-    return [
-      `🙏 Welcome to Astrojit!`,
-      ``,
-      `Your ${roleLabel} account has been registered by Astrojit Headquarters.`,
-      ``,
-      `👤 Name: ${creds.name}`,
-      idLine,
-      `📱 Login Mobile / Username: ${creds.username}`,
-      `🔑 Password: ${creds.password}`,
-      `🌐 Login Portal: ${creds.loginUrl || 'https://astrojit.co.in/'}`,
-      ``,
-      `Please log in using the ${roleLabel} portal at ${creds.loginUrl || 'https://astrojit.co.in/'}.`,
-      ``,
-      `— Team Astrojit (Jishnu Infotech Private Limited)`,
-    ].join('\n');
+    const idLabel = creds.role === 'astrologer' ? 'Referral Code' : 'Global Client ID';
+    const idValue = creds.role === 'astrologer' ? (creds.referralCode || '') : (creds.clientCode || '');
+    const loginUrl = creds.loginUrl || 'https://astrojit.co.in/';
+    const tpl = tplOverride !== null ? tplOverride : credentialTemplate;
+    return String(tpl || DEFAULT_CREDENTIAL_TEMPLATE)
+      .replace(/\{\{role\}\}/g, roleLabel)
+      .replace(/\{\{name\}\}/g, creds.name || '')
+      .replace(/\{\{idLabel\}\}/g, idLabel)
+      .replace(/\{\{idValue\}\}/g, idValue)
+      .replace(/\{\{username\}\}/g, creds.username || '')
+      .replace(/\{\{password\}\}/g, creds.password || '')
+      .replace(/\{\{loginUrl\}\}/g, loginUrl);
+  };
+
+  const handleSaveCredentialTemplate = () => {
+    const cleaned = templateDraft.trim() || DEFAULT_CREDENTIAL_TEMPLATE;
+    setCredentialTemplate(cleaned);
+    try {
+      localStorage.setItem('astrojit_superadmin_credential_template', cleaned);
+    } catch {
+      // ignore storage errors
+    }
+    if (createdCredentials) {
+      setEditableShareMessage(buildCredentialsMessage(createdCredentials, cleaned));
+    }
+    setEditingTemplateMode(false);
+    setTemplateSavedBadge(true);
+    setTimeout(() => setTemplateSavedBadge(false), 2500);
+  };
+
+  const handleResetCredentialTemplate = () => {
+    setTemplateDraft(DEFAULT_CREDENTIAL_TEMPLATE);
+    setCredentialTemplate(DEFAULT_CREDENTIAL_TEMPLATE);
+    try {
+      localStorage.removeItem('astrojit_superadmin_credential_template');
+    } catch {
+      // ignore
+    }
+    if (createdCredentials) {
+      setEditableShareMessage(buildCredentialsMessage(createdCredentials, DEFAULT_CREDENTIAL_TEMPLATE));
+    }
   };
 
   const handleCopyCredentials = async () => {
     if (!createdCredentials) return;
-    const text = buildCredentialsMessage(createdCredentials);
+    const text = editableShareMessage || buildCredentialsMessage(createdCredentials);
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCreds(true);
@@ -471,7 +526,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
   const handleShareCredentialsWhatsApp = () => {
     if (!createdCredentials) return;
-    const text = buildCredentialsMessage(createdCredentials);
+    const text = editableShareMessage || buildCredentialsMessage(createdCredentials);
     const digits = String(createdCredentials.mobile || createdCredentials.username || '').replace(/\D/g, '').slice(-10);
     const waUrl = digits.length === 10
       ? `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`
@@ -2738,6 +2793,82 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                         <span className="text-slate-500 dark:text-stone-400 font-semibold">Login URL</span>
                         <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">{createdCredentials.loginUrl}</span>
                       </div>
+                    </div>
+
+                    {/* Editable Share Message & Configurable Default Template */}
+                    <div className="rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50/70 dark:bg-stone-900/60 p-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-slate-800 dark:text-stone-200 text-[11px]">
+                          {editingTemplateMode
+                            ? tr('Configure Default Message Template', 'இயல்புநிலை செய்தி வடிவத்தைத் திருத்து')
+                            : tr('Share Message (Editable before sending)', 'பகிரும் செய்தி (அனுப்பும் முன் திருத்தலாம்)')}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {templateSavedBadge && (
+                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                              ✓ {tr('Template Saved', 'சேமிக்கப்பட்டது')}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!editingTemplateMode) {
+                                setTemplateDraft(credentialTemplate);
+                                setEditingTemplateMode(true);
+                              } else {
+                                setEditingTemplateMode(false);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>{editingTemplateMode ? tr('Back to Message', 'செய்திக்குத் திரும்பு') : tr('Edit Default Template', 'வடிவத்தை மாற்று')}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {editingTemplateMode ? (
+                        <div className="space-y-2">
+                          <p className="text-[10px] text-slate-500 dark:text-stone-400">
+                            Placeholders: <code className="font-mono text-amber-800 dark:text-amber-300">{'{{name}}'}</code>,{' '}
+                            <code className="font-mono text-amber-800 dark:text-amber-300">{'{{role}}'}</code>,{' '}
+                            <code className="font-mono text-amber-800 dark:text-amber-300">{'{{idLabel}}'}</code>,{' '}
+                            <code className="font-mono text-amber-800 dark:text-amber-300">{'{{idValue}}'}</code>,{' '}
+                            <code className="font-mono text-amber-800 dark:text-amber-300">{'{{username}}'}</code>,{' '}
+                            <code className="font-mono text-amber-800 dark:text-amber-300">{'{{password}}'}</code>,{' '}
+                            <code className="font-mono text-amber-800 dark:text-amber-300">{'{{loginUrl}}'}</code>
+                          </p>
+                          <textarea
+                            rows={7}
+                            value={templateDraft}
+                            onChange={(e) => setTemplateDraft(e.target.value)}
+                            className="w-full bg-white dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl p-2.5 text-[11px] font-mono text-slate-900 dark:text-stone-100 leading-relaxed"
+                          />
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={handleResetCredentialTemplate}
+                              className="text-[11px] font-bold text-slate-500 hover:text-slate-700 dark:text-stone-400 cursor-pointer"
+                            >
+                              {tr('Reset to Default', 'இயல்புநிலைக்கு மீட்டமை')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleSaveCredentialTemplate}
+                              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              {tr('Save Default Template', 'வடிவத்தைச் சேமி')}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <textarea
+                          rows={7}
+                          value={editableShareMessage}
+                          onChange={(e) => setEditableShareMessage(e.target.value)}
+                          className="w-full bg-white dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl p-2.5 text-[11px] text-slate-900 dark:text-stone-100 leading-relaxed"
+                        />
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
