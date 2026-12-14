@@ -153,6 +153,8 @@ export const API = {
   deleteCompanyMatrimonyProfile: (id) => apiRequest(`/company/matrimony/${id}`, 'DELETE'),
   getCompanyBranding: () => apiRequest('/company/branding', 'GET'),
   updateCompanyBranding: (data) => apiRequest('/company/branding', 'PUT', data),
+  getWhatsappOtpWallet: () => apiRequest('/company/whatsapp-wallet', 'GET'),
+  updateWhatsappOtpWallet: (data) => apiRequest('/company/whatsapp-wallet', 'PUT', data),
 
   // Matrimony
   getMyMatrimonyProfile: (mobile, clientId) => {

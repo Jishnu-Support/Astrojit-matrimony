@@ -277,6 +277,66 @@ const loginOtpStore = new Map();
 const forgotPasswordOtpStore = new Map();
 
 // Send registration OTP (via live WhatsApp Cloud API when WHATSAPP_OTP_ENABLED=true)
+// WhatsApp OTP Estimated Prepaid Wallet Tracker (India Auth OTP ~₹0.136 incl. GST, Low-Balance Alert < ₹10)
+function ensureWhatsappOtpWallet(db) {
+  if (!db.whatsappOtpWallet || typeof db.whatsappOtpWallet !== 'object') {
+    db.whatsappOtpWallet = {
+      balanceInr: 49.32,
+      costPerOtpInr: 0.136,
+      alertThresholdInr: 10,
+      totalSent: 0,
+      lowBalanceNotified: false,
+      lastUpdatedAt: new Date().toISOString(),
+    };
+  }
+  const w = db.whatsappOtpWallet;
+  if (typeof w.balanceInr !== 'number' || Number.isNaN(w.balanceInr)) w.balanceInr = 49.32;
+  if (typeof w.costPerOtpInr !== 'number' || w.costPerOtpInr <= 0) w.costPerOtpInr = 0.136;
+  if (typeof w.alertThresholdInr !== 'number' || w.alertThresholdInr < 0) w.alertThresholdInr = 10;
+  if (typeof w.totalSent !== 'number' || w.totalSent < 0) w.totalSent = 0;
+  return w;
+}
+
+function getWhatsappWalletSnapshot(db) {
+  const w = ensureWhatsappOtpWallet(db);
+  const balanceInr = Number(Math.max(0, w.balanceInr).toFixed(2));
+  const costPerOtpInr = Number(w.costPerOtpInr || 0.136);
+  const alertThresholdInr = Number(w.alertThresholdInr ?? 10);
+  const estimatedRemainingOtps = costPerOtpInr > 0 ? Math.floor(balanceInr / costPerOtpInr) : 0;
+  return {
+    balanceInr,
+    costPerOtpInr,
+    alertThresholdInr,
+    totalSent: w.totalSent || 0,
+    estimatedRemainingOtps,
+    isLowBalance: balanceInr < alertThresholdInr,
+    lastUpdatedAt: w.lastUpdatedAt || new Date().toISOString(),
+  };
+}
+
+function recordWhatsappOtpSpend(db, delivery) {
+  if (!delivery || !delivery.sent || delivery.mode !== 'whatsapp') return;
+  const w = ensureWhatsappOtpWallet(db);
+  const prevBal = Number(w.balanceInr || 0);
+  const cost = Number(w.costPerOtpInr || 0.136);
+  w.balanceInr = Number(Math.max(0, prevBal - cost).toFixed(2));
+  w.totalSent = (w.totalSent || 0) + 1;
+  w.lastUpdatedAt = new Date().toISOString();
+
+  if (w.balanceInr < w.alertThresholdInr && !w.lowBalanceNotified) {
+    w.lowBalanceNotified = true;
+    logActivity({
+      actorId: 'system-whatsapp-wallet',
+      actorName: 'Astrojit Billing Monitor',
+      actorRole: 'system',
+      action: 'WHATSAPP_OTP_LOW_BALANCE',
+      module: 'auth',
+      severity: 'critical',
+      summary: `WhatsApp OTP prepaid balance dropped below ₹${w.alertThresholdInr} (Estimated remaining: ₹${w.balanceInr.toFixed(2)}, ~${Math.floor(w.balanceInr / cost)} OTPs left). Please add funds in Meta Billing.`,
+    }, db);
+  }
+}
+
 app.post('/api/auth/register-otp/send', async (req, res) => {
   try {
     const { mobile, role = 'client' } = req.body;
@@ -358,6 +418,7 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
     const isLiveDelivered = Boolean(delivery?.sent);
     const isWhatsAppLive = delivery.mode === 'whatsapp';
     const channelLabel = isWhatsAppLive ? 'WhatsApp' : delivery.mode === 'sms' ? 'SMS/Voice' : 'Demo';
+    recordWhatsappOtpSpend(db, delivery);
     logActivity({
       actorId: `reg-${cleanMobile}`,
       actorName: `+91 ${cleanMobile}`,
@@ -479,6 +540,10 @@ app.post('/api/auth/login-otp/send', async (req, res) => {
     }
 
     recordOtpSend(deliveryMobile || cleanMobile, 'login');
+    if (delivery?.sent && delivery?.mode === 'whatsapp') {
+      recordWhatsappOtpSpend(db, delivery);
+      writeDb(db);
+    }
     loginOtpStore.set(cleanMobile, {
       otp: generatedOtp,
       expiresAt: Date.now() + 5 * 60 * 1000,
@@ -1072,6 +1137,10 @@ app.post('/api/auth/forgot-password/verify', async (req, res) => {
     }
 
     recordOtpSend(deliveryMobile || cleanMobile, 'forgot_password');
+    if (delivery?.sent && delivery?.mode === 'whatsapp') {
+      recordWhatsappOtpSpend(db, delivery);
+      writeDb(db);
+    }
     forgotPasswordOtpStore.set(cleanMobile, {
       otp: generatedOtp,
       expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
@@ -1132,6 +1201,11 @@ app.post('/api/admin/whatsapp-otp/test', authenticate, async (req, res) => {
     }
     const testOtp = Math.floor(100000 + Math.random() * 900000).toString();
     const delivery = await sendWhatsAppOtp({ mobile: cleanMobile, otp: testOtp, purpose: 'admin_test' });
+    if (delivery?.sent && delivery?.mode === 'whatsapp') {
+      const db = readDb();
+      recordWhatsappOtpSpend(db, delivery);
+      writeDb(db);
+    }
     return res.json({
       success: true,
       delivery,
@@ -1142,6 +1216,51 @@ app.post('/api/admin/whatsapp-otp/test', authenticate, async (req, res) => {
   } catch (err) {
     return res.status(502).json({ error: err.message || 'WhatsApp OTP test failed.' });
   }
+});
+
+// Super Admin: Get & Update Estimated WhatsApp OTP Prepaid Balance + Low-Balance (< ₹10) Alert
+app.get('/api/company/whatsapp-wallet', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  return res.json(getWhatsappWalletSnapshot(authCtx.db));
+});
+
+app.put('/api/company/whatsapp-wallet', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const w = ensureWhatsappOtpWallet(db);
+  const { balanceInr, addAmountInr, alertThresholdInr, costPerOtpInr } = req.body || {};
+
+  if (addAmountInr !== undefined && !Number.isNaN(Number(addAmountInr))) {
+    w.balanceInr = Number(Math.max(0, Number(w.balanceInr || 0) + Number(addAmountInr)).toFixed(2));
+  } else if (balanceInr !== undefined && !Number.isNaN(Number(balanceInr))) {
+    w.balanceInr = Number(Math.max(0, Number(balanceInr)).toFixed(2));
+  }
+  if (alertThresholdInr !== undefined && !Number.isNaN(Number(alertThresholdInr))) {
+    w.alertThresholdInr = Number(Math.max(0, Number(alertThresholdInr)).toFixed(2));
+  }
+  if (costPerOtpInr !== undefined && !Number.isNaN(Number(costPerOtpInr)) && Number(costPerOtpInr) > 0) {
+    w.costPerOtpInr = Number(Number(costPerOtpInr).toFixed(4));
+  }
+  if (w.balanceInr >= w.alertThresholdInr) {
+    w.lowBalanceNotified = false;
+  }
+  w.lastUpdatedAt = new Date().toISOString();
+
+  logActivity({
+    actorId: req.user.id,
+    actorName: req.user.name || 'Super Admin',
+    actorRole: req.user.role,
+    action: 'UPDATE_WHATSAPP_WALLET',
+    module: 'admin',
+    severity: 'info',
+    summary: `Updated WhatsApp OTP wallet balance to ₹${w.balanceInr.toFixed(2)} (Alert threshold: ₹${w.alertThresholdInr})`,
+    ip: req.ip,
+  }, db);
+
+  writeDb(db);
+  return res.json(getWhatsappWalletSnapshot(db));
 });
 
 app.post('/api/auth/forgot-password/reset', (req, res) => {

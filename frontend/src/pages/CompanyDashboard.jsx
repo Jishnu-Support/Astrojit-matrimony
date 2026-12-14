@@ -3,7 +3,7 @@ import {
   Shield, Users, Compass, Store, ShoppingBag, FileText, Search, Sparkles,
   Building2, UserCheck, CheckCircle2, Heart, ShieldCheck, Trash2, Eye, X,
   Filter, Phone, MapPin, Briefcase, GraduationCap, Calendar, Award,
-  UserPlus, Key, Lock, Unlock, Crown, Edit3, Copy, Check, Share2, RefreshCw
+  UserPlus, Key, Lock, Unlock, Crown, Edit3, Copy, Check, Share2, RefreshCw, AlertTriangle, Wallet
 } from 'lucide-react';
 import { API } from '../api';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
@@ -84,6 +84,11 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [selectedVendor, setSelectedVendor] = useState(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState('');
   const [loading, setLoading] = useState(true);
+  const [waWallet, setWaWallet] = useState(null);
+  const [editingWaWallet, setEditingWaWallet] = useState(false);
+  const [waWalletBalanceInput, setWaWalletBalanceInput] = useState('49.32');
+  const [waWalletThresholdInput, setWaWalletThresholdInput] = useState('10');
+  const [savingWaWallet, setSavingWaWallet] = useState(false);
 
   // Super Admin Direct Registration (Astrologer / Client) + Credential Sharing
   const [registerModalRole, setRegisterModalRole] = useState(null); // null | 'astrologer' | 'client'
@@ -184,8 +189,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
         API.getCompanyMatrimonyProfiles(),
         isSuperAdmin ? API.getCompanyAdmins() : Promise.resolve([]),
         API.getCompanyBranding().catch(() => null),
+        API.getWhatsappOtpWallet().catch(() => null),
       ];
-      const [ovData, clData, astData, venData, prodData, matData, adminsData, brandingRes] = await Promise.all(requests);
+      const [ovData, clData, astData, venData, prodData, matData, adminsData, brandingRes, waWalletRes] = await Promise.all(requests);
 
       setOverview(ovData);
       setClients(clData);
@@ -197,10 +203,39 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
       if (brandingRes?.branding) {
         setBrandingForm((prev) => ({ ...prev, ...brandingRes.branding }));
       }
+      if (waWalletRes) {
+        setWaWallet(waWalletRes);
+        setWaWalletBalanceInput(String(waWalletRes.balanceInr ?? 49.32));
+        setWaWalletThresholdInput(String(waWalletRes.alertThresholdInr ?? 10));
+      }
     } catch (err) {
       console.error('Error loading company data:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveWhatsappWallet = async (payload) => {
+    setSavingWaWallet(true);
+    try {
+      const updated = await API.updateWhatsappOtpWallet(payload);
+      if (updated) {
+        setWaWallet(updated);
+        setWaWalletBalanceInput(String(updated.balanceInr));
+        setWaWalletThresholdInput(String(updated.alertThresholdInr));
+        setEditingWaWallet(false);
+        setActionSuccessMsg(
+          tr(
+            `WhatsApp OTP balance updated to ₹${updated.balanceInr.toFixed(2)} (~${updated.estimatedRemainingOtps} OTPs left).`,
+            `WhatsApp OTP இருப்பு ₹${updated.balanceInr.toFixed(2)} ஆகப் புதுப்பிக்கப்பட்டது (~${updated.estimatedRemainingOtps} OTPகள்).`
+          )
+        );
+        setTimeout(() => setActionSuccessMsg(''), 3500);
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to update WhatsApp OTP balance');
+    } finally {
+      setSavingWaWallet(false);
     }
   };
 
@@ -717,6 +752,50 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
         </div>
       </div>
 
+      {waWallet?.isLowBalance && (
+        <div className="bg-rose-50 dark:bg-rose-950/45 border-2 border-rose-400 dark:border-rose-700 text-rose-900 dark:text-rose-200 text-xs px-4 py-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5 animate-pulse" />
+            <div>
+              <div className="font-black text-rose-950 dark:text-rose-100">
+                {tr(
+                  `Low WhatsApp OTP Balance Alert: ₹${Number(waWallet.balanceInr || 0).toFixed(2)} remaining (~${waWallet.estimatedRemainingOtps} OTPs left)`,
+                  `குறைந்த WhatsApp OTP இருப்பு எச்சரிக்கை: ₹${Number(waWallet.balanceInr || 0).toFixed(2)} மீதம் (~${waWallet.estimatedRemainingOtps} OTPகள்)`
+                )}
+              </div>
+              <p className="text-[11px] text-rose-800/90 dark:text-rose-300/90 mt-0.5">
+                {tr(
+                  `Your estimated Meta WhatsApp OTP prepaid balance has dropped below ₹${waWallet.alertThresholdInr}. Add funds in Meta Billing to keep WhatsApp OTP active.`,
+                  `உங்கள் Meta WhatsApp OTP இருப்பு ₹${waWallet.alertThresholdInr}-க்குக் கீழ் குறைந்துள்ளது. உடனே Meta Billing-இல் பணம் சேர்க்கவும்.`
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="https://business.facebook.com/latest/billing_hub/payment_activity/?business_id=2240841626838202"
+              target="_blank"
+              rel="noreferrer"
+              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] transition-colors"
+            >
+              {tr('Add Funds on Meta', 'Meta-வில் பணம் சேர்')}
+            </a>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('overview');
+                  setEditingWaWallet(true);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 font-bold text-[11px] cursor-pointer"
+              >
+                {tr('Update Balance', 'இருப்பைப் புதுப்பி')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {actionSuccessMsg && (
         <div className="bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-300 dark:border-emerald-700/60 text-emerald-800 dark:text-emerald-300 text-xs px-4 py-3 rounded-xl flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2">
@@ -783,6 +862,127 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                   <span className="text-[11px] text-slate-400">Remedial records</span>
                 </div>
               </div>
+
+              {/* WhatsApp OTP Prepaid Balance & Low-Balance (< ₹10) Monitor Card */}
+              {waWallet && (
+                <div className={`bg-white dark:bg-[#1E1815] border rounded-2xl p-4 shadow-xs space-y-3 ${
+                  waWallet.isLowBalance
+                    ? 'border-rose-300 dark:border-rose-700/70 bg-rose-50/30 dark:bg-rose-950/20'
+                    : 'border-emerald-200/80 dark:border-emerald-800/40'
+                }`}>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                        waWallet.isLowBalance
+                          ? 'bg-rose-100 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400'
+                          : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/50 text-emerald-600 dark:text-emerald-400'
+                      }`}>
+                        <Wallet className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-stone-100">
+                            {tr('WhatsApp OTP Prepaid Credits (Estimated)', 'WhatsApp OTP இருப்பு (மதிப்பீடு)')}
+                          </h4>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            waWallet.isLowBalance
+                              ? 'bg-rose-600 text-white'
+                              : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                          }`}>
+                            {waWallet.isLowBalance ? tr('LOW BALANCE', 'குறைந்த இருப்பு') : tr('HEALTHY', 'சீராக உள்ளது')}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-stone-400 mt-0.5">
+                          <strong className={`text-sm font-mono ${waWallet.isLowBalance ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                            ₹{Number(waWallet.balanceInr || 0).toFixed(2)}
+                          </strong>{' '}
+                          • <strong>~{waWallet.estimatedRemainingOtps}</strong> {tr('OTPs left', 'OTPகள் மீதம்')} •{' '}
+                          {tr('Sent', 'அனுப்பியவை')}: <strong>{waWallet.totalSent || 0}</strong> •{' '}
+                          {tr('Alert below', 'எச்சரிக்கை வரம்பு')}: <strong>₹{waWallet.alertThresholdInr}</strong>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href="https://business.facebook.com/latest/billing_hub/payment_activity/?business_id=2240841626838202"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 text-xs font-bold transition-colors"
+                      >
+                        {tr('Meta Billing', 'Meta பில்லிங்')}
+                      </a>
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingWaWallet((v) => !v)}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                        >
+                          {editingWaWallet ? tr('Close', 'மூடு') : tr('Update / Top-up Balance', 'இருப்பைப் புதுப்பி')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isSuperAdmin && editingWaWallet && (
+                    <div className="pt-3 border-t border-slate-200 dark:border-stone-800 flex flex-wrap items-end gap-3 text-xs">
+                      <div>
+                        <label className="block font-bold text-[11px] text-slate-600 dark:text-stone-400 mb-1">
+                          {tr('Current Meta Balance (₹)', 'தற்போதைய Meta இருப்பு (₹)')}
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={waWalletBalanceInput}
+                          onChange={(e) => setWaWalletBalanceInput(e.target.value)}
+                          className="w-32 bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-1.5 font-mono font-bold text-slate-900 dark:text-stone-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-[11px] text-slate-600 dark:text-stone-400 mb-1">
+                          {tr('Low Alert Threshold (₹)', 'குறைந்த எச்சரிக்கை வரம்பு (₹)')}
+                        </label>
+                        <input
+                          type="number"
+                          step="1"
+                          min="0"
+                          value={waWalletThresholdInput}
+                          onChange={(e) => setWaWalletThresholdInput(e.target.value)}
+                          className="w-28 bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-1.5 font-mono font-bold text-slate-900 dark:text-stone-100"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={savingWaWallet}
+                        onClick={() => handleSaveWhatsappWallet({
+                          balanceInr: Number(waWalletBalanceInput),
+                          alertThresholdInr: Number(waWalletThresholdInput),
+                        })}
+                        className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {savingWaWallet ? tr('Saving...', 'சேமிக்கிறது...') : tr('Save', 'சேமி')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingWaWallet}
+                        onClick={() => handleSaveWhatsappWallet({ addAmountInr: 50 })}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 font-bold cursor-pointer"
+                      >
+                        +₹50
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingWaWallet}
+                        onClick={() => handleSaveWhatsappWallet({ addAmountInr: 100 })}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 font-bold cursor-pointer"
+                      >
+                        +₹100
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Company Governance Team Summary Card */}
               <div className="bg-white dark:bg-[#1E1815] border border-indigo-200/80 dark:border-indigo-800/40 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
