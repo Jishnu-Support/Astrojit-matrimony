@@ -6678,6 +6678,7 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
     }
 
     account.subscriptionUsage[mKey] = {
+      ...curUsage,
       horoscopes: Number(curUsage.horoscopes || 0),
       matches: Number(curUsage.matches || 0),
       prints: currentPrints + 1,
@@ -6698,6 +6699,112 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
     });
   } catch {
     return res.status(500).json({ error: 'Failed to verify print quota' });
+  }
+});
+
+// Enforce & consume 1 monthly horoscope quota with smart per-person deduplication (Name + DOB + Time + Place)
+app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
+  try {
+    if (req.user.role === 'company') {
+      return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+    }
+    const db = readDb();
+    const plans = ensureSubscriptionPlans(db);
+    const list = getUserCollectionByRole(db, req.user.role);
+    const account = list.find((u) => u.id === req.user.id);
+    if (!account) return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+
+    const rawActivePlan = account.activePlanId
+      ? plans.find((p) => p.id === account.activePlanId && p.active !== false) || null
+      : null;
+
+    if (!rawActivePlan) {
+      return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+    }
+
+    let effectiveExpiresAt = account.subscriptionExpiresAt || null;
+    if (rawActivePlan.validityMode === 'fixed_date' && rawActivePlan.fixedExpiryDate) {
+      const fixedEndMs = getFixedExpiryEndMs(rawActivePlan.fixedExpiryDate);
+      if (fixedEndMs) effectiveExpiresAt = new Date(fixedEndMs).toISOString();
+    }
+    const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
+    if (expMs && Date.now() > expMs) {
+      return res.status(403).json({
+        allowed: false,
+        error: `Your ${rawActivePlan.name} plan has expired. Please upgrade your subscription plan to generate horoscopes.`,
+      });
+    }
+
+    const ent = normalizeEntitlements(rawActivePlan.entitlements || {}, rawActivePlan.targetRole);
+    if (!ent.allowedModules.includes('horoscope')) {
+      return res.status(403).json({
+        allowed: false,
+        error: `Horoscope generation is not included in your ${rawActivePlan.name} plan. Please upgrade.`,
+      });
+    }
+
+    const mKey = getCurrentMonthKey();
+    account.subscriptionUsage = account.subscriptionUsage || {};
+    const curUsage = account.subscriptionUsage[mKey] || {
+      horoscopes: 0,
+      matches: 0,
+      prints: 0,
+      printsByType: {},
+      horoscopeFingerprints: [],
+    };
+    const currentHoroscopes = Number(curUsage.horoscopes || 0);
+    const fingerprints = Array.isArray(curUsage.horoscopeFingerprints) ? [...curUsage.horoscopeFingerprints] : [];
+
+    const norm = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const { name, dob, dobTime, dobPlace } = req.body || {};
+    const fingerprint = [norm(name), norm(dob), norm(dobTime), norm(dobPlace)].join('|');
+
+    // Re-opening or switching tabs for an already-counted person does NOT deduct again
+    if (fingerprint && fingerprints.includes(fingerprint)) {
+      return res.json({
+        allowed: true,
+        alreadyCounted: true,
+        unlimited: ent.maxHoroscopesPerMonth === 0,
+        used: currentHoroscopes,
+        limit: ent.maxHoroscopesPerMonth,
+        remaining: ent.maxHoroscopesPerMonth > 0 ? Math.max(0, ent.maxHoroscopesPerMonth - currentHoroscopes) : null,
+      });
+    }
+
+    if (ent.maxHoroscopesPerMonth > 0 && currentHoroscopes >= ent.maxHoroscopesPerMonth) {
+      return res.status(403).json({
+        allowed: false,
+        used: currentHoroscopes,
+        limit: ent.maxHoroscopesPerMonth,
+        error: `Monthly Horoscope limit (${ent.maxHoroscopesPerMonth}) reached on your ${rawActivePlan.name} plan. Please upgrade for more horoscopes.`,
+      });
+    }
+
+    if (fingerprint) {
+      fingerprints.push(fingerprint);
+    }
+
+    const nextUsed = currentHoroscopes + 1;
+    account.subscriptionUsage[mKey] = {
+      ...curUsage,
+      horoscopes: nextUsed,
+      matches: Number(curUsage.matches || 0),
+      prints: Number(curUsage.prints || 0),
+      printsByType: curUsage.printsByType || {},
+      horoscopeFingerprints: fingerprints,
+    };
+    writeDb(db);
+
+    return res.json({
+      allowed: true,
+      alreadyCounted: false,
+      unlimited: ent.maxHoroscopesPerMonth === 0,
+      used: nextUsed,
+      limit: ent.maxHoroscopesPerMonth,
+      remaining: ent.maxHoroscopesPerMonth > 0 ? Math.max(0, ent.maxHoroscopesPerMonth - nextUsed) : null,
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to verify horoscope quota' });
   }
 });
 

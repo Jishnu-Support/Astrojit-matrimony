@@ -430,7 +430,7 @@ export default function BirthDetailsIntakeCard({
     });
   };
 
-  const handleCalculateClick = (e) => {
+  const handleCalculateClick = async (e) => {
     if (e) e.preventDefault();
     if (!clientData.name?.trim() || !clientData.dob?.trim()) {
       setActionFeedback({
@@ -451,13 +451,45 @@ export default function BirthDetailsIntakeCard({
       setTimeout(() => setActionFeedback(null), 4000);
       return;
     }
+
+    // Enforce monthly horoscope quota (smart-deduplicated by Name + DOB + Time + Place)
+    let quotaRes = null;
+    if (user && user.role !== 'company') {
+      try {
+        const dobTime24 = to24HourTime(
+          clientData.hour12,
+          clientData.minute,
+          clientData.second,
+          clientData.ampm
+        );
+        quotaRes = await API.consumeHoroscopeQuota({
+          name: clientData.name.trim(),
+          dob: clientData.dob.trim(),
+          dobTime: dobTime24,
+          dobPlace: (clientData.city || clientData.nativePlace || '').trim(),
+        });
+        window.dispatchEvent(new Event('astrojit-subscription-updated'));
+      } catch (err) {
+        const msg = err?.message || (isTa
+          ? 'மாதாந்திர ஜாதக வரம்பு முடிந்துவிட்டது. தொடர உங்கள் சந்தா திட்டத்தை மேம்படுத்தவும்.'
+          : 'Monthly Horoscope limit reached on your plan. Please upgrade to continue.');
+        setActionFeedback({ type: 'error', message: msg });
+        alert(msg);
+        setTimeout(() => setActionFeedback(null), 5000);
+        return;
+      }
+    }
+
     refreshCalculations();
     if (onCalculate) onCalculate();
+    const quotaSuffix = quotaRes && !quotaRes.unlimited && quotaRes.limit > 0
+      ? ` (${quotaRes.used} / ${quotaRes.limit} ${isTa ? 'பயன்படுத்தப்பட்டது' : 'used'})`
+      : '';
     setActionFeedback({
       type: 'success',
-      message: isTa
+      message: (isTa
         ? 'திருக்கணித ஜாதகக் கணிப்பு வெற்றிகரமாக புதுப்பிக்கப்பட்டது!'
-        : 'Horoscope calculations refreshed across all modules!'
+        : 'Horoscope calculations refreshed across all modules!') + quotaSuffix
     });
     setTimeout(() => setActionFeedback(null), 3500);
   };
