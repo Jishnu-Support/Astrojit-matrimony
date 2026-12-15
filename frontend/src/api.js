@@ -224,6 +224,7 @@ export const API = {
     const q = new URLSearchParams(params).toString();
     return apiRequest(`/company/activity-logs${q ? `?${q}` : ''}`, 'GET');
   },
+  lookupCompanyMobile: (mobile) => apiRequest(`/company/mobile-lookup/${encodeURIComponent(mobile)}`, 'GET'),
 
   // Sponsored Ads & Ad Manager
   getAds: (params = {}) => {

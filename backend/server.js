@@ -182,6 +182,7 @@ function logActivity({
   targetId = '',
   summary = '',
   ip = '',
+  meta = null,
 }, existingDb = null) {
   try {
     const db = existingDb || readDb();
@@ -198,6 +199,7 @@ function logActivity({
       targetId: String(targetId || ''),
       summary: String(summary || ''),
       ip: String(ip || ''),
+      ...(meta && typeof meta === 'object' ? { meta } : {}),
     });
     // Retain at least 6 months (183 days) of activity logs
     const sixMonthsCutoff = Date.now() - 183 * 24 * 60 * 60 * 1000;
@@ -339,11 +341,22 @@ function recordWhatsappOtpSpend(db, delivery) {
 
 app.post('/api/auth/register-otp/send', async (req, res) => {
   try {
-    const { mobile, role = 'client' } = req.body;
+    const { mobile, role = 'client', draftDetails = null } = req.body;
     const cleanMobile = clean10DigitMobile(mobile);
     if (!cleanMobile || cleanMobile.length !== 10) {
       return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
     }
+
+    const cleanDraft = {};
+    if (draftDetails && typeof draftDetails === 'object') {
+      Object.entries(draftDetails).slice(0, 20).forEach(([k, v]) => {
+        if (!k || /password|otp|confirm/i.test(k)) return;
+        const str = typeof v === 'string' ? v.trim() : '';
+        if (str) cleanDraft[k] = str.slice(0, 300);
+      });
+    }
+    const draftLabel = cleanDraft.name || cleanDraft.shopName || '';
+    const hasDraft = Object.keys(cleanDraft).length > 0;
 
     const rateCheck = checkOtpRateLimit(cleanMobile, 'register');
     if (!rateCheck.allowed) {
@@ -371,8 +384,9 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
         module: 'auth',
         severity: 'warning',
         targetId: cleanMobile,
-        summary: `Registration OTP attempted for already-registered ${role} mobile +91 ${cleanMobile}`,
+        summary: `Registration OTP attempted for already-registered ${role} mobile +91 ${cleanMobile}${draftLabel ? ` (${draftLabel})` : ''}`,
         ip: req.ip,
+        meta: hasDraft ? { mobile: cleanMobile, role, draftDetails: cleanDraft } : { mobile: cleanMobile, role },
       }, db);
       writeDb(db);
       return res.status(400).json({
@@ -399,8 +413,9 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
         module: 'auth',
         severity: 'warning',
         targetId: cleanMobile,
-        summary: `Registration OTP requested for ${role} mobile +91 ${cleanMobile} (Delivery error: ${waErr.message || 'failed'})`,
+        summary: `Registration OTP requested for ${role} mobile +91 ${cleanMobile}${draftLabel ? ` — ${draftLabel}` : ''} (Delivery error: ${waErr.message || 'failed'})`,
         ip: req.ip,
+        meta: hasDraft ? { mobile: cleanMobile, role, draftDetails: cleanDraft } : { mobile: cleanMobile, role },
       }, db);
       writeDb(db);
       return res.status(502).json({
@@ -427,8 +442,9 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
       module: 'auth',
       severity: 'info',
       targetId: cleanMobile,
-      summary: `Registration OTP requested for ${role} mobile +91 ${cleanMobile} (Channel: ${channelLabel})`,
+      summary: `Registration OTP requested for ${role} mobile +91 ${cleanMobile}${draftLabel ? ` — ${draftLabel}` : ''} (Channel: ${channelLabel})`,
       ip: req.ip,
+      meta: hasDraft ? { mobile: cleanMobile, role, draftDetails: cleanDraft } : { mobile: cleanMobile, role },
     }, db);
     writeDb(db);
 
@@ -1261,6 +1277,62 @@ app.put('/api/company/whatsapp-wallet', authenticate, (req, res) => {
 
   writeDb(db);
   return res.json(getWhatsappWalletSnapshot(db));
+});
+
+// Company Admin / Super Admin: Lookup any mobile number from Activity Logs to check registration status & form draft details
+app.get('/api/company/mobile-lookup/:mobile', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const cleanMobile = clean10DigitMobile(req.params.mobile);
+  if (!cleanMobile || cleanMobile.length !== 10) {
+    return res.status(400).json({ error: 'Valid 10-digit mobile number required.' });
+  }
+
+  const registeredAccounts = [];
+  (db.astrologers || []).forEach((a) => {
+    if (clean10DigitMobile(a.mobile) === cleanMobile || clean10DigitMobile(a.username) === cleanMobile) {
+      const { passwordHash, ...safe } = a;
+      registeredAccounts.push({ ...safe, role: 'astrologer' });
+    }
+  });
+  (db.clients || []).forEach((c) => {
+    if (clean10DigitMobile(c.mobile) === cleanMobile || clean10DigitMobile(c.username) === cleanMobile) {
+      const { passwordHash, ...safe } = c;
+      registeredAccounts.push({ ...safe, role: 'client' });
+    }
+  });
+  (db.vendors || []).forEach((v) => {
+    if (clean10DigitMobile(v.mobile) === cleanMobile || clean10DigitMobile(v.username) === cleanMobile) {
+      const { passwordHash, ...safe } = v;
+      registeredAccounts.push({ ...safe, role: 'vendor' });
+    }
+  });
+
+  const matchingLogs = (db.activityLogs || []).filter((l) => {
+    const hay = `${l.actorName || ''} ${l.targetId || ''} ${l.summary || ''}`.replace(/\D/g, '');
+    return hay.includes(cleanMobile);
+  });
+
+  const mergedDraftDetails = {};
+  // Walk oldest-to-newest so latest non-empty form values win
+  [...matchingLogs].reverse().forEach((l) => {
+    const d = l.meta?.draftDetails;
+    if (d && typeof d === 'object') {
+      Object.entries(d).forEach(([k, v]) => {
+        if (v) mergedDraftDetails[k] = v;
+      });
+    }
+  });
+
+  return res.json({
+    mobile: cleanMobile,
+    isRegistered: registeredAccounts.length > 0,
+    registeredAccounts,
+    draftDetails: Object.keys(mergedDraftDetails).length > 0 ? mergedDraftDetails : null,
+    otpAttempts: matchingLogs.filter((l) => String(l.action || '').includes('OTP')).length,
+    recentLogs: matchingLogs.slice(0, 10),
+  });
 });
 
 app.post('/api/auth/forgot-password/reset', (req, res) => {

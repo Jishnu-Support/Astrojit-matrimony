@@ -23,6 +23,8 @@ import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import PrasannamView from '../components/PrasannamView';
 import BabyNamingView from '../components/BabyNamingView';
 import MedicalAstrologyView from '../components/MedicalAstrologyView';
+import CareerGuidanceView from '../components/CareerGuidanceView';
+import BusinessGuidanceView from '../components/BusinessGuidanceView';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import {
@@ -1144,6 +1146,36 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                 onCalculate={() => refreshCalculations()}
               />
               <MedicalAstrologyView
+                horoscope={calculatedHoroscope}
+                birthData={activeBirthData}
+                lang={lang}
+              />
+            </div>
+          )}
+
+          {/* TAB: CAREER GUIDANCE (D10 DASAMSA) */}
+          {activeTab === 'career' && (
+            <div className="space-y-4 sm:space-y-6">
+              <BirthDetailsIntakeCard
+                module="career"
+                onCalculate={() => refreshCalculations()}
+              />
+              <CareerGuidanceView
+                horoscope={calculatedHoroscope}
+                birthData={activeBirthData}
+                lang={lang}
+              />
+            </div>
+          )}
+
+          {/* TAB: BUSINESS GUIDANCE (7H/11H/D10) */}
+          {activeTab === 'business' && (
+            <div className="space-y-4 sm:space-y-6">
+              <BirthDetailsIntakeCard
+                module="business"
+                onCalculate={() => refreshCalculations()}
+              />
+              <BusinessGuidanceView
                 horoscope={calculatedHoroscope}
                 birthData={activeBirthData}
                 lang={lang}

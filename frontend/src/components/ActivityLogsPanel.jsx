@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Activity, RefreshCw, Download, Search, ShieldCheck, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
+import { Activity, RefreshCw, Download, Search, ShieldCheck, AlertTriangle, Info, CheckCircle2, Phone, X, MessageCircle, UserCheck, Clock } from 'lucide-react';
 import { API } from '../api';
 import { useLang } from '../i18n';
 
@@ -22,6 +22,35 @@ export default function ActivityLogsPanel() {
   const [roleFilter, setRoleFilter] = useState('all');
   const [severityFilter, setSeverityFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [lookupMobile, setLookupMobile] = useState(null);
+  const [lookupData, setLookupData] = useState(null);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+
+  const extract10DigitMobile = (logEntry) => {
+    const candidates = [logEntry?.targetId, logEntry?.actorName, logEntry?.summary];
+    for (const c of candidates) {
+      const m = String(c || '').match(/(?:\+?91[\s-]?)?([6-9]\d{9})/);
+      if (m && m[1]) return m[1];
+    }
+    return null;
+  };
+
+  const handleInspectMobile = async (mobile10) => {
+    if (!mobile10) return;
+    setLookupMobile(mobile10);
+    setLookupData(null);
+    setLookupError('');
+    setLookupLoading(true);
+    try {
+      const res = await API.lookupCompanyMobile(mobile10);
+      setLookupData(res);
+    } catch (err) {
+      setLookupError(err.message || 'Failed to look up mobile number');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
 
   const SECTION_TABS = [
     { id: 'all', en: 'All Sections', ta: 'அனைத்து பிரிவுகள்' },
@@ -228,13 +257,27 @@ export default function ActivityLogsPanel() {
                   </td>
                 </tr>
               ) : (
-                filteredLogs.map((l) => (
+                filteredLogs.map((l) => {
+                  const mobile10 = extract10DigitMobile(l);
+                  return (
                   <tr key={l.id} className="border-b border-slate-100 dark:border-stone-800 hover:bg-amber-50/40 dark:hover:bg-stone-800/40">
                     <td className="px-3 py-2 whitespace-nowrap font-mono text-[11px] text-slate-500">
                       {new Date(l.timestamp).toLocaleString()}
                     </td>
                     <td className="px-3 py-2">
-                      <div className="font-bold text-slate-800 dark:text-stone-200">{l.actorName}</div>
+                      {mobile10 ? (
+                        <button
+                          type="button"
+                          onClick={() => handleInspectMobile(mobile10)}
+                          title={tr('Click to check registration status & details', 'பதிவு நிலை & விவரங்களைப் பார்க்க கிளிக் செய்யவும்')}
+                          className="font-bold text-indigo-700 dark:text-amber-300 hover:underline inline-flex items-center gap-1 cursor-pointer text-left"
+                        >
+                          <Phone className="w-3 h-3 shrink-0" />
+                          <span>{l.actorName}</span>
+                        </button>
+                      ) : (
+                        <div className="font-bold text-slate-800 dark:text-stone-200">{l.actorName}</div>
+                      )}
                       <div className="text-[10px] uppercase text-slate-400">{l.actorRole}</div>
                     </td>
                     <td className="px-3 py-2 font-semibold uppercase text-[11px]">{l.module}</td>
@@ -244,14 +287,202 @@ export default function ActivityLogsPanel() {
                         {l.severity}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-slate-700 dark:text-stone-300">{l.summary}</td>
+                    <td className="px-3 py-2 text-slate-700 dark:text-stone-300">
+                      <span>{l.summary}</span>
+                      {mobile10 && (
+                        <button
+                          type="button"
+                          onClick={() => handleInspectMobile(mobile10)}
+                          className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold cursor-pointer"
+                        >
+                          {tr('Check Status', 'நிலை பார்')}
+                        </button>
+                      )}
+                    </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Mobile Registration & Lead Status Inspector Modal */}
+      {lookupMobile && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl max-w-lg w-full max-h-[88vh] overflow-y-auto shadow-2xl text-xs">
+            <div className="sticky top-0 bg-gradient-to-r from-[#5C1219] to-[#7A1A22] text-white px-5 py-3.5 flex items-center justify-between rounded-t-2xl">
+              <div className="flex items-center gap-2">
+                <Phone className="w-4 h-4 text-amber-300" />
+                <div>
+                  <h3 className="font-black text-sm font-mono">+91 {lookupMobile}</h3>
+                  <p className="text-[10px] text-amber-200/90">
+                    {tr('Registration Status & Lead Details Inspector', 'பதிவு நிலை & விவர ஆய்வு')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLookupMobile(null)}
+                className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {lookupLoading ? (
+                <div className="py-8 text-center text-slate-500">
+                  {tr('Checking registration status...', 'பதிவு நிலை சரிபார்க்கப்படுகிறது...')}
+                </div>
+              ) : lookupError ? (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                  {lookupError}
+                </div>
+              ) : lookupData ? (
+                <>
+                  {/* Registration Status Banner */}
+                  {lookupData.isRegistered ? (
+                    <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-300 dark:border-emerald-700 flex items-center gap-2.5">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                      <div>
+                        <div className="font-black text-emerald-900 dark:text-emerald-200">
+                          {tr('REGISTERED ON ASTROJIT', 'ஆஸ்ட்ரோஜித்தில் பதிவு செய்யப்பட்டுவிட்டது')}
+                        </div>
+                        <div className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
+                          {tr(
+                            `Found ${lookupData.registeredAccounts.length} active account(s) • OTP requests: ${lookupData.otpAttempts}`,
+                            `${lookupData.registeredAccounts.length} கணக்கு உள்ளது • OTP கோரிக்கைகள்: ${lookupData.otpAttempts}`
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-700 flex items-center gap-2.5">
+                      <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+                      <div>
+                        <div className="font-black text-amber-950 dark:text-amber-200">
+                          {tr('NOT REGISTERED YET (OTP Only / Drop-Off)', 'இன்னும் பதிவு செய்யவில்லை (OTP மட்டும்)')}
+                        </div>
+                        <div className="text-[11px] text-amber-800 dark:text-amber-300/90">
+                          {tr(
+                            `Requested OTP ${lookupData.otpAttempts} time(s) but did not complete registration yet.`,
+                            `${lookupData.otpAttempts} முறை OTP பெற்றார், ஆனால் பதிவை முடிக்கவில்லை.`
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Registered Account Details */}
+                  {lookupData.registeredAccounts?.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-1">
+                        <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>{tr('Registered Account Details', 'பதிவு செய்யப்பட்ட கணக்கு விவரங்கள்')}</span>
+                      </div>
+                      {lookupData.registeredAccounts.map((acc, idx) => (
+                        <div key={idx} className="p-3.5 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-200 dark:border-stone-800 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-black text-sm text-slate-900 dark:text-stone-100">{acc.name || acc.shopName || '—'}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 text-[10px] font-black uppercase">
+                              {acc.role}
+                            </span>
+                          </div>
+                          {acc.referralCode && (
+                            <div><span className="text-slate-400">Referral Code:</span> <strong className="font-mono text-amber-800 dark:text-amber-300">{acc.referralCode}</strong></div>
+                          )}
+                          {acc.clientCode && (
+                            <div><span className="text-slate-400">Global Client ID:</span> <strong className="font-mono text-amber-800 dark:text-amber-300">{acc.clientCode}</strong></div>
+                          )}
+                          {(acc.address || acc.city || acc.state) && (
+                            <div><span className="text-slate-400">Location:</span> <strong>{[acc.address, acc.city, acc.state].filter(Boolean).join(', ')}</strong></div>
+                          )}
+                          {acc.specializations && (
+                            <div><span className="text-slate-400">Specializations:</span> <strong>{Array.isArray(acc.specializations) ? acc.specializations.join(', ') : acc.specializations}</strong></div>
+                          )}
+                          {acc.experience && (
+                            <div><span className="text-slate-400">Experience:</span> <strong>{acc.experience}</strong> {acc.languages ? `• ${acc.languages}` : ''}</div>
+                          )}
+                          {acc.subscriptionPlanName && (
+                            <div><span className="text-slate-400">Active Plan:</span> <strong className="text-emerald-700 dark:text-emerald-400">{acc.subscriptionPlanName}</strong></div>
+                          )}
+                          {acc.createdAt && (
+                            <div className="text-[10.5px] text-slate-400">Registered: {new Date(acc.createdAt).toLocaleString()}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Details Entered on Registration Form when clicking Send OTP */}
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-black uppercase text-slate-500">
+                      {tr('Details Entered on Registration Page (at OTP Click)', 'பதிவுப் பக்கத்தில் உள்ளிட்ட விவரங்கள் (OTP நேரத்தில்)')}
+                    </div>
+                    {lookupData.draftDetails ? (
+                      <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-stone-900 border border-amber-200 dark:border-stone-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {Object.entries(lookupData.draftDetails).map(([k, v]) => (
+                          <div key={k} className="break-words">
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block">{k}</span>
+                            <span className="font-semibold text-slate-900 dark:text-stone-100">{String(v)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-200 dark:border-stone-800 text-slate-500 text-[11px]">
+                        {tr(
+                          'No form draft details were captured for this earlier OTP (all new OTP clicks will automatically record entered Name, City, Address, etc.).',
+                          'இந்த முந்தைய OTP-க்கு படிவ விவரங்கள் இல்லை (இனி வரும் அனைத்து OTP கோரிக்கைகளிலும் பெயர், ஊர், முகவரி தானாகப் பதிவாகும்).'
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Recent Activity Timeline */}
+                  {lookupData.recentLogs?.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{tr('Recent Activity for this Number', 'இந்த எண்ணின் சமீபத்திய செயல்பாடுகள்')}</span>
+                      </div>
+                      <div className="space-y-1 max-h-36 overflow-y-auto">
+                        {lookupData.recentLogs.map((rl) => (
+                          <div key={rl.id} className="p-2 rounded-lg bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800 flex items-center justify-between gap-2 text-[10.5px]">
+                            <span className="font-mono font-bold text-[#7A1A22] dark:text-amber-300">{rl.action}</span>
+                            <span className="text-slate-500 font-mono">{new Date(rl.timestamp).toLocaleString()}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quick Actions */}
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-stone-800">
+                    <a
+                      href={`https://wa.me/91${lookupMobile}?text=${encodeURIComponent('🙏 Namaste from Astrojit! We noticed you started registering on https://astrojit.co.in/. Do you need any assistance completing your registration?')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>{tr('Follow Up on WhatsApp', 'WhatsApp-இல் தொடர்பு கொள்')}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setLookupMobile(null)}
+                      className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 text-slate-700 dark:text-stone-200 font-bold cursor-pointer"
+                    >
+                      {tr('Close', 'மூடு')}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

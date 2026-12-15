@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Phone, ShieldCheck, CheckCircle2, AlertCircle, RefreshCw, KeyRound } from 'lucide-react';
 import { API } from '../api';
 import { clean10DigitMobile } from '../utils/phoneUtils';
@@ -12,6 +12,7 @@ export default function OtpMobileInput({
   theme = 'amber',
   required = true,
 }) {
+  const containerRef = useRef(null);
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -41,6 +42,27 @@ export default function OtpMobileInput({
     }
   };
 
+  const collectFormDraftDetails = () => {
+    const draft = {};
+    try {
+      const formEl = containerRef.current?.closest('form');
+      if (!formEl) return draft;
+      const fd = new FormData(formEl);
+      for (const [key, val] of fd.entries()) {
+        if (!key || /password|otp|confirm/i.test(key)) continue;
+        const str = typeof val === 'string' ? val.trim() : '';
+        if (str) draft[key] = str.slice(0, 300);
+      }
+      // Also capture controlled location selects/inputs (country/state/city) if not named
+      const selects = formEl.querySelectorAll('select');
+      if (selects[0]?.value && !draft.country) draft.country = selects[0].value;
+      if (selects[1]?.value && !draft.state) draft.state = selects[1].value;
+    } catch {
+      // ignore DOM read errors
+    }
+    return draft;
+  };
+
   const handleSendOtp = async () => {
     if (!mobile || mobile.length !== 10) {
       setFeedback({ type: 'error', text: 'Please enter a valid 10-digit mobile number first.' });
@@ -49,7 +71,8 @@ export default function OtpMobileInput({
     setIsSending(true);
     setFeedback(null);
     try {
-      const res = await API.sendRegisterOtp({ mobile, role });
+      const draftDetails = collectFormDraftDetails();
+      const res = await API.sendRegisterOtp({ mobile, role, draftDetails });
       setOtpSent(true);
       setDemoOtp(res.demoOtp || '');
       setCountdown(60);
@@ -104,7 +127,7 @@ export default function OtpMobileInput({
       : 'bg-amber-600 hover:bg-amber-700';
 
   return (
-    <div className="space-y-2">
+    <div ref={containerRef} className="space-y-2">
       <div>
         <div className="flex items-center justify-between mb-1">
           <label className="text-slate-700 dark:text-stone-300 font-bold flex items-center gap-1">

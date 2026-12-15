@@ -69,6 +69,8 @@ import DasaSandhiMatchCard from '../components/DasaSandhiMatchCard';
 import MatchingNakshatrasCard from '../components/MatchingNakshatrasCard';
 import HoroscopeHub from '../components/HoroscopeHub';
 import MedicalAstrologyView from '../components/MedicalAstrologyView';
+import CareerGuidanceView from '../components/CareerGuidanceView';
+import BusinessGuidanceView from '../components/BusinessGuidanceView';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
 import { MATCH_I18N, ASHTAKOOTA_I18N } from '../matchmakingI18n';
@@ -2384,6 +2386,38 @@ Shubham Bhavatu! 🙏`;
             onClientSaved={loadReferredClients}
           />
           <MedicalAstrologyView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {/* TAB: Career Guidance (D10 Dasamsa & Professional Dossier) */}
+      {activeTab === 'career' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="career"
+            onCalculate={() => refreshCalculations()}
+            onClientSaved={loadReferredClients}
+          />
+          <CareerGuidanceView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {/* TAB: Business Guidance (7H/11H/D10 Entrepreneurship Dossier) */}
+      {activeTab === 'business' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="business"
+            onCalculate={() => refreshCalculations()}
+            onClientSaved={loadReferredClients}
+          />
+          <BusinessGuidanceView
             horoscope={calculatedHoroscope}
             birthData={activeBirthData}
             lang={lang}
