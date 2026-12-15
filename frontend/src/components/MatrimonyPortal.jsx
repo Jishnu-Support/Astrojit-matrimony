@@ -163,6 +163,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
   const [selectedPersonId, setSelectedPersonId] = useState('client-self');
   const [interests, setInterests] = useState([]);
   const [shortlists, setShortlists] = useState([]);
+  const [unlockedIds, setUnlockedIds] = useState({});
   const [autofillSuccessMsg, setAutofillSuccessMsg] = useState('');
 
   // Search & Filter state
@@ -436,17 +437,26 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
   const loadInitialData = async () => {
     try {
       setLoadingProfiles(true);
-      const [profs, sources, ints, shorts] = await Promise.all([
+      const [profs, sources, ints, shorts, unlocksRes] = await Promise.all([
         API.getMatrimonyProfiles(),
         API.getMatrimonyAutofillSources(user?.id),
         API.getMatrimonyInterests().catch(() => []),
         API.getMatrimonyShortlists().catch(() => []),
+        API.getMatrimonyUnlocks(user?.id).catch(() => ({ unlocks: [] })),
       ]);
 
-      setProfiles(profs || []);
+      const activeProfs = (profs || [])
+        .filter((p) => !p.status || p.status === 'active')
+        .sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
+      setProfiles(activeProfs);
       setAutofillSources(sources);
       setInterests(ints || []);
       setShortlists(shorts || []);
+      const uMap = {};
+      (unlocksRes?.unlocks || []).forEach((u) => {
+        if (u.profileId) uMap[u.profileId] = true;
+      });
+      setUnlockedIds(uMap);
     } catch (err) {
       console.error('Error loading initial matrimony data:', err);
     } finally {
@@ -690,6 +700,40 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
       setShortlists(updatedShorts);
     } catch (err) {
       alert('Error updating shortlist: ' + err.message);
+    }
+  };
+
+  const handleUnlockContact = async (profile) => {
+    const pid = profile.matrimonyId || profile.id;
+    try {
+      const res = await API.unlockMatrimonyContact(pid);
+      if (res?.success) {
+        setUnlockedIds((prev) => ({ ...prev, [pid]: true }));
+        setContactModal({
+          isOpen: true,
+          profile: {
+            ...profile,
+            mobile: res.contact?.mobile || profile.mobile || profile.contact?.mobile,
+          },
+        });
+      }
+    } catch (err) {
+      alert(err?.message || 'Unable to unlock contact');
+    }
+  };
+
+  const handleReportProfile = async (profile) => {
+    const pid = profile.matrimonyId || profile.id;
+    const reason = window.prompt(
+      tr('Reason for reporting this profile (e.g. Fake details, Wrong photo, Spam):', 'இந்த சுயவிவரத்தைப் புகாரளிக்கும் காரணம்:'),
+      'Suspicious / Fake Details'
+    );
+    if (!reason || !reason.trim()) return;
+    try {
+      await API.reportMatrimonyProfile(pid, reason.trim());
+      alert(tr('Report submitted to Astrojit Super Admin for review.', 'புகார் அஸ்ட்ரோஜித் நிர்வாகத்திற்கு அனுப்பப்பட்டது.'));
+    } catch (err) {
+      alert(err?.message || 'Failed to submit report');
     }
   };
 
@@ -1030,13 +1074,19 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredProfiles.map((p) => {
-                const isShortlisted = shortlists.some(s => s.profileId === (p.matrimonyId || p.id));
+                const pid = p.matrimonyId || p.id;
+                const isShortlisted = shortlists.some(s => s.profileId === pid);
                 const isBride = (p.profileType || p.gender || '').toLowerCase().includes('bride') || (p.gender || '').toLowerCase().includes('female');
+                const isAccepted = interests.some((i) => i.status === 'accepted' && (i.toProfileId === pid || i.fromProfileId === pid));
+                const isUnlocked = Boolean(unlockedIds[pid] || isAccepted || p.contactPrivacy === 'public' || user?.role === 'company');
+                const blurPhoto = p.photoPrivacy === 'blur_until_accepted' && !isUnlocked;
 
                 return (
                   <div
-                    key={p.matrimonyId || p.id}
-                    className="bg-white dark:bg-[#1E1815] border border-slate-200/90 dark:border-stone-700 rounded-3xl overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
+                    key={pid}
+                    className={`bg-white dark:bg-[#1E1815] border rounded-3xl overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group ${
+                      p.isFeatured ? 'border-amber-400 dark:border-amber-600 ring-1 ring-amber-300/60' : 'border-slate-200/90 dark:border-stone-700'
+                    }`}
                   >
                     {/* Top Image & Header */}
                     <div>
@@ -1044,29 +1094,50 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <img
                           src={p.primaryPhotoUrl || p.photoUrl || (isBride ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&fit=crop' : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500&fit=crop')}
                           alt={p.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${blurPhoto ? 'blur-md scale-110' : ''}`}
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/20" />
 
                         {/* Top Badges */}
-                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-                          <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full text-white backdrop-blur-md border ${
-                            isBride ? 'bg-pink-600/90 border-pink-400' : 'bg-indigo-600/90 border-indigo-400'
-                          }`}>
-                            {isBride ? tr('Bride', 'மணமகள்', 'ವಧು', 'वधू') : tr('Groom', 'மணமகன்', 'ವರ', 'वर')}
-                          </span>
+                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full text-white backdrop-blur-md border ${
+                              isBride ? 'bg-pink-600/90 border-pink-400' : 'bg-indigo-600/90 border-indigo-400'
+                            }`}>
+                              {isBride ? tr('Bride', 'மணமகள்', 'ವಧು', 'वधू') : tr('Groom', 'மணமகன்', 'ವರ', 'वर')}
+                            </span>
+                            {p.isFeatured && (
+                              <span className="text-[9.5px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500 text-white border border-amber-300 shadow-xs">
+                                ★ FEATURED
+                              </span>
+                            )}
+                            {blurPhoto && (
+                              <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-slate-900/75 text-amber-200 border border-white/20">
+                                🔒 Protected Photo
+                              </span>
+                            )}
+                          </div>
 
-                          <button
-                            onClick={() => handleToggleShortlist(p.matrimonyId || p.id)}
-                            className={`p-2 rounded-full backdrop-blur-md transition-all cursor-pointer ${
-                              isShortlisted
-                                ? 'bg-rose-500 text-white'
-                                : 'bg-slate-900/60 text-white hover:bg-slate-900/90'
-                            }`}
-                            title={tr('Shortlist profile', 'சேமிக்க', 'ಉಳಿಸಿ', 'पसंदीदा में जोड़ें')}
-                          >
-                            <Bookmark className={`w-4 h-4 ${isShortlisted ? 'fill-current' : ''}`} />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleReportProfile(p)}
+                              className="p-1.5 rounded-full bg-slate-900/50 hover:bg-rose-600 text-white backdrop-blur-md transition-all cursor-pointer"
+                              title={tr('Report profile', 'புகாரளி')}
+                            >
+                              <AlertCircle className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleToggleShortlist(pid)}
+                              className={`p-2 rounded-full backdrop-blur-md transition-all cursor-pointer ${
+                                isShortlisted
+                                  ? 'bg-rose-500 text-white'
+                                  : 'bg-slate-900/60 text-white hover:bg-slate-900/90'
+                              }`}
+                              title={tr('Shortlist profile', 'சேமிக்க', 'ಉಳಿಸಿ', 'पसंदीदा में जोड़ें')}
+                            >
+                              <Bookmark className={`w-4 h-4 ${isShortlisted ? 'fill-current' : ''}`} />
+                            </button>
+                          </div>
                         </div>
 
                         {/* Bottom Overlay Info on Photo */}
@@ -1157,12 +1228,16 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           <span>{tr('Interest', 'விருப்பம்', 'ಆಸಕ್ತಿ', 'रुचि')}</span>
                         </button>
                         <button
-                          onClick={() => setContactModal({ isOpen: true, profile: p })}
-                          className="py-2 px-2 border border-slate-200 dark:border-stone-700 hover:bg-slate-50 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-300 font-bold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                          title={tr('View Contact', 'தொடர்பு கொள்ள')}
+                          onClick={() => handleUnlockContact(p)}
+                          className={`py-2 px-2 border font-bold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                            isUnlocked
+                              ? 'border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'
+                              : 'border-slate-200 dark:border-stone-700 hover:bg-slate-50 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-300'
+                          }`}
+                          title={isUnlocked ? tr('View Unlocked Contact', 'தொடர்பு காண்க') : tr('Unlock Contact Number', 'தொடர்பு எண்ணைத் திறக்க')}
                         >
-                          <Phone className="w-3.5 h-3.5 text-slate-500 dark:text-stone-400" />
-                          <span>{tr('Contact', 'தொடர்பு', 'ಸಂಪರ್ಕ', 'संपर्क')}</span>
+                          <Phone className="w-3.5 h-3.5" />
+                          <span>{isUnlocked ? tr('Contact', 'தொடர்பு', 'ಸಂಪರ್ಕ', 'संपर्क') : tr('Unlock', 'திறக்க', 'ಅನ್‌ಲಾಕ್', 'अनलॉक')}</span>
                         </button>
                         <button
                           onClick={() => setBiodataModalProfile(p)}

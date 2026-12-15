@@ -11,6 +11,7 @@ import CosmicZodiac3DBackground from './components/CosmicZodiac3DBackground';
 import DarkSkyBackdrop from './components/DarkSkyBackdrop';
 import GalaxyBackdrop from './components/GalaxyBackdrop';
 import DawnSkyBackdrop from './components/DawnSkyBackdrop';
+import { API } from './api';
 
 // Auto-recover from stale chunk errors after a fresh deployment (1-time reload guard)
 function isChunkLoadError(err) {
@@ -78,6 +79,34 @@ function AppContent() {
   const [currentView, setCurrentView] = useState(() => {
     return window.location.hash.includes('matrimony') ? 'matrimony' : 'astrology';
   });
+  const [matrimonyPublicEnabled, setMatrimonyPublicEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const loadMatrimonyGate = async () => {
+      try {
+        const res = await API.getMatrimonySettings();
+        if (active && res?.settings) {
+          setMatrimonyPublicEnabled(Boolean(res.settings.publicEnabled));
+        }
+      } catch {
+        // Default safely to Super Admin only
+      }
+    };
+    loadMatrimonyGate();
+    const onSettingsChanged = (e) => {
+      if (e?.detail && typeof e.detail.publicEnabled === 'boolean') {
+        setMatrimonyPublicEnabled(e.detail.publicEnabled);
+      } else {
+        loadMatrimonyGate();
+      }
+    };
+    window.addEventListener('astrojit-matrimony-settings-changed', onSettingsChanged);
+    return () => {
+      active = false;
+      window.removeEventListener('astrojit-matrimony-settings-changed', onSettingsChanged);
+    };
+  }, []);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -115,15 +144,19 @@ function AppContent() {
   }
 
   const isSuperAdmin = role === 'company' && user?.adminLevel !== 'admin';
+  const canAccessMatrimony = isSuperAdmin || matrimonyPublicEnabled;
 
-  // If Matrimony view is selected, render full-page AstroJit Matrimony portal (Super Admin only for now)!
-  if (currentView === 'matrimony' && isSuperAdmin) {
+  // If Matrimony view is selected, render full-page AstroJit Matrimony portal (Super Admin always, others only when Public Rollout is ON)
+  if (currentView === 'matrimony' && canAccessMatrimony) {
     return (
       <div className="relative min-h-screen">
         <DarkSkyBackdrop />
         <div className="relative z-10">
           <Suspense fallback={<PageLoader />}>
-            <AstroJitMatrimonyPage onBackToAstrology={backToAstrology} />
+            <AstroJitMatrimonyPage
+              onBackToAstrology={backToAstrology}
+              matrimonyPublicEnabled={matrimonyPublicEnabled}
+            />
           </Suspense>
         </div>
       </div>
@@ -136,7 +169,7 @@ function AppContent() {
         {/* Dark-theme-only Galaxy starfield backdrop & Light-theme-only Golden Dawn backdrop */}
         <GalaxyBackdrop />
         <DawnSkyBackdrop />
-        <Navbar onOpenMatrimony={openMatrimony} />
+        <Navbar onOpenMatrimony={openMatrimony} matrimonyPublicEnabled={matrimonyPublicEnabled} />
         <main className={`mx-auto px-3 sm:px-6 lg:px-10 py-4 sm:py-6 relative z-10 w-full flex-1 flex flex-col ${authView === 'login' ? 'max-w-[1440px]' : 'max-w-7xl justify-center items-center'}`}>
           {authView === 'login' ? (
             <Login
@@ -192,6 +225,7 @@ function AppContent() {
       }`}>
         <Navbar
           onOpenMatrimony={openMatrimony}
+          matrimonyPublicEnabled={matrimonyPublicEnabled}
           onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
           onOpenProfile={() => {
           if (role === 'astrologer') {

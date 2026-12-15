@@ -5643,6 +5643,362 @@ app.post('/api/matrimony/shortlists/toggle', (req, res) => {
   }
 });
 
+// ============================================================================
+// MATRIMONY FULL-SUITE APIs (Rollout Gate, Direct Register, Privacy, Unlocks,
+// Featured Boost, Moderation Reports & Super Admin Analytics)
+// ============================================================================
+const DEFAULT_MATRIMONY_SETTINGS = {
+  publicEnabled: false, // Super Admin ONLY until explicitly turned ON
+  requireAdminApproval: false,
+  freeMonthlyInterests: 5,
+  freeContactUnlocks: 2,
+  contactUnlockPrice: 99,
+  astrologerCommissionPct: 20,
+  updatedAt: null,
+};
+
+function getMatrimonySettingsFromDb(db) {
+  const stored = (db.company && db.company.matrimonySettings) ? db.company.matrimonySettings : {};
+  return { ...DEFAULT_MATRIMONY_SETTINGS, ...stored };
+}
+
+// Public / Authenticated: Check if Matrimony is live for all users (Super Admin always has access)
+app.get('/api/matrimony/settings', (req, res) => {
+  try {
+    const db = readDb();
+    res.json({ settings: getMatrimonySettingsFromDb(db) });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to load matrimony settings' });
+  }
+});
+
+// Super Admin ONLY: Update Matrimony Rollout Gate & Monetization Settings
+app.put('/api/company/matrimony/settings', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  const { db } = authCtx;
+  if (!db.company) db.company = {};
+  const prev = getMatrimonySettingsFromDb(db);
+  const next = {
+    ...prev,
+    publicEnabled: req.body.publicEnabled !== undefined ? Boolean(req.body.publicEnabled) : prev.publicEnabled,
+    requireAdminApproval: req.body.requireAdminApproval !== undefined ? Boolean(req.body.requireAdminApproval) : prev.requireAdminApproval,
+    freeMonthlyInterests: req.body.freeMonthlyInterests !== undefined ? Math.max(0, Number(req.body.freeMonthlyInterests) || 0) : prev.freeMonthlyInterests,
+    freeContactUnlocks: req.body.freeContactUnlocks !== undefined ? Math.max(0, Number(req.body.freeContactUnlocks) || 0) : prev.freeContactUnlocks,
+    contactUnlockPrice: req.body.contactUnlockPrice !== undefined ? Math.max(0, Number(req.body.contactUnlockPrice) || 0) : prev.contactUnlockPrice,
+    astrologerCommissionPct: req.body.astrologerCommissionPct !== undefined ? Math.min(50, Math.max(0, Number(req.body.astrologerCommissionPct) || 0)) : prev.astrologerCommissionPct,
+    updatedAt: new Date().toISOString(),
+  };
+  db.company.matrimonySettings = next;
+  logPortalActivity(db, {
+    actorRole: 'company',
+    actorName: req.user?.name || 'Super Admin',
+    category: 'MATRIMONY',
+    action: next.publicEnabled ? 'MATRIMONY_PUBLIC_ENABLED' : 'MATRIMONY_SUPERADMIN_ONLY',
+    status: 'INFO',
+    details: `Matrimony rollout set to ${next.publicEnabled ? 'LIVE FOR ALL USERS' : 'SUPER ADMIN ONLY'} (Free Interests: ${next.freeMonthlyInterests}, Astrologer Comm: ${next.astrologerCommissionPct}%)`,
+  });
+  writeDb(db);
+  res.json({ success: true, settings: next });
+});
+
+// Super Admin & Astrologer Assisted: Direct Register Bride/Groom Profile
+app.post('/api/company/matrimony/direct-register', authenticate, (req, res) => {
+  const isCompany = req.user?.role === 'company';
+  const isAstrologer = req.user?.role === 'astrologer';
+  if (!isCompany && !isAstrologer) {
+    return res.status(403).json({ error: 'Only Super Admin or Astrologers can direct-register matrimony profiles.' });
+  }
+  try {
+    const db = readDb();
+    if (!db.matrimonyProfiles) db.matrimonyProfiles = [];
+    const body = req.body || {};
+    const fullName = String(body.fullName || body.name || '').trim();
+    const gender = String(body.gender || 'female').toLowerCase() === 'male' ? 'male' : 'female';
+    const mobile = String(body.mobile || '').replace(/\D/g, '').slice(-10);
+    if (!fullName || mobile.length !== 10) {
+      return res.status(400).json({ error: 'Candidate Full Name and 10-digit mobile number are required.' });
+    }
+
+    const matId = 'AJM-' + Math.floor(10000 + Math.random() * 90000);
+    const dob = body.dob || '';
+    const age = dob ? calculateMatrimonyAge(dob) : (Number(body.age) || 25);
+    const isVerified = isCompany ? Boolean(body.autoVerify !== false) : false;
+
+    const newProfile = {
+      id: matId,
+      matrimonyId: matId,
+      fullName,
+      name: fullName,
+      gender,
+      profileType: gender === 'male' ? 'Groom' : 'Bride',
+      dob,
+      tob: body.tob || '09:00',
+      pob: body.pob || body.city || 'Chennai, Tamil Nadu',
+      age,
+      height: body.height || "5'5\"",
+      maritalStatus: body.maritalStatus || 'Never Married',
+      religion: body.religion || 'Hindu',
+      caste: body.caste || '',
+      subCaste: body.subCaste || '',
+      gotra: body.gotra || '',
+      rasi: body.rasi || '',
+      nakshatra: body.nakshatra || '',
+      starNakshatra: body.nakshatra || '',
+      padam: body.padam || '',
+      lagnam: body.lagnam || '',
+      chevvaiDosham: body.chevvaiDosham || 'No',
+      rahuKetuDosham: body.rahuKetuDosham || 'No',
+      education: body.education || '',
+      occupation: body.occupation || '',
+      annualIncome: body.annualIncome || '',
+      city: body.city || '',
+      workLocation: body.city || '',
+      state: body.state || 'Tamil Nadu',
+      country: body.country || 'India',
+      fatherName: body.fatherName || '',
+      motherName: body.motherName || '',
+      aboutMe: body.aboutMe || '',
+      mobile,
+      contact: { mobile, whatsapp: body.whatsapp || mobile },
+      photoUrl: body.photoUrl || '',
+      primaryPhoto: body.photoUrl || '',
+      photoPrivacy: body.photoPrivacy || 'public', // 'public' | 'blur_until_accepted'
+      contactPrivacy: body.contactPrivacy || 'accepted_or_unlocked', // 'public' | 'accepted_or_unlocked'
+      status: 'active', // 'active' | 'paused' | 'married' | 'suspended'
+      isVerified,
+      isFeatured: Boolean(isCompany && body.isFeatured),
+      account: {
+        isVerified,
+        createdByRole: req.user.role,
+        createdById: req.user.id,
+        referredByAstrologerId: isAstrologer ? req.user.id : (body.referredByAstrologerId || null),
+        referredByCode: body.referredByCode || (isAstrologer ? req.user.referralCode : null) || null,
+      },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    newProfile.completeness = calculateMatrimonyCompleteness(newProfile);
+
+    db.matrimonyProfiles.unshift(newProfile);
+    logPortalActivity(db, {
+      actorRole: req.user.role,
+      actorName: req.user.name || 'Super Admin',
+      category: 'MATRIMONY',
+      action: 'MATRIMONY_DIRECT_REGISTER',
+      status: 'SUCCESS',
+      details: `Registered ${newProfile.profileType} profile ${fullName} (${matId}, +91 ${mobile})`,
+    });
+    writeDb(db);
+    res.status(201).json({ success: true, profile: newProfile });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to direct-register matrimony profile: ' + error.message });
+  }
+});
+
+// Super Admin: Toggle Featured / Boost Badge on a Matrimony Profile
+app.put('/api/company/matrimony/:id/feature', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const profile = (db.matrimonyProfiles || []).find((p) => p.id === req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Matrimony profile not found' });
+  profile.isFeatured = req.body.isFeatured !== undefined ? Boolean(req.body.isFeatured) : !profile.isFeatured;
+  profile.updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ success: true, profile });
+});
+
+// Super Admin: Update Matrimony Profile Status (active | paused | married | suspended)
+app.put('/api/company/matrimony/:id/status', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const profile = (db.matrimonyProfiles || []).find((p) => p.id === req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Matrimony profile not found' });
+  const allowed = ['active', 'paused', 'married', 'suspended'];
+  const nextStatus = String(req.body.status || 'active').toLowerCase();
+  if (!allowed.includes(nextStatus)) {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+  profile.status = nextStatus;
+  profile.updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ success: true, profile });
+});
+
+// Profile Owner or Super Admin: Update Photo & Contact Privacy + Active/Paused/Married Status
+app.put('/api/matrimony/profiles/:id/privacy', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const profile = (db.matrimonyProfiles || []).find((p) => p.id === req.params.id);
+    if (!profile) return res.status(404).json({ error: 'Matrimony profile not found' });
+    if (req.body.photoPrivacy) profile.photoPrivacy = req.body.photoPrivacy;
+    if (req.body.contactPrivacy) profile.contactPrivacy = req.body.contactPrivacy;
+    if (req.body.status && ['active', 'paused', 'married'].includes(req.body.status)) {
+      profile.status = req.body.status;
+    }
+    profile.updatedAt = new Date().toISOString();
+    writeDb(db);
+    res.json({ success: true, profile });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update privacy settings' });
+  }
+});
+
+// Contact Unlocks Management (tracks unlocked candidate contacts per viewer)
+app.get('/api/matrimony/unlocks', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const viewerId = req.query.userId || req.user?.id || 'default';
+    const list = (db.matrimonyUnlocks || []).filter((u) => u.viewerId === viewerId);
+    res.json({ unlocks: list });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch contact unlocks' });
+  }
+});
+
+app.post('/api/matrimony/unlocks', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    if (!db.matrimonyUnlocks) db.matrimonyUnlocks = [];
+    const viewerId = req.user?.id || req.body.viewerId || 'default';
+    const { profileId } = req.body;
+    if (!profileId) return res.status(400).json({ error: 'profileId is required' });
+
+    const profile = (db.matrimonyProfiles || []).find((p) => p.id === profileId);
+    if (!profile) return res.status(404).json({ error: 'Candidate profile not found' });
+
+    const existing = db.matrimonyUnlocks.find((u) => u.viewerId === viewerId && u.profileId === profileId);
+    if (existing) {
+      return res.json({
+        success: true,
+        alreadyUnlocked: true,
+        unlock: existing,
+        contact: {
+          mobile: profile.mobile || profile.contact?.mobile || '',
+          whatsapp: profile.contact?.whatsapp || profile.mobile || '',
+        },
+      });
+    }
+
+    const isSuperAdmin = req.user?.role === 'company';
+    const settings = getMatrimonySettingsFromDb(db);
+    const usedCount = db.matrimonyUnlocks.filter((u) => u.viewerId === viewerId).length;
+    if (!isSuperAdmin && settings.freeContactUnlocks > 0 && usedCount >= settings.freeContactUnlocks) {
+      // Allow if mutual interest is accepted
+      const acceptedInterest = (db.matrimonyInterests || []).find(
+        (i) => i.status === 'accepted' && (i.fromProfileId === profileId || i.toProfileId === profileId)
+      );
+      if (!acceptedInterest) {
+        return res.status(403).json({
+          error: `Contact unlock limit (${settings.freeContactUnlocks}) reached. Upgrade your Matrimony plan or wait for mutual interest acceptance.`,
+        });
+      }
+    }
+
+    const newUnlock = {
+      id: 'unl-' + uuidv4().substring(0, 8),
+      viewerId,
+      viewerRole: req.user?.role || 'client',
+      profileId,
+      createdAt: new Date().toISOString(),
+    };
+    db.matrimonyUnlocks.push(newUnlock);
+    writeDb(db);
+    res.status(201).json({
+      success: true,
+      unlock: newUnlock,
+      contact: {
+        mobile: profile.mobile || profile.contact?.mobile || '',
+        whatsapp: profile.contact?.whatsapp || profile.mobile || '',
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to unlock contact' });
+  }
+});
+
+// Report Suspicious / Spam Profile (Moderation Queue)
+app.post('/api/matrimony/profiles/:id/report', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    if (!db.matrimonyReports) db.matrimonyReports = [];
+    const profile = (db.matrimonyProfiles || []).find((p) => p.id === req.params.id);
+    if (!profile) return res.status(404).json({ error: 'Profile not found' });
+
+    const report = {
+      id: 'mrep-' + uuidv4().substring(0, 8),
+      profileId: profile.id,
+      profileName: profile.fullName || profile.name || 'Candidate',
+      reporterId: req.user?.id || 'anonymous',
+      reporterName: req.user?.name || req.user?.mobile || 'User',
+      reason: String(req.body.reason || 'Suspicious / Fake Details').trim(),
+      status: 'open',
+      createdAt: new Date().toISOString(),
+    };
+    db.matrimonyReports.unshift(report);
+    writeDb(db);
+    res.status(201).json({ success: true, report });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to submit profile report' });
+  }
+});
+
+app.put('/api/company/matrimony/reports/:id/resolve', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const report = (db.matrimonyReports || []).find((r) => r.id === req.params.id);
+  if (!report) return res.status(404).json({ error: 'Report not found' });
+  report.status = req.body.status || 'resolved';
+  report.resolvedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ success: true, report });
+});
+
+// Super Admin: Full Matrimony Analytics & Moderation Summary
+app.get('/api/company/matrimony/analytics', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const profiles = db.matrimonyProfiles || [];
+  const interests = db.matrimonyInterests || [];
+  const unlocks = db.matrimonyUnlocks || [];
+  const reports = db.matrimonyReports || [];
+  const settings = getMatrimonySettingsFromDb(db);
+
+  const brides = profiles.filter((p) => (p.profileType || p.gender || '').toLowerCase().includes('bride') || p.gender === 'female').length;
+  const grooms = profiles.filter((p) => (p.profileType || p.gender || '').toLowerCase().includes('groom') || p.gender === 'male').length;
+  const verified = profiles.filter((p) => p.isVerified || p.account?.isVerified).length;
+  const featured = profiles.filter((p) => p.isFeatured).length;
+  const married = profiles.filter((p) => p.status === 'married').length;
+  const paused = profiles.filter((p) => p.status === 'paused' || p.status === 'suspended').length;
+  const astrologerReferred = profiles.filter((p) => p.account?.referredByAstrologerId || p.account?.referredByCode).length;
+
+  res.json({
+    settings,
+    kpis: {
+      totalProfiles: profiles.length,
+      brides,
+      grooms,
+      verified,
+      verifiedPct: profiles.length > 0 ? Math.round((verified / profiles.length) * 100) : 0,
+      featured,
+      active: profiles.length - married - paused,
+      married,
+      paused,
+      astrologerReferred,
+      totalInterests: interests.length,
+      acceptedInterests: interests.filter((i) => i.status === 'accepted').length,
+      pendingInterests: interests.filter((i) => i.status === 'pending').length,
+      totalUnlocks: unlocks.length,
+      openReports: reports.filter((r) => r.status === 'open').length,
+    },
+    reports: reports.slice(0, 30),
+  });
+});
+
 const PROTECTED_LIBRARY_BOOKS = {
   'astrojit-hora-shastra': 'astrojit-hora-shastra.pdf',
   'astrojit-phaladeepika': 'astrojit-phaladeepika.pdf',

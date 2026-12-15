@@ -15,7 +15,7 @@ import MatrimonyProfileEditModal from '../components/MatrimonyProfileEditModal';
 import MarriageBiodataModal from '../components/MarriageBiodataModal';
 import { formatNakshatra, formatRasi, formatDosha, formatMaritalStatus } from '../matrimonyLocalization';
 
-export default function AstroJitMatrimonyPage({ onBackToAstrology }) {
+export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPublicEnabled = false }) {
   const { lang, setLanguage, t } = useLang();
   const { user } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
@@ -28,6 +28,24 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology }) {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showBiodataModal, setShowBiodataModal] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+
+  const handleUpdatePrivacy = async (patch) => {
+    if (!myProfileData?.id) return;
+    try {
+      setSavingPrivacy(true);
+      const res = await API.updateMatrimonyPrivacy(myProfileData.id, patch);
+      if (res?.profile) {
+        setMyProfileData(res.profile);
+        setToastMsg(tr('Privacy & visibility settings saved!', 'தனியுரிமை அமைப்புகள் சேமிக்கப்பட்டன!'));
+        setTimeout(() => setToastMsg(''), 3000);
+      }
+    } catch (err) {
+      alert(err?.message || 'Failed to update privacy settings');
+    } finally {
+      setSavingPrivacy(false);
+    }
+  };
 
   // Pure Localization Helper: strict unilingual display based on selected language
   const tr = (en, ta, kn, hi, te, bn) => {
@@ -296,6 +314,26 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology }) {
       {/* MAIN FULL-PAGE WEBSITE CONTENT */}
       {/* ========================================================================= */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-8 space-y-6">
+        {!matrimonyPublicEnabled && (
+          <div className="bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-700/60 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-bold">
+              <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                {tr(
+                  'Super Admin Preview Mode — Matrimony is hidden from live Astrologers & Clients until you enable Public Launch in Super Admin → Matrimony Hub.',
+                  'சூப்பர் அட்மின் முன்னோட்ட முறை — பொது வெளியீட்டை இயக்கும் வரை மேட்ரிமோனி பிற பயனர்களுக்குத் தெரியாது.'
+                )}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onBackToAstrology}
+              className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black text-[11px] cursor-pointer"
+            >
+              {tr('Back to Super Admin', 'அட்மின் பகுதிக்குத் திரும்பு')}
+            </button>
+          </div>
+        )}
         {checkingProfile ? (
           <div className="py-24 text-center space-y-3 bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-3xl shadow-xs">
             <Sparkles className="w-10 h-10 text-rose-500 animate-spin mx-auto" />
@@ -355,6 +393,44 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology }) {
                     </button>
                   </div>
                 )}
+
+                {/* Privacy & Visibility Controls */}
+                <div className="bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-stone-700 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2 font-black text-slate-900 dark:text-stone-100">
+                    <Lock className="w-4 h-4 text-rose-600" />
+                    <span>{tr('Photo, Contact Privacy & Profile Status', 'புகைப்படம், தொடர்பு தனியுரிமை & நிலை')}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <select
+                      disabled={savingPrivacy}
+                      value={myProfileData.photoPrivacy || 'public'}
+                      onChange={(e) => handleUpdatePrivacy({ photoPrivacy: e.target.value })}
+                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-xs font-bold"
+                    >
+                      <option value="public">📷 Photo: Public</option>
+                      <option value="blur_until_accepted">🔒 Photo: Blur Until Accepted</option>
+                    </select>
+                    <select
+                      disabled={savingPrivacy}
+                      value={myProfileData.contactPrivacy || 'accepted_or_unlocked'}
+                      onChange={(e) => handleUpdatePrivacy({ contactPrivacy: e.target.value })}
+                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-xs font-bold"
+                    >
+                      <option value="accepted_or_unlocked">🔐 Phone: Accepted / Unlocked Only</option>
+                      <option value="public">📞 Phone: Visible to Verified Members</option>
+                    </select>
+                    <select
+                      disabled={savingPrivacy}
+                      value={myProfileData.status || 'active'}
+                      onChange={(e) => handleUpdatePrivacy({ status: e.target.value })}
+                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-xs font-bold"
+                    >
+                      <option value="active">✅ Active (Visible in Browse)</option>
+                      <option value="paused">⏸️ Paused (Temporarily Hidden)</option>
+                      <option value="married">💍 Married (Success Story)</option>
+                    </select>
+                  </div>
+                </div>
 
                 {/* Profile Overview Card */}
                 <div className="bg-white dark:bg-[#1E1815] border-2 border-rose-200/80 dark:border-rose-800/50 rounded-3xl p-4 sm:p-7 md:p-8 shadow-sm space-y-5 sm:space-y-6">

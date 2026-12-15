@@ -5,7 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useLang, LANGUAGES } from '../i18n';
 import Logo from './Logo';
 
-export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onToggleSidebar, onOpenProfile, onOpenSettings }) {
+export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onToggleSidebar, onOpenProfile, onOpenSettings, matrimonyPublicEnabled = false }) {
   const { user, role, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { lang, setLanguage, t, tr } = useLang();
@@ -60,8 +60,8 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
           </div>
         </div>
 
-        {/* Center / Matrimony Spotlight Badge — Super Admin only for now */}
-        {role === 'company' && user?.adminLevel !== 'admin' && (
+        {/* Center / Matrimony Spotlight Badge — Super Admin always; all users once Public Rollout is enabled */}
+        {((role === 'company' && user?.adminLevel !== 'admin') || matrimonyPublicEnabled) && (
         <button
           onClick={() => {
             if (onOpenMatrimony) {
@@ -84,8 +84,12 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
           <span className="text-[11px] font-black tracking-tight text-rose-950 dark:text-rose-200 whitespace-nowrap sm:hidden">
             {lang === 'ta' ? 'மேட்ரிமோனி' : lang === 'kn' ? 'ಮ್ಯಾಟ್ರಿಮೋನಿ' : lang === 'hi' ? 'मैट्रिमोनी' : 'Matrimony'}
           </span>
-          <span className="hidden sm:inline-flex bg-gradient-to-r from-rose-600 to-pink-600 text-white text-[9px] font-black uppercase px-1.5 py-0.2 rounded-full tracking-wider shadow-2xs">
-            NEW
+          <span className={`hidden sm:inline-flex text-white text-[9px] font-black uppercase px-1.5 py-0.2 rounded-full tracking-wider shadow-2xs ${
+            matrimonyPublicEnabled
+              ? 'bg-gradient-to-r from-rose-600 to-pink-600'
+              : 'bg-gradient-to-r from-amber-600 to-orange-600'
+          }`}>
+            {matrimonyPublicEnabled ? 'LIVE' : 'PREVIEW'}
           </span>
         </button>
         )}

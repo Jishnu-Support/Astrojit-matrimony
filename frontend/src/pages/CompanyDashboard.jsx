@@ -26,6 +26,7 @@ import MedicalAstrologyView from '../components/MedicalAstrologyView';
 import CareerGuidanceView from '../components/CareerGuidanceView';
 import BusinessGuidanceView from '../components/BusinessGuidanceView';
 import EducationGuidanceView from '../components/EducationGuidanceView';
+import MatrimonySuperAdminSuite from '../components/MatrimonySuperAdminSuite';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import {
@@ -368,6 +369,32 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
       setTimeout(() => setActionSuccessMsg(''), 3000);
     } catch (err) {
       alert('Delete failed: ' + err.message);
+    }
+  };
+
+  const handleToggleFeatureMatrimony = async (profileId, currentFeatured) => {
+    try {
+      const res = await API.toggleCompanyMatrimonyFeature(profileId, !currentFeatured);
+      if (res?.profile) {
+        setMatrimonyProfiles((prev) => prev.map((p) => (p.id === profileId ? { ...p, isFeatured: res.profile.isFeatured } : p)));
+        setActionSuccessMsg(res.profile.isFeatured ? 'Profile boosted as Featured!' : 'Featured boost removed.');
+        setTimeout(() => setActionSuccessMsg(''), 3000);
+      }
+    } catch (err) {
+      alert('Featured update failed: ' + err.message);
+    }
+  };
+
+  const handleUpdateMatrimonyStatus = async (profileId, nextStatus) => {
+    try {
+      const res = await API.updateCompanyMatrimonyStatus(profileId, nextStatus);
+      if (res?.profile) {
+        setMatrimonyProfiles((prev) => prev.map((p) => (p.id === profileId ? { ...p, status: res.profile.status } : p)));
+        setActionSuccessMsg(`Profile status updated to ${nextStatus.toUpperCase()}.`);
+        setTimeout(() => setActionSuccessMsg(''), 3000);
+      }
+    } catch (err) {
+      alert('Status update failed: ' + err.message);
     }
   };
 
@@ -2150,6 +2177,13 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                 </div>
               </div>
 
+              {/* Super Admin Matrimony Command Suite: Rollout Gate, Analytics, Direct Register & Moderation Queue */}
+              <MatrimonySuperAdminSuite
+                isTa={lang === 'ta'}
+                onProfileCreated={(created) => setMatrimonyProfiles((prev) => [created, ...prev])}
+                onOpenMatrimonyPortal={() => { window.location.hash = '#/matrimony'; }}
+              />
+
               {/* Filters & Search */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 <div className="relative flex-1 max-w-md">
@@ -2364,6 +2398,28 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
                               <td className="py-3 px-3 text-right">
                                 <div className="flex items-center justify-end gap-1.5">
+                                  <select
+                                    value={p.status || 'active'}
+                                    onChange={(e) => handleUpdateMatrimonyStatus(p.id, e.target.value)}
+                                    className="text-[10px] font-bold px-1.5 py-1 rounded-lg border border-slate-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-slate-700 dark:text-stone-200 cursor-pointer"
+                                    title="Profile Status"
+                                  >
+                                    <option value="active">Active</option>
+                                    <option value="paused">Paused</option>
+                                    <option value="married">Married</option>
+                                    <option value="suspended">Suspended</option>
+                                  </select>
+                                  <button
+                                    onClick={() => handleToggleFeatureMatrimony(p.id, Boolean(p.isFeatured))}
+                                    className={`px-2 py-1 rounded-lg text-[10px] font-black transition-colors cursor-pointer ${
+                                      p.isFeatured
+                                        ? 'bg-amber-500 text-white'
+                                        : 'bg-slate-100 dark:bg-stone-800 text-slate-500 hover:bg-amber-100 hover:text-amber-800'
+                                    }`}
+                                    title={p.isFeatured ? 'Remove Featured Boost' : 'Feature / Boost Profile'}
+                                  >
+                                    ★ {p.isFeatured ? 'Featured' : 'Boost'}
+                                  </button>
                                   <button
                                     onClick={() => setSelectedMatrimonyProfile(p)}
                                     className="p-1.5 text-slate-600 dark:text-stone-400 hover:text-indigo-700 hover:bg-slate-100 dark:hover:bg-stone-800 rounded-lg transition-colors cursor-pointer"

@@ -177,6 +177,17 @@ export const API = {
   updateMatrimonyInterestStatus: (id, status) => apiRequest(`/matrimony/interests/${id}/status`, 'POST', { status }),
   toggleMatrimonyShortlist: (data) => apiRequest('/matrimony/shortlists/toggle', 'POST', data),
   getMatrimonyShortlists: () => apiRequest('/matrimony/shortlists', 'GET'),
+  getMatrimonySettings: () => apiRequest('/matrimony/settings', 'GET'),
+  updateCompanyMatrimonySettings: (data) => apiRequest('/company/matrimony/settings', 'PUT', data),
+  directRegisterMatrimonyProfile: (data) => apiRequest('/company/matrimony/direct-register', 'POST', data),
+  toggleCompanyMatrimonyFeature: (id, isFeatured) => apiRequest(`/company/matrimony/${id}/feature`, 'PUT', { isFeatured }),
+  updateCompanyMatrimonyStatus: (id, status) => apiRequest(`/company/matrimony/${id}/status`, 'PUT', { status }),
+  getCompanyMatrimonyAnalytics: () => apiRequest('/company/matrimony/analytics', 'GET'),
+  resolveCompanyMatrimonyReport: (id, status = 'resolved') => apiRequest(`/company/matrimony/reports/${id}/resolve`, 'PUT', { status }),
+  updateMatrimonyPrivacy: (id, data) => apiRequest(`/matrimony/profiles/${id}/privacy`, 'PUT', data),
+  getMatrimonyUnlocks: (userId) => apiRequest(userId ? `/matrimony/unlocks?userId=${encodeURIComponent(userId)}` : '/matrimony/unlocks', 'GET'),
+  unlockMatrimonyContact: (profileId) => apiRequest('/matrimony/unlocks', 'POST', { profileId }),
+  reportMatrimonyProfile: (id, reason) => apiRequest(`/matrimony/profiles/${id}/report`, 'POST', { reason }),
   getPanchangamMuhurthamSheet: (data) => apiRequest('/panchangam-muhurtham/sheet', 'POST', data),
 
   // Astrologer Vlogs & Insights
