@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
+import GuidanceExtrasPanel from './GuidanceExtrasPanel';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -1059,26 +1060,7 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
               );
             })}
           </div>
-          {/* Competitive Exams & Higher Studies Suitability Meter */}
-          <div className="pt-3 border-t border-slate-100 dark:border-stone-800 space-y-2">
-            <div className="text-[11px] font-black text-[#7A1A22] dark:text-amber-300 uppercase tracking-wide">
-              {isTa ? 'போட்டித் தேர்வுகள் & உயர்கல்வி பொருத்த அளவு (5-ம் & 9-ம் வீடு)' : 'Competitive Exams & Higher Studies Suitability (5th & 9th Houses)'}
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-              {analysis.studyExamCards.map((c, ci) => (
-                <div key={ci} className="p-3 rounded-xl border border-slate-200 dark:border-stone-800 bg-slate-50/70 dark:bg-stone-900/60 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-slate-900 dark:text-stone-100 text-[11px]">{isTa ? c.titleTa : c.titleEn}</span>
-                    <span className="font-mono font-black text-xs text-indigo-700 dark:text-indigo-300">{c.score}%</span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-stone-800 overflow-hidden">
-                    <div className={`h-full rounded-full ${c.score >= 72 ? 'bg-emerald-600' : c.score >= 55 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${c.score}%` }} />
-                  </div>
-                  <p className="text-[10.5px] text-slate-600 dark:text-stone-400 leading-relaxed">{isTa ? c.noteTa : c.noteEn}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+          {/* Competitive Exams & Higher Studies removed here — dedicated Education Guidance (D24) module covers it */}
         </div>
 
         {/* SECTION 5: 7 CAREER HOUSES DEEP TABLE */}
@@ -1239,48 +1221,6 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
               </div>
             </div>
           )}
-
-          <div className="space-y-2">
-            <div className="text-[11px] font-black text-slate-700 dark:text-stone-300 uppercase tracking-wide">
-              {isTa ? 'நீண்டகால மகாதிசை தொழில் கட்டங்கள்' : 'Long-Term Mahadasha Career Phases'}
-            </div>
-            {analysis.upcomingDashas.map((d, idx) => (
-              <div
-                key={idx}
-                className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-                  d.isOngoingToday
-                    ? 'bg-amber-50/80 dark:bg-amber-950/25 border-amber-300 dark:border-amber-700'
-                    : d.isGolden
-                    ? 'bg-emerald-50/50 dark:bg-emerald-950/15 border-emerald-200 dark:border-emerald-800/40'
-                    : 'bg-slate-50/70 dark:bg-stone-900/60 border-slate-200 dark:border-stone-800'
-                }`}
-              >
-                <div className="space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-black text-slate-900 dark:text-stone-100">
-                      {isTa ? d.lordNameTa : d.lordNameEn} {isTa ? 'மகாதிசை' : 'Mahadasha'}
-                    </span>
-                    <span className="font-mono text-[10.5px] text-slate-500 dark:text-stone-400">
-                      ({d.startDate} – {d.endDate})
-                    </span>
-                    {d.isOngoingToday && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#7A1A22] text-amber-100 text-[9px] font-black">
-                        {isTa ? 'நடப்பு' : 'CURRENT'}
-                      </span>
-                    )}
-                    {d.isGolden && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-black">
-                        {isTa ? 'உயர்வு காலம்' : 'GOLDEN WINDOW'}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-600 dark:text-stone-400">
-                    {isTa ? d.careerNoteTa : d.careerNoteEn}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* SECTION 7: PLANETARY SHADBALA CAREER STRENGTH MATRIX */}
@@ -1307,12 +1247,23 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
           </div>
         </div>
 
-        {/* SECTION 8: OBSTACLES & VEDIC CAREER REMEDIES */}
+        {/* LIVE TRANSIT (8), PERIOD-WISE ROADMAP (9) & CLASSICAL GEMSTONE (10) */}
+        <GuidanceExtrasPanel
+          mode="career"
+          horoscope={horoscope}
+          birthData={birthData}
+          keyPlanetId={analysis.h10.lordId}
+          favorableLords={[analysis.h10.lordId, analysis.amkId, analysis.d10TenthLord, analysis.houseAnalysis.find((x) => x.h === 11)?.lordId, analysis.houseAnalysis.find((x) => x.h === 9)?.lordId]}
+          startNumber={8}
+          isTa={isTa}
+        />
+
+        {/* SECTION 11: OBSTACLES & VEDIC CAREER REMEDIES */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 break-inside-avoid">
           <div className="bg-white dark:bg-[#1E1815] border border-rose-200 dark:border-rose-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
             <h4 className="font-black text-sm text-rose-900 dark:text-rose-300 flex items-center gap-2 border-b border-rose-100 dark:border-rose-900/40 pb-2">
               <ShieldAlert className="w-4 h-4 text-rose-600" />
-              <span>{isTa ? '7. தொழில் தடைகள் & கவனிக்க வேண்டியவை' : '7. Career Obstacles & Strategic Alerts'}</span>
+              <span>{isTa ? '11A. தொழில் தடைகள் & கவனிக்க வேண்டியவை' : '11A. Career Obstacles & Strategic Alerts'}</span>
             </h4>
             <ul className="space-y-2 text-[11px] text-slate-700 dark:text-stone-300">
               {analysis.obstacles.map((ob, idx) => (
@@ -1327,7 +1278,7 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
           <div className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
             <h4 className="font-black text-sm text-amber-900 dark:text-amber-300 flex items-center gap-2 border-b border-amber-100 dark:border-amber-900/40 pb-2">
               <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>{isTa ? '8. வேத பரிகாரங்கள் & அதிர்ஷ்ட பணி வழிகாட்டி' : '8. Personalized Career Remedies & Lucky Work Guide'}</span>
+              <span>{isTa ? '11B. வேத பரிகாரங்கள் & அதிர்ஷ்ட பணி வழிகாட்டி' : '11B. Personalized Career Remedies & Lucky Work Guide'}</span>
             </h4>
             <div className="space-y-2 text-[11px] text-slate-700 dark:text-stone-300">
               <div>

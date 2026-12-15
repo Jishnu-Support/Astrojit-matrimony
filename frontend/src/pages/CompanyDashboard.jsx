@@ -25,6 +25,7 @@ import BabyNamingView from '../components/BabyNamingView';
 import MedicalAstrologyView from '../components/MedicalAstrologyView';
 import CareerGuidanceView from '../components/CareerGuidanceView';
 import BusinessGuidanceView from '../components/BusinessGuidanceView';
+import EducationGuidanceView from '../components/EducationGuidanceView';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import {
@@ -1176,6 +1177,21 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                 onCalculate={() => refreshCalculations()}
               />
               <BusinessGuidanceView
+                horoscope={calculatedHoroscope}
+                birthData={activeBirthData}
+                lang={lang}
+              />
+            </div>
+          )}
+
+          {/* TAB: EDUCATION GUIDANCE (D24 SIDDHAMSA) */}
+          {activeTab === 'education' && (
+            <div className="space-y-4 sm:space-y-6">
+              <BirthDetailsIntakeCard
+                module="education"
+                onCalculate={() => refreshCalculations()}
+              />
+              <EducationGuidanceView
                 horoscope={calculatedHoroscope}
                 birthData={activeBirthData}
                 lang={lang}

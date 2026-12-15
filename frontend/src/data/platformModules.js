@@ -151,6 +151,18 @@ export const PLATFORM_MODULES = [
     ],
   },
   {
+    id: 'education',
+    en: 'Education Guidance (D24 Siddhamsa)',
+    ta: 'கல்வி வழிகாட்டுதல் (D24 சித்தாம்சம்)',
+    subs: [
+      { id: 'education.streams', en: 'Stream Selection (Science / Commerce / Medical / Law)', ta: 'கல்விப் பிரிவு தேர்வு (அறிவியல் / வணிகம் / மருத்துவம்)' },
+      { id: 'education.d24', en: 'D1 & D24 Siddhamsa Education Charts & Degrees', ta: 'D1 & D24 சித்தாம்ச கட்டம் & பட்டப்படிப்புகள்' },
+      { id: 'education.exams', en: 'Competitive Exams, Higher Studies & Abroad MS', ta: 'போட்டித் தேர்வுகள், உயர்கல்வி & வெளிநாட்டுக் கல்வி' },
+      { id: 'education.timing', en: 'Exam Bhukti Timing, Vidya Yogas & Remedies', ta: 'தேர்வு புக்தி காலங்கள், வித்யா யோகங்கள் & பரிகாரம்' },
+      { id: 'education.print', en: 'Education Guidance A4 Print Report', ta: 'கல்வி வழிகாட்டுதல் A4 அச்சு' },
+    ],
+  },
+  {
     id: 'appointments',
     en: 'Consultations & Google Meet',
     ta: 'ஆலோசனை & வீடியோ',

@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
+import GuidanceExtrasPanel from './GuidanceExtrasPanel';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -1032,8 +1033,8 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
             <TrendingUp className="w-4 h-4 text-amber-600" />
             <span>
               {isTa
-                ? `கடன் vs ரொக்க விற்பனை, பணியாளர் & கடன் மேலாண்மை (6-ம் வீடு: ${analysis.creditStaffCheck.h6RasiTa}, ${analysis.creditStaffCheck.h6Bindus} பரல்கள்)`
-                : `Credit vs. Cash-Flow, Staff & Debt Management (6th House: ${analysis.creditStaffCheck.h6RasiEn}, ${analysis.creditStaffCheck.h6Bindus} SAV)`}
+                ? `7. கடன் vs ரொக்க விற்பனை, பணியாளர் & கடன் மேலாண்மை (6-ம் வீடு: ${analysis.creditStaffCheck.h6RasiTa}, ${analysis.creditStaffCheck.h6Bindus} பரல்கள்)`
+                : `7. Credit vs. Cash-Flow, Staff & Debt Management (6th House: ${analysis.creditStaffCheck.h6RasiEn}, ${analysis.creditStaffCheck.h6Bindus} SAV)`}
             </span>
           </h4>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px]">
@@ -1064,12 +1065,23 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
           </div>
         </div>
 
-        {/* SECTION 7 & 8: FINANCIAL RISKS + BUSINESS VASTU & PROSPERITY REMEDIES */}
+        {/* LIVE TRANSIT (8), PERIOD-WISE ROADMAP (9) & CLASSICAL GEMSTONE (10) */}
+        <GuidanceExtrasPanel
+          mode="business"
+          horoscope={horoscope}
+          birthData={birthData}
+          keyPlanetId={analysis.h7.lordId}
+          favorableLords={[analysis.h7.lordId, analysis.h11.lordId, analysis.h2.lordId, analysis.h10.lordId, 'mercury', 'jupiter', 'venus']}
+          startNumber={8}
+          isTa={isTa}
+        />
+
+        {/* SECTION 11: FINANCIAL RISKS + BUSINESS VASTU & PROSPERITY REMEDIES */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 break-inside-avoid">
           <div className="bg-white dark:bg-[#1E1815] border border-rose-200 dark:border-rose-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
             <h4 className="font-black text-sm text-rose-900 dark:text-rose-300 flex items-center gap-2 border-b border-rose-100 dark:border-rose-900/40 pb-2">
               <ShieldAlert className="w-4 h-4 text-rose-600" />
-              <span>{isTa ? '7. வியாபார அபாயங்கள் & நிதி எச்சரிக்கை' : '7. Business Risk Alerts & Financial Caution'}</span>
+              <span>{isTa ? '11A. வியாபார அபாயங்கள் & நிதி எச்சரிக்கை' : '11A. Business Risk Alerts & Financial Caution'}</span>
             </h4>
             <ul className="space-y-2 text-[11px] text-slate-700 dark:text-stone-300">
               {analysis.risks.map((rk, idx) => (
@@ -1084,7 +1096,7 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
           <div className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
             <h4 className="font-black text-sm text-amber-900 dark:text-amber-300 flex items-center gap-2 border-b border-amber-100 dark:border-amber-900/40 pb-2">
               <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>{isTa ? '8. வியாபார வாஸ்து, பிராண்ட் அதிர்ஷ்டம் & பரிகாரம்' : '8. Business Vastu, Brand Luck & Prosperity Remedies'}</span>
+              <span>{isTa ? '11B. வியாபார வாஸ்து, பிராண்ட் அதிர்ஷ்டம் & பரிகாரம்' : '11B. Business Vastu, Brand Luck & Prosperity Remedies'}</span>
             </h4>
             <div className="space-y-2 text-[11px] text-slate-700 dark:text-stone-300">
               <div>

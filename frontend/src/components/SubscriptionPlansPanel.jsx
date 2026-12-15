@@ -17,6 +17,7 @@ const PRINT_LIMIT_FIELDS = [
   { key: 'medical', en: 'Medical Astrology Print', ta: 'மருத்துவ ஜோதிட அச்சு' },
   { key: 'career', en: 'Career Guidance Print', ta: 'தொழில் வழிகாட்டுதல் அச்சு' },
   { key: 'business', en: 'Business Guidance Print', ta: 'வியாபார வழிகாட்டுதல் அச்சு' },
+  { key: 'education', en: 'Education Guidance Print', ta: 'கல்வி வழிகாட்டுதல் அச்சு' },
   { key: 'numerology', en: 'Numerology Print', ta: 'எண் கணித அச்சு' },
   { key: 'prasannam', en: 'Prasannam / Jamakol Print', ta: 'பிரசன்ன அச்சு' },
   { key: 'babyNaming', en: 'Baby Naming Print', ta: 'குழந்தை பெயர் அச்சு' },

@@ -71,6 +71,7 @@ import HoroscopeHub from '../components/HoroscopeHub';
 import MedicalAstrologyView from '../components/MedicalAstrologyView';
 import CareerGuidanceView from '../components/CareerGuidanceView';
 import BusinessGuidanceView from '../components/BusinessGuidanceView';
+import EducationGuidanceView from '../components/EducationGuidanceView';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
 import { MATCH_I18N, ASHTAKOOTA_I18N } from '../matchmakingI18n';
@@ -2418,6 +2419,22 @@ Shubham Bhavatu! 🙏`;
             onClientSaved={loadReferredClients}
           />
           <BusinessGuidanceView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {/* TAB: Education Guidance (D24 Siddhamsa Vidya Dossier) */}
+      {activeTab === 'education' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="education"
+            onCalculate={() => refreshCalculations()}
+            onClientSaved={loadReferredClients}
+          />
+          <EducationGuidanceView
             horoscope={calculatedHoroscope}
             birthData={activeBirthData}
             lang={lang}
