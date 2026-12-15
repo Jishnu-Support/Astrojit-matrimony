@@ -22,12 +22,13 @@ if (typeof Node === 'function' && Node.prototype) {
   };
 }
 
-// Auto-recover once if a newly deployed build invalidates a cached Vite chunk
+// Auto-recover if a newly deployed build invalidates a cached Vite chunk (15s cooldown prevents infinite loops)
 window.addEventListener('vite:preloadError', (event) => {
-  event.preventDefault();
-  const key = 'astrojit_chunk_reloaded';
-  if (!sessionStorage.getItem(key)) {
-    sessionStorage.setItem(key, '1');
+  const key = 'astrojit_chunk_reload_ts';
+  const last = Number(sessionStorage.getItem(key) || 0);
+  if (Date.now() - last > 15000) {
+    event.preventDefault();
+    sessionStorage.setItem(key, String(Date.now()));
     window.location.reload();
   }
 });

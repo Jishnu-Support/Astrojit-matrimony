@@ -13,30 +13,45 @@ import GalaxyBackdrop from './components/GalaxyBackdrop';
 import DawnSkyBackdrop from './components/DawnSkyBackdrop';
 import { API } from './api';
 
-// Auto-recover from stale chunk errors after a fresh deployment (1-time reload guard)
+// Auto-recover from stale chunk errors after a fresh deployment (15s cooldown guard)
 function isChunkLoadError(err) {
   const msg = String(err?.message || err || '');
   return (
     msg.includes('Failed to fetch dynamically imported module') ||
     msg.includes('Importing a module script failed') ||
     msg.includes('Loading chunk') ||
-    msg.includes('Loading CSS chunk')
+    msg.includes('Loading CSS chunk') ||
+    msg.includes("reading 'default'")
   );
+}
+
+function triggerStaleChunkReload() {
+  const key = 'astrojit_chunk_reload_ts';
+  const last = Number(sessionStorage.getItem(key) || 0);
+  if (Date.now() - last > 15000) {
+    sessionStorage.setItem(key, String(Date.now()));
+    window.location.reload();
+    return true;
+  }
+  return false;
 }
 
 function lazyWithRetry(importer) {
   return lazy(() =>
-    importer().catch((err) => {
-      if (isChunkLoadError(err)) {
-        const key = 'astrojit_chunk_reloaded';
-        if (!sessionStorage.getItem(key)) {
-          sessionStorage.setItem(key, '1');
-          window.location.reload();
+    importer()
+      .then((mod) => {
+        if (!mod || !mod.default) {
+          if (triggerStaleChunkReload()) return new Promise(() => {});
+          throw new Error('Stale module bundle detected after deployment. Please reload.');
+        }
+        return mod;
+      })
+      .catch((err) => {
+        if (isChunkLoadError(err) && triggerStaleChunkReload()) {
           return new Promise(() => {});
         }
-      }
-      throw err;
-    })
+        throw err;
+      })
   );
 }
 
@@ -282,11 +297,7 @@ class ErrorBoundary extends React.Component {
   componentDidCatch(error, errorInfo) {
     console.error("ErrorBoundary caught an error:", error, errorInfo);
     if (isChunkLoadError(error)) {
-      const key = 'astrojit_chunk_reloaded';
-      if (!sessionStorage.getItem(key)) {
-        sessionStorage.setItem(key, '1');
-        window.location.reload();
-      }
+      triggerStaleChunkReload();
     }
   }
   render() {
