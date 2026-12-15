@@ -8004,6 +8004,117 @@ app.post('/api/subscriptions/activate', authenticate, (req, res) => {
   }
 });
 
+// Super Admin ONLY: Directly activate/assign any subscription plan to an Astrologer, Client, or Vendor
+app.post('/api/company/subscriptions/assign', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    const {
+      userId,
+      userRole = 'astrologer',
+      planId,
+      paymentMode = 'complimentary',
+      paidAmountInr = 0,
+      customDays = 0,
+      note = '',
+    } = req.body || {};
+
+    if (!userId || !planId) {
+      return res.status(400).json({ error: 'userId and planId are required' });
+    }
+    const cleanRole = ['astrologer', 'client', 'vendor'].includes(userRole) ? userRole : 'astrologer';
+    const amountNum = paymentMode === 'complimentary' ? 0 : Math.max(0, Number(paidAmountInr) || 0);
+    const orderRef = `ADMIN-${paymentMode.toUpperCase()}-${uuidv4().slice(0, 6).toUpperCase()}`;
+
+    const subRes = activateSubscriptionInDb(db, {
+      userId,
+      userRole: cleanRole,
+      planId,
+      paymentOrderId: orderRef,
+      paidAmountInr: amountNum,
+    });
+    if (subRes.error) {
+      return res.status(subRes.statusCode || 400).json({ error: subRes.error });
+    }
+
+    const list = getUserCollectionByRole(db, cleanRole);
+    const account = list.find((u) => u.id === userId);
+    if (account) {
+      const daysNum = Number(customDays) || 0;
+      if (daysNum > 0) {
+        const exp = new Date();
+        exp.setDate(exp.getDate() + daysNum);
+        account.subscriptionExpiresAt = exp.toISOString();
+      }
+      account.lastPaymentMode = paymentMode;
+      if (note) account.lastAdminAssignNote = String(note).trim();
+    }
+
+    const plan = (db.subscriptionPlans || []).find((p) => p.id === planId);
+    logActivity({
+      actorId: admin.id,
+      actorName: admin.name || 'Super Admin',
+      actorRole: 'company',
+      action: 'admin_plan_assigned',
+      module: 'subscriptions',
+      severity: 'success',
+      targetId: userId,
+      summary: `Super Admin activated "${plan?.name || planId}" for ${account?.name || userId} (${cleanRole}) • Mode: ${paymentMode} • ₹${amountNum}${note ? ` • ${note}` : ''}`,
+    }, db);
+
+    writeDb(db);
+    res.json({
+      success: true,
+      message: `Plan "${plan?.name || planId}" activated for ${account?.name || 'user'}`,
+      planName: plan?.name || '',
+      activePlanId: account?.activePlanId || planId,
+      subscriptionStartedAt: account?.subscriptionStartedAt || null,
+      subscriptionExpiresAt: account?.subscriptionExpiresAt || null,
+      orderRef,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to assign subscription plan: ' + err.message });
+  }
+});
+
+// Super Admin ONLY: Revoke / Deactivate an active subscription plan from a user
+app.post('/api/company/subscriptions/revoke', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    const { userId, userRole = 'astrologer' } = req.body || {};
+    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    const cleanRole = ['astrologer', 'client', 'vendor'].includes(userRole) ? userRole : 'astrologer';
+    const list = getUserCollectionByRole(db, cleanRole);
+    const account = list.find((u) => u.id === userId);
+    if (!account) return res.status(404).json({ error: 'Account not found' });
+
+    const prevPlanId = account.activePlanId || 'none';
+    account.activePlanId = null;
+    account.subscriptionExpiresAt = null;
+    account.subscriptionStartedAt = null;
+    if (cleanRole === 'client') account.isMatchmakingSubscribed = false;
+
+    logActivity({
+      actorId: admin.id,
+      actorName: admin.name || 'Super Admin',
+      actorRole: 'company',
+      action: 'admin_plan_revoked',
+      module: 'subscriptions',
+      severity: 'warning',
+      targetId: userId,
+      summary: `Super Admin revoked plan (${prevPlanId}) from ${account.name || userId} (${cleanRole})`,
+    }, db);
+
+    writeDb(db);
+    res.json({ success: true, message: 'Subscription plan revoked successfully' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to revoke subscription plan: ' + err.message });
+  }
+});
+
 app.post('/api/company/subscription-plans', authenticate, (req, res) => {
   const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;

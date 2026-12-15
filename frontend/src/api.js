@@ -273,4 +273,6 @@ export const API = {
   createSubscriptionPlan: (data) => apiRequest('/company/subscription-plans', 'POST', data),
   updateSubscriptionPlan: (id, data) => apiRequest(`/company/subscription-plans/${id}`, 'PATCH', data),
   deleteSubscriptionPlan: (id) => apiRequest(`/company/subscription-plans/${id}`, 'DELETE'),
+  assignCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/assign', 'POST', data),
+  revokeCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/revoke', 'POST', data),
 };

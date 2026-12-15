@@ -27,6 +27,7 @@ import CareerGuidanceView from '../components/CareerGuidanceView';
 import BusinessGuidanceView from '../components/BusinessGuidanceView';
 import EducationGuidanceView from '../components/EducationGuidanceView';
 import MatrimonySuperAdminSuite from '../components/MatrimonySuperAdminSuite';
+import AdminPlanAssignModal from '../components/AdminPlanAssignModal';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import {
@@ -84,6 +85,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [matrimonySearch, setMatrimonySearch] = useState('');
   const [matrimonyFilter, setMatrimonyFilter] = useState('all');
   const [selectedMatrimonyProfile, setSelectedMatrimonyProfile] = useState(null);
+  const [planAssignTarget, setPlanAssignTarget] = useState(null);
   const [selectedAstrologer, setSelectedAstrologer] = useState(null);
   const [selectedVendor, setSelectedVendor] = useState(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState('');
@@ -1579,6 +1581,16 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                   </button>
                                   {isSuperAdmin && (
                                     <button
+                                      type="button"
+                                      onClick={() => setPlanAssignTarget({ user: c, role: 'client' })}
+                                      className="bg-emerald-50 dark:bg-emerald-950/35 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
+                                      title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
+                                    >
+                                      👑 {tr('Plan', 'திட்டம்')}
+                                    </button>
+                                  )}
+                                  {isSuperAdmin && (
+                                    <button
                                       onClick={() => handleDeleteClient(c.id || c.mobile, c.name)}
                                       className="bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700/60 text-xs px-2 py-1 rounded-lg font-bold transition-all cursor-pointer"
                                       title={tr('Delete Client', 'வாடிக்கையாளரை நீக்கு')}
@@ -1672,6 +1684,16 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                               <Eye className="w-3.5 h-3.5" />
                               <span>{tr('View', 'பார்க்க')}</span>
                             </button>
+                            {isSuperAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => setPlanAssignTarget({ user: a, role: 'astrologer' })}
+                                title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] cursor-pointer transition-colors"
+                              >
+                                <span>👑 {tr('Activate Plan', 'திட்டம் இயக்கு')}</span>
+                              </button>
+                            )}
                             {isSuperAdmin && (
                               <button
                                 type="button"
@@ -3494,6 +3516,17 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                 )}
               </div>
             </div>
+          )}
+
+          {planAssignTarget && (
+            <AdminPlanAssignModal
+              targetUser={planAssignTarget.user}
+              targetRole={planAssignTarget.role}
+              onClose={() => setPlanAssignTarget(null)}
+              onAssigned={() => {
+                loadAllCompanyData();
+              }}
+            />
           )}
 
         </>
