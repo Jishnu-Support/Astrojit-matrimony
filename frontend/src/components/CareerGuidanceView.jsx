@@ -789,7 +789,7 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
     printElementById('printable-career-guidance', `${safeName}_Career_Guidance_D10_A4`, {
       pageSize: 'A4 portrait',
       pageMargin: '6mm',
-      printType: 'horoscopeOnePage',
+      printType: 'career',
     });
   };
 

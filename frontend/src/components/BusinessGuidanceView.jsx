@@ -639,7 +639,7 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
     printElementById('printable-business-guidance', `${safeName}_Business_Guidance_A4`, {
       pageSize: 'A4 portrait',
       pageMargin: '6mm',
-      printType: 'horoscopeOnePage',
+      printType: 'business',
     });
   };
 

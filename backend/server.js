@@ -6407,6 +6407,8 @@ const ALL_PLAN_MODULES = [
   'numerology',
   'baby-naming',
   'medical',
+  'career',
+  'business',
   'appointments',
   'search',
   'referred',
@@ -6428,12 +6430,14 @@ const ALL_PLAN_SUBFEATURES = [
   'horoscope.dasha', 'horoscope.hora', 'horoscope.shodashavarga',
   'matchmaking.tamil', 'matchmaking.ashtakoota', 'matchmaking.paavasamyam', 'matchmaking.chevvai',
   'matchmaking.rahu', 'matchmaking.shashtashtagam', 'matchmaking.chandran', 'matchmaking.guru',
-  'matchmaking.dasa_sandhi', 'matchmaking.matching_nakshatras', 'matchmaking.print',
+  'matchmaking.dasa_sandhi', 'matchmaking.matching_nakshatras', 'matchmaking.vainasigam', 'matchmaking.print',
   'muhurtham.marriage', 'muhurtham.grihapravesam', 'muhurtham.naming', 'muhurtham.vehicle', 'muhurtham.homam', 'muhurtham.tarachandra',
   'prasannam.jamakol', 'prasannam.print',
   'numerology.correction', 'numerology.child', 'numerology.vehicle', 'numerology.business', 'numerology.mobile_house', 'numerology.partner', 'numerology.forecast',
   'baby-naming.birth', 'baby-naming.manual',
   'medical.prakriti', 'medical.dasha', 'medical.print',
+  'career.suitability', 'career.d10', 'career.exams', 'career.timing', 'career.print',
+  'business.structure', 'business.d10', 'business.credit_staff', 'business.timing', 'business.print',
   'appointments.video', 'appointments.booking',
   'search.history',
   'referred.crm',
@@ -6449,6 +6453,8 @@ const PRINT_LIMIT_KEYS = [
   { key: 'panchangam', label: 'Daily Panchangam Print' },
   { key: 'muhurtham', label: 'Muhurtham Sheet Print' },
   { key: 'medical', label: 'Medical Astrology Print' },
+  { key: 'career', label: 'Career Guidance Print' },
+  { key: 'business', label: 'Business Guidance Print' },
   { key: 'numerology', label: 'Numerology Print' },
   { key: 'prasannam', label: 'Prasannam / Jamakol Print' },
   { key: 'babyNaming', label: 'Baby Naming Print' },
@@ -6463,14 +6469,21 @@ function normalizePrintLimits(raw = {}) {
   return out;
 }
 
+const VALID_MODULE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,39}$/i;
+const VALID_SUBFEATURE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,39}(\.[a-z0-9_-]{1,40})+$/i;
+
 function normalizeEntitlements(raw = {}, targetRole = 'client') {
   const defaultModules = targetRole === 'vendor' ? ['panchangam'] : ALL_PLAN_MODULES;
   const mods = Array.isArray(raw.allowedModules)
-    ? raw.allowedModules.filter((m) => ALL_PLAN_MODULES.includes(m))
+    ? Array.from(new Set(raw.allowedModules.map((m) => String(m || '').trim()).filter((m) => VALID_MODULE_SLUG_RE.test(m))))
     : defaultModules;
   const defaultSubsForMods = ALL_PLAN_SUBFEATURES.filter((sf) => mods.includes(sf.split('.')[0]));
   const subs = Array.isArray(raw.allowedSubFeatures)
-    ? raw.allowedSubFeatures.filter((sf) => ALL_PLAN_SUBFEATURES.includes(sf) && mods.includes(sf.split('.')[0]))
+    ? Array.from(new Set(
+        raw.allowedSubFeatures
+          .map((sf) => String(sf || '').trim())
+          .filter((sf) => VALID_SUBFEATURE_SLUG_RE.test(sf) && mods.includes(sf.split('.')[0]))
+      ))
     : defaultSubsForMods;
   return {
     allowedModules: mods,

@@ -10,6 +10,8 @@ function detectPrintType(elementId = '', customTitle = '', explicitType = '') {
   if (id.includes('daily-panchangam') || title.includes('daily_panchangam')) return 'panchangam';
   if (id.includes('panchangam-sheet') || title.includes('muhurtham')) return 'muhurtham';
   if (id.includes('medical-astrology') || title.includes('medical_astrology')) return 'medical';
+  if (id.includes('career-guidance') || title.includes('career_guidance')) return 'career';
+  if (id.includes('business-guidance') || title.includes('business_guidance')) return 'business';
   if (id.includes('numerology') || title.includes('numerology')) return 'numerology';
   if (id.includes('prasannam') || title.includes('prasannam')) return 'prasannam';
   if (id.includes('baby-naming') || title.includes('baby_naming')) return 'babyNaming';

@@ -28,7 +28,7 @@ export function AuthProvider({ children }) {
   const ALWAYS_FREE_MODULES = new Set(['panchangam', 'subscriptions', 'feedback', 'profile']);
 
   const normalizeModuleKey = (moduleId) => {
-    if (moduleId === 'thirukanitha' || moduleId === 'horoscope_pagers' || moduleId === 'pager' || moduleId === 'career' || moduleId === 'business') {
+    if (moduleId === 'thirukanitha' || moduleId === 'horoscope_pagers' || moduleId === 'pager') {
       return 'horoscope';
     }
     return moduleId;
