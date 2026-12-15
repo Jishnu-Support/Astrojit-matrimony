@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Heart, HeartHandshake, Sparkles, CheckCircle2, Phone, User, Calendar, MapPin,
   ExternalLink, ArrowRight, ShieldCheck, Search, Filter, Briefcase, GraduationCap,
   Users, Lock, ChevronRight, ChevronLeft, Plus, Eye, Check, AlertCircle, Bookmark,
   Star, FileText, Camera, RefreshCw, X, MessageSquare, Award, Clock, ArrowLeft,
-  Globe, ChevronDown, Edit3, Sun, Moon
+  Globe, ChevronDown, Edit3, Sun, Moon, Trash2
 } from 'lucide-react';
 import { useLang, LANGUAGES } from '../i18n';
 import { useAuth } from '../context/AuthContext';
@@ -14,6 +14,8 @@ import MatrimonyPortal from '../components/MatrimonyPortal';
 import MatrimonyProfileEditModal from '../components/MatrimonyProfileEditModal';
 import MarriageBiodataModal from '../components/MarriageBiodataModal';
 import { formatNakshatra, formatRasi, formatDosha, formatMaritalStatus } from '../matrimonyLocalization';
+import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
+import { lookupCoordinates } from '../data/geoCoordinates';
 
 export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPublicEnabled = false }) {
   const { lang, setLanguage, t } = useLang();
@@ -29,6 +31,62 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
   const [showBiodataModal, setShowBiodataModal] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [deletingProfile, setDeletingProfile] = useState(false);
+
+  const liveAstro = useMemo(() => {
+    if (!myProfileData?.dob) return null;
+    try {
+      let dobStr = String(myProfileData.dob).trim();
+      const dmy = dobStr.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+      if (dmy) dobStr = `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+      const rawTime = String(myProfileData.dobTime || myProfileData.birthTime || myProfileData.tob || '06:00').trim();
+      const timeMatch = rawTime.match(/(\d{1,2}):(\d{2})/);
+      const dobTime = timeMatch ? `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}` : '06:00';
+      const place = myProfileData.dobPlace || myProfileData.birthPlace || myProfileData.pob || myProfileData.city || 'Chennai';
+      const coords = lookupCoordinates(place, myProfileData.state || 'Tamil Nadu', myProfileData.country || 'India');
+      const h = calculateThirukanithaHoroscope({
+        name: myProfileData.name || 'Candidate',
+        dob: dobStr,
+        dobTime,
+        lat: parseFloat(myProfileData.lat) || coords?.latDec || 13.0827,
+        lon: parseFloat(myProfileData.lon) || coords?.lonDec || 80.2707,
+        utcOffset: parseFloat(myProfileData.utcOffset) || coords?.tz || 5.5,
+      });
+      const sum = h?.summary || {};
+      return {
+        rasi: RASHIS[sum.moonRasi]?.en || null,
+        nakshatra: NAKSHATRAS[sum.moonNak]?.en || null,
+        pada: sum.moonPada || 1,
+        lagna: RASHIS[sum.lagnaRasi]?.en || null,
+      };
+    } catch {
+      return null;
+    }
+  }, [myProfileData]);
+
+  const handleDeleteMyProfile = async () => {
+    const pid = myProfileData?.id || myProfileData?.matrimonyId;
+    if (!pid) return;
+    const ok = window.confirm(
+      tr(
+        `Are you sure you want to permanently delete this matrimony profile (${myProfileData.name || pid})?`,
+        `இந்த மேட்ரிமோனி சுயவிவரத்தை (${myProfileData.name || pid}) நிரந்தரமாக நீக்க விரும்புகிறீர்களா?`
+      )
+    );
+    if (!ok) return;
+    try {
+      setDeletingProfile(true);
+      await API.deleteMyMatrimonyProfile(pid);
+      setHasProfile(false);
+      setMyProfileData(null);
+      setActiveSection('register');
+      setToastMsg(tr('Matrimony profile deleted successfully.', 'மேட்ரிமோனி சுயவிவரம் வெற்றிகரமாக நீக்கப்பட்டது.'));
+    } catch (err) {
+      alert(err?.message || 'Failed to delete matrimony profile');
+    } finally {
+      setDeletingProfile(false);
+    }
+  };
 
   const handleUpdatePrivacy = async (patch) => {
     if (!myProfileData?.id) return;
@@ -512,6 +570,16 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
                             <Plus className="w-3.5 h-3.5" />
                             {tr('Add Family Profile', 'குடும்ப வரன் சேர்க்க', 'ಕುಟುಂಬ ಪ್ರೊಫೈಲ್ ಸೇರಿಸಿ', 'पारिवारिक प्रोफाइल जोड़ें')}
                           </button>
+                          <button
+                            type="button"
+                            disabled={deletingProfile}
+                            onClick={handleDeleteMyProfile}
+                            className="px-3 py-2 border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1"
+                            title={tr('Delete Profile', 'சுயவிவரத்தை நீக்கு')}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{deletingProfile ? tr('Deleting...', 'நீக்குகிறது...') : tr('Delete Profile', 'சுயவிவரம் நீக்கு')}</span>
+                          </button>
                         </div>
                       </div>
 
@@ -521,10 +589,10 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
                           <span className="text-2xl">🕉️</span>
                           <div>
                             <p className="font-bold text-amber-950 dark:text-amber-200 text-sm">
-                              {formatNakshatra(myProfileData.nakshatra || myProfileData.starNakshatra, lang)} ({myProfileData.pada || 1} {tr('Padam', 'பாதம்', 'ಪಾದ', 'चरण')}) • {formatRasi(myProfileData.rasi || myProfileData.rasiMoonSign, lang)}
+                              {formatNakshatra(liveAstro?.nakshatra || myProfileData.nakshatra || myProfileData.starNakshatra, lang)} ({liveAstro?.pada || myProfileData.pada || 1} {tr('Padam', 'பாதம்', 'ಪಾದ', 'चरण')}) • {formatRasi(liveAstro?.rasi || myProfileData.rasi || myProfileData.rasiMoonSign, lang)}
                             </p>
                             <p className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">
-                              {tr('Lagna', 'லக்னம்', 'ಲಗ್ನ', 'लग्न')}: {formatRasi(myProfileData.lagna || myProfileData.lagnamAscendant, lang)} • {formatDosha(myProfileData.manglikStatus || myProfileData.manglikDosha, lang)}
+                              {tr('Lagna', 'லக்னம்', 'ಲಗ್ನ', 'लग्न')}: {formatRasi(liveAstro?.lagna || myProfileData.lagna || myProfileData.lagnamAscendant, lang)} • {formatDosha(myProfileData.manglikStatus || myProfileData.manglikDosha, lang)}
                             </p>
                           </div>
                         </div>
@@ -539,23 +607,29 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
                           <span className="text-[10px] text-slate-400 font-bold uppercase block">
                             {tr('Education & Degree', 'கல்வி & பட்டம்', 'ಶಿಕ್ಷಣ ಮತ್ತು ಪದವಿ', 'शिक्षा एवं डिग्री')}
                           </span>
-                          <strong className="text-slate-900 dark:text-stone-100">{myProfileData.highestEducation || myProfileData.degree}</strong>
-                          <p className="text-[11px] text-slate-500 dark:text-stone-400">{myProfileData.college || tr('Premier Institute', 'புகழ்பெற்ற கல்லூரி', 'ಪ್ರಸಿದ್ಧ ಕಾಲೇಜು', 'प्रतिष्ठित संस्थान')}</p>
+                          <strong className="text-slate-900 dark:text-stone-100">{myProfileData.highestEducation || myProfileData.degree || '—'}</strong>
+                          {myProfileData.college && (
+                            <p className="text-[11px] text-slate-500 dark:text-stone-400">{myProfileData.college}</p>
+                          )}
                         </div>
 
                         <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                           <span className="text-[10px] text-slate-400 font-bold uppercase block">
                             {tr('Profession & Income', 'தொழில் & வருமானம்', 'ವೃತ್ತಿ ಮತ್ತು ಆದಾಯ', 'व्यवसाय एवं आय')}
                           </span>
-                          <strong className="text-slate-900 dark:text-stone-100">{myProfileData.occupation}</strong>
-                          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold">{myProfileData.annualIncome}</p>
+                          <strong className="text-slate-900 dark:text-stone-100">{myProfileData.occupation || '—'}</strong>
+                          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold">{myProfileData.annualIncome || '—'}</p>
                         </div>
 
                         <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                           <span className="text-[10px] text-slate-400 font-bold uppercase block">
                             {tr('Caste & Gotra', 'சாதி & கோத்திரம்', 'ಜಾತಿ ಮತ್ತು ಗೋತ್ರ', 'जाति एवं गोत्र')}
                           </span>
-                          <strong className="text-slate-900 dark:text-stone-100">{myProfileData.caste} ({myProfileData.subCaste || tr('General', 'பொது', 'ಸಾಮಾನ್ಯ', 'सामान्य')})</strong>
+                          <strong className="text-slate-900 dark:text-stone-100">
+                            {myProfileData.caste
+                              ? `${myProfileData.caste}${myProfileData.subCaste ? ` (${myProfileData.subCaste})` : ''}`
+                              : tr('Not specified', 'குறிப்பிடப்படவில்லை', 'ತಿಳಿಸಿಲ್ಲ', 'उल्लेख नहीं')}
+                          </strong>
                           <p className="text-[11px] text-slate-500 dark:text-stone-400">{tr('Gotra', 'கோத்திரம்', 'ಗೋತ್ರ', 'गोत्र')}: {myProfileData.gotra || tr('Not specified', 'குறிப்பிடப்படவில்லை', 'ತಿಳಿಸಿಲ್ಲ', 'उल्लेख नहीं')}</p>
                         </div>
 
@@ -563,16 +637,21 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
                           <span className="text-[10px] text-slate-400 font-bold uppercase block">
                             {tr('Family Background', 'குடும்ப விவரம்', 'ಕುಟುಂಬ ಹಿನ್ನೆಲೆ', 'पारिवारिक पृष्ठभूमि')}
                           </span>
-                          <strong className="text-slate-900 dark:text-stone-100">{tr('Father', 'தந்தை', 'ತಂದೆ', 'पिता')}: {myProfileData.fatherName}</strong>
-                          <p className="text-[11px] text-slate-500 dark:text-stone-400">{tr('Mother', 'தாய்', 'ತಾಯಿ', 'माता')}: {myProfileData.motherName} • {tr('Native', 'சொந்த ஊர்', 'ಮೂಲ ಊರು', 'मूल निवास')}: {myProfileData.nativePlace}</p>
+                          <strong className="text-slate-900 dark:text-stone-100">{tr('Father', 'தந்தை', 'ತಂದೆ', 'पिता')}: {myProfileData.fatherName || '—'}</strong>
+                          <p className="text-[11px] text-slate-500 dark:text-stone-400">{tr('Mother', 'தாய்', 'ತಾಯಿ', 'माता')}: {myProfileData.motherName || '—'} • {tr('Native', 'சொந்த ஊர்', 'ಮೂಲ ಊರು', 'मूल निवास')}: {myProfileData.nativePlace || myProfileData.city || '—'}</p>
                         </div>
 
                         <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                           <span className="text-[10px] text-slate-400 font-bold uppercase block">
                             {tr('Contact Information', 'தொடர்பு விவரம்', 'ಸಂಪರ್ಕ ಮಾಹಿತಿ', 'संपर्क विवरण')}
                           </span>
-                          <strong className="text-slate-900 dark:text-stone-100">{myProfileData.contact?.mobile || myProfileData.mobile}</strong>
-                          <p className="text-[11px] text-slate-500 dark:text-stone-400">{tr('Visibility', 'பார்வை நிலை', 'ಗೋಚರತೆ', 'दृश्यता')}: {myProfileData.account?.profileVisibility || tr('Public', 'பொது', 'ಸಾರ್ವಜನಿಕ', 'सार्वजनिक')}</p>
+                          <strong className="text-slate-900 dark:text-stone-100">
+                            {(() => {
+                              const rawMob = String(myProfileData.contact?.mobile || myProfileData.mobile || '').trim();
+                              return /\d{7,}/.test(rawMob) ? rawMob : tr('Not provided', 'வழங்கப்படவில்லை');
+                            })()}
+                          </strong>
+                          <p className="text-[11px] text-slate-500 dark:text-stone-400">{tr('Visibility', 'பார்வை நிலை', 'ಗೋಚರತೆ', 'दृश्यता')}: {myProfileData.contactPrivacy === 'accepted_or_unlocked' ? tr('Accepted / Unlocked Only', 'ஏற்பு / திறப்பிற்குப் பின்') : (myProfileData.account?.profileVisibility || tr('Public', 'பொது', 'ಸಾರ್ವಜನಿಕ', 'सार्वजनिक'))}</p>
                         </div>
 
                         <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">

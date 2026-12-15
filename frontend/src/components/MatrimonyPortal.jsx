@@ -214,8 +214,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
   // Wizard state (Steps 1 to 10)
   const [wizardStep, setWizardStep] = useState(1);
+  const [wizardError, setWizardError] = useState('');
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [registeredProfileResult, setRegisteredProfileResult] = useState(null);
+
+  const safeUserMobile = /^\d{10,12}$/.test(String(user?.mobile || '').replace(/\D/g, ''))
+    ? String(user?.mobile || '').replace(/\D/g, '').slice(-10)
+    : '';
 
   // 12-section Registration Form State
   const [formData, setFormData] = useState({
@@ -334,10 +339,10 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     partnerExpectations: '',
 
     // 10. Contact Information
-    mobile: user?.mobile || '',
+    mobile: safeUserMobile,
     altMobile: '',
     email: '',
-    whatsappNumber: user?.mobile || '',
+    whatsappNumber: safeUserMobile,
     contactPerson: user?.name || '',
     contactPersonRelation: 'Self',
     preferredContactMethod: 'WhatsApp & Direct Call',
@@ -347,7 +352,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     photoGallery: [],
 
     // 12. Account & Security Details
-    loginMobile: user?.mobile || '',
+    loginMobile: safeUserMobile,
     profileVisibility: 'Public',
     termsAccepted: false,
     privacyAccepted: false,
@@ -735,6 +740,79 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     } catch (err) {
       alert(err?.message || 'Failed to submit report');
     }
+  };
+
+  const validateWizardStep = (step) => {
+    const missing = [];
+    const digitsOf = (v) => String(v || '').replace(/\D/g, '');
+
+    if (step === 1) {
+      if (!String(formData.profileCreatedBy || '').trim()) missing.push(tr('Profile Created By', 'பதிவு செய்பவர்'));
+      if (!String(formData.profileType || '').trim()) missing.push(tr('Bride / Groom', 'மணமகள் / மணமகன்'));
+      if (digitsOf(formData.loginMobile || formData.mobile).length < 10) {
+        missing.push(tr('Valid 10-Digit Mobile Number', 'சரியான 10 இலக்க மொபைல் எண்'));
+      }
+    } else if (step === 2) {
+      if (!String(formData.name || '').trim()) missing.push(tr('Candidate Full Name', 'முழுப் பெயர்'));
+      if (!String(formData.gender || '').trim()) missing.push(tr('Gender', 'பாலினம்'));
+      if (!String(formData.dob || '').trim()) missing.push(tr('Date of Birth', 'பிறந்த தேதி'));
+      if (!String(formData.height || '').trim()) missing.push(tr('Height', 'உயரம்'));
+      if (!String(formData.maritalStatus || '').trim()) missing.push(tr('Marital Status', 'திருமண நிலை'));
+    } else if (step === 3) {
+      if (!String(formData.religion || '').trim()) missing.push(tr('Religion', 'மதம்'));
+      if (!String(formData.caste || '').trim()) missing.push(tr('Caste', 'சாதி'));
+    } else if (step === 4) {
+      if (!String(formData.birthTime || '').trim()) missing.push(tr('Birth Time', 'பிறந்த நேரம்'));
+      if (!String(formData.birthPlace || '').trim()) missing.push(tr('Birth Place', 'பிறந்த ஊர்'));
+    } else if (step === 5) {
+      if (!String(formData.highestEducation || formData.degree || '').trim()) missing.push(tr('Highest Education / Degree', 'கல்வித் தகுதி'));
+      if (!String(formData.occupation || '').trim()) missing.push(tr('Occupation', 'தொழில்'));
+    } else if (step === 6) {
+      if (!String(formData.fatherName || '').trim()) missing.push(tr("Father's Name", 'தந்தையின் பெயர்'));
+      if (!String(formData.motherName || '').trim()) missing.push(tr("Mother's Name", 'தாயாரின் பெயர்'));
+      if (!String(formData.nativePlace || '').trim()) missing.push(tr('Native Place', 'சொந்த ஊர்'));
+    } else if (step === 7) {
+      if (!String(formData.state || '').trim()) missing.push(tr('State', 'மாநிலம்'));
+      if (!String(formData.city || '').trim()) missing.push(tr('City', 'நகரம்'));
+    } else if (step === 9) {
+      if (digitsOf(formData.mobile || formData.loginMobile).length < 10) {
+        missing.push(tr('Valid 10-Digit Contact Mobile Number', 'சரியான 10 இலக்க தொடர்பு எண்'));
+      }
+      if (!String(formData.contactPerson || '').trim()) missing.push(tr('Contact Person Name', 'தொடர்பு நபர் பெயர்'));
+    } else if (step === 10) {
+      if (!formData.termsAccepted) missing.push(tr('Accept Terms & Privacy Policy', 'விதிமுறைகள் & தனியுரிமை ஒப்புதல்'));
+    }
+
+    if (missing.length > 0) {
+      setWizardError(
+        `${tr('Please fill mandatory fields before continuing:', 'தொடர்வதற்கு முன் கட்டாய விவரங்களை நிரப்பவும்:')} ${missing.join(', ')}`
+      );
+      return false;
+    }
+    setWizardError('');
+    return true;
+  };
+
+  const handleNextWizardStep = () => {
+    if (validateWizardStep(wizardStep)) {
+      setWizardStep((prev) => Math.min(10, prev + 1));
+    }
+  };
+
+  const handleStepPillClick = (targetStep) => {
+    if (targetStep <= wizardStep) {
+      setWizardError('');
+      setWizardStep(targetStep);
+      return;
+    }
+    for (let s = wizardStep; s < targetStep; s += 1) {
+      if (!validateWizardStep(s)) {
+        setWizardStep(s);
+        return;
+      }
+    }
+    setWizardError('');
+    setWizardStep(targetStep);
   };
 
   // Compatibility Check
@@ -1356,7 +1434,8 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                 ].map((s) => (
                   <button
                     key={s.step}
-                    onClick={() => setWizardStep(s.step)}
+                    type="button"
+                    onClick={() => handleStepPillClick(s.step)}
                     className={`flex-1 py-2 px-2 rounded-xl text-center text-xs font-bold transition-all cursor-pointer ${
                       wizardStep === s.step
                         ? 'bg-rose-600 text-white shadow-md'
@@ -2693,11 +2772,19 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                   </div>
                 )}
 
+                {/* Validation Error Banner */}
+                {wizardError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-300 dark:border-rose-700/60 text-rose-800 dark:text-rose-200 text-xs font-bold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{wizardError}</span>
+                  </div>
+                )}
+
                 {/* Wizard Bottom Navigation Buttons */}
                 <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-stone-800">
                   <button
                     type="button"
-                    onClick={() => setWizardStep(prev => Math.max(1, prev - 1))}
+                    onClick={() => { setWizardError(''); setWizardStep(prev => Math.max(1, prev - 1)); }}
                     disabled={wizardStep === 1}
                     className="px-4 py-2 border border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-300 hover:bg-slate-50 dark:hover:bg-stone-800 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
@@ -2708,7 +2795,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                     {wizardStep < 10 ? (
                       <button
                         type="button"
-                        onClick={() => setWizardStep(prev => Math.min(10, prev + 1))}
+                        onClick={handleNextWizardStep}
                         className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
                       >
                         {tr('Next Step', 'அடுத்த நிலை', 'ಮುಂದಿನ ಹಂತ', 'अगला चरण')} <ChevronRight className="w-4 h-4" />

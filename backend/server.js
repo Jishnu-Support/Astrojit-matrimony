@@ -5827,6 +5827,50 @@ app.put('/api/company/matrimony/:id/status', authenticate, (req, res) => {
   res.json({ success: true, profile });
 });
 
+// Profile Owner or Super Admin: Delete Matrimony Profile
+app.delete('/api/matrimony/profiles/:id', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const { id } = req.params;
+    const profiles = db.matrimonyProfiles || [];
+    const target = profiles.find((p) => p.id === id || p.matrimonyId === id);
+    if (!target) {
+      return res.status(404).json({ error: 'Matrimony profile not found' });
+    }
+    const isAdmin = req.user?.role === 'company';
+    const userMob = String(req.user?.mobile || '').replace(/\D/g, '').slice(-10);
+    const targetMob = String(target.mobile || target.contact?.mobile || '').replace(/\D/g, '').slice(-10);
+    const isOwner =
+      (req.user?.id && (target.clientId === req.user.id || target.userId === req.user.id || target.account?.createdById === req.user.id)) ||
+      (userMob && targetMob && userMob === targetMob) ||
+      (req.user?.mobile && (target.mobile === req.user.mobile || target.contact?.mobile === req.user.mobile));
+
+    if (!isAdmin && !isOwner) {
+      return res.status(403).json({ error: 'You are not authorized to delete this matrimony profile.' });
+    }
+
+    db.matrimonyProfiles = profiles.filter((p) => p.id !== target.id && p.matrimonyId !== target.id);
+    if (Array.isArray(db.matrimonyInterests)) {
+      db.matrimonyInterests = db.matrimonyInterests.filter((i) => i.fromProfileId !== target.id && i.toProfileId !== target.id);
+    }
+    if (Array.isArray(db.matrimonyShortlists)) {
+      db.matrimonyShortlists = db.matrimonyShortlists.filter((s) => s.profileId !== target.id);
+    }
+    logPortalActivity(db, {
+      actorRole: req.user?.role || 'client',
+      actorName: req.user?.name || req.user?.mobile || 'User',
+      category: 'MATRIMONY',
+      action: 'MATRIMONY_PROFILE_DELETED',
+      status: 'INFO',
+      details: `Deleted matrimony profile ${target.fullName || target.name || target.id} (${target.id})`,
+    });
+    writeDb(db);
+    res.json({ success: true, message: 'Matrimony profile deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete matrimony profile' });
+  }
+});
+
 // Profile Owner or Super Admin: Update Photo & Contact Privacy + Active/Paused/Married Status
 app.put('/api/matrimony/profiles/:id/privacy', authenticate, (req, res) => {
   try {

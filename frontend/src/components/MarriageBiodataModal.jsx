@@ -146,15 +146,25 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
   const isGroom = (profile.profileType || profile.gender || '').toLowerCase().includes('groom') || profile.gender === 'male';
   const photo = profile.photoUrl || profile.primaryPhoto || (isGroom ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400' : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400');
 
-  const star = profile.nakshatra || profile.starNakshatra || 'Magha';
-  const rasi = profile.rasi || profile.rasiMoonSign || 'Simha (Leo)';
-  const lagna = profile.lagna || profile.lagnamAscendant || 'Simha (Leo)';
-  const padam = profile.padam || profile.pada || 1;
+  const liveSummary = horoscopeData?.summary || null;
+  const liveStarEn = liveSummary && typeof liveSummary.moonNak === 'number' ? NAKSHATRAS[liveSummary.moonNak]?.en : null;
+  const liveRasiEn = liveSummary && typeof liveSummary.moonRasi === 'number' ? RASHIS[liveSummary.moonRasi]?.en : null;
+  const liveLagnaEn = liveSummary && typeof liveSummary.lagnaRasi === 'number' ? RASHIS[liveSummary.lagnaRasi]?.en : null;
+  const livePadam = liveSummary?.moonPada || null;
+
+  const star = liveStarEn || profile.nakshatra || profile.starNakshatra || '—';
+  const rasi = liveRasiEn || profile.rasi || profile.rasiMoonSign || '—';
+  const lagna = liveLagnaEn || profile.lagna || profile.lagnamAscendant || '—';
+  const padam = livePadam || profile.padam || profile.pada || 1;
   const dosha = profile.manglikStatus || profile.manglikDosha || profile.doshaDetails || 'No Dosham (Normal)';
-  const gotra = profile.gotra || 'Kashyapa';
+  const gotra = profile.gotra || '—';
   const religion = profile.religion || 'Hindu';
-  const caste = profile.caste || 'Brahmin';
+  const caste = profile.caste || '—';
   const subCaste = profile.subCaste || profile.sect || '';
+  const rawContactPhone = String(profile.mobile || profile.contact?.mobile || '').trim();
+  const displayContactPhone = /\d{7,}/.test(rawContactPhone) ? rawContactPhone : '—';
+  const rawWhatsappPhone = String(profile.contact?.whatsapp || '').trim();
+  const displayWhatsappPhone = /\d{7,}/.test(rawWhatsappPhone) && rawWhatsappPhone !== displayContactPhone ? rawWhatsappPhone : '';
 
   const handlePrint = () => {
     printElementById('printable-marriage-biodata-slip', `Biodata_${displayName || 'Matrimony'}`);
@@ -450,7 +460,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
             <div>
               <span className="text-[10px] text-amber-900/80 block font-bold uppercase">{tr('Direct Contact Details for Alliance Discussion', 'தொடர்பு முகவரி மற்றும் எண்கள்')}</span>
               <p className="font-mono text-sm font-bold text-slate-900">
-                📞 {profile.mobile || profile.contact?.mobile || '—'} {profile.contact?.whatsapp ? `(WhatsApp: ${profile.contact.whatsapp})` : ''}
+                📞 {displayContactPhone} {displayWhatsappPhone ? `(WhatsApp: ${displayWhatsappPhone})` : ''}
               </p>
               <p className="text-[11px] text-slate-600">
                 ✉️ {profile.email || profile.contact?.email || '—'} • 🏠 {profile.currentResidence || profile.city || 'India'}
@@ -459,7 +469,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
 
             <div className="text-right shrink-0 print:block">
               <span className="text-[10px] text-slate-400 block">Verified on AstroJit Platform</span>
-              <span className="text-[11px] font-bold text-rose-800">www.astrojit.com</span>
+              <span className="text-[11px] font-bold text-rose-800">www.astrojit.co.in</span>
             </div>
           </div>
 

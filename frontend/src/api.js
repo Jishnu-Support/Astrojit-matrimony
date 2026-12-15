@@ -185,6 +185,7 @@ export const API = {
   getCompanyMatrimonyAnalytics: () => apiRequest('/company/matrimony/analytics', 'GET'),
   resolveCompanyMatrimonyReport: (id, status = 'resolved') => apiRequest(`/company/matrimony/reports/${id}/resolve`, 'PUT', { status }),
   updateMatrimonyPrivacy: (id, data) => apiRequest(`/matrimony/profiles/${id}/privacy`, 'PUT', data),
+  deleteMyMatrimonyProfile: (id) => apiRequest(`/matrimony/profiles/${id}`, 'DELETE'),
   getMatrimonyUnlocks: (userId) => apiRequest(userId ? `/matrimony/unlocks?userId=${encodeURIComponent(userId)}` : '/matrimony/unlocks', 'GET'),
   unlockMatrimonyContact: (profileId) => apiRequest('/matrimony/unlocks', 'POST', { profileId }),
   reportMatrimonyProfile: (id, reason) => apiRequest(`/matrimony/profiles/${id}/report`, 'POST', { reason }),
