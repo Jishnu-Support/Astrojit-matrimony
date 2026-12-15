@@ -11,6 +11,7 @@ import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import GuidanceExtrasPanel from './GuidanceExtrasPanel';
+import { DetailedYogasSection, DetailedObstaclesCard } from './GuidanceYogasObstacles';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -427,7 +428,7 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
       ].filter((id) => PLANET_EDU_PROFILES[id]))
     ).slice(0, 4);
 
-    // Vidya & Saraswati Yogas
+    // Vidya & Saraswati Yogas (6-language structured specs)
     const eduYogas = [];
     const kendraTrikona = [1, 2, 4, 5, 7, 9, 10];
     if (
@@ -436,39 +437,19 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
       kendraTrikona.includes(houseOfRasi(byId.jupiter.rasi)) &&
       kendraTrikona.includes(houseOfRasi(byId.venus.rasi))
     ) {
-      eduYogas.push({
-        nameEn: 'Saraswati Vidya Yoga',
-        nameTa: 'சரஸ்வதி வித்யா யோகம்',
-        descEn: 'Mercury, Jupiter, and Venus are well-placed in Kendras/Trikonas/2nd — classical blessing of eloquence, high intellect, and scholarly distinction.',
-        descTa: 'புதன், குரு & சுக்கிரன் கேந்திர/திரிகோண/2-ம் இடங்களில் உள்ளதால் மிக உயர்ந்த கல்வி, அறிவாற்றல் & புலமை கிட்டும்.',
-      });
+      eduYogas.push({ key: 'saraswati_vidya', vars: {} });
     }
     if (byId.sun && byId.mercury && byId.sun.rasi === byId.mercury.rasi) {
-      eduYogas.push({
-        nameEn: 'Budhaditya Intellectual Yoga',
-        nameTa: 'புதாதித்ய அறிவாற்றல் யோகம்',
-        descEn: 'Sun–Mercury conjunction grants sharp analytical memory, quick comprehension, and strong exam performance.',
-        descTa: 'சூரியன்–புதன் சேர்க்கை கூர்மையான நினைவாற்றல், வேகமான புரிதல் & சிறந்த தேர்வு மதிப்பெண்களைத் தரும்.',
-      });
+      eduYogas.push({ key: 'budhaditya_edu', vars: { house: houseOfRasi(byId.sun.rasi) } });
     }
     if (byId.jupiter && byId.moon) {
       const jFromM = ((byId.jupiter.rasi - byId.moon.rasi + 12) % 12) + 1;
       if ([1, 4, 7, 10].includes(jFromM)) {
-        eduYogas.push({
-          nameEn: 'Gaja Kesari Wisdom Yoga',
-          nameTa: 'கஜகேசரி ஞான யோகம்',
-          descEn: 'Jupiter in Kendra from Moon confers calm clarity, strong mentorship, and lasting academic reputation.',
-          descTa: 'சந்திரனுக்கு கேந்திரத்தில் குரு இருப்பதால் மனத் தெளிவு, நல்ல ஆசிரியர்களின் வழிகாட்டுதல் & கல்விப் புகழ் கிட்டும்.',
-        });
+        eduYogas.push({ key: 'gajakesari_edu', vars: {} });
       }
     }
     if (h5.bindus >= 30 || h9.bindus >= 30) {
-      eduYogas.push({
-        nameEn: `Strong Vidya Ashtakavarga (5H: ${h5.bindus}, 9H: ${h9.bindus} Bindus)`,
-        nameTa: `வலுவான கல்வி அஷ்டகவர்க்கம் (5H: ${h5.bindus}, 9H: ${h9.bindus} பரல்கள்)`,
-        descEn: 'High Sarvashtakavarga strength in the 5th/9th houses supports top ranks, scholarships, and higher degrees.',
-        descTa: '5-ம் / 9-ம் வீடுகளில் அதிக பரல்கள் இருப்பதால் சிறந்த மதிப்பெண், கல்வி உதவித்தொகை & உயர்கல்வி கிட்டும்.',
-      });
+      eduYogas.push({ key: 'vidya_sav', vars: { bindus: h5.bindus, bindus9: h9.bindus } });
     }
 
     // Competitive Exams & Study Abroad Verdict
@@ -504,31 +485,19 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
       };
     });
 
-    // Study Obstacles & Focus Alerts
+    // Study Obstacles & Focus Alerts (6-language structured specs)
     const obstacles = [];
     if ([4, 5].includes(rahuHouse)) {
-      obstacles.push({
-        en: `Rahu in ${rahuHouse}H can create digital/screen distraction or sudden stream switches — stick to a structured study schedule and distraction-free desk.`,
-        ta: `${rahuHouse}-ம் வீட்டில் ராகு இருப்பதால் மொபைல்/திரை கவனச்சிதறல் ஏற்படலாம்; ஒழுங்கான நேர அட்டவணையுடன் படிக்கவும்.`,
-      });
+      obstacles.push({ key: 'edu_rahu_focus', vars: { house: rahuHouse } });
     }
     if (['neecham', 'debilitated', 'pagai', 'enemy'].includes(String(byId[h5.lordId]?.dignityKey || '').toLowerCase())) {
-      obstacles.push({
-        en: `5th Lord (${h5.lordEn}) needs extra support (${h5.dignityEn}) — practice written mock tests and active recall instead of passive reading.`,
-        ta: `5-ம் அதிபதி (${h5.lordTa}) பலம் குறைவாக உள்ளதால் படித்ததை எழுதிப் பார்ப்பதும் மாதிரித் தேர்வுகளும் மிகுந்த பலன் தரும்.`,
-      });
+      obstacles.push({ key: 'edu_5l_weak', vars: { p1Id: h5.lordId } });
     }
     if (horoscope.gocharam?.sadeSati?.isActive) {
-      obstacles.push({
-        en: `Active Saturn Transit (${horoscope.gocharam.sadeSati.titleEn || 'Sade Sati'}) — avoid last-minute cramming; slow, consistent daily study guarantees strong exam results.`,
-        ta: `தற்போதைய சனி பெயர்ச்சி (${horoscope.gocharam.sadeSati.titleTa || 'ஏழரைச் சனி'}) — கடைசி நேரப் படிப்பைத் தவிர்த்து தினசரி சிறிது சிறிதாகப் படித்தால் நிச்சய வெற்றி கிட்டும்.`,
-      });
+      obstacles.push({ key: 'edu_sade_sati', vars: {} });
     }
     if (obstacles.length === 0) {
-      obstacles.push({
-        en: 'Clear, supportive educational foundation with no major Vidya affliction. Maintain consistent revision to unlock peak exam performance.',
-        ta: 'கல்வி ஸ்தானம் தெளிவாகவும் வலுவாகவும் உள்ளது. சீரான திருப்புதலும் நல்ல வழிகாட்டுதலும் மிகச் சிறந்த மதிப்பெண்களைத் தரும்.',
-      });
+      obstacles.push({ key: 'edu_clear', vars: {} });
     }
 
     const primaryEduProfile = PLANET_EDU_PROFILES[h5.lordId] || PLANET_EDU_PROFILES.mercury;
@@ -915,32 +884,8 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
           </div>
         </div>
 
-        {/* SECTION 5: VIDYA & SARASWATI YOGAS */}
-        <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 break-inside-avoid">
-          <h4 className="font-black text-sm text-slate-900 dark:text-stone-100 flex items-center gap-2 border-b border-slate-100 dark:border-stone-800 pb-2">
-            <Award className="w-4 h-4 text-indigo-600" />
-            <span>{isTa ? '5. வித்யா & சரஸ்வதி யோகங்கள் (Academic Yogas)' : '5. Active Vidya & Saraswati Yogas'}</span>
-          </h4>
-          {analysis.eduYogas.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-stone-400">
-              {isTa
-                ? 'தொடர் முயற்சியும் ஒழுங்கான படிப்பு அட்டவணையும் மிகச் சிறந்த கல்வி வெற்றியைத் தரும்.'
-                : 'Consistent daily revision and structured guidance will yield strong academic achievements.'}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {analysis.eduYogas.map((y, idx) => (
-                <div key={idx} className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 space-y-1">
-                  <div className="font-black text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>{isTa ? y.nameTa : y.nameEn}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-700 dark:text-stone-300 leading-relaxed">{isTa ? y.descTa : y.descEn}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* SECTION 5: VIDYA & SARASWATI YOGAS (6-Language Detailed Formation & Impact) */}
+        <DetailedYogasSection mode="education" yogaSpecs={analysis.eduYogas} lang={lang} accent="indigo" />
 
         {/* SECTION 6: EXACT STUDY & EXAM BHUKTI WINDOWS */}
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 break-inside-avoid">
@@ -997,20 +942,7 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
 
         {/* SECTION 10: STUDY OBSTACLES + HAYAGRIVA / SARASWATI REMEDIES */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 break-inside-avoid">
-          <div className="bg-white dark:bg-[#1E1815] border border-rose-200 dark:border-rose-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
-            <h4 className="font-black text-sm text-rose-900 dark:text-rose-300 flex items-center gap-2 border-b border-rose-100 dark:border-rose-900/40 pb-2">
-              <ShieldAlert className="w-4 h-4 text-rose-600" />
-              <span>{isTa ? '10A. கல்வித் தடைகள் & கவனச்சிதறல் எச்சரிக்கை' : '10A. Study Obstacles & Focus Alerts'}</span>
-            </h4>
-            <ul className="space-y-2 text-[11px] text-slate-700 dark:text-stone-300">
-              {analysis.obstacles.map((ob, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="text-rose-600 font-black mt-0.5">•</span>
-                  <span className="leading-relaxed">{isTa ? ob.ta : ob.en}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <DetailedObstaclesCard mode="education" obstacleSpecs={analysis.obstacles} lang={lang} />
 
           <div className="bg-white dark:bg-[#1E1815] border border-indigo-200 dark:border-indigo-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
             <h4 className="font-black text-sm text-indigo-900 dark:text-indigo-300 flex items-center gap-2 border-b border-indigo-100 dark:border-indigo-900/40 pb-2">

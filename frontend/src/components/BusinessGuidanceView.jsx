@@ -11,6 +11,7 @@ import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import GuidanceExtrasPanel from './GuidanceExtrasPanel';
+import { DetailedYogasSection, DetailedObstaclesCard } from './GuidanceYogasObstacles';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -441,59 +442,29 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
       ].filter((id) => PLANET_BUSINESS_PROFILES[id]))
     ).slice(0, 4);
 
-    // Business & Wealth Yogas
+    // Business & Wealth Yogas (6-language structured specs)
     const bizYogas = [];
     const l2 = houseLord(2);
     const l11 = houseLord(11);
     const l7 = houseLord(7);
     const l9 = houseLord(9);
     if (byId[l2] && byId[l11] && (byId[l2].rasi === byId[l11].rasi || houseOfRasi(byId[l2].rasi) === 11 || houseOfRasi(byId[l11].rasi) === 2)) {
-      bizYogas.push({
-        nameEn: 'Maha Dhana Yoga (Wealth Accumulation)',
-        nameTa: 'மகா தன யோகம் (செல்வ சேர்க்கை)',
-        descEn: `2nd Lord (${PLANET_BUSINESS_PROFILES[l2]?.en}) and 11th Lord (${PLANET_BUSINESS_PROFILES[l11]?.en}) connect to generate strong business cash-flow and lasting reserves.`,
-        descTa: `2-ம் அதிபதி (${PLANET_BUSINESS_PROFILES[l2]?.ta}) & 11-ம் அதிபதி (${PLANET_BUSINESS_PROFILES[l11]?.ta}) தொடர்பு சிறந்த வியாபார லாபத்தையும் செல்வ சேமிப்பையும் தரும்.`,
-      });
+      bizYogas.push({ key: 'maha_dhana', vars: { p1Id: l2, p2Id: l11 } });
     }
     if (byId.moon && byId.mars && byId.moon.rasi === byId.mars.rasi) {
-      bizYogas.push({
-        nameEn: 'Chandra–Mangala Financial Yoga',
-        nameTa: 'சந்திர–மங்கள தன யோகம்',
-        descEn: 'Moon–Mars conjunction grants sharp commercial instincts, bold pricing power, and lucrative business returns.',
-        descTa: 'சந்திரன்–செவ்வாய் சேர்க்கை கூர்மையான வியாபார அறிவு & அதிக லாப ஈட்டும் திறனை வழங்கும்.',
-      });
+      bizYogas.push({ key: 'chandra_mangala', vars: { house: houseOfRasi(byId.moon.rasi) } });
     }
     if (byId.sun && byId.mercury && byId.sun.rasi === byId.mercury.rasi) {
-      bizYogas.push({
-        nameEn: 'Budhaditya Commercial Intelligence Yoga',
-        nameTa: 'புதாதித்ய வணிக அறிவாற்றல் யோகம்',
-        descEn: 'Sun–Mercury conjunction creates strong negotiation skill, brand authority, and smart financial decisions.',
-        descTa: 'சூரியன்–புதன் சேர்க்கை சிறந்த பேச்சுவார்த்தை, பிராண்ட் மதிப்பு & புத்திசாலித்தனமான வணிக முடிவுகளைத் தரும்.',
-      });
+      bizYogas.push({ key: 'budhaditya_biz', vars: { house: houseOfRasi(byId.sun.rasi) } });
     }
     if (h11.bindus >= 30) {
-      bizYogas.push({
-        nameEn: `High Profit Ashtakavarga (11H: ${h11.bindus} Bindus)`,
-        nameTa: `அதிக லாப அஷ்டகவர்க்கம் (11-ம் வீடு: ${h11.bindus} பரல்கள்)`,
-        descEn: '30+ Bindus in the 11th House of Gains indicate high revenue scaling potential and reliable profit margins.',
-        descTa: '11-ம் லாப வீட்டில் 30+ பரல்கள் இருப்பதால் தொடர்ச்சியான லாபமும் வணிக விரிவாக்கமும் கிட்டும்.',
-      });
+      bizYogas.push({ key: 'profit_sav', vars: { bindus: h11.bindus } });
     }
     if (h11.bindus > h12.bindus) {
-      bizYogas.push({
-        nameEn: `Positive Net Cash-Flow Ratio (11H ${h11.bindus} > 12H ${h12.bindus})`,
-        nameTa: `நேர்மறை லாப விகிதம் (11H ${h11.bindus} > 12H ${h12.bindus})`,
-        descEn: '11th House (Income) outscores 12th House (Expenses), signaling natural profitability and healthy capital retention.',
-        descTa: '12-ம் செலவு வீட்டை விட 11-ம் லாப வீடு வலுவாக உள்ளதால் வியாபாரத்தில் நிலையான நிகர லாபம் தங்கும்.',
-      });
+      bizYogas.push({ key: 'net_cashflow', vars: { bindus: h11.bindus, bindus12: h12.bindus } });
     }
     if (byId[l9] && byId[l7] && (byId[l9].rasi === byId[l7].rasi || [1, 4, 7, 10].includes(houseOfRasi(byId[l9].rasi)))) {
-      bizYogas.push({
-        nameEn: 'Lakshmi / Bhagya Vyapara Support',
-        nameTa: 'லட்சுமி / பாக்கிய வியாபார யோகம்',
-        descEn: '9th Lord of Fortune supports your business ventures with timely opportunities, loyal clients, and goodwill.',
-        descTa: '9-ம் பாக்கிய அதிபதி பலத்தால் வியாபாரத்தில் சரியான நேரத்தில் நல்ல வாய்ப்புகளும் வாடிக்கையாளர் ஆதரவும் கிட்டும்.',
-      });
+      bizYogas.push({ key: 'lakshmi_bhagya', vars: { p1Id: l9, p2Id: l7 } });
     }
 
     // Business Launch & Scaling Timing (Upcoming Bhuktis + Mahadashas)
@@ -524,31 +495,19 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
       };
     });
 
-    // Business Risks & Financial Cautions
+    // Business Risks & Financial Cautions (6-language structured specs)
     const risks = [];
     if (h12.bindus >= h11.bindus) {
-      risks.push({
-        en: `12th House Expenses (${h12.bindus} Bindus) match or exceed 11th House Gains (${h11.bindus}) — maintain strict working-capital controls and avoid impulse CapEx.`,
-        ta: `12-ம் செலவு வீடு (${h12.bindus} பரல்கள்) 11-ம் லாப வீட்டை (${h11.bindus}) விட அதிகம்/சமம் — பணப்புழக்கக் கட்டுப்பாடும் செலவு மேலாண்மையும் மிக அவசியம்.`,
-      });
+      risks.push({ key: 'biz_12h_expenses', vars: { bindus: h11.bindus, bindus12: h12.bindus } });
     }
     if (maleficsIn7.length > 0 || [6, 8, 12].includes(h7.lordHouse)) {
-      risks.push({
-        en: 'Partnership Sensitivity Alert: Avoid informal verbal partnerships; keep ownership solo or backed by clear legal agreements & audited accounts.',
-        ta: 'கூட்டாண்மை எச்சரிக்கை: வாய்மொழி கூட்டாண்மையைத் தவிர்க்கவும்; தனி உரிமையாளர் அல்லது தெளிவான சட்ட ஒப்பந்தத்துடன் செயல்படவும்.',
-      });
+      risks.push({ key: 'biz_7h_partnership', vars: {} });
     }
     if (horoscope.gocharam?.sadeSati?.isActive) {
-      risks.push({
-        en: `Active Saturn Transit (${horoscope.gocharam.sadeSati.titleEn || 'Sade Sati'}) — expand organically from profits rather than heavy leveraged loans.`,
-        ta: `தற்போதைய சனி பெயர்ச்சி (${horoscope.gocharam.sadeSati.titleTa || 'ஏழரைச் சனி'}) — அதிக கடன் வாங்காமல் லாபத்திலிருந்து படிப்படியாக விரிவாக்கம் செய்யவும்.`,
-      });
+      risks.push({ key: 'biz_sade_sati', vars: {} });
     }
     if (risks.length === 0) {
-      risks.push({
-        en: 'Balanced business chart with healthy profit-to-expense ratio. Scale steadily during your Launch/Expansion Bhukti windows.',
-        ta: 'சீரான வியாபார அமைப்பு & நல்ல லாப விகிதம் உள்ளது. சாதகமான புக்தி காலங்களில் திட்டமிட்டு விரிவாக்கம் செய்யலாம்.',
-      });
+      risks.push({ key: 'biz_clear', vars: {} });
     }
 
     // Lucky Business Numbers from DOB
@@ -956,32 +915,8 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
           </div>
         </div>
 
-        {/* SECTION 5: BUSINESS, DHANA & LAKSHMI YOGAS */}
-        <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 break-inside-avoid">
-          <h4 className="font-black text-sm text-slate-900 dark:text-stone-100 flex items-center gap-2 border-b border-slate-100 dark:border-stone-800 pb-2">
-            <Award className="w-4 h-4 text-amber-600" />
-            <span>{isTa ? '5. வியாபார, தன & லட்சுமி யோகங்கள்' : '5. Active Business, Dhana & Lakshmi Yogas'}</span>
-          </h4>
-          {analysis.bizYogas.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-stone-400">
-              {isTa
-                ? 'சீரான வணிகத் திட்டமிடலும் சாதகமான புக்தி காலங்களைப் பயன்படுத்துவதும் நிலையான லாபத்தைத் தரும்.'
-                : 'Steady commercial discipline and launching during favorable Bhukti windows will drive consistent profitability.'}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {analysis.bizYogas.map((y, idx) => (
-                <div key={idx} className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 space-y-1">
-                  <div className="font-black text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>{isTa ? y.nameTa : y.nameEn}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-700 dark:text-stone-300 leading-relaxed">{isTa ? y.descTa : y.descEn}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* SECTION 5: BUSINESS, DHANA & LAKSHMI YOGAS (6-Language Detailed Formation & Impact) */}
+        <DetailedYogasSection mode="business" yogaSpecs={analysis.bizYogas} lang={lang} accent="amber" />
 
         {/* SECTION 6: EXACT BUSINESS LAUNCH & SCALING TIMING (BHUKTI WINDOWS) */}
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 break-inside-avoid">
@@ -1078,20 +1013,7 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
 
         {/* SECTION 11: FINANCIAL RISKS + BUSINESS VASTU & PROSPERITY REMEDIES */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 break-inside-avoid">
-          <div className="bg-white dark:bg-[#1E1815] border border-rose-200 dark:border-rose-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
-            <h4 className="font-black text-sm text-rose-900 dark:text-rose-300 flex items-center gap-2 border-b border-rose-100 dark:border-rose-900/40 pb-2">
-              <ShieldAlert className="w-4 h-4 text-rose-600" />
-              <span>{isTa ? '11A. வியாபார அபாயங்கள் & நிதி எச்சரிக்கை' : '11A. Business Risk Alerts & Financial Caution'}</span>
-            </h4>
-            <ul className="space-y-2 text-[11px] text-slate-700 dark:text-stone-300">
-              {analysis.risks.map((rk, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="text-rose-600 font-black mt-0.5">•</span>
-                  <span className="leading-relaxed">{isTa ? rk.ta : rk.en}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <DetailedObstaclesCard mode="business" obstacleSpecs={analysis.risks} lang={lang} />
 
           <div className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
             <h4 className="font-black text-sm text-amber-900 dark:text-amber-300 flex items-center gap-2 border-b border-amber-100 dark:border-amber-900/40 pb-2">

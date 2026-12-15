@@ -11,6 +11,7 @@ import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import GuidanceExtrasPanel from './GuidanceExtrasPanel';
+import { DetailedYogasSection, DetailedObstaclesCard } from './GuidanceYogasObstacles';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -487,73 +488,43 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
       ].filter((id) => PLANET_CAREER_PROFILES[id]))
     ).slice(0, 4);
 
-    // 6. Classical Career & Wealth Yogas
+    // 6. Classical Career & Wealth Yogas (6-language structured specs)
     const careerYogas = [];
     const l9 = houseLord(9);
     const l10 = houseLord(10);
     const p9 = byId[l9];
     const p10 = byId[l10];
     if (p9 && p10 && (p9.rasi === p10.rasi || (houseOfRasi(p9.rasi) === 10 && houseOfRasi(p10.rasi) === 9))) {
-      careerYogas.push({
-        nameEn: 'Dharma-Karmadhipati Raja Yoga',
-        nameTa: 'தர்ம-கர்மாதிபதி ராஜ யோகம்',
-        descEn: `9th Lord (${PLANET_CAREER_PROFILES[l9]?.en}) and 10th Lord (${PLANET_CAREER_PROFILES[l10]?.en}) unite to grant high authority, reputation, and career fortune.`,
-        descTa: `9-ம் அதிபதி (${PLANET_CAREER_PROFILES[l9]?.ta}) & 10-ம் அதிபதி (${PLANET_CAREER_PROFILES[l10]?.ta}) இணைவதால் உயர்பதவி, புகழ் & தொழில் வளர்ச்சி உண்டாகும்.`,
-      });
+      careerYogas.push({ key: 'dharma_karma', vars: { p1Id: l9, p2Id: l10 } });
     }
     if (byId.sun && byId.mercury && byId.sun.rasi === byId.mercury.rasi) {
-      careerYogas.push({
-        nameEn: 'Budhaditya Yoga (Intellectual Mastery)',
-        nameTa: 'புதாதித்ய யோகம் (அறிவாற்றல் யோகம்)',
-        descEn: 'Sun–Mercury conjunction bestows sharp analytical intelligence, leadership communication, and executive recognition.',
-        descTa: 'சூரியன்–புதன் சேர்க்கை கூர்மையான அறிவு, பேச்சுத் திறன் & நிர்வாகத் திறமையை வழங்கும்.',
-      });
+      careerYogas.push({ key: 'budhaditya_career', vars: { house: houseOfRasi(byId.sun.rasi) } });
     }
     const beneficsIn10 = h10.occupants.filter((p) => ['jupiter', 'venus', 'mercury', 'moon'].includes(p.id));
     if (beneficsIn10.length > 0) {
-      careerYogas.push({
-        nameEn: 'Amala Yoga (Spotless Career Reputation)',
-        nameTa: 'அமல யோகம் (களங்கமற்ற தொழில் புகழ்)',
-        descEn: `Natural benefic (${beneficsIn10.map((p) => PLANET_CAREER_PROFILES[p.id]?.en).join(', ')}) in the 10th House confers ethical standing, trust, and lasting fame.`,
-        descTa: `10-ம் வீட்டில் சுப கிரகம் (${beneficsIn10.map((p) => PLANET_CAREER_PROFILES[p.id]?.ta).join(', ')}) இருப்பதால் நேர்மையான புகழ் & உயர்வு கிடைக்கும்.`,
-      });
+      careerYogas.push({ key: 'amala', vars: { planetIds: beneficsIn10.map((p) => p.id) } });
     }
     if (byId.jupiter && byId.moon) {
       const jupFromMoon = ((byId.jupiter.rasi - byId.moon.rasi + 12) % 12) + 1;
       if ([1, 4, 7, 10].includes(jupFromMoon)) {
-        careerYogas.push({
-          nameEn: 'Gaja Kesari Yoga (Leadership & Respect)',
-          nameTa: 'கஜகேசரி யோகம் (தலைமை & மரியாதை)',
-          descEn: 'Jupiter in Kendra from Moon grants wisdom, advisory authority, and lasting professional respect.',
-          descTa: 'சந்திரனுக்கு கேந்திரத்தில் குரு இருப்பதால் அறிவாற்றல், ஆலோசனைத் திறன் & சமூக மரியாதை கிட்டும்.',
-        });
+        careerYogas.push({ key: 'gajakesari_career', vars: {} });
       }
     }
     const kendras = [1, 4, 7, 10];
     [
-      { id: 'mars', en: 'Ruchaka Mahapurusha Yoga', ta: 'ருசக மகாபுருஷ யோகம்' },
-      { id: 'mercury', en: 'Bhadra Mahapurusha Yoga', ta: 'பத்ர மகாபுருஷ யோகம்' },
-      { id: 'jupiter', en: 'Hamsa Mahapurusha Yoga', ta: 'ஹம்ச மகாபுருஷ யோகம்' },
-      { id: 'venus', en: 'Malavya Mahapurusha Yoga', ta: 'மாளவ்ய மகாபுருஷ யோகம்' },
-      { id: 'saturn', en: 'Sasa Mahapurusha Yoga', ta: 'சச மகாபுருஷ யோகம்' },
+      { id: 'mars', key: 'ruchaka' },
+      { id: 'mercury', key: 'bhadra' },
+      { id: 'jupiter', key: 'hamsa' },
+      { id: 'venus', key: 'malavya' },
+      { id: 'saturn', key: 'sasa' },
     ].forEach((m) => {
       const pl = byId[m.id];
       if (pl && kendras.includes(houseOfRasi(pl.rasi)) && ['utcha', 'aatchi', 'moolatrikona'].includes(String(pl.dignityKey || '').toLowerCase())) {
-        careerYogas.push({
-          nameEn: m.en,
-          nameTa: m.ta,
-          descEn: `${PLANET_CAREER_PROFILES[m.id].en} in own/exalted sign in a Kendra (${houseOfRasi(pl.rasi)}H) creates extraordinary professional stature.`,
-          descTa: `கேந்திரத்தில் (${houseOfRasi(pl.rasi)}-ம் வீடு) ஆட்சி/உச்ச ${PLANET_CAREER_PROFILES[m.id].ta} மிக உயர்ந்த தொழில் அந்தஸ்தை வழங்கும்.`,
-        });
+        careerYogas.push({ key: m.key, vars: { house: houseOfRasi(pl.rasi) } });
       }
     });
     if (h10.bindus >= 30) {
-      careerYogas.push({
-        nameEn: `Strong Karma Ashtakavarga (${h10.bindus} Bindus)`,
-        nameTa: `வலுவான கர்ம அஷ்டகவர்க்கம் (${h10.bindus} பரல்கள்)`,
-        descEn: '30+ Sarvashtakavarga Bindus in the 10th House promise strong career momentum and reliable professional rewards.',
-        descTa: '10-ம் வீட்டில் 30-க்கு மேல் பரல்கள் இருப்பதால் தொழிலில் நிலையான வளர்ச்சியும் வெற்றியும் கிட்டும்.',
-      });
+      careerYogas.push({ key: 'karma_sav', vars: { bindus: h10.bindus } });
     }
 
     // 7. Career Timing Windows (Vimshottari Mahadasha + Exact Current Bhukti Sub-Periods)
@@ -693,37 +664,22 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
       };
     });
 
-    // 8. Obstacles & Risk Alerts
+    // 8. Obstacles & Risk Alerts (6-language structured specs)
     const obstacles = [];
     if ([6, 8, 12].includes(h10.lordHouse)) {
-      obstacles.push({
-        en: `10th Lord (${h10.lordEn}) is placed in Dusthana (${h10.lordHouse}H) — career success comes through persistence, service/research, or overseas links rather than easy shortcuts.`,
-        ta: `10-ம் அதிபதி (${h10.lordTa}) ${h10.lordHouse}-ம் மறைவு ஸ்தானத்தில் உள்ளதால் தொடர் முயற்சி, சேவை/ஆராய்ச்சி அல்லது வெளிநாட்டுத் தொடர்பு மூலம் முன்னேற்றம் கிட்டும்.`,
-      });
+      obstacles.push({ key: 'career_10l_dusthana', vars: { p1Id: h10.lordId, house: h10.lordHouse } });
     }
     if (['neecham', 'debilitated', 'pagai', 'enemy'].includes(String(byId[h10.lordId]?.dignityKey || '').toLowerCase())) {
-      obstacles.push({
-        en: `10th Lord (${h10.lordEn}) has reduced dignity (${h10.dignityEn}) — strengthen skills continuously and perform ${h10.lordEn} remedies for smoother breakthroughs.`,
-        ta: `10-ம் அதிபதி (${h10.lordTa}) பலவீன நிலையில் (${h10.dignityTa}) உள்ளதால் திறன் மேம்பாடு மற்றும் ${h10.lordTa} பரிகாரம் நன்மை தரும்.`,
-      });
+      obstacles.push({ key: 'career_10l_weak', vars: { p1Id: h10.lordId } });
     }
     if (h10.bindus < 25) {
-      obstacles.push({
-        en: `10th House has ${h10.bindus} Ashtakavarga Bindus (below 25) — avoid impulsive job resignations without a confirmed offer in hand.`,
-        ta: `10-ம் வீட்டில் ${h10.bindus} பரல்கள் (25-க்கு கீழ்) உள்ளதால் உறுதியான மாற்று வாய்ப்பு இல்லாமல் அவசரமாக வேலையை விட வேண்டாம்.`,
-      });
+      obstacles.push({ key: 'career_10h_low_sav', vars: { bindus: h10.bindus } });
     }
     if (horoscope.gocharam?.sadeSati?.isActive) {
-      obstacles.push({
-        en: `Active Saturn Transit (${horoscope.gocharam.sadeSati.titleEn || 'Sade Sati'}) — rewards disciplined hard work and patience; avoid high-risk debt.`,
-        ta: `தற்போதைய சனி பெயர்ச்சி (${horoscope.gocharam.sadeSati.titleTa || 'ஏழரைச் சனி'}) — ஒழுக்கமான உழைப்பிற்குப் பலன் தரும்; அதிக கடன் அபாயம் தவிர்க்கவும்.`,
-      });
+      obstacles.push({ key: 'career_sade_sati', vars: {} });
     }
     if (obstacles.length === 0) {
-      obstacles.push({
-        en: 'No major structural career affliction detected. Maintain consistency and leverage your Golden Dasha windows for peak growth.',
-        ta: 'தொழில் ஸ்தானத்தில் பெரிய தோஷங்கள் இல்லை. சீரான முயற்சியும் நல்ல தசா காலங்களைப் பயன்படுத்துவதும் உயர்வு தரும்.',
-      });
+      obstacles.push({ key: 'career_clear', vars: {} });
     }
 
     const primaryProfile = PLANET_CAREER_PROFILES[h10.lordId] || PLANET_CAREER_PROFILES.mercury;
@@ -1115,32 +1071,8 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
           </div>
         </div>
 
-        {/* SECTION 6: CAREER & WEALTH YOGAS */}
-        <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 break-inside-avoid">
-          <h4 className="font-black text-sm text-slate-900 dark:text-stone-100 flex items-center gap-2 border-b border-slate-100 dark:border-stone-800 pb-2">
-            <Award className="w-4 h-4 text-amber-600" />
-            <span>{isTa ? '5. தொழில் & செல்வ யோகங்கள் (Career & Dhana Yogas)' : '5. Active Career & Wealth Yogas'}</span>
-          </h4>
-          {analysis.careerYogas.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-stone-400">
-              {isTa
-                ? 'தனிப்பட்ட ராஜயோகங்கள் இல்லாவிட்டாலும், தொடர் முயற்சி மற்றும் D10 தசாம்ச பலத்தால் சிறந்த தொழில் வளர்ச்சி கிட்டும்.'
-                : 'Growth comes primarily through steady skill-building, strong D10 Dasamsa timing, and consistent execution.'}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {analysis.careerYogas.map((y, idx) => (
-                <div key={idx} className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 space-y-1">
-                  <div className="font-black text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>{isTa ? y.nameTa : y.nameEn}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-700 dark:text-stone-300 leading-relaxed">{isTa ? y.descTa : y.descEn}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* SECTION 5: CAREER & WEALTH YOGAS (6-Language Detailed Formation & Impact) */}
+        <DetailedYogasSection mode="career" yogaSpecs={analysis.careerYogas} lang={lang} accent="amber" />
 
         {/* SECTION 7: CAREER TIMING & BREAKTHROUGH DASHA + BHUKTI WINDOWS */}
         <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4 break-inside-avoid">
@@ -1260,20 +1192,7 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
 
         {/* SECTION 11: OBSTACLES & VEDIC CAREER REMEDIES */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 break-inside-avoid">
-          <div className="bg-white dark:bg-[#1E1815] border border-rose-200 dark:border-rose-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
-            <h4 className="font-black text-sm text-rose-900 dark:text-rose-300 flex items-center gap-2 border-b border-rose-100 dark:border-rose-900/40 pb-2">
-              <ShieldAlert className="w-4 h-4 text-rose-600" />
-              <span>{isTa ? '11A. தொழில் தடைகள் & கவனிக்க வேண்டியவை' : '11A. Career Obstacles & Strategic Alerts'}</span>
-            </h4>
-            <ul className="space-y-2 text-[11px] text-slate-700 dark:text-stone-300">
-              {analysis.obstacles.map((ob, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="text-rose-600 font-black mt-0.5">•</span>
-                  <span className="leading-relaxed">{isTa ? ob.ta : ob.en}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <DetailedObstaclesCard mode="career" obstacleSpecs={analysis.obstacles} lang={lang} />
 
           <div className="bg-white dark:bg-[#1E1815] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 space-y-2.5 shadow-xs">
             <h4 className="font-black text-sm text-amber-900 dark:text-amber-300 flex items-center gap-2 border-b border-amber-100 dark:border-amber-900/40 pb-2">
