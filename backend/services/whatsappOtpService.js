@@ -2,6 +2,12 @@
  * Meta WhatsApp Cloud API OTP Service (Scoped to Login OTP & Forgot Password OTP)
  * Uses official Meta Graph API Authentication templates with built-in rate limiting.
  */
+const dns = require('dns');
+try {
+  if (typeof dns.setDefaultResultOrder === 'function') {
+    dns.setDefaultResultOrder('ipv4first');
+  }
+} catch {}
 
 const otpCooldownMap = new Map(); // key: `${purpose}:${mobile}` -> timestamp ms
 const otpHourlyMap = new Map();   // key: mobile -> number[] timestamps within last hour
@@ -9,6 +15,8 @@ const otpHourlyMap = new Map();   // key: mobile -> number[] timestamps within l
 const RESEND_COOLDOWN_MS = 60 * 1000;       // 60 seconds between resends
 const MAX_OTPS_PER_HOUR = 5;                // Max 5 OTPs per mobile per hour
 const ONE_HOUR_MS = 60 * 60 * 1000;
+const META_API_TIMEOUT_MS = 8000;           // 8s fail-fast timeout for Meta Cloud API
+const OTP_TTL_SECONDS = 300;                // 5-minute TTL matching OTP expiry so expired OTPs aren't delivered late
 
 function getWhatsAppOtpConfig() {
   const enabled = String(process.env.WHATSAPP_OTP_ENABLED || 'false').toLowerCase() === 'true';
@@ -102,7 +110,7 @@ function recordOtpSend(mobile, purpose = 'login') {
   otpHourlyMap.set(digits, recent);
 }
 
-async function callMetaCloudApi(cfg, toNumber, components) {
+async function callMetaCloudApi(cfg, toNumber, components, { includeTtl = true } = {}) {
   const url = `https://graph.facebook.com/${cfg.apiVersion}/${cfg.phoneNumberId}/messages`;
   const payload = {
     messaging_product: 'whatsapp',
@@ -115,18 +123,32 @@ async function callMetaCloudApi(cfg, toNumber, components) {
       components,
     },
   };
+  if (includeTtl) {
+    payload.message_send_ttl_seconds = OTP_TTL_SECONDS;
+  }
 
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${cfg.accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = await resp.json().catch(() => ({}));
-  return { ok: resp.ok, status: resp.status, data };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), META_API_TIMEOUT_MS);
+  try {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const data = await resp.json().catch(() => ({}));
+    return { ok: resp.ok, status: resp.status, data };
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      return { ok: false, status: 504, data: { error: { message: 'Meta WhatsApp API timed out after 8s' } } };
+    }
+    return { ok: false, status: 502, data: { error: { message: err?.message || 'Network error calling Meta API' } } };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function callTwoFactorSmsOtp(cfg, rawMobile, otp, purpose = 'login') {
@@ -232,11 +254,17 @@ async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
       ]
     : [bodyComponent];
 
-  let result = await callMetaCloudApi(cfg, toNumber, primaryComponents);
+  const startedAt = Date.now();
+  let result = await callMetaCloudApi(cfg, toNumber, primaryComponents, { includeTtl: true });
+
+  // Safe fallback if Meta rejects optional message_send_ttl_seconds field on this WABA/version
+  if (!result.ok && result.data?.error?.code === 100 && String(result.data?.error?.message || '').includes('ttl')) {
+    result = await callMetaCloudApi(cfg, toNumber, primaryComponents, { includeTtl: false });
+  }
 
   // Automatic fallback: if template has no Copy Code button (Meta error 132000), retry body-only
   if (!result.ok && cfg.includeCopyButton && result.data?.error?.code === 132000) {
-    result = await callMetaCloudApi(cfg, toNumber, [bodyComponent]);
+    result = await callMetaCloudApi(cfg, toNumber, [bodyComponent], { includeTtl: true });
   }
 
   // Automatic fallback: if configured template fails with parameter/template error, retry approved 1-param astrojit_otp (en)
@@ -245,7 +273,7 @@ async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
       { type: 'body', parameters: [{ type: 'text', text: String(otp) }] },
       { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String(otp) }] },
     ];
-    result = await callMetaCloudApi({ ...cfg, templateName: 'astrojit_otp', langCode: 'en' }, toNumber, fallbackComponents);
+    result = await callMetaCloudApi({ ...cfg, templateName: 'astrojit_otp', langCode: 'en' }, toNumber, fallbackComponents, { includeTtl: true });
   }
 
   if (!result.ok) {
@@ -257,14 +285,16 @@ async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
     throw new Error(`Could not deliver WhatsApp OTP (${metaErr}). Please ensure this number is active on WhatsApp.`);
   }
 
+  const latencyMs = Date.now() - startedAt;
   const messageId = result.data?.messages?.[0]?.id || null;
-  console.log(`[WhatsApp OTP:${purpose}] Delivered to +${toNumber} (wamid: ${messageId})`);
+  console.log(`[WhatsApp OTP:${purpose}] Delivered to +${toNumber} in ${latencyMs}ms (wamid: ${messageId})`);
   return {
     sent: true,
     mode: 'whatsapp',
     channel: 'whatsapp',
     messageId,
     to: toNumber,
+    latencyMs,
   };
 }
 

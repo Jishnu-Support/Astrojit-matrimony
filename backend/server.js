@@ -434,6 +434,7 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
     const isWhatsAppLive = delivery.mode === 'whatsapp';
     const channelLabel = isWhatsAppLive ? 'WhatsApp' : delivery.mode === 'sms' ? 'SMS/Voice' : 'Demo';
     recordWhatsappOtpSpend(db, delivery);
+    const latencyNote = delivery?.latencyMs ? ` • ${delivery.latencyMs}ms` : '';
     logActivity({
       actorId: `reg-${cleanMobile}`,
       actorName: `+91 ${cleanMobile}`,
@@ -442,11 +443,14 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
       module: 'auth',
       severity: 'info',
       targetId: cleanMobile,
-      summary: `Registration OTP requested for ${role} mobile +91 ${cleanMobile}${draftLabel ? ` — ${draftLabel}` : ''} (Channel: ${channelLabel})`,
+      summary: `Registration OTP requested for ${role} mobile +91 ${cleanMobile}${draftLabel ? ` — ${draftLabel}` : ''} (Channel: ${channelLabel}${latencyNote})`,
       ip: req.ip,
       meta: hasDraft ? { mobile: cleanMobile, role, draftDetails: cleanDraft } : { mobile: cleanMobile, role },
     }, db);
-    writeDb(db);
+    // Return HTTP response immediately so user sees OTP input without waiting for disk/PG flush
+    setImmediate(() => {
+      try { writeDb(db); } catch (e) { console.error('Async writeDb after OTP failed:', e.message); }
+    });
 
     return res.json({
       success: true,
