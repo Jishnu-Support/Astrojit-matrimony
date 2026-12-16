@@ -643,15 +643,29 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
     }
   };
 
-  const handleInspectClient = async (mobile) => {
-    setSelectedClientMobile(mobile);
+  const handleInspectClient = async (lookupKey, fallbackClient = null) => {
+    const key = String(lookupKey || '').trim();
+    if (!key) {
+      if (fallbackClient) {
+        setSelectedClientMobile(fallbackClient.id || fallbackClient.name || 'client');
+        setClientProfile(fallbackClient);
+        setClientNotes([]);
+      }
+      return;
+    }
+    setSelectedClientMobile(key);
     setLoadingClient(true);
     try {
-      const data = await API.getClientProfileByMobile(mobile);
+      const data = await API.getClientProfileByMobile(key);
       setClientProfile(data.client || data);
       setClientNotes(data.consultationHistory || []);
     } catch (err) {
-      alert('Failed to load client details: ' + err.message);
+      if (fallbackClient) {
+        setClientProfile(fallbackClient);
+        setClientNotes([]);
+      } else {
+        alert('Failed to load client details: ' + err.message);
+      }
     } finally {
       setLoadingClient(false);
     }
@@ -1409,7 +1423,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                               <td className="py-2.5 px-2.5 text-right">
                                 <div className="flex items-center justify-end gap-1.5">
                                   <button
-                                    onClick={() => handleInspectClient(c.mobile)}
+                                    onClick={() => handleInspectClient(c.id || c.clientCode || c.mobile, c)}
                                     className="bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-500 hover:text-slate-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
                                   >
                                     {tr('Inspect Profile', 'விவரம் பார்')}
