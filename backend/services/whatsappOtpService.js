@@ -12,10 +12,11 @@ try {
 const otpCooldownMap = new Map(); // key: `${purpose}:${mobile}` -> timestamp ms
 const otpHourlyMap = new Map();   // key: mobile -> number[] timestamps within last hour
 
-const RESEND_COOLDOWN_MS = 60 * 1000;       // 60 seconds between resends
-const MAX_OTPS_PER_HOUR = 5;                // Max 5 OTPs per mobile per hour
+const RESEND_COOLDOWN_MS = 30 * 1000;       // 30 seconds between resends (fast retry)
+const MAX_OTPS_PER_HOUR = 8;                // Max 8 OTPs per mobile per hour
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const META_API_TIMEOUT_MS = 8000;           // 8s fail-fast timeout for Meta Cloud API
+const TWOFACTOR_TIMEOUT_MS = 8000;          // 8s fail-fast timeout for 2Factor.in SMS/Voice
 const OTP_TTL_SECONDS = 300;                // 5-minute TTL matching OTP expiry so expired OTPs aren't delivered late
 
 function getWhatsAppOtpConfig() {
@@ -37,6 +38,8 @@ function getWhatsAppOtpConfig() {
       : 1;
   const twoFactorApiKey = (process.env.TWOFACTOR_API_KEY || '').trim();
   const twoFactorTemplate = (process.env.TWOFACTOR_OTP_TEMPLATE || 'OTP1').trim();
+  // Default: 'whatsapp_primary' (WhatsApp ONLY first; SMS/Voice ONLY if WhatsApp fails/unavailable or user explicitly requests offline fallback)
+  const deliveryStrategy = (process.env.OTP_DELIVERY_STRATEGY || 'whatsapp_primary').trim().toLowerCase();
 
   const configured = Boolean(phoneNumberId && accessToken);
   const twoFactorConfigured = Boolean(twoFactorApiKey);
@@ -48,6 +51,7 @@ function getWhatsAppOtpConfig() {
     twoFactorConfigured,
     twoFactorApiKey,
     twoFactorTemplate,
+    deliveryStrategy,
     phoneNumberId,
     accessToken,
     templateName,
@@ -167,20 +171,31 @@ async function callTwoFactorSmsOtp(cfg, rawMobile, otp, purpose = 'login') {
   ];
 
   let lastData = null;
+  const startedAt = Date.now();
   for (const url of urls) {
-    const resp = await fetch(url, { method: 'GET' });
-    const data = await resp.json().catch(() => ({}));
-    lastData = data;
-    if (resp.ok && String(data?.Status || '').toLowerCase() === 'success') {
-      console.log(`[2Factor SMS OTP:${purpose}] Delivered to +91${clean10} (session: ${data.Details})`);
-      return {
-        sent: true,
-        mode: 'sms',
-        channel: 'sms',
-        provider: '2factor',
-        messageId: data.Details || null,
-        to: `91${clean10}`,
-      };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TWOFACTOR_TIMEOUT_MS);
+    try {
+      const resp = await fetch(url, { method: 'GET', signal: controller.signal });
+      const data = await resp.json().catch(() => ({}));
+      lastData = data;
+      if (resp.ok && String(data?.Status || '').toLowerCase() === 'success') {
+        const latencyMs = Date.now() - startedAt;
+        console.log(`[2Factor SMS OTP:${purpose}] Delivered to +91${clean10} in ${latencyMs}ms (session: ${data.Details})`);
+        return {
+          sent: true,
+          mode: 'sms',
+          channel: 'sms',
+          provider: '2factor',
+          messageId: data.Details || null,
+          to: `91${clean10}`,
+          latencyMs,
+        };
+      }
+    } catch (err) {
+      lastData = { Details: err?.name === 'AbortError' ? '2Factor timed out after 8s' : (err?.message || 'Network error') };
+    } finally {
+      clearTimeout(timer);
     }
   }
   const errMsg = lastData?.Details || '2Factor SMS OTP delivery failed';
@@ -192,7 +207,7 @@ async function callTwoFactorSmsOtp(cfg, rawMobile, otp, purpose = 'login') {
  * Send a 6-digit OTP via Meta WhatsApp Cloud API (Primary) with automatic 2Factor.in SMS OTP fallback.
  * If neither WhatsApp nor 2Factor is configured, returns { sent: false, mode: 'demo' } without failing.
  */
-async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
+async function sendWhatsAppOtp({ mobile, otp, purpose = 'login', preferredChannel = 'whatsapp' }) {
   const cfg = getWhatsAppOtpConfig();
 
   if (!cfg.whatsappLive && !cfg.twoFactorConfigured) {
@@ -204,8 +219,8 @@ async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
     };
   }
 
-  // If WhatsApp is not active/configured, send directly via 2Factor SMS OTP
-  if (!cfg.whatsappLive && cfg.twoFactorConfigured) {
+  // Explicit offline/no-WhatsApp fallback requested by user OR WhatsApp not configured -> use 2Factor SMS/Voice
+  if ((preferredChannel === 'sms' && cfg.twoFactorConfigured) || (!cfg.whatsappLive && cfg.twoFactorConfigured)) {
     return callTwoFactorSmsOtp(cfg, mobile, otp, purpose);
   }
 
@@ -255,47 +270,77 @@ async function sendWhatsAppOtp({ mobile, otp, purpose = 'login' }) {
     : [bodyComponent];
 
   const startedAt = Date.now();
-  let result = await callMetaCloudApi(cfg, toNumber, primaryComponents, { includeTtl: true });
 
-  // Safe fallback if Meta rejects optional message_send_ttl_seconds field on this WABA/version
-  if (!result.ok && result.data?.error?.code === 100 && String(result.data?.error?.message || '').includes('ttl')) {
-    result = await callMetaCloudApi(cfg, toNumber, primaryComponents, { includeTtl: false });
+  const sendViaMeta = async () => {
+    let result = await callMetaCloudApi(cfg, toNumber, primaryComponents, { includeTtl: true });
+    if (!result.ok && result.data?.error?.code === 100 && String(result.data?.error?.message || '').includes('ttl')) {
+      result = await callMetaCloudApi(cfg, toNumber, primaryComponents, { includeTtl: false });
+    }
+    if (!result.ok && cfg.includeCopyButton && result.data?.error?.code === 132000) {
+      result = await callMetaCloudApi(cfg, toNumber, [bodyComponent], { includeTtl: true });
+    }
+    if (!result.ok && cfg.templateName !== 'astrojit_otp' && [132000, 132001, 132018].includes(result.data?.error?.code)) {
+      const fallbackComponents = [
+        { type: 'body', parameters: [{ type: 'text', text: String(otp) }] },
+        { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String(otp) }] },
+      ];
+      result = await callMetaCloudApi({ ...cfg, templateName: 'astrojit_otp', langCode: 'en' }, toNumber, fallbackComponents, { includeTtl: true });
+    }
+    if (!result.ok) {
+      const metaErr = result.data?.error?.error_user_msg || result.data?.error?.message || `Meta API HTTP ${result.status}`;
+      throw new Error(metaErr);
+    }
+    const latencyMs = Date.now() - startedAt;
+    const messageId = result.data?.messages?.[0]?.id || null;
+    console.log(`[WhatsApp OTP:${purpose}] Delivered to +${toNumber} in ${latencyMs}ms (wamid: ${messageId})`);
+    return {
+      sent: true,
+      mode: 'whatsapp',
+      channel: 'whatsapp',
+      messageId,
+      to: toNumber,
+      latencyMs,
+    };
+  };
+
+  // Optional dual mode ONLY if explicitly enabled via OTP_DELIVERY_STRATEGY=dual
+  if (cfg.twoFactorConfigured && cfg.deliveryStrategy === 'dual') {
+    const [smsRes, waRes] = await Promise.allSettled([
+      callTwoFactorSmsOtp(cfg, mobile, otp, purpose),
+      sendViaMeta(),
+    ]);
+
+    const smsOk = smsRes.status === 'fulfilled' && smsRes.value?.sent;
+    const waOk = waRes.status === 'fulfilled' && waRes.value?.sent;
+
+    if (smsOk && waOk) {
+      return {
+        sent: true,
+        mode: 'dual',
+        channel: 'SMS/Voice + WhatsApp',
+        messageId: smsRes.value.messageId || waRes.value.messageId,
+        whatsappMessageId: waRes.value.messageId,
+        to: toNumber,
+        latencyMs: Math.min(smsRes.value.latencyMs || 0, waRes.value.latencyMs || 0) || (Date.now() - startedAt),
+      };
+    }
+    if (smsOk) return smsRes.value;
+    if (waOk) return waRes.value;
+
+    const errSummary = `${smsRes.reason?.message || 'SMS failed'} | ${waRes.reason?.message || 'WhatsApp failed'}`;
+    throw new Error(`Could not deliver OTP (${errSummary}). Please try again.`);
   }
 
-  // Automatic fallback: if template has no Copy Code button (Meta error 132000), retry body-only
-  if (!result.ok && cfg.includeCopyButton && result.data?.error?.code === 132000) {
-    result = await callMetaCloudApi(cfg, toNumber, [bodyComponent], { includeTtl: true });
-  }
-
-  // Automatic fallback: if configured template fails with parameter/template error, retry approved 1-param astrojit_otp (en)
-  if (!result.ok && cfg.templateName !== 'astrojit_otp' && [132000, 132001, 132018].includes(result.data?.error?.code)) {
-    const fallbackComponents = [
-      { type: 'body', parameters: [{ type: 'text', text: String(otp) }] },
-      { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String(otp) }] },
-    ];
-    result = await callMetaCloudApi({ ...cfg, templateName: 'astrojit_otp', langCode: 'en' }, toNumber, fallbackComponents, { includeTtl: true });
-  }
-
-  if (!result.ok) {
-    const metaErr = result.data?.error?.error_user_msg || result.data?.error?.message || `Meta API HTTP ${result.status}`;
-    console.warn(`[WhatsApp OTP:${purpose}] Meta Cloud API error for ${toNumber} (${metaErr}) — attempting 2Factor SMS fallback...`);
-    if (cfg.twoFactorConfigured) {
+  // PRIMARY MODE (Default): WhatsApp FIRST — avoid voice/SMS unless WhatsApp is unavailable/fails
+  try {
+    return await sendViaMeta();
+  } catch (metaErr) {
+    console.warn(`[WhatsApp OTP:${purpose}] Meta Cloud API failed for ${toNumber} (${metaErr.message}) — falling back to 2Factor SMS/Voice...`);
+    if (cfg.twoFactorConfigured && cfg.deliveryStrategy !== 'whatsapp_only') {
       return callTwoFactorSmsOtp(cfg, mobile, otp, purpose);
     }
-    throw new Error(`Could not deliver WhatsApp OTP (${metaErr}). Please ensure this number is active on WhatsApp.`);
+    throw new Error(`Could not deliver WhatsApp OTP (${metaErr.message}). Please ensure this number is active on WhatsApp.`);
   }
-
-  const latencyMs = Date.now() - startedAt;
-  const messageId = result.data?.messages?.[0]?.id || null;
-  console.log(`[WhatsApp OTP:${purpose}] Delivered to +${toNumber} in ${latencyMs}ms (wamid: ${messageId})`);
-  return {
-    sent: true,
-    mode: 'whatsapp',
-    channel: 'whatsapp',
-    messageId,
-    to: toNumber,
-    latencyMs,
-  };
 }
 
 module.exports = {

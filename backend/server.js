@@ -358,7 +358,9 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
     const draftLabel = cleanDraft.name || cleanDraft.shopName || '';
     const hasDraft = Object.keys(cleanDraft).length > 0;
 
-    const rateCheck = checkOtpRateLimit(cleanMobile, 'register');
+    const preferredChannel = req.body?.preferredChannel === 'sms' ? 'sms' : 'whatsapp';
+    const ratePurpose = preferredChannel === 'sms' ? 'register_sms_fallback' : 'register';
+    const rateCheck = checkOtpRateLimit(cleanMobile, ratePurpose);
     if (!rateCheck.allowed) {
       return res.status(429).json({ error: rateCheck.error || 'Please wait before requesting another OTP.' });
     }
@@ -394,8 +396,12 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
       });
     }
 
-    // Generate random 6-digit OTP
-    const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    // Reuse existing unexpired OTP if user is switching to offline SMS/Voice fallback so either code works
+    const prevRegOtp = registrationOtpStore.get(cleanMobile);
+    const generatedOtp =
+      preferredChannel === 'sms' && prevRegOtp && Date.now() < prevRegOtp.expiresAt
+        ? prevRegOtp.otp
+        : Math.floor(100000 + Math.random() * 900000).toString();
 
     let delivery = { sent: false, mode: 'demo', channel: 'demo' };
     try {
@@ -403,6 +409,7 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
         mobile: cleanMobile,
         otp: generatedOtp,
         purpose: 'register',
+        preferredChannel,
       });
     } catch (waErr) {
       logActivity({
@@ -423,16 +430,17 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
       });
     }
 
-    recordOtpSend(cleanMobile, 'register');
+    recordOtpSend(cleanMobile, ratePurpose);
     registrationOtpStore.set(cleanMobile, {
       otp: generatedOtp,
-      expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes validity
+      expiresAt: Date.now() + 15 * 60 * 1000, // 15 minutes validity
       verified: false,
     });
 
     const isLiveDelivered = Boolean(delivery?.sent);
+    const isDualLive = delivery.mode === 'dual';
     const isWhatsAppLive = delivery.mode === 'whatsapp';
-    const channelLabel = isWhatsAppLive ? 'WhatsApp' : delivery.mode === 'sms' ? 'SMS/Voice' : 'Demo';
+    const channelLabel = isDualLive ? 'SMS/Voice + WhatsApp' : isWhatsAppLive ? 'WhatsApp' : delivery.mode === 'sms' ? 'SMS/Voice' : 'Demo';
     recordWhatsappOtpSpend(db, delivery);
     const latencyNote = delivery?.latencyMs ? ` • ${delivery.latencyMs}ms` : '';
     logActivity({
@@ -455,7 +463,10 @@ app.post('/api/auth/register-otp/send', async (req, res) => {
     return res.json({
       success: true,
       channel: delivery.channel || (isLiveDelivered ? delivery.mode : 'demo'),
-      message: isWhatsAppLive
+      cooldownSeconds: 30,
+      message: isDualLive
+        ? `Verification OTP sent to +91 ${cleanMobile} via SMS/Voice & WhatsApp`
+        : isWhatsAppLive
         ? `Verification OTP sent to your WhatsApp (+91 ${cleanMobile})`
         : delivery.mode === 'sms'
         ? `Verification OTP sent to +91 ${cleanMobile} (SMS / Voice Call)`
@@ -520,19 +531,32 @@ app.post('/api/auth/login-otp/send', async (req, res) => {
     const cleanMobile = isCompany ? mobile.trim() : clean10DigitMobile(mobile);
 
     let account = null;
+    let resolvedRole = role;
+    const findByMobile = (arr) => (arr || []).find((u) => clean10DigitMobile(u.mobile) === cleanMobile || clean10DigitMobile(u.username) === cleanMobile);
     if (isCompany) {
       account = findCompanyAdmin(db, cleanMobile);
-    } else if (role === 'client') {
-      account = db.clients.find((c) => clean10DigitMobile(c.mobile) === cleanMobile || clean10DigitMobile(c.username) === cleanMobile);
-    } else if (role === 'astrologer') {
-      account = db.astrologers.find((a) => clean10DigitMobile(a.mobile) === cleanMobile || clean10DigitMobile(a.username) === cleanMobile);
-    } else if (role === 'vendor') {
-      account = db.vendors.find((v) => clean10DigitMobile(v.mobile) === cleanMobile || clean10DigitMobile(v.username) === cleanMobile);
+      resolvedRole = 'company';
+    } else {
+      // Check requested role first, then auto-detect across astrologer / client / vendor so users never get "not registered" due to wrong tab
+      const order = role === 'astrologer'
+        ? ['astrologer', 'client', 'vendor']
+        : role === 'vendor'
+        ? ['vendor', 'astrologer', 'client']
+        : ['client', 'astrologer', 'vendor'];
+      for (const r of order) {
+        const list = r === 'astrologer' ? db.astrologers : r === 'vendor' ? db.vendors : db.clients;
+        const found = findByMobile(list);
+        if (found) {
+          account = found;
+          resolvedRole = r;
+          break;
+        }
+      }
     }
 
     if (!account) {
       return res.status(404).json({
-        error: `No registered ${role} account found with mobile number ${cleanMobile}. Please check or register first.`,
+        error: `No registered account found with mobile number ${cleanMobile}. Please register first.`,
       });
     }
 
@@ -560,14 +584,16 @@ app.post('/api/auth/login-otp/send', async (req, res) => {
     }
 
     recordOtpSend(deliveryMobile || cleanMobile, 'login');
-    if (delivery?.sent && delivery?.mode === 'whatsapp') {
+    if (delivery?.sent && (delivery?.mode === 'whatsapp' || delivery?.mode === 'dual')) {
       recordWhatsappOtpSpend(db, delivery);
-      writeDb(db);
+      setImmediate(() => {
+        try { writeDb(db); } catch {}
+      });
     }
     loginOtpStore.set(cleanMobile, {
       otp: generatedOtp,
-      expiresAt: Date.now() + 5 * 60 * 1000,
-      role,
+      expiresAt: Date.now() + 15 * 60 * 1000,
+      role: resolvedRole,
       attempts: 0,
     });
 
@@ -575,11 +601,14 @@ app.post('/api/auth/login-otp/send', async (req, res) => {
     return res.json({
       success: true,
       channel: delivery.channel,
-      cooldownSeconds: 60,
-      message: delivery.mode === 'whatsapp'
-        ? `Login OTP sent to your WhatsApp (+91 ${deliveryMobile}). Valid for 5 minutes.`
+      resolvedRole,
+      cooldownSeconds: 30,
+      message: delivery.mode === 'dual'
+        ? `Login OTP sent to +91 ${deliveryMobile} via SMS/Voice & WhatsApp. Valid for 15 minutes.`
+        : delivery.mode === 'whatsapp'
+        ? `Login OTP sent to your WhatsApp (+91 ${deliveryMobile}). Valid for 15 minutes.`
         : delivery.mode === 'sms'
-        ? `Login OTP sent to +91 ${deliveryMobile} (SMS / Voice Call). Valid for 5 minutes.`
+        ? `Login OTP sent to +91 ${deliveryMobile} (SMS / Voice Call). Valid for 15 minutes.`
         : `Login OTP generated for +91 ${deliveryMobile || cleanMobile} (Demo mode — configure WhatsApp or 2Factor in backend/.env for live delivery).`,
       ...(isLive ? {} : { demoOtp: generatedOtp }),
     });
@@ -642,41 +671,23 @@ app.post('/api/auth/login-otp/verify', (req, res) => {
       }
     }
 
-    if (role === 'client') {
-      const client = db.clients.find((c) => clean10DigitMobile(c.mobile) === cleanMobile || clean10DigitMobile(c.username) === cleanMobile);
-      if (client) {
-        const token = generateToken(client, 'client');
-        const { passwordHash: _, ...clientData } = client;
-        return res.json({
-          message: 'Client login successful via OTP',
-          token,
-          user: { ...clientData, role: 'client', username: client.username || client.mobile },
-        });
-      }
-    }
+    const effectiveRole = record?.role || role;
+    const roleOrder = effectiveRole === 'astrologer'
+      ? ['astrologer', 'client', 'vendor']
+      : effectiveRole === 'vendor'
+      ? ['vendor', 'astrologer', 'client']
+      : ['client', 'astrologer', 'vendor'];
 
-    if (role === 'astrologer') {
-      const astro = db.astrologers.find((a) => clean10DigitMobile(a.mobile) === cleanMobile || clean10DigitMobile(a.username) === cleanMobile);
-      if (astro) {
-        const token = generateToken(astro, 'astrologer');
-        const { passwordHash: _, ...astroData } = astro;
+    for (const r of roleOrder) {
+      const list = r === 'astrologer' ? db.astrologers : r === 'vendor' ? db.vendors : db.clients;
+      const acct = (list || []).find((u) => clean10DigitMobile(u.mobile) === cleanMobile || clean10DigitMobile(u.username) === cleanMobile);
+      if (acct) {
+        const token = generateToken(acct, r);
+        const { passwordHash: _, ...acctData } = acct;
         return res.json({
-          message: 'Astrologer login successful via OTP',
+          message: `${r.charAt(0).toUpperCase() + r.slice(1)} login successful via OTP`,
           token,
-          user: { ...astroData, role: 'astrologer', username: astro.username || astro.mobile },
-        });
-      }
-    }
-
-    if (role === 'vendor') {
-      const vendor = db.vendors.find((v) => clean10DigitMobile(v.mobile) === cleanMobile || clean10DigitMobile(v.username) === cleanMobile);
-      if (vendor) {
-        const token = generateToken(vendor, 'vendor');
-        const { passwordHash: _, ...vendorData } = vendor;
-        return res.json({
-          message: 'Vendor login successful via OTP',
-          token,
-          user: { ...vendorData, role: 'vendor', username: vendor.username || vendor.mobile },
+          user: { ...acctData, role: r, username: acct.username || acct.mobile },
         });
       }
     }
@@ -1021,74 +1032,45 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(401).json({ error: 'Invalid username and password.' });
     }
 
-    if (role === 'client') {
-      const client = db.clients.find((c) => {
-        const cMob = clean10DigitMobile(c.mobile || c.username);
-        return c.mobile === cleanMobile || c.username === cleanMobile || (cMob && cMob === cleanMobile);
+    // Smart cross-role password login: check selected role first, then auto-detect across astrologer / client / vendor
+    const loginRoleOrder = role === 'astrologer'
+      ? ['astrologer', 'client', 'vendor']
+      : role === 'vendor'
+      ? ['vendor', 'astrologer', 'client']
+      : ['client', 'astrologer', 'vendor'];
+
+    let matchedAccount = null;
+    let matchedRole = null;
+    for (const r of loginRoleOrder) {
+      const list = r === 'astrologer' ? db.astrologers : r === 'vendor' ? db.vendors : db.clients;
+      const found = (list || []).find((u) => {
+        const uMob = clean10DigitMobile(u.mobile || u.username);
+        return u.mobile === cleanMobile || u.username === cleanMobile || (uMob && uMob === cleanMobile);
       });
-      if (!client) {
-        return res.status(401).json({ error: 'Invalid username and password.' });
+      if (found) {
+        if (found.status === 'inactive' || found.status === 'disabled') {
+          return res.status(403).json({ error: 'This account is currently inactive. Please contact Astrojit support (+91 95668 23219).' });
+        }
+        const isMatch = (found.passwordHash && bcrypt.compareSync(password, found.passwordHash)) || isOtpMatch;
+        if (isMatch) {
+          matchedAccount = found;
+          matchedRole = r;
+          break;
+        }
       }
+    }
 
-      const isMatch = bcrypt.compareSync(password, client.passwordHash) || isOtpMatch;
-      if (!isMatch) {
-        return res.status(401).json({ error: 'Invalid username and password.' });
-      }
-
-      const token = generateToken(client, 'client');
-      const { passwordHash: _, ...clientData } = client;
+    if (matchedAccount && matchedRole) {
+      const token = generateToken(matchedAccount, matchedRole);
+      const { passwordHash: _, ...acctData } = matchedAccount;
       return res.json({
-        message: 'Client login successful',
+        message: `${matchedRole.charAt(0).toUpperCase() + matchedRole.slice(1)} login successful`,
         token,
-        user: { ...clientData, role: 'client', username: client.username || client.mobile },
+        user: { ...acctData, role: matchedRole, username: matchedAccount.username || matchedAccount.mobile },
       });
     }
 
-    if (role === 'astrologer') {
-      const astro = db.astrologers.find((a) => {
-        const aMob = clean10DigitMobile(a.mobile || a.username);
-        return a.mobile === cleanMobile || a.username === cleanMobile || (aMob && aMob === cleanMobile);
-      });
-      if (!astro) {
-        return res.status(401).json({ error: 'Invalid username and password.' });
-      }
-
-      const isMatch = bcrypt.compareSync(password, astro.passwordHash) || isOtpMatch;
-      if (!isMatch) {
-        return res.status(401).json({ error: 'Invalid username and password.' });
-      }
-
-      const token = generateToken(astro, 'astrologer');
-      const { passwordHash: _, ...astroData } = astro;
-      return res.json({
-        message: 'Astrologer login successful',
-        token,
-        user: { ...astroData, role: 'astrologer', username: astro.username || astro.mobile },
-      });
-    }
-
-    if (role === 'vendor') {
-      const vendor = db.vendors.find((v) => {
-        const vMob = clean10DigitMobile(v.mobile || v.username);
-        return v.mobile === cleanMobile || v.username === cleanMobile || (vMob && vMob === cleanMobile);
-      });
-      if (!vendor) {
-        return res.status(401).json({ error: 'Invalid username and password.' });
-      }
-
-      const isMatch = bcrypt.compareSync(password, vendor.passwordHash) || isOtpMatch;
-      if (!isMatch) {
-        return res.status(401).json({ error: 'Invalid username and password.' });
-      }
-
-      const token = generateToken(vendor, 'vendor');
-      const { passwordHash: _, ...vendorData } = vendor;
-      return res.json({
-        message: 'Vendor login successful',
-        token,
-        user: { ...vendorData, role: 'vendor', username: vendor.username || vendor.mobile },
-      });
-    }
+    return res.status(401).json({ error: 'Invalid mobile number or password.' });
 
     return res.status(400).json({ error: 'Invalid role specified.' });
   } catch (error) {

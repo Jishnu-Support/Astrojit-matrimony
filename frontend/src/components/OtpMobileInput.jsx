@@ -63,7 +63,7 @@ export default function OtpMobileInput({
     return draft;
   };
 
-  const handleSendOtp = async () => {
+  const handleSendOtp = async (preferredChannel = 'whatsapp') => {
     if (!mobile || mobile.length !== 10) {
       setFeedback({ type: 'error', text: 'Please enter a valid 10-digit mobile number first.' });
       return;
@@ -72,10 +72,10 @@ export default function OtpMobileInput({
     setFeedback(null);
     try {
       const draftDetails = collectFormDraftDetails();
-      const res = await API.sendRegisterOtp({ mobile, role, draftDetails });
+      const res = await API.sendRegisterOtp({ mobile, role, draftDetails, preferredChannel });
       setOtpSent(true);
       setDemoOtp(res.demoOtp || '');
-      setCountdown(60);
+      setCountdown(res.cooldownSeconds || 30);
       setFeedback({
         type: 'success',
         text: res.message || `OTP sent to +91 ${mobile}`,
@@ -176,7 +176,7 @@ export default function OtpMobileInput({
           {!isVerified && (
             <button
               type="button"
-              onClick={handleSendOtp}
+              onClick={() => handleSendOtp('whatsapp')}
               disabled={isSending || countdown > 0 || mobile.length !== 10}
               className={`px-3.5 py-2 rounded-xl text-white font-bold text-xs transition-all shadow-xs cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${btnBgClass}`}
             >
@@ -226,6 +226,20 @@ export default function OtpMobileInput({
               {isVerifying ? 'Verifying...' : 'Verify OTP'}
             </button>
           </div>
+
+          {countdown <= 10 && (
+            <div className="flex items-center justify-between pt-1 text-[10.5px] text-slate-500 dark:text-stone-400">
+              <span>WhatsApp unavailable or offline?</span>
+              <button
+                type="button"
+                disabled={isSending}
+                onClick={() => handleSendOtp('sms')}
+                className="font-bold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer disabled:opacity-50"
+              >
+                Get OTP via Call / SMS
+              </button>
+            </div>
+          )}
         </div>
       )}
 
