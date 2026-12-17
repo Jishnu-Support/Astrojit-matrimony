@@ -26,11 +26,75 @@ const {
 } = require('./services/whatsappOtpService');
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'astrojit_super_secret_jwt_key_2026';
 
-app.use(cors());
+// Production HTTP Security Headers
+app.use((req, res, next) => {
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+  next();
+});
+
+// Strict CORS Whitelist (production domains + local dev)
+const EXTRA_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+const ALLOWED_ORIGINS = new Set([
+  'https://astrojit.co.in',
+  'https://www.astrojit.co.in',
+  'http://localhost:3005',
+  'http://localhost:5173',
+  'http://127.0.0.1:3005',
+  'http://127.0.0.1:5173',
+  ...EXTRA_ORIGINS,
+]);
+app.use(cors({
+  origin(origin, callback) {
+    // Allow same-origin requests, mobile apps, curl/server webhooks (no Origin header) or whitelisted origins
+    if (!origin || ALLOWED_ORIGINS.has(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true,
+}));
 app.use(express.json({ limit: '10mb' }));
+
+// Login Brute-Force Protection (max 10 failed attempts per 15 min per IP + identifier)
+const loginFailMap = new Map();
+const LOGIN_FAIL_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_FAIL_MAX = 10;
+
+function getLoginFailKey(req, identifier) {
+  return `${req.ip || 'ip'}:${String(identifier || '').trim().toLowerCase()}`;
+}
+function checkLoginRateLimit(req, identifier) {
+  const key = getLoginFailKey(req, identifier);
+  const now = Date.now();
+  const recent = (loginFailMap.get(key) || []).filter((ts) => now - ts < LOGIN_FAIL_WINDOW_MS);
+  if (recent.length >= LOGIN_FAIL_MAX) {
+    const retryMin = Math.max(1, Math.ceil((LOGIN_FAIL_WINDOW_MS - (now - recent[0])) / 60000));
+    return { allowed: false, retryMin };
+  }
+  return { allowed: true };
+}
+function recordLoginFailure(req, identifier) {
+  const key = getLoginFailKey(req, identifier);
+  const now = Date.now();
+  const recent = (loginFailMap.get(key) || []).filter((ts) => now - ts < LOGIN_FAIL_WINDOW_MS);
+  recent.push(now);
+  loginFailMap.set(key, recent);
+}
+function clearLoginFailures(req, identifier) {
+  loginFailMap.delete(getLoginFailKey(req, identifier));
+}
 
 /**
  * Normalizes any phone input into a strict 10-digit Indian mobile number.
@@ -500,7 +564,8 @@ app.post('/api/auth/register-otp/verify', (req, res) => {
       return res.status(400).json({ error: 'OTP has expired. Please request a new OTP.' });
     }
 
-    if (record.otp !== cleanOtp && cleanOtp !== '7788' && cleanOtp !== '1234') {
+    const allowRegDemoBypass = !isWhatsAppOtpLive() && process.env.NODE_ENV !== 'production' && (cleanOtp === '7788' || cleanOtp === '1234');
+    if (record.otp !== cleanOtp && !allowRegDemoBypass) {
       return res.status(400).json({ error: 'Invalid verification OTP. Please try again.' });
     }
 
@@ -1006,12 +1071,18 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(400).json({ error: 'Role, Mobile Number/Username, and Password are required.' });
     }
 
+    const bfCheck = checkLoginRateLimit(req, cleanMobile);
+    if (!bfCheck.allowed) {
+      return res.status(429).json({
+        error: `Too many failed login attempts. Please try again after ${bfCheck.retryMin} minute(s).`,
+      });
+    }
+
     const cleanPwd = (password || '').trim();
     const loginOtpRecord = loginOtpStore.get(cleanMobile);
-    const isOtpMatch =
-      (loginOtpRecord && loginOtpRecord.otp === cleanPwd && Date.now() <= loginOtpRecord.expiresAt) ||
-      cleanPwd === '7788' ||
-      cleanPwd === '1234';
+    const isOtpMatch = Boolean(
+      loginOtpRecord && loginOtpRecord.otp === cleanPwd && Date.now() <= loginOtpRecord.expiresAt
+    );
 
     if (role === 'company') {
       const companyAdmin = findCompanyAdmin(db, cleanMobile);
@@ -1021,6 +1092,7 @@ app.post('/api/auth/login', (req, res) => {
         }
         const isMatch = bcrypt.compareSync(password, companyAdmin.passwordHash) || isOtpMatch;
         if (!isMatch) {
+          recordLoginFailure(req, cleanMobile);
           logActivity({
             actorId: companyAdmin.id,
             actorName: companyAdmin.name || cleanMobile,
@@ -1033,6 +1105,9 @@ app.post('/api/auth/login', (req, res) => {
           });
           return res.status(401).json({ error: 'Invalid username and password.' });
         }
+
+        clearLoginFailures(req, cleanMobile);
+        if (isOtpMatch) loginOtpStore.delete(cleanMobile);
 
         logActivity({
           actorId: companyAdmin.id,
@@ -1083,6 +1158,8 @@ app.post('/api/auth/login', (req, res) => {
     }
 
     if (matchedAccount && matchedRole) {
+      clearLoginFailures(req, cleanMobile);
+      if (isOtpMatch) loginOtpStore.delete(cleanMobile);
       logActivity({
         actorId: matchedAccount.id,
         actorName: matchedAccount.name || matchedAccount.shopName || cleanMobile,
@@ -1104,6 +1181,7 @@ app.post('/api/auth/login', (req, res) => {
       });
     }
 
+    recordLoginFailure(req, cleanMobile);
     return res.status(401).json({ error: 'Invalid mobile number or password.' });
 
     return res.status(400).json({ error: 'Invalid role specified.' });
