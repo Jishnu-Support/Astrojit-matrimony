@@ -548,7 +548,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
             </tbody>
           </table>
           <div className="bg-[#FDFBF7] border-t border-stone-300 px-2.5 py-1.5 text-[11.2px] grid grid-cols-3 gap-2">
-            <div><strong>{isTa ? 'ரஜ்ஜு ஆய்வு:' : 'Rajju:'}</strong> {tp.rajjuAnalysis?.hasDosha ? `${isTa ? 'தோஷம்' : 'Dosha'} (${tp.rajjuAnalysis.limbAfflicted})` : (isTa ? 'சுபம் (இல்லை)' : 'Clear (No Dosha)')}</div>
+            <div><strong>{isTa ? 'ரஜ்ஜு ஆய்வு:' : 'Rajju:'}</strong> {tp.rajjuAnalysis?.hasDosha ? `${isTa ? 'தோஷம்' : 'Dosha'} (${isTa ? ({ siro: 'சிரசு', head: 'சிரசு', kanta: 'கண்டம்', neck: 'கண்டம்', udhara: 'உதரம்', stomach: 'உதரம்', kati: 'கடி', thigh: 'கடி', pada: 'பாதம்', foot: 'பாதம்' }[String(tp.rajjuAnalysis.limbAfflicted || '').toLowerCase()] || tp.rajjuAnalysis.limbAfflicted) : tp.rajjuAnalysis.limbAfflicted})` : (isTa ? 'சுபம் (இல்லை)' : 'Clear (No Dosha)')}</div>
             <div><strong>{isTa ? 'வேதை ஆய்வு:' : 'Vedha:'}</strong> {tp.vedhaAnalysis?.hasVedha ? (isTa ? 'வேதை உள்ளது' : 'Vedha Present') : (isTa ? 'சுபம் (இல்லை)' : 'Clear (No Vedha)')}</div>
             <div><strong>{isTa ? 'சுப ஷஷ்டாஷ்டகம்:' : 'Subha 6/8:'}</strong> {tp.subhaShashtashtakam?.isSubhaShashtashtakam ? (isTa ? 'உள்ளது' : 'Yes') : (isTa ? 'இல்லை' : 'No')}</div>
           </div>
@@ -568,13 +568,32 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-200">
-              {kootas.map((k, i) => (
-                <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                  <td className="py-1 px-2 font-bold text-[#7A1A22] w-32">{k.name || k.koota}</td>
-                  <td className="py-1 px-2 text-center font-mono font-black w-20">{k.obtained} / {k.total ?? k.max}</td>
-                  <td className="py-1 px-2 text-stone-700">{k.desc || '---'}</td>
-                </tr>
-              ))}
+              {kootas.map((k, i) => {
+                const rawName = String(k.name || k.koota || '').trim();
+                const normKey = rawName.toLowerCase().replace(/[^a-z]/g, '');
+                const ASHTAKOOTA_TA = {
+                  varna: { nameTa: 'வர்ணம்', descTa: 'தொழில் மற்றும் ஆன்மீக மனப்பான்மை பொருத்தம்' },
+                  vashya: { nameTa: 'வசியம்', descTa: 'இருவரிடையேயான பரஸ்பர ஈர்ப்பு மற்றும் பிணைப்பு' },
+                  tara: { nameTa: 'தாரா (தினப் பொருத்தம்)', descTa: 'ஆரோக்கியம், ஆயுள் மற்றும் அதிர்ஷ்ட ஒற்றுமை' },
+                  yoni: { nameTa: 'யோனி', descTa: 'உடல் நலம் மற்றும் தாம்பத்ய இணக்கம்' },
+                  grahamaitri: { nameTa: 'கிரக மைத்ரி', descTa: 'நட்பு, மனப்பொருத்தம் மற்றும் அறிவுசார் புரிதல்' },
+                  maitri: { nameTa: 'கிரக மைத்ரி', descTa: 'நட்பு, மனப்பொருத்தம் மற்றும் அறிவுசார் புரிதல்' },
+                  gana: { nameTa: 'கணம்', descTa: 'குணாதிசயம் மற்றும் நடத்தை ஒற்றுமை' },
+                  bhakoot: { nameTa: 'பகூடம் (ராசிப் பொருத்தம்)', descTa: 'குடும்ப நலம், செல்வம் மற்றும் உணர்ச்சிப் பிணைப்பு' },
+                  bhakoota: { nameTa: 'பகூடம் (ராசிப் பொருத்தம்)', descTa: 'குடும்ப நலம், செல்வம் மற்றும் உணர்ச்சிப் பிணைப்பு' },
+                  nadi: { nameTa: 'நாடி', descTa: 'மரபணு, உடல் நலம் மற்றும் சந்ததி விருத்தி' },
+                };
+                const taInfo = ASHTAKOOTA_TA[normKey];
+                const kName = isTa ? (k.nameTa || k.nameTamil || taInfo?.nameTa || rawName) : rawName;
+                const kDesc = isTa ? (k.descTa || k.descTamil || taInfo?.descTa || k.desc || '---') : (k.desc || '---');
+                return (
+                  <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
+                    <td className="py-1 px-2 font-bold text-[#7A1A22] w-36">{kName}</td>
+                    <td className="py-1 px-2 text-center font-mono font-black w-20">{k.obtained} / {k.total ?? k.max}</td>
+                    <td className="py-1 px-2 text-stone-700">{kDesc}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -586,8 +605,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         <div className="p-2.5 space-y-2 text-[11px]">
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: isTa ? 'மணமகள் (Bride)' : 'Bride (Female)', data: guja?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் செவ்வாய் சக்கரம்' : 'Bride Kuja Chart' },
-              { label: isTa ? 'மணமகன் (Groom)' : 'Groom (Male)', data: guja?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் செவ்வாய் சக்கரம்' : 'Groom Kuja Chart' }
+              { label: isTa ? 'மணமகள்' : 'Bride (Female)', data: guja?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் செவ்வாய் சக்கரம்' : 'Bride Kuja Chart' },
+              { label: isTa ? 'மணமகன்' : 'Groom (Male)', data: guja?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் செவ்வாய் சக்கரம்' : 'Groom Kuja Chart' }
             ].map((side, idx) => (
               <div key={idx} className="space-y-1 border border-stone-200 rounded p-2 bg-white">
                 <div className={`font-black ${side.cls}`}>{side.label}: {isTa ? side.data?.verdictTamil : side.data?.verdict}</div>
@@ -647,8 +666,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         <div className="p-2.5 space-y-2 text-[11px]">
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: isTa ? 'மணமகள் (Bride)' : 'Bride (Female)', data: rk?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் ராகு-கேது சக்கரம்' : 'Bride Rahu-Ketu Chart' },
-              { label: isTa ? 'மணமகன் (Groom)' : 'Groom (Male)', data: rk?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் ராகு-கேது சக்கரம்' : 'Groom Rahu-Ketu Chart' }
+              { label: isTa ? 'மணமகள்' : 'Bride (Female)', data: rk?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் ராகு-கேது சக்கரம்' : 'Bride Rahu-Ketu Chart' },
+              { label: isTa ? 'மணமகன்' : 'Groom (Male)', data: rk?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் ராகு-கேது சக்கரம்' : 'Groom Rahu-Ketu Chart' }
             ].map((side, idx) => (
               <div key={idx} className="space-y-1 border border-stone-200 rounded p-2 bg-white">
                 <div className={`font-black ${side.cls}`}>{side.label}: {isTa ? side.data?.verdictTamil : side.data?.verdict}</div>
@@ -698,8 +717,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         <div className="p-2.5 text-[11px] space-y-2">
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: isTa ? 'மணமகள் (Bride)' : 'Bride (Female)', data: puthra?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் புத்திர ஸ்தான சக்கரம்' : 'Bride 5th House Chart' },
-              { label: isTa ? 'மணமகன் (Groom)' : 'Groom (Male)', data: puthra?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் புத்திர ஸ்தான சக்கரம்' : 'Groom 5th House Chart' }
+              { label: isTa ? 'மணமகள்' : 'Bride (Female)', data: puthra?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் புத்திர ஸ்தான சக்கரம்' : 'Bride 5th House Chart' },
+              { label: isTa ? 'மணமகன்' : 'Groom (Male)', data: puthra?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் புத்திர ஸ்தான சக்கரம்' : 'Groom 5th House Chart' }
             ].map((side, idx) => (
               <div key={idx} className="space-y-1 border border-stone-200 rounded p-2 bg-white">
                 <div className={`font-black ${side.cls}`}>{side.label}: {isTa ? side.data?.statusTa : side.data?.status} ({side.data?.score ?? '-'}/100)</div>
@@ -731,8 +750,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         <div className="p-2.5 space-y-2 text-[11px]">
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: isTa ? 'மணமகள் (Bride)' : 'Bride (Female)', data: paksha?.girl, borderCls: 'border-rose-200 bg-rose-50/30', titleCls: 'text-rose-900' },
-              { label: isTa ? 'மணமகன் (Groom)' : 'Groom (Male)', data: paksha?.boy, borderCls: 'border-indigo-200 bg-indigo-50/30', titleCls: 'text-indigo-900' }
+              { label: isTa ? 'மணமகள்' : 'Bride (Female)', data: paksha?.girl, borderCls: 'border-rose-200 bg-rose-50/30', titleCls: 'text-rose-900' },
+              { label: isTa ? 'மணமகன்' : 'Groom (Male)', data: paksha?.boy, borderCls: 'border-indigo-200 bg-indigo-50/30', titleCls: 'text-indigo-900' }
             ].map((side, idx) => (
               <div key={idx} className={`border rounded p-2 space-y-0.5 ${side.borderCls}`}>
                 <div className={`font-black border-b border-black/10 pb-0.5 mb-1 ${side.titleCls}`}>{side.label}</div>
@@ -756,8 +775,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         <div className="p-2.5 space-y-2 text-[11px]">
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: isTa ? 'மணமகள் (Bride)' : 'Bride (Female)', data: marsVenus?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் செவ்வாய்–சுக்கிரன் சக்கரம்' : 'Bride Mars–Venus Chart' },
-              { label: isTa ? 'மணமகன் (Groom)' : 'Groom (Male)', data: marsVenus?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் செவ்வாய்–சுக்கிரன் சக்கரம்' : 'Groom Mars–Venus Chart' }
+              { label: isTa ? 'மணமகள்' : 'Bride (Female)', data: marsVenus?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் செவ்வாய்–சுக்கிரன் சக்கரம்' : 'Bride Mars–Venus Chart' },
+              { label: isTa ? 'மணமகன்' : 'Groom (Male)', data: marsVenus?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் செவ்வாய்–சுக்கிரன் சக்கரம்' : 'Groom Mars–Venus Chart' }
             ].map((side, idx) => (
               <div key={idx} className="space-y-1 border border-stone-200 rounded p-2 bg-white">
                 <div className={`font-black ${side.cls}`}>{side.label}: {isTa ? side.data?.statusTa : side.data?.status} ({side.data?.score ?? '-'}/100)</div>
@@ -822,8 +841,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         <div className="p-2.5 space-y-2 text-[11px]">
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: isTa ? 'மணமகள் (Bride)' : 'Bride (Female)', data: chandran?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் சந்திர சக்கரம்' : 'Bride Chandran Chart' },
-              { label: isTa ? 'மணமகன் (Groom)' : 'Groom (Male)', data: chandran?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் சந்திர சக்கரம்' : 'Groom Chandran Chart' }
+              { label: isTa ? 'மணமகள்' : 'Bride (Female)', data: chandran?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் சந்திர சக்கரம்' : 'Bride Chandran Chart' },
+              { label: isTa ? 'மணமகன்' : 'Groom (Male)', data: chandran?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் சந்திர சக்கரம்' : 'Groom Chandran Chart' }
             ].map((side, idx) => (
               <div key={idx} className="space-y-1 border border-stone-200 rounded p-2 bg-white">
                 <div className={`font-black ${side.cls}`}>{side.label}: {isTa ? side.data?.statusTa : side.data?.status} ({side.data?.score ?? '-'}/100)</div>
@@ -857,8 +876,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         <div className="p-2.5 space-y-2 text-[11px]">
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: isTa ? 'மணமகள் (Bride)' : 'Bride (Female)', data: guru?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் குரு சக்கரம்' : 'Bride Guru Chart' },
-              { label: isTa ? 'மணமகன் (Groom)' : 'Groom (Male)', data: guru?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் குரு சக்கரம்' : 'Groom Guru Chart' }
+              { label: isTa ? 'மணமகள்' : 'Bride (Female)', data: guru?.girl, cls: 'text-rose-900', chartTitle: isTa ? 'மணமகள் குரு சக்கரம்' : 'Bride Guru Chart' },
+              { label: isTa ? 'மணமகன்' : 'Groom (Male)', data: guru?.boy, cls: 'text-indigo-900', chartTitle: isTa ? 'மணமகன் குரு சக்கரம்' : 'Groom Guru Chart' }
             ].map((side, idx) => (
               <div key={idx} className="space-y-1 border border-stone-200 rounded p-2 bg-white">
                 <div className={`font-black ${side.cls}`}>{side.label}: {isTa ? side.data?.statusTa : side.data?.status} ({side.data?.score ?? '-'}/100)</div>
@@ -891,8 +910,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         <div className="p-2.5 space-y-2 text-[11px]">
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: isTa ? 'மணமகள் (Bride)' : 'Bride (Female)', data: dasaSandhi?.girl, cls: 'text-rose-900' },
-              { label: isTa ? 'மணமகன் (Groom)' : 'Groom (Male)', data: dasaSandhi?.boy, cls: 'text-indigo-900' }
+              { label: isTa ? 'மணமகள்' : 'Bride (Female)', data: dasaSandhi?.girl, cls: 'text-rose-900' },
+              { label: isTa ? 'மணமகன்' : 'Groom (Male)', data: dasaSandhi?.boy, cls: 'text-indigo-900' }
             ].map((side, idx) => (
               <div key={idx} className="border border-stone-200 rounded p-2 bg-white space-y-1">
                 <div className={`font-black ${side.cls}`}>{side.label}</div>
@@ -915,7 +934,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
           <div><strong>{isTa ? 'சந்திப்பு நிலை:' : 'Junction Status:'}</strong> {isTa ? dasaSandhi?.statusLabelTa : dasaSandhi?.statusLabelEn}</div>
           {(dasaSandhi?.collisions || []).length > 0 && (
             <div className="bg-amber-50 border border-amber-200 rounded p-2 space-y-0.5">
-              <strong>{isTa ? 'அருகிலுள்ள தசா சந்திப்புகள் (Near Transitions):' : 'Detected Near Dasha Transitions:'}</strong>
+              <strong>{isTa ? 'அருகிலுள்ள தசா சந்திப்புகள்:' : 'Detected Near Dasha Transitions:'}</strong>
               {dasaSandhi.collisions.map((c, ci) => (
                 <div key={ci} className="text-[10.5px] text-stone-800">
                   • {c.approxYear} ({c.gapLabel}): {isTa ? `${c.girlTransition?.fromTa}→${c.girlTransition?.toTa}` : `${c.girlTransition?.fromEn}→${c.girlTransition?.toEn}`} ({c.girlTransition?.dateStr}) &amp; {isTa ? `${c.boyTransition?.fromTa}→${c.boyTransition?.toTa}` : `${c.boyTransition?.fromEn}→${c.boyTransition?.toEn}`} ({c.boyTransition?.dateStr}) — {isTa ? c.severityTa : c.severityEn}
@@ -966,7 +985,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
           13,
           'Paavasamyam (Malefic Balance — Lagna, Moon & Venus)',
           'பாவசாம்ய பொருத்தம் (லக்னம், சந்திரன், சுக்கிரன்)',
-          `${isTa ? 'வேறுபாடு' : 'Diff'}: ${paavaDiff} pts`
+          isTa ? `வேறுபாடு: ${paavaDiff} புள்ளிகள்` : `Diff: ${paavaDiff} pts`
         )}
         <div className="p-2.5 space-y-2 text-[11px]">
           <div className="grid grid-cols-2 gap-3">
@@ -1053,8 +1072,8 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
 
       {/* Footer */}
       <div className="border-t border-amber-400/70 pt-1.5 flex justify-between items-center text-[11px] text-stone-600 font-mono">
-        <span>{formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))} • Thirukanitha Ephemeris (Lahiri)</span>
-        <span>Astrojit • Official A4 Matchmaking Report</span>
+        <span>{formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))} • {isTa ? 'திருக்கணித பஞ்சாங்கம் (லஹிரி)' : 'Thirukanitha Ephemeris (Lahiri)'}</span>
+        <span>{isTa ? 'அஸ்ட்ரோஜித் • அதிகாரப்பூர்வ A4 திருமணப் பொருத்த அறிக்கை' : 'Astrojit • Official A4 Matchmaking Report'}</span>
       </div>
     </div>
   );

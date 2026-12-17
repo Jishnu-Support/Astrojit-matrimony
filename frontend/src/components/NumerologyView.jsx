@@ -387,9 +387,8 @@ export default function NumerologyView() {
   const { lang } = useLang();
   const { role, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
-  const activeSubAllowed = !hasSubFeatureAccess || hasSubFeatureAccess(`numerology.${subTab}`);
-
   const [subTab, setSubTab] = useState('correction'); // 'correction' | 'child' | 'vehicle' | 'business'
+  const activeSubAllowed = !hasSubFeatureAccess || hasSubFeatureAccess(`numerology.${subTab}`);
 
   // Referred Clients Quick-Search State (for Astrologer)
   const [referredClients, setReferredClients] = useState([]);
