@@ -58,6 +58,7 @@ import DailyPanchangam from '../components/DailyPanchangam';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
 import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
+import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import PrasannamView from '../components/PrasannamView';
 import BabyNamingView from '../components/BabyNamingView';
 import NumerologyView from '../components/NumerologyView';
@@ -1659,6 +1660,9 @@ Shubham Bhavatu! 🙏`;
           </div>
         </div>
       )}
+
+      {/* Festival Greeting Banner (Auto-Calendar + Super Admin Scheduled) */}
+      <FestivalGreetingBanner audience="astrologer" />
 
       {activeTab !== 'subscriptions' && (
         <SubscriptionStatusBanner onOpenPlans={() => setActiveTab('subscriptions')} />

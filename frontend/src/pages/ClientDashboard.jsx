@@ -14,6 +14,7 @@ import ConsultationRoomModal from '../components/ConsultationRoomModal';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
 import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
+import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import PrasannamView from '../components/PrasannamView';
 import BabyNamingView from '../components/BabyNamingView';
 import NumerologyView from '../components/NumerologyView';
@@ -322,6 +323,9 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      {/* Festival Greeting Banner (Auto-Calendar + Super Admin Scheduled) */}
+      <FestivalGreetingBanner audience="client" />
+
       {/* Welcome Banner */}
       <div className="bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 rounded-2xl p-4 sm:p-6 shadow-sm text-slate-950 relative overflow-hidden">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">

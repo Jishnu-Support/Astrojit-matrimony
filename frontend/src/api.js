@@ -276,4 +276,11 @@ export const API = {
   deleteSubscriptionPlan: (id) => apiRequest(`/company/subscription-plans/${id}`, 'DELETE'),
   assignCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/assign', 'POST', data),
   revokeCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/revoke', 'POST', data),
+  getActiveFestivalGreetings: (audience = 'all') =>
+    apiRequest(`/festival-greetings/active?audience=${encodeURIComponent(audience)}`, 'GET'),
+  getCompanyFestivalGreetings: () => apiRequest('/company/festival-greetings', 'GET'),
+  updateFestivalGreetingsSettings: (data) => apiRequest('/company/festival-greetings/settings', 'PUT', data),
+  createFestivalGreeting: (data) => apiRequest('/company/festival-greetings', 'POST', data),
+  updateFestivalGreeting: (id, data) => apiRequest(`/company/festival-greetings/${id}`, 'PUT', data),
+  deleteFestivalGreeting: (id) => apiRequest(`/company/festival-greetings/${id}`, 'DELETE'),
 };

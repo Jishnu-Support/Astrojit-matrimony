@@ -39,6 +39,7 @@ import {
 } from '../components/AdminOperationsPanels';
 import WhatsappFormatPanel from '../components/WhatsappFormatPanel';
 import CouponsReferralsPanel from '../components/CouponsReferralsPanel';
+import FestivalGreetingsManagerPanel from '../components/FestivalGreetingsManagerPanel';
 import { useClientBirth } from '../context/ClientBirthContext';
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
@@ -1109,6 +1110,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
           {/* TAB: #5 BROADCAST NOTIFICATIONS & FESTIVAL ALERTS */}
           {activeTab === 'broadcasts' && <BroadcastAlertsPanel isSuperAdmin={isSuperAdmin} />}
+
+          {/* TAB: #5B FESTIVAL GREETINGS & AUTO-CALENDAR */}
+          {activeTab === 'festival_greetings' && <FestivalGreetingsManagerPanel />}
 
           {activeTab === 'whatsapp_format' && isSuperAdmin && <WhatsappFormatPanel />}
 

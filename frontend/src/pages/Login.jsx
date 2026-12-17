@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import {
   User,
   Compass,
@@ -750,6 +751,11 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
 
   return (
     <div ref={pageRef} className="w-full relative z-10">
+      {/* Festival Greeting Banner on Login / Home Screen */}
+      <div className="mb-3 sm:mb-4">
+        <FestivalGreetingBanner audience="login" compact={true} />
+      </div>
+
       {/* ===================================================================== */}
       {/* 1. FULL-SCREEN SPLIT HERO: LEFT = ASTROJIT WEBSITE | RIGHT = LOGIN    */}
       {/* ===================================================================== */}

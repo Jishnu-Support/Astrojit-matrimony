@@ -4875,6 +4875,188 @@ app.delete('/api/company/announcements/:id', authenticate, (req, res) => {
   res.json({ ok: true });
 });
 
+// #5B: Festival Greetings Manager & Public Active Greeting Endpoint
+function ensureFestivalGreetingsConfig(db) {
+  if (!db.festivalGreetingsConfig || typeof db.festivalGreetingsConfig !== 'object') {
+    db.festivalGreetingsConfig = {
+      autoCalendarEnabled: true,
+      disabledAutoIds: [],
+      customGreetings: []
+    };
+  }
+  if (typeof db.festivalGreetingsConfig.autoCalendarEnabled !== 'boolean') {
+    db.festivalGreetingsConfig.autoCalendarEnabled = true;
+  }
+  if (!Array.isArray(db.festivalGreetingsConfig.disabledAutoIds)) {
+    db.festivalGreetingsConfig.disabledAutoIds = [];
+  }
+  if (!Array.isArray(db.festivalGreetingsConfig.customGreetings)) {
+    db.festivalGreetingsConfig.customGreetings = [];
+  }
+  return db.festivalGreetingsConfig;
+}
+
+function getTodayIstDateStr() {
+  const now = new Date();
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.toISOString().slice(0, 10);
+}
+
+app.get('/api/festival-greetings/active', (req, res) => {
+  try {
+    const db = readDb();
+    const cfg = ensureFestivalGreetingsConfig(db);
+    const audience = String(req.query.audience || 'all').toLowerCase();
+    const today = String(req.query.date || getTodayIstDateStr()).slice(0, 10);
+
+    const activeCustom = (cfg.customGreetings || []).filter((g) => {
+      if (g.active === false) return false;
+      const gAud = String(g.audience || 'all').toLowerCase();
+      const audMatch = gAud === 'all' || audience === 'all' || gAud === audience;
+      if (!audMatch) return false;
+      const start = String(g.startDate || '').slice(0, 10);
+      const end = String(g.endDate || start || '').slice(0, 10);
+      if (!start) return true;
+      return today >= start && today <= (end || start);
+    });
+
+    res.json({
+      today,
+      autoCalendarEnabled: cfg.autoCalendarEnabled,
+      disabledAutoIds: cfg.disabledAutoIds,
+      customGreetings: activeCustom
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/company/festival-greetings', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const cfg = ensureFestivalGreetingsConfig(db);
+  res.json({
+    today: getTodayIstDateStr(),
+    autoCalendarEnabled: cfg.autoCalendarEnabled,
+    disabledAutoIds: cfg.disabledAutoIds,
+    customGreetings: [...cfg.customGreetings].sort((a, b) => String(b.startDate || b.createdAt || '').localeCompare(String(a.startDate || a.createdAt || '')))
+  });
+});
+
+app.put('/api/company/festival-greetings/settings', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const cfg = ensureFestivalGreetingsConfig(db);
+  if (typeof req.body?.autoCalendarEnabled === 'boolean') {
+    cfg.autoCalendarEnabled = req.body.autoCalendarEnabled;
+  }
+  if (Array.isArray(req.body?.disabledAutoIds)) {
+    cfg.disabledAutoIds = req.body.disabledAutoIds.map((x) => String(x));
+  }
+  writeDb(db);
+  res.json({
+    autoCalendarEnabled: cfg.autoCalendarEnabled,
+    disabledAutoIds: cfg.disabledAutoIds
+  });
+});
+
+app.post('/api/company/festival-greetings', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const cfg = ensureFestivalGreetingsConfig(db);
+  const {
+    title,
+    message,
+    titleTa = '',
+    messageTa = '',
+    emoji = '🪔',
+    theme = 'gold',
+    imageUrl = '',
+    displayMode = 'banner',
+    audience = 'all',
+    startDate = getTodayIstDateStr(),
+    endDate = '',
+    active = true
+  } = req.body || {};
+
+  if (!title || !message) {
+    return res.status(400).json({ error: 'Festival title and greeting message are required.' });
+  }
+  if (imageUrl && String(imageUrl).length > 3 * 1024 * 1024) {
+    return res.status(400).json({ error: 'Poster image is too large (max ~2MB).' });
+  }
+
+  const item = {
+    id: 'fest-' + uuidv4().substring(0, 8),
+    title: String(title).trim(),
+    message: String(message).trim(),
+    titleTa: String(titleTa || '').trim(),
+    messageTa: String(messageTa || '').trim(),
+    emoji: String(emoji || '🪔').trim(),
+    theme: String(theme || 'gold'),
+    imageUrl: String(imageUrl || '').trim(),
+    displayMode: displayMode === 'popup' ? 'popup' : 'banner',
+    audience: ['all', 'login', 'client', 'astrologer'].includes(audience) ? audience : 'all',
+    startDate: String(startDate || getTodayIstDateStr()).slice(0, 10),
+    endDate: String(endDate || startDate || getTodayIstDateStr()).slice(0, 10),
+    active: active !== false,
+    createdBy: req.user.name || req.user.email || 'Admin',
+    createdAt: new Date().toISOString()
+  };
+
+  cfg.customGreetings.push(item);
+  writeDb(db);
+  res.status(201).json({ greeting: item });
+});
+
+app.put('/api/company/festival-greetings/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const cfg = ensureFestivalGreetingsConfig(db);
+  const idx = cfg.customGreetings.findIndex((g) => g.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Festival greeting not found.' });
+
+  const existing = cfg.customGreetings[idx];
+  const body = req.body || {};
+  if (body.imageUrl && String(body.imageUrl).length > 3 * 1024 * 1024) {
+    return res.status(400).json({ error: 'Poster image is too large (max ~2MB).' });
+  }
+
+  cfg.customGreetings[idx] = {
+    ...existing,
+    ...(body.title !== undefined ? { title: String(body.title).trim() } : {}),
+    ...(body.message !== undefined ? { message: String(body.message).trim() } : {}),
+    ...(body.titleTa !== undefined ? { titleTa: String(body.titleTa).trim() } : {}),
+    ...(body.messageTa !== undefined ? { messageTa: String(body.messageTa).trim() } : {}),
+    ...(body.emoji !== undefined ? { emoji: String(body.emoji).trim() || '🪔' } : {}),
+    ...(body.theme !== undefined ? { theme: String(body.theme) } : {}),
+    ...(body.imageUrl !== undefined ? { imageUrl: String(body.imageUrl).trim() } : {}),
+    ...(body.displayMode !== undefined ? { displayMode: body.displayMode === 'popup' ? 'popup' : 'banner' } : {}),
+    ...(body.audience !== undefined ? { audience: ['all', 'login', 'client', 'astrologer'].includes(body.audience) ? body.audience : 'all' } : {}),
+    ...(body.startDate !== undefined ? { startDate: String(body.startDate).slice(0, 10) } : {}),
+    ...(body.endDate !== undefined ? { endDate: String(body.endDate).slice(0, 10) } : {}),
+    ...(typeof body.active === 'boolean' ? { active: body.active } : {}),
+    updatedAt: new Date().toISOString()
+  };
+
+  writeDb(db);
+  res.json({ greeting: cfg.customGreetings[idx] });
+});
+
+app.delete('/api/company/festival-greetings/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  const { db } = authCtx;
+  const cfg = ensureFestivalGreetingsConfig(db);
+  cfg.customGreetings = cfg.customGreetings.filter((g) => g.id !== req.params.id);
+  writeDb(db);
+  res.json({ ok: true });
+});
+
 // #6: Full Platform Backup JSON Export (Super Admin Only)
 app.get('/api/company/backup', authenticate, (req, res) => {
   const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
