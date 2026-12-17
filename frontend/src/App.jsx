@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ClientBirthProvider } from './context/ClientBirthContext';
@@ -90,6 +90,30 @@ function AppContent() {
     else if (role === 'vendor') setActiveModule('catalog');
     else setActiveModule('panchangam');
   }, [role]);
+
+  // Reset auth view to login whenever the user logs out (manual or auto session timeout)
+  useEffect(() => {
+    if (!user || !role) {
+      setAuthView('login');
+    }
+  }, [user, role]);
+
+  // Maintain clean page-wise scroll position: always reset scroll to top on login/logout,
+  // auto session timeout, view change, or module switch.
+  useLayoutEffect(() => {
+    const resetScrollTop = () => {
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      } catch {
+        window.scrollTo(0, 0);
+      }
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    };
+    resetScrollTop();
+    const rafId = window.requestAnimationFrame(resetScrollTop);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [Boolean(user), role, authView, currentView, activeModule]);
 
   const [currentView, setCurrentView] = useState(() => {
     return window.location.hash.includes('matrimony') ? 'matrimony' : 'astrology';

@@ -67,6 +67,15 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
 
   // Lenis Smooth Scroll + GSAP ScrollTrigger Choreography
   useEffect(() => {
+    // Ensure Login page always starts cleanly at top (prevents landing at footer after auto-logout)
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+
     const lenis = new Lenis({
       duration: 1.15,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -74,7 +83,9 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
       touchMultiplier: 1.5,
     });
     lenisRef.current = lenis;
+    lenis.scrollTo(0, { immediate: true });
     lenis.on('scroll', ScrollTrigger.update);
+    ScrollTrigger.refresh();
 
     const tick = (time) => lenis.raf(time * 1000);
     gsap.ticker.add(tick);
