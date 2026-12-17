@@ -91,6 +91,11 @@ function AppContent() {
     else setActiveModule('panchangam');
   }, [role]);
 
+  const [currentView, setCurrentView] = useState(() => {
+    return window.location.hash.includes('matrimony') ? 'matrimony' : 'astrology';
+  });
+  const [matrimonyPublicEnabled, setMatrimonyPublicEnabled] = useState(false);
+
   // Reset auth view to login whenever the user logs out (manual or auto session timeout)
   useEffect(() => {
     if (!user || !role) {
@@ -114,11 +119,6 @@ function AppContent() {
     const rafId = window.requestAnimationFrame(resetScrollTop);
     return () => window.cancelAnimationFrame(rafId);
   }, [Boolean(user), role, authView, currentView, activeModule]);
-
-  const [currentView, setCurrentView] = useState(() => {
-    return window.location.hash.includes('matrimony') ? 'matrimony' : 'astrology';
-  });
-  const [matrimonyPublicEnabled, setMatrimonyPublicEnabled] = useState(false);
 
   useEffect(() => {
     let active = true;
