@@ -1166,7 +1166,7 @@ export default function NumerologyView() {
                     {/* Original Card */}
                     <div className="md:col-span-5 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/80 dark:bg-stone-900/50 p-4 space-y-2">
                       <div className="text-[11px] font-black uppercase text-stone-500">{isTa ? 'அசல் பெயர் (Before)' : 'Original Name (Before)'}</div>
-                      <div className="text-sm font-black text-stone-800 dark:text-stone-100">{corrOriginal || '---'}</div>
+                      <div data-no-translate="true" translate="no" className="notranslate text-sm font-black text-stone-800 dark:text-stone-100">{corrOriginal || '---'}</div>
                       <div className="text-base font-black text-[#7A1A22] dark:text-amber-300">
                         {corrOrigAnalysis.compound} → {corrOrigAnalysis.single} ({isTa ? corrOrigAnalysis.planet?.ta : corrOrigAnalysis.planet?.en})
                       </div>
@@ -1183,7 +1183,7 @@ export default function NumerologyView() {
                     {/* Corrected Card */}
                     <div className="md:col-span-5 rounded-xl border-2 border-amber-400 dark:border-amber-600 bg-[#FFFDF7] dark:bg-[#221A16] p-4 space-y-2">
                       <div className="text-[11px] font-black uppercase text-[#7A1A22] dark:text-amber-300">{isTa ? 'திருத்தப்பட்ட பெயர் (After)' : 'Corrected Spelling (After)'}</div>
-                      <div className="text-sm font-black text-[#7A1A22] dark:text-amber-300">{corrEditText || '---'}</div>
+                      <div data-no-translate="true" translate="no" className="notranslate text-sm font-black text-[#7A1A22] dark:text-amber-300">{corrEditText || '---'}</div>
                       <div className="text-base font-black text-[#7A1A22] dark:text-amber-300">
                         {corrEditAnalysis.compound} → {corrEditAnalysis.single} ({isTa ? corrEditAnalysis.planet?.ta : corrEditAnalysis.planet?.en})
                       </div>
@@ -1275,7 +1275,7 @@ export default function NumerologyView() {
                             className="text-left p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-stone-900/70 hover:border-emerald-500 transition-all cursor-pointer"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-black text-sm text-[#7A1A22] dark:text-amber-300">{s.name}</span>
+                              <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300">{s.name}</span>
                               <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${TONE_BADGE[s.compat.tone]}`}>
                                 {s.compound}/{s.single} • {s.compat.score}%
                               </span>
@@ -1335,7 +1335,7 @@ export default function NumerologyView() {
                         className="text-left p-2.5 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-amber-400 bg-[#FFFDF7] dark:bg-stone-900/60 transition-all cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-black text-sm text-[#7A1A22] dark:text-amber-300">{s.name}</span>
+                          <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300">{s.name}</span>
                           <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${TONE_BADGE[s.compat.tone]}`}>
                             {s.compound}/{s.single} • {s.compat.score}%
                           </span>
@@ -1498,7 +1498,7 @@ export default function NumerologyView() {
                             onClick={() => setChildName(opt.name)}
                             className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs font-bold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 cursor-pointer"
                           >
-                            {opt.name} <span className="font-mono">({opt.compound}/{opt.single})</span>
+                            <span data-no-translate="true" translate="no" className="notranslate">{opt.name}</span> <span className="font-mono">({opt.compound}/{opt.single})</span>
                           </button>
                         ))}
                       </div>
@@ -1532,7 +1532,7 @@ export default function NumerologyView() {
                     className="text-left p-3 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-amber-400 dark:hover:border-amber-500 bg-[#FFFDF7] dark:bg-stone-900/60 transition-all cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-black text-sm text-[#7A1A22] dark:text-amber-300">{s.name}</span>
+                      <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300">{s.name}</span>
                       <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${TONE_BADGE[s.compat.tone]}`}>
                         {s.compound}/{s.single} • {s.compat.score}%
                       </span>
@@ -1854,7 +1854,7 @@ export default function NumerologyView() {
                             onClick={() => { setBizName(opt.name); setBizSuffix(''); }}
                             className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs font-bold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 cursor-pointer"
                           >
-                            {opt.name} <span className="font-mono">({opt.compound}/{opt.single})</span>
+                            <span data-no-translate="true" translate="no" className="notranslate">{opt.name}</span> <span className="font-mono">({opt.compound}/{opt.single})</span>
                           </button>
                         ))}
                       </div>

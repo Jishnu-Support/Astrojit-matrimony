@@ -1905,7 +1905,8 @@ function isInsideSkippedElement(node) {
   let el = node?.nodeType === 1 ? node : node?.parentElement;
   while (el) {
     if (SKIP_TAGS.has(el.tagName)) return true;
-    if (el.getAttribute && el.getAttribute('data-no-translate') === 'true') return true;
+    if (el.getAttribute && (el.getAttribute('data-no-translate') === 'true' || el.getAttribute('translate') === 'no')) return true;
+    if (el.classList && el.classList.contains('notranslate')) return true;
     el = el.parentElement;
   }
   return false;
