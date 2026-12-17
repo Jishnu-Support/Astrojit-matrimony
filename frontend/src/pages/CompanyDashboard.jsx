@@ -1503,7 +1503,16 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       </tr>
                     ) : astrologers.map((a) => (
                       <tr key={a.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
-                        <td className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100">{a.name}</td>
+                        <td className="py-2.5 px-2.5">
+                          <div className="font-bold text-slate-900 dark:text-stone-100">{a.name}</div>
+                          {a.subscriptionPlanName ? (
+                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 text-[9.5px] font-bold">
+                              👑 {a.subscriptionPlanName}
+                            </span>
+                          ) : (
+                            <span className="inline-block mt-0.5 text-[9.5px] text-slate-400">No Active Plan</span>
+                          )}
+                        </td>
                         <td className="py-2.5 px-2.5">
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                             a.type === 'company'

@@ -4282,7 +4282,13 @@ app.get('/api/company/clients', authenticate, (req, res) => {
   const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;
   const { db } = authCtx;
-  res.json(db.clients.map((c) => { const { passwordHash, ...data } = c; return data; }));
+  const plans = ensureSubscriptionPlans(db);
+  const planNameById = new Map(plans.map((p) => [p.id, p.name]));
+  res.json(db.clients.map((c) => {
+    const { passwordHash, ...data } = c;
+    const resolvedPlanName = (c.activePlanId && planNameById.get(c.activePlanId)) || c.subscriptionPlanName || '';
+    return { ...data, subscriptionPlanName: resolvedPlanName };
+  }));
 });
 
 // Company Super Admin ONLY: Direct registration of Client (no OTP required) + return shareable credentials
@@ -4467,12 +4473,15 @@ app.get('/api/company/astrologers', authenticate, (req, res) => {
   const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;
   const { db } = authCtx;
+  const plans = ensureSubscriptionPlans(db);
+  const planNameById = new Map(plans.map((p) => [p.id, p.name]));
   const safeAstros = db.astrologers.map((a) => {
     const { passwordHash, ...data } = a;
     const referredCount = db.clients.filter(
       (c) => (c.astrologerReferralCode || '').toUpperCase() === (a.referralCode || '').toUpperCase()
     ).length;
-    return { ...data, referredClientsCount: referredCount };
+    const resolvedPlanName = (a.activePlanId && planNameById.get(a.activePlanId)) || a.subscriptionPlanName || '';
+    return { ...data, referredClientsCount: referredCount, subscriptionPlanName: resolvedPlanName };
   });
   res.json(safeAstros);
 });
@@ -8028,6 +8037,7 @@ function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '
   }
 
   account.activePlanId = plan.id;
+  account.subscriptionPlanName = plan.name;
   account.subscriptionStartedAt = now.toISOString();
   account.subscriptionExpiresAt = exp.toISOString();
   account.lastPaidAmountInr = finalPriceInr;
@@ -8331,6 +8341,7 @@ app.post('/api/company/subscriptions/revoke', authenticate, (req, res) => {
 
     const prevPlanId = account.activePlanId || 'none';
     account.activePlanId = null;
+    account.subscriptionPlanName = '';
     account.subscriptionExpiresAt = null;
     account.subscriptionStartedAt = null;
     if (cleanRole === 'client') account.isMatchmakingSubscribed = false;
