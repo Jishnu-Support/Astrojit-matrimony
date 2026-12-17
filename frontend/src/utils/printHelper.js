@@ -33,7 +33,7 @@ export async function printElementById(elementId, customTitle = 'Astrojit_Docume
   if (!isPaymentInvoice && hasAuthToken) {
     const printType = detectPrintType(elementId, customTitle, options.printType);
     try {
-      await API.consumePrintQuota(printType);
+      await API.consumePrintQuota(printType, customTitle);
     } catch (err) {
       const msg = err?.message || 'Monthly print limit reached on your current subscription plan. Please upgrade.';
       window.alert(msg);

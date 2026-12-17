@@ -452,9 +452,9 @@ export default function BirthDetailsIntakeCard({
       return;
     }
 
-    // Enforce monthly horoscope quota (smart-deduplicated by Name + DOB + Time + Place)
+    // Enforce monthly horoscope quota & record generation in Activity Logs (for all roles)
     let quotaRes = null;
-    if (user && user.role !== 'company') {
+    if (user) {
       try {
         const dobTime24 = to24HourTime(
           clientData.hour12,
@@ -467,6 +467,7 @@ export default function BirthDetailsIntakeCard({
           dob: clientData.dob.trim(),
           dobTime: dobTime24,
           dobPlace: (clientData.city || clientData.nativePlace || '').trim(),
+          module: module || 'horoscope',
         });
         window.dispatchEvent(new Event('astrojit-subscription-updated'));
       } catch (err) {

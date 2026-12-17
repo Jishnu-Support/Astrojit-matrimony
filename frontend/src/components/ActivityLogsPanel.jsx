@@ -55,15 +55,19 @@ export default function ActivityLogsPanel() {
   const SECTION_TABS = [
     { id: 'all', en: 'All Sections', ta: 'அனைத்து பிரிவுகள்' },
     { id: 'auth', en: 'Auth & Logins', ta: 'உள்நுழைவு' },
-    { id: 'payments', en: 'Payments', ta: 'கட்டணங்கள்' },
+    { id: 'clients', en: 'Client Records', ta: 'வாடிக்கையாளர் பதிவுகள்' },
+    { id: 'horoscope', en: 'Horoscope & Modules', ta: 'ஜாதகம் & பிரிவுகள்' },
+    { id: 'guidance', en: 'Career / Biz / Edu', ta: 'தொழில் / வியாபாரம் / கல்வி' },
+    { id: 'prints', en: 'Prints Taken', ta: 'எடுத்த அச்சுகள் (PDF)' },
+    { id: 'matchmaking', en: 'Matchmaking', ta: 'பொருத்தம்' },
+    { id: 'matrimony', en: 'Matrimony', ta: 'மேட்ரிமோனி' },
     { id: 'subscriptions', en: 'Subscriptions', ta: 'சந்தாத் திட்டங்கள்' },
+    { id: 'payments', en: 'Payments', ta: 'கட்டணங்கள்' },
     { id: 'admin', en: 'Admin & RBAC', ta: 'நிர்வாகம்' },
+    { id: 'appointments', en: 'Appointments', ta: 'முன்பதிவுகள்' },
     { id: 'library', en: 'Library Books', ta: 'நூலகம்' },
     { id: 'vlogs', en: 'Vlogs', ta: 'வீடியோக்கள்' },
     { id: 'feedback', en: 'Feedback Desk', ta: 'கருத்துக்கள்' },
-    { id: 'horoscope', en: 'Horoscope', ta: 'ஜாதகம்' },
-    { id: 'matchmaking', en: 'Matchmaking', ta: 'பொருத்தம்' },
-    { id: 'appointments', en: 'Appointments', ta: 'முன்பதிவுகள்' },
     { id: 'ads', en: 'Ad Manager', ta: 'விளம்பரம்' }
   ];
 

@@ -787,6 +787,17 @@ app.post('/api/auth/register/client', (req, res) => {
     };
 
     db.clients.push(newClient);
+    logActivity({
+      actorId: newClient.id,
+      actorName: newClient.name || cleanMobile,
+      actorRole: 'client',
+      action: 'CLIENT_REGISTERED',
+      module: 'clients',
+      severity: 'success',
+      targetId: cleanMobile,
+      summary: `Client registered: ${newClient.name} (+91 ${cleanMobile}) • DOB: ${newClient.dob} ${newClient.dobTime}, ${newClient.dobPlace}${newClient.astrologerReferralCode ? ` • Ref: ${newClient.astrologerReferralCode}` : ''}`,
+      ip: req.ip,
+    }, db);
     writeDb(db);
 
     const token = generateToken(newClient, 'client');
@@ -878,6 +889,17 @@ app.post('/api/auth/register/astrologer', (req, res) => {
     };
 
     db.astrologers.push(newAstrologer);
+    logActivity({
+      actorId: newAstrologer.id,
+      actorName: newAstrologer.name || cleanMobile,
+      actorRole: 'astrologer',
+      action: 'ASTROLOGER_REGISTERED',
+      module: 'auth',
+      severity: 'success',
+      targetId: cleanMobile,
+      summary: `New Astrologer registered: ${newAstrologer.name} (+91 ${cleanMobile}) • ${newAstrologer.city || newAstrologer.state} • Code: ${newAstrologer.referralCode}`,
+      ip: req.ip,
+    }, db);
     writeDb(db);
 
     const token = generateToken(newAstrologer, 'astrologer');
@@ -1061,6 +1083,18 @@ app.post('/api/auth/login', (req, res) => {
     }
 
     if (matchedAccount && matchedRole) {
+      logActivity({
+        actorId: matchedAccount.id,
+        actorName: matchedAccount.name || matchedAccount.shopName || cleanMobile,
+        actorRole: matchedRole,
+        action: 'LOGIN_SUCCESS',
+        module: 'auth',
+        severity: 'success',
+        targetId: cleanMobile,
+        summary: `${matchedRole.charAt(0).toUpperCase() + matchedRole.slice(1)} signed in: ${matchedAccount.name || matchedAccount.shopName || cleanMobile} (+91 ${cleanMobile})`,
+        ip: req.ip,
+      }, db);
+      setImmediate(() => { try { writeDb(db); } catch {} });
       const token = generateToken(matchedAccount, matchedRole);
       const { passwordHash: _, ...acctData } = matchedAccount;
       return res.json({
@@ -2270,6 +2304,18 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
     };
 
     const { passwordHash: _, ...clientData } = client;
+    logActivity({
+      actorId: astro.id,
+      actorName: astro.name || astro.mobile || 'Astrologer',
+      actorRole: req.user?.role || 'astrologer',
+      action: 'CLIENT_REGISTERED_BY_ASTROLOGER',
+      module: 'clients',
+      severity: 'success',
+      targetId: client.mobile || client.clientCode || client.id,
+      summary: `Registered client ${client.name} (${client.clientCode || client.id}${client.mobile ? ` • +91 ${client.mobile}` : ''}) • DOB: ${client.dob || '—'} ${client.dobTime || ''}, ${client.dobPlace || '—'}`,
+      ip: req.ip,
+    }, db);
+    writeDb(db);
     return res.status(201).json({
       message: 'Client account registered and saved successfully!',
       client: clientData,
@@ -2517,6 +2563,18 @@ app.put('/api/astrologer/client/:clientId', authenticate, (req, res) => {
       },
     };
 
+    logActivity({
+      actorId: req.user?.id || 'astro',
+      actorName: astro?.name || req.user?.name || 'Astrologer',
+      actorRole: req.user?.role || 'astrologer',
+      action: 'CLIENT_RECORD_UPDATED',
+      module: 'clients',
+      severity: 'info',
+      targetId: client.mobile || client.clientCode || client.id,
+      summary: `Updated client record: ${client.name} (${client.clientCode || client.id}${client.mobile ? ` • +91 ${client.mobile}` : ''}) • DOB: ${client.dob || '—'}, ${client.dobPlace || '—'}`,
+      ip: req.ip,
+    }, db);
+    writeDb(db);
     return res.json({
       message: 'Client updated successfully!',
       client: safeClient,
@@ -2562,6 +2620,17 @@ app.delete('/api/astrologer/client/:clientId', authenticate, (req, res) => {
     }
 
     const [removed] = db.clients.splice(targetIdx, 1);
+    logActivity({
+      actorId: req.user?.id || 'astro',
+      actorName: astro?.name || req.user?.name || 'Astrologer',
+      actorRole: req.user?.role || 'astrologer',
+      action: 'CLIENT_RECORD_DELETED',
+      module: 'clients',
+      severity: 'warning',
+      targetId: removed.mobile || removed.clientCode || removed.id,
+      summary: `Deleted client record: ${removed.name || removed.id} (${removed.clientCode || removed.mobile || removed.id})`,
+      ip: req.ip,
+    }, db);
     writeDb(db);
 
     return res.json({
@@ -7233,23 +7302,47 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
   }
 });
 
-// Enforce & consume 1 monthly print quota before A4 PDF / Print
+// Enforce & consume 1 monthly print quota before A4 PDF / Print (+ record PRINT_TAKEN in Activity Logs)
 app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
   try {
+    const db = readDb();
+    const rawType = String(req.body?.printType || '').trim();
+    const documentTitle = String(req.body?.documentTitle || '').trim().slice(0, 140);
+    const matchedTypeDef = PRINT_LIMIT_KEYS.find((p) => p.key === rawType) || null;
+    const typeLabel = matchedTypeDef?.label || rawType || 'Document Print';
+    const recordPrintLog = (actorName, actorRole) => {
+      logActivity({
+        actorId: req.user.id,
+        actorName: actorName || req.user.name || req.user.mobile || 'User',
+        actorRole: actorRole || req.user.role,
+        action: 'PRINT_TAKEN',
+        module: 'prints',
+        severity: 'info',
+        targetId: rawType || 'general',
+        summary: `Printed ${typeLabel}${documentTitle ? ` — ${documentTitle}` : ''}`,
+        ip: req.ip,
+      }, db);
+      setImmediate(() => { try { writeDb(db); } catch {} });
+    };
+
     if (req.user.role === 'company') {
+      recordPrintLog(req.user.name || 'Super Admin', 'company');
       return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
     }
-    const db = readDb();
     const plans = ensureSubscriptionPlans(db);
     const list = getUserCollectionByRole(db, req.user.role);
     const account = list.find((u) => u.id === req.user.id);
-    if (!account) return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+    if (!account) {
+      recordPrintLog(req.user.name || req.user.mobile, req.user.role);
+      return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+    }
 
     const rawActivePlan = account.activePlanId
       ? plans.find((p) => p.id === account.activePlanId && p.active !== false) || null
       : null;
 
     if (!rawActivePlan) {
+      recordPrintLog(account.name || account.mobile, req.user.role);
       return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
     }
 
@@ -7279,8 +7372,6 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
     const curUsage = account.subscriptionUsage[mKey] || { horoscopes: 0, matches: 0, prints: 0, printsByType: {} };
     const currentPrints = Number(curUsage.prints || 0);
     const printsByType = { ...(curUsage.printsByType || {}) };
-    const rawType = String(req.body?.printType || '').trim();
-    const matchedTypeDef = PRINT_LIMIT_KEYS.find((p) => p.key === rawType) || null;
     const typeKey = matchedTypeDef ? matchedTypeDef.key : '';
     const typeLimit = typeKey ? Number(ent.printLimits?.[typeKey] || 0) : 0;
     const currentTypePrints = typeKey ? Number(printsByType[typeKey] || 0) : 0;
@@ -7315,6 +7406,17 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
       prints: currentPrints + 1,
       printsByType,
     };
+    logActivity({
+      actorId: account.id,
+      actorName: account.name || account.mobile || 'User',
+      actorRole: req.user.role,
+      action: 'PRINT_TAKEN',
+      module: 'prints',
+      severity: 'info',
+      targetId: typeKey || 'general',
+      summary: `Printed ${typeLabel}${documentTitle ? ` — ${documentTitle}` : ''} (Monthly print #${currentPrints + 1})`,
+      ip: req.ip,
+    }, db);
     writeDb(db);
     return res.json({
       allowed: true,
@@ -7333,23 +7435,58 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
   }
 });
 
-// Enforce & consume 1 monthly horoscope quota with smart per-person deduplication (Name + DOB + Time + Place)
+// Enforce & consume 1 monthly horoscope quota with smart per-person deduplication (+ record in Activity Logs)
 app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
   try {
+    const db = readDb();
+    const { name, dob, dobTime, dobPlace, module: reqModule = 'horoscope' } = req.body || {};
+    const modKey = String(reqModule || 'horoscope').trim().toLowerCase();
+    const MOD_LABELS = {
+      horoscope: { mod: 'horoscope', action: 'HOROSCOPE_GENERATED', label: 'Horoscope' },
+      career: { mod: 'guidance', action: 'CAREER_GUIDANCE_GENERATED', label: 'Career Guidance (D10)' },
+      business: { mod: 'guidance', action: 'BUSINESS_GUIDANCE_GENERATED', label: 'Business Guidance' },
+      education: { mod: 'guidance', action: 'EDUCATION_GUIDANCE_GENERATED', label: 'Education Guidance (D24)' },
+      medical: { mod: 'horoscope', action: 'MEDICAL_ASTROLOGY_GENERATED', label: 'Medical Astrology' },
+      numerology: { mod: 'horoscope', action: 'NUMEROLOGY_GENERATED', label: 'Numerology' },
+      prasannam: { mod: 'horoscope', action: 'PRASANNAM_GENERATED', label: 'Prasannam (Jamakol)' },
+      panchangam: { mod: 'horoscope', action: 'PANCHANGAM_GENERATED', label: 'Panchangam / Muhurtham' },
+      baby_naming: { mod: 'horoscope', action: 'BABY_NAMING_GENERATED', label: 'Baby Naming' },
+    };
+    const modMeta = MOD_LABELS[modKey] || MOD_LABELS.horoscope;
+    const personSummary = [name || 'Client', dob ? `DOB: ${dob}` : '', dobTime || '', dobPlace || ''].filter(Boolean).join(' • ');
+    const recordGenLog = (actorName, actorRole, extra = '') => {
+      logActivity({
+        actorId: req.user.id,
+        actorName: actorName || req.user.name || req.user.mobile || 'User',
+        actorRole: actorRole || req.user.role,
+        action: modMeta.action,
+        module: modMeta.mod,
+        severity: 'info',
+        targetId: String(name || dob || modKey).slice(0, 80),
+        summary: `Generated ${modMeta.label} for ${personSummary}${extra ? ` (${extra})` : ''}`,
+        ip: req.ip,
+      }, db);
+      setImmediate(() => { try { writeDb(db); } catch {} });
+    };
+
     if (req.user.role === 'company') {
+      recordGenLog(req.user.name || 'Super Admin', 'company');
       return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
     }
-    const db = readDb();
     const plans = ensureSubscriptionPlans(db);
     const list = getUserCollectionByRole(db, req.user.role);
     const account = list.find((u) => u.id === req.user.id);
-    if (!account) return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+    if (!account) {
+      recordGenLog(req.user.name || req.user.mobile, req.user.role);
+      return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+    }
 
     const rawActivePlan = account.activePlanId
       ? plans.find((p) => p.id === account.activePlanId && p.active !== false) || null
       : null;
 
     if (!rawActivePlan) {
+      recordGenLog(account.name || account.mobile, req.user.role);
       return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
     }
 
@@ -7387,11 +7524,11 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
     const fingerprints = Array.isArray(curUsage.horoscopeFingerprints) ? [...curUsage.horoscopeFingerprints] : [];
 
     const norm = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const { name, dob, dobTime, dobPlace } = req.body || {};
     const fingerprint = [norm(name), norm(dob), norm(dobTime), norm(dobPlace)].join('|');
 
     // Re-opening or switching tabs for an already-counted person does NOT deduct again
     if (fingerprint && fingerprints.includes(fingerprint)) {
+      recordGenLog(account.name || account.mobile, req.user.role, 're-opened');
       return res.json({
         allowed: true,
         alreadyCounted: true,
@@ -7424,6 +7561,17 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
       printsByType: curUsage.printsByType || {},
       horoscopeFingerprints: fingerprints,
     };
+    logActivity({
+      actorId: account.id,
+      actorName: account.name || account.mobile || 'User',
+      actorRole: req.user.role,
+      action: modMeta.action,
+      module: modMeta.mod,
+      severity: 'info',
+      targetId: String(name || dob || modKey).slice(0, 80),
+      summary: `Generated ${modMeta.label} for ${personSummary} (Monthly #${nextUsed})`,
+      ip: req.ip,
+    }, db);
     writeDb(db);
 
     return res.json({
@@ -7436,6 +7584,32 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
     });
   } catch {
     return res.status(500).json({ error: 'Failed to verify horoscope quota' });
+  }
+});
+
+// General authenticated activity tracker (Matchmaking, Numerology, Panchangam, Guidance, etc.)
+app.post('/api/activity/track', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const { module: mod = 'horoscope', action = 'MODULE_GENERATED', summary = '', targetId = '', severity = 'info' } = req.body || {};
+    if (!summary) return res.json({ ok: true });
+    const list = req.user.role === 'company' ? [] : getUserCollectionByRole(db, req.user.role);
+    const acct = list.find((u) => u.id === req.user.id);
+    logActivity({
+      actorId: req.user.id,
+      actorName: acct?.name || acct?.shopName || req.user.name || req.user.mobile || 'User',
+      actorRole: req.user.role,
+      action: String(action).slice(0, 60),
+      module: String(mod).toLowerCase().slice(0, 30),
+      severity: ['info', 'success', 'warning', 'critical'].includes(severity) ? severity : 'info',
+      targetId: String(targetId || '').slice(0, 80),
+      summary: String(summary).slice(0, 320),
+      ip: req.ip,
+    }, db);
+    setImmediate(() => { try { writeDb(db); } catch {} });
+    return res.json({ ok: true });
+  } catch {
+    return res.json({ ok: false });
   }
 });
 
@@ -7826,7 +8000,7 @@ function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '
     action: 'subscription_activated',
     module: 'subscriptions',
     targetId: plan.id,
-    summary: `Activated ${plan.name} (₹${finalPriceInr}/${plan.billingCycle}${paymentOrderId ? ` • HDFC Order: ${paymentOrderId}` : ''}${appliedCouponCode ? ` • Coupon: ${appliedCouponCode}` : ''})`,
+    summary: `Activated ${plan.name} (₹${finalPriceInr}/${plan.billingCycle}${paymentOrderId ? ` • Order Ref: ${paymentOrderId}` : ''}${appliedCouponCode ? ` • Coupon: ${appliedCouponCode}` : ''})`,
   }, db);
 
   return {

@@ -406,6 +406,12 @@ export default function KundliMatchmaking() {
     try {
       const res = await API.calculateMatchSelf(boy, girl);
       setSelfResult(res);
+      API.trackActivity({
+        module: 'matchmaking',
+        action: 'MATCHMAKING_GENERATED',
+        targetId: `${boy?.name || 'Groom'} & ${girl?.name || 'Bride'}`,
+        summary: `Generated Marriage Matchmaking for ${boy?.name || 'Groom'} (${boy?.dob || '—'}) & ${girl?.name || 'Bride'} (${girl?.dob || '—'}) • Score: ${res?.totalScore ?? '—'}/36`,
+      }).catch(() => {});
       setActionMessage({
         type: 'success',
         text: `Self-check complete! Compatibility score: ${res.totalScore}/36 (${res.compatibility}). You can now request an astrologer for expert review and remedial advice below.`,
