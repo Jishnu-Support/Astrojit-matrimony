@@ -279,10 +279,10 @@ function AppContent() {
 
         <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8">
           <Suspense fallback={<PageLoader />}>
-            {role === 'client' && <ClientDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
-            {role === 'astrologer' && <AstrologerDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
-            {role === 'vendor' && <VendorDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
-            {role === 'company' && <CompanyDashboard activeTab={activeModule} onTabChange={setActiveModule} />}
+            {role === 'client' && <ClientDashboard key={`client:${user?.id || user?.mobile || 'u'}`} activeTab={activeModule} onTabChange={setActiveModule} />}
+            {role === 'astrologer' && <AstrologerDashboard key={`astrologer:${user?.id || user?.mobile || 'u'}`} activeTab={activeModule} onTabChange={setActiveModule} />}
+            {role === 'vendor' && <VendorDashboard key={`vendor:${user?.id || user?.mobile || 'u'}`} activeTab={activeModule} onTabChange={setActiveModule} />}
+            {role === 'company' && <CompanyDashboard key={`company:${user?.id || user?.username || 'u'}`} activeTab={activeModule} onTabChange={setActiveModule} />}
           </Suspense>
         </main>
       </div>

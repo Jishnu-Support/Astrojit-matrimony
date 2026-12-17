@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { parseCoordinateToDec } from '../data/geoCoordinates';
 import { calculateThirukanithaHoroscope } from '../utils/thirukanithaEngine';
+import { useAuth } from './AuthContext';
 
 const ClientBirthContext = createContext(null);
 
@@ -58,16 +59,42 @@ const DEFAULT_CLIENT_DATA = {
   selectedClient: null
 };
 
+const STORAGE_KEY_PREFIX = 'astrojit_shared_client_birth';
+
+function clearAllBirthSessionStorage() {
+  try {
+    sessionStorage.removeItem(STORAGE_KEY_PREFIX);
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(STORAGE_KEY_PREFIX)) {
+        sessionStorage.removeItem(k);
+      }
+    }
+  } catch (e) {
+    // ignore
+  }
+}
+
 export function ClientBirthProvider({ children }) {
-  // Load initial state from sessionStorage if available
+  const { user, role } = useAuth();
+  const authIdentity = user && role
+    ? `${role}:${user.id || user.mobile || user.email || user.username || 'user'}`
+    : null;
+  const storageKey = authIdentity ? `${STORAGE_KEY_PREFIX}_${authIdentity}` : null;
+  const prevIdentityRef = useRef(authIdentity);
+
+  // Load initial state from account-scoped sessionStorage ONLY if authenticated
   const [clientData, setClientData] = useState(() => {
     try {
-      const saved = sessionStorage.getItem('astrojit_shared_client_birth');
+      // Always purge legacy unscoped key so data never leaks across accounts
+      sessionStorage.removeItem(STORAGE_KEY_PREFIX);
+      if (!storageKey) return DEFAULT_CLIENT_DATA;
+      const saved = sessionStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         // Discard any old demo or default data (e.g., Native, 1990-05-15, Salem)
         if (!parsed.name || parsed.name === 'Native' || parsed.dob === '1990-05-15' || parsed.city === 'Salem') {
-          sessionStorage.removeItem('astrojit_shared_client_birth');
+          sessionStorage.removeItem(storageKey);
           return DEFAULT_CLIENT_DATA;
         }
         if (typeof parsed.country === 'object' && parsed.country !== null) {
@@ -86,18 +113,50 @@ export function ClientBirthProvider({ children }) {
 
   const [calcKey, setCalcKey] = useState(1);
 
-  // Synchronize clientData into sessionStorage
+  // Strictly isolate birth/horoscope state per account: clear immediately on logout or account switch
+  useEffect(() => {
+    if (prevIdentityRef.current !== authIdentity) {
+      prevIdentityRef.current = authIdentity;
+      if (!authIdentity) {
+        clearAllBirthSessionStorage();
+        setClientData(DEFAULT_CLIENT_DATA);
+        setCalcKey((k) => k + 1);
+      } else {
+        // Switching to a different logged-in account: start clean (or load that account's own scoped session)
+        let restored = DEFAULT_CLIENT_DATA;
+        try {
+          const saved = sessionStorage.getItem(storageKey);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed.name && parsed.name !== 'Native' && parsed.dob !== '1990-05-15' && parsed.city !== 'Salem') {
+              restored = { ...DEFAULT_CLIENT_DATA, ...parsed };
+            }
+          }
+        } catch (e) {
+          restored = DEFAULT_CLIENT_DATA;
+        }
+        setClientData(restored);
+        setCalcKey((k) => k + 1);
+      }
+    }
+  }, [authIdentity, storageKey]);
+
+  // Synchronize clientData into account-scoped sessionStorage only while authenticated
   useEffect(() => {
     try {
+      if (!storageKey) {
+        clearAllBirthSessionStorage();
+        return;
+      }
       if (clientData.name || clientData.dob) {
-        sessionStorage.setItem('astrojit_shared_client_birth', JSON.stringify(clientData));
+        sessionStorage.setItem(storageKey, JSON.stringify(clientData));
       } else {
-        sessionStorage.removeItem('astrojit_shared_client_birth');
+        sessionStorage.removeItem(storageKey);
       }
     } catch (e) {
       // ignore
     }
-  }, [clientData]);
+  }, [clientData, storageKey]);
 
   // Compute activeBirthData for Thirukanitha Engine whenever clientData or calcKey updates
   const activeBirthData = useMemo(() => {
@@ -240,11 +299,7 @@ export function ClientBirthProvider({ children }) {
       chartStyle: 'south',
       selectedClient: null
     });
-    try {
-      sessionStorage.removeItem('astrojit_shared_client_birth');
-    } catch (e) {
-      // ignore
-    }
+    clearAllBirthSessionStorage();
     setCalcKey(k => k + 1);
   }, []);
 

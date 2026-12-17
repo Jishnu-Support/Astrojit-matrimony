@@ -82,6 +82,15 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('astrojit_token');
     localStorage.removeItem('astrojit_role');
     localStorage.removeItem(LAST_ACTIVE_KEY);
+    try {
+      sessionStorage.removeItem('astrojit_shared_client_birth');
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith('astrojit_shared_client_birth')) {
+          sessionStorage.removeItem(k);
+        }
+      }
+    } catch {}
     setToken(null);
     setRole(null);
     setUser(null);
