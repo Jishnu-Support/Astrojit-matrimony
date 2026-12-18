@@ -45,7 +45,7 @@ const FIELD_GROUPS = [
     icon: Calendar,
     fields: [
       { key: '{{ganeshaSloka}}', emoji: '🕉️', labels: { en: 'Ganesha Sloka', ta: 'விநாயகர் துதி', kn: 'ಗಣೇಶ ಶ್ಲೋಕ', hi: 'गणेश श्लोक', te: 'గణేశ శ్లోకం', bn: 'গণেশ শ্লোক' } },
-      { key: '{{date}}', emoji: '📅', labels: { en: 'Date', ta: 'தேதி', kn: 'ದಿನಾಂಕ', hi: 'दिनांक', te: 'తేదీ', bn: 'তারিখ' } },
+      { key: '{{date}}', emoji: '🗓️', labels: { en: 'Date', ta: 'தேதி', kn: 'ದಿನಾಂಕ', hi: 'दिनांक', te: 'తేదీ', bn: 'তারিখ' } },
       { key: '{{tamilDate}}', emoji: '🗓️', labels: { en: 'Tamil Date', ta: 'தமிழ் தேதி', kn: 'ತಮಿಳು ದಿನಾಂಕ', hi: 'तमिल तिथि', te: 'తమిళ తేదీ', bn: 'তামিল তারিখ' } },
       { key: '{{city}}', emoji: '📍', labels: { en: 'City / Location', ta: 'இடம்', kn: 'ಸ್ಥಳ', hi: 'स्थान', te: 'నగరం', bn: 'স্থান' } },
       { key: '{{vaara}}', emoji: '☀️', labels: { en: 'Vaara (Weekday)', ta: 'கிழமை', kn: 'ವಾರ', hi: 'वार', te: 'వారం', bn: 'বার' } },
@@ -318,25 +318,25 @@ function buildPresets(lang) {
       id: 'compact',
       name: 'Compact',
       desc: 'Short & clean daily summary',
-      template: `🌟 *${d.title}*\n━━━━━━━━━━━━━━━━━━\n📅 *${d.date}:* {{date}}\n☀️ *${d.vaara}:* {{vaara}}\n🌕 *${d.tithi}:* {{tithi}}\n⭐ *${d.nak}:* {{nakshatra}}\n✨ *${d.abhijit}:* {{abhijit}}\n⚠️ *${d.rahu}:* {{rahu}}\n━━━━━━━━━━━━━━━━━━\n🌐 {{url}}`,
+      template: `🌟 *${d.title}*\n━━━━━━━━━━━━━━━━━━\n🗓️ *${d.date}:* {{date}}\n☀️ *${d.vaara}:* {{vaara}}\n🌕 *${d.tithi}:* {{tithi}}\n⭐ *${d.nak}:* {{nakshatra}}\n✨ *${d.abhijit}:* {{abhijit}}\n⚠️ *${d.rahu}:* {{rahu}}\n━━━━━━━━━━━━━━━━━━\n🌐 {{url}}`,
     },
     {
       id: 'standard',
       name: 'Standard Pro',
       desc: 'Structured with bold headers',
-      template: `🌟 *${d.title}* 🌟\n━━━━━━━━━━━━━━━━━━\n📅 *${d.date}:* {{date}}\n🗓️ *${d.tdate}:* {{tamilDate}}\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}}\n\n🌕 *${d.tithi}:* {{tithi}} (${d.ends}: {{tithiEnd}})\n⭐ *${d.nak}:* {{nakshatra}} (${d.ends}: {{nakshatraEnd}})\n🧘 *${d.yoga}:* {{yoga}} | 📿 *${d.karana}:* {{karana}}\n\n✨ *${d.ausp}*\n• ${d.nallaAm}: {{nallaNeramMorning}}\n• ${d.nallaPm}: {{nallaNeramEvening}}\n• ${d.abhijit}: {{abhijit}}\n\n⚠️ *${d.inausp}*\n• ${d.rahu}: {{rahu}}\n• ${d.yama}: {{yamagandam}}\n• ${d.kuli}: {{kuligai}}\n━━━━━━━━━━━━━━━━━━\n🌐 *${d.footer}:* {{url}}`,
+      template: `🌟 *${d.title}* 🌟\n━━━━━━━━━━━━━━━━━━\n🗓️ *${d.date}:* {{date}}\n🗓️ *${d.tdate}:* {{tamilDate}}\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}}\n\n🌕 *${d.tithi}:* {{tithi}} (${d.ends}: {{tithiEnd}})\n⭐ *${d.nak}:* {{nakshatra}} (${d.ends}: {{nakshatraEnd}})\n🧘 *${d.yoga}:* {{yoga}} | 📿 *${d.karana}:* {{karana}}\n\n✨ *${d.ausp}*\n• ${d.nallaAm}: {{nallaNeramMorning}}\n• ${d.nallaPm}: {{nallaNeramEvening}}\n• ${d.abhijit}: {{abhijit}}\n\n⚠️ *${d.inausp}*\n• ${d.rahu}: {{rahu}}\n• ${d.yama}: {{yamagandam}}\n• ${d.kuli}: {{kuligai}}\n━━━━━━━━━━━━━━━━━━\n🌐 *${d.footer}:* {{url}}`,
     },
     {
       id: 'full',
       name: 'Full Panchangam (All Lines)',
       desc: 'Every Daily Panchangam detail',
-      template: `✨ *${d.fullTitle}* ✨\n━━━━━━━━━━━━━━━━━━\n{{ganeshaSloka}}\n━━━━━━━━━━━━━━━━━━\n📅 *${d.date}:* {{date}}\n🗓️ *${d.tdate}:* {{tamilDate}}\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}} (${d.lord}: {{vaaraLord}})\n   _{{vaaraNature}}_\n\n🌕 *${d.tithi}:* {{tithi}} ({{paksha}})\n   ⏱️ {{tithiStart}} – {{tithiEnd}}\n⭐ *${d.nak}:* {{nakshatra}} (${d.lord}: {{nakshatraLord}})\n   ⏱️ {{nakshatraStart}} – {{nakshatraEnd}}\n🧘 *${d.yoga}:* {{yoga}} ({{yogaNature}})\n   ⏱️ {{yogaStart}} – {{yogaEnd}}\n📿 *${d.karana}:* {{karana}} ({{karanaType}})\n   ⏱️ {{karanaStart}} – {{karanaEnd}}\n\n🗓️ *${d.samvat}:* {{samvatsara}} (${d.shaka} {{shakaSamvat}})\n🌙 *${d.masa}:* {{masa}} | 🧭 *${d.ayana}:* {{ayana}} | 🍃 *${d.ritu}:* {{ritu}}\n\n🙏 *${d.sankalpam}*\n{{sankalpam}}\n\n━━━━━━━━━━━━━━━━━━\n🔴 *${d.chandra}:* {{chandrashtamamRasi}}\n   ⭐ {{chandrashtamamStars}}\n🙏 *${d.vratam}:* {{vratam}}\n🔱 *${d.soolam}:* {{soolam}}\n🧭 *${d.nokku}:* {{nokkuNaal}}\n   _{{nokkuNaalDetails}}_\n🪷 *${d.amir}:*\n{{amirthathiPeriods}}\n\n━━━━━━━━━━━━━━━━━━\n✨ *${d.ausp}*\n• ${d.abhijit}: {{abhijit}}\n• ${d.brahma}: {{brahmaMuhurat}}\n• ${d.amrit}: {{amritKalam}}\n• ${d.nallaAm}: {{nallaNeramMorning}}\n• ${d.nallaPm}: {{nallaNeramEvening}}\n• ${d.gowri}: {{gowriMorning}} | {{gowriEvening}}\n\n☀️ *${d.gowriDay}*\n{{gowriDaySlots}}\n\n🌙 *${d.gowriNight}*\n{{gowriNightSlots}}\n\n🏆 *${d.bestTimes}*\n{{bestTimesToday}}\n\n⏰ *${d.subha}*\n{{subhaHoraikal}}\n\n━━━━━━━━━━━━━━━━━━\n⚠️ *${d.inausp}*\n• ${d.rahu}: {{rahu}}\n• ${d.yama}: {{yamagandam}}\n• ${d.kuli}: {{kuligai}}\n\n🌅 *${d.sunMoon}*\n• ${d.sun}: {{sunrise}} | ${d.set}: {{sunset}}\n• ${d.mrise}: {{moonrise}} | ${d.mset}: {{moonset}}\n\n🧭 *${d.lagnas}*\n{{lagnaTransitions}}\n\n☀️ *${d.dayHorai}*\n{{dayGrahaHorai}}\n\n🌙 *${d.nightHorai}*\n{{nightGrahaHorai}}\n━━━━━━━━━━━━━━━━━━\n🌐 *${d.footer}:* {{url}}`,
+      template: `✨ *${d.fullTitle}* ✨\n━━━━━━━━━━━━━━━━━━\n{{ganeshaSloka}}\n━━━━━━━━━━━━━━━━━━\n🗓️ *${d.date}:* {{date}}\n🗓️ *${d.tdate}:* {{tamilDate}}\n📍 *${d.city}:* {{city}}\n☀️ *${d.vaara}:* {{vaara}} (${d.lord}: {{vaaraLord}})\n   _{{vaaraNature}}_\n\n🌕 *${d.tithi}:* {{tithi}} ({{paksha}})\n   ⏱️ {{tithiStart}} – {{tithiEnd}}\n⭐ *${d.nak}:* {{nakshatra}} (${d.lord}: {{nakshatraLord}})\n   ⏱️ {{nakshatraStart}} – {{nakshatraEnd}}\n🧘 *${d.yoga}:* {{yoga}} ({{yogaNature}})\n   ⏱️ {{yogaStart}} – {{yogaEnd}}\n📿 *${d.karana}:* {{karana}} ({{karanaType}})\n   ⏱️ {{karanaStart}} – {{karanaEnd}}\n\n🗓️ *${d.samvat}:* {{samvatsara}} (${d.shaka} {{shakaSamvat}})\n🌙 *${d.masa}:* {{masa}} | 🧭 *${d.ayana}:* {{ayana}} | 🍃 *${d.ritu}:* {{ritu}}\n\n🙏 *${d.sankalpam}*\n{{sankalpam}}\n\n━━━━━━━━━━━━━━━━━━\n🔴 *${d.chandra}:* {{chandrashtamamRasi}}\n   ⭐ {{chandrashtamamStars}}\n🙏 *${d.vratam}:* {{vratam}}\n🔱 *${d.soolam}:* {{soolam}}\n🧭 *${d.nokku}:* {{nokkuNaal}}\n   _{{nokkuNaalDetails}}_\n🪷 *${d.amir}:*\n{{amirthathiPeriods}}\n\n━━━━━━━━━━━━━━━━━━\n✨ *${d.ausp}*\n• ${d.abhijit}: {{abhijit}}\n• ${d.brahma}: {{brahmaMuhurat}}\n• ${d.amrit}: {{amritKalam}}\n• ${d.nallaAm}: {{nallaNeramMorning}}\n• ${d.nallaPm}: {{nallaNeramEvening}}\n• ${d.gowri}: {{gowriMorning}} | {{gowriEvening}}\n\n☀️ *${d.gowriDay}*\n{{gowriDaySlots}}\n\n🌙 *${d.gowriNight}*\n{{gowriNightSlots}}\n\n🏆 *${d.bestTimes}*\n{{bestTimesToday}}\n\n⏰ *${d.subha}*\n{{subhaHoraikal}}\n\n━━━━━━━━━━━━━━━━━━\n⚠️ *${d.inausp}*\n• ${d.rahu}: {{rahu}}\n• ${d.yama}: {{yamagandam}}\n• ${d.kuli}: {{kuligai}}\n\n🌅 *${d.sunMoon}*\n• ${d.sun}: {{sunrise}} | ${d.set}: {{sunset}}\n• ${d.mrise}: {{moonrise}} | ${d.mset}: {{moonset}}\n\n🧭 *${d.lagnas}*\n{{lagnaTransitions}}\n\n☀️ *${d.dayHorai}*\n{{dayGrahaHorai}}\n\n🌙 *${d.nightHorai}*\n{{nightGrahaHorai}}\n━━━━━━━━━━━━━━━━━━\n🌐 *${d.footer}:* {{url}}`,
     },
     {
       id: 'blessing',
       name: 'Devotional Card',
       desc: 'Warm morning blessing + timings',
-      template: `🙏 *${d.greet}* 🙏\n━━━━━━━━━━━━━━━━━━\n{{ganeshaSloka}}\n\n📅 *${d.date}:* {{date}} | {{tamilDate}}\n🌕 *${d.tithi}:* {{tithi}} | ⭐ *${d.nak}:* {{nakshatra}}\n✨ *${d.nallaAm}:* {{nallaNeramMorning}}\n⚠️ *${d.rahu}:* {{rahu}}\n\n${d.bless}\n━━━━━━━━━━━━━━━━━━\n🌐 {{url}}`,
+      template: `🙏 *${d.greet}* 🙏\n━━━━━━━━━━━━━━━━━━\n{{ganeshaSloka}}\n\n🗓️ *${d.date}:* {{date}} | {{tamilDate}}\n🌕 *${d.tithi}:* {{tithi}} | ⭐ *${d.nak}:* {{nakshatra}}\n✨ *${d.nallaAm}:* {{nallaNeramMorning}}\n⚠️ *${d.rahu}:* {{rahu}}\n\n${d.bless}\n━━━━━━━━━━━━━━━━━━\n🌐 {{url}}`,
     },
   ];
 }
@@ -384,7 +384,7 @@ function renderTemplateText(tpl, panchang, lang) {
     '{{moonset}}': panchang?.sunMoonTimes?.moonset || '06:45 PM',
     '{{url}}': 'https://astrojit.co.in/',
   };
-  let out = String(tpl || '');
+  let out = String(tpl || '').replace(/📅/g, '🗓️');
   for (const [k, v] of Object.entries(map)) {
     out = out.split(k).join(v);
   }
@@ -812,7 +812,7 @@ export default function WhatsappFormatPanel() {
 
             <div className="flex flex-wrap items-center gap-1">
               <span className="text-[10px] font-bold text-slate-400 mr-1">Emojis:</span>
-              {['🌟', '🕉️', '🙏', '📅', '🌕', '⭐', '✨', '⚠️', '🌅', '🔱', '🌐'].map((em) => (
+              {['🌟', '🕉️', '🙏', '🗓️', '🌕', '⭐', '✨', '⚠️', '🌅', '🔱', '🌐'].map((em) => (
                 <button
                   key={em}
                   type="button"

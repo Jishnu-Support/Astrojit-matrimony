@@ -3734,7 +3734,7 @@ function renderWhatsappTemplate(tpl, panchang, lang = 'en') {
     '{{nightGrahaHorai}}': '',
     '{{url}}': 'https://astrojit.co.in/',
   };
-  let out = String(tpl || '');
+  let out = String(tpl || '').replace(/📅/g, '🗓️');
   for (const [k, v] of Object.entries(map)) {
     out = out.split(k).join(v);
   }
@@ -3810,7 +3810,7 @@ app.post('/api/alerts/subscribe', authenticate, (req, res) => {
       sampleMessage = renderWhatsappTemplate(customTpl, panchang, lang);
     } else if (lang === 'ta') {
       sampleMessage = `🌟 *ஆஸ்ட்ரோஜித் தினசரி வேத பஞ்சாங்கம்* 🌟\n\n` +
-        `📅 *தேதி:* ${panchang.formattedDate}\n` +
+        `🗓️ *தேதி:* ${panchang.formattedDate}\n` +
         `☀️ *கிழமை:* ${panchang.vaar.name} (${panchang.vaar.lord})\n` +
         `🌕 *திதி:* ${panchang.tithi.name} (${panchang.tithi.paksha})\n` +
         `⭐ *நட்சத்திரம்:* ${panchang.nakshatra.name} (அதிபதி: ${panchang.nakshatra.lord})\n` +
@@ -3824,7 +3824,7 @@ app.post('/api/alerts/subscribe', authenticate, (req, res) => {
         `🌐 *நேரலை பஞ்சாங்கம் & ஜாதகம் பார்க்க:* https://astrojit.com`;
     } else if (lang === 'kn') {
       sampleMessage = `🌟 *ಆಸ್ಟ್ರೋಜಿತ್ ದೈನಂದಿನ ವೈದಿಕ ಪಂಚಾಂಗ* 🌟\n\n` +
-        `📅 *ದಿನಾಂಕ:* ${panchang.formattedDate}\n` +
+        `🗓️ *ದಿನಾಂಕ:* ${panchang.formattedDate}\n` +
         `☀️ *ವಾರ:* ${panchang.vaar.name} (${panchang.vaar.lord})\n` +
         `🌕 *ತಿಥಿ:* ${panchang.tithi.name} (${panchang.tithi.paksha})\n` +
         `⭐ *ನಕ್ಷತ್ರ:* ${panchang.nakshatra.name} (ಅಧಿಪತಿ: ${panchang.nakshatra.lord})\n` +
@@ -3838,7 +3838,7 @@ app.post('/api/alerts/subscribe', authenticate, (req, res) => {
         `🌐 *ದೈನಂದಿನ ಕುಂಡಲಿ & ಪಂಚಾಂಗ:* https://astrojit.com`;
     } else if (lang === 'hi') {
       sampleMessage = `🌟 *एस्ट्रोजित दैनिक वैदिक पंचांग* 🌟\n\n` +
-        `📅 *दिनांक:* ${panchang.formattedDate}\n` +
+        `🗓️ *दिनांक:* ${panchang.formattedDate}\n` +
         `☀️ *वार:* ${panchang.vaar.name} (${panchang.vaar.lord})\n` +
         `🌕 *तिथि:* ${panchang.tithi.name} (${panchang.tithi.paksha})\n` +
         `⭐ *नक्षत्र:* ${panchang.nakshatra.name} (स्वामी: ${panchang.nakshatra.lord})\n` +
@@ -3852,7 +3852,7 @@ app.post('/api/alerts/subscribe', authenticate, (req, res) => {
         `🌐 *दैनिक कुंडली एवं पंचांग:* https://astrojit.com`;
     } else if (lang === 'te') {
       sampleMessage = `🌟 *ఆస్ట్రోజిత్ రోజువారీ వైదిక పంచాంగం* 🌟\n\n` +
-        `📅 *తేదీ:* ${panchang.formattedDate}\n` +
+        `🗓️ *తేదీ:* ${panchang.formattedDate}\n` +
         `☀️ *వారం:* ${panchang.vaar.name} (${panchang.vaar.lord})\n` +
         `🌕 *తిథి:* ${panchang.tithi.name} (${panchang.tithi.paksha})\n` +
         `⭐ *నక్షత్రం:* ${panchang.nakshatra.name} (అధిపతి: ${panchang.nakshatra.lord})\n` +
@@ -3865,7 +3865,7 @@ app.post('/api/alerts/subscribe', authenticate, (req, res) => {
         `🌐 *ప్రత్యక్ష పంచాంగం & కుండలి:* https://astrojit.com`;
     } else if (lang === 'bn') {
       sampleMessage = `🌟 *অ্যাস্ট্রোজিত দৈনিক বৈদিক পঞ্জিকা* 🌟\n\n` +
-        `📅 *তারিখ:* ${panchang.formattedDate}\n` +
+        `🗓️ *তারিখ:* ${panchang.formattedDate}\n` +
         `☀️ *বার:* ${panchang.vaar.name} (${panchang.vaar.lord})\n` +
         `🌕 *তিথি:* ${panchang.tithi.name} (${panchang.tithi.paksha})\n` +
         `⭐ *নক্ষত্র:* ${panchang.nakshatra.name} (অধিপতি: ${panchang.nakshatra.lord})\n` +
@@ -3878,7 +3878,7 @@ app.post('/api/alerts/subscribe', authenticate, (req, res) => {
         `🌐 *লাইভ পঞ্জিকা ও কুষ্ঠি:* https://astrojit.com`;
     } else {
       sampleMessage = `🌟 *ASTROJIT DAILY VEDIC DISPATCH* 🌟\n\n` +
-        `📅 *Date:* ${panchang.formattedDate}\n` +
+        `🗓️ *Date:* ${panchang.formattedDate}\n` +
         `☀️ *Vaara:* ${panchang.vaar.name} (Lord: ${panchang.vaar.lord})\n` +
         `🌕 *Tithi:* ${panchang.tithi.name} (${panchang.tithi.paksha})\n` +
         `⭐ *Nakshatra:* ${panchang.nakshatra.name} (Lord: ${panchang.nakshatra.lord})\n` +
