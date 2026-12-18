@@ -19,14 +19,15 @@ import {
   Eye,
   EyeOff,
   UserPlus,
-  Compass
+  Compass,
+  AlertTriangle
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
 import { useClientBirth, to24HourTime } from '../context/ClientBirthContext';
 import { API } from '../api';
 import ClientRegistrationReceiptModal from './ClientRegistrationReceiptModal';
-import { COUNTRIES, GEO_DATA, parseCoordinateToDec, lookupCoordinates } from '../data/geoCoordinates';
+import { COUNTRIES, GEO_DATA, parseCoordinateToDec, lookupCoordinates, resolveExactCity } from '../data/geoCoordinates';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
@@ -207,7 +208,7 @@ export default function BirthDetailsIntakeCard({
     return GEO_DATA[currentCountry]?.[currentState] || [];
   }, [currentCountry, currentState]);
 
-  // Instant Letter-by-Letter city matching strictly for the selected state
+  // Instant Letter-by-Letter city matching with smart cross-state fallback
   const citySuggestions = useMemo(() => {
     const q = (cityInput || '').trim().toLowerCase();
     const stateCities = GEO_DATA[currentCountry]?.[currentState] || [];
@@ -221,10 +222,36 @@ export default function BirthDetailsIntakeCard({
     const startsInState = stateCities.filter(c => (c.name || '').toLowerCase().startsWith(q));
     // 2. Cities in current state containing query letter(s)
     const containsInState = stateCities.filter(c => !(c.name || '').toLowerCase().startsWith(q) && (c.name || '').toLowerCase().includes(q));
+    const inState = [...startsInState, ...containsInState];
+    if (inState.length > 0) return inState.slice(0, 100);
 
-    // Strictly return only cities from the selected state
-    return [...startsInState, ...containsInState].slice(0, 100);
+    // 3. Smart cross-state fallback if user forgot to change State dropdown
+    const otherHits = [];
+    const allStates = GEO_DATA[currentCountry] || {};
+    for (const [stName, cities] of Object.entries(allStates)) {
+      if (stName === currentState) continue;
+      for (const c of cities) {
+        const low = (c.name || '').toLowerCase();
+        if (low.startsWith(q) || low.includes(q)) {
+          otherHits.push({ ...c, otherState: stName });
+          if (otherHits.length >= 30) break;
+        }
+      }
+      if (otherHits.length >= 30) break;
+    }
+    return otherHits;
   }, [cityInput, currentCountry, currentState]);
+
+  const hasValidCoords = Boolean(
+    clientData.lat !== '' &&
+    clientData.lat !== null &&
+    clientData.lat !== undefined &&
+    clientData.lon !== '' &&
+    clientData.lon !== null &&
+    clientData.lon !== undefined &&
+    !Number.isNaN(Number(parseCoordinateToDec(clientData.lat, NaN))) &&
+    !Number.isNaN(Number(parseCoordinateToDec(clientData.lon, NaN)))
+  );
 
   // Search debounce timer ref
   const searchTimeoutRef = useRef(null);
@@ -384,6 +411,8 @@ export default function BirthDetailsIntakeCard({
 
   const handleSelectCitySuggestion = (c) => {
     const cityName = c.name;
+    const nextState = c.otherState || c.state || currentState;
+    const nextCountry = c.country || currentCountry;
 
     const latVal = c.latDec !== undefined ? c.latDec : c.lat;
     const lonVal = c.lonDec !== undefined ? c.lonDec : c.lon;
@@ -393,12 +422,25 @@ export default function BirthDetailsIntakeCard({
     setShowCityDropdown(false);
 
     updateFields({
-      state: currentState,
+      country: nextCountry,
+      state: nextState,
       city: cityName,
       lat: latVal,
       lon: lonVal,
       utcOffset: tzVal
     });
+  };
+
+  // Auto-lock exact city match when user types a city name and blurs / tabs out without clicking dropdown
+  const tryAutoLockCity = () => {
+    const q = (cityInput || '').trim();
+    if (!q) return null;
+    const exact = resolveExactCity(q, currentCountry, currentState);
+    if (exact) {
+      handleSelectCitySuggestion(exact);
+      return exact;
+    }
+    return null;
   };
 
   const handleCityChange = (cityName) => {
@@ -450,6 +492,23 @@ export default function BirthDetailsIntakeCard({
       alert(msg);
       setTimeout(() => setActionFeedback(null), 4000);
       return;
+    }
+
+    // Pre-Generate Coordinate Guard: never silently fall back to Salem if user typed a city without selecting it!
+    const typedCity = (cityInput || clientData.city || '').trim();
+    if (typedCity) {
+      const exactMatch = resolveExactCity(typedCity, currentCountry, currentState);
+      if (exactMatch) {
+        handleSelectCitySuggestion(exactMatch);
+      } else if (!hasValidCoords) {
+        const msg = isTa
+          ? `"${typedCity}" ஊருக்கான அட்சாம்சம்/தீர்க்காம்சம் தேர்ந்தெடுக்கப்படவில்லை. துல்லியமான லக்னத்திற்கு பட்டியலிலிருந்து ஊரைத் தேர்ந்தெடுக்கவும்.`
+          : `Coordinates not locked for "${typedCity}". Please select a city from the dropdown (or enter Lat/Lon) for accurate Lagna.`;
+        setActionFeedback({ type: 'error', message: msg });
+        setShowCityDropdown(true);
+        setTimeout(() => setActionFeedback(null), 5000);
+        return;
+      }
     }
 
     // Enforce monthly horoscope quota & record generation in Activity Logs (for all roles)
@@ -685,6 +744,7 @@ Shubham Bhavatu! 🙏`;
       const placeStr = (typeof clientData.city === 'object' ? clientData.city?.name : (clientData.city || clientData.nativePlace || clientData.place || clientData.placeName || 'Salem')).trim();
       const dobStr = (clientData.dob || '1995-01-01').trim();
 
+      const resolvedPlace = resolveExactCity(placeStr, currentCountry, currentState);
       const payload = {
         name: clientData.name.trim(),
         mobile: '',
@@ -698,11 +758,11 @@ Shubham Bhavatu! 🙏`;
         fatherName: clientData.father?.trim() || '',
         motherName: clientData.mother?.trim() || '',
         nativePlace: clientData.nativePlace?.trim() || placeStr,
-        country: currentCountry || 'India',
-        state: currentState || 'Tamil Nadu',
-        lat: clientData.lat || '11.6643',
-        lon: clientData.lon || '78.1460',
-        utcOffset: clientData.utcOffset || '05:30 UTC',
+        country: resolvedPlace?.country || currentCountry || 'India',
+        state: resolvedPlace?.state || currentState || 'Tamil Nadu',
+        lat: clientData.lat || (resolvedPlace ? String(resolvedPlace.latDec) : '11.6643'),
+        lon: clientData.lon || (resolvedPlace ? String(resolvedPlace.lonDec) : '78.1460'),
+        utcOffset: clientData.utcOffset || (resolvedPlace?.tz ? `${resolvedPlace.tz.replace(/^\+/, '')} UTC` : '05:30 UTC'),
         gotra: '',
         astrologicalSnapshot: (() => {
           try {
@@ -1264,23 +1324,44 @@ Shubham Bhavatu! 🙏`;
                 onChange={e => {
                   const val = e.target.value;
                   setCityInput(val);
-                  updateField('city', val);
                   setShowCityDropdown(true);
 
-                  // If exact match found in current state, auto-update coordinates as they type
-                  const exact = (GEO_DATA[currentCountry]?.[currentState] || []).find(
-                    c => c.name.toLowerCase() === val.trim().toLowerCase()
-                  );
+                  // Check exact match across current state & all states in country
+                  const exact = resolveExactCity(val, currentCountry, currentState);
                   if (exact) {
+                    const tzVal = exact.tz ? `${exact.tz.startsWith('+') ? exact.tz.slice(1) : exact.tz} UTC` : (clientData.utcOffset || '05:30 UTC');
                     updateFields({
-                      lat: exact.latDec !== undefined ? exact.latDec : exact.lat,
-                      lon: exact.lonDec !== undefined ? exact.lonDec : exact.lon
+                      country: exact.country || currentCountry,
+                      state: exact.state || currentState,
+                      city: exact.name,
+                      lat: exact.latDec,
+                      lon: exact.lonDec,
+                      utcOffset: tzVal
                     });
+                  } else {
+                    // Clear stale coordinates from previous city until user selects or finishes typing an exact match
+                    updateFields({ city: val, lat: '', lon: '' });
+                  }
+                }}
+                onBlur={() => {
+                  setTimeout(() => {
+                    tryAutoLockCity();
+                  }, 150);
+                }}
+                onKeyDown={e => {
+                  if ((e.key === 'Enter' || e.key === 'Tab') && showCityDropdown && citySuggestions.length > 0) {
+                    const exact = resolveExactCity(cityInput, currentCountry, currentState);
+                    handleSelectCitySuggestion(exact || citySuggestions[0]);
+                    if (e.key === 'Enter') e.preventDefault();
                   }
                 }}
                 onFocus={() => setShowCityDropdown(true)}
                 placeholder={isTa ? 'ஊர் பெயர் தட்டச்சு செய்க (எ.கா. S, M, C, H...)' : 'Type city name (e.g. S, M, C, H...)'}
-                className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 rounded-xl px-3 py-2 pr-8 text-xs font-semibold focus:outline-none focus:border-[#7A1A22] dark:focus:border-amber-500 shadow-2xs"
+                className={`w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border rounded-xl px-3 py-2 pr-8 text-xs font-semibold focus:outline-none shadow-2xs ${
+                  cityInput.trim() && !hasValidCoords
+                    ? 'border-amber-500 dark:border-amber-500 focus:border-amber-600'
+                    : 'border-stone-300 dark:border-stone-700 focus:border-[#7A1A22] dark:focus:border-amber-500'
+                }`}
                 autoComplete="off"
               />
 
@@ -1289,7 +1370,7 @@ Shubham Bhavatu! 🙏`;
                   type="button"
                   onClick={() => {
                     setCityInput('');
-                    updateField('city', '');
+                    updateFields({ city: '', lat: '', lon: '' });
                     setShowCityDropdown(true);
                   }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 text-xs font-bold cursor-pointer"
@@ -1299,6 +1380,28 @@ Shubham Bhavatu! 🙏`;
                 </button>
               )}
             </div>
+
+            {/* Live Coordinate Lock Verification Badge */}
+            {cityInput.trim().length > 0 && (
+              hasValidCoords ? (
+                <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle className="w-3 h-3 shrink-0" />
+                  <span className="truncate">
+                    {isTa ? 'அட்சாம்சம் உறுதி:' : 'Coordinates locked:'}{' '}
+                    {parseCoordinateToDec(clientData.lat, 0).toFixed(4)}°N, {parseCoordinateToDec(clientData.lon, 0).toFixed(4)}°E
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  <span>
+                    {isTa
+                      ? 'துல்லியமான லக்னத்திற்கு பட்டியலிலிருந்து ஊரைத் தேர்ந்தெடுக்கவும்'
+                      : 'Select a city from the dropdown to lock exact Lat/Lon'}
+                  </span>
+                </div>
+              )
+            )}
 
             {/* Instant Letter-by-Letter Auto-Suggestions Dropdown */}
             {showCityDropdown && citySuggestions.length > 0 && (
@@ -1329,6 +1432,11 @@ Shubham Bhavatu! 🙏`;
                       <div className="flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-[#7A1A22] dark:text-amber-400 shrink-0" />
                         <span className="font-semibold">{item.name}</span>
+                        {item.otherState && (
+                          <span className="text-[10px] text-amber-700 dark:text-amber-400 font-normal">
+                            ({item.otherState})
+                          </span>
+                        )}
                       </div>
                       <span className="text-[10px] font-mono text-stone-500 dark:text-stone-400">
                         ({typeof item.latDec === 'number' ? item.latDec.toFixed(4) : item.lat}°, {typeof item.lonDec === 'number' ? item.lonDec.toFixed(4) : item.lon}°)

@@ -600,19 +600,39 @@ function parseDobParts(dobStr) {
 }
 
 function parseTimeParts(timeStr) {
-  if (!timeStr) return { hour: 6, minute: 0 };
+  if (!timeStr) return { hour: 6, minute: 0, second: 0 };
   const raw = String(timeStr).trim();
   const amPmMatch = raw.match(/\b(AM|PM)\b/i);
   const clean = raw.replace(/\b(AM|PM)\b/i, '').trim();
   const parts = clean.split(':').map(s => parseInt(s, 10));
   let hour = isNaN(parts[0]) ? 6 : parts[0];
   const minute = isNaN(parts[1]) ? 0 : parts[1];
+  const second = isNaN(parts[2]) ? 0 : parts[2];
   if (amPmMatch) {
     const period = amPmMatch[1].toUpperCase();
     if (period === 'PM' && hour < 12) hour += 12;
     else if (period === 'AM' && hour === 12) hour = 0;
   }
-  return { hour, minute };
+  return { hour, minute, second };
+}
+
+function parseBackendCoord(val, fallback = 0) {
+  if (typeof val === 'number') return isNaN(val) ? fallback : val;
+  if (!val) return fallback;
+  const str = String(val).trim();
+  const isLeadingNeg = str.startsWith('-');
+  const dms = str.match(/[+-]?([0-9.]+)\s*[°ddeg\s]+\s*([0-9.]+)?\s*['mmin\s]*\s*([0-9.]+)?\s*["ssec\s]*\s*([NSEW])?/i);
+  if (dms) {
+    const d = parseFloat(dms[1] || '0');
+    const m = parseFloat(dms[2] || '0');
+    const s = parseFloat(dms[3] || '0');
+    const dir = (dms[4] || '').toUpperCase();
+    let dec = d + m / 60 + s / 3600;
+    if (dir === 'S' || dir === 'W' || (!dir && isLeadingNeg)) dec = -dec;
+    return isNaN(dec) ? fallback : dec;
+  }
+  const n = parseFloat(str);
+  return isNaN(n) ? fallback : n;
 }
 
 function computeJulianDay(Y, M, D, hour = 0, minute = 0) {
@@ -649,12 +669,12 @@ function parseBackendUtcOffset(tzVal) {
 
 function computePersonGrahas(input = {}) {
   const { year, month, day } = parseDobParts(input.dob || input.birthDate || input.dateOfBirth);
-  const { hour, minute } = parseTimeParts(input.dobTime || input.birthTime || input.timeOfBirth || '06:00');
-  const lat = parseFloat(input.lat || input.latitude || 11.65);
-  const lon = parseFloat(input.lon || input.longitude || 78.20);
+  const { hour, minute, second } = parseTimeParts(input.dobTime || input.birthTime || input.timeOfBirth || '06:00');
+  const lat = parseBackendCoord(input.lat ?? input.latitude, 11.65);
+  const lon = parseBackendCoord(input.lon ?? input.longitude, 78.20);
   const utcOffset = parseBackendUtcOffset(input.utcOffset ?? input.tz ?? 5.5);
 
-  const utHours = (hour + minute / 60) - utcOffset;
+  const utHours = (hour + minute / 60 + (second || 0) / 3600) - utcOffset;
   const utcDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0) + utHours * 3600000);
   if (year >= 0 && year < 100) utcDate.setUTCFullYear(year);
   const astroTime = Astronomy.MakeTime(utcDate);

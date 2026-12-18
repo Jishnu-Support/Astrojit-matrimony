@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { parseCoordinateToDec } from '../data/geoCoordinates';
+import { parseCoordinateToDec, resolveExactCity } from '../data/geoCoordinates';
 import { calculateThirukanithaHoroscope } from '../utils/thirukanithaEngine';
 import { useAuth } from './AuthContext';
 
@@ -176,18 +176,36 @@ export function ClientBirthProvider({ children }) {
       ? clientData.state.name || ''
       : (clientData.state || '');
 
+    const cityStr = typeof clientData.city === 'object' && clientData.city !== null
+      ? (clientData.city.name || '')
+      : (clientData.city || '');
+
+    // Auto-resolve exact coordinates from city name if lat/lon were not explicitly locked
+    const autoGeo = (!clientData.lat || !clientData.lon) && cityStr
+      ? resolveExactCity(cityStr, safeCountry || 'India', safeState || 'Tamil Nadu')
+      : null;
+
+    const resolvedLat = clientData.lat
+      ? parseCoordinateToDec(clientData.lat, 11.6643)
+      : (autoGeo ? autoGeo.latDec : 11.6643);
+    const resolvedLon = clientData.lon
+      ? parseCoordinateToDec(clientData.lon, 78.1460)
+      : (autoGeo ? autoGeo.lonDec : 78.1460);
+    const resolvedUtcOffset = clientData.utcOffset
+      || (autoGeo?.tz ? `${autoGeo.tz.replace(/^\+/, '')} UTC` : '05:30 UTC');
+
     return {
       name: clientData.name?.trim() || '',
       dob: clientData.dob || '',
       dobTime: time24,
       dobTime12: time12,
-      country: safeCountry,
-      state: safeState,
-      placeName: clientData.city || '',
-      city: clientData.city || '',
-      lat: clientData.lat ? parseCoordinateToDec(clientData.lat, 11.6643) : 11.6643,
-      lon: clientData.lon ? parseCoordinateToDec(clientData.lon, 78.1460) : 78.1460,
-      utcOffset: clientData.utcOffset || '05:30 UTC',
+      country: autoGeo?.country || safeCountry,
+      state: autoGeo?.state || safeState,
+      placeName: cityStr,
+      city: cityStr,
+      lat: resolvedLat,
+      lon: resolvedLon,
+      utcOffset: resolvedUtcOffset,
       father: clientData.father?.trim() || '',
       mother: clientData.mother?.trim() || '',
       nativePlace: clientData.nativePlace?.trim() || '',

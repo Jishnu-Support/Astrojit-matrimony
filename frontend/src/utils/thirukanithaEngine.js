@@ -62,7 +62,7 @@ export function parseUtcOffset(tzVal) {
   const str = String(tzVal).trim();
   const m = str.match(/([+-]?\d{1,2}):(\d{2})/);
   if (m) {
-    const isNeg = str.trim().startsWith('-');
+    const isNeg = m[1].startsWith('-') || str.startsWith('-');
     const h = parseInt(m[1], 10);
     const min = parseInt(m[2], 10);
     const num = Math.abs(h) + min / 60;
@@ -105,14 +105,15 @@ export function parseCoordinate(val, fallback = 0) {
   if (typeof val === 'number') return isNaN(val) ? fallback : val;
   if (!val) return fallback;
   const str = String(val).trim();
-  const dms = str.match(/([0-9.]+)\s*[°ddeg\s]+\s*([0-9.]+)?\s*['mmin\s]*\s*([0-9.]+)?\s*["ssec\s]*\s*([NSEW])?/i);
+  const isLeadingNeg = str.startsWith('-');
+  const dms = str.match(/[+-]?([0-9.]+)\s*[°ddeg\s]+\s*([0-9.]+)?\s*['mmin\s]*\s*([0-9.]+)?\s*["ssec\s]*\s*([NSEW])?/i);
   if (dms) {
     const d = parseFloat(dms[1] || '0');
     const m = parseFloat(dms[2] || '0');
     const s = parseFloat(dms[3] || '0');
     const dir = (dms[4] || '').toUpperCase();
     let dec = d + m / 60 + s / 3600;
-    if (dir === 'S' || dir === 'W') dec = -dec;
+    if (dir === 'S' || dir === 'W' || (!dir && isLeadingNeg)) dec = -dec;
     return isNaN(dec) ? fallback : dec;
   }
   const num = parseFloat(str);

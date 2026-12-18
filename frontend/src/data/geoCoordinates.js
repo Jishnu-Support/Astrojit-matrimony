@@ -90,21 +90,63 @@ export const COUNTRIES = [
 export const GEO_DATA = geoDataJson;
 
 export function parseCoordinateToDec(coord, fallback = 0) {
-  if (typeof coord === 'number') return coord;
+  if (typeof coord === 'number') return isNaN(coord) ? fallback : coord;
   if (!coord) return fallback;
   const str = String(coord).trim();
-  const dmsMatch = str.match(/([0-9.]+)[°\s]+([0-9.]+)?['\s]*([0-9.]+)?["\s]*([NSEWnsew])?/);
+  const isLeadingNeg = str.startsWith('-');
+  const dmsMatch = str.match(/[+-]?([0-9.]+)[°\s]+([0-9.]+)?['\s]*([0-9.]+)?["\s]*([NSEWnsew])?/);
   if (dmsMatch) {
     const deg = parseFloat(dmsMatch[1] || '0');
     const min = parseFloat(dmsMatch[2] || '0');
     const sec = parseFloat(dmsMatch[3] || '0');
     const dir = (dmsMatch[4] || '').toUpperCase();
     let dec = deg + min / 60 + sec / 3600;
-    if (dir === 'S' || dir === 'W') dec = -dec;
+    if (dir === 'S' || dir === 'W' || (!dir && isLeadingNeg)) dec = -dec;
     return isNaN(dec) ? fallback : dec;
   }
   const num = parseFloat(str);
   return isNaN(num) ? fallback : num;
+}
+
+/**
+ * Strict exact-match city resolver across current state, all states in country, and all countries.
+ * Returns { ...cityObj, country, state, latDec, lonDec, matched: true } or null if no exact match.
+ */
+export function resolveExactCity(cityQuery, country = 'India', state = 'Tamil Nadu') {
+  const clean = String(cityQuery || '').replace(/\(.*\)/g, '').split(/[,/-]/)[0].trim().toLowerCase();
+  if (!clean) return null;
+
+  const formatHit = (cObj, ctry, st) => ({
+    ...cObj,
+    country: ctry,
+    state: st,
+    latDec: parseCoordinateToDec(cObj.latDec !== undefined ? cObj.latDec : cObj.lat, 12.725),
+    lonDec: parseCoordinateToDec(cObj.lonDec !== undefined ? cObj.lonDec : cObj.lon, 77.825),
+    matched: true,
+  });
+
+  // 1. Exact match in current country + state
+  const stateCities = GEO_DATA[country]?.[state] || [];
+  const hit1 = stateCities.find((c) => (c.name || '').toLowerCase() === clean);
+  if (hit1) return formatHit(hit1, country, state);
+
+  // 2. Exact match in any state of current country
+  const countryStates = GEO_DATA[country] || {};
+  for (const [stName, cities] of Object.entries(countryStates)) {
+    const hit2 = cities.find((c) => (c.name || '').toLowerCase() === clean);
+    if (hit2) return formatHit(hit2, country, stName);
+  }
+
+  // 3. Exact match across all countries
+  for (const [ctryName, statesObj] of Object.entries(GEO_DATA)) {
+    if (ctryName === country) continue;
+    for (const [stName, cities] of Object.entries(statesObj || {})) {
+      const hit3 = cities.find((c) => (c.name || '').toLowerCase() === clean);
+      if (hit3) return formatHit(hit3, ctryName, stName);
+    }
+  }
+
+  return null;
 }
 
 export function lookupCoordinates(arg1 = 'India', arg2 = 'Tamil Nadu', arg3 = 'Hosur') {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Globe, MapPin, Building, ChevronDown, Check } from 'lucide-react';
-import { COUNTRIES, GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
+import { Globe, MapPin, Building, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { COUNTRIES, GEO_DATA, resolveExactCity } from '../data/geoCoordinates';
 
 export default function LocationHierarchyInput({
   labelCountry = 'Country *',
@@ -62,49 +62,85 @@ export default function LocationHierarchyInput({
   };
 
   // Filter city suggestions based on user input (starting from 1 letter!)
+  // Includes smart cross-state fallback if no match is found in the currently selected state
   const suggestions = useMemo(() => {
     const query = (cityInput || '').trim().toLowerCase();
     if (query.length < 1) return [];
 
     const stateCities = GEO_DATA[country]?.[state] || [];
-    // Priority 1: Cities in current state that start with query
     const startsInState = stateCities.filter(c => c.name.toLowerCase().startsWith(query));
-    // Priority 2: Cities in current state that contain query
     const containsInState = stateCities.filter(c => !c.name.toLowerCase().startsWith(query) && c.name.toLowerCase().includes(query));
+    const inState = [...startsInState, ...containsInState];
+    if (inState.length > 0) return inState.slice(0, 30);
 
-    // Strictly return only cities from the selected state
-    return [...startsInState, ...containsInState].slice(0, 30);
+    // Cross-state smart fallback within the selected country
+    const otherHits = [];
+    const allStates = GEO_DATA[country] || {};
+    for (const [stName, cities] of Object.entries(allStates)) {
+      if (stName === state) continue;
+      for (const c of cities) {
+        const low = (c.name || '').toLowerCase();
+        if (low.startsWith(query) || low.includes(query)) {
+          otherHits.push({ ...c, otherState: stName });
+          if (otherHits.length >= 25) break;
+        }
+      }
+      if (otherHits.length >= 25) break;
+    }
+    return otherHits;
   }, [country, state, cityInput]);
+
+  // Live coordinate verification status for the currently typed city
+  const matchedCityObj = useMemo(() => {
+    if (!cityInput || !cityInput.trim()) return null;
+    return resolveExactCity(cityInput, country, state);
+  }, [cityInput, country, state]);
 
   // Handle selecting a city from suggestions
   const handleSelectSuggestion = (item) => {
     const selectedCity = item.name;
+    const nextState = item.otherState || item.state || state;
+    const nextCountry = item.country || country;
 
+    if (nextCountry !== country && setCountry) setCountry(nextCountry);
+    if (nextState !== state && setState) setState(nextState);
     setCity(selectedCity);
     setCityInput(selectedCity);
     setShowSuggestions(false);
 
     if (onLocationChange) {
       onLocationChange({
-        country,
-        state,
+        country: nextCountry,
+        state: nextState,
         city: selectedCity,
-        lat: item.latDec || item.lat,
-        lon: item.lonDec || item.lon
+        lat: item.latDec !== undefined ? item.latDec : item.lat,
+        lon: item.lonDec !== undefined ? item.lonDec : item.lon,
+        tz: item.tz || '+05:30'
       });
     }
   };
 
-  // Close dropdown on outside click
+  // Auto-lock exact city match on blur / outside click so users never accidentally leave coordinates empty
+  const tryAutoLockCity = () => {
+    const q = (cityInput || '').trim();
+    if (!q) return;
+    const exact = resolveExactCity(q, country, state);
+    if (exact) {
+      handleSelectSuggestion(exact);
+    }
+  };
+
+  // Close dropdown on outside click (and auto-lock if exact match typed)
   useEffect(() => {
     function handleClickOutside(e) {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
         setShowSuggestions(false);
+        tryAutoLockCity();
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [cityInput, country, state]);
 
   const borderFocusClass =
     theme === 'indigo'
@@ -181,9 +217,33 @@ export default function LocationHierarchyInput({
             type="text"
             value={cityInput}
             onChange={(e) => {
-              setCityInput(e.target.value);
-              setCity(e.target.value);
+              const val = e.target.value;
+              setCityInput(val);
+              setCity(val);
               setShowSuggestions(true);
+              const exact = resolveExactCity(val, country, state);
+              if (exact && onLocationChange) {
+                onLocationChange({
+                  country: exact.country || country,
+                  state: exact.state || state,
+                  city: exact.name,
+                  lat: exact.latDec,
+                  lon: exact.lonDec,
+                  tz: exact.tz || '+05:30'
+                });
+              }
+            }}
+            onBlur={() => {
+              setTimeout(() => {
+                tryAutoLockCity();
+              }, 140);
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === 'Tab') && showSuggestions && suggestions.length > 0) {
+                const exact = resolveExactCity(cityInput, country, state);
+                handleSelectSuggestion(exact || suggestions[0]);
+                if (e.key === 'Enter') e.preventDefault();
+              }
             }}
             onFocus={() => {
               if (cityInput.trim().length >= 1) setShowSuggestions(true);
@@ -191,8 +251,29 @@ export default function LocationHierarchyInput({
             placeholder={cityPlaceholder}
             required={required}
             autoComplete="off"
-            className={`w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${borderFocusClass}`}
+            className={`w-full bg-slate-50 dark:bg-stone-900/70 border rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${
+              cityInput.trim() && !matchedCityObj
+                ? 'border-amber-500 dark:border-amber-500'
+                : 'border-slate-300 dark:border-stone-600'
+            } ${borderFocusClass}`}
           />
+
+          {/* Live Coordinate Verification Badge */}
+          {cityInput.trim().length > 0 && (
+            matchedCityObj ? (
+              <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                <span className="truncate">
+                  {matchedCityObj.name} ({Math.abs(matchedCityObj.latDec).toFixed(2)}°{matchedCityObj.latDec >= 0 ? 'N' : 'S'}, {Math.abs(matchedCityObj.lonDec).toFixed(2)}°{matchedCityObj.lonDec >= 0 ? 'E' : 'W'})
+                </span>
+              </div>
+            ) : (
+              <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+                <span>Select a city from the list to lock exact Lat/Lon</span>
+              </div>
+            )
+          )}
 
           {/* Instant Auto-Suggestion Dropdown Popup */}
           {showSuggestions && suggestions.length > 0 && (
