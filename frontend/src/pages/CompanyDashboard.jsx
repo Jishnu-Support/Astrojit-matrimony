@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { API } from '../api';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { toEnglishName } from '../utils/transliterateToEnglish';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import HoroscopeHub from '../components/HoroscopeHub';
@@ -1376,11 +1377,11 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                             if (clientReferralFilter === 'direct' && cl.astrologerReferralCode) return false;
                             if (clientReferralFilter !== 'all' && clientReferralFilter !== 'direct' && cl.astrologerReferralCode !== clientReferralFilter) return false;
                             if (q) {
-                              const hay = `${cl.name || ''} ${cl.mobile || ''} ${cl.clientCode || ''} ${cl.dobPlace || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''}`.toLowerCase();
+                              const hay = `${cl.name || ''} ${toEnglishName(cl.name)} ${cl.mobile || ''} ${cl.clientCode || ''} ${cl.dobPlace || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''}`.toLowerCase();
                               if (!hay.includes(q)) return false;
                             }
                             return true;
-                          });
+                          }).slice().reverse();
                           if (filteredClients.length === 0) {
                             return (
                               <tr>
@@ -1392,9 +1393,19 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           }
                           return filteredClients.map((c) => {
                             const cats = getCats(c);
+                            const engName = toEnglishName(c.name);
+                            const engFather = c.fatherName ? toEnglishName(c.fatherName) : '-';
+                            const engMother = c.motherName ? toEnglishName(c.motherName) : '-';
                             return (
                               <tr key={c.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
-                                <td className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100">{c.name}</td>
+                                <td
+                                  className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100 notranslate"
+                                  data-no-translate="true"
+                                  translate="no"
+                                  title={c.name !== engName ? `${engName} (${c.name})` : engName}
+                                >
+                                  {engName}
+                                </td>
                                 <td className="py-2.5 px-2.5">
                                   <div className="flex flex-wrap gap-1">
                                     {cats.includes('horoscope') && (
@@ -1409,15 +1420,17 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                     )}
                                   </div>
                                 </td>
-                              <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">{c.mobile}</td>
-                              <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400">
-                                {c.fatherName || '-'} / {c.motherName || '-'}
+                              <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">
+                                {c.mobile || <span className="text-slate-400 font-sans font-normal">—</span>}
                               </td>
-                              <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{formatDobDDMMYYYY(c.dob)} @ {c.dobTime}</td>
+                              <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 notranslate" data-no-translate="true" translate="no">
+                                {engFather} / {engMother}
+                              </td>
+                              <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300 whitespace-nowrap">{formatDobDDMMYYYY(c.dob)} @ {c.dobTime}</td>
                               <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{c.dobPlace}</td>
                               <td className="py-2.5 px-2.5">
                                 {c.astrologerReferralCode ? (
-                                  <span className="text-indigo-700 dark:text-indigo-400 font-bold bg-indigo-50 dark:bg-indigo-950/35 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800/50 text-[10px]">
+                                  <span className="text-indigo-700 dark:text-indigo-400 font-bold bg-indigo-50 dark:bg-indigo-950/35 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800/50 text-[10px] whitespace-nowrap">
                                     {c.astrologerReferralCode}
                                   </span>
                                 ) : (
@@ -1425,10 +1438,10 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                 )}
                               </td>
                               <td className="py-2.5 px-2.5 text-right">
-                                <div className="flex items-center justify-end gap-1.5">
+                                <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                                   <button
                                     onClick={() => handleInspectClient(c.id || c.clientCode || c.mobile, c)}
-                                    className="bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-500 hover:text-slate-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
+                                    className="bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-500 hover:text-slate-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
                                   >
                                     {tr('Inspect Profile', 'விவரம் பார்')}
                                   </button>
@@ -1436,7 +1449,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                     <button
                                       type="button"
                                       onClick={() => setPlanAssignTarget({ user: c, role: 'client' })}
-                                      className="bg-emerald-50 dark:bg-emerald-950/35 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
+                                      className="bg-emerald-50 dark:bg-emerald-950/35 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
                                       title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
                                     >
                                       👑 {tr('Plan', 'திட்டம்')}
@@ -1444,8 +1457,8 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                   )}
                                   {isSuperAdmin && (
                                     <button
-                                      onClick={() => handleDeleteClient(c.id || c.mobile, c.name)}
-                                      className="bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700/60 text-xs px-2 py-1 rounded-lg font-bold transition-all cursor-pointer"
+                                      onClick={() => handleDeleteClient(c.id || c.mobile, engName)}
+                                      className="bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700/60 text-xs px-2 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
                                       title={tr('Delete Client', 'வாடிக்கையாளரை நீக்கு')}
                                     >
                                       {tr('Delete', 'நீக்கு')}
@@ -1508,7 +1521,14 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     ) : astrologers.map((a) => (
                       <tr key={a.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
                         <td className="py-2.5 px-2.5">
-                          <div className="font-bold text-slate-900 dark:text-stone-100">{a.name}</div>
+                          <div
+                            className="font-bold text-slate-900 dark:text-stone-100 notranslate"
+                            data-no-translate="true"
+                            translate="no"
+                            title={a.name !== toEnglishName(a.name) ? `${toEnglishName(a.name)} (${a.name})` : a.name}
+                          >
+                            {toEnglishName(a.name)}
+                          </div>
                           {a.subscriptionPlanName ? (
                             <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 text-[9.5px] font-bold">
                               👑 {a.subscriptionPlanName}
