@@ -5,7 +5,8 @@
  * category scores, lucky guidance, and bilingual English + Tamil predictions for all 12 Rasis.
  */
 
-import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from './thirukanithaEngine';
+import * as Astronomy from 'astronomy-engine';
+import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS, N } from './thirukanithaEngine.js';
 
 export const RASI_NAMES_6 = [
   { en: 'Aries (Mesham)', ta: 'மேஷம்', kn: 'ಮೇಷ', hi: 'मेष', te: 'మేషం', bn: 'মেষ' },
@@ -260,6 +261,8 @@ export const CHANDRASHTAMAM_UI = {
     title: "Today's Chandrashtamam Alert",
     affectedRasi: 'Affected Rasi',
     affectedStars: 'Affected Nakshatras',
+    rasiTimingLabel: 'Rasi Chandrashtamam Timing',
+    peakTimingLabel: 'Peak Star Timing',
     avoidLabel: 'Avoid Today',
     avoidText: 'Starting major new ventures, hasty financial deals, heated arguments, and risky travel.',
     safeLabel: 'Recommended',
@@ -270,6 +273,8 @@ export const CHANDRASHTAMAM_UI = {
     title: 'இன்றைய சந்திராஷ்டமம் எச்சரிக்கை',
     affectedRasi: 'பாதிக்கப்படும் ராசி',
     affectedStars: 'சந்திராஷ்டம நட்சத்திரங்கள்',
+    rasiTimingLabel: 'ராசி சந்திராஷ்டம நேரம்',
+    peakTimingLabel: 'உச்ச நட்சத்திர நேரம்',
     avoidLabel: 'தவிர்க்க வேண்டியவை',
     avoidText: 'புதிய முக்கிய முயற்சிகள், அவசர பண முதலீடுகள், வாக்குவாதம் மற்றும் தேவையற்ற பயணங்கள்.',
     safeLabel: 'செய்ய வேண்டியவை',
@@ -280,6 +285,8 @@ export const CHANDRASHTAMAM_UI = {
     title: 'आज का चंद्राष्टम अलर्ट',
     affectedRasi: 'प्रभावित राशि',
     affectedStars: 'प्रभावित नक्षत्र',
+    rasiTimingLabel: 'राशि चंद्राष्टम समय',
+    peakTimingLabel: 'शीर्ष नक्षत्र समय',
     avoidLabel: 'आज क्या टालें',
     avoidText: 'नए बड़े कार्य की शुरुआत, जल्दबाजी में वित्तीय सौदे, बहस और जोखिम भरी यात्रा।',
     safeLabel: 'क्या करें',
@@ -290,6 +297,8 @@ export const CHANDRASHTAMAM_UI = {
     title: 'ಇಂದಿನ ಚಂದ್ರಾಷ್ಟಮ ಎಚ್ಚರಿಕೆ',
     affectedRasi: 'ಪ್ರಭಾವಿತ ರಾಶಿ',
     affectedStars: 'ಪ್ರಭಾವಿತ ನಕ್ಷತ್ರಗಳು',
+    rasiTimingLabel: 'ರಾಶಿ ಚಂದ್ರಾಷ್ಟಮ ಸಮಯ',
+    peakTimingLabel: 'ಗರಿಷ್ಠ ನಕ್ಷತ್ರ ಸಮಯ',
     avoidLabel: 'ಇಂದು ತಪ್ಪಿಸಬೇಕಾದವು',
     avoidText: 'ಹೊಸ ದೊಡ್ಡ ಕಾರ್ಯಗಳು, ಅವಸರದ ಹಣಕಾಸು ನಿರ್ಧಾರಗಳು, ವಾದ-ವಿವಾದ ಮತ್ತು ಅನಗತ್ಯ ಪ್ರಯಾಣ.',
     safeLabel: 'ಶಿಫಾರಸು ಮಾಡಲಾದವು',
@@ -300,6 +309,8 @@ export const CHANDRASHTAMAM_UI = {
     title: 'నేటి చంద్రాష్టమ హెచ్చరిక',
     affectedRasi: 'ప్రభావిత రాశి',
     affectedStars: 'ప్రభావిత నక్షత్రాలు',
+    rasiTimingLabel: 'రాశి చంద్రాష్టమ సమయం',
+    peakTimingLabel: 'ప్రధాన నక్షత్ర సమయం',
     avoidLabel: 'ఈరోజు నివారించండి',
     avoidText: 'కొత్త పెద్ద పనులు ప్రారంభించడం, తొందరపాటు ఆర్థిక నిర్ణయాలు, వాదనలు మరియు ప్రయాణాలు.',
     safeLabel: 'సూచనలు',
@@ -310,6 +321,8 @@ export const CHANDRASHTAMAM_UI = {
     title: 'আজকের চন্দ্রাষ্টম সতর্কতা',
     affectedRasi: 'প্রভাবিত রাশি',
     affectedStars: 'প্রভাবিত নক্ষত্রসমূহ',
+    rasiTimingLabel: 'রাশি চন্দ্রাষ্টম সময়',
+    peakTimingLabel: 'শীর্ষ নক্ষত্র সময়',
     avoidLabel: 'আজ এড়িয়ে চলুন',
     avoidText: 'বড় নতুন কাজের সূচনা, তাড়াহুড়ো করে আর্থিক লেনদেন, তর্কবিতর্ক এবং ঝুঁকিপূর্ণ ভ্রমণ।',
     safeLabel: 'করণীয়',
@@ -317,6 +330,298 @@ export const CHANDRASHTAMAM_UI = {
     viewBtn: 'সম্পূর্ণ রাশিফল দেখুন',
   },
 };
+
+export const NAKSHATRA_PALAN_UI = {
+  en: {
+    modeRasi: '12 Rasi Palan',
+    modeNakshatra: '27 Nakshatra Palan',
+    sectionTitle: "Nakshatra-wise Daily Palan (Tara Bala)",
+    sectionSubtitle: "Live Tara Bala & daily guidance for each birth star in this Rasi",
+    taraBala: 'Tara Bala',
+    starLord: 'Star Lord',
+    rasiLabel: 'Rasi',
+    transitStar: "Today's Transit Star",
+    peakAlert: 'Peak Chandrashtamam Star (17th)',
+    actionTip: 'Key Guidance',
+    remedy: 'Star Remedy',
+    auspicious: 'Auspicious',
+    moderate: 'Moderate',
+    caution: 'Caution',
+    istLabel: 'IST',
+  },
+  ta: {
+    modeRasi: '12 ராசி பலன்',
+    modeNakshatra: '27 நட்சத்திர பலன்',
+    sectionTitle: 'நட்சத்திர வாரியான தினசரி பலன் (தாரா பலம்)',
+    sectionSubtitle: 'இந்த ராசியில் உள்ள ஒவ்வொரு நட்சத்திரத்திற்கும் இன்றைய தாரா பலம் & பலன்',
+    taraBala: 'தாரா பலம்',
+    starLord: 'நட்சத்திர அதிபதி',
+    rasiLabel: 'ராசி',
+    transitStar: 'இன்றைய கோசார நட்சத்திரம்',
+    peakAlert: 'உச்ச சந்திராஷ்டம நட்சத்திரம் (17-வது)',
+    actionTip: 'முக்கிய வழிகாட்டுதல்',
+    remedy: 'நட்சத்திர பரிகாரம்',
+    auspicious: 'சுபம்',
+    moderate: 'மத்திமம்',
+    caution: 'கவனம்',
+    istLabel: 'IST',
+  },
+  hi: {
+    modeRasi: '12 राशिफल',
+    modeNakshatra: '27 नक्षत्र फल',
+    sectionTitle: 'नक्षत्र अनुसार दैनिक फल (तारा बल)',
+    sectionSubtitle: 'इस राशि के प्रत्येक जन्म नक्षत्र के लिए आज का तारा बल और मार्गदर्शन',
+    taraBala: 'तारा बल',
+    starLord: 'नक्षत्र स्वामी',
+    rasiLabel: 'राशि',
+    transitStar: 'आज का गोचर नक्षत्र',
+    peakAlert: 'शीर्ष चंद्राष्टम नक्षत्र (17वां)',
+    actionTip: 'मुख्य मार्गदर्शन',
+    remedy: 'नक्षत्र उपाय',
+    auspicious: 'शुभ',
+    moderate: 'मध्यम',
+    caution: 'सावधानी',
+    istLabel: 'IST',
+  },
+  kn: {
+    modeRasi: '12 ರಾಶಿ ಫಲ',
+    modeNakshatra: '27 ನಕ್ಷತ್ರ ಫಲ',
+    sectionTitle: 'ನಕ್ಷತ್ರವಾರು ದೈನಂದಿನ ಫಲ (ತಾರಾ ಬಲ)',
+    sectionSubtitle: 'ಈ ರಾಶಿಯ ಪ್ರತಿ ಜನ್ಮ ನಕ್ಷತ್ರಕ್ಕೆ ಇಂದಿನ ತಾರಾ ಬಲ ಮತ್ತು ಮಾರ್ಗದರ್ಶನ',
+    taraBala: 'ತಾರಾ ಬಲ',
+    starLord: 'ನಕ್ಷತ್ರ ಅಧಿಪತಿ',
+    rasiLabel: 'ರಾಶಿ',
+    transitStar: 'ಇಂದಿನ ಗೋಚಾರ ನಕ್ಷತ್ರ',
+    peakAlert: 'ಗರಿಷ್ಠ ಚಂದ್ರಾಷ್ಟಮ ನಕ್ಷತ್ರ (17ನೇ)',
+    actionTip: 'ಮುಖ್ಯ ಮಾರ್ಗದರ್ಶನ',
+    remedy: 'ನಕ್ಷತ್ರ ಪರಿಹಾರ',
+    auspicious: 'ಶುಭ',
+    moderate: 'ಮಧ್ಯಮ',
+    caution: 'ಎಚ್ಚರಿಕೆ',
+    istLabel: 'IST',
+  },
+  te: {
+    modeRasi: '12 రాశి ఫలాలు',
+    modeNakshatra: '27 నక్షత్ర ఫలాలు',
+    sectionTitle: 'నక్షత్ర వారీగా దినఫలాలు (తారా బలం)',
+    sectionSubtitle: 'ఈ రాశిలోని ప్రతి జన్మ నక్షత్రానికి నేటి తారా బలం & సూచనలు',
+    taraBala: 'తారా బలం',
+    starLord: 'నక్షత్ర అధిపతి',
+    rasiLabel: 'రాశి',
+    transitStar: 'నేటి గోచార నక్షత్రం',
+    peakAlert: 'ప్రధాన చంద్రాష్టమ నక్షత్రం (17వ)',
+    actionTip: 'ముఖ్య సూచన',
+    remedy: 'నక్షత్ర పరిహారం',
+    auspicious: 'శుభం',
+    moderate: 'మధ్యమం',
+    caution: 'జాగ్రత్త',
+    istLabel: 'IST',
+  },
+  bn: {
+    modeRasi: '১২ রাশিফল',
+    modeNakshatra: '২৭ নক্ষত্র ফল',
+    sectionTitle: 'নক্ষত্র ভিত্তিক দৈনিক ফল (তারা বল)',
+    sectionSubtitle: 'এই রাশির প্রতিটি জন্ম নক্ষত্রের জন্য আজকের তারা বল ও নির্দেশিকা',
+    taraBala: 'তারা বল',
+    starLord: 'নক্ষত্র অধিপতি',
+    rasiLabel: 'রাশি',
+    transitStar: 'আজকের গোচর নক্ষত্র',
+    peakAlert: 'শীর্ষ চন্দ্রাষ্টম নক্ষত্র (১৭তম)',
+    actionTip: 'মূল নির্দেশিকা',
+    remedy: 'নক্ষত্র প্রতিকার',
+    auspicious: 'শুভ',
+    moderate: 'মধ্যম',
+    caution: 'সতর্কতা',
+    istLabel: 'IST',
+  },
+};
+
+export const RASI_NAKSHATRA_ENTRIES = [
+  [{ idx: 0, pada: '' }, { idx: 1, pada: '' }, { idx: 2, pada: '1' }],
+  [{ idx: 2, pada: '2,3,4' }, { idx: 3, pada: '' }, { idx: 4, pada: '1,2' }],
+  [{ idx: 4, pada: '3,4' }, { idx: 5, pada: '' }, { idx: 6, pada: '1,2,3' }],
+  [{ idx: 6, pada: '4' }, { idx: 7, pada: '' }, { idx: 8, pada: '' }],
+  [{ idx: 9, pada: '' }, { idx: 10, pada: '' }, { idx: 11, pada: '1' }],
+  [{ idx: 11, pada: '2,3,4' }, { idx: 12, pada: '' }, { idx: 13, pada: '1,2' }],
+  [{ idx: 13, pada: '3,4' }, { idx: 14, pada: '' }, { idx: 15, pada: '1,2,3' }],
+  [{ idx: 15, pada: '4' }, { idx: 16, pada: '' }, { idx: 17, pada: '' }],
+  [{ idx: 18, pada: '' }, { idx: 19, pada: '' }, { idx: 20, pada: '1' }],
+  [{ idx: 20, pada: '2,3,4' }, { idx: 21, pada: '' }, { idx: 22, pada: '1,2' }],
+  [{ idx: 22, pada: '3,4' }, { idx: 23, pada: '' }, { idx: 24, pada: '1,2,3' }],
+  [{ idx: 24, pada: '4' }, { idx: 25, pada: '' }, { idx: 26, pada: '' }],
+];
+
+// Classical 9-fold Tara Bala (நவ தாரா பலம்) daily Nakshatra predictions
+const TARA_BALA_PHALAN = {
+  1: {
+    nameEn: 'Janma Tara',
+    nameTa: 'ஜென்ம தாரை',
+    tone: 'moderate',
+    rating: 3.5,
+    palanEn: 'Heightened emotional sensitivity and self-awareness today. Focus on routine work, calm reflection, and avoid impulsive decisions.',
+    palanTa: 'மன உணர்வுகள் அதிகமாக இருக்கும் நாள். அவசர முடிவுகளைத் தவிர்த்து வழக்கமான பணிகளிலும் சுய கவனிப்பிலும் ஈடுபடுவது நலம்.',
+    tipEn: 'Stay hydrated, take calm pauses, and keep schedules light.',
+    tipTa: 'நிதானமாகச் செயல்படவும்; மன அமைதிக்கு தியானம் உதவும்.',
+    remedyEn: 'Offer white flowers or light a ghee lamp at home.',
+    remedyTa: 'வீட்டில் நெய் தீபம் ஏற்றி இஷ்ட தெய்வத்தை வழிபடவும்.',
+  },
+  2: {
+    nameEn: 'Sampat Tara',
+    nameTa: 'சம்பத்து தாரை',
+    tone: 'great',
+    rating: 4.8,
+    palanEn: 'Highly auspicious for wealth, business growth, and financial inflows. Pending payments, sales, and investments receive strong cosmic support.',
+    palanTa: 'செல்வம், பணவரவு மற்றும் தொழில் வளர்ச்சிக்கு மிகச் சிறந்த சுப நாள். புதிய ஒப்பந்தங்கள் மற்றும் முதலீடுகள் நல்ல லாபம் தரும்.',
+    tipEn: 'Prioritize financial negotiations, collections, and key client meetings.',
+    tipTa: 'நிதி முடிவுகள், வியாபார விரிவாக்கம் மற்றும் முக்கிய சந்திப்புகளுக்கு உகந்த நாள்.',
+    remedyEn: 'Recite Lakshmi Ashtothram or share sweets with family.',
+    remedyTa: 'மகாலட்சுமி வழிபாடு செய்யவும்; இனிப்பு வழங்கி மகிழவும்.',
+  },
+  3: {
+    nameEn: 'Vipat Tara',
+    nameTa: 'விபத்து தாரை',
+    tone: 'caution',
+    rating: 2.6,
+    palanEn: 'Be extra cautious with travel, arguments, and risky commitments. Double-check documents and postpone major new launches.',
+    palanTa: 'பயணம், வாக்குவாதம் மற்றும் புதிய ஆபத்தான முயற்சிகளில் எச்சரிக்கை தேவை. ஆவணங்களை இருமுறை சரிபார்த்து செயல்படவும்.',
+    tipEn: 'Avoid heated debates, risky driving, or lending money today.',
+    tipTa: 'வாக்குவாதம், அவசரப் பயணம் மற்றும் கடன் கொடுப்பதைத் தவிர்க்கவும்.',
+    remedyEn: 'Chant Hanuman Chalisa or Vinayagar Agaval before stepping out.',
+    remedyTa: 'வெளியில் செல்லும் முன் விநாயகர் அல்லது ஆஞ்சநேயரை வணங்கவும்.',
+  },
+  4: {
+    nameEn: 'Kshema Tara',
+    nameTa: 'க்ஷேம தாரை',
+    tone: 'great',
+    rating: 4.6,
+    palanEn: 'Brings comfort, protection, family harmony, and steady well-being. Ideal for health checkups, home matters, and peaceful progress.',
+    palanTa: 'பாதுகாப்பு, குடும்ப ஒற்றுமை, ஆரோக்கியம் மற்றும் மன நிம்மதி பெருகும் சுப நாள். வீடு மற்றும் சுப காரியங்களுக்கு உகந்தது.',
+    tipEn: 'Great day for family purchases, wellness routines, and long-term planning.',
+    tipTa: 'குடும்ப நலன், சுப பேச்சுவார்த்தைகள் மற்றும் ஆரோக்கிய முயற்சிகளுக்கு நன்று.',
+    remedyEn: 'Offer prayers to Goddess Amman / Parvati with turmeric-kumkum.',
+    remedyTa: 'அம்பாள் வழிபாடு செய்து மஞ்சள்-குங்குமம் பிரசாதம் இடவும்.',
+  },
+  5: {
+    nameEn: 'Pratyak Tara',
+    nameTa: 'பிரத்யக்கு தாரை',
+    tone: 'caution',
+    rating: 2.9,
+    palanEn: 'Minor delays or unexpected resistance may arise in routine plans. Patience, polite speech, and careful follow-up will turn things smooth.',
+    palanTa: 'திட்டமிட்ட காரியங்களில் சிறு தாமதம் அல்லது எதிர்ப்புகள் தோன்றலாம். பொறுமையும் கனிவான பேச்சும் தடைகளை எளிதில் வெல்ல உதவும்.',
+    tipEn: 'Keep buffer time for tasks and avoid reacting quickly to criticism.',
+    tipTa: 'பணிகளில் கூடுதல் கவனம் தேவை; பிறர் கருத்துகளுக்கு நிதானமாகப் பதிலளிக்கவும்.',
+    remedyEn: 'Feed birds or offer a small donation to someone in need.',
+    remedyTa: 'பறவைகளுக்கு உணவு அல்லது இயன்ற தானம் செய்யவும்.',
+  },
+  6: {
+    nameEn: 'Sadhaka Tara',
+    nameTa: 'சாதக தாரை',
+    tone: 'great',
+    rating: 4.7,
+    palanEn: 'Powerful day for achievement, career breakthroughs, and completing pending goals. Your efforts attract recognition and tangible results.',
+    palanTa: 'நினைத்த காரியம் சித்தியாகும் அற்புத நாள்! தொழில் முன்னேற்றம், பதவி உயர்வு மற்றும் நிலுவைப் பணிகளை வெற்றிகரமாக முடிப்பீர்கள்.',
+    tipEn: 'Tackle your most important target or pitch your best idea today.',
+    tipTa: 'முக்கிய இலக்குகளை எட்டவும் புதிய திட்டங்களைத் தொடங்கவும் மிக உகந்த நாள்.',
+    remedyEn: 'Light a lamp facing East and pray to Lord Murugan / Vishnu.',
+    remedyTa: 'கிழக்கு நோக்கி தீபம் ஏற்றி முருகன் அல்லது பெருமாளை வழிபடவும்.',
+  },
+  7: {
+    nameEn: 'Vadha (Naidhana) Tara',
+    nameTa: 'வத தாரை',
+    tone: 'caution',
+    rating: 2.3,
+    palanEn: 'High-caution star transit. Keep a low profile, avoid confrontations or major contracts, and dedicate energy to routine work and prayer.',
+    palanTa: 'மிகுந்த கவனம் தேவைப்படும் நாள். முக்கிய புதிய ஒப்பந்தங்கள், சண்டை சச்சரவுகளைத் தவிர்த்து அமைதியாக வழக்கமான பணிகளைச் செய்யவும்.',
+    tipEn: 'Postpone major beginnings; practice silence and mindful driving.',
+    tipTa: 'புதிய சுப முயற்சிகளை ஒத்திவைத்து இறை வழிபாட்டில் மனதை நிலைநிறுத்தவும்.',
+    remedyEn: 'Chant "Om Namah Shivaya" 11 times and light a sesame/ghee lamp.',
+    remedyTa: 'சிவபெருமானுக்கு தீபம் ஏற்றி "ஓம் நமசிவாய" 11 முறை ஜபிக்கவும்.',
+  },
+  8: {
+    nameEn: 'Mitra Tara',
+    nameTa: 'மைத்ர தாரை',
+    tone: 'great',
+    rating: 4.5,
+    palanEn: 'Support from friends, colleagues, and mentors brightens your day. Partnerships, teamwork, and social networking bring warm rewards.',
+    palanTa: 'நண்பர்கள், சக ஊழியர்கள் மற்றும் உறவினர்களின் முழு ஆதரவு கிடைக்கும். கூட்டு முயற்சிகள் மற்றும் சமூகத் தொடர்புகள் வெற்றி தரும்.',
+    tipEn: 'Collaborate, reconnect with allies, and say yes to constructive teamwork.',
+    tipTa: 'கூட்டுத் தொழில், நண்பர்கள் சந்திப்பு மற்றும் உதவி பெறுவதற்குச் சிறந்த நாள்.',
+    remedyEn: 'Share a kind word or express gratitude to a mentor or elder.',
+    remedyTa: 'பெரியவர்கள் மற்றும் நலம் விரும்பிகளின் ஆசி பெறவும்.',
+  },
+  9: {
+    nameEn: 'Parama Mitra Tara',
+    nameTa: 'பரம மைத்ர தாரை',
+    tone: 'great',
+    rating: 4.9,
+    palanEn: 'Peak auspiciousness! Divine grace, joyful news, and effortless progress accompany your initiatives across career, finance, and family.',
+    palanTa: 'உச்சபட்ச சுப பலன் தரும் நாள்! தெய்வ அருள், நற்செய்தி மற்றும் அனைத்து முயற்சிகளிலும் தடையற்ற வெற்றி கைகூடும்.',
+    tipEn: 'Ideal window for auspicious signings, interviews, and major milestones.',
+    tipTa: 'முக்கிய சுப காரியங்கள், ஒப்பந்தங்கள் மற்றும் புதிய தொடக்கங்களுக்கு மிகச் சிறந்த நாள்.',
+    remedyEn: 'Offer yellow flowers or sandalwood at a temple / home altar.',
+    remedyTa: 'மஞ்சள் மலர் சாற்றி குரு பகவான் / இஷ்ட தெய்வத்தை வழிபடவும்.',
+  },
+};
+
+function getMoonSiderealLonAtMs(ms) {
+  const astroTime = Astronomy.MakeTime(new Date(ms));
+  const T = astroTime.tt / 36525.0;
+  const tilt = Astronomy.e_tilt(astroTime);
+  const ayanamsha = 23.857092 + (5029.0966 * T + 1.11161 * T * T) / 3600.0 + tilt.dpsi / 3600.0;
+  const lamTrop = N(Astronomy.EclipticGeoMoon(astroTime).lon);
+  return N(lamTrop - ayanamsha);
+}
+
+function signedAngleDiff(lon, target) {
+  return (((lon - target) % 360) + 540) % 360 - 180;
+}
+
+/**
+ * Finds exact UTC millisecond when Moon crosses `targetDeg` sidereal longitude.
+ * direction = -1 searches backward (start time), +1 searches forward (end time).
+ */
+function findMoonCrossingMs(anchorMs, targetDeg, direction) {
+  const stepMs = 2 * 3600 * 1000; // 2 hours
+  let t = anchorMs;
+  let prevT = anchorMs;
+  for (let i = 0; i < 45; i++) {
+    prevT = t;
+    t += direction * stepMs;
+    const diff = signedAngleDiff(getMoonSiderealLonAtMs(t), targetDeg);
+    if ((direction < 0 && diff <= 0) || (direction > 0 && diff >= 0)) {
+      let lo = direction < 0 ? t : prevT;
+      let hi = direction < 0 ? prevT : t;
+      for (let iter = 0; iter < 16; iter++) {
+        const mid = (lo + hi) / 2;
+        if (signedAngleDiff(getMoonSiderealLonAtMs(mid), targetDeg) < 0) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      return Math.round((lo + hi) / 2);
+    }
+  }
+  return anchorMs;
+}
+
+export function formatIstDateTime(ms, lang = 'en') {
+  if (!ms || Number.isNaN(ms)) return '';
+  const localeMap = { en: 'en-IN', ta: 'ta-IN', hi: 'hi-IN', kn: 'kn-IN', te: 'te-IN', bn: 'bn-IN' };
+  try {
+    return new Date(ms).toLocaleString(localeMap[lang] || 'en-IN', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Kolkata',
+    });
+  } catch {
+    const ist = new Date(ms + 5.5 * 3600 * 1000);
+    return ist.toISOString().slice(5, 16).replace('T', ' ');
+  }
+}
 
 export const RASI_CATALOG = [
   { index: 0, key: 'aries', en: 'Mesham (Aries)', shortEn: 'Mesham', westEn: 'Aries', ta: 'மேஷம்', symbol: '♈', lordEn: 'Mars', lordTa: 'செவ்வாய்', image: '/rasi/aries.jpg', element: 'Fire', luckyDirEn: 'East', luckyDirTa: 'கிழக்கு', deityEn: 'Lord Murugan', deityTa: 'முருகப்பெருமான்', baseNums: [9, 1, 3], baseColorEn: 'Coral Red / Saffron', baseColorTa: 'சிவப்பு / காவி' },
@@ -604,6 +909,7 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
 
   const [Y, M, D] = safeDate.split('-').map(Number);
   const dateObj = new Date(Date.UTC(Y, (M || 1) - 1, D || 1, 12, 0, 0));
+  const anchorMs = Date.UTC(Y, (M || 1) - 1, D || 1, 6, 30, 0); // 12:00 PM IST in UTC
   const weekday = dateObj.getUTCDay(); // 0=Sun..6=Sat
   const formattedDateEn = dateObj.toLocaleDateString('en-IN', {
     weekday: 'long',
@@ -613,11 +919,98 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
     timeZone: 'UTC',
   });
 
+  // Exact astronomical Chandrashtamam timings (IST)
+  const rasiStartDeg = (moonRasiIdx * 30) % 360;
+  const rasiEndDeg = ((moonRasiIdx + 1) * 30) % 360;
+  const rasiStartMs = findMoonCrossingMs(anchorMs, rasiStartDeg, -1);
+  const rasiEndMs = findMoonCrossingMs(anchorMs, rasiEndDeg, 1);
+
+  const nakSpan = 360 / 27;
+  const peakStarStartDeg = (moonNakIdx * nakSpan) % 360;
+  const peakStarEndDeg = ((moonNakIdx + 1) * nakSpan) % 360;
+  const peakStarStartMs = findMoonCrossingMs(anchorMs, peakStarStartDeg, -1);
+  const peakStarEndMs = findMoonCrossingMs(anchorMs, peakStarEndDeg, 1);
+
+  const chandrashtamamTiming = {
+    rasiStartMs,
+    rasiEndMs,
+    rasiStartEn: formatIstDateTime(rasiStartMs, 'en'),
+    rasiEndEn: formatIstDateTime(rasiEndMs, 'en'),
+    rasiStartTa: formatIstDateTime(rasiStartMs, 'ta'),
+    rasiEndTa: formatIstDateTime(rasiEndMs, 'ta'),
+    peakStarStartMs,
+    peakStarEndMs,
+    peakStarStartEn: formatIstDateTime(peakStarStartMs, 'en'),
+    peakStarEndEn: formatIstDateTime(peakStarEndMs, 'en'),
+    peakStarStartTa: formatIstDateTime(peakStarStartMs, 'ta'),
+    peakStarEndTa: formatIstDateTime(peakStarEndMs, 'ta'),
+  };
+
   const moonRasiObj = RASHIS[moonRasiIdx] || RASHIS[0];
   const moonNakObj = NAKSHATRAS[moonNakIdx] || NAKSHATRAS[0];
 
   // Which Rasi has Chandrashtamam today? (The Rasi for which moonRasiIdx is the 8th house)
   const chandrashtamamRasiIdx = (moonRasiIdx - 7 + 12) % 12;
+
+  // Star Lord sequence repeating 3x across 27 Nakshatras
+  const NAK_LORDS = [
+    { en: 'Ketu', ta: 'கேது' },
+    { en: 'Venus', ta: 'சுக்கிரன்' },
+    { en: 'Sun', ta: 'சூரியன்' },
+    { en: 'Moon', ta: 'சந்திரன்' },
+    { en: 'Mars', ta: 'செவ்வாய்' },
+    { en: 'Rahu', ta: 'ராகு' },
+    { en: 'Jupiter', ta: 'குரு' },
+    { en: 'Saturn', ta: 'சனி' },
+    { en: 'Mercury', ta: 'புதன்' },
+  ];
+
+  // Compute full 27-Nakshatra Daily Palan (Tara Bala + Chandrashtamam)
+  const nakshatras = NAKSHATRAS.map((nakObj, nIdx) => {
+    const dist = ((moonNakIdx - nIdx + 27) % 27) + 1; // 1..27
+    const taraNum = ((dist - 1) % 9) + 1; // 1..9
+    const tara = TARA_BALA_PHALAN[taraNum] || TARA_BALA_PHALAN[1];
+    const primaryRasiIdx = Math.floor((nIdx * 4) / 9); // 0..11
+    const isPeakChandrashtamam = dist === 17;
+    const isRasiChandrashtamam = primaryRasiIdx === chandrashtamamRasiIdx;
+    const lord = NAK_LORDS[nIdx % 9];
+
+    const rating = isPeakChandrashtamam
+      ? 2.1
+      : isRasiChandrashtamam
+      ? Number(Math.min(tara.rating, 2.7).toFixed(1))
+      : tara.rating;
+
+    const palanEn = isPeakChandrashtamam
+      ? `Peak Chandrashtamam (17th star transit) is active for ${nakObj.en} today. Postpone major new ventures, avoid arguments or hasty travel, and stay calm with routine work.`
+      : tara.palanEn;
+    const palanTa = isPeakChandrashtamam
+      ? `இன்று ${nakObj.ta} நட்சத்திரத்திற்கு உச்ச சந்திராஷ்டமம் (17-வது நட்சத்திர சஞ்சாரம்) உள்ளது. புதிய முக்கிய முயற்சிகள், வாக்குவாதம் மற்றும் அவசரப் பயணங்களைத் தவிர்த்து அமைதியாகச் செயல்படவும்.`
+      : tara.palanTa;
+
+    return {
+      index: nIdx,
+      nameEn: nakObj.en,
+      nameTa: nakObj.ta,
+      lordEn: lord.en,
+      lordTa: lord.ta,
+      primaryRasiIdx,
+      distFromJanma: dist,
+      taraNum,
+      taraNameEn: tara.nameEn,
+      taraNameTa: tara.nameTa,
+      tone: isPeakChandrashtamam || isRasiChandrashtamam ? 'caution' : tara.tone,
+      rating,
+      isPeakChandrashtamam,
+      isRasiChandrashtamam,
+      palanEn,
+      palanTa,
+      tipEn: tara.tipEn,
+      tipTa: tara.tipTa,
+      remedyEn: tara.remedyEn,
+      remedyTa: tara.remedyTa,
+    };
+  });
 
   const rasis = RASI_CATALOG.map((meta) => {
     const moonHouse = ((moonRasiIdx - meta.index + 12) % 12) + 1;
@@ -661,6 +1054,16 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
     const luckyNum = meta.baseNums[(D + meta.index) % meta.baseNums.length];
     const luckyTime = WEEKDAY_LUCKY_WINDOWS[weekday] || '10:30 AM – 11:30 AM';
 
+    const nakshatraPalans = (RASI_NAKSHATRA_ENTRIES[meta.index] || []).map((entry) => {
+      const nk = nakshatras[entry.idx];
+      return {
+        ...nk,
+        padaLabel: entry.pada,
+        displayEn: entry.pada ? `${nk.nameEn} (${entry.pada})` : nk.nameEn,
+        displayTa: entry.pada ? `${nk.nameTa} (${entry.pada})` : nk.nameTa,
+      };
+    });
+
     return {
       ...meta,
       moonHouse,
@@ -694,6 +1097,7 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
       healthTa: base.healthTa,
       transitNotesEn,
       transitNotesTa,
+      nakshatraPalans,
       luckyNumber: luckyNum,
       luckyColorEn: meta.baseColorEn,
       luckyColorTa: meta.baseColorTa,
@@ -710,6 +1114,7 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
     moonRasiIdx,
     moonRasiEn: moonRasiObj.en,
     moonRasiTa: moonRasiObj.ta,
+    moonNakIdx,
     moonNakEn: moonNakObj.en,
     moonNakTa: moonNakObj.ta,
     moonPada,
@@ -719,25 +1124,41 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
     peakChandrashtamaNakIdx,
     peakChandrashtamaNakEn: peakChNakObj.en,
     peakChandrashtamaNakTa: peakChNakObj.ta,
+    chandrashtamamTiming,
+    nakshatras,
     rasis,
   };
 }
 
 export function buildRasiPalanWhatsAppText(dayData, rasi, isTa = false) {
   if (!dayData || !rasi) return '';
+  const chTiming = dayData.chandrashtamamTiming;
+  const nakLines = (rasi.nakshatraPalans || [])
+    .map((nk) =>
+      isTa
+        ? `  • ${nk.displayTa}: ${nk.taraNameTa} (★ ${nk.rating}/5)`
+        : `  • ${nk.displayEn}: ${nk.taraNameEn} (★ ${nk.rating}/5)`
+    )
+    .join('\n');
+
   if (isTa) {
+    const chLine = rasi.isChandrashtamam && chTiming
+      ? `⚠️ *சந்திராஷ்டம நேரம்:* ${chTiming.rasiStartTa} முதல் ${chTiming.rasiEndTa} வரை (IST)\n`
+      : '';
     return (
-      `✨ *அஸ்ட்ரோஜித் தினசரி ராசி பலன்* ✨\n` +
+      `✨ *அஸ்ட்ரோஜித் தினசரி ராசி & நட்சத்திர பலன்* ✨\n` +
       `━━━━━━━━━━━━━━━━━━\n` +
       `🗓️ *தேதி:* ${dayData.date}\n` +
       `🌙 *இன்றைய சந்திரன்:* ${dayData.moonRasiTa} (${dayData.moonNakTa} - பாதம் ${dayData.moonPada})\n\n` +
       `${rasi.symbol} *${rasi.ta} (${rasi.shortEn})* — ★ ${rasi.rating}/5\n` +
-      `📌 *நிலை:* ${rasi.tagTa}\n\n` +
-      `🔮 *இன்றைய பலன்:* ${rasi.overviewTa}\n` +
+      `📌 *நிலை:* ${rasi.tagTa}\n` +
+      chLine +
+      `\n🔮 *இன்றைய பலன்:* ${rasi.overviewTa}\n` +
       `💼 *தொழில்:* ${rasi.careerTa}\n` +
       `💰 *பணம்:* ${rasi.financeTa}\n` +
       `🏠 *குடும்பம்:* ${rasi.familyTa}\n` +
       `🌿 *ஆரோக்கியம்:* ${rasi.healthTa}\n\n` +
+      `⭐ *நட்சத்திர பலன் (தாரா பலம்):*\n${nakLines}\n\n` +
       `🎨 *அதிர்ஷ்ட நிறம்:* ${rasi.luckyColorTa} | 🔢 *எண்:* ${rasi.luckyNumber}\n` +
       `⏰ *நல்ல நேரம்:* ${rasi.luckyTime} | 🧭 *திசை:* ${rasi.luckyDirTa}\n` +
       `🙏 *பரிகாரம்:* ${rasi.remedyTa}\n` +
@@ -745,21 +1166,72 @@ export function buildRasiPalanWhatsAppText(dayData, rasi, isTa = false) {
       `🌐 https://astrojit.co.in/`
     );
   }
+  const chLine = rasi.isChandrashtamam && chTiming
+    ? `⚠️ *Chandrashtamam Window:* ${chTiming.rasiStartEn} to ${chTiming.rasiEndEn} (IST)\n`
+    : '';
   return (
-    `✨ *ASTROJIT DAILY RASI PALAN* ✨\n` +
+    `✨ *ASTROJIT DAILY RASI & NAKSHATRA PALAN* ✨\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `🗓️ *Date:* ${dayData.formattedDateEn}\n` +
     `🌙 *Today's Moon:* ${dayData.moonRasiEn} (${dayData.moonNakEn} - Pada ${dayData.moonPada})\n\n` +
     `${rasi.symbol} *${rasi.en}* — ★ ${rasi.rating}/5\n` +
-    `📌 *Status:* ${rasi.tagEn}\n\n` +
-    `🔮 *Overview:* ${rasi.overviewEn}\n` +
+    `📌 *Status:* ${rasi.tagEn}\n` +
+    chLine +
+    `\n🔮 *Overview:* ${rasi.overviewEn}\n` +
     `💼 *Career:* ${rasi.careerEn}\n` +
     `💰 *Finance:* ${rasi.financeEn}\n` +
     `🏠 *Family:* ${rasi.familyEn}\n` +
     `🌿 *Health:* ${rasi.healthEn}\n\n` +
+    `⭐ *Nakshatra Palan (Tara Bala):*\n${nakLines}\n\n` +
     `🎨 *Lucky Color:* ${rasi.luckyColorEn} | 🔢 *Number:* ${rasi.luckyNumber}\n` +
     `⏰ *Lucky Time:* ${rasi.luckyTime} | 🧭 *Direction:* ${rasi.luckyDirEn}\n` +
     `🙏 *Remedy:* ${rasi.remedyEn}\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `🌐 https://astrojit.co.in/`
+  );
+}
+
+export function buildNakshatraPalanWhatsAppText(dayData, nak, isTa = false) {
+  if (!dayData || !nak) return '';
+  const chTiming = dayData.chandrashtamamTiming;
+  const rasiMeta = RASI_CATALOG[nak.primaryRasiIdx];
+  if (isTa) {
+    const chLine = nak.isPeakChandrashtamam && chTiming
+      ? `⚠️ *உச்ச சந்திராஷ்டம நேரம்:* ${chTiming.peakStarStartTa} முதல் ${chTiming.peakStarEndTa} வரை (IST)\n`
+      : nak.isRasiChandrashtamam && chTiming
+      ? `⚠️ *ராசி சந்திராஷ்டம நேரம்:* ${chTiming.rasiStartTa} முதல் ${chTiming.rasiEndTa} வரை (IST)\n`
+      : '';
+    return (
+      `⭐ *அஸ்ட்ரோஜித் தினசரி நட்சத்திர பலன்* ⭐\n` +
+      `━━━━━━━━━━━━━━━━━━\n` +
+      `🗓️ *தேதி:* ${dayData.date}\n` +
+      `🌙 *இன்றைய நட்சத்திரம்:* ${dayData.moonNakTa} (${dayData.moonRasiTa})\n\n` +
+      `✨ *நட்சத்திரம்:* ${nak.nameTa} (${rasiMeta?.ta || ''}) — ★ ${nak.rating}/5\n` +
+      `📌 *தாரா பலம்:* ${nak.taraNameTa}\n` +
+      chLine +
+      `\n🔮 *இன்றைய பலன்:* ${nak.palanTa}\n` +
+      `💡 *வழிகாட்டுதல்:* ${nak.tipTa}\n` +
+      `🙏 *பரிகாரம்:* ${nak.remedyTa}\n` +
+      `━━━━━━━━━━━━━━━━━━\n` +
+      `🌐 https://astrojit.co.in/`
+    );
+  }
+  const chLine = nak.isPeakChandrashtamam && chTiming
+    ? `⚠️ *Peak Chandrashtamam Window:* ${chTiming.peakStarStartEn} to ${chTiming.peakStarEndEn} (IST)\n`
+    : nak.isRasiChandrashtamam && chTiming
+    ? `⚠️ *Rasi Chandrashtamam Window:* ${chTiming.rasiStartEn} to ${chTiming.rasiEndEn} (IST)\n`
+    : '';
+  return (
+    `⭐ *ASTROJIT DAILY NAKSHATRA PALAN* ⭐\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `🗓️ *Date:* ${dayData.formattedDateEn}\n` +
+    `🌙 *Today's Transit Star:* ${dayData.moonNakEn} (${dayData.moonRasiEn})\n\n` +
+    `✨ *Birth Star:* ${nak.nameEn} (${rasiMeta?.shortEn || ''}) — ★ ${nak.rating}/5\n` +
+    `📌 *Tara Bala:* ${nak.taraNameEn}\n` +
+    chLine +
+    `\n🔮 *Today's Palan:* ${nak.palanEn}\n` +
+    `💡 *Key Guidance:* ${nak.tipEn}\n` +
+    `🙏 *Remedy:* ${nak.remedyEn}\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `🌐 https://astrojit.co.in/`
   );

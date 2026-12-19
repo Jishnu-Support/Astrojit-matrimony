@@ -8,13 +8,16 @@ import { useClientBirth } from '../context/ClientBirthContext';
 import {
   calculateDailyRasiPalan,
   buildRasiPalanWhatsAppText,
+  buildNakshatraPalanWhatsAppText,
+  formatIstDateTime,
   RASI_NAMES_6,
   RASI_LORDS_6,
   RASI_DIRS_6,
   RASI_PALAN_UI,
   RASI_NAKSHATRAS_MAP,
   RASI_NAKSHATRAS_TA_MAP,
-  CHANDRASHTAMAM_UI
+  CHANDRASHTAMAM_UI,
+  NAKSHATRA_PALAN_UI
 } from '../utils/dailyRasiPalanEngine';
 
 const LOCALE_BY_LANG = {
@@ -53,38 +56,64 @@ export default function DailyRasiPalanView() {
   const isTa = lang === 'ta';
   const ui = RASI_PALAN_UI[lang] || RASI_PALAN_UI.en;
   const chUi = CHANDRASHTAMAM_UI[lang] || CHANDRASHTAMAM_UI.en;
+  const nkUi = NAKSHATRA_PALAN_UI[lang] || NAKSHATRA_PALAN_UI.en;
   const { calculatedHoroscope } = useClientBirth();
 
+  const [viewMode, setViewMode] = useState('rasi'); // 'rasi' | 'nakshatra'
   const [selectedDate, setSelectedDate] = useState(() => getOffsetIsoDate(0));
   const [selectedRasiIdx, setSelectedRasiIdx] = useState(0);
+  const [selectedNakIdx, setSelectedNakIdx] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  // Auto-select logged-in user's / active client's Janma Rasi if available
+  // Auto-select logged-in user's / active client's Janma Rasi & Nakshatra if available
+  const moonPlanetRow = Array.isArray(calculatedHoroscope?.planets)
+    ? calculatedHoroscope.planets.find((p) => p.id === 'moon')
+    : undefined;
   const userMoonRasiIdx =
     typeof calculatedHoroscope?.summary?.moonRasi === 'number'
       ? calculatedHoroscope.summary.moonRasi
-      : Array.isArray(calculatedHoroscope?.planets)
-      ? calculatedHoroscope.planets.find((p) => p.id === 'moon')?.rasi
-      : undefined;
+      : moonPlanetRow?.rasi;
+  const userMoonNakIdx =
+    typeof calculatedHoroscope?.summary?.nakshatra === 'number'
+      ? calculatedHoroscope.summary.nakshatra
+      : moonPlanetRow?.nakshatra;
+
   useEffect(() => {
     if (typeof userMoonRasiIdx === 'number' && userMoonRasiIdx >= 0 && userMoonRasiIdx < 12) {
       setSelectedRasiIdx(userMoonRasiIdx);
     }
   }, [userMoonRasiIdx]);
 
+  useEffect(() => {
+    if (typeof userMoonNakIdx === 'number' && userMoonNakIdx >= 0 && userMoonNakIdx < 27) {
+      setSelectedNakIdx(userMoonNakIdx);
+    }
+  }, [userMoonNakIdx]);
+
   const dayData = useMemo(() => {
     return calculateDailyRasiPalan(selectedDate);
   }, [selectedDate]);
 
   const activeRasi = dayData?.rasis?.[selectedRasiIdx] || dayData?.rasis?.[0];
+  const activeNak = dayData?.nakshatras?.[selectedNakIdx] || dayData?.nakshatras?.[0];
   const localizedDate = useMemo(() => formatLocalizedDate(selectedDate, lang), [selectedDate, lang]);
 
   const getRasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
   const getLordLabel = (lordEn) => RASI_LORDS_6[lordEn]?.[lang] || lordEn || '';
   const getDirLabel = (dirEn) => RASI_DIRS_6[dirEn]?.[lang] || dirEn || '';
 
+  const rasiTimingStr = dayData?.chandrashtamamTiming
+    ? `${formatIstDateTime(dayData.chandrashtamamTiming.rasiStartMs, lang)} → ${formatIstDateTime(dayData.chandrashtamamTiming.rasiEndMs, lang)} ${nkUi.istLabel}`
+    : '';
+  const peakStarTimingStr = dayData?.chandrashtamamTiming
+    ? `${formatIstDateTime(dayData.chandrashtamamTiming.peakStarStartMs, lang)} → ${formatIstDateTime(dayData.chandrashtamamTiming.peakStarEndMs, lang)} ${nkUi.istLabel}`
+    : '';
+
   const handleCopy = async () => {
-    const txt = buildRasiPalanWhatsAppText(dayData, activeRasi, isTa);
+    const txt =
+      viewMode === 'nakshatra'
+        ? buildNakshatraPalanWhatsAppText(dayData, activeNak, isTa)
+        : buildRasiPalanWhatsAppText(dayData, activeRasi, isTa);
     try {
       await navigator.clipboard.writeText(txt);
       setCopied(true);
@@ -93,7 +122,10 @@ export default function DailyRasiPalanView() {
   };
 
   const handleWhatsAppShare = () => {
-    const txt = buildRasiPalanWhatsAppText(dayData, activeRasi, isTa);
+    const txt =
+      viewMode === 'nakshatra'
+        ? buildNakshatraPalanWhatsAppText(dayData, activeNak, isTa)
+        : buildRasiPalanWhatsAppText(dayData, activeRasi, isTa);
     window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -190,10 +222,35 @@ export default function DailyRasiPalanView() {
                   <div className="text-xs text-slate-700 dark:text-stone-300 font-semibold">
                     <span className="text-rose-700 dark:text-rose-300 font-bold">{chUi.affectedStars}:</span>{' '}
                     {chStars.join(' • ')}{' '}
-                    <span className="ml-1 inline-block px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200 text-[11px] font-black">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedNakIdx(dayData.peakChandrashtamaNakIdx);
+                        setViewMode('nakshatra');
+                      }}
+                      className="ml-1 inline-block px-2 py-0.5 rounded-md bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/50 dark:hover:bg-rose-900/80 text-rose-800 dark:text-rose-200 text-[11px] font-black cursor-pointer transition-colors"
+                    >
                       ★ {isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn}
-                    </span>
+                    </button>
                   </div>
+                  {(rasiTimingStr || peakStarTimingStr) && (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+                      {rasiTimingStr && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-100/90 dark:bg-rose-950/70 border border-rose-300/70 dark:border-rose-800 text-rose-900 dark:text-rose-200 font-bold">
+                          <Clock className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <span>{chUi.rasiTimingLabel}:</span>
+                          <strong className="font-black">{rasiTimingStr}</strong>
+                        </span>
+                      )}
+                      {peakStarTimingStr && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-800 text-amber-950 dark:text-amber-200 font-bold">
+                          <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+                          <span>{chUi.peakTimingLabel} ({isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn}):</span>
+                          <strong className="font-black">{peakStarTimingStr}</strong>
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
                     <div className="px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-stone-900/60 border border-rose-200 dark:border-rose-900/50">
                       <strong className="text-rose-700 dark:text-rose-300">⚠️ {chUi.avoidLabel}:</strong>{' '}
@@ -209,7 +266,10 @@ export default function DailyRasiPalanView() {
 
               <button
                 type="button"
-                onClick={() => setSelectedRasiIdx(chIdx)}
+                onClick={() => {
+                  setSelectedRasiIdx(chIdx);
+                  setViewMode('rasi');
+                }}
                 className="shrink-0 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-xs cursor-pointer transition-colors"
               >
                 {chUi.viewBtn} →
@@ -219,7 +279,39 @@ export default function DailyRasiPalanView() {
         );
       })()}
 
-      {/* 12 Rasi Visual Selector Grid */}
+      {/* View Mode Switcher: 12 Rasi Palan vs 27 Nakshatra Palan */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex p-1 rounded-xl bg-amber-100/70 dark:bg-stone-900 border border-amber-300/60 dark:border-stone-700">
+          <button
+            type="button"
+            onClick={() => setViewMode('rasi')}
+            className={`px-4 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+              viewMode === 'rasi'
+                ? 'bg-[#6B1522] text-amber-100 shadow-xs'
+                : 'text-slate-700 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-stone-800'
+            }`}
+          >
+            🌙 {nkUi.modeRasi}
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('nakshatra')}
+            className={`px-4 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+              viewMode === 'nakshatra'
+                ? 'bg-[#6B1522] text-amber-100 shadow-xs'
+                : 'text-slate-700 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-stone-800'
+            }`}
+          >
+            ⭐ {nkUi.modeNakshatra}
+          </button>
+        </div>
+        <div className="text-xs font-bold text-slate-500 dark:text-stone-400">
+          {localizedDate}
+        </div>
+      </div>
+
+      {/* 12 Rasi Visual Selector Grid (Rasi Mode) */}
+      {viewMode === 'rasi' && (
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
         {dayData.rasis.map((r) => {
           const isSelected = r.index === selectedRasiIdx;
@@ -280,9 +372,10 @@ export default function DailyRasiPalanView() {
           );
         })}
       </div>
+      )}
 
       {/* Detailed Selected Rasi Prediction Card */}
-      {activeRasi && (
+      {viewMode === 'rasi' && activeRasi && (
         <div
           id="daily-rasi-palan-print-area"
           className="bg-white dark:bg-[#1E1815] rounded-2xl border border-amber-900/15 dark:border-stone-700 shadow-sm overflow-hidden"
@@ -368,6 +461,22 @@ export default function DailyRasiPalanView() {
 
           {/* Overview & Transit Highlights */}
           <div className="p-5 space-y-5">
+            {activeRasi.isChandrashtamam && rasiTimingStr && (
+              <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-rose-900 dark:text-rose-200 font-bold">
+                  <Clock className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                  <span>{chUi.rasiTimingLabel}:</span>
+                  <strong className="font-black">{rasiTimingStr}</strong>
+                </div>
+                {peakStarTimingStr && (
+                  <div className="text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                    ★ {chUi.peakTimingLabel} ({isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn}):{' '}
+                    <strong>{peakStarTimingStr}</strong>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-stone-900/70 border border-amber-200/70 dark:border-stone-800">
               <div className="text-[11px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-300 mb-1">
                 {ui.overviewTitle}
@@ -480,6 +589,88 @@ export default function DailyRasiPalanView() {
               </div>
             </div>
 
+            {/* Nakshatra-wise Daily Palan (3 Stars of this Rasi) */}
+            {Array.isArray(activeRasi.nakshatraPalans) && activeRasi.nakshatraPalans.length > 0 && (
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/60 via-amber-50/40 to-white dark:from-indigo-950/25 dark:via-stone-900/70 dark:to-stone-900 border border-indigo-200/70 dark:border-stone-700 space-y-3">
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    {nkUi.sectionTitle}
+                  </h3>
+                  <p className="text-[11px] text-slate-600 dark:text-stone-400 mt-0.5">
+                    {nkUi.sectionSubtitle}
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {activeRasi.nakshatraPalans.map((nk) => {
+                    const isUserStar = typeof userMoonNakIdx === 'number' && userMoonNakIdx === nk.index;
+                    return (
+                      <button
+                        key={`${activeRasi.index}-${nk.index}-${nk.padaLabel}`}
+                        type="button"
+                        onClick={() => {
+                          setSelectedNakIdx(nk.index);
+                          setViewMode('nakshatra');
+                        }}
+                        className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                          nk.isPeakChandrashtamam
+                            ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 hover:border-rose-500'
+                            : nk.tone === 'great'
+                            ? 'bg-white dark:bg-stone-900/80 border-emerald-200 dark:border-emerald-900/60 hover:border-emerald-400'
+                            : 'bg-white dark:bg-stone-900/80 border-amber-200 dark:border-stone-700 hover:border-amber-400'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-1.5">
+                            <div className="text-xs font-black text-slate-900 dark:text-stone-100 leading-tight">
+                              ⭐ {isTa ? nk.displayTa : nk.displayEn}
+                              {isUserStar && (
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[8px] font-black uppercase align-middle">
+                                  {ui.you}
+                                </span>
+                              )}
+                            </div>
+                            <span className={`shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                              nk.isPeakChandrashtamam || nk.tone === 'caution'
+                                ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200'
+                                : nk.tone === 'great'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200'
+                                : 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200'
+                            }`}>
+                              <Star className="w-2.5 h-2.5 fill-current" />
+                              {nk.rating}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
+                              nk.isPeakChandrashtamam || nk.tone === 'caution'
+                                ? 'bg-rose-100/80 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
+                                : nk.tone === 'great'
+                                ? 'bg-emerald-100/80 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                                : 'bg-amber-100/80 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200'
+                            }`}>
+                              {isTa ? nk.taraNameTa : nk.taraNameEn}
+                            </span>
+                            {nk.isPeakChandrashtamam && (
+                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-rose-600 text-white">
+                                ⚠️ 17th
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-700 dark:text-stone-300 leading-relaxed">
+                            {isTa ? nk.palanTa : nk.palanEn}
+                          </p>
+                        </div>
+                        <div className="text-[10px] font-bold text-slate-500 dark:text-stone-400 pt-1 border-t border-slate-100 dark:border-stone-800">
+                          {nkUi.starLord}: <strong className="text-amber-800 dark:text-amber-300">{getLordLabel(nk.lordEn)}</strong>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Daily Remedy (Parigaram) */}
             <div className="p-3.5 rounded-xl bg-gradient-to-r from-[#4A0E17]/5 to-amber-50 dark:from-amber-950/30 dark:to-stone-900 border border-amber-300/60 dark:border-amber-800/50 flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#7A1A22] text-amber-200 flex items-center justify-center shrink-0">
@@ -495,6 +686,187 @@ export default function DailyRasiPalanView() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 27 Nakshatra Palan Mode */}
+      {viewMode === 'nakshatra' && (
+        <div className="space-y-5">
+          {/* 27 Nakshatra Selector Grid */}
+          <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2">
+            {(dayData.nakshatras || []).map((nk) => {
+              const isSelected = nk.index === selectedNakIdx;
+              const isUserStar = typeof userMoonNakIdx === 'number' && userMoonNakIdx === nk.index;
+              return (
+                <button
+                  key={nk.index}
+                  type="button"
+                  onClick={() => setSelectedNakIdx(nk.index)}
+                  className={`relative p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between gap-1 ${
+                    isSelected
+                      ? 'bg-gradient-to-b from-amber-50 to-amber-100/90 dark:from-amber-950/60 dark:to-[#241913] border-amber-500 shadow-sm ring-2 ring-amber-400/40 scale-[1.02]'
+                      : nk.isPeakChandrashtamam
+                      ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 hover:border-rose-500'
+                      : 'bg-white dark:bg-[#1E1815] border-slate-200 dark:border-stone-700 hover:border-amber-400'
+                  }`}
+                >
+                  {nk.isPeakChandrashtamam && (
+                    <span className="absolute -top-1.5 -right-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[8px] font-black">
+                      ⚠️ 17th
+                    </span>
+                  )}
+                  {isUserStar && !nk.isPeakChandrashtamam && (
+                    <span className="absolute -top-1.5 -right-1 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[8px] font-black">
+                      {ui.you}
+                    </span>
+                  )}
+                  <div className="text-[11px] font-black text-slate-900 dark:text-stone-100 leading-tight">
+                    {isTa ? nk.nameTa : nk.nameEn}
+                  </div>
+                  <div className="text-[9px] text-slate-500 dark:text-stone-400 leading-tight truncate max-w-full">
+                    {getRasiLabel(nk.primaryRasiIdx).split(' ')[0]}
+                  </div>
+                  <div className={`inline-flex items-center gap-0.5 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                    nk.isPeakChandrashtamam || nk.tone === 'caution'
+                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                      : nk.tone === 'great'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                  }`}>
+                    <Star className="w-2.5 h-2.5 fill-current" />
+                    {nk.rating}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Detailed Selected Nakshatra Prediction Card */}
+          {activeNak && (
+            <div className="bg-white dark:bg-[#1E1815] rounded-2xl border border-amber-900/15 dark:border-stone-700 shadow-sm overflow-hidden">
+              <div className={`p-5 border-b border-amber-900/10 dark:border-stone-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 ${
+                activeNak.isPeakChandrashtamam || activeNak.isRasiChandrashtamam
+                  ? 'bg-gradient-to-r from-rose-50 via-amber-50/40 to-white dark:from-rose-950/40 dark:via-[#221614] dark:to-[#1E1815]'
+                  : 'bg-gradient-to-r from-indigo-50/70 via-amber-50/40 to-white dark:from-[#211B2A] dark:via-[#231915] dark:to-[#1E1815]'
+              }`}>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                      activeNak.isPeakChandrashtamam || activeNak.tone === 'caution'
+                        ? 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-700'
+                        : activeNak.tone === 'great'
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-700'
+                        : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                    }`}>
+                      {nkUi.taraBala}: {isTa ? activeNak.taraNameTa : activeNak.taraNameEn}
+                    </span>
+                    {activeNak.isPeakChandrashtamam && (
+                      <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-rose-600 text-white">
+                        ⚠️ {nkUi.peakAlert}
+                      </span>
+                    )}
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-stone-400">
+                      {localizedDate}
+                    </span>
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-stone-50">
+                    ⭐ {isTa ? activeNak.nameTa : activeNak.nameEn}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-stone-400 font-semibold">
+                    <span>{nkUi.rasiLabel}: <strong className="text-amber-800 dark:text-amber-300">{getRasiLabel(activeNak.primaryRasiIdx)}</strong></span>
+                    <span>•</span>
+                    <span>{nkUi.starLord}: <strong className="text-amber-800 dark:text-amber-300">{getLordLabel(activeNak.lordEn)}</strong></span>
+                    <span>•</span>
+                    <span>{nkUi.transitStar}: <strong>{isTa ? dayData.moonNakTa : dayData.moonNakEn}</strong></span>
+                  </div>
+                </div>
+
+                {/* Rating + Actions */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-stone-900 border border-amber-300/70 dark:border-stone-700 text-center shadow-2xs">
+                    <div className="flex items-center gap-1 text-amber-500 font-black text-base justify-center">
+                      <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                      <span>{activeNak.rating} / 5</span>
+                    </div>
+                    <div className="text-[10px] font-bold text-slate-500 uppercase">{ui.dailyScore}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleWhatsAppShare}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer transition-colors"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    {ui.shareWa}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-stone-800 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-800 dark:text-stone-100 text-xs font-bold border border-slate-200 dark:border-stone-700 cursor-pointer"
+                  >
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? ui.copied : ui.copy}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-900 dark:text-amber-200 text-xs font-bold border border-amber-300 dark:border-amber-700/60 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    {ui.print}
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-5 space-y-4">
+                {(activeNak.isPeakChandrashtamam || activeNak.isRasiChandrashtamam) && (
+                  <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 space-y-1.5 text-xs">
+                    {activeNak.isPeakChandrashtamam && peakStarTimingStr && (
+                      <div className="flex items-center gap-2 text-rose-900 dark:text-rose-200 font-bold">
+                        <Clock className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                        <span>{chUi.peakTimingLabel}:</span>
+                        <strong className="font-black">{peakStarTimingStr}</strong>
+                      </div>
+                    )}
+                    {activeNak.isRasiChandrashtamam && rasiTimingStr && (
+                      <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-bold">
+                        <Clock className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                        <span>{chUi.rasiTimingLabel}:</span>
+                        <strong className="font-black">{rasiTimingStr}</strong>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-stone-900/70 border border-amber-200/70 dark:border-stone-800">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-300 mb-1">
+                    {ui.overviewTitle}
+                  </div>
+                  <p className="text-sm text-slate-800 dark:text-stone-200 leading-relaxed font-medium">
+                    {isTa ? activeNak.palanTa : activeNak.palanEn}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div className="p-4 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/25 border border-indigo-200/70 dark:border-indigo-900/50">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-indigo-800 dark:text-indigo-300 mb-1">
+                      💡 {nkUi.actionTip}
+                    </div>
+                    <p className="text-xs text-slate-800 dark:text-stone-200 leading-relaxed font-medium">
+                      {isTa ? activeNak.tipTa : activeNak.tipEn}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-200/70 dark:border-amber-900/50">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[#7A1A22] dark:text-amber-300 mb-1">
+                      🙏 {nkUi.remedy}
+                    </div>
+                    <p className="text-xs text-slate-800 dark:text-stone-200 leading-relaxed font-medium">
+                      {isTa ? activeNak.remedyTa : activeNak.remedyEn}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
