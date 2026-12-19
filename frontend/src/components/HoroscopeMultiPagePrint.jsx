@@ -1360,26 +1360,26 @@ export default function HoroscopeMultiPagePrint({
           render: () => (
             <div className="h-full flex flex-col">
               <A5SectionBanner num="18" titleEn="Shodashavarga 16-Division Sign Matrix" titleTa="ஷோடசவர்க்க 16 பிரிவு ராசி அட்டவணை" isTa={isTa} />
-              <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
-                <table className="w-full border-collapse text-[10px]">
+              <div className="border border-stone-400 rounded-sm overflow-hidden flex-1 min-h-0">
+                <table className="w-full border-collapse text-[9px] leading-tight">
                   <thead>
                     <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black">
-                      <th className="py-1 px-1 text-left">{isTa ? 'வர்க்கம்' : 'Varga'}</th>
-                      <th className="py-1 px-1 text-left">{isTa ? 'காரகத்துவம்' : 'Domain'}</th>
+                      <th className="py-0.5 px-1 text-left whitespace-nowrap">{isTa ? 'வர்க்கம்' : 'Varga'}</th>
+                      <th className="py-0.5 px-1 text-left">{isTa ? 'காரகத்துவம்' : 'Domain'}</th>
                       {shodaKeys.map(k => (
-                        <th key={k} className="py-1 px-0.5 text-center">{isTa ? PLANET_SHORT_TA[k] : PLANET_SHORT_EN[k]}</th>
+                        <th key={k} className="py-0.5 px-0.5 text-center whitespace-nowrap">{isTa ? PLANET_SHORT_TA[k] : PLANET_SHORT_EN[k]}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-200">
                     {shoda.map((sv, idx) => (
                       <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                        <td className="py-[2px] px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? (sv.nameTa || sv.key) : (sv.nameEn || sv.key)}</td>
-                        <td className="py-[2px] px-1 text-stone-600 text-[9.5px] leading-tight">{isTa ? (sv.domainTa || '---') : (sv.domainEn || '---')}</td>
+                        <td className="py-[1.5px] px-1 font-bold text-[#7A1A22] text-[8.6px] whitespace-nowrap">{isTa ? (sv.nameTa || sv.key) : (sv.nameEn || sv.key)}</td>
+                        <td className="py-[1.5px] px-1 text-stone-600 text-[8.4px] leading-[1.15]">{isTa ? (sv.domainTa || '---') : (sv.domainEn || '---')}</td>
                         {shodaKeys.map(k => {
                           const cell = sv.planets?.[k];
                           return (
-                            <td key={k} className="py-[2px] px-0.5 text-center font-semibold">
+                            <td key={k} className="py-[1.5px] px-0.5 text-center font-semibold text-[8.6px] whitespace-nowrap">
                               {isTa ? (cell?.signShortTa || '-') : (cell?.signShortEn || '-')}
                             </td>
                           );
@@ -2368,36 +2368,36 @@ export default function HoroscopeMultiPagePrint({
         render: () => (
           <div className="h-full flex flex-col justify-between">
             <A5SectionBanner num="34" titleEn="Mahadasha Roles & 9 Tara Balas" titleTa="மகாதசை போதகங்கள் & 9 தாரா பலம் (27 நட்சத்திரம்)" isTa={isTa} />
-            <div className="grid grid-cols-12 gap-1.5 flex-1">
-              <div className="col-span-5 border border-stone-400 rounded-sm overflow-hidden">
-                <table className="w-full border-collapse text-[10.2px]">
+            <div className="grid grid-cols-12 gap-1.5 flex-1 min-h-0">
+              <div className="col-span-5 min-w-0 border border-stone-400 rounded-sm overflow-hidden">
+                <table className="w-full table-fixed border-collapse text-[8.2px] leading-tight">
                   <thead>
                     <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black text-left">
-                      <th className="py-1 px-1">{isTa ? 'தசை' : 'Dasha'}</th>
-                      <th className="py-1 px-1">{isTa ? 'போகன்' : 'Bhogan'}</th>
-                      <th className="py-1 px-1">{isTa ? 'வேதகன்' : 'Vedhagan'}</th>
-                      <th className="py-1 px-1">{isTa ? 'பாசகன்' : 'Pasagan'}</th>
-                      <th className="py-1 px-1">{isTa ? 'காரகன்' : 'Karagan'}</th>
+                      <th className="py-1 px-0.5 break-words">{isTa ? 'தசை' : 'Dasha'}</th>
+                      <th className="py-1 px-0.5 break-words">{isTa ? 'போகன்' : 'Bhogan'}</th>
+                      <th className="py-1 px-0.5 break-words">{isTa ? 'வேதகன்' : 'Vedhagan'}</th>
+                      <th className="py-1 px-0.5 break-words">{isTa ? 'பாசகன்' : 'Pasagan'}</th>
+                      <th className="py-1 px-0.5 break-words">{isTa ? 'காரகன்' : 'Karagan'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-200">
                     {MAHADASHA_BHOGAN_VEDHAGAN_TABLE.map((r, i) => (
-                      <tr key={i}>
-                        <td className="py-0.5 px-1 font-bold text-[#7A1A22]">{isTa ? r.idTa : r.idEn}</td>
-                        <td className="py-0.5 px-1">{isTa ? r.bhoganTa : r.bhoganEn}</td>
-                        <td className="py-0.5 px-1">{isTa ? r.vedhaganTa : r.vedhaganEn}</td>
-                        <td className="py-0.5 px-1">{isTa ? r.pasaganTa : r.pasaganEn}</td>
-                        <td className="py-0.5 px-1">{isTa ? r.karaganTa : r.karaganEn}</td>
+                      <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/60'}>
+                        <td className="py-[3px] px-0.5 font-bold text-[#7A1A22] break-words">{isTa ? r.idTa : r.idEn}</td>
+                        <td className="py-[3px] px-0.5 break-words">{isTa ? r.bhoganTa : r.bhoganEn}</td>
+                        <td className="py-[3px] px-0.5 break-words">{isTa ? r.vedhaganTa : r.vedhaganEn}</td>
+                        <td className="py-[3px] px-0.5 break-words">{isTa ? r.pasaganTa : r.pasaganEn}</td>
+                        <td className="py-[3px] px-0.5 break-words">{isTa ? r.karaganTa : r.karaganEn}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <div className="col-span-7 border border-stone-400 rounded-sm overflow-hidden">
-                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[10.8px] font-black text-[#7A1A22]">
+              <div className="col-span-7 min-w-0 border border-stone-400 rounded-sm overflow-hidden">
+                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[9.8px] font-black text-[#7A1A22]">
                   {isTa ? 'தாரா பலம் (9 தாரைகள் — 27 நட்சத்திரம்)' : 'Tara Bala (9 Taras — 27 Stars)'}
                 </div>
-                <table className="w-full border-collapse text-[9.2px] leading-tight">
+                <table className="w-full border-collapse text-[8.5px] leading-[1.15]">
                   <thead>
                     <tr className="bg-stone-50 border-b border-stone-300 text-[#7A1A22] font-bold text-left">
                       <th className="py-0.5 px-1">{isTa ? 'தாரை பெயர்' : 'Tara Name'}</th>
@@ -2409,10 +2409,10 @@ export default function HoroscopeMultiPagePrint({
                   <tbody className="divide-y divide-stone-200">
                     {tRows.map((tr, i) => (
                       <tr key={i}>
-                        <td className="py-[2px] px-1 font-bold text-[#7A1A22] whitespace-nowrap">{isTa ? (tr.taraTa || tr.tara) : (tr.taraEn || tr.tara)}</td>
-                        <td className="py-[2px] px-1">{isTa ? tr.starsListTa : tr.starsListEn}</td>
-                        <td className="py-[2px] px-1 font-semibold whitespace-nowrap">{isTa ? (tr.qualityTa || tr.quality) : (tr.qualityEn || tr.quality)}</td>
-                        <td className="py-[2px] px-1 text-stone-700">{isTa ? (tr.effectTa || tr.effect || '-') : (tr.effectEn || tr.effect || '-')}</td>
+                        <td className="py-[1.5px] px-1 font-bold text-[#7A1A22]">{isTa ? (tr.taraTa || tr.tara) : (tr.taraEn || tr.tara)}</td>
+                        <td className="py-[1.5px] px-1">{isTa ? tr.starsListTa : tr.starsListEn}</td>
+                        <td className="py-[1.5px] px-1 font-semibold whitespace-nowrap">{isTa ? (tr.qualityTa || tr.quality) : (tr.qualityEn || tr.quality)}</td>
+                        <td className="py-[1.5px] px-1 text-stone-700">{isTa ? (tr.effectTa || tr.effect || '-') : (tr.effectEn || tr.effect || '-')}</td>
                       </tr>
                     ))}
                   </tbody>
