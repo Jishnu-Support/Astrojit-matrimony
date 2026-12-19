@@ -261,6 +261,7 @@ export const API = {
   consumePrintQuota: (printType = '', documentTitle = '') => apiRequest('/subscriptions/consume-print', 'POST', { printType, documentTitle }),
   consumeHoroscopeQuota: (birthInfo = {}) => apiRequest('/subscriptions/consume-horoscope', 'POST', birthInfo),
   trackActivity: (payload = {}) => apiRequest('/activity/track', 'POST', payload),
+  logoutSession: (reason = 'manual') => apiRequest('/auth/logout', 'POST', { reason }),
   activateSubscription: (planId, couponCode = '') => apiRequest('/subscriptions/activate', 'POST', { planId, couponCode }),
   createSubscriptionHdfcCheckout: (planId, couponCode = '', returnUrl = '') =>
     apiRequest('/subscriptions/hdfc/checkout', 'POST', { planId, couponCode, returnUrl }),

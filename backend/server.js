@@ -7857,6 +7857,35 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
   }
 });
 
+// Authenticated Logout & Auto Session Timeout Activity Logger
+app.post('/api/auth/logout', authenticate, (req, res) => {
+  try {
+    const db = readDb();
+    const reason = String(req.body?.reason || 'manual').toLowerCase();
+    const isTimeout = reason === 'timeout';
+    const list = req.user.role === 'company' ? [] : getUserCollectionByRole(db, req.user.role);
+    const acct = list.find((u) => u.id === req.user.id);
+    const actorName = acct?.name || acct?.shopName || req.user.name || req.user.mobile || 'User';
+    logActivity({
+      actorId: req.user.id,
+      actorName,
+      actorRole: req.user.role,
+      action: isTimeout ? 'SESSION_TIMEOUT_LOGOUT' : 'LOGOUT',
+      module: 'auth',
+      severity: isTimeout ? 'warning' : 'info',
+      targetId: acct?.mobile || req.user.mobile || req.user.id,
+      summary: isTimeout
+        ? `${actorName} (${req.user.role}) was automatically logged out due to 30-min inactivity`
+        : `${actorName} (${req.user.role}) signed out`,
+      ip: req.ip,
+    }, db);
+    setImmediate(() => { try { writeDb(db); } catch {} });
+    return res.json({ ok: true });
+  } catch {
+    return res.json({ ok: false });
+  }
+});
+
 // General authenticated activity tracker (Matchmaking, Numerology, Panchangam, Guidance, etc.)
 app.post('/api/activity/track', authenticate, (req, res) => {
   try {

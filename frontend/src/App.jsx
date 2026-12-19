@@ -103,6 +103,70 @@ function AppContent() {
     }
   }, [user, role]);
 
+  // Automatically track usage of every feature/module when any authenticated user navigates
+  const lastTrackedFeatureRef = React.useRef({ key: '', ts: 0 });
+  useEffect(() => {
+    if (!user || !role) return;
+    const modKey = currentView === 'matrimony' ? 'matrimony' : (activeModule || 'panchangam');
+    // Skip logging passive Super Admin audit-log viewing to prevent self-noise
+    if (role === 'company' && modKey === 'activity_logs') return;
+
+    const dedupeKey = `${user.id || user.mobile || role}:${modKey}`;
+    const now = Date.now();
+    if (
+      lastTrackedFeatureRef.current.key === dedupeKey &&
+      now - lastTrackedFeatureRef.current.ts < 15000
+    ) {
+      return;
+    }
+    lastTrackedFeatureRef.current = { key: dedupeKey, ts: now };
+
+    const MODULE_LABELS = {
+      panchangam: ['panchangam', 'Daily Panchangam'],
+      'rasi-palan': ['rasi-palan', 'Daily Rasi Palan'],
+      horoscope: ['horoscope', 'Horoscope (Jadhagam)'],
+      matchmaking: ['matchmaking', 'Marriage Match Making'],
+      muhurtham: ['muhurtham', 'Panchangam - Muhurtham'],
+      prasannam: ['prasannam', 'Prasannam (Horary / Jamakol)'],
+      numerology: ['numerology', 'Numerology'],
+      'baby-naming': ['baby-naming', 'Baby Naming'],
+      medical: ['medical', 'Medical Astrology'],
+      career: ['guidance', 'Career Guidance (D10)'],
+      business: ['guidance', 'Business Guidance'],
+      education: ['guidance', 'Education Guidance (D24)'],
+      appointments: ['appointments', 'Consultations & Appointments'],
+      search: ['clients', 'Client Horoscope History'],
+      referred: ['clients', 'Referred Clients'],
+      library: ['library', 'AstroJit Library'],
+      matrimony: ['matrimony', 'Vedic Matrimony Portal'],
+      shop: ['shop', 'Puja & Spiritual Shop'],
+      subscriptions: ['subscriptions', 'Subscription Plans'],
+      feedback: ['feedback', 'Feedback & Support'],
+      profile: ['profile', 'Profile & Letterhead Settings'],
+      overview: ['admin', 'System Overview'],
+      clients: ['clients', 'All Clients Directory'],
+      astrologers: ['admin', 'Astrologer Network'],
+      festival_greetings: ['admin', 'Festival Greetings Manager'],
+      broadcasts: ['admin', 'Broadcast Alerts'],
+      whatsapp_format: ['admin', 'WhatsApp Format'],
+      coupons: ['subscriptions', 'Coupons & Referrals'],
+      revenue: ['payments', 'Revenue & Payouts'],
+      orders: ['payments', 'Orders & Refunds'],
+      ads: ['ads', 'Ad Manager'],
+      catalog: ['shop', 'Vendor Catalog'],
+    };
+
+    const [logModule, prettyName] = MODULE_LABELS[modKey] || [modKey, modKey];
+    const actorLabel = user.name || user.shopName || user.mobile || role;
+    API.trackActivity({
+      module: logModule,
+      action: 'FEATURE_USED',
+      severity: 'info',
+      targetId: modKey,
+      summary: `${actorLabel} (${role}) opened ${prettyName}`,
+    }).catch(() => {});
+  }, [user?.id, role, activeModule, currentView]);
+
   // Maintain clean page-wise scroll position: always reset scroll to top on login/logout,
   // auto session timeout, view change, or module switch.
   useLayoutEffect(() => {

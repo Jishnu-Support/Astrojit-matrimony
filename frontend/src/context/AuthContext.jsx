@@ -78,7 +78,11 @@ export function AuthProvider({ children }) {
     return allowedSubs.includes(subFeatureId);
   }, [role, subscription, subscriptionLoaded, hasModuleAccess]);
 
-  const logout = useCallback(() => {
+  const logout = useCallback((isTimeout = false) => {
+    const existingToken = localStorage.getItem('astrojit_token');
+    if (existingToken) {
+      API.logoutSession(isTimeout === true ? 'timeout' : 'manual').catch(() => {});
+    }
     localStorage.removeItem('astrojit_token');
     localStorage.removeItem('astrojit_role');
     localStorage.removeItem(LAST_ACTIVE_KEY);

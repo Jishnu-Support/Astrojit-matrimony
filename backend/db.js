@@ -160,10 +160,11 @@ async function initDb() {
       // 2. Fetch existing records
       const res = await client.query('SELECT key, data FROM astrojit_store;');
       if (res.rows && res.rows.length > 0) {
-        // Hydrate from PostgreSQL
+        // Hydrate ALL collections from PostgreSQL (including activityLogs, subscriptionPlans, coupons, festivalGreetingsConfig, etc.)
         const pgData = {};
         for (const row of res.rows) {
           pgData[row.key] = row.data;
+          memoryDb[row.key] = row.data;
         }
 
         for (const col of COLLECTIONS) {
@@ -175,9 +176,10 @@ async function initDb() {
         }
         console.log(`[PostgreSQL] Successfully loaded ${res.rows.length} collections from PostgreSQL store.`);
       } else {
-        // First run on new PostgreSQL database: seed existing local data to PostgreSQL
+        // First run on new PostgreSQL database: seed ALL existing local collections to PostgreSQL
         console.log('[PostgreSQL] astrojit_store is empty. Migrating local data to PostgreSQL...');
-        for (const col of COLLECTIONS) {
+        const allKeys = Array.from(new Set([...COLLECTIONS, ...Object.keys(memoryDb || {})]));
+        for (const col of allKeys) {
           const val = memoryDb[col] !== undefined ? memoryDb[col] : (col === 'company' ? defaultDb.company : []);
           await client.query(`
             INSERT INTO astrojit_store (key, data, updated_at)
@@ -234,7 +236,8 @@ function writeDb(data) {
   writeLocalFileDb(data);
 
   if (pool && isPgConnected) {
-    for (const col of COLLECTIONS) {
+    const allKeys = Array.from(new Set([...COLLECTIONS, ...Object.keys(data || {})]));
+    for (const col of allKeys) {
       if (data[col] !== undefined) {
         pendingCollections.add(col);
       }
