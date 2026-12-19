@@ -7,8 +7,37 @@ import { useLang } from '../i18n';
 import { useClientBirth } from '../context/ClientBirthContext';
 import {
   calculateDailyRasiPalan,
-  buildRasiPalanWhatsAppText
+  buildRasiPalanWhatsAppText,
+  RASI_NAMES_6,
+  RASI_LORDS_6,
+  RASI_DIRS_6,
+  RASI_PALAN_UI
 } from '../utils/dailyRasiPalanEngine';
+
+const LOCALE_BY_LANG = {
+  en: 'en-IN',
+  ta: 'ta-IN',
+  hi: 'hi-IN',
+  kn: 'kn-IN',
+  te: 'te-IN',
+  bn: 'bn-IN',
+};
+
+function formatLocalizedDate(isoDate, lang = 'en') {
+  try {
+    const [Y, M, D] = String(isoDate).split('-').map(Number);
+    const dt = new Date(Date.UTC(Y, (M || 1) - 1, D || 1, 12, 0, 0));
+    return dt.toLocaleDateString(LOCALE_BY_LANG[lang] || 'en-IN', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  } catch {
+    return isoDate;
+  }
+}
 
 function getOffsetIsoDate(daysOffset = 0) {
   const now = new Date();
@@ -19,6 +48,7 @@ function getOffsetIsoDate(daysOffset = 0) {
 export default function DailyRasiPalanView() {
   const { lang } = useLang();
   const isTa = lang === 'ta';
+  const ui = RASI_PALAN_UI[lang] || RASI_PALAN_UI.en;
   const { calculatedHoroscope } = useClientBirth();
 
   const [selectedDate, setSelectedDate] = useState(() => getOffsetIsoDate(0));
@@ -38,6 +68,11 @@ export default function DailyRasiPalanView() {
   }, [selectedDate]);
 
   const activeRasi = dayData?.rasis?.[selectedRasiIdx] || dayData?.rasis?.[0];
+  const localizedDate = useMemo(() => formatLocalizedDate(selectedDate, lang), [selectedDate, lang]);
+
+  const getRasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
+  const getLordLabel = (lordEn) => RASI_LORDS_6[lordEn]?.[lang] || lordEn || '';
+  const getDirLabel = (dirEn) => RASI_DIRS_6[dirEn]?.[lang] || dirEn || '';
 
   const handleCopy = async () => {
     const txt = buildRasiPalanWhatsAppText(dayData, activeRasi, isTa);
@@ -58,7 +93,7 @@ export default function DailyRasiPalanView() {
   const tomorrowStr = getOffsetIsoDate(1);
 
   return (
-    <div className="space-y-5">
+    <div key={lang} className="space-y-5">
       {/* Top Hero Banner */}
       <div className="rounded-2xl bg-gradient-to-r from-[#4A0E17] via-[#6B1522] to-[#3B0B13] border border-amber-400/40 p-5 text-amber-50 shadow-md relative overflow-hidden">
         <div className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-amber-400/15 blur-2xl" />
@@ -66,16 +101,16 @@ export default function DailyRasiPalanView() {
           <div>
             <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/40 mb-1.5">
               <Sparkles className="w-3 h-3" />
-              {isTa ? 'திருக்கணித கோசாரம் • 12 ராசிகள்' : 'Suddha Thirukanitha Gocharam • 12 Rasis'}
+              {ui.eyebrow}
             </div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              {isTa ? 'தினசரி ராசி பலன் (Daily Rasi Palan)' : 'Daily Rasi Palan (தினசரி ராசி பலன்)'}
+              {ui.title}
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-amber-100/90">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-amber-300/25 font-semibold">
-                🌙 {isTa ? 'இன்றைய சந்திரன்:' : "Today's Moon:"}{' '}
+                🌙 {ui.todaysMoon}:{' '}
                 <strong className="text-amber-300">
-                  {isTa ? `${dayData.moonRasiTa} (${dayData.moonNakTa})` : `${dayData.moonRasiEn} (${dayData.moonNakEn})`}
+                  {getRasiLabel(dayData.moonRasiIdx)} ({isTa ? dayData.moonNakTa : dayData.moonNakEn})
                 </strong>
               </span>
               <button
@@ -84,8 +119,7 @@ export default function DailyRasiPalanView() {
                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/25 hover:bg-rose-500/40 border border-rose-300/40 text-rose-100 font-bold cursor-pointer transition-colors"
               >
                 <AlertTriangle className="w-3 h-3 text-rose-300" />
-                {isTa ? 'சந்திராஷ்டமம்:' : 'Chandrashtamam:'}{' '}
-                {isTa ? dayData.chandrashtamamRasiTa : dayData.chandrashtamamRasiEn}
+                {ui.chandrashtamam}: {getRasiLabel(dayData.chandrashtamamRasiIdx)}
               </button>
             </div>
           </div>
@@ -93,9 +127,9 @@ export default function DailyRasiPalanView() {
           {/* Date Controls */}
           <div className="flex flex-wrap items-center gap-1.5 bg-black/25 p-1.5 rounded-xl border border-amber-300/25">
             {[
-              { val: yesterdayStr, label: isTa ? 'நேற்று' : 'Yesterday' },
-              { val: todayStr, label: isTa ? 'இன்று' : 'Today' },
-              { val: tomorrowStr, label: isTa ? 'நாளை' : 'Tomorrow' },
+              { val: yesterdayStr, label: ui.yesterday },
+              { val: todayStr, label: ui.today },
+              { val: tomorrowStr, label: ui.tomorrow },
             ].map((btn) => (
               <button
                 key={btn.val}
@@ -141,7 +175,7 @@ export default function DailyRasiPalanView() {
             >
               {r.isChandrashtamam && (
                 <span
-                  title={isTa ? 'இன்று சந்திராஷ்டமம்' : 'Chandrashtamam Today'}
+                  title={ui.chandrashtamam}
                   className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[8px] font-black uppercase"
                 >
                   ⚠️ 8H
@@ -149,14 +183,14 @@ export default function DailyRasiPalanView() {
               )}
               {isUserRasi && !r.isChandrashtamam && (
                 <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[8px] font-black uppercase">
-                  {isTa ? 'நீங்கள்' : 'YOU'}
+                  {ui.you}
                 </span>
               )}
 
               <div className="w-12 h-12 rounded-xl overflow-hidden bg-amber-50 dark:bg-stone-900 border border-amber-200/70 dark:border-stone-700 flex items-center justify-center mb-1.5 shadow-2xs">
                 <img
                   src={r.image}
-                  alt={r.en}
+                  alt={getRasiLabel(r.index)}
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
@@ -165,10 +199,10 @@ export default function DailyRasiPalanView() {
               </div>
 
               <div className="text-xs font-black text-slate-900 dark:text-stone-100 leading-tight">
-                {isTa ? r.ta : r.shortEn}
+                {getRasiLabel(r.index)}
               </div>
               <div className="text-[10px] text-slate-500 dark:text-stone-400 leading-tight mt-0.5">
-                {isTa ? r.shortEn : r.westEn}
+                {getLordLabel(r.lordEn)}
               </div>
               <div className={`mt-1 inline-flex items-center gap-0.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
                 r.isChandrashtamam
@@ -199,7 +233,7 @@ export default function DailyRasiPalanView() {
           }`}>
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 border-amber-400 shadow-sm shrink-0 bg-amber-50">
-                <img src={activeRasi.image} alt={activeRasi.en} className="w-full h-full object-cover" />
+                <img src={activeRasi.image} alt={getRasiLabel(activeRasi.index)} className="w-full h-full object-cover" />
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -213,20 +247,20 @@ export default function DailyRasiPalanView() {
                     {isTa ? activeRasi.tagTa : activeRasi.tagEn}
                   </span>
                   <span className="text-[11px] font-bold text-slate-500 dark:text-stone-400">
-                    {dayData.formattedDateEn}
+                    {localizedDate}
                   </span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-stone-50 mt-1">
-                  {activeRasi.symbol} {isTa ? `${activeRasi.ta} (${activeRasi.shortEn})` : activeRasi.en}
+                  {activeRasi.symbol} {getRasiLabel(activeRasi.index)}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-600 dark:text-stone-400 font-semibold">
-                  <span>{isTa ? 'அதிபதி:' : 'Lord:'} <strong className="text-amber-800 dark:text-amber-300">{isTa ? activeRasi.lordTa : activeRasi.lordEn}</strong></span>
+                  <span>{ui.lord}: <strong className="text-amber-800 dark:text-amber-300">{getLordLabel(activeRasi.lordEn)}</strong></span>
                   <span>•</span>
-                  <span>{isTa ? `சந்திரன்: ${activeRasi.moonHouse}-ஆம் இடம்` : `Moon: House ${activeRasi.moonHouse}`}</span>
+                  <span>{ui.moon}: {ui.housePrefix} {activeRasi.moonHouse}</span>
                   <span>•</span>
-                  <span>{isTa ? `குரு: ${activeRasi.jupHouse}-ஆம் இடம்` : `Jupiter: House ${activeRasi.jupHouse}`}</span>
+                  <span>{ui.jupiter}: {ui.housePrefix} {activeRasi.jupHouse}</span>
                   <span>•</span>
-                  <span>{isTa ? `சனி: ${activeRasi.satHouse}-ஆம் இடம்` : `Saturn: House ${activeRasi.satHouse}`}</span>
+                  <span>{ui.saturn}: {ui.housePrefix} {activeRasi.satHouse}</span>
                 </div>
               </div>
             </div>
@@ -238,7 +272,7 @@ export default function DailyRasiPalanView() {
                   <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
                   <span>{activeRasi.rating} / 5</span>
                 </div>
-                <div className="text-[10px] font-bold text-slate-500 uppercase">{isTa ? 'இன்றைய மதிப்பெண்' : 'Daily Score'}</div>
+                <div className="text-[10px] font-bold text-slate-500 uppercase">{ui.dailyScore}</div>
               </div>
 
               <button
@@ -247,7 +281,7 @@ export default function DailyRasiPalanView() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer transition-colors"
               >
                 <Share2 className="w-3.5 h-3.5" />
-                {isTa ? 'WhatsApp பகிர்' : 'Share WhatsApp'}
+                {ui.shareWa}
               </button>
 
               <button
@@ -256,7 +290,7 @@ export default function DailyRasiPalanView() {
                 className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-stone-800 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-800 dark:text-stone-100 text-xs font-bold border border-slate-200 dark:border-stone-700 cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? (isTa ? 'நகலெடுக்கப்பட்டது' : 'Copied') : (isTa ? 'நகலெடு' : 'Copy')}
+                {copied ? ui.copied : ui.copy}
               </button>
 
               <button
@@ -265,7 +299,7 @@ export default function DailyRasiPalanView() {
                 className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-900 dark:text-amber-200 text-xs font-bold border border-amber-300 dark:border-amber-700/60 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
-                {isTa ? 'அச்சிடு' : 'Print'}
+                {ui.print}
               </button>
             </div>
           </div>
@@ -274,7 +308,7 @@ export default function DailyRasiPalanView() {
           <div className="p-5 space-y-5">
             <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-stone-900/70 border border-amber-200/70 dark:border-stone-800">
               <div className="text-[11px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-300 mb-1">
-                {isTa ? 'இன்றைய பொது பலன்' : "Today's Vedic Overview"}
+                {ui.overviewTitle}
               </div>
               <p className="text-sm text-slate-800 dark:text-stone-200 leading-relaxed font-medium">
                 {isTa ? activeRasi.overviewTa : activeRasi.overviewEn}
@@ -298,7 +332,7 @@ export default function DailyRasiPalanView() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {[
                 {
-                  title: isTa ? 'தொழில் & வியாபாரம்' : 'Career & Business',
+                  title: ui.career,
                   text: isTa ? activeRasi.careerTa : activeRasi.careerEn,
                   score: activeRasi.scores.career,
                   icon: Briefcase,
@@ -306,7 +340,7 @@ export default function DailyRasiPalanView() {
                   bar: 'bg-indigo-500'
                 },
                 {
-                  title: isTa ? 'பணம் & நிதி' : 'Finance & Wealth',
+                  title: ui.finance,
                   text: isTa ? activeRasi.financeTa : activeRasi.financeEn,
                   score: activeRasi.scores.finance,
                   icon: Wallet,
@@ -314,7 +348,7 @@ export default function DailyRasiPalanView() {
                   bar: 'bg-emerald-500'
                 },
                 {
-                  title: isTa ? 'குடும்பம் & உறவுகள்' : 'Family & Relationships',
+                  title: ui.family,
                   text: isTa ? activeRasi.familyTa : activeRasi.familyEn,
                   score: activeRasi.scores.family,
                   icon: Heart,
@@ -322,7 +356,7 @@ export default function DailyRasiPalanView() {
                   bar: 'bg-rose-500'
                 },
                 {
-                  title: isTa ? 'ஆரோக்கியம் & மனநிலை' : 'Health & Vitality',
+                  title: ui.health,
                   text: isTa ? activeRasi.healthTa : activeRasi.healthEn,
                   score: activeRasi.scores.health,
                   icon: Activity,
@@ -356,7 +390,7 @@ export default function DailyRasiPalanView() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-stone-900/70 border border-amber-200/60 dark:border-stone-800">
                 <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1">
-                  <Palette className="w-3 h-3 text-amber-600" /> {isTa ? 'அதிர்ஷ்ட நிறம்' : 'Lucky Color'}
+                  <Palette className="w-3 h-3 text-amber-600" /> {ui.luckyColor}
                 </div>
                 <div className="text-xs font-black text-slate-900 dark:text-stone-100 mt-1">
                   {isTa ? activeRasi.luckyColorTa : activeRasi.luckyColorEn}
@@ -364,22 +398,22 @@ export default function DailyRasiPalanView() {
               </div>
               <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-stone-900/70 border border-amber-200/60 dark:border-stone-800">
                 <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1">
-                  <Hash className="w-3 h-3 text-indigo-600" /> {isTa ? 'அதிர்ஷ்ட எண்' : 'Lucky Number'}
+                  <Hash className="w-3 h-3 text-indigo-600" /> {ui.luckyNumber}
                 </div>
                 <div className="text-xs font-black text-slate-900 dark:text-stone-100 mt-1">{activeRasi.luckyNumber}</div>
               </div>
               <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-stone-900/70 border border-amber-200/60 dark:border-stone-800">
                 <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-emerald-600" /> {isTa ? 'அதிர்ஷ்ட நேரம்' : 'Lucky Window'}
+                  <Clock className="w-3 h-3 text-emerald-600" /> {ui.luckyWindow}
                 </div>
                 <div className="text-xs font-black text-slate-900 dark:text-stone-100 mt-1">{activeRasi.luckyTime}</div>
               </div>
               <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-stone-900/70 border border-amber-200/60 dark:border-stone-800">
                 <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1">
-                  <Compass className="w-3 h-3 text-rose-600" /> {isTa ? 'அதிர்ஷ்ட திசை' : 'Lucky Direction'}
+                  <Compass className="w-3 h-3 text-rose-600" /> {ui.luckyDir}
                 </div>
                 <div className="text-xs font-black text-slate-900 dark:text-stone-100 mt-1">
-                  {isTa ? activeRasi.luckyDirTa : activeRasi.luckyDirEn}
+                  {getDirLabel(activeRasi.luckyDirEn)}
                 </div>
               </div>
             </div>
@@ -391,7 +425,7 @@ export default function DailyRasiPalanView() {
               </div>
               <div>
                 <div className="text-[11px] font-black uppercase tracking-wider text-[#7A1A22] dark:text-amber-300">
-                  {isTa ? 'இன்றைய எளிய பரிகாரம் & வழிபாடு' : "Today's Simple Vedic Remedy (Parigaram)"}
+                  {ui.remedyTitle}
                 </div>
                 <p className="text-xs text-slate-800 dark:text-stone-200 font-medium mt-0.5">
                   {isTa ? activeRasi.remedyTa : activeRasi.remedyEn}
