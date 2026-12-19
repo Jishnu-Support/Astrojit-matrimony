@@ -60,7 +60,12 @@ export default function DailyRasiPalanView() {
   const [copied, setCopied] = useState(false);
 
   // Auto-select logged-in user's / active client's Janma Rasi if available
-  const userMoonRasiIdx = calculatedHoroscope?.planets?.moon?.rasiIdx;
+  const userMoonRasiIdx =
+    typeof calculatedHoroscope?.summary?.moonRasi === 'number'
+      ? calculatedHoroscope.summary.moonRasi
+      : Array.isArray(calculatedHoroscope?.planets)
+      ? calculatedHoroscope.planets.find((p) => p.id === 'moon')?.rasi
+      : undefined;
   useEffect(() => {
     if (typeof userMoonRasiIdx === 'number' && userMoonRasiIdx >= 0 && userMoonRasiIdx < 12) {
       setSelectedRasiIdx(userMoonRasiIdx);
@@ -184,7 +189,10 @@ export default function DailyRasiPalanView() {
                   </div>
                   <div className="text-xs text-slate-700 dark:text-stone-300 font-semibold">
                     <span className="text-rose-700 dark:text-rose-300 font-bold">{chUi.affectedStars}:</span>{' '}
-                    {chStars.join(' • ')}
+                    {chStars.join(' • ')}{' '}
+                    <span className="ml-1 inline-block px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200 text-[11px] font-black">
+                      ★ {isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn}
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
                     <div className="px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-stone-900/60 border border-rose-200 dark:border-rose-900/50">

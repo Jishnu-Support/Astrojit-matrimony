@@ -581,14 +581,26 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
     isTransitCalc: true,
   });
 
-  const planets = horo?.planets || {};
-  const moonRasiIdx = planets.moon?.rasiIdx ?? 0;
-  const moonNakIdx = planets.moon?.nakIdx ?? 0;
-  const moonPada = planets.moon?.pada ?? 1;
-  const sunRasiIdx = planets.sun?.rasiIdx ?? 0;
-  const jupRasiIdx = planets.jupiter?.rasiIdx ?? 0;
-  const satRasiIdx = planets.saturn?.rasiIdx ?? 0;
-  const marsRasiIdx = planets.mars?.rasiIdx ?? 0;
+  // horo.planets is an Array of planet rows ({ id, rasi, nakshatra, pada, longitude, ... })
+  const planetList = Array.isArray(horo?.planets) ? horo.planets : [];
+  const getP = (id) => planetList.find((p) => p.id === id) || {};
+  const moonP = getP('moon');
+  const sunP = getP('sun');
+  const jupP = getP('jupiter');
+  const satP = getP('saturn');
+  const marsP = getP('mars');
+
+  const moonRasiIdx = typeof moonP.rasi === 'number' ? moonP.rasi : (horo?.summary?.moonRasi ?? 0);
+  const moonNakIdx = typeof moonP.nakshatra === 'number' ? moonP.nakshatra : 0;
+  const moonPada = typeof moonP.pada === 'number' ? moonP.pada : 1;
+  const sunRasiIdx = typeof sunP.rasi === 'number' ? sunP.rasi : 0;
+  const jupRasiIdx = typeof jupP.rasi === 'number' ? jupP.rasi : 0;
+  const satRasiIdx = typeof satP.rasi === 'number' ? satP.rasi : 0;
+  const marsRasiIdx = typeof marsP.rasi === 'number' ? marsP.rasi : 0;
+
+  // Exact Peak Chandrashtama Star (17th star counting back from Moon's Nakshatra) — changes EVERY DAY!
+  const peakChandrashtamaNakIdx = (moonNakIdx - 16 + 27) % 27;
+  const peakChNakObj = NAKSHATRAS[peakChandrashtamaNakIdx] || NAKSHATRAS[0];
 
   const [Y, M, D] = safeDate.split('-').map(Number);
   const dateObj = new Date(Date.UTC(Y, (M || 1) - 1, D || 1, 12, 0, 0));
@@ -704,6 +716,9 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
     chandrashtamamRasiIdx,
     chandrashtamamRasiEn: RASI_CATALOG[chandrashtamamRasiIdx]?.en || '',
     chandrashtamamRasiTa: RASI_CATALOG[chandrashtamamRasiIdx]?.ta || '',
+    peakChandrashtamaNakIdx,
+    peakChandrashtamaNakEn: peakChNakObj.en,
+    peakChandrashtamaNakTa: peakChNakObj.ta,
     rasis,
   };
 }
