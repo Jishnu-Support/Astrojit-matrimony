@@ -11,7 +11,10 @@ import {
   RASI_NAMES_6,
   RASI_LORDS_6,
   RASI_DIRS_6,
-  RASI_PALAN_UI
+  RASI_PALAN_UI,
+  RASI_NAKSHATRAS_MAP,
+  RASI_NAKSHATRAS_TA_MAP,
+  CHANDRASHTAMAM_UI
 } from '../utils/dailyRasiPalanEngine';
 
 const LOCALE_BY_LANG = {
@@ -49,6 +52,7 @@ export default function DailyRasiPalanView() {
   const { lang } = useLang();
   const isTa = lang === 'ta';
   const ui = RASI_PALAN_UI[lang] || RASI_PALAN_UI.en;
+  const chUi = CHANDRASHTAMAM_UI[lang] || CHANDRASHTAMAM_UI.en;
   const { calculatedHoroscope } = useClientBirth();
 
   const [selectedDate, setSelectedDate] = useState(() => getOffsetIsoDate(0));
@@ -156,6 +160,56 @@ export default function DailyRasiPalanView() {
           </div>
         </div>
       </div>
+
+      {/* Dedicated Today's Chandrashtamam Spotlight Panel */}
+      {(() => {
+        const chIdx = dayData.chandrashtamamRasiIdx;
+        const chRasi = dayData.rasis[chIdx];
+        const chStars = isTa ? (RASI_NAKSHATRAS_TA_MAP[chIdx] || []) : (RASI_NAKSHATRAS_MAP[chIdx] || []);
+        return (
+          <div className="rounded-2xl bg-gradient-to-r from-rose-50 via-amber-50/50 to-rose-50/70 dark:from-rose-950/40 dark:via-[#241616] dark:to-rose-950/30 border border-rose-300/70 dark:border-rose-800/60 p-4 shadow-xs">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-300">
+                      {chUi.title}
+                    </span>
+                    <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-rose-600 text-white">
+                      {chRasi?.symbol} {getRasiLabel(chIdx)}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-700 dark:text-stone-300 font-semibold">
+                    <span className="text-rose-700 dark:text-rose-300 font-bold">{chUi.affectedStars}:</span>{' '}
+                    {chStars.join(' • ')}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+                    <div className="px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-stone-900/60 border border-rose-200 dark:border-rose-900/50">
+                      <strong className="text-rose-700 dark:text-rose-300">⚠️ {chUi.avoidLabel}:</strong>{' '}
+                      <span className="text-slate-700 dark:text-stone-300">{chUi.avoidText}</span>
+                    </div>
+                    <div className="px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-stone-900/60 border border-emerald-200 dark:border-emerald-900/50">
+                      <strong className="text-emerald-700 dark:text-emerald-300">🙏 {chUi.safeLabel}:</strong>{' '}
+                      <span className="text-slate-700 dark:text-stone-300">{chUi.safeText}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedRasiIdx(chIdx)}
+                className="shrink-0 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-xs cursor-pointer transition-colors"
+              >
+                {chUi.viewBtn} →
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 12 Rasi Visual Selector Grid */}
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
