@@ -647,6 +647,18 @@ export function formatChandrashtamamTransition(dayData, lang = 'en') {
   const timeStr = formatIstTimeOnly(tr.switchMs, lang);
   const dateTimeStr = formatIstDateTime(tr.switchMs, lang);
 
+  if (tr.isToday && tr.type === 'started_today') {
+    const pastTemplates = {
+      en: `Chandrashtamam for ${fromName} ended today at ${timeStr} IST and has now moved to ${toName}.`,
+      ta: `இன்று ${fromName} ராசிக்கு சந்திராஷ்டமம் ${timeStr} (IST) மணிக்கு முடிந்து, தற்போது ${toName} ராசிக்கு மாறியுள்ளது.`,
+      hi: `आज ${fromName} राशि के लिए चंद्राष्टम ${timeStr} IST पर समाप्त हो गया है और अब ${toName} राशि में प्रवेश कर चुका है।`,
+      kn: `ಇಂದು ${fromName} ರಾಶಿಗೆ ಚಂದ್ರಾಷ್ಟಮ ${timeStr} IST ಕ್ಕೆ ಮುಕ್ತಾಯವಾಗಿ ಈಗ ${toName} ರಾಶಿಗೆ ಬದಲಾಗಿದೆ.`,
+      te: `ఈరోజు ${fromName} రాశికి చంద్రాష్టమం ${timeStr} IST కు ముగిసి, ప్రస్తుతం ${toName} రాశికి మారింది.`,
+      bn: `আজ ${fromName} রাশির চন্দ্রাষ্টম ${timeStr} IST-এ শেষ হয়েছে এবং এখন ${toName} রাশিতে প্রবেশ করেছে।`,
+    };
+    return pastTemplates[lang] || pastTemplates.en;
+  }
+
   if (tr.isToday) {
     const templates = {
       en: `Today, Chandrashtamam for ${fromName} ends at ${timeStr} IST and moves to ${toName}.`,
@@ -913,18 +925,38 @@ const WEEKDAY_LUCKY_WINDOWS = [
  * Computes full live Thirukanitha Daily Rasi Palan for all 12 Rasis on any date (YYYY-MM-DD).
  */
 export function calculateDailyRasiPalan(dateStr, location = {}) {
-  const safeDate = (dateStr || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  const nowUtc = new Date();
+  const nowIst = new Date(nowUtc.getTime() + 5.5 * 3600 * 1000);
+  const todayIstIso = nowIst.toISOString().slice(0, 10);
+  const safeDate = (dateStr || todayIstIso).slice(0, 10);
   const lat = location.lat || 13.0827; // Chennai default
   const lon = location.lon || 80.2707;
   const placeName = location.placeName || 'Chennai';
   const utcOffset = location.utcOffset || '05:30 UTC';
 
-  // Calculate exact 12:00 PM IST Gocharam using our Thirukanitha engine
+  const [Y, M, D] = safeDate.split('-').map(Number);
+  // For TODAY, use live current IST time so Moon Rasi, Nakshatra & Chandrashtamam auto-switch at the exact transition minute!
+  // For past/future dates, use 12:00 PM IST midday reference.
+  const useLiveNow = safeDate === todayIstIso && location.useLiveTime !== false;
+  let calcHour = 12;
+  let calcMin = 0;
+  let anchorMs = Date.UTC(Y, (M || 1) - 1, D || 1, 6, 30, 0); // 12:00 PM IST in UTC
+  if (useLiveNow) {
+    calcHour = nowIst.getUTCHours();
+    calcMin = nowIst.getUTCMinutes();
+    anchorMs = nowUtc.getTime();
+  }
+  const hh24 = String(calcHour).padStart(2, '0');
+  const mm24 = String(calcMin).padStart(2, '0');
+  const ampm = calcHour >= 12 ? 'PM' : 'AM';
+  const hh12 = String(calcHour % 12 || 12).padStart(2, '0');
+
+  // Calculate exact Gocharam using our Thirukanitha engine
   const horo = calculateThirukanithaHoroscope({
     name: 'Daily Gocharam',
     dob: safeDate,
-    dobTime: '12:00',
-    dobTime12: '12:00:00 PM',
+    dobTime: `${hh24}:${mm24}`,
+    dobTime12: `${hh12}:${mm24}:00 ${ampm}`,
     placeName,
     city: placeName,
     lat,
@@ -954,9 +986,7 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
   const peakChandrashtamaNakIdx = (moonNakIdx - 16 + 27) % 27;
   const peakChNakObj = NAKSHATRAS[peakChandrashtamaNakIdx] || NAKSHATRAS[0];
 
-  const [Y, M, D] = safeDate.split('-').map(Number);
   const dateObj = new Date(Date.UTC(Y, (M || 1) - 1, D || 1, 12, 0, 0));
-  const anchorMs = Date.UTC(Y, (M || 1) - 1, D || 1, 6, 30, 0); // 12:00 PM IST in UTC
   const weekday = dateObj.getUTCDay(); // 0=Sun..6=Sat
   const formattedDateEn = dateObj.toLocaleDateString('en-IN', {
     weekday: 'long',

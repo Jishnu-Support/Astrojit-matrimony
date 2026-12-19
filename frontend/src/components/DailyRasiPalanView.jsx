@@ -65,6 +65,15 @@ export default function DailyRasiPalanView() {
   const [selectedRasiIdx, setSelectedRasiIdx] = useState(0);
   const [selectedNakIdx, setSelectedNakIdx] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [liveMinuteTick, setLiveMinuteTick] = useState(() => Math.floor(Date.now() / 60000));
+
+  // Auto-refresh every 60s when viewing today so Moon Rasi, Nakshatra & Chandrashtamam switch live at exact transit time
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setLiveMinuteTick(Math.floor(Date.now() / 60000));
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Auto-select logged-in user's / active client's Janma Rasi & Nakshatra if available
   const moonPlanetRow = Array.isArray(calculatedHoroscope?.planets)
@@ -93,7 +102,7 @@ export default function DailyRasiPalanView() {
 
   const dayData = useMemo(() => {
     return calculateDailyRasiPalan(selectedDate);
-  }, [selectedDate]);
+  }, [selectedDate, liveMinuteTick]);
 
   const activeRasi = dayData?.rasis?.[selectedRasiIdx] || dayData?.rasis?.[0];
   const activeNak = dayData?.nakshatras?.[selectedNakIdx] || dayData?.nakshatras?.[0];
