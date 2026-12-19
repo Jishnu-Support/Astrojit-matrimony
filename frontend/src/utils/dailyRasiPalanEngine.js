@@ -623,6 +623,53 @@ export function formatIstDateTime(ms, lang = 'en') {
   }
 }
 
+export function formatIstTimeOnly(ms, lang = 'en') {
+  if (!ms || Number.isNaN(ms)) return '';
+  const localeMap = { en: 'en-IN', ta: 'ta-IN', hi: 'hi-IN', kn: 'kn-IN', te: 'te-IN', bn: 'bn-IN' };
+  try {
+    return new Date(ms).toLocaleTimeString(localeMap[lang] || 'en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Kolkata',
+    });
+  } catch {
+    const ist = new Date(ms + 5.5 * 3600 * 1000);
+    return ist.toISOString().slice(11, 16);
+  }
+}
+
+export function formatChandrashtamamTransition(dayData, lang = 'en') {
+  const tr = dayData?.chandrashtamamTiming?.transition;
+  if (!tr) return '';
+  const fromName = RASI_NAMES_6[tr.fromRasiIdx]?.[lang] || RASI_NAMES_6[tr.fromRasiIdx]?.en || '';
+  const toName = RASI_NAMES_6[tr.toRasiIdx]?.[lang] || RASI_NAMES_6[tr.toRasiIdx]?.en || '';
+  const timeStr = formatIstTimeOnly(tr.switchMs, lang);
+  const dateTimeStr = formatIstDateTime(tr.switchMs, lang);
+
+  if (tr.isToday) {
+    const templates = {
+      en: `Today, Chandrashtamam for ${fromName} ends at ${timeStr} IST and moves to ${toName}.`,
+      ta: `இன்று ${fromName} ராசிக்கு சந்திராஷ்டமம் ${timeStr} (IST) மணிக்கு முடிந்து, பின்னர் ${toName} ராசிக்கு மாறுகிறது.`,
+      hi: `आज ${fromName} राशि के लिए चंद्राष्टम ${timeStr} IST पर समाप्त होकर ${toName} राशि में प्रवेश करेगा।`,
+      kn: `ಇಂದು ${fromName} ರಾಶಿಗೆ ಚಂದ್ರಾಷ್ಟಮ ${timeStr} IST ಕ್ಕೆ ಮುಕ್ತಾಯವಾಗಿ ${toName} ರಾಶಿಗೆ ಬದಲಾಗುತ್ತದೆ.`,
+      te: `ఈరోజు ${fromName} రాశికి చంద్రాష్టమం ${timeStr} IST కు ముగిసి, ఆ తర్వాత ${toName} రాశికి మారుతుంది.`,
+      bn: `আজ ${fromName} রাশির চন্দ্রাষ্টম ${timeStr} IST-এ শেষ হয়ে ${toName} রাশিতে প্রবেশ করবে।`,
+    };
+    return templates[lang] || templates.en;
+  }
+
+  const upcomingTemplates = {
+    en: `Chandrashtamam for ${fromName} continues until ${dateTimeStr} IST, then moves to ${toName}.`,
+    ta: `${fromName} ராசிக்கு சந்திராஷ்டமம் ${dateTimeStr} (IST) வரை நீடித்து, பின்னர் ${toName} ராசிக்கு மாறும்.`,
+    hi: `${fromName} राशि के लिए चंद्राष्टम ${dateTimeStr} IST तक रहेगा, इसके बाद ${toName} राशि में प्रवेश करेगा।`,
+    kn: `${fromName} ರಾಶಿಗೆ ಚಂದ್ರಾಷ್ಟಮ ${dateTimeStr} IST ವರೆಗೆ ಇದ್ದು, ನಂತರ ${toName} ರಾಶಿಗೆ ಬದಲಾಗುತ್ತದೆ.`,
+    te: `${fromName} రాశికి చంద్రాష్టమం ${dateTimeStr} IST వరకు ఉండి, తర్వాత ${toName} రాశికి మారుతుంది.`,
+    bn: `${fromName} রাশির চন্দ্রাষ্টম ${dateTimeStr} IST পর্যন্ত চলবে এবং এরপর ${toName} রাশিতে যাবে।`,
+  };
+  return upcomingTemplates[lang] || upcomingTemplates.en;
+}
+
 export const RASI_CATALOG = [
   { index: 0, key: 'aries', en: 'Mesham (Aries)', shortEn: 'Mesham', westEn: 'Aries', ta: 'மேஷம்', symbol: '♈', lordEn: 'Mars', lordTa: 'செவ்வாய்', image: '/rasi/aries.jpg', element: 'Fire', luckyDirEn: 'East', luckyDirTa: 'கிழக்கு', deityEn: 'Lord Murugan', deityTa: 'முருகப்பெருமான்', baseNums: [9, 1, 3], baseColorEn: 'Coral Red / Saffron', baseColorTa: 'சிவப்பு / காவி' },
   { index: 1, key: 'taurus', en: 'Rishabam (Taurus)', shortEn: 'Rishabam', westEn: 'Taurus', ta: 'ரிஷபம்', symbol: '♉', lordEn: 'Venus', lordTa: 'சுக்கிரன்', image: '/rasi/taurus.svg', element: 'Earth', luckyDirEn: 'South-East', luckyDirTa: 'தென்கிழக்கு', deityEn: 'Goddess Mahalakshmi', deityTa: 'மகாலட்சுமி', baseNums: [6, 5, 8], baseColorEn: 'Emerald Green / White', baseColorTa: 'பச்சை / வெள்ளை' },
@@ -931,6 +978,45 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
   const peakStarStartMs = findMoonCrossingMs(anchorMs, peakStarStartDeg, -1);
   const peakStarEndMs = findMoonCrossingMs(anchorMs, peakStarEndDeg, 1);
 
+  // Which Rasi has Chandrashtamam today? (The Rasi for which moonRasiIdx is the 8th house)
+  const chandrashtamamRasiIdx = (moonRasiIdx - 7 + 12) % 12;
+
+  // Detect whether Chandrashtamam transitions from one Rasi to the next on this calendar date (IST)
+  const istDayStartMs = Date.UTC(Y, (M || 1) - 1, D || 1, 0, 0, 0) - 5.5 * 3600 * 1000;
+  const istDayEndMs = istDayStartMs + 24 * 3600 * 1000 - 1;
+  const endsToday = rasiEndMs >= istDayStartMs && rasiEndMs <= istDayEndMs;
+  const startedToday = rasiStartMs >= istDayStartMs && rasiStartMs <= istDayEndMs;
+
+  const transition = endsToday
+    ? {
+        isToday: true,
+        type: 'ends_today',
+        fromRasiIdx: chandrashtamamRasiIdx,
+        toRasiIdx: (chandrashtamamRasiIdx + 1) % 12,
+        switchMs: rasiEndMs,
+        switchTimeEn: formatIstTimeOnly(rasiEndMs, 'en'),
+        switchTimeTa: formatIstTimeOnly(rasiEndMs, 'ta'),
+      }
+    : startedToday
+    ? {
+        isToday: true,
+        type: 'started_today',
+        fromRasiIdx: (chandrashtamamRasiIdx - 1 + 12) % 12,
+        toRasiIdx: chandrashtamamRasiIdx,
+        switchMs: rasiStartMs,
+        switchTimeEn: formatIstTimeOnly(rasiStartMs, 'en'),
+        switchTimeTa: formatIstTimeOnly(rasiStartMs, 'ta'),
+      }
+    : {
+        isToday: false,
+        type: 'upcoming',
+        fromRasiIdx: chandrashtamamRasiIdx,
+        toRasiIdx: (chandrashtamamRasiIdx + 1) % 12,
+        switchMs: rasiEndMs,
+        switchTimeEn: formatIstTimeOnly(rasiEndMs, 'en'),
+        switchTimeTa: formatIstTimeOnly(rasiEndMs, 'ta'),
+      };
+
   const chandrashtamamTiming = {
     rasiStartMs,
     rasiEndMs,
@@ -944,13 +1030,11 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
     peakStarEndEn: formatIstDateTime(peakStarEndMs, 'en'),
     peakStarStartTa: formatIstDateTime(peakStarStartMs, 'ta'),
     peakStarEndTa: formatIstDateTime(peakStarEndMs, 'ta'),
+    transition,
   };
 
   const moonRasiObj = RASHIS[moonRasiIdx] || RASHIS[0];
   const moonNakObj = NAKSHATRAS[moonNakIdx] || NAKSHATRAS[0];
-
-  // Which Rasi has Chandrashtamam today? (The Rasi for which moonRasiIdx is the 8th house)
-  const chandrashtamamRasiIdx = (moonRasiIdx - 7 + 12) % 12;
 
   // Star Lord sequence repeating 3x across 27 Nakshatras
   const NAK_LORDS = [
@@ -1142,8 +1226,11 @@ export function buildRasiPalanWhatsAppText(dayData, rasi, isTa = false) {
     .join('\n');
 
   if (isTa) {
+    const chTransitionTa = rasi.isChandrashtamam && chTiming?.transition
+      ? `🔄 ${formatChandrashtamamTransition(dayData, 'ta')}\n`
+      : '';
     const chLine = rasi.isChandrashtamam && chTiming
-      ? `⚠️ *சந்திராஷ்டம நேரம்:* ${chTiming.rasiStartTa} முதல் ${chTiming.rasiEndTa} வரை (IST)\n`
+      ? `⚠️ *சந்திராஷ்டம நேரம்:* ${chTiming.rasiStartTa} முதல் ${chTiming.rasiEndTa} வரை (IST)\n${chTransitionTa}`
       : '';
     return (
       `✨ *அஸ்ட்ரோஜித் தினசரி ராசி & நட்சத்திர பலன்* ✨\n` +
@@ -1166,8 +1253,11 @@ export function buildRasiPalanWhatsAppText(dayData, rasi, isTa = false) {
       `🌐 https://astrojit.co.in/`
     );
   }
+  const chTransitionEn = rasi.isChandrashtamam && chTiming?.transition
+    ? `🔄 ${formatChandrashtamamTransition(dayData, 'en')}\n`
+    : '';
   const chLine = rasi.isChandrashtamam && chTiming
-    ? `⚠️ *Chandrashtamam Window:* ${chTiming.rasiStartEn} to ${chTiming.rasiEndEn} (IST)\n`
+    ? `⚠️ *Chandrashtamam Window:* ${chTiming.rasiStartEn} to ${chTiming.rasiEndEn} (IST)\n${chTransitionEn}`
     : '';
   return (
     `✨ *ASTROJIT DAILY RASI & NAKSHATRA PALAN* ✨\n` +

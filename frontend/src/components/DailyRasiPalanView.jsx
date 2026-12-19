@@ -10,6 +10,7 @@ import {
   buildRasiPalanWhatsAppText,
   buildNakshatraPalanWhatsAppText,
   formatIstDateTime,
+  formatChandrashtamamTransition,
   RASI_NAMES_6,
   RASI_LORDS_6,
   RASI_DIRS_6,
@@ -108,6 +109,11 @@ export default function DailyRasiPalanView() {
   const peakStarTimingStr = dayData?.chandrashtamamTiming
     ? `${formatIstDateTime(dayData.chandrashtamamTiming.peakStarStartMs, lang)} → ${formatIstDateTime(dayData.chandrashtamamTiming.peakStarEndMs, lang)} ${nkUi.istLabel}`
     : '';
+  const chTransition = dayData?.chandrashtamamTiming?.transition;
+  const chTransitionText = useMemo(
+    () => formatChandrashtamamTransition(dayData, lang),
+    [dayData, lang]
+  );
 
   const handleCopy = async () => {
     const txt =
@@ -248,6 +254,27 @@ export default function DailyRasiPalanView() {
                           <span>{chUi.peakTimingLabel} ({isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn}):</span>
                           <strong className="font-black">{peakStarTimingStr}</strong>
                         </span>
+                      )}
+                    </div>
+                  )}
+                  {chTransitionText && (
+                    <div className={`mt-1 px-3 py-1.5 rounded-lg border text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+                      chTransition?.isToday
+                        ? 'bg-amber-100/90 dark:bg-amber-950/70 border-amber-400 dark:border-amber-700 text-amber-950 dark:text-amber-100'
+                        : 'bg-white/75 dark:bg-stone-900/60 border-rose-200/80 dark:border-rose-900/50 text-slate-700 dark:text-stone-300'
+                    }`}>
+                      <span>🔄 {chTransitionText}</span>
+                      {typeof chTransition?.toRasiIdx === 'number' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedRasiIdx(chTransition.toRasiIdx);
+                            setViewMode('rasi');
+                          }}
+                          className="shrink-0 text-[11px] font-black px-2 py-0.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white cursor-pointer transition-colors"
+                        >
+                          {getRasiLabel(chTransition.toRasiIdx)} →
+                        </button>
                       )}
                     </div>
                   )}
@@ -461,17 +488,26 @@ export default function DailyRasiPalanView() {
 
           {/* Overview & Transit Highlights */}
           <div className="p-5 space-y-5">
-            {activeRasi.isChandrashtamam && rasiTimingStr && (
-              <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-rose-900 dark:text-rose-200 font-bold">
-                  <Clock className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                  <span>{chUi.rasiTimingLabel}:</span>
-                  <strong className="font-black">{rasiTimingStr}</strong>
-                </div>
-                {peakStarTimingStr && (
-                  <div className="text-[11px] font-bold text-amber-900 dark:text-amber-200">
-                    ★ {chUi.peakTimingLabel} ({isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn}):{' '}
-                    <strong>{peakStarTimingStr}</strong>
+            {(activeRasi.isChandrashtamam || (chTransition?.isToday && activeRasi.index === chTransition.toRasiIdx)) && (rasiTimingStr || chTransitionText) && (
+              <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 space-y-1.5 text-xs">
+                {activeRasi.isChandrashtamam && rasiTimingStr && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-rose-900 dark:text-rose-200 font-bold">
+                      <Clock className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                      <span>{chUi.rasiTimingLabel}:</span>
+                      <strong className="font-black">{rasiTimingStr}</strong>
+                    </div>
+                    {peakStarTimingStr && (
+                      <div className="text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                        ★ {chUi.peakTimingLabel} ({isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn}):{' '}
+                        <strong>{peakStarTimingStr}</strong>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {chTransitionText && (
+                  <div className="text-xs font-extrabold text-amber-950 dark:text-amber-200">
+                    🔄 {chTransitionText}
                   </div>
                 )}
               </div>
