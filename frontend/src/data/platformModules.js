@@ -16,6 +16,15 @@ export const PLATFORM_MODULES = [
     ],
   },
   {
+    id: 'rasi-palan',
+    en: 'Daily Rasi Palan (12 Rasis)',
+    ta: 'தினசரி ராசி பலன் (12 ராசிகள்)',
+    subs: [
+      { id: 'rasi-palan.daily', en: 'Daily Chandra Bala & 12-Rasi Predictions', ta: 'தினசரி சந்திர பலம் & 12 ராசி பலன்கள்' },
+      { id: 'rasi-palan.share', en: 'WhatsApp Share & Print Card', ta: 'வாட்ஸ்அப் பகிர்வு & அச்சு' },
+    ],
+  },
+  {
     id: 'horoscope',
     en: 'Horoscope (Charts, Analysis & Print)',
     ta: 'ஜாதகம் (கட்டங்கள், ஆய்வு & அச்சு)',

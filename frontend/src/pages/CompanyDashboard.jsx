@@ -19,6 +19,7 @@ import AdManagerPanel from '../components/AdManagerPanel';
 import NumerologyView from '../components/NumerologyView';
 import SubscriptionPlansPanel from '../components/SubscriptionPlansPanel';
 import DailyPanchangam from '../components/DailyPanchangam';
+import DailyRasiPalanView from '../components/DailyRasiPalanView';
 import KundliMatchmaking from '../components/KundliMatchmaking';
 import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import PrasannamView from '../components/PrasannamView';
@@ -996,6 +997,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
           {/* TAB: DAILY PANCHANGAM */}
           {activeTab === 'panchangam' && <DailyPanchangam />}
+
+          {/* TAB: DAILY RASI PALAN (12 RASIS) */}
+          {activeTab === 'rasi-palan' && <DailyRasiPalanView />}
 
           {/* TAB: HOROSCOPE HUB */}
           {(activeTab === 'horoscope' || activeTab === 'thirukanitha' || activeTab === 'horoscope_pagers' || activeTab === 'pager') && (

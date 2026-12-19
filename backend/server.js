@@ -7124,6 +7124,7 @@ app.get('/api/payments/my', authenticate, (req, res) => {
 // --------------------------------------------------------------------------
 const ALL_PLAN_MODULES = [
   'panchangam',
+  'rasi-palan',
   'horoscope',
   'matchmaking',
   'muhurtham',

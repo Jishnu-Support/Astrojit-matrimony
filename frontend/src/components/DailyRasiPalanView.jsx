@@ -1,0 +1,406 @@
+import React, { useMemo, useState, useEffect } from 'react';
+import {
+  Sparkles, Calendar, Star, Briefcase, Wallet, Heart, Activity,
+  Share2, Copy, Check, AlertTriangle, Compass, Clock, Palette, Hash, Sun, Printer
+} from 'lucide-react';
+import { useLang } from '../i18n';
+import { useClientBirth } from '../context/ClientBirthContext';
+import {
+  calculateDailyRasiPalan,
+  buildRasiPalanWhatsAppText
+} from '../utils/dailyRasiPalanEngine';
+
+function getOffsetIsoDate(daysOffset = 0) {
+  const now = new Date();
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000 + daysOffset * 86400000);
+  return ist.toISOString().slice(0, 10);
+}
+
+export default function DailyRasiPalanView() {
+  const { lang } = useLang();
+  const isTa = lang === 'ta';
+  const { calculatedHoroscope } = useClientBirth();
+
+  const [selectedDate, setSelectedDate] = useState(() => getOffsetIsoDate(0));
+  const [selectedRasiIdx, setSelectedRasiIdx] = useState(0);
+  const [copied, setCopied] = useState(false);
+
+  // Auto-select logged-in user's / active client's Janma Rasi if available
+  const userMoonRasiIdx = calculatedHoroscope?.planets?.moon?.rasiIdx;
+  useEffect(() => {
+    if (typeof userMoonRasiIdx === 'number' && userMoonRasiIdx >= 0 && userMoonRasiIdx < 12) {
+      setSelectedRasiIdx(userMoonRasiIdx);
+    }
+  }, [userMoonRasiIdx]);
+
+  const dayData = useMemo(() => {
+    return calculateDailyRasiPalan(selectedDate);
+  }, [selectedDate]);
+
+  const activeRasi = dayData?.rasis?.[selectedRasiIdx] || dayData?.rasis?.[0];
+
+  const handleCopy = async () => {
+    const txt = buildRasiPalanWhatsAppText(dayData, activeRasi, isTa);
+    try {
+      await navigator.clipboard.writeText(txt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {}
+  };
+
+  const handleWhatsAppShare = () => {
+    const txt = buildRasiPalanWhatsAppText(dayData, activeRasi, isTa);
+    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const todayStr = getOffsetIsoDate(0);
+  const yesterdayStr = getOffsetIsoDate(-1);
+  const tomorrowStr = getOffsetIsoDate(1);
+
+  return (
+    <div className="space-y-5">
+      {/* Top Hero Banner */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#4A0E17] via-[#6B1522] to-[#3B0B13] border border-amber-400/40 p-5 text-amber-50 shadow-md relative overflow-hidden">
+        <div className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-amber-400/15 blur-2xl" />
+        <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/40 mb-1.5">
+              <Sparkles className="w-3 h-3" />
+              {isTa ? 'திருக்கணித கோசாரம் • 12 ராசிகள்' : 'Suddha Thirukanitha Gocharam • 12 Rasis'}
+            </div>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+              {isTa ? 'தினசரி ராசி பலன் (Daily Rasi Palan)' : 'Daily Rasi Palan (தினசரி ராசி பலன்)'}
+            </h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-amber-100/90">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-amber-300/25 font-semibold">
+                🌙 {isTa ? 'இன்றைய சந்திரன்:' : "Today's Moon:"}{' '}
+                <strong className="text-amber-300">
+                  {isTa ? `${dayData.moonRasiTa} (${dayData.moonNakTa})` : `${dayData.moonRasiEn} (${dayData.moonNakEn})`}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedRasiIdx(dayData.chandrashtamamRasiIdx)}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/25 hover:bg-rose-500/40 border border-rose-300/40 text-rose-100 font-bold cursor-pointer transition-colors"
+              >
+                <AlertTriangle className="w-3 h-3 text-rose-300" />
+                {isTa ? 'சந்திராஷ்டமம்:' : 'Chandrashtamam:'}{' '}
+                {isTa ? dayData.chandrashtamamRasiTa : dayData.chandrashtamamRasiEn}
+              </button>
+            </div>
+          </div>
+
+          {/* Date Controls */}
+          <div className="flex flex-wrap items-center gap-1.5 bg-black/25 p-1.5 rounded-xl border border-amber-300/25">
+            {[
+              { val: yesterdayStr, label: isTa ? 'நேற்று' : 'Yesterday' },
+              { val: todayStr, label: isTa ? 'இன்று' : 'Today' },
+              { val: tomorrowStr, label: isTa ? 'நாளை' : 'Tomorrow' },
+            ].map((btn) => (
+              <button
+                key={btn.val}
+                type="button"
+                onClick={() => setSelectedDate(btn.val)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                  selectedDate === btn.val
+                    ? 'bg-amber-400 text-slate-950 shadow-xs'
+                    : 'text-amber-100 hover:bg-white/10'
+                }`}
+              >
+                {btn.label}
+              </button>
+            ))}
+            <div className="relative flex items-center">
+              <Calendar className="w-3.5 h-3.5 text-amber-300 absolute left-2.5 pointer-events-none" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                className="pl-8 pr-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-bold border border-amber-300/30 focus:outline-none focus:border-amber-400 cursor-pointer"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 12 Rasi Visual Selector Grid */}
+      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
+        {dayData.rasis.map((r) => {
+          const isSelected = r.index === selectedRasiIdx;
+          const isUserRasi = typeof userMoonRasiIdx === 'number' && userMoonRasiIdx === r.index;
+          return (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setSelectedRasiIdx(r.index)}
+              className={`relative p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col items-center text-center group ${
+                isSelected
+                  ? 'bg-gradient-to-b from-amber-50 to-amber-100/80 dark:from-amber-950/50 dark:to-[#241913] border-amber-500 shadow-md ring-2 ring-amber-400/40 scale-[1.02]'
+                  : 'bg-white dark:bg-[#1E1815] border-slate-200 dark:border-stone-700 hover:border-amber-400 hover:shadow-xs'
+              }`}
+            >
+              {r.isChandrashtamam && (
+                <span
+                  title={isTa ? 'இன்று சந்திராஷ்டமம்' : 'Chandrashtamam Today'}
+                  className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[8px] font-black uppercase"
+                >
+                  ⚠️ 8H
+                </span>
+              )}
+              {isUserRasi && !r.isChandrashtamam && (
+                <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[8px] font-black uppercase">
+                  {isTa ? 'நீங்கள்' : 'YOU'}
+                </span>
+              )}
+
+              <div className="w-12 h-12 rounded-xl overflow-hidden bg-amber-50 dark:bg-stone-900 border border-amber-200/70 dark:border-stone-700 flex items-center justify-center mb-1.5 shadow-2xs">
+                <img
+                  src={r.image}
+                  alt={r.en}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              </div>
+
+              <div className="text-xs font-black text-slate-900 dark:text-stone-100 leading-tight">
+                {isTa ? r.ta : r.shortEn}
+              </div>
+              <div className="text-[10px] text-slate-500 dark:text-stone-400 leading-tight mt-0.5">
+                {isTa ? r.shortEn : r.westEn}
+              </div>
+              <div className={`mt-1 inline-flex items-center gap-0.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                r.isChandrashtamam
+                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                  : r.rating >= 4.4
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+              }`}>
+                <Star className="w-2.5 h-2.5 fill-current" />
+                {r.rating}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Detailed Selected Rasi Prediction Card */}
+      {activeRasi && (
+        <div
+          id="daily-rasi-palan-print-area"
+          className="bg-white dark:bg-[#1E1815] rounded-2xl border border-amber-900/15 dark:border-stone-700 shadow-sm overflow-hidden"
+        >
+          {/* Card Header */}
+          <div className={`p-5 border-b border-amber-900/10 dark:border-stone-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 ${
+            activeRasi.isChandrashtamam
+              ? 'bg-gradient-to-r from-rose-50 via-amber-50/40 to-white dark:from-rose-950/40 dark:via-[#221614] dark:to-[#1E1815]'
+              : 'bg-gradient-to-r from-amber-50 via-orange-50/40 to-white dark:from-[#2A1C16] dark:via-[#231915] dark:to-[#1E1815]'
+          }`}>
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 border-amber-400 shadow-sm shrink-0 bg-amber-50">
+                <img src={activeRasi.image} alt={activeRasi.en} className="w-full h-full object-cover" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                    activeRasi.isChandrashtamam
+                      ? 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-700'
+                      : activeRasi.tone === 'great'
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-700'
+                      : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                  }`}>
+                    {isTa ? activeRasi.tagTa : activeRasi.tagEn}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-stone-400">
+                    {dayData.formattedDateEn}
+                  </span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-stone-50 mt-1">
+                  {activeRasi.symbol} {isTa ? `${activeRasi.ta} (${activeRasi.shortEn})` : activeRasi.en}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-600 dark:text-stone-400 font-semibold">
+                  <span>{isTa ? 'அதிபதி:' : 'Lord:'} <strong className="text-amber-800 dark:text-amber-300">{isTa ? activeRasi.lordTa : activeRasi.lordEn}</strong></span>
+                  <span>•</span>
+                  <span>{isTa ? `சந்திரன்: ${activeRasi.moonHouse}-ஆம் இடம்` : `Moon: House ${activeRasi.moonHouse}`}</span>
+                  <span>•</span>
+                  <span>{isTa ? `குரு: ${activeRasi.jupHouse}-ஆம் இடம்` : `Jupiter: House ${activeRasi.jupHouse}`}</span>
+                  <span>•</span>
+                  <span>{isTa ? `சனி: ${activeRasi.satHouse}-ஆம் இடம்` : `Saturn: House ${activeRasi.satHouse}`}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Rating + Actions */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-stone-900 border border-amber-300/70 dark:border-stone-700 text-center shadow-2xs">
+                <div className="flex items-center gap-1 text-amber-500 font-black text-base justify-center">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                  <span>{activeRasi.rating} / 5</span>
+                </div>
+                <div className="text-[10px] font-bold text-slate-500 uppercase">{isTa ? 'இன்றைய மதிப்பெண்' : 'Daily Score'}</div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleWhatsAppShare}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer transition-colors"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                {isTa ? 'WhatsApp பகிர்' : 'Share WhatsApp'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-stone-800 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-800 dark:text-stone-100 text-xs font-bold border border-slate-200 dark:border-stone-700 cursor-pointer"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? (isTa ? 'நகலெடுக்கப்பட்டது' : 'Copied') : (isTa ? 'நகலெடு' : 'Copy')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-900 dark:text-amber-200 text-xs font-bold border border-amber-300 dark:border-amber-700/60 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                {isTa ? 'அச்சிடு' : 'Print'}
+              </button>
+            </div>
+          </div>
+
+          {/* Overview & Transit Highlights */}
+          <div className="p-5 space-y-5">
+            <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-stone-900/70 border border-amber-200/70 dark:border-stone-800">
+              <div className="text-[11px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-300 mb-1">
+                {isTa ? 'இன்றைய பொது பலன்' : "Today's Vedic Overview"}
+              </div>
+              <p className="text-sm text-slate-800 dark:text-stone-200 leading-relaxed font-medium">
+                {isTa ? activeRasi.overviewTa : activeRasi.overviewEn}
+              </p>
+
+              {(isTa ? activeRasi.transitNotesTa : activeRasi.transitNotesEn).length > 0 && (
+                <div className="mt-2.5 pt-2.5 border-t border-amber-200/60 dark:border-stone-800 flex flex-wrap gap-2">
+                  {(isTa ? activeRasi.transitNotesTa : activeRasi.transitNotesEn).map((note, idx) => (
+                    <span
+                      key={idx}
+                      className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-stone-800 border border-amber-200 dark:border-stone-700 text-amber-900 dark:text-amber-200"
+                    >
+                      🪐 {note}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 4 Life-Area Prediction Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {[
+                {
+                  title: isTa ? 'தொழில் & வியாபாரம்' : 'Career & Business',
+                  text: isTa ? activeRasi.careerTa : activeRasi.careerEn,
+                  score: activeRasi.scores.career,
+                  icon: Briefcase,
+                  color: 'text-indigo-600 dark:text-indigo-400',
+                  bar: 'bg-indigo-500'
+                },
+                {
+                  title: isTa ? 'பணம் & நிதி' : 'Finance & Wealth',
+                  text: isTa ? activeRasi.financeTa : activeRasi.financeEn,
+                  score: activeRasi.scores.finance,
+                  icon: Wallet,
+                  color: 'text-emerald-600 dark:text-emerald-400',
+                  bar: 'bg-emerald-500'
+                },
+                {
+                  title: isTa ? 'குடும்பம் & உறவுகள்' : 'Family & Relationships',
+                  text: isTa ? activeRasi.familyTa : activeRasi.familyEn,
+                  score: activeRasi.scores.family,
+                  icon: Heart,
+                  color: 'text-rose-600 dark:text-rose-400',
+                  bar: 'bg-rose-500'
+                },
+                {
+                  title: isTa ? 'ஆரோக்கியம் & மனநிலை' : 'Health & Vitality',
+                  text: isTa ? activeRasi.healthTa : activeRasi.healthEn,
+                  score: activeRasi.scores.health,
+                  icon: Activity,
+                  color: 'text-amber-600 dark:text-amber-400',
+                  bar: 'bg-amber-500'
+                },
+              ].map((area) => {
+                const Icon = area.icon;
+                return (
+                  <div
+                    key={area.title}
+                    className="p-4 rounded-2xl bg-slate-50/70 dark:bg-stone-900/60 border border-slate-200/80 dark:border-stone-800 space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-black text-slate-900 dark:text-stone-100 flex items-center gap-1.5">
+                        <Icon className={`w-4 h-4 ${area.color}`} />
+                        {area.title}
+                      </h3>
+                      <span className="text-xs font-black text-slate-700 dark:text-stone-300">{area.score}%</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-slate-200 dark:bg-stone-800 overflow-hidden">
+                      <div style={{ width: `${area.score}%` }} className={`h-full rounded-full ${area.bar}`} />
+                    </div>
+                    <p className="text-xs text-slate-700 dark:text-stone-300 leading-relaxed">{area.text}</p>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Lucky Guidance & Daily Parigaram Bar */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-stone-900/70 border border-amber-200/60 dark:border-stone-800">
+                <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1">
+                  <Palette className="w-3 h-3 text-amber-600" /> {isTa ? 'அதிர்ஷ்ட நிறம்' : 'Lucky Color'}
+                </div>
+                <div className="text-xs font-black text-slate-900 dark:text-stone-100 mt-1">
+                  {isTa ? activeRasi.luckyColorTa : activeRasi.luckyColorEn}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-stone-900/70 border border-amber-200/60 dark:border-stone-800">
+                <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1">
+                  <Hash className="w-3 h-3 text-indigo-600" /> {isTa ? 'அதிர்ஷ்ட எண்' : 'Lucky Number'}
+                </div>
+                <div className="text-xs font-black text-slate-900 dark:text-stone-100 mt-1">{activeRasi.luckyNumber}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-stone-900/70 border border-amber-200/60 dark:border-stone-800">
+                <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-emerald-600" /> {isTa ? 'அதிர்ஷ்ட நேரம்' : 'Lucky Window'}
+                </div>
+                <div className="text-xs font-black text-slate-900 dark:text-stone-100 mt-1">{activeRasi.luckyTime}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-stone-900/70 border border-amber-200/60 dark:border-stone-800">
+                <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1">
+                  <Compass className="w-3 h-3 text-rose-600" /> {isTa ? 'அதிர்ஷ்ட திசை' : 'Lucky Direction'}
+                </div>
+                <div className="text-xs font-black text-slate-900 dark:text-stone-100 mt-1">
+                  {isTa ? activeRasi.luckyDirTa : activeRasi.luckyDirEn}
+                </div>
+              </div>
+            </div>
+
+            {/* Daily Remedy (Parigaram) */}
+            <div className="p-3.5 rounded-xl bg-gradient-to-r from-[#4A0E17]/5 to-amber-50 dark:from-amber-950/30 dark:to-stone-900 border border-amber-300/60 dark:border-amber-800/50 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#7A1A22] text-amber-200 flex items-center justify-center shrink-0">
+                <Sun className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-wider text-[#7A1A22] dark:text-amber-300">
+                  {isTa ? 'இன்றைய எளிய பரிகாரம் & வழிபாடு' : "Today's Simple Vedic Remedy (Parigaram)"}
+                </div>
+                <p className="text-xs text-slate-800 dark:text-stone-200 font-medium mt-0.5">
+                  {isTa ? activeRasi.remedyTa : activeRasi.remedyEn}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

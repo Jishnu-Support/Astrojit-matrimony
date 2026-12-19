@@ -54,6 +54,7 @@ export default function Sidebar({
           { id: 'feedback', label: tr('User Feedback', 'பயனர் கருத்துக்கள்'), icon: MessageSquare, badge: 'Admin' },
           // Regular Astrology & Portal Modules (Bottom)
           { id: 'panchangam', label: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'), icon: Calendar, badge: 'Live' },
+          { id: 'rasi-palan', label: tr('Daily Rasi Palan', 'தினசரி ராசி பலன்'), icon: Sparkles, badge: 'NEW' },
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
           { id: 'matchmaking', label: tr('Marriage Match Making', 'திருமணப் பொருத்தம்'), icon: HeartHandshake },
           { id: 'muhurtham', label: tr('Panchangam - Muhurtham', 'பஞ்சாங்கம் - முகூர்த்தம்'), icon: Sparkles },
@@ -87,6 +88,7 @@ export default function Sidebar({
       case 'astrologer':
         return [
           { id: 'panchangam', label: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'), icon: Calendar, badge: 'Live' },
+          { id: 'rasi-palan', label: tr('Daily Rasi Palan', 'தினசரி ராசி பலன்'), icon: Sparkles, badge: 'NEW' },
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
           { id: 'matchmaking', label: tr('Marriage Match Making', 'திருமணப் பொருத்தம்'), icon: HeartHandshake, badge: 'Active' },
           { id: 'search', label: tr('Client Horoscope History', 'வாடிக்கையாளர் ஜாதக வரலாறு'), icon: Search },
@@ -114,6 +116,7 @@ export default function Sidebar({
       default:
         return [
           { id: 'panchangam', label: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'), icon: Calendar, badge: 'Live' },
+          { id: 'rasi-palan', label: tr('Daily Rasi Palan', 'தினசரி ராசி பலன்'), icon: Sparkles, badge: 'NEW' },
           { id: 'horoscope', label: tr('Horoscope', 'ஜாதகம்'), icon: Compass, badge: 'Drik' },
           { id: 'prasannam', label: tr('Prasannam (Horary)', 'பிரசன்ன ஜாதகம்'), icon: Sparkles, badge: 'NEW' },
           { id: 'baby-naming', label: tr('Baby Naming', 'குழந்தை பெயர் சூட்டல்'), icon: Baby, badge: 'NEW' },

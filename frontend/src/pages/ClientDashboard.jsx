@@ -5,6 +5,7 @@ import { useLang } from '../i18n';
 import { API } from '../api';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import DailyPanchangam from '../components/DailyPanchangam';
+import DailyRasiPalanView from '../components/DailyRasiPalanView';
 import KundliMatchmaking from '../components/KundliMatchmaking';
 import SlotBookingModal from '../components/SlotBookingModal';
 import HoroscopeHub from '../components/HoroscopeHub';
@@ -430,6 +431,9 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
         <>
       {/* Tab 1: Daily Panchangam */}
       {activeTab === 'panchangam' && <DailyPanchangam />}
+
+      {/* Tab 1B: Daily Rasi Palan (12 Rasis) */}
+      {activeTab === 'rasi-palan' && <DailyRasiPalanView />}
 
       {/* Tab 2: Unified Horoscope Hub (Screen View + Print Pager) */}
       {(activeTab === 'horoscope' || activeTab === 'thirukanitha' || activeTab === 'horoscope_pagers' || activeTab === 'pager') && (

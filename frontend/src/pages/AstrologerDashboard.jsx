@@ -55,6 +55,7 @@ import PaavasamyamMatchCard from '../components/PaavasamyamMatchCard';
 import VainasigamMatchCard from '../components/VainasigamMatchCard';
 import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import DailyPanchangam from '../components/DailyPanchangam';
+import DailyRasiPalanView from '../components/DailyRasiPalanView';
 import AstrologyLibrary from '../components/AstrologyLibrary';
 import FeedbackDesk from '../components/FeedbackDesk';
 import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
@@ -4642,6 +4643,9 @@ Shubham Bhavatu! 🙏`;
 
       {/* TAB: Daily Panchangam */}
       {activeTab === 'panchangam' && <DailyPanchangam />}
+
+      {/* TAB: Daily Rasi Palan (12 Rasis) */}
+      {activeTab === 'rasi-palan' && <DailyRasiPalanView />}
 
       {/* TAB: Panchangam - Muhurtham */}
       {activeTab === 'muhurtham' && (

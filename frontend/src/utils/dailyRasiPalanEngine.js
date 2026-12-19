@@ -1,0 +1,440 @@
+/**
+ * Daily Rasi Palan (தினசரி ராசி பலன்) Astronomical Gocharam Engine
+ * Uses Astrojit's Suddha Thirukanitha (Drik Ganitha) ephemeris to compute real daily
+ * Chandra Bala (Moon House 1-12), Chandrashtamam, Guru Bala, Shani Gocharam,
+ * category scores, lucky guidance, and bilingual English + Tamil predictions for all 12 Rasis.
+ */
+
+import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from './thirukanithaEngine';
+
+export const RASI_CATALOG = [
+  { index: 0, key: 'aries', en: 'Mesham (Aries)', shortEn: 'Mesham', westEn: 'Aries', ta: 'மேஷம்', symbol: '♈', lordEn: 'Mars', lordTa: 'செவ்வாய்', image: '/rasi/aries.jpg', element: 'Fire', luckyDirEn: 'East', luckyDirTa: 'கிழக்கு', deityEn: 'Lord Murugan', deityTa: 'முருகப்பெருமான்', baseNums: [9, 1, 3], baseColorEn: 'Coral Red / Saffron', baseColorTa: 'சிவப்பு / காவி' },
+  { index: 1, key: 'taurus', en: 'Rishabam (Taurus)', shortEn: 'Rishabam', westEn: 'Taurus', ta: 'ரிஷபம்', symbol: '♉', lordEn: 'Venus', lordTa: 'சுக்கிரன்', image: '/rasi/taurus.svg', element: 'Earth', luckyDirEn: 'South-East', luckyDirTa: 'தென்கிழக்கு', deityEn: 'Goddess Mahalakshmi', deityTa: 'மகாலட்சுமி', baseNums: [6, 5, 8], baseColorEn: 'Emerald Green / White', baseColorTa: 'பச்சை / வெள்ளை' },
+  { index: 2, key: 'gemini', en: 'Mithunam (Gemini)', shortEn: 'Mithunam', westEn: 'Gemini', ta: 'மிதுனம்', symbol: '♊', lordEn: 'Mercury', lordTa: 'புதன்', image: '/rasi/gemini.svg', element: 'Air', luckyDirEn: 'North', luckyDirTa: 'வடக்கு', deityEn: 'Lord Maha Vishnu', deityTa: 'மகாவிஷ்ணு', baseNums: [5, 3, 6], baseColorEn: 'Leaf Green / Cream', baseColorTa: 'இளம்பச்சை / சந்தன நிறம்' },
+  { index: 3, key: 'cancer', en: 'Kadagam (Cancer)', shortEn: 'Kadagam', westEn: 'Cancer', ta: 'கடகம்', symbol: '♋', lordEn: 'Moon', lordTa: 'சந்திரன்', image: '/rasi/cancer.svg', element: 'Water', luckyDirEn: 'North-West', luckyDirTa: 'வடமேற்கு', deityEn: 'Goddess Parvati / Amman', deityTa: 'அம்பாள் / பார்வதி', baseNums: [2, 7, 9], baseColorEn: 'Pearl White / Silver', baseColorTa: 'வெள்ளை / வெள்ளி' },
+  { index: 4, key: 'leo', en: 'Simmam (Leo)', shortEn: 'Simmam', westEn: 'Leo', ta: 'சிம்மம்', symbol: '♌', lordEn: 'Sun', lordTa: 'சூரியன்', image: '/rasi/leo.svg', element: 'Fire', luckyDirEn: 'East', luckyDirTa: 'கிழக்கு', deityEn: 'Lord Shiva / Suryanarayana', deityTa: 'சிவபெருமான் / சூரியன்', baseNums: [1, 4, 9], baseColorEn: 'Golden Yellow / Orange', baseColorTa: 'தங்க மஞ்சள் / ஆரஞ்சு' },
+  { index: 5, key: 'virgo', en: 'Kanni (Virgo)', shortEn: 'Kanni', westEn: 'Virgo', ta: 'கன்னி', symbol: '♍', lordEn: 'Mercury', lordTa: 'புதன்', image: '/rasi/virgo.svg', element: 'Earth', luckyDirEn: 'North', luckyDirTa: 'வடக்கு', deityEn: 'Lord Narayana', deityTa: 'நாராயணன்', baseNums: [5, 6, 3], baseColorEn: 'Pastel Green / Sky Blue', baseColorTa: 'பச்சை / நீலம்' },
+  { index: 6, key: 'libra', en: 'Thulam (Libra)', shortEn: 'Thulam', westEn: 'Libra', ta: 'துலாம்', symbol: '♎', lordEn: 'Venus', lordTa: 'சுக்கிரன்', image: '/rasi/libra.jpg', element: 'Air', luckyDirEn: 'West', luckyDirTa: 'மேற்கு', deityEn: 'Goddess Lakshmi / Andal', deityTa: 'மகாலட்சுமி / ஆண்டாள்', baseNums: [6, 5, 8], baseColorEn: 'Ivory White / Pink', baseColorTa: 'வெள்ளை / இளஞ்சிவப்பு' },
+  { index: 7, key: 'scorpio', en: 'Viruchigam (Scorpio)', shortEn: 'Viruchigam', westEn: 'Scorpio', ta: 'விருச்சிகம்', symbol: '♏', lordEn: 'Mars', lordTa: 'செவ்வாய்', image: '/rasi/scorpio.jpg', element: 'Water', luckyDirEn: 'South', luckyDirTa: 'தெற்கு', deityEn: 'Lord Subramanya / Durga', deityTa: 'முருகன் / துர்க்கை', baseNums: [9, 2, 3], baseColorEn: 'Crimson / Warm Maroon', baseColorTa: 'அரக்கு / சிவப்பு' },
+  { index: 8, key: 'sagittarius', en: 'Dhanusu (Sagittarius)', shortEn: 'Dhanusu', westEn: 'Sagittarius', ta: 'தனுசு', symbol: '♐', lordEn: 'Jupiter', lordTa: 'குரு', image: '/rasi/sagittarius.jpg', element: 'Fire', luckyDirEn: 'North-East', luckyDirTa: 'வடகிழக்கு', deityEn: 'Lord Dakshinamurthy', deityTa: 'தட்சிணாமூர்த்தி', baseNums: [3, 1, 9], baseColorEn: 'Turmeric Yellow / Gold', baseColorTa: 'மஞ்சள் / பொன்னிறம்' },
+  { index: 9, key: 'capricorn', en: 'Magaram (Capricorn)', shortEn: 'Magaram', westEn: 'Capricorn', ta: 'மகரம்', symbol: '♑', lordEn: 'Saturn', lordTa: 'சனி', image: '/rasi/capricorn.jpg', element: 'Earth', luckyDirEn: 'West', luckyDirTa: 'மேற்கு', deityEn: 'Lord Hanuman / Ayyappan', deityTa: 'ஆஞ்சநேயர் / ஐயப்பன்', baseNums: [8, 6, 5], baseColorEn: 'Royal Blue / Charcoal', baseColorTa: 'நீலம் / சாம்பல்' },
+  { index: 10, key: 'aquarius', en: 'Kumbam (Aquarius)', shortEn: 'Kumbam', westEn: 'Aquarius', ta: 'கும்பம்', symbol: '♒', lordEn: 'Saturn', lordTa: 'சனி', image: '/rasi/aquarius.jpg', element: 'Air', luckyDirEn: 'West', luckyDirTa: 'மேற்கு', deityEn: 'Lord Shiva / Bhairavar', deityTa: 'சிவபெருமான் / பைரவர்', baseNums: [8, 4, 6], baseColorEn: 'Electric Blue / Violet', baseColorTa: 'நீலம் / ஊதா' },
+  { index: 11, key: 'pisces', en: 'Meenam (Pisces)', shortEn: 'Meenam', westEn: 'Pisces', ta: 'மீனம்', symbol: '♓', lordEn: 'Jupiter', lordTa: 'குரு', image: '/rasi/pisces.jpg', element: 'Water', luckyDirEn: 'North-East', luckyDirTa: 'வடகிழக்கு', deityEn: 'Lord Guruvayurappan / Guru', deityTa: 'குரு பகவான் / விஷ்ணு', baseNums: [3, 2, 9], baseColorEn: 'Saffron Yellow / Cream', baseColorTa: 'மஞ்சள் / சந்தனம்' },
+];
+
+// Classical Chandra Bala (Moon Transit House 1-12) Phalan templates
+const MOON_HOUSE_PHALAN = {
+  1: {
+    rating: 4.1,
+    tagEn: 'Janma Chandra • Refreshing',
+    tagTa: 'ஜென்ம சந்திரன் • உற்சாகம்',
+    tone: 'good',
+    scores: { career: 80, finance: 76, family: 84, health: 78 },
+    overviewEn: 'Moon transits your Janma Rasi (1st house), boosting personal charm, intuition, and fresh energy. Good for self-care, planning, and calm decision-making.',
+    overviewTa: 'சந்திரன் உங்கள் ஜென்ம ராசியில் சஞ்சரிப்பதால் மன உற்சாகம், தெளிவு மற்றும் ஆளுமை அதிகரிக்கும். சுய முன்னேற்றம் மற்றும் திட்டமிடலுக்கு உகந்த நாள்.',
+    careerEn: 'Take initiative on creative or independent work; avoid over-committing emotionally.',
+    careerTa: 'பணியிடத்தில் புதிய யோசனைகள் பாராட்டு பெறும்; உணர்ச்சிவசப்பட்டு முடிவெடுப்பதைத் தவிர்க்கவும்.',
+    financeEn: 'Balanced cash flow; small spending on personal comfort or hospitality is likely.',
+    financeTa: 'பணவரவு சீராக இருக்கும்; சுய தேவைகளுக்கு சிறு செலவுகள் ஏற்படலாம்.',
+    familyEn: 'Warm bonding with loved ones; your presence brings positivity at home.',
+    familyTa: 'குடும்பத்தில் இணக்கமான சூழல் நிலவும்; உறவினர்களின் அன்பு கிடைக்கும்.',
+    healthEn: 'Stay hydrated and take short breaks to avoid mild mental fatigue.',
+    healthTa: 'போதுமான ஓய்வும் நீர்ச்சத்தும் எடுத்துக் கொள்ளவும்; உடல் உற்சாகம் மேம்படும்.',
+    remedyEn: 'Offer white flowers or milk abhishekam to Lord Shiva in the morning.',
+    remedyTa: 'காலையில் சிவபெருமானுக்கு வெண்மலர் சாற்றி வழிபடவும்.'
+  },
+  2: {
+    rating: 3.6,
+    tagEn: 'Dhana Sthanam • Mindful Speech',
+    tagTa: 'தன ஸ்தானம் • நிதானம் அவசியம்',
+    tone: 'moderate',
+    scores: { career: 74, finance: 72, family: 70, health: 76 },
+    overviewEn: 'Moon moves through your 2nd house (wealth & speech). Speak gently and review financial commitments carefully before signing or lending.',
+    overviewTa: 'சந்திரன் 2-ஆம் இடமான தன ஸ்தானத்தில் சஞ்சரிக்கிறார். பேச்சில் இனிமையும் நிதானமும் கடைபிடித்தால் குடும்பத்திலும் பணியிலும் நல்ல பலன் கிட்டும்.',
+    careerEn: 'Steady progress; double-check emails, quotations, and client figures.',
+    careerTa: 'பணியில் வழக்கமான முன்னேற்றம்; கணக்கு மற்றும் ஆவணங்களில் கவனம் தேவை.',
+    financeEn: 'Income arrives, though unplanned family expenses may appear—stick to a budget.',
+    financeTa: 'வரவு உண்டு; இருப்பினும் தேவையற்ற செலவுகளைக் கட்டுப்படுத்துவது நல்லது.',
+    familyEn: 'Avoid sharp words in family discussions; listening patiently restores peace.',
+    familyTa: 'குடும்ப உரையாடல்களில் கனிவான பேச்சு ஒற்றுமையைப் பலப்படுத்தும்.',
+    healthEn: 'Prefer warm, light home-cooked meals; avoid overly spicy or cold foods.',
+    healthTa: 'சூடான எளிய உணவுகளை உண்ணவும்; கண் மற்றும் தொண்டை ஆரோக்கியத்தில் கவனம்.'
+  },
+  3: {
+    rating: 4.5,
+    tagEn: 'Vikrama Sthanam • Victory & Courage',
+    tagTa: 'தைரிய ஸ்தானம் • வெற்றி நாள்',
+    tone: 'great',
+    scores: { career: 90, finance: 85, family: 86, health: 88 },
+    overviewEn: 'Moon shines in your 3rd house of courage and effort! Bold initiatives, short trips, marketing, and communication yield quick success.',
+    overviewTa: 'சந்திரன் 3-ஆம் இடமான முயற்சி ஸ்தானத்தில் இருப்பதால் எடுக்கும் முயற்சிகள் அனைத்தும் வெற்றிகரமாக முடியும்; தன்னம்பிக்கை உயரும்.',
+    careerEn: 'Excellent day for sales pitches, interviews, negotiations, and launching new tasks.',
+    careerTa: 'புதிய முயற்சிகள், நேர்காணல் மற்றும் வியாபாரப் பேச்சுவார்த்தைகளுக்கு மிகச் சிறந்த நாள்.',
+    financeEn: 'Strong gains through self-effort, commissions, or pending payments clearing.',
+    financeTa: 'சுய முயற்சியால் நல்ல பணவரவும் நிலுவைத் தொகை வசூலும் ஏற்படும்.',
+    familyEn: 'Support from siblings, neighbors, and close friends brings happiness.',
+    familyTa: 'சகோதரர்கள் மற்றும் நண்பர்களின் ஒத்துழைப்பு மகிழ்ச்சி தரும்.',
+    healthEn: 'High energy and stamina throughout the day.',
+    healthTa: 'உடல் ஆரோக்கியமும் சுறுசுறுப்பும் மிகச் சிறப்பாக இருக்கும்.',
+    remedyEn: 'Recite Subramanya Ashtakam or light a ghee lamp facing East.',
+    remedyTa: 'கிழக்கு நோக்கி நெய் தீபம் ஏற்றி முருகனை வழிபடவும்.'
+  },
+  4: {
+    rating: 3.4,
+    tagEn: 'Sukha Sthanam • Domestic Focus',
+    tagTa: 'சுக ஸ்தானம் • அமைதி தேவை',
+    tone: 'moderate',
+    scores: { career: 70, finance: 72, family: 74, health: 68 },
+    overviewEn: 'Moon transits your 4th house (home & peace of mind). Keep your schedule light, focus on domestic comfort, and avoid unnecessary stress.',
+    overviewTa: 'சந்திரன் 4-ஆம் இடத்தில் சஞ்சரிப்பதால் அலைச்சலைக் குறைத்து அமைதியாகச் செயல்படுவது நலம். தாயாரின் ஆசி மற்றும் வீட்டுப் பராமரிப்பில் கவனம் செலுத்தவும்.',
+    careerEn: 'Handle routine deliverables calmly; postpone major confrontations.',
+    careerTa: 'வழக்கமான பணிகளை நிதானமாக முடிக்கவும்; மேலதிகாரிகளிடம் பொறுமை காக்கவும்.',
+    financeEn: 'Expenses related to home, vehicle, or maintenance may arise.',
+    financeTa: 'வீடு அல்லது வாகன பராமரிப்பு தொடர்பான செலவுகள் வரலாம்.',
+    familyEn: 'Spend quality time with mother or elders; keep home atmosphere serene.',
+    familyTa: 'தாயார் மற்றும் பெரியவர்களுடன் நேரம் செலவிடுவது மன நிம்மதி தரும்.',
+    healthEn: 'Prioritize restful sleep and avoid overexertion.',
+    healthTa: 'போதுமான தூக்கமும் மன அமைதியும் அவசியம்.'
+  },
+  5: {
+    rating: 4.0,
+    tagEn: 'Poorva Punya • Creativity & Intellect',
+    tagTa: 'பூர்வ புண்ணியம் • அறிவுத் தெளிவு',
+    tone: 'good',
+    scores: { career: 82, finance: 78, family: 84, health: 80 },
+    overviewEn: 'Moon blesses your 5th house of intellect, children, and creativity. Great for studies, teaching, strategy, and spiritual contemplation.',
+    overviewTa: 'சந்திரன் 5-ஆம் இடத்தில் சஞ்சரிப்பதால் அறிவாற்றல், படைப்பாற்றல் மற்றும் ஆன்மீக நாட்டம் அதிகரிக்கும். பிள்ளைகள் மூலம் மகிழ்ச்சி உண்டாகும்.',
+    careerEn: 'Smart problem-solving and creative ideas earn recognition from seniors.',
+    careerTa: 'திறமையான திட்டமிடல் மற்றும் புதிய யோசனைகள் நற்பெயர் பெற்றுத் தரும்.',
+    financeEn: 'Moderate gains; avoid impulsive speculation and stick to proven investments.',
+    financeTa: 'பணவரவு திருப்திகரமாக இருக்கும்; அவசர முதலீடுகளைத் தவிர்க்கவும்.',
+    familyEn: 'Joyful moments with children, partner, or romantic connection.',
+    familyTa: 'குழந்தைகள் மற்றும் குடும்பத்தினருடன் மகிழ்ச்சியான தருணங்கள் அமையும்.',
+    healthEn: 'Good mental clarity; light meditation enhances focus.',
+    healthTa: 'மனத் தெளிவும் உடல் நலமும் சீராக இருக்கும்.'
+  },
+  6: {
+    rating: 4.6,
+    tagEn: 'Roga/Ripu Jaya • Triumph Over Obstacles',
+    tagTa: 'வெற்றி ஸ்தானம் • தடைகள் நீங்கும்',
+    tone: 'great',
+    scores: { career: 92, finance: 88, family: 82, health: 90 },
+    overviewEn: 'Moon in your 6th house brings victory over competition, pending debts, and obstacles. Productivity peaks and lingering problems find resolution.',
+    overviewTa: 'சந்திரன் 6-ஆம் இடத்தில் இருப்பதால் எதிர்ப்புகள் விலகும்; நீண்ட நாள் நிலுவைப் பணிகள் சுமுகமாக முடியும். கடன்கள் குறைய வழி பிறக்கும்.',
+    careerEn: 'Outstanding day to outperform competitors, clear backlogs, and win approvals.',
+    careerTa: 'போட்டிகளில் வெற்றி, பணியிடத்தில் பாராட்டு மற்றும் முக்கிய அனுமதிகள் கிடைக்கும்.',
+    financeEn: 'Strong recovery of dues, loans, or service income.',
+    financeTa: 'வரவேண்டிய பணம் கைக்கு வரும்; நிதி நிலைமை வலுவடையும்.',
+    familyEn: 'Practical support from family members keeps daily life smooth.',
+    familyTa: 'குடும்பத்தில் ஒத்துழைப்பும் அமைதியும் நிலவும்.',
+    healthEn: 'Recovery from minor ailments; strong immunity and vitality.',
+    healthTa: 'ஆரோக்கியம் மேம்படும்; சுறுசுறுப்பாகச் செயல்படுவீர்கள்.'
+  },
+  7: {
+    rating: 4.4,
+    tagEn: 'Kalatra Sthanam • Partnerships & Harmony',
+    tagTa: 'களத்திர ஸ்தானம் • கூட்டணி வெற்றி',
+    tone: 'great',
+    scores: { career: 86, finance: 84, family: 92, health: 84 },
+    overviewEn: 'Moon illuminates your 7th house of partnerships and public goodwill. Ideal for meetings, collaborations, marriage talks, and social warmth.',
+    overviewTa: 'சந்திரன் 7-ஆம் இடத்தில் சஞ்சரிப்பதால் வாழ்க்கைத் துணை, நண்பர்கள் மற்றும் தொழில் கூட்டாளிகள் மூலம் நல்ல ஆதரவும் மகிழ்ச்சியும் கிட்டும்.',
+    careerEn: 'Client meetings, joint ventures, and public presentations go smoothly.',
+    careerTa: 'வாடிக்கையாளர் சந்திப்புகள் மற்றும் கூட்டு முயற்சிகள் வெற்றியளிக்கும்.',
+    financeEn: 'Steady business inflow and profitable partnerships.',
+    financeTa: 'வியாபார வரவு சிறப்பாக இருக்கும்; லாபகரமான ஒப்பந்தங்கள் அமையும்.',
+    familyEn: 'Deep harmony with spouse/partner; pleasant outings or celebrations favored.',
+    familyTa: 'கணவன்-மனைவி இடையே அன்னியோன்யம் கூடும்; சுப நிகழ்ச்சிகள் பேச உகந்த நாள்.',
+    healthEn: 'Pleasant mood and balanced physical well-being.',
+    healthTa: 'மன மகிழ்ச்சியும் உடல் நலமும் நன்றாக இருக்கும்.'
+  },
+  8: {
+    rating: 2.4,
+    tagEn: '⚠️ Chandrashtamam Alert • Stay Calm',
+    tagTa: '⚠️ சந்திராஷ்டமம் • மிகுந்த கவனம் தேவை',
+    tone: 'caution',
+    scores: { career: 54, finance: 52, family: 58, health: 56 },
+    overviewEn: 'Chandrashtamam (Moon in 8th house) is active today. Postpone major new ventures, avoid arguments or hasty travel, and focus calmly on routine duties.',
+    overviewTa: 'இன்று உங்கள் ராசிக்கு சந்திராஷ்டமம் இருப்பதால் புதிய முயற்சிகள், முக்கிய முதலீடுகள் மற்றும் வாக்குவாதங்களைத் தவிர்க்கவும். வழக்கமான பணிகளில் மட்டும் கவனம் செலுத்தவும்.',
+    careerEn: 'Stick to routine work; avoid workplace debates or signing critical new contracts today.',
+    careerTa: 'புதிய ஒப்பந்தங்கள் மற்றும் அவசர முடிவுகளை ஒத்திவைக்கவும்; நிதானமாகப் பணியாற்றவும்.',
+    financeEn: 'Avoid lending money or risky trades; safeguard valuables.',
+    financeTa: 'கடன் கொடுப்பது, பெரிய முதலீடுகள் செய்வதை இன்று தவிர்க்கவும்.',
+    familyEn: 'Practice patience and silence during minor misunderstandings.',
+    familyTa: 'குடும்பத்தில் விட்டுக்கொடுத்துச் செல்வது அமைதியைக் காக்கும்.',
+    healthEn: 'Drive carefully, avoid late nights, and stay calm.',
+    healthTa: 'வாகனப் பயணத்தில் எச்சரிக்கை தேவை; மன அமைதியுடன் இருக்கவும்.',
+    remedyEn: 'Chant "Om Namah Shivaya" 11 times and offer a lamp to Lord Shiva / Vinayagar.',
+    remedyTa: 'விநாயகர் அல்லது சிவபெருமானுக்கு தீபம் ஏற்றி "ஓம் நமசிவாய" 11 முறை ஜபிக்கவும்.'
+  },
+  9: {
+    rating: 4.3,
+    tagEn: 'Bhagya Sthanam • Fortune & Grace',
+    tagTa: 'பாக்கிய ஸ்தானம் • அதிர்ஷ்டம் & அருள்',
+    tone: 'great',
+    scores: { career: 85, finance: 84, family: 88, health: 86 },
+    overviewEn: 'Moon graces your 9th house of fortune, elders, and dharma. Blessings of mentors, temple visits, higher learning, and long-term planning bring luck.',
+    overviewTa: 'சந்திரன் 9-ஆம் இடமான பாக்கிய ஸ்தானத்தில் இருப்பதால் தெய்வ அருளும், தந்தை மற்றும் பெரியோர்களின் ஆசியும் கிடைக்கும்; சுப காரியங்கள் கைகூடும்.',
+    careerEn: 'Guidance from mentors or seniors opens doors to growth and recognition.',
+    careerTa: 'மேலதிகாரிகள் மற்றும் வழிகாட்டிகளின் ஆதரவு முன்னேற்றம் தரும்.',
+    financeEn: 'Fortunate inflows, ancestral/long-term asset progress, or charity brings merit.',
+    financeTa: 'எதிர்பாராத அதிர்ஷ்ட வரவு மற்றும் நீண்ட கால சேமிப்பு மேம்படும்.',
+    familyEn: 'Harmonious time with father, elders, or spiritual gatherings.',
+    familyTa: 'தந்தை மற்றும் பெரியவர்களுடன் இனிய தருணங்கள்; ஆலய வழிபாடு சிறக்கும்.',
+    healthEn: 'Peaceful mind and strong restorative energy.',
+    healthTa: 'மன அமைதியும் ஆரோக்கியமும் மேலோங்கும்.'
+  },
+  10: {
+    rating: 4.5,
+    tagEn: 'Karma Sthanam • Career Peak',
+    tagTa: 'கர்ம ஸ்தானம் • தொழில் உயர்வு',
+    tone: 'great',
+    scores: { career: 94, finance: 86, family: 82, health: 84 },
+    overviewEn: 'Moon empowers your 10th house of career and reputation! Leadership, promotions, client trust, and visible professional achievements shine today.',
+    overviewTa: 'சந்திரன் 10-ஆம் இடமான தொழில் ஸ்தானத்தில் சஞ்சரிப்பதால் பணியில் உயர்வு, பாராட்டு மற்றும் புதிய பொறுப்புகள் தேடி வரும்.',
+    careerEn: 'Prime day for important meetings, leadership decisions, and showcasing results.',
+    careerTa: 'முக்கிய முடிவுகள், வாடிக்கையாளர் ஒப்பந்தங்கள் மற்றும் தொழில் விரிவாக்கத்திற்கு மிக உகந்த நாள்.',
+    financeEn: 'Strong professional earnings and business turnover.',
+    financeTa: 'தொழில் மற்றும் வியாபார வருமானம் சிறப்பாக உயரும்.',
+    familyEn: 'Family takes pride in your accomplishments; balance work and home time.',
+    familyTa: 'உங்கள் சாதனைகளால் குடும்பத்தில் பெருமையும் மகிழ்ச்சியும் நிலவும்.',
+    healthEn: 'Active and energetic—maintain good posture during busy hours.',
+    healthTa: 'உடல் சுறுசுறுப்பாக இருக்கும்; நேரத்திற்கு உணவு எடுத்துக் கொள்ளவும்.'
+  },
+  11: {
+    rating: 4.8,
+    tagEn: 'Labha Sthanam • Peak Prosperity',
+    tagTa: 'லாப ஸ்தானம் • அதிர்ஷ்டமான நாள்',
+    tone: 'great',
+    scores: { career: 92, finance: 95, family: 90, health: 88 },
+    overviewEn: 'Moon illuminates your 11th house (Labha Sthanam)—one of the most auspicious transits! Pending wishes fulfill, gains multiply, and friends bring good news.',
+    overviewTa: 'சந்திரன் 11-ஆம் இடமான லாப ஸ்தானத்தில் சஞ்சரிப்பதால் நீண்ட நாள் ஆசைகள் நிறைவேறும்; பணவரவு, நண்பர்கள் உதவி மற்றும் நற்செய்திகள் தேடி வரும்.',
+    careerEn: 'Ideal day for closing deals, networking, and achieving key targets.',
+    careerTa: 'இலக்குகளை எட்டுதல், புதிய ஒப்பந்தங்கள் மற்றும் வியாபார வளர்ச்சிக்கு மிகச் சிறந்த நாள்.',
+    financeEn: 'Excellent financial gains, bonuses, or unexpected profit.',
+    financeTa: 'எதிர்பாராத பணவரவும் லாபமும் கைகூடும்.',
+    familyEn: 'Joyful celebrations, elder sibling support, and uplifting social gatherings.',
+    familyTa: 'குடும்பத்தில் மகிழ்ச்சியும் நண்பர்களின் ஆதரவும் பெருகும்.',
+    healthEn: 'Vibrant health and optimistic spirit.',
+    healthTa: 'உடல் நலமும் மன மகிழ்ச்சியும் மிகச் சிறப்பாக இருக்கும்.'
+  },
+  12: {
+    rating: 3.2,
+    tagEn: 'Vyaya Sthanam • Mindful Spending',
+    tagTa: 'விரய ஸ்தானம் • சிக்கனம் நலம்',
+    tone: 'moderate',
+    scores: { career: 68, finance: 60, family: 72, health: 70 },
+    overviewEn: 'Moon transits your 12th house (expenditure & spiritual retreat). Control impulsive spending, favor charity or spiritual study, and rest well.',
+    overviewTa: 'சந்திரன் 12-ஆம் இடத்தில் சஞ்சரிப்பதால் வீண் செலவுகளைத் தவிர்த்து சுப செலவுகளாக மாற்றுவது நல்லது. தியானம் மற்றும் ஓய்வுக்கு உகந்த நாள்.',
+    careerEn: 'Behind-the-scenes planning, research, or foreign/remote work goes well.',
+    careerTa: 'திட்டமிடல், ஆராய்ச்சி மற்றும் வெளிநாட்டுத் தொடர்பு பணிகள் சாதகமாக இருக்கும்.',
+    financeEn: 'Watch out for unplanned expenses; postpone luxury purchases.',
+    financeTa: 'திடீர் செலவுகள் வரலாம்; சிக்கனமாகச் செலவழிப்பது சிறந்தது.',
+    familyEn: 'Keep conversations gentle; quiet evening with family brings comfort.',
+    familyTa: 'அமைதியான குடும்பச் சூழல் மன நிம்மதியைத் தரும்.',
+    healthEn: 'Get adequate sleep and avoid eye strain.',
+    healthTa: 'போதுமான தூக்கம் அவசியம்; அலைச்சலைக் குறைத்துக் கொள்ளவும்.'
+  }
+};
+
+const WEEKDAY_LUCKY_WINDOWS = [
+  '10:30 AM – 12:00 PM', // Sun
+  '09:00 AM – 10:30 AM', // Mon
+  '11:30 AM – 01:00 PM', // Tue
+  '10:00 AM – 11:30 AM', // Wed
+  '09:30 AM – 11:00 AM', // Thu
+  '10:30 AM – 12:00 PM', // Fri
+  '10:45 AM – 11:45 AM', // Sat
+];
+
+/**
+ * Computes full live Thirukanitha Daily Rasi Palan for all 12 Rasis on any date (YYYY-MM-DD).
+ */
+export function calculateDailyRasiPalan(dateStr, location = {}) {
+  const safeDate = (dateStr || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  const lat = location.lat || 13.0827; // Chennai default
+  const lon = location.lon || 80.2707;
+  const placeName = location.placeName || 'Chennai';
+  const utcOffset = location.utcOffset || '05:30 UTC';
+
+  // Calculate exact 12:00 PM IST Gocharam using our Thirukanitha engine
+  const horo = calculateThirukanithaHoroscope({
+    name: 'Daily Gocharam',
+    dob: safeDate,
+    dobTime: '12:00',
+    dobTime12: '12:00:00 PM',
+    placeName,
+    city: placeName,
+    lat,
+    lon,
+    utcOffset,
+    isTransitCalc: true,
+  });
+
+  const planets = horo?.planets || {};
+  const moonRasiIdx = planets.moon?.rasiIdx ?? 0;
+  const moonNakIdx = planets.moon?.nakIdx ?? 0;
+  const moonPada = planets.moon?.pada ?? 1;
+  const sunRasiIdx = planets.sun?.rasiIdx ?? 0;
+  const jupRasiIdx = planets.jupiter?.rasiIdx ?? 0;
+  const satRasiIdx = planets.saturn?.rasiIdx ?? 0;
+  const marsRasiIdx = planets.mars?.rasiIdx ?? 0;
+
+  const [Y, M, D] = safeDate.split('-').map(Number);
+  const dateObj = new Date(Date.UTC(Y, (M || 1) - 1, D || 1, 12, 0, 0));
+  const weekday = dateObj.getUTCDay(); // 0=Sun..6=Sat
+  const formattedDateEn = dateObj.toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+  const moonRasiObj = RASHIS[moonRasiIdx] || RASHIS[0];
+  const moonNakObj = NAKSHATRAS[moonNakIdx] || NAKSHATRAS[0];
+
+  // Which Rasi has Chandrashtamam today? (The Rasi for which moonRasiIdx is the 8th house)
+  const chandrashtamamRasiIdx = (moonRasiIdx - 7 + 12) % 12;
+
+  const rasis = RASI_CATALOG.map((meta) => {
+    const moonHouse = ((moonRasiIdx - meta.index + 12) % 12) + 1;
+    const jupHouse = ((jupRasiIdx - meta.index + 12) % 12) + 1;
+    const satHouse = ((satRasiIdx - meta.index + 12) % 12) + 1;
+    const sunHouse = ((sunRasiIdx - meta.index + 12) % 12) + 1;
+    const marsHouse = ((marsRasiIdx - meta.index + 12) % 12) + 1;
+
+    const base = MOON_HOUSE_PHALAN[moonHouse] || MOON_HOUSE_PHALAN[1];
+
+    // Subtle real planetary transit modifiers (Guru Bala + Shani + Sun)
+    const hasGuruBala = [2, 5, 7, 9, 11].includes(jupHouse);
+    const isSadeSati = [12, 1, 2].includes(satHouse);
+    const isAshtamaShani = satHouse === 8;
+    const hasSunSupport = [3, 6, 10, 11].includes(sunHouse);
+
+    let rating = base.rating;
+    if (hasGuruBala) rating += 0.2;
+    if (hasSunSupport) rating += 0.1;
+    if (isAshtamaShani) rating -= 0.25;
+    else if (isSadeSati) rating -= 0.1;
+    rating = Number(Math.max(2.0, Math.min(5.0, rating)).toFixed(1));
+
+    const clampScore = (v) => Math.max(40, Math.min(98, Math.round(v)));
+    const delta = (hasGuruBala ? 4 : 0) + (hasSunSupport ? 2 : 0) - (isAshtamaShani ? 5 : isSadeSati ? 2 : 0);
+
+    const transitNotesEn = [];
+    const transitNotesTa = [];
+    if (hasGuruBala) {
+      transitNotesEn.push(`Jupiter in House ${jupHouse} (Guru Bala) adds divine protection & wisdom.`);
+      transitNotesTa.push(`குரு ${jupHouse}-ஆம் இடத்தில் (குரு பலம்) நற்பலன் மற்றும் அருள் தருகிறார்.`);
+    }
+    if (isAshtamaShani) {
+      transitNotesEn.push('Saturn in 8th (Ashtama Shani): maintain patience and steady discipline.');
+      transitNotesTa.push('அஷ்டம சனி நடப்பதால் பொறுமையும் நிதானமும் மிக அவசியம்.');
+    } else if (isSadeSati) {
+      transitNotesEn.push(`Saturn in House ${satHouse} (Sade Sati): steady hard work brings lasting rewards.`);
+      transitNotesTa.push(`ஏழரைச் சனி (${satHouse}-ஆம் இடம்) காலம்: நேர்மையான உழைப்பு நிலையான பலன் தரும்.`);
+    }
+
+    const luckyNum = meta.baseNums[(D + meta.index) % meta.baseNums.length];
+    const luckyTime = WEEKDAY_LUCKY_WINDOWS[weekday] || '10:30 AM – 11:30 AM';
+
+    return {
+      ...meta,
+      moonHouse,
+      jupHouse,
+      satHouse,
+      sunHouse,
+      marsHouse,
+      isChandrashtamam: moonHouse === 8,
+      hasGuruBala,
+      isSadeSati,
+      isAshtamaShani,
+      rating,
+      tone: base.tone,
+      tagEn: base.tagEn,
+      tagTa: base.tagTa,
+      scores: {
+        career: clampScore(base.scores.career + delta),
+        finance: clampScore(base.scores.finance + delta),
+        family: clampScore(base.scores.family + delta),
+        health: clampScore(base.scores.health + delta),
+      },
+      overviewEn: base.overviewEn,
+      overviewTa: base.overviewTa,
+      careerEn: base.careerEn,
+      careerTa: base.careerTa,
+      financeEn: base.financeEn,
+      financeTa: base.financeTa,
+      familyEn: base.familyEn,
+      familyTa: base.familyTa,
+      healthEn: base.healthEn,
+      healthTa: base.healthTa,
+      transitNotesEn,
+      transitNotesTa,
+      luckyNumber: luckyNum,
+      luckyColorEn: meta.baseColorEn,
+      luckyColorTa: meta.baseColorTa,
+      luckyTime,
+      remedyEn: base.remedyEn || `Offer prayers to ${meta.deityEn} for peace and auspiciousness.`,
+      remedyTa: base.remedyTa || `நன்மைகள் பெருக ${meta.deityTa} வழிபாடு செய்யவும்.`,
+    };
+  });
+
+  return {
+    date: safeDate,
+    formattedDateEn,
+    placeName,
+    moonRasiIdx,
+    moonRasiEn: moonRasiObj.en,
+    moonRasiTa: moonRasiObj.ta,
+    moonNakEn: moonNakObj.en,
+    moonNakTa: moonNakObj.ta,
+    moonPada,
+    chandrashtamamRasiIdx,
+    chandrashtamamRasiEn: RASI_CATALOG[chandrashtamamRasiIdx]?.en || '',
+    chandrashtamamRasiTa: RASI_CATALOG[chandrashtamamRasiIdx]?.ta || '',
+    rasis,
+  };
+}
+
+export function buildRasiPalanWhatsAppText(dayData, rasi, isTa = false) {
+  if (!dayData || !rasi) return '';
+  if (isTa) {
+    return (
+      `✨ *அஸ்ட்ரோஜித் தினசரி ராசி பலன்* ✨\n` +
+      `━━━━━━━━━━━━━━━━━━\n` +
+      `🗓️ *தேதி:* ${dayData.date}\n` +
+      `🌙 *இன்றைய சந்திரன்:* ${dayData.moonRasiTa} (${dayData.moonNakTa} - பாதம் ${dayData.moonPada})\n\n` +
+      `${rasi.symbol} *${rasi.ta} (${rasi.shortEn})* — ★ ${rasi.rating}/5\n` +
+      `📌 *நிலை:* ${rasi.tagTa}\n\n` +
+      `🔮 *இன்றைய பலன்:* ${rasi.overviewTa}\n` +
+      `💼 *தொழில்:* ${rasi.careerTa}\n` +
+      `💰 *பணம்:* ${rasi.financeTa}\n` +
+      `🏠 *குடும்பம்:* ${rasi.familyTa}\n` +
+      `🌿 *ஆரோக்கியம்:* ${rasi.healthTa}\n\n` +
+      `🎨 *அதிர்ஷ்ட நிறம்:* ${rasi.luckyColorTa} | 🔢 *எண்:* ${rasi.luckyNumber}\n` +
+      `⏰ *நல்ல நேரம்:* ${rasi.luckyTime} | 🧭 *திசை:* ${rasi.luckyDirTa}\n` +
+      `🙏 *பரிகாரம்:* ${rasi.remedyTa}\n` +
+      `━━━━━━━━━━━━━━━━━━\n` +
+      `🌐 https://astrojit.co.in/`
+    );
+  }
+  return (
+    `✨ *ASTROJIT DAILY RASI PALAN* ✨\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `🗓️ *Date:* ${dayData.formattedDateEn}\n` +
+    `🌙 *Today's Moon:* ${dayData.moonRasiEn} (${dayData.moonNakEn} - Pada ${dayData.moonPada})\n\n` +
+    `${rasi.symbol} *${rasi.en}* — ★ ${rasi.rating}/5\n` +
+    `📌 *Status:* ${rasi.tagEn}\n\n` +
+    `🔮 *Overview:* ${rasi.overviewEn}\n` +
+    `💼 *Career:* ${rasi.careerEn}\n` +
+    `💰 *Finance:* ${rasi.financeEn}\n` +
+    `🏠 *Family:* ${rasi.familyEn}\n` +
+    `🌿 *Health:* ${rasi.healthEn}\n\n` +
+    `🎨 *Lucky Color:* ${rasi.luckyColorEn} | 🔢 *Number:* ${rasi.luckyNumber}\n` +
+    `⏰ *Lucky Time:* ${rasi.luckyTime} | 🧭 *Direction:* ${rasi.luckyDirEn}\n` +
+    `🙏 *Remedy:* ${rasi.remedyEn}\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `🌐 https://astrojit.co.in/`
+  );
+}
