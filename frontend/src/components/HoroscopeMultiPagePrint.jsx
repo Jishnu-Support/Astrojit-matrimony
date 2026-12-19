@@ -751,25 +751,25 @@ export default function HoroscopeMultiPagePrint({
       pages.push({
         key: 'sec-1',
         render: () => (
-          <div className="h-full flex flex-col justify-between">
+          <div className="h-full flex flex-col">
             {/* Cover Letterhead */}
-            <div className="border-b-2 border-[#7A1A22] pb-1 mb-1 shrink-0">
-              <div className="text-center text-[11.2px] font-bold text-amber-800 tracking-widest uppercase">
+            <div className="border-b-2 border-[#7A1A22] pb-0.5 mb-1 shrink-0">
+              <div className="text-center text-[10px] font-bold text-amber-800 tracking-widest uppercase leading-tight">
                 {invocationText}
               </div>
               <div className="flex items-center justify-between gap-2 mt-0.5">
-                <img src="/astrojit-logo.webp" alt="AstroJit" className="h-10 w-auto object-contain shrink-0" onError={e => { e.target.style.display = 'none'; }} />
+                <img src="/astrojit-logo.webp" alt="AstroJit" className="h-8 w-auto object-contain shrink-0" onError={e => { e.target.style.display = 'none'; }} />
                 <div className="text-center flex-1 min-w-0">
-                  <div className="text-[15.5px] font-black text-[#7A1A22] leading-tight">{astrologerTitle}</div>
-                  {astrologerSubTitle && <div className="text-[12.5px] font-bold text-stone-800">{astrologerSubTitle}</div>}
-                  {astrologerAddress && <div className="text-[11px] text-stone-600 truncate">{astrologerAddress}</div>}
-                  {astrologerContact && <div className="text-[11px] font-mono text-stone-700 truncate">{astrologerContact}</div>}
+                  <div className="text-[13.5px] font-black text-[#7A1A22] leading-tight">{astrologerTitle}</div>
+                  {astrologerSubTitle && <div className="text-[11px] font-bold text-stone-800 leading-tight">{astrologerSubTitle}</div>}
+                  {astrologerAddress && <div className="text-[9.8px] text-stone-600 leading-tight truncate">{astrologerAddress}</div>}
+                  {astrologerContact && <div className="text-[9.8px] font-mono text-stone-700 leading-tight truncate">{astrologerContact}</div>}
                 </div>
                 {(letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo) && (
                   <img
                     src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
                     alt="Logo"
-                    className="h-10 w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
+                    className="h-8 w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
                     onError={e => { e.target.style.display = 'none'; }}
                   />
                 )}
@@ -778,15 +778,15 @@ export default function HoroscopeMultiPagePrint({
 
             <A5SectionBanner num="1" titleEn="Birth Summary & Panchangam" titleTa="ஜனன விவரக் குறிப்பு & பஞ்சாங்கம்" badge={isTa ? 'திருக்கணிதம்' : 'VEDIC DOSSIER'} isTa={isTa} />
 
-            <div className="border border-stone-400 rounded-sm overflow-hidden flex-1">
+            <div className="border border-stone-400 rounded-sm overflow-hidden flex-1 min-h-0">
               <div className="grid grid-cols-2 divide-x divide-stone-300 h-full">
                 {[birthRows.slice(0, 9), birthRows.slice(9)].map((colRows, colIdx) => (
-                  <table key={colIdx} className="w-full border-collapse text-[11.5px]">
+                  <table key={colIdx} className="w-full border-collapse text-[9.8px] leading-[1.22]">
                     <tbody className="divide-y divide-stone-200">
                       {colRows.map(([lbl, val], idx) => (
                         <tr key={idx} className={idx % 2 === 0 ? 'bg-[#FDFBF7]' : 'bg-white'}>
-                          <td className="py-[2.2px] px-1.5 font-bold text-[#7A1A22] w-[42%] border-r border-stone-200">{lbl}</td>
-                          <td className="py-[2.2px] px-1.5 font-semibold text-stone-900">{val || '---'}</td>
+                          <td className="py-[1.5px] px-1.5 font-bold text-[#7A1A22] w-[40%] border-r border-stone-200 align-middle">{lbl}</td>
+                          <td className="py-[1.5px] px-1.5 font-semibold text-stone-900 align-middle">{val || '---'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -2168,38 +2168,38 @@ export default function HoroscopeMultiPagePrint({
           render: () => (
             <div className="h-full flex flex-col">
               <A5SectionBanner num="30" titleEn="Graha-to-Graha Aspect Angles Matrix" titleTa="கிரகங்களுக்கான பார்வை கோணங்கள்" isTa={isTa} />
-            <div className="grid grid-cols-12 gap-1.5 flex-1">
-              <div className="col-span-6 border border-stone-400 rounded-sm overflow-hidden">
-                <table className="w-full border-collapse text-[11.8px]">
+            <div className="grid grid-cols-12 gap-1.5 flex-1 min-h-0">
+              <div className="col-span-6 border border-stone-400 rounded-sm overflow-hidden min-w-0 min-h-0">
+                <table className="w-full border-collapse text-[9.6px] leading-[1.18]">
                   <thead>
                     <tr className="bg-[#FAF3E0] border-b border-stone-400 text-[#7A1A22] font-black">
-                      <th className="py-1 px-0.5 text-left">{isTa ? 'கிரகம்' : 'Pl'}</th>
-                      {gHeaders.map((h, i) => <th key={i} className="py-1 px-0.5 text-center">{(isTa ? h.nameTa : h.nameEn)?.slice(0, 2)}</th>)}
+                      <th className="py-0.5 px-0.5 text-left">{isTa ? 'கிரகம்' : 'Pl'}</th>
+                      {gHeaders.map((h, i) => <th key={i} className="py-0.5 px-0.5 text-center">{(isTa ? h.nameTa : h.nameEn)?.slice(0, 2)}</th>)}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-200">
                     {gMatrix.map((row, idx) => (
                       <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
-                        <td className="py-0.5 px-0.5 font-bold text-[#7A1A22]">{(isTa ? row.nameTa : row.nameEn)?.slice(0, 3)}</td>
+                        <td className="py-[2px] px-0.5 font-bold text-[#7A1A22]">{(isTa ? row.nameTa : row.nameEn)?.slice(0, 3)}</td>
                         {gHeaders.map((h, j) => (
-                          <td key={j} className="py-0.5 px-0.5 text-center font-mono">{row.cells?.[h.id]?.angleFormatted || '--'}</td>
+                          <td key={j} className="py-[2px] px-0.5 text-center font-mono">{row.cells?.[h.id]?.angleFormatted || '--'}</td>
                         ))}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <div className="col-span-6 border border-stone-400 rounded-sm overflow-hidden">
-                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[11.5px] font-black text-[#7A1A22]">
+              <div className="col-span-6 border border-stone-400 rounded-sm overflow-hidden min-w-0 min-h-0">
+                <div className="bg-[#FAF3E0] border-b border-stone-400 px-1.5 py-0.5 text-[10px] leading-tight font-black text-[#7A1A22]">
                   {isTa ? 'முழு பார்வை & பகுதி பார்வை விபரம்' : 'Full & Partial Aspects Cast Summary'}
                 </div>
-                <table className="w-full border-collapse text-[11.8px]">
+                <table className="w-full border-collapse text-[9.2px] leading-[1.18]">
                   <tbody className="divide-y divide-stone-200">
                     {gMatrix.map((row, i) => (
-                      <tr key={i}>
-                        <td className="py-0.5 px-1 font-bold text-[#7A1A22] w-11">{isTa ? row.nameTa : row.nameEn}</td>
-                        <td className="py-0.5 px-1"><strong>{isTa ? 'மு:' : 'F:'}</strong> {isTa ? row.fullAspectListTa : row.fullAspectListEn}</td>
-                        <td className="py-0.5 px-1"><strong>{isTa ? 'ப:' : 'P:'}</strong> {isTa ? row.partialAspectListTa : row.partialAspectListEn}</td>
+                      <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50/60'}>
+                        <td className="py-[2px] px-1 font-bold text-[#7A1A22] w-[18%] whitespace-nowrap align-top">{isTa ? row.nameTa : row.nameEn}</td>
+                        <td className="py-[2px] px-1 w-[26%] align-top"><strong>{isTa ? 'மு:' : 'F:'}</strong> {isTa ? row.fullAspectListTa : row.fullAspectListEn}</td>
+                        <td className="py-[2px] px-1 w-[56%] align-top"><strong>{isTa ? 'ப:' : 'P:'}</strong> {isTa ? row.partialAspectListTa : row.partialAspectListEn}</td>
                       </tr>
                     ))}
                   </tbody>
