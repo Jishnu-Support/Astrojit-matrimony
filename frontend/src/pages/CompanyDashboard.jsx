@@ -1281,10 +1281,11 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     });
                     const handleExportFilteredCsv = () => {
                       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-                      const headers = ['ClientID', 'Name', 'Gender', 'Category', 'Mobile', 'DOB', 'Time', 'Place', 'Referral'];
+                      const headers = ['ClientID', 'Name', 'Gender', 'Category', 'Mobile', 'DOB', 'Time', 'Place', 'Referral', 'Plan Activated'];
                       const rows = matchedForExport.map((cl) => [
                         cl.clientCode || cl.id, cl.name, cl.gender || '', getCats(cl).join('+'),
-                        cl.mobile || '', cl.dob || '', formatTime12Hour(cl.dobTime, ''), cl.dobPlace || '', cl.astrologerReferralCode || 'Direct'
+                        cl.mobile || '', cl.dob || '', formatTime12Hour(cl.dobTime, ''), cl.dobPlace || '', cl.astrologerReferralCode || 'Direct',
+                        cl.subscriptionPlanName || 'No Active Plan'
                       ].map(esc).join(','));
                       const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
                       const url = URL.createObjectURL(blob);
@@ -1361,13 +1362,15 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
+                          <th className="py-2 px-2.5 whitespace-nowrap">{tr('Client ID', 'வாடிக்கையாளர் எண்')}</th>
                           <th className="py-2 px-2.5">{tr('Name', 'பெயர்')}</th>
                           <th className="py-2 px-2.5">{tr('Category', 'வகை')}</th>
                           <th className="py-2 px-2.5">{tr('Mobile', 'மொபைல்')}</th>
                           <th className="py-2 px-2.5">{tr('Parents', 'பெற்றோர்')}</th>
-                          <th className="py-2 px-2.5">{tr('Birth Date & Time', 'பிறந்த தேதி & நேரம்')}</th>
+                          <th className="py-2 px-2.5 whitespace-nowrap">{tr('Birth Date & Time', 'பிறந்த தேதி & நேரம்')}</th>
                           <th className="py-2 px-2.5">{tr('Birth Place', 'பிறந்த இடம்')}</th>
                           <th className="py-2 px-2.5">{tr('Referral', 'பரிந்துரை')}</th>
+                          <th className="py-2 px-2.5 whitespace-nowrap">{tr('Plan Activated', 'செயலில் உள்ள திட்டம்')}</th>
                           <th className="py-2 px-2.5 text-right">{tr('Action', 'செயல்')}</th>
                         </tr>
                       </thead>
@@ -1381,7 +1384,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                             if (clientReferralFilter === 'direct' && cl.astrologerReferralCode) return false;
                             if (clientReferralFilter !== 'all' && clientReferralFilter !== 'direct' && cl.astrologerReferralCode !== clientReferralFilter) return false;
                             if (q) {
-                              const hay = `${cl.name || ''} ${toEnglishName(cl.name)} ${cl.mobile || ''} ${cl.clientCode || ''} ${cl.dobPlace || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''}`.toLowerCase();
+                              const hay = `${cl.name || ''} ${toEnglishName(cl.name)} ${cl.mobile || ''} ${cl.clientCode || ''} ${cl.id || ''} ${cl.subscriptionPlanName || ''} ${cl.dobPlace || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''}`.toLowerCase();
                               if (!hay.includes(q)) return false;
                             }
                             return true;
@@ -1389,7 +1392,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           if (filteredClients.length === 0) {
                             return (
                               <tr>
-                                <td colSpan="8" className="py-8 text-center text-slate-400 font-medium">
+                                <td colSpan="10" className="py-8 text-center text-slate-400 font-medium">
                                   {tr('No registered clients found for this category.', 'இந்தப் பிரிவில் பதிவு செய்யப்பட்ட வாடிக்கையாளர்கள் இல்லை.')}
                                 </td>
                               </tr>
@@ -1400,8 +1403,16 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                             const engName = toEnglishName(c.name);
                             const engFather = c.fatherName ? toEnglishName(c.fatherName) : '-';
                             const engMother = c.motherName ? toEnglishName(c.motherName) : '-';
+                            const displayClientId = c.clientCode || c.id || '—';
+                            const planName = c.subscriptionPlanName || '';
+                            const isPlanExpired = Boolean(c.subscriptionExpiresAt && new Date(c.subscriptionExpiresAt).getTime() < Date.now());
                             return (
                               <tr key={c.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
+                                <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border border-slate-200 dark:border-stone-700">
+                                    {displayClientId}
+                                  </span>
+                                </td>
                                 <td
                                   className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100 notranslate"
                                   data-no-translate="true"
@@ -1439,6 +1450,28 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                   </span>
                                 ) : (
                                   <span className="text-slate-400">Direct</span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                {planName ? (
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className={`inline-flex items-center gap-1 w-fit text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                      isPlanExpired
+                                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                    }`}>
+                                      👑 {planName}{isPlanExpired ? ` (${tr('Expired', 'காலாவதி')})` : ''}
+                                    </span>
+                                    {c.subscriptionExpiresAt && (
+                                      <span className="text-[9px] text-slate-500 dark:text-stone-400 font-medium pl-1">
+                                        {tr('Exp', 'முடிவு')}: {formatDobDDMMYYYY(c.subscriptionExpiresAt)}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-[10px] text-slate-400 dark:text-stone-500 font-medium">
+                                    {tr('No Active Plan', 'திட்டம் இல்லை')}
+                                  </span>
                                 )}
                               </td>
                               <td className="py-2.5 px-2.5 text-right">
