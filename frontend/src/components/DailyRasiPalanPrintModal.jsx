@@ -1,6 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, Printer, FileText, Star, Sparkles } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import {
   RASI_NAMES_6,
@@ -88,7 +87,6 @@ export default function DailyRasiPalanPrintModal({
   localizedDate = '',
   initialTemplate = 'all12',
 }) {
-  const { user } = useAuth();
   const { lang } = useLang();
   const [template, setTemplate] = useState(initialTemplate);
   const printContentRef = useRef(null);
@@ -101,19 +99,11 @@ export default function DailyRasiPalanPrintModal({
   const nakName = (en, ta) => localizeNakshatraName(en, ta, lang);
   const taraName = (taraNum) => getLocalizedTaraName(taraNum, lang);
 
-  const brand = useMemo(() => {
-    const ph = user?.pagerHeader || {};
-    const title = ph.centreName || user?.centreName || user?.businessName || user?.name || 'ASTROJIT VEDIC ASTROLOGY';
-    const subParts = [];
-    if (ph.address || user?.city) subParts.push(ph.address || user?.city);
-    if (ph.phone || user?.mobile) subParts.push(`Mobile: ${ph.phone || user?.mobile}`);
-    if (ph.email || user?.email) subParts.push(ph.email || user?.email);
-    return {
-      title,
-      subtitle: subParts.join(' • ') || 'Suddha Thirukanitha Vedic Astrology Platform • https://astrojit.co.in/',
-      logo: ph.astrologerLogo || '',
-    };
-  }, [user]);
+  const brand = {
+    title: 'ASTROJIT',
+    subtitle: L.brandTagline,
+    contact: 'Powered by Jishnu Infotech Private Limited • +91 95668 23219 • https://astrojit.co.in/',
+  };
 
   if (!isOpen || !dayData) return null;
 
@@ -172,20 +162,12 @@ export default function DailyRasiPalanPrintModal({
         />
         <div className="lh-center">
           <div className="lh-title">{brand.title}</div>
-          <div className="lh-sub">{brand.subtitle}</div>
+          <div className="lh-sub" style={{ fontWeight: 700, color: '#292524' }}>{brand.subtitle}</div>
+          <div className="lh-sub">{brand.contact}</div>
         </div>
-        {brand.logo ? (
-          <img
-            src={brand.logo}
-            alt="Centre Logo"
-            className="lh-logo"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-          />
-        ) : (
-          <div style={{ fontSize: '8px', fontWeight: 800, color: '#7A1A22', textAlign: 'right' }}>
-            {pageLabel}
-          </div>
-        )}
+        <div style={{ fontSize: '8px', fontWeight: 800, color: '#7A1A22', textAlign: 'right', minWidth: '42px' }}>
+          {pageLabel}
+        </div>
       </div>
     </div>
   );
