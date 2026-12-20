@@ -765,13 +765,15 @@ export default function HoroscopeMultiPagePrint({
                   {astrologerAddress && <div className="text-[9.8px] text-stone-600 leading-tight truncate">{astrologerAddress}</div>}
                   {astrologerContact && <div className="text-[9.8px] font-mono text-stone-700 leading-tight truncate">{astrologerContact}</div>}
                 </div>
-                {(letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo) && (
+                {(letterhead?.astrologerLogo || (user?.role !== 'client' && user?.pagerHeader?.astrologerLogo)) ? (
                   <img
                     src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
                     alt="Logo"
                     className="h-8 w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
                     onError={e => { e.target.style.display = 'none'; }}
                   />
+                ) : (
+                  <div className="w-10 shrink-0" />
                 )}
               </div>
             </div>

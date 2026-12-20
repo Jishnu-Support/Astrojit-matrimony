@@ -35,14 +35,14 @@ const PRINT_STYLES = `
     overflow: hidden;
   }
   .a4-sheet:last-child { page-break-after: auto; break-after: auto; margin-bottom: 0; }
-  .lh-wrap { border-bottom: 1.5px solid #7A1A22; padding-bottom: 3px; margin-bottom: 4px; }
-  .lh-inv { text-align: center; font-size: 8.5px; font-weight: 800; color: #92400E; letter-spacing: 1.5px; text-transform: uppercase; }
-  .lh-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 0; padding: 0 48px; }
-  .lh-logo { height: 62px; width: auto; object-fit: contain; flex-shrink: 0; margin-top: -8px; }
-  .lh-center { text-align: center; }
+  .lh-wrap { border-bottom: 1.5px solid #7A1A22; padding-bottom: 4px; margin-bottom: 4px; }
+  .lh-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 0 46px; }
+  .lh-logo { height: 60px; width: auto; object-fit: contain; flex-shrink: 0; }
+  .lh-center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .lh-inv { font-size: 8.5px; font-weight: 800; color: #92400E; letter-spacing: 1.4px; text-transform: uppercase; line-height: 1.2; }
+  .lh-title { font-size: 14px; font-weight: 900; color: #7A1A22; line-height: 1.15; letter-spacing: 0.4px; }
+  .lh-sub { font-size: 9px; color: #57534E; line-height: 1.25; }
   .lh-page-num { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 8.5px; font-weight: 800; color: #7A1A22; }
-  .lh-title { font-size: 13.5px; font-weight: 900; color: #7A1A22; line-height: 1.15; }
-  .lh-sub { font-size: 9px; color: #57534E; margin-top: 1px; }
   .banner { background: #7A1A22; color: #FEF3C7; padding: 4px 8px; border-radius: 3px; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 800; margin-bottom: 4px; }
   .banner-badge { background: #F59E0B; color: #1C1917; padding: 1px 6px; border-radius: 99px; font-size: 8.5px; font-weight: 900; }
   .gocharam-strip { background: #FFFBEB; border: 1px solid #F59E0B; border-radius: 4px; padding: 4px 7px; margin-bottom: 4px; font-size: 8.5px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
@@ -153,7 +153,6 @@ export default function DailyRasiPalanPrintModal({
 
   const renderLetterhead = (pageLabel) => (
     <div className="lh-wrap">
-      <div className="lh-inv">|| {L.invocation} ||</div>
       <div className="lh-row">
         <img
           src={`${window.location.origin}/astrojit-logo.webp`}
@@ -162,6 +161,7 @@ export default function DailyRasiPalanPrintModal({
           onError={(e) => { e.currentTarget.style.display = 'none'; }}
         />
         <div className="lh-center">
+          <div className="lh-inv">|| {L.invocation} ||</div>
           <div className="lh-title">{brand.title}</div>
           <div className="lh-sub" style={{ fontWeight: 700, color: '#292524' }}>{brand.subtitle}</div>
           <div className="lh-sub">{brand.contact}</div>

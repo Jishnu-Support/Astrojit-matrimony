@@ -52,7 +52,32 @@ export function hasLetterheadDetails(user) {
   return false;
 }
 
+export const OFFICIAL_ASTROJIT_LETTERHEAD_TA = {
+  line1: 'ASTROJIT',
+  line2: 'அஸ்ட்ரோஜித் — பாரம்பரிய சுத்த திருக்கணித ஜோதிட தளம்',
+  address1: 'Powered by Jishnu Infotech Private Limited',
+  address2: '',
+  phoneEmail: '+91 95668 23219 • https://astrojit.co.in/',
+  invocation: '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||',
+  astrologerLogo: ''
+};
+
+export const OFFICIAL_ASTROJIT_LETTERHEAD_EN = {
+  line1: 'ASTROJIT',
+  line2: 'ASTROJIT — Traditional Thirukanitha Vedic Astrology',
+  address1: 'Powered by Jishnu Infotech Private Limited',
+  address2: '',
+  phoneEmail: '+91 95668 23219 • https://astrojit.co.in/',
+  invocation: '|| OM SRI GANESHAYA NAMAH ||',
+  astrologerLogo: ''
+};
+
 export function getInitialLetterhead(user, isTa) {
+  // Client printouts always display the official Astrojit letterhead (never leaking a previously logged-in astrologer's letterhead)
+  if (user?.role === 'client') {
+    return isTa ? { ...OFFICIAL_ASTROJIT_LETTERHEAD_TA } : { ...OFFICIAL_ASTROJIT_LETTERHEAD_EN };
+  }
+
   if (
     user?.pagerHeader &&
     (user.pagerHeader.line1 ||
