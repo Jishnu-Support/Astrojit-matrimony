@@ -1221,6 +1221,9 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
     };
   });
 
+  const jupRasiObj = RASHIS[jupRasiIdx] || RASHIS[0];
+  const satRasiObj = RASHIS[satRasiIdx] || RASHIS[0];
+
   return {
     date: safeDate,
     formattedDateEn,
@@ -1232,6 +1235,12 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
     moonNakEn: moonNakObj.en,
     moonNakTa: moonNakObj.ta,
     moonPada,
+    jupRasiIdx,
+    jupRasiEn: jupRasiObj.en,
+    jupRasiTa: jupRasiObj.ta,
+    satRasiIdx,
+    satRasiEn: satRasiObj.en,
+    satRasiTa: satRasiObj.ta,
     chandrashtamamRasiIdx,
     chandrashtamamRasiEn: RASI_CATALOG[chandrashtamamRasiIdx]?.en || '',
     chandrashtamamRasiTa: RASI_CATALOG[chandrashtamamRasiIdx]?.ta || '',
@@ -1355,4 +1364,176 @@ export function buildNakshatraPalanWhatsAppText(dayData, nak, isTa = false) {
     `━━━━━━━━━━━━━━━━━━\n` +
     `🌐 https://astrojit.co.in/`
   );
+}
+
+function buildBrandFooter(astrologerBrand, isTa) {
+  const lines = [];
+  if (astrologerBrand && (astrologerBrand.centreName || astrologerBrand.name || astrologerBrand.phone)) {
+    const title = astrologerBrand.centreName || astrologerBrand.name;
+    const sub = astrologerBrand.centreName && astrologerBrand.name && astrologerBrand.centreName !== astrologerBrand.name
+      ? ` — ${astrologerBrand.name}`
+      : '';
+    lines.push(`🏛️ *${title}*${sub}`);
+    const contactParts = [];
+    if (astrologerBrand.city) contactParts.push(`📍 ${astrologerBrand.city}`);
+    if (astrologerBrand.phone) contactParts.push(`📞 ${astrologerBrand.phone}`);
+    if (contactParts.length) lines.push(contactParts.join(' | '));
+  }
+  if (isTa) {
+    lines.push(`🔱 *அஸ்ட்ரோஜித்* — பாரம்பரிய சுத்த திருக்கணித ஜோதிட தளம்`);
+    lines.push(`🌐 https://astrojit.co.in/`);
+  } else {
+    lines.push(`🔱 *ASTROJIT* — Traditional Thirukanitha Vedic Astrology`);
+    lines.push(`🌐 https://astrojit.co.in/`);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Builds a complete All-12-Rasi WhatsApp Broadcast message ('detailed' or 'compact').
+ */
+export function buildAll12RasiWhatsAppText(dayData, options = {}) {
+  if (!dayData || !Array.isArray(dayData.rasis)) return '';
+  const {
+    lang = 'en',
+    style = 'detailed', // 'detailed' | 'compact'
+    includeNakshatras = true,
+    includeChandrashtamam = true,
+    astrologerBrand = null,
+  } = options;
+  const isTa = lang === 'ta';
+  const chTiming = dayData.chandrashtamamTiming;
+  const chIdx = dayData.chandrashtamamRasiIdx;
+  const chStars = isTa ? (RASI_NAKSHATRAS_TA_MAP[chIdx] || []) : (RASI_NAKSHATRAS_MAP[chIdx] || []);
+  const transitionLine = formatChandrashtamamTransition(dayData, lang);
+  const rasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
+
+  const headerLines = [];
+  if (isTa) {
+    headerLines.push(style === 'detailed'
+      ? `✨ *அஸ்ட்ரோஜித் முழுமையான தினசரி ராசி & நட்சத்திர பலன்* ✨`
+      : `✨ *அஸ்ட்ரோஜித் தினசரி 12 ராசி பலன்* ✨`);
+    headerLines.push(`🕉️ _ஓம் ஸ்ரீ கணேசாய நமஹ_`);
+    headerLines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
+    headerLines.push(`🗓️ *தேதி:* ${dayData.date}`);
+    headerLines.push(`🌙 *இன்றைய சந்திரன்:* ${rasiLabel(dayData.moonRasiIdx)} (${dayData.moonNakTa} – பாதம் ${dayData.moonPada})`);
+    headerLines.push(`🪐 *கோசாரம்:* குரு (${rasiLabel(dayData.jupRasiIdx)}) • சனி (${rasiLabel(dayData.satRasiIdx)})`);
+  } else {
+    headerLines.push(style === 'detailed'
+      ? `✨ *ASTROJIT COMPLETE DAILY RASI & NAKSHATRA PALAN* ✨`
+      : `✨ *ASTROJIT DAILY 12 RASI PALAN* ✨`);
+    headerLines.push(`🕉️ _Om Sri Ganeshaya Namah_`);
+    headerLines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
+    headerLines.push(`🗓️ *Date:* ${dayData.formattedDateEn}`);
+    headerLines.push(`🌙 *Today's Moon:* ${rasiLabel(dayData.moonRasiIdx)} (${dayData.moonNakEn} – Pada ${dayData.moonPada})`);
+    headerLines.push(`🪐 *Gocharam:* Jupiter (${rasiLabel(dayData.jupRasiIdx)}) • Saturn (${rasiLabel(dayData.satRasiIdx)})`);
+  }
+
+  if (includeChandrashtamam && chTiming) {
+    headerLines.push('');
+    if (isTa) {
+      headerLines.push(`⚠️ *இன்றைய சந்திராஷ்டமம் எச்சரிக்கை*`);
+      headerLines.push(`• *ராசி:* ${rasiLabel(chIdx)}`);
+      headerLines.push(`• *ராசி நேரம்:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} (IST)`);
+      headerLines.push(`• *நட்சத்திரங்கள்:* ${chStars.join(' • ')}`);
+      headerLines.push(`• *உச்ச நட்சத்திரம்:* ★ ${dayData.peakChandrashtamaNakTa} (${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)})`);
+      if (transitionLine) headerLines.push(`• 🔄 _${transitionLine}_`);
+    } else {
+      headerLines.push(`⚠️ *CHANDRASHTAMAM ALERT*`);
+      headerLines.push(`• *Affected Rasi:* ${rasiLabel(chIdx)}`);
+      headerLines.push(`• *Rasi Timing:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} IST`);
+      headerLines.push(`• *Affected Stars:* ${chStars.join(' • ')}`);
+      headerLines.push(`• *Peak Star:* ★ ${dayData.peakChandrashtamaNakEn} (${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)} IST)`);
+      if (transitionLine) headerLines.push(`• 🔄 _${transitionLine}_`);
+    }
+  }
+  headerLines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
+
+  const bodyBlocks = dayData.rasis.map((r, idx) => {
+    const name = rasiLabel(r.index);
+    if (style === 'compact') {
+      const summary = isTa ? r.overviewTa : r.overviewEn;
+      const shortSum = summary.length > 92 ? `${summary.slice(0, 89).trim()}…` : summary;
+      const alertMark = r.isChandrashtamam ? ' ⚠️' : '';
+      return `${r.symbol} *${idx + 1}. ${name}* ★ ${r.rating}${alertMark}\n${shortSum}\n🎨 ${isTa ? r.luckyColorTa : r.luckyColorEn} | 🔢 ${r.luckyNumber} | 🧭 ${RASI_DIRS_6[r.luckyDirEn]?.[lang] || r.luckyDirEn}`;
+    }
+
+    // Detailed block
+    const lines = [];
+    const warn = r.isChandrashtamam ? ' ⚠️' : '';
+    lines.push(`${r.symbol} *${idx + 1}. ${name.toUpperCase()}* — ★ ${r.rating}/5${warn}`);
+    lines.push(isTa ? `📌 *நிலை:* ${r.tagTa}` : `📌 *Status:* ${r.tagEn}`);
+    if (r.isChandrashtamam && chTiming) {
+      lines.push(
+        isTa
+          ? `⏰ *சந்திராஷ்டம நேரம்:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} (IST)`
+          : `⏰ *Active Window:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} IST`
+      );
+    }
+    lines.push(isTa ? `🔮 *பொது பலன்:* ${r.overviewTa}` : `🔮 *Overview:* ${r.overviewEn}`);
+    lines.push(isTa ? `💼 *தொழில் (${r.scores.career}%):* ${r.careerTa}` : `💼 *Career (${r.scores.career}%):* ${r.careerEn}`);
+    lines.push(isTa ? `💰 *பணம் (${r.scores.finance}%):* ${r.financeTa}` : `💰 *Finance (${r.scores.finance}%):* ${r.financeEn}`);
+    lines.push(isTa ? `🏠 *குடும்பம் (${r.scores.family}%):* ${r.familyTa}` : `🏠 *Family (${r.scores.family}%):* ${r.familyEn}`);
+    lines.push(isTa ? `🌿 *ஆரோக்கியம் (${r.scores.health}%):* ${r.healthTa}` : `🌿 *Health (${r.scores.health}%):* ${r.healthEn}`);
+
+    const notes = isTa ? r.transitNotesTa : r.transitNotesEn;
+    if (notes && notes.length > 0) {
+      notes.forEach((n) => lines.push(`🪐 _${n}_`));
+    }
+
+    if (includeNakshatras && Array.isArray(r.nakshatraPalans) && r.nakshatraPalans.length > 0) {
+      lines.push(isTa ? `⭐ *நட்சத்திர பலன் (தாரா பலம்):*` : `⭐ *Nakshatra Palan (Tara Bala):*`);
+      r.nakshatraPalans.forEach((nk) => {
+        const peakTag = nk.isPeakChandrashtamam ? (isTa ? ' ⚠️ உச்ச சந்திராஷ்டமம்' : ' ⚠️ Peak Chandrashtamam') : '';
+        lines.push(
+          isTa
+            ? `  • ${nk.displayTa} — ${nk.taraNameTa} (★ ${nk.rating})${peakTag}`
+            : `  • ${nk.displayEn} — ${nk.taraNameEn} (★ ${nk.rating})${peakTag}`
+        );
+      });
+    }
+
+    const dir = RASI_DIRS_6[r.luckyDirEn]?.[lang] || r.luckyDirEn;
+    lines.push(
+      isTa
+        ? `🎨 *நிறம்:* ${r.luckyColorTa} | 🔢 *எண்:* ${r.luckyNumber} | 🧭 *திசை:* ${dir} | ⏰ ${r.luckyTime}`
+        : `🎨 *Color:* ${r.luckyColorEn} | 🔢 *No:* ${r.luckyNumber} | 🧭 *Dir:* ${dir} | ⏰ ${r.luckyTime}`
+    );
+    lines.push(isTa ? `🙏 *பரிகாரம்:* ${r.remedyTa}` : `🙏 *Remedy:* ${r.remedyEn}`);
+    return lines.join('\n');
+  });
+
+  const sep = style === 'detailed' ? '\n\n┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n\n' : '\n\n';
+  return (
+    headerLines.join('\n') +
+    '\n\n' +
+    bodyBlocks.join(sep) +
+    '\n\n━━━━━━━━━━━━━━━━━━━━━━\n' +
+    buildBrandFooter(astrologerBrand, isTa)
+  );
+}
+
+/**
+ * Builds an All-27-Nakshatras Daily Tara Bala WhatsApp Broadcast message.
+ */
+export function buildAll27NakshatraWhatsAppText(dayData, options = {}) {
+  if (!dayData || !Array.isArray(dayData.nakshatras)) return '';
+  const { lang = 'en', astrologerBrand = null } = options;
+  const isTa = lang === 'ta';
+  const chTiming = dayData.chandrashtamamTiming;
+  const rasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
+
+  const header = isTa
+    ? `⭐ *அஸ்ட்ரோஜித் 27 நட்சத்திர தினசரி தாரா பலம்* ⭐\n━━━━━━━━━━━━━━━━━━━━━━\n🗓️ *தேதி:* ${dayData.date}\n🌙 *இன்றைய நட்சத்திரம்:* ${dayData.moonNakTa} (${rasiLabel(dayData.moonRasiIdx)})\n⚠️ *உச்ச சந்திராஷ்டம நட்சத்திரம்:* ${dayData.peakChandrashtamaNakTa}${chTiming ? ` (${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)})` : ''}\n━━━━━━━━━━━━━━━━━━━━━━`
+    : `⭐ *ASTROJIT ALL 27 NAKSHATRAS DAILY TARA BALA* ⭐\n━━━━━━━━━━━━━━━━━━━━━━\n🗓️ *Date:* ${dayData.formattedDateEn}\n🌙 *Today's Transit Star:* ${dayData.moonNakEn} (${rasiLabel(dayData.moonRasiIdx)})\n⚠️ *Peak Chandrashtamam Star:* ${dayData.peakChandrashtamaNakEn}${chTiming ? ` (${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)} IST)` : ''}\n━━━━━━━━━━━━━━━━━━━━━━`;
+
+  const rows = dayData.nakshatras.map((nk, i) => {
+    const icon = nk.isPeakChandrashtamam ? '🚨' : nk.tone === 'great' ? '🟢' : nk.tone === 'caution' ? '🟠' : '🟡';
+    const peakTag = nk.isPeakChandrashtamam ? (isTa ? ' [உச்ச சந்திராஷ்டமம்]' : ' [Peak Chandrashtamam]') : '';
+    return isTa
+      ? `${i + 1}. ${icon} *${nk.nameTa}* — ${nk.taraNameTa} (★ ${nk.rating})${peakTag}\n   _${nk.tipTa}_`
+      : `${i + 1}. ${icon} *${nk.nameEn}* — ${nk.taraNameEn} (★ ${nk.rating})${peakTag}\n   _${nk.tipEn}_`;
+  });
+
+  return `${header}\n\n${rows.join('\n')}\n\n━━━━━━━━━━━━━━━━━━━━━━\n${buildBrandFooter(astrologerBrand, isTa)}`;
 }

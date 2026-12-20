@@ -1,10 +1,13 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   Sparkles, Calendar, Star, Briefcase, Wallet, Heart, Activity,
-  Share2, Copy, Check, AlertTriangle, Compass, Clock, Palette, Hash, Sun, Printer
+  Share2, Copy, Check, AlertTriangle, Compass, Clock, Palette, Hash, Sun, Printer,
+  MessageCircle, X
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useClientBirth } from '../context/ClientBirthContext';
+import DailyRasiPalanPrintModal from './DailyRasiPalanPrintModal';
+import DailyRasiPalanBroadcastPanel from './DailyRasiPalanBroadcastPanel';
 import {
   calculateDailyRasiPalan,
   buildRasiPalanWhatsAppText,
@@ -65,6 +68,9 @@ export default function DailyRasiPalanView() {
   const [selectedRasiIdx, setSelectedRasiIdx] = useState(0);
   const [selectedNakIdx, setSelectedNakIdx] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [printModalOpen, setPrintModalOpen] = useState(false);
+  const [printTemplate, setPrintTemplate] = useState('all12');
+  const [waBroadcastOpen, setWaBroadcastOpen] = useState(false);
   const [liveMinuteTick, setLiveMinuteTick] = useState(() => Math.floor(Date.now() / 60000));
 
   // Auto-refresh every 60s when viewing today so Moon Rasi, Nakshatra & Chandrashtamam switch live at exact transit time
@@ -180,34 +186,58 @@ export default function DailyRasiPalanView() {
             </div>
           </div>
 
-          {/* Date Controls */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-black/25 p-1.5 rounded-xl border border-amber-300/25">
-            {[
-              { val: yesterdayStr, label: ui.yesterday },
-              { val: todayStr, label: ui.today },
-              { val: tomorrowStr, label: ui.tomorrow },
-            ].map((btn) => (
+          {/* Date Controls + All-12 Broadcast & A4 Print */}
+          <div className="flex flex-col items-start lg:items-end gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 bg-black/25 p-1.5 rounded-xl border border-amber-300/25">
+              {[
+                { val: yesterdayStr, label: ui.yesterday },
+                { val: todayStr, label: ui.today },
+                { val: tomorrowStr, label: ui.tomorrow },
+              ].map((btn) => (
+                <button
+                  key={btn.val}
+                  type="button"
+                  onClick={() => setSelectedDate(btn.val)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                    selectedDate === btn.val
+                      ? 'bg-amber-400 text-slate-950 shadow-xs'
+                      : 'text-amber-100 hover:bg-white/10'
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              ))}
+              <div className="relative flex items-center">
+                <Calendar className="w-3.5 h-3.5 text-amber-300 absolute left-2.5 pointer-events-none" />
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                  className="pl-8 pr-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-bold border border-amber-300/30 focus:outline-none focus:border-amber-400 cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                key={btn.val}
                 type="button"
-                onClick={() => setSelectedDate(btn.val)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
-                  selectedDate === btn.val
-                    ? 'bg-amber-400 text-slate-950 shadow-xs'
-                    : 'text-amber-100 hover:bg-white/10'
-                }`}
+                onClick={() => setWaBroadcastOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black shadow-xs cursor-pointer transition-colors"
               >
-                {btn.label}
+                <MessageCircle className="w-3.5 h-3.5" />
+                {isTa ? 'WhatsApp 12 ராசி பலன்' : 'WhatsApp All 12 Rasis'}
               </button>
-            ))}
-            <div className="relative flex items-center">
-              <Calendar className="w-3.5 h-3.5 text-amber-300 absolute left-2.5 pointer-events-none" />
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-                className="pl-8 pr-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-bold border border-amber-300/30 focus:outline-none focus:border-amber-400 cursor-pointer"
-              />
+              <button
+                type="button"
+                onClick={() => {
+                  setPrintTemplate('all12');
+                  setPrintModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-xs cursor-pointer transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                {isTa ? 'A4 அச்சு / PDF (12 ராசி)' : 'A4 Print / PDF (All 12)'}
+              </button>
             </div>
           </div>
         </div>
@@ -486,7 +516,10 @@ export default function DailyRasiPalanView() {
 
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => {
+                  setPrintTemplate('single');
+                  setPrintModalOpen(true);
+                }}
                 className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-900 dark:text-amber-200 text-xs font-bold border border-amber-300 dark:border-amber-700/60 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
@@ -853,7 +886,10 @@ export default function DailyRasiPalanView() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={() => {
+                      setPrintTemplate('all27');
+                      setPrintModalOpen(true);
+                    }}
                     className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-900 dark:text-amber-200 text-xs font-bold border border-amber-300 dark:border-amber-700/60 cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" />
@@ -913,6 +949,58 @@ export default function DailyRasiPalanView() {
             </div>
           )}
         </div>
+      )}
+
+      {/* WhatsApp All-12-Rasi & 27-Nakshatra Broadcast Modal */}
+      {waBroadcastOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+          <div className="bg-white dark:bg-[#1B1614] border border-amber-300/60 dark:border-stone-700 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="p-4 border-b border-slate-200 dark:border-stone-800 flex items-center justify-between gap-3 bg-gradient-to-r from-[#075E54] to-[#128C7E] text-white">
+              <div className="flex items-center gap-2.5">
+                <MessageCircle className="w-5 h-5 text-emerald-200" />
+                <div>
+                  <h2 className="text-sm sm:text-base font-black">
+                    {isTa ? 'WhatsApp தினசரி 12 ராசி & நட்சத்திர பலன்' : 'WhatsApp Daily All-12-Rasi & 27-Nakshatra Broadcast'}
+                  </h2>
+                  <p className="text-[11px] text-emerald-100/90">{localizedDate}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWaBroadcastOpen(false)}
+                className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto">
+              <DailyRasiPalanBroadcastPanel
+                initialDate={selectedDate}
+                initialLang={lang}
+                dayData={dayData}
+                onOpenPrintStudio={() => {
+                  setWaBroadcastOpen(false);
+                  setPrintTemplate('all12');
+                  setPrintModalOpen(true);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* A4 Print / PDF Studio Modal */}
+      {printModalOpen && (
+        <DailyRasiPalanPrintModal
+          isOpen={printModalOpen}
+          onClose={() => setPrintModalOpen(false)}
+          dayData={dayData}
+          activeRasi={activeRasi}
+          lang={lang}
+          localizedDate={localizedDate}
+          initialTemplate={printTemplate}
+        />
       )}
     </div>
   );

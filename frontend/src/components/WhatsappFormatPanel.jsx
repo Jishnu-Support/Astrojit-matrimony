@@ -21,6 +21,7 @@ import {
 import { API } from '../api';
 import { useLang } from '../i18n';
 import { renderLocalizedWhatsappTemplate } from '../utils/multiLangDict';
+import DailyRasiPalanBroadcastPanel from './DailyRasiPalanBroadcastPanel';
 
 const LANGUAGES = [
   { id: 'en', label: 'English' },
@@ -425,6 +426,7 @@ function FormattedWhatsAppLine({ line }) {
 
 export default function WhatsappFormatPanel() {
   const { lang: appLang } = useLang();
+  const [studioTab, setStudioTab] = useState('panchangam'); // 'panchangam' | 'rasiPalan'
   const [waTemplates, setWaTemplates] = useState(null);
   const [livePanchang, setLivePanchang] = useState(null);
   const [waLang, setWaLang] = useState(appLang || 'en');
@@ -608,6 +610,55 @@ export default function WhatsappFormatPanel() {
 
   return (
     <div className="space-y-4 text-xs">
+      {/* Studio Mode Tabs: Daily Panchangam vs Daily Rasi & Nakshatra Palan */}
+      <div className="inline-flex flex-wrap p-1 rounded-xl bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 shadow-2xs gap-1">
+        <button
+          type="button"
+          onClick={() => setStudioTab('panchangam')}
+          className={`px-4 py-2 rounded-lg text-xs font-black cursor-pointer transition-all flex items-center gap-1.5 ${
+            studioTab === 'panchangam'
+              ? 'bg-emerald-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-stone-300 hover:bg-slate-100 dark:hover:bg-stone-800'
+          }`}
+        >
+          <Sun className="w-3.5 h-3.5" />
+          <span>{appLang === 'ta' ? 'தினசரி பஞ்சாங்கம் (WhatsApp)' : 'Daily Panchangam Format'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setStudioTab('rasiPalan')}
+          className={`px-4 py-2 rounded-lg text-xs font-black cursor-pointer transition-all flex items-center gap-1.5 ${
+            studioTab === 'rasiPalan'
+              ? 'bg-[#6B1522] text-amber-100 shadow-xs'
+              : 'text-slate-600 dark:text-stone-300 hover:bg-slate-100 dark:hover:bg-stone-800'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>{appLang === 'ta' ? 'தினசரி 12 ராசி & நட்சத்திர பலன்' : 'Daily Rasi & Nakshatra Palan (All 12)'}</span>
+        </button>
+      </div>
+
+      {studioTab === 'rasiPalan' ? (
+        <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#6B1522] text-amber-200 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-stone-100">
+                {appLang === 'ta' ? 'WhatsApp தினசரி 12 ராசி & 27 நட்சத்திர பலன் ஸ்டுடியோ' : 'WhatsApp Daily Rasi & Nakshatra Palan Studio'}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-stone-400">
+                {appLang === 'ta'
+                  ? 'முழு 12 ராசி பலன், சுருக்க குழு செய்தி அல்லது 27 நட்சத்திர தாரா பலம் — சந்திராஷ்டம நேரத்துடன் உடனடியாக நகலெடுத்து பகிரவும்.'
+                  : 'Generate Detailed All-12-Rasi bulletins, Compact group messages, or All-27-Nakshatra Tara Bala broadcasts with live Chandrashtamam timings.'}
+              </p>
+            </div>
+          </div>
+          <DailyRasiPalanBroadcastPanel initialLang={waLang} />
+        </div>
+      ) : (
+      <>
       {/* 1. HEADER & LANGUAGE BAR */}
       <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -939,6 +990,8 @@ export default function WhatsappFormatPanel() {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }
