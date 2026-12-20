@@ -37,9 +37,10 @@ const PRINT_STYLES = `
   .a4-sheet:last-child { page-break-after: auto; break-after: auto; margin-bottom: 0; }
   .lh-wrap { border-bottom: 1.5px solid #7A1A22; padding-bottom: 3px; margin-bottom: 4px; }
   .lh-inv { text-align: center; font-size: 8.5px; font-weight: 800; color: #92400E; letter-spacing: 1.5px; text-transform: uppercase; }
-  .lh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
-  .lh-logo { height: 28px; width: auto; object-fit: contain; }
-  .lh-center { text-align: center; flex: 1; }
+  .lh-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 2px; padding: 0 48px; }
+  .lh-logo { height: 48px; width: auto; object-fit: contain; flex-shrink: 0; }
+  .lh-center { text-align: center; }
+  .lh-page-num { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 8.5px; font-weight: 800; color: #7A1A22; }
   .lh-title { font-size: 13.5px; font-weight: 900; color: #7A1A22; line-height: 1.15; }
   .lh-sub { font-size: 9px; color: #57534E; margin-top: 1px; }
   .banner { background: #7A1A22; color: #FEF3C7; padding: 4px 8px; border-radius: 3px; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 800; margin-bottom: 4px; }
@@ -165,7 +166,7 @@ export default function DailyRasiPalanPrintModal({
           <div className="lh-sub" style={{ fontWeight: 700, color: '#292524' }}>{brand.subtitle}</div>
           <div className="lh-sub">{brand.contact}</div>
         </div>
-        <div style={{ fontSize: '8px', fontWeight: 800, color: '#7A1A22', textAlign: 'right', minWidth: '42px' }}>
+        <div className="lh-page-num">
           {pageLabel}
         </div>
       </div>
