@@ -3648,7 +3648,7 @@ const WHATSAPP_TEMPLATE_PLACEHOLDERS = [
   '{{nallaNeramMorning}}', '{{nallaNeramEvening}}', '{{gowriMorning}}', '{{gowriEvening}}',
   '{{gowriDaySlots}}', '{{gowriNightSlots}}', '{{abhijit}}', '{{brahmaMuhurat}}', '{{amritKalam}}',
   '{{bestTimesToday}}', '{{subhaHoraikal}}',
-  '{{rahu}}', '{{yamagandam}}', '{{kuligai}}',
+  '{{rahu}}', '{{yamagandam}}', '{{kuligai}}', '{{durMuhurtham}}', '{{varjyam}}',
   '{{sunrise}}', '{{sunset}}', '{{moonrise}}', '{{moonset}}',
   '{{lagnaTransitions}}', '{{dayGrahaHorai}}', '{{nightGrahaHorai}}', '{{url}}',
 ];
@@ -3725,6 +3725,8 @@ function renderWhatsappTemplate(tpl, panchang, lang = 'en') {
     '{{rahu}}': panchang?.timings?.rahuKalam || panchang?.rahuKalam || '',
     '{{yamagandam}}': panchang?.timings?.yamagandam || panchang?.yamagandam || '',
     '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '',
+    '{{durMuhurtham}}': panchang?.timings?.durMuhurtham || panchang?.durMuhurtham || '',
+    '{{varjyam}}': panchang?.timings?.varjyam || panchang?.varjyam || '',
     '{{sunrise}}': panchang?.sunMoonTimes?.sunrise || '',
     '{{sunset}}': panchang?.sunMoonTimes?.sunset || '',
     '{{moonrise}}': panchang?.sunMoonTimes?.moonrise || '',

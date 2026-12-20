@@ -493,7 +493,9 @@ export default function DailyPanchangam() {
             amritKalam: '08:30 AM - 10:00 AM',
             rahuKalam: raw?.rahuKalam || '12:00 PM - 01:30 PM',
             yamagandam: raw?.yamagandam || '07:30 AM - 09:00 AM',
-            gulikaKalam: raw?.gulikaKalam || '10:30 AM - 12:00 PM'
+            gulikaKalam: raw?.gulikaKalam || '10:30 AM - 12:00 PM',
+            durMuhurtham: raw?.durMuhurtham || '',
+            varjyam: raw?.varjyam || ''
           },
           astronomicalData: raw?.astronomicalData || {
             vikramSamvat: '2083',
@@ -2043,6 +2045,22 @@ export default function DailyPanchangam() {
                 <div className="flex justify-between items-center bg-rose-50/70 dark:bg-rose-950/30 p-2.5 rounded-xl border border-rose-100 dark:border-rose-900/40">
                   <span className="font-medium text-slate-700 dark:text-stone-300">{t('gulikaKalam')}:</span>
                   <span className="font-semibold text-slate-800 dark:text-stone-200">{panchang.timings?.gulikaKalam || '10:30 AM - 12:00 PM'}</span>
+                </div>
+                <div className="flex justify-between items-center gap-2 bg-rose-50/70 dark:bg-rose-950/30 p-2.5 rounded-xl border border-rose-100 dark:border-rose-900/40">
+                  <span className="font-bold text-slate-800 dark:text-stone-200">
+                    {({ en: 'Dur Muhurtham', ta: 'துர்முகூர்த்தம்', hi: 'दुर्मुहूर्त', kn: 'ದುರ್ಮುಹೂರ್ತ', te: 'దుర్ముహూర్తం', bn: 'দুর্মুহূর্ত' }[lang] || 'Dur Muhurtham')}:
+                  </span>
+                  <span className="font-bold text-rose-700 dark:text-rose-400 text-right">
+                    {panchang.timings?.durMuhurtham || panchang.durMuhurtham || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center gap-2 bg-rose-50/70 dark:bg-rose-950/30 p-2.5 rounded-xl border border-rose-100 dark:border-rose-900/40">
+                  <span className="font-bold text-slate-800 dark:text-stone-200">
+                    {({ en: 'Varjyam (Thyajyam)', ta: 'வர்ஜ்யம் (தியாஜ்யம்)', hi: 'वर्ज्यम्', kn: 'ವರ್ಜ್ಯಂ', te: 'వర్జ్యం', bn: 'বর্জ্যম্' }[lang] || 'Varjyam (Thyajyam)')}:
+                  </span>
+                  <span className="font-bold text-rose-700 dark:text-rose-400 text-right">
+                    {panchang.timings?.varjyam || panchang.varjyam || '—'}
+                  </span>
                 </div>
               </div>
             </div>

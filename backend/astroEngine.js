@@ -3737,9 +3737,26 @@ function getDailyPanchangam(dateStr, options = {}) {
   const amritKalam = slotStr(amritSegByDay[weekdayIndex]);
 
   const solarNoonDec = (tSunrise + tSunset) / 2;
-  const muhurtaHalf = (dayLen / 15) / 2;
+  const muhurtaLen = dayLen / 15;
+  const muhurtaHalf = muhurtaLen / 2;
   const abhijitMuhurat = `${formatTime12Hr(solarNoonDec - muhurtaHalf)} - ${formatTime12Hr(solarNoonDec + muhurtaHalf)}`;
   const brahmaMuhurat = `${formatTime12Hr(tSunrise - 1.6)} - ${formatTime12Hr(tSunrise - 0.8)}`;
+
+  // Classical Drik Siddhanta daytime Dur Muhurtham slots (1-based out of 15 daytime Muhurtas, Sun=0..Sat=6)
+  const durMuhurthamMap = {
+    0: [14],
+    1: [9, 12],
+    2: [4],
+    3: [8],
+    4: [6, 12],
+    5: [4, 9],
+    6: [1, 2],
+  };
+  const durMuhurthamSlots = (durMuhurthamMap[weekdayIndex] || [14]).map((mIdx) => {
+    const s = tSunrise + (mIdx - 1) * muhurtaLen;
+    return `${formatTime12Hr(s)} - ${formatTime12Hr(s + muhurtaLen)}`;
+  });
+  const durMuhurtham = durMuhurthamSlots.join(', ');
 
   // Astronomical Moonrise & Moonset via astronomy-engine Observer (strictly within local calendar day 00:00–23:59)
   let moonriseStr = 'No Moonrise';
@@ -3852,7 +3869,7 @@ function getDailyPanchangam(dateStr, options = {}) {
       if (signedDeg(valFn(mid), endTarget) >= 0) eHi = mid;
       else eLo = mid;
     }
-    return { startTime: fmtAngaTime(sHi), endTime: fmtAngaTime(eHi) };
+    return { startTime: fmtAngaTime(sHi), endTime: fmtAngaTime(eHi), startMs: sHi, endMs: eHi };
   };
 
   const tithiWin = findAngaWindow(12, tithiIndex, (ms) => {
@@ -3868,6 +3885,53 @@ function getDailyPanchangam(dateStr, options = {}) {
     const { sLon, mLon } = getSunMoonAtMs(ms);
     return normalizeDeg(mLon - sLon);
   });
+
+  // Classical Muhurta Chintamani / Drik Panchang Varjyam (Thyajyam) Start Ghati (out of 60; duration = 4 Ghatis)
+  const VARJYAM_START_GHATI = [
+    50, 24, 30, 40, 14, 21, 30, 20, 32,
+    30, 20, 18, 21, 20, 14, 14, 10, 14,
+    56, 24, 20, 10, 10, 18, 16, 24, 30
+  ];
+  const localDayStartMs = Date.UTC(year, month - 1, day, 0, 0, 0) - utcOffset * 3600000;
+  const localDayEndMs = localDayStartMs + 86400000;
+  const varjyamList = [];
+  const pushVarjyamForNak = (nIdx, startMs, endMs) => {
+    if (!startMs || !endMs || endMs <= startMs) return;
+    const gStart = VARJYAM_START_GHATI[nIdx % 27] ?? 20;
+    const dur = endMs - startMs;
+    const vStart = startMs + (gStart / 60) * dur;
+    const vEnd = vStart + (4 / 60) * dur;
+    if (vEnd > localDayStartMs && vStart < localDayEndMs) {
+      varjyamList.push({
+        nakshatra: NAKSHATRAS[nIdx % 27]?.name || '',
+        range: `${fmtAngaTime(vStart)} - ${fmtAngaTime(vEnd)}`,
+        startMs: vStart,
+        endMs: vEnd,
+      });
+    }
+  };
+  pushVarjyamForNak(nakshatraIndex, nakWin.startMs, nakWin.endMs);
+  // If the Nakshatra changes during the local calendar day, also check the next Nakshatra's Varjyam
+  if (nakWin.endMs && nakWin.endMs < localDayEndMs) {
+    const nextNakIdx = (nakshatraIndex + 1) % 27;
+    const nextTarget = ((nextNakIdx + 1) * (360 / 27)) % 360;
+    const stepMs = 3600 * 1000;
+    let nLo = nakWin.endMs + 60000;
+    let nHi = nLo + stepMs;
+    for (let i = 0; i < 36; i++) {
+      const mLon = getSunMoonAtMs(nHi).mLon;
+      if (signedDeg(mLon, nextTarget) >= 0) break;
+      nLo = nHi;
+      nHi += stepMs;
+    }
+    for (let i = 0; i < 14; i++) {
+      const mid = (nLo + nHi) / 2;
+      if (signedDeg(getSunMoonAtMs(mid).mLon, nextTarget) >= 0) nHi = mid;
+      else nLo = mid;
+    }
+    pushVarjyamForNak(nextNakIdx, nakWin.endMs, nHi);
+  }
+  const varjyam = varjyamList.length > 0 ? varjyamList.map((v) => v.range).join(', ') : 'None today';
 
   const ayana = sunLong >= 270 || sunLong < 90 ? 'Uttarayana' : 'Dakshinayana';
   const rituNames = ['Vasanta (Spring)', 'Grishma (Summer)', 'Varsha (Monsoon)', 'Sharad (Autumn)', 'Hemanta (Pre-Winter)', 'Shishira (Winter)'];
@@ -4030,7 +4094,7 @@ function getDailyPanchangam(dateStr, options = {}) {
     };
     return [toDec(m[1], m[2], m[3]), toDec(m[4], m[5], m[6])];
   };
-  const avoidRanges = [rahuKalam, yamagandam, gulikaKalam].map(parseSlotRangeDec).filter(Boolean);
+  const avoidRanges = [rahuKalam, yamagandam, gulikaKalam, ...durMuhurthamSlots, ...varjyamList.map((v) => v.range)].map(parseSlotRangeDec).filter(Boolean);
   const overlapsAvoid = (rangeStr) => {
     const r = parseSlotRangeDec(rangeStr);
     if (!r) return false;
@@ -4070,13 +4134,19 @@ function getDailyPanchangam(dateStr, options = {}) {
     rahuKalam,
     yamagandam,
     gulikaKalam,
+    durMuhurtham,
+    varjyam,
     timings: {
       abhijitMuhurat,
       brahmaMuhurat,
       amritKalam,
       rahuKalam,
       yamagandam,
-      gulikaKalam
+      gulikaKalam,
+      durMuhurtham,
+      durMuhurthamSlots,
+      varjyam,
+      varjyamDetails: varjyamList
     },
     sunMoonTimes: {
       sunrise: formatTime12Hr(tSunrise),

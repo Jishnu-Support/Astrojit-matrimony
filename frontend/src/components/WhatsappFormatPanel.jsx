@@ -169,6 +169,8 @@ const FIELD_GROUPS = [
       { key: '{{rahu}}', emoji: '⚠️', labels: { en: 'Rahu Kalam', ta: 'இராகு காலம்', kn: 'ರಾಹು ಕಾಲ', hi: 'राहु काल', te: 'రాహు కాలం', bn: 'রাহু কাল' } },
       { key: '{{yamagandam}}', emoji: '⏱️', labels: { en: 'Yamagandam', ta: 'எமகண்டம்', kn: 'ಯಮಗಂಡ ಕಾಲ', hi: 'यमगंडम', te: 'యమగండం', bn: 'যমগণ্ডম' } },
       { key: '{{kuligai}}', emoji: '🕰️', labels: { en: 'Kuligai (Gulika)', ta: 'குளிகை', kn: 'ಗುಳಿಕ ಕಾಲ', hi: 'गुलिक काल', te: 'గుళిక కాలం', bn: 'গুলিক কাল' } },
+      { key: '{{durMuhurtham}}', emoji: '⛔', labels: { en: 'Dur Muhurtham', ta: 'துர்முகூர்த்தம்', kn: 'ದುರ್ಮುಹೂರ್ತ', hi: 'दुर्मुहूर्त', te: 'దుర్ముహూర్తం', bn: 'দুর্মুহূর্ত' } },
+      { key: '{{varjyam}}', emoji: '🚫', labels: { en: 'Varjyam (Thyajyam)', ta: 'வர்ஜ்யம் (தியாஜ்யம்)', kn: 'ವರ್ಜ್ಯಂ', hi: 'वर्ज्यम्', te: 'వర్జ్యం', bn: 'বর্জ্যম্' } },
     ],
   },
   {
@@ -379,6 +381,8 @@ function renderTemplateText(tpl, panchang, lang) {
     '{{rahu}}': panchang?.timings?.rahuKalam || panchang?.rahuKalam || '01:33 PM - 02:58 PM',
     '{{yamagandam}}': panchang?.timings?.yamagandam || panchang?.yamagandam || '06:24 AM - 07:49 AM',
     '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '09:15 AM - 10:40 AM',
+    '{{durMuhurtham}}': panchang?.timings?.durMuhurtham || panchang?.durMuhurtham || '04:22 PM - 05:08 PM',
+    '{{varjyam}}': panchang?.timings?.varjyam || panchang?.varjyam || '08:14 AM - 09:50 AM',
     '{{sunrise}}': panchang?.sunMoonTimes?.sunrise || '06:24 AM',
     '{{sunset}}': panchang?.sunMoonTimes?.sunset || '05:52 PM',
     '{{moonrise}}': panchang?.sunMoonTimes?.moonrise || '07:10 AM',

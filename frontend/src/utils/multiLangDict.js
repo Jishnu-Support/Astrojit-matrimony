@@ -636,6 +636,8 @@ export function renderLocalizedWhatsappTemplate(tpl, panchang, lang = 'en') {
     '{{rahu}}': panchang?.timings?.rahuKalam || panchang?.rahuKalam || '',
     '{{yamagandam}}': panchang?.timings?.yamagandam || panchang?.yamagandam || '',
     '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '',
+    '{{durMuhurtham}}': panchang?.timings?.durMuhurtham || panchang?.durMuhurtham || '',
+    '{{varjyam}}': loc(panchang?.timings?.varjyam || panchang?.varjyam || ''),
     '{{sunrise}}': panchang?.sunMoonTimes?.sunrise || '',
     '{{sunset}}': panchang?.sunMoonTimes?.sunset || '',
     '{{moonrise}}': loc(panchang?.sunMoonTimes?.moonrise || ''),
