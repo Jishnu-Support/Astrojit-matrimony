@@ -6,7 +6,7 @@ import {
   UserPlus, Key, Lock, Unlock, Crown, Edit3, Copy, Check, Share2, RefreshCw, AlertTriangle, Wallet
 } from 'lucide-react';
 import { API } from '../api';
-import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { formatDobDDMMYYYY, formatTime12Hour } from '../utils/dateUtils';
 import { toEnglishName } from '../utils/transliterateToEnglish';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
@@ -1170,7 +1170,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           </div>
                           <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                             <span className="text-slate-500 dark:text-stone-400 block text-[10px] uppercase font-bold">Birth Date & Time</span>
-                            <span className="font-bold text-slate-900 dark:text-stone-100">{formatDobDDMMYYYY(clientProfile?.dob)} ({clientProfile?.dobTime})</span>
+                            <span className="font-bold text-slate-900 dark:text-stone-100">{formatDobDDMMYYYY(clientProfile?.dob)} ({formatTime12Hour(clientProfile?.dobTime)})</span>
                           </div>
                           <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                             <span className="text-slate-500 dark:text-stone-400 block text-[10px] uppercase font-bold">Birth Place</span>
@@ -1284,7 +1284,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       const headers = ['ClientID', 'Name', 'Gender', 'Category', 'Mobile', 'DOB', 'Time', 'Place', 'Referral'];
                       const rows = matchedForExport.map((cl) => [
                         cl.clientCode || cl.id, cl.name, cl.gender || '', getCats(cl).join('+'),
-                        cl.mobile || '', cl.dob || '', cl.dobTime || '', cl.dobPlace || '', cl.astrologerReferralCode || 'Direct'
+                        cl.mobile || '', cl.dob || '', formatTime12Hour(cl.dobTime, ''), cl.dobPlace || '', cl.astrologerReferralCode || 'Direct'
                       ].map(esc).join(','));
                       const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
                       const url = URL.createObjectURL(blob);
@@ -1430,7 +1430,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                               <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 notranslate" data-no-translate="true" translate="no">
                                 {engFather} / {engMother}
                               </td>
-                              <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300 whitespace-nowrap">{formatDobDDMMYYYY(c.dob)} @ {c.dobTime}</td>
+                              <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300 whitespace-nowrap">{formatDobDDMMYYYY(c.dob)} @ {formatTime12Hour(c.dobTime)}</td>
                               <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{c.dobPlace}</td>
                               <td className="py-2.5 px-2.5">
                                 {c.astrologerReferralCode ? (
