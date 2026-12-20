@@ -37,8 +37,8 @@ const PRINT_STYLES = `
   .a4-sheet:last-child { page-break-after: auto; break-after: auto; margin-bottom: 0; }
   .lh-wrap { border-bottom: 1.5px solid #7A1A22; padding-bottom: 3px; margin-bottom: 4px; }
   .lh-inv { text-align: center; font-size: 8.5px; font-weight: 800; color: #92400E; letter-spacing: 1.5px; text-transform: uppercase; }
-  .lh-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 2px; padding: 0 48px; }
-  .lh-logo { height: 48px; width: auto; object-fit: contain; flex-shrink: 0; }
+  .lh-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 0; padding: 0 48px; }
+  .lh-logo { height: 62px; width: auto; object-fit: contain; flex-shrink: 0; margin-top: -8px; }
   .lh-center { text-align: center; }
   .lh-page-num { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 8.5px; font-weight: 800; color: #7A1A22; }
   .lh-title { font-size: 13.5px; font-weight: 900; color: #7A1A22; line-height: 1.15; }
