@@ -1,12 +1,15 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { X, Printer, FileText, Star, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLang } from '../i18n';
 import {
   RASI_NAMES_6,
   RASI_LORDS_6,
   RASI_DIRS_6,
-  RASI_NAKSHATRAS_MAP,
-  RASI_NAKSHATRAS_TA_MAP,
+  RASI_NAKSHATRA_ENTRIES,
+  BROADCAST_PRINT_UI,
+  localizeNakshatraName,
+  getLocalizedTaraName,
   formatIstDateTime,
   formatChandrashtamamTransition,
 } from '../utils/dailyRasiPalanEngine';
@@ -14,7 +17,7 @@ import {
 const PRINT_STYLES = `
   @page { size: A4 portrait; margin: 6mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  body { margin: 0; padding: 0; font-family: 'Segoe UI', 'Noto Sans Tamil', 'Noto Sans Devanagari', Arial, sans-serif; color: #1c1917; background: #fff; }
+  body { margin: 0; padding: 0; font-family: 'Segoe UI', 'Noto Sans Tamil', 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Telugu', 'Noto Sans Bengali', Arial, sans-serif; color: #1c1917; background: #fff; }
   .a4-sheet {
     width: 198mm;
     min-height: 283mm;
@@ -82,18 +85,21 @@ export default function DailyRasiPalanPrintModal({
   onClose,
   dayData,
   activeRasi,
-  lang = 'en',
   localizedDate = '',
   initialTemplate = 'all12',
 }) {
   const { user } = useAuth();
+  const { lang } = useLang();
   const [template, setTemplate] = useState(initialTemplate);
   const printContentRef = useRef(null);
 
   const isTa = lang === 'ta';
+  const L = BROADCAST_PRINT_UI[lang] || BROADCAST_PRINT_UI.en;
   const rasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
   const lordLabel = (l) => RASI_LORDS_6[l]?.[lang] || l || '';
   const dirLabel = (d) => RASI_DIRS_6[d]?.[lang] || d || '';
+  const nakName = (en, ta) => localizeNakshatraName(en, ta, lang);
+  const taraName = (taraNum) => getLocalizedTaraName(taraNum, lang);
 
   const brand = useMemo(() => {
     const ph = user?.pagerHeader || {};
@@ -113,7 +119,11 @@ export default function DailyRasiPalanPrintModal({
 
   const chIdx = dayData.chandrashtamamRasiIdx;
   const chTiming = dayData.chandrashtamamTiming;
-  const chStars = isTa ? (RASI_NAKSHATRAS_TA_MAP[chIdx] || []) : (RASI_NAKSHATRAS_MAP[chIdx] || []);
+  const chStars = (RASI_NAKSHATRA_ENTRIES[chIdx] || []).map((entry) => {
+    const nk = dayData.nakshatras?.[entry.idx];
+    const name = nakName(nk?.nameEn, nk?.nameTa);
+    return entry.pada ? `${name} (${entry.pada})` : name;
+  });
   const rasiTimingStr = chTiming
     ? `${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} IST`
     : '';
@@ -121,6 +131,8 @@ export default function DailyRasiPalanPrintModal({
     ? `${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)} IST`
     : '';
   const transitionText = formatChandrashtamamTransition(dayData, lang);
+  const moonNakDisplay = nakName(dayData.moonNakEn, dayData.moonNakTa);
+  const peakNakDisplay = nakName(dayData.peakChandrashtamaNakEn, dayData.peakChandrashtamaNakTa);
 
   const handlePrintNow = () => {
     const html = printContentRef.current?.innerHTML;
@@ -130,7 +142,7 @@ export default function DailyRasiPalanPrintModal({
       window.print();
       return;
     }
-    const docTitle = `Astrojit_Daily_Rasi_Palan_${dayData.date}_${template}`;
+    const docTitle = `Astrojit_Daily_Rasi_Palan_${dayData.date}_${template}_${lang}`;
     win.document.open();
     win.document.write(`<!DOCTYPE html>
 <html lang="${lang}">
@@ -150,9 +162,7 @@ export default function DailyRasiPalanPrintModal({
 
   const renderLetterhead = (pageLabel) => (
     <div className="lh-wrap">
-      <div className="lh-inv">
-        {isTa ? '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||' : '|| OM SRI GANESHAYAH NAMAHA ||'}
-      </div>
+      <div className="lh-inv">|| {L.invocation} ||</div>
       <div className="lh-row">
         <img
           src={`${window.location.origin}/astrojit-logo.webp`}
@@ -182,8 +192,8 @@ export default function DailyRasiPalanPrintModal({
 
   const renderFooter = (pageLabel) => (
     <div className="page-foot">
-      <span>{dayData.date} • {isTa ? 'சுத்த திருக்கணித பஞ்சாங்கம் (லஹிரி)' : 'Suddha Thirukanitha (Lahiri Ayanamsha)'}</span>
-      <span>{isTa ? 'அஸ்ட்ரோஜித் • https://astrojit.co.in/' : 'ASTROJIT • https://astrojit.co.in/'} • {pageLabel}</span>
+      <span>{dayData.date} • {L.footerCredit}</span>
+      <span>ASTROJIT • https://astrojit.co.in/ • {pageLabel}</span>
     </div>
   );
 
@@ -198,24 +208,27 @@ export default function DailyRasiPalanPrintModal({
         </div>
       </div>
       <div className="rasi-tag">
-        {isTa ? r.tagTa : r.tagEn} • {isTa ? 'அதிபதி' : 'Lord'}: {lordLabel(r.lordEn)}
+        {isTa ? r.tagTa : r.tagEn} • {L.colLord}: {lordLabel(r.lordEn)}
       </div>
       <div className="rasi-ov">{isTa ? r.overviewTa : r.overviewEn}</div>
       <div className="areas-mini">
-        <div><strong>{isTa ? 'தொழில்' : 'Career'} ({r.scores.career}%):</strong> {isTa ? r.careerTa : r.careerEn}</div>
-        <div><strong>{isTa ? 'பணம்' : 'Finance'} ({r.scores.finance}%):</strong> {isTa ? r.financeTa : r.financeEn}</div>
-        <div><strong>{isTa ? 'குடும்பம்' : 'Family'} ({r.scores.family}%):</strong> {isTa ? r.familyTa : r.familyEn}</div>
-        <div><strong>{isTa ? 'ஆரோக்கியம்' : 'Health'} ({r.scores.health}%):</strong> {isTa ? r.healthTa : r.healthEn}</div>
+        <div><strong>{L.career} ({r.scores.career}%):</strong> {isTa ? r.careerTa : r.careerEn}</div>
+        <div><strong>{L.finance} ({r.scores.finance}%):</strong> {isTa ? r.financeTa : r.financeEn}</div>
+        <div><strong>{L.family} ({r.scores.family}%):</strong> {isTa ? r.familyTa : r.familyEn}</div>
+        <div><strong>{L.health} ({r.scores.health}%):</strong> {isTa ? r.healthTa : r.healthEn}</div>
       </div>
       <div className="nak-pills">
-        {(r.nakshatraPalans || []).map((nk) => (
-          <span
-            key={`${r.index}-${nk.index}-${nk.padaLabel}`}
-            className={`nak-pill ${nk.isPeakChandrashtamam || nk.tone === 'caution' ? 'caution' : nk.tone === 'great' ? 'great' : ''}`}
-          >
-            ★ {isTa ? nk.displayTa : nk.displayEn}: {isTa ? nk.taraNameTa : nk.taraNameEn} ({nk.rating})
-          </span>
-        ))}
+        {(r.nakshatraPalans || []).map((nk) => {
+          const disp = nk.padaLabel ? `${nakName(nk.nameEn, nk.nameTa)} (${nk.padaLabel})` : nakName(nk.nameEn, nk.nameTa);
+          return (
+            <span
+              key={`${r.index}-${nk.index}-${nk.padaLabel}`}
+              className={`nak-pill ${nk.isPeakChandrashtamam || nk.tone === 'caution' ? 'caution' : nk.tone === 'great' ? 'great' : ''}`}
+            >
+              ★ {disp}: {taraName(nk.taraNum)} ({nk.rating})
+            </span>
+          );
+        })}
       </div>
       <div className="lucky-bar">
         <span>🎨 {isTa ? r.luckyColorTa : r.luckyColorEn}</span>
@@ -237,20 +250,16 @@ export default function DailyRasiPalanPrintModal({
           <div className="flex items-center gap-2.5">
             <Printer className="w-5 h-5 text-amber-300" />
             <div>
-              <h2 className="text-sm sm:text-base font-black">
-                {isTa ? 'தினசரி ராசி பலன் — A4 அச்சு / PDF ஸ்டுடியோ' : 'Daily Rasi Palan — A4 Print / PDF Studio'}
-              </h2>
-              <p className="text-[11px] text-amber-200/90">
-                {localizedDate}
-              </p>
+              <h2 className="text-sm sm:text-base font-black">{L.modalPrintTitle}</h2>
+              <p className="text-[11px] text-amber-200/90">{localizedDate}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {[
-              { id: 'all12', icon: FileText, label: isTa ? '12 ராசி முழு புல்லட்டின் (2 பக்கம்)' : 'All 12 Rasis Bulletin (2 Pages)' },
-              { id: 'single', icon: Sparkles, label: isTa ? `தனி ராசி (${rasiLabel(activeRasi?.index || 0)})` : `Single Rasi (${rasiLabel(activeRasi?.index || 0)})` },
-              { id: 'all27', icon: Star, label: isTa ? '27 நட்சத்திர தாரா பலம் (1 பக்கம்)' : 'All 27 Nakshatras Chart (1 Page)' },
+              { id: 'all12', icon: FileText, label: L.tplAll12 },
+              { id: 'single', icon: Sparkles, label: `${L.tplSingle} (${rasiLabel(activeRasi?.index || 0)})` },
+              { id: 'all27', icon: Star, label: L.tplAll27 },
             ].map((tab) => {
               const Icon = tab.icon;
               return (
@@ -276,7 +285,7 @@ export default function DailyRasiPalanPrintModal({
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black shadow-xs cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              {isTa ? 'அச்சிடு / PDF சேமி' : 'Print / Save PDF'}
+              {L.printNow}
             </button>
 
             <button
@@ -294,46 +303,46 @@ export default function DailyRasiPalanPrintModal({
         <div className="flex-1 overflow-auto bg-slate-200/80 dark:bg-stone-950 p-4">
           <style>{PRINT_STYLES}</style>
           <div ref={printContentRef}>
-            {/* TEMPLATE A: ALL 12 RASIS (2 A4 PAGES) */}
+            {/* TEMPLATE A: ALL 12 RASIS (2 A4 PAGES — NO PART 1 / PART 2 LABELS) */}
             {template === 'all12' && (
               <>
                 <div className="a4-sheet">
                   <div>
-                    {renderLetterhead(isTa ? 'பக்கம் 1 / 2' : 'Page 1 / 2')}
+                    {renderLetterhead(`${L.page} 1 / 2`)}
                     <div className="banner">
-                      <span>✨ {isTa ? 'தினசரி 12 ராசி & நட்சத்திர பலன் (பகுதி 1: மேஷம் – கன்னி)' : 'COMPLETE DAILY RASI & NAKSHATRA PALAN (PART 1: ARIES – VIRGO)'}</span>
+                      <span>✨ {L.pdfAll12Title}</span>
                       <span className="banner-badge">{localizedDate}</span>
                     </div>
                     <div className="gocharam-strip">
-                      <span>🌙 <strong>{isTa ? 'இன்றைய சந்திரன்:' : "Today's Moon:"}</strong> {rasiLabel(dayData.moonRasiIdx)} ({isTa ? dayData.moonNakTa : dayData.moonNakEn} – {isTa ? 'பாதம்' : 'Pada'} {dayData.moonPada})</span>
-                      <span>🪐 <strong>{isTa ? 'குரு:' : 'Jupiter:'}</strong> {rasiLabel(dayData.jupRasiIdx)} • <strong>{isTa ? 'சனி:' : 'Saturn:'}</strong> {rasiLabel(dayData.satRasiIdx)}</span>
+                      <span>🌙 <strong>{L.todaysMoon}:</strong> {rasiLabel(dayData.moonRasiIdx)} ({moonNakDisplay} – {L.pada} {dayData.moonPada})</span>
+                      <span>🪐 <strong>{L.jupiter}:</strong> {rasiLabel(dayData.jupRasiIdx)} • <strong>{L.saturn}:</strong> {rasiLabel(dayData.satRasiIdx)}</span>
                     </div>
                     <div className="ch-box">
-                      <span className="ch-title">⚠️ {isTa ? 'இன்றைய சந்திராஷ்டமம்:' : "Today's Chandrashtamam:"}</span>{' '}
+                      <span className="ch-title">⚠️ {L.chToday}:</span>{' '}
                       <strong>{rasiLabel(chIdx)}</strong> ({chStars.join(', ')}) |{' '}
-                      <strong>{isTa ? 'ராசி நேரம்:' : 'Rasi Window:'}</strong> {rasiTimingStr} |{' '}
-                      <strong>★ {isTa ? 'உச்ச நட்சத்திரம்:' : 'Peak Star:'}</strong> {isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn} ({peakTimingStr})
+                      <strong>{L.rasiTiming}:</strong> {rasiTimingStr} |{' '}
+                      <strong>★ {L.peakStar}:</strong> {peakNakDisplay} ({peakTimingStr})
                       {transitionText ? <div style={{ marginTop: '2px', color: '#92400E', fontWeight: 700 }}>🔄 {transitionText}</div> : null}
                     </div>
                     <div className="grid-2x3">
                       {dayData.rasis.slice(0, 6).map((r, i) => renderRasiGridCard(r, i))}
                     </div>
                   </div>
-                  {renderFooter(isTa ? 'பக்கம் 1 / 2' : 'Page 1 / 2')}
+                  {renderFooter(`${L.page} 1 / 2`)}
                 </div>
 
                 <div className="a4-sheet">
                   <div>
-                    {renderLetterhead(isTa ? 'பக்கம் 2 / 2' : 'Page 2 / 2')}
+                    {renderLetterhead(`${L.page} 2 / 2`)}
                     <div className="banner">
-                      <span>✨ {isTa ? 'தினசரி 12 ராசி & நட்சத்திர பலன் (பகுதி 2: துலாம் – மீனம்)' : 'COMPLETE DAILY RASI & NAKSHATRA PALAN (PART 2: LIBRA – PISCES)'}</span>
+                      <span>✨ {L.pdfAll12Title}</span>
                       <span className="banner-badge">{localizedDate}</span>
                     </div>
                     <div className="grid-2x3">
                       {dayData.rasis.slice(6, 12).map((r, i) => renderRasiGridCard(r, i + 6))}
                     </div>
                   </div>
-                  {renderFooter(isTa ? 'பக்கம் 2 / 2' : 'Page 2 / 2')}
+                  {renderFooter(`${L.page} 2 / 2`)}
                 </div>
               </>
             )}
@@ -342,28 +351,28 @@ export default function DailyRasiPalanPrintModal({
             {template === 'single' && activeRasi && (
               <div className="a4-sheet">
                 <div>
-                  {renderLetterhead(isTa ? 'பக்கம் 1 / 1' : 'Page 1 / 1')}
+                  {renderLetterhead(`${L.page} 1 / 1`)}
                   <div className="banner">
-                    <span>{activeRasi.symbol} {rasiLabel(activeRasi.index)} — {isTa ? 'தினசரி ராசி & நட்சத்திர பலன்' : 'DAILY RASI & NAKSHATRA PALAN'}</span>
+                    <span>{activeRasi.symbol} {rasiLabel(activeRasi.index)} — {L.pdfSingleSubtitle}</span>
                     <span className="banner-badge">★ {activeRasi.rating} / 5</span>
                   </div>
                   <div className="gocharam-strip">
                     <span>🗓️ <strong>{localizedDate}</strong></span>
-                    <span>🌙 {rasiLabel(dayData.moonRasiIdx)} ({isTa ? dayData.moonNakTa : dayData.moonNakEn})</span>
-                    <span>{isTa ? 'அதிபதி' : 'Lord'}: <strong>{lordLabel(activeRasi.lordEn)}</strong> • {isTa ? 'சந்திரன்' : 'Moon'} {activeRasi.moonHouse}H • {isTa ? 'குரு' : 'Jup'} {activeRasi.jupHouse}H • {isTa ? 'சனி' : 'Sat'} {activeRasi.satHouse}H</span>
+                    <span>🌙 {rasiLabel(dayData.moonRasiIdx)} ({moonNakDisplay})</span>
+                    <span>{L.colLord}: <strong>{lordLabel(activeRasi.lordEn)}</strong> • {L.todaysMoon}: {activeRasi.moonHouse}H • {L.jupiter}: {activeRasi.jupHouse}H • {L.saturn}: {activeRasi.satHouse}H</span>
                   </div>
 
                   {(activeRasi.isChandrashtamam || (chTiming?.transition?.isToday && activeRasi.index === chTiming.transition.toRasiIdx)) && (
                     <div className="ch-box">
-                      <div className="ch-title">⚠️ {isTa ? 'சந்திராஷ்டம எச்சரிக்கை & நேரம்' : 'Chandrashtamam Alert & Exact Timing'}</div>
-                      {activeRasi.isChandrashtamam && <div>{isTa ? 'ராசி நேரம்:' : 'Rasi Window:'} <strong>{rasiTimingStr}</strong> | ★ {isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn}: <strong>{peakTimingStr}</strong></div>}
+                      <div className="ch-title">⚠️ {L.chAlert}</div>
+                      {activeRasi.isChandrashtamam && <div>{L.rasiTiming}: <strong>{rasiTimingStr}</strong> | ★ {peakNakDisplay}: <strong>{peakTimingStr}</strong></div>}
                       {transitionText && <div style={{ color: '#92400E', fontWeight: 700 }}>🔄 {transitionText}</div>}
                     </div>
                   )}
 
                   <div style={{ border: '1px solid #F59E0B', background: '#FFFBEB', borderRadius: '5px', padding: '8px 10px', marginBottom: '6px' }}>
                     <div style={{ fontSize: '9px', fontWeight: 900, color: '#7A1A22', marginBottom: '3px', textTransform: 'uppercase' }}>
-                      {isTa ? 'இன்றைய பொது பலன்' : "Today's Vedic Overview"} — {isTa ? activeRasi.tagTa : activeRasi.tagEn}
+                      {L.overview} — {isTa ? activeRasi.tagTa : activeRasi.tagEn}
                     </div>
                     <div style={{ fontSize: '10px', lineHeight: 1.45, color: '#1C1917' }}>
                       {isTa ? activeRasi.overviewTa : activeRasi.overviewEn}
@@ -375,10 +384,10 @@ export default function DailyRasiPalanPrintModal({
 
                   <div className="single-areas">
                     {[
-                      { t: isTa ? 'தொழில் & வியாபாரம்' : 'Career & Business', s: activeRasi.scores.career, txt: isTa ? activeRasi.careerTa : activeRasi.careerEn },
-                      { t: isTa ? 'பணம் & நிதி' : 'Finance & Wealth', s: activeRasi.scores.finance, txt: isTa ? activeRasi.financeTa : activeRasi.financeEn },
-                      { t: isTa ? 'குடும்பம் & உறவுகள்' : 'Family & Relationships', s: activeRasi.scores.family, txt: isTa ? activeRasi.familyTa : activeRasi.familyEn },
-                      { t: isTa ? 'ஆரோக்கியம் & மனநிலை' : 'Health & Vitality', s: activeRasi.scores.health, txt: isTa ? activeRasi.healthTa : activeRasi.healthEn },
+                      { t: L.career, s: activeRasi.scores.career, txt: isTa ? activeRasi.careerTa : activeRasi.careerEn },
+                      { t: L.finance, s: activeRasi.scores.finance, txt: isTa ? activeRasi.financeTa : activeRasi.financeEn },
+                      { t: L.family, s: activeRasi.scores.family, txt: isTa ? activeRasi.familyTa : activeRasi.familyEn },
+                      { t: L.health, s: activeRasi.scores.health, txt: isTa ? activeRasi.healthTa : activeRasi.healthEn },
                     ].map((a) => (
                       <div key={a.t} className="single-area">
                         <div className="single-area-head">
@@ -392,38 +401,41 @@ export default function DailyRasiPalanPrintModal({
                   </div>
 
                   <div style={{ fontSize: '9.5px', fontWeight: 900, color: '#7A1A22', marginTop: '6px' }}>
-                    ⭐ {isTa ? 'நட்சத்திர வாரியான தினசரி பலன் (தாரா பலம்)' : 'Nakshatra-wise Daily Palan (Tara Bala)'}
+                    ⭐ {L.nakPalan}
                   </div>
                   <div className="single-naks">
-                    {(activeRasi.nakshatraPalans || []).map((nk) => (
-                      <div key={`${nk.index}-${nk.padaLabel}`} className="single-nak" style={{ borderColor: nk.isPeakChandrashtamam ? '#E11D48' : '#D6D3D1', background: nk.isPeakChandrashtamam ? '#FFF1F2' : '#fff' }}>
-                        <div style={{ fontWeight: 900, color: '#7A1A22', fontSize: '9px' }}>
-                          ⭐ {isTa ? nk.displayTa : nk.displayEn} (★ {nk.rating})
+                    {(activeRasi.nakshatraPalans || []).map((nk) => {
+                      const disp = nk.padaLabel ? `${nakName(nk.nameEn, nk.nameTa)} (${nk.padaLabel})` : nakName(nk.nameEn, nk.nameTa);
+                      return (
+                        <div key={`${nk.index}-${nk.padaLabel}`} className="single-nak" style={{ borderColor: nk.isPeakChandrashtamam ? '#E11D48' : '#D6D3D1', background: nk.isPeakChandrashtamam ? '#FFF1F2' : '#fff' }}>
+                          <div style={{ fontWeight: 900, color: '#7A1A22', fontSize: '9px' }}>
+                            ⭐ {disp} (★ {nk.rating})
+                          </div>
+                          <div style={{ fontWeight: 800, color: '#92400E', margin: '2px 0' }}>
+                            {taraName(nk.taraNum)} {nk.isPeakChandrashtamam ? '⚠️ 17th' : ''}
+                          </div>
+                          <div style={{ color: '#292524' }}>{isTa ? nk.palanTa : nk.palanEn}</div>
+                          <div style={{ marginTop: '3px', fontWeight: 700, color: '#44403C' }}>
+                            💡 {isTa ? nk.tipTa : nk.tipEn}
+                          </div>
                         </div>
-                        <div style={{ fontWeight: 800, color: '#92400E', margin: '2px 0' }}>
-                          {isTa ? nk.taraNameTa : nk.taraNameEn} {nk.isPeakChandrashtamam ? '⚠️ 17th' : ''}
-                        </div>
-                        <div style={{ color: '#292524' }}>{isTa ? nk.palanTa : nk.palanEn}</div>
-                        <div style={{ marginTop: '3px', fontWeight: 700, color: '#44403C' }}>
-                          💡 {isTa ? nk.tipTa : nk.tipEn}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div className="lucky-bar" style={{ fontSize: '8.8px', padding: '6px 10px', justifyContent: 'space-between', marginTop: '6px' }}>
-                    <span>🎨 <strong>{isTa ? 'அதிர்ஷ்ட நிறம்:' : 'Lucky Color:'}</strong> {isTa ? activeRasi.luckyColorTa : activeRasi.luckyColorEn}</span>
-                    <span>🔢 <strong>{isTa ? 'எண்:' : 'Number:'}</strong> {activeRasi.luckyNumber}</span>
-                    <span>⏰ <strong>{isTa ? 'நல்ல நேரம்:' : 'Lucky Time:'}</strong> {activeRasi.luckyTime}</span>
-                    <span>🧭 <strong>{isTa ? 'திசை:' : 'Direction:'}</strong> {dirLabel(activeRasi.luckyDirEn)}</span>
+                    <span>🎨 <strong>{L.color}:</strong> {isTa ? activeRasi.luckyColorTa : activeRasi.luckyColorEn}</span>
+                    <span>🔢 <strong>{L.number}:</strong> {activeRasi.luckyNumber}</span>
+                    <span>⏰ <strong>{L.time}:</strong> {activeRasi.luckyTime}</span>
+                    <span>🧭 <strong>{L.direction}:</strong> {dirLabel(activeRasi.luckyDirEn)}</span>
                   </div>
 
                   <div style={{ border: '1px solid #7A1A22', background: '#FDF2F2', borderRadius: '5px', padding: '7px 10px', marginTop: '6px', fontSize: '9px' }}>
-                    <strong style={{ color: '#7A1A22' }}>🙏 {isTa ? 'இன்றைய எளிய பரிகாரம் & வழிபாடு:' : "Today's Simple Vedic Remedy:"}</strong>{' '}
+                    <strong style={{ color: '#7A1A22' }}>🙏 {L.remedy}:</strong>{' '}
                     <span>{isTa ? activeRasi.remedyTa : activeRasi.remedyEn}</span>
                   </div>
                 </div>
-                {renderFooter(isTa ? 'பக்கம் 1 / 1' : 'Page 1 / 1')}
+                {renderFooter(`${L.page} 1 / 1`)}
               </div>
             )}
 
@@ -431,25 +443,25 @@ export default function DailyRasiPalanPrintModal({
             {template === 'all27' && (
               <div className="a4-sheet">
                 <div>
-                  {renderLetterhead(isTa ? 'பக்கம் 1 / 1' : 'Page 1 / 1')}
+                  {renderLetterhead(`${L.page} 1 / 1`)}
                   <div className="banner">
-                    <span>⭐ {isTa ? '27 நட்சத்திர தினசரி தாரா பலம் & சந்திராஷ்டம அட்டவணை' : 'ALL 27 NAKSHATRAS DAILY TARA BALA & CHANDRASHTAMAM CHART'}</span>
+                    <span>⭐ {L.pdfAll27Title}</span>
                     <span className="banner-badge">{localizedDate}</span>
                   </div>
                   <div className="gocharam-strip">
-                    <span>🌙 <strong>{isTa ? 'இன்றைய நட்சத்திரம்:' : "Today's Transit Star:"}</strong> {isTa ? dayData.moonNakTa : dayData.moonNakEn} ({rasiLabel(dayData.moonRasiIdx)})</span>
-                    <span>⚠️ <strong>{isTa ? 'உச்ச சந்திராஷ்டம நட்சத்திரம்:' : 'Peak Chandrashtamam Star:'}</strong> {isTa ? dayData.peakChandrashtamaNakTa : dayData.peakChandrashtamaNakEn} ({peakTimingStr})</span>
+                    <span>🌙 <strong>{L.todaysStar}:</strong> {moonNakDisplay} ({rasiLabel(dayData.moonRasiIdx)})</span>
+                    <span>⚠️ <strong>{L.peakStar}:</strong> {peakNakDisplay} ({peakTimingStr})</span>
                   </div>
                   <table className="tbl-27">
                     <thead>
                       <tr>
                         <th style={{ width: '4%' }}>#</th>
-                        <th style={{ width: '16%' }}>{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</th>
-                        <th style={{ width: '13%' }}>{isTa ? 'ராசி' : 'Rasi'}</th>
-                        <th style={{ width: '10%' }}>{isTa ? 'அதிபதி' : 'Lord'}</th>
-                        <th style={{ width: '16%' }}>{isTa ? 'தாரா பலம்' : 'Tara Bala'}</th>
+                        <th style={{ width: '16%' }}>{L.colNakshatra}</th>
+                        <th style={{ width: '13%' }}>{L.colRasi}</th>
+                        <th style={{ width: '10%' }}>{L.colLord}</th>
+                        <th style={{ width: '16%' }}>{L.colTara}</th>
                         <th style={{ width: '7%' }}>★</th>
-                        <th style={{ width: '34%' }}>{isTa ? 'இன்றைய வழிகாட்டுதல்' : 'Daily Guidance'}</th>
+                        <th style={{ width: '34%' }}>{L.colGuidance}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -460,11 +472,11 @@ export default function DailyRasiPalanPrintModal({
                         >
                           <td>{i + 1}</td>
                           <td style={{ fontWeight: 800, color: '#7A1A22' }}>
-                            {isTa ? nk.nameTa : nk.nameEn}{nk.isPeakChandrashtamam ? ' ⚠️' : ''}
+                            {nakName(nk.nameEn, nk.nameTa)}{nk.isPeakChandrashtamam ? ' ⚠️' : ''}
                           </td>
                           <td>{rasiLabel(nk.primaryRasiIdx).split(' ')[0]}</td>
                           <td>{lordLabel(nk.lordEn)}</td>
-                          <td style={{ fontWeight: 700 }}>{isTa ? nk.taraNameTa : nk.taraNameEn}</td>
+                          <td style={{ fontWeight: 700 }}>{taraName(nk.taraNum)}</td>
                           <td style={{ fontWeight: 800 }}>{nk.rating}</td>
                           <td>{isTa ? nk.tipTa : nk.tipEn}</td>
                         </tr>
@@ -472,7 +484,7 @@ export default function DailyRasiPalanPrintModal({
                     </tbody>
                   </table>
                 </div>
-                {renderFooter(isTa ? 'பக்கம் 1 / 1' : 'Page 1 / 1')}
+                {renderFooter(`${L.page} 1 / 1`)}
               </div>
             )}
           </div>

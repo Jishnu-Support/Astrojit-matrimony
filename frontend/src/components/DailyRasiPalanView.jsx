@@ -21,7 +21,8 @@ import {
   RASI_NAKSHATRAS_MAP,
   RASI_NAKSHATRAS_TA_MAP,
   CHANDRASHTAMAM_UI,
-  NAKSHATRA_PALAN_UI
+  NAKSHATRA_PALAN_UI,
+  BROADCAST_PRINT_UI
 } from '../utils/dailyRasiPalanEngine';
 
 const LOCALE_BY_LANG = {
@@ -61,6 +62,7 @@ export default function DailyRasiPalanView() {
   const ui = RASI_PALAN_UI[lang] || RASI_PALAN_UI.en;
   const chUi = CHANDRASHTAMAM_UI[lang] || CHANDRASHTAMAM_UI.en;
   const nkUi = NAKSHATRA_PALAN_UI[lang] || NAKSHATRA_PALAN_UI.en;
+  const bpUi = BROADCAST_PRINT_UI[lang] || BROADCAST_PRINT_UI.en;
   const { calculatedHoroscope } = useClientBirth();
 
   const [viewMode, setViewMode] = useState('rasi'); // 'rasi' | 'nakshatra'
@@ -133,8 +135,8 @@ export default function DailyRasiPalanView() {
   const handleCopy = async () => {
     const txt =
       viewMode === 'nakshatra'
-        ? buildNakshatraPalanWhatsAppText(dayData, activeNak, isTa)
-        : buildRasiPalanWhatsAppText(dayData, activeRasi, isTa);
+        ? buildNakshatraPalanWhatsAppText(dayData, activeNak, lang)
+        : buildRasiPalanWhatsAppText(dayData, activeRasi, lang);
     try {
       await navigator.clipboard.writeText(txt);
       setCopied(true);
@@ -145,8 +147,8 @@ export default function DailyRasiPalanView() {
   const handleWhatsAppShare = () => {
     const txt =
       viewMode === 'nakshatra'
-        ? buildNakshatraPalanWhatsAppText(dayData, activeNak, isTa)
-        : buildRasiPalanWhatsAppText(dayData, activeRasi, isTa);
+        ? buildNakshatraPalanWhatsAppText(dayData, activeNak, lang)
+        : buildRasiPalanWhatsAppText(dayData, activeRasi, lang);
     window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -225,7 +227,7 @@ export default function DailyRasiPalanView() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black shadow-xs cursor-pointer transition-colors"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                {isTa ? 'WhatsApp 12 ராசி பலன்' : 'WhatsApp All 12 Rasis'}
+                {bpUi.btnWaAll12}
               </button>
               <button
                 type="button"
@@ -236,7 +238,7 @@ export default function DailyRasiPalanView() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-xs cursor-pointer transition-colors"
               >
                 <Printer className="w-3.5 h-3.5" />
-                {isTa ? 'A4 அச்சு / PDF (12 ராசி)' : 'A4 Print / PDF (All 12)'}
+                {bpUi.btnPrintAll12}
               </button>
             </div>
           </div>
@@ -960,7 +962,7 @@ export default function DailyRasiPalanView() {
                 <MessageCircle className="w-5 h-5 text-emerald-200" />
                 <div>
                   <h2 className="text-sm sm:text-base font-black">
-                    {isTa ? 'WhatsApp தினசரி 12 ராசி & நட்சத்திர பலன்' : 'WhatsApp Daily All-12-Rasi & 27-Nakshatra Broadcast'}
+                    {bpUi.modalWaTitle}
                   </h2>
                   <p className="text-[11px] text-emerald-100/90">{localizedDate}</p>
                 </div>
@@ -977,7 +979,6 @@ export default function DailyRasiPalanView() {
             <div className="p-4 overflow-y-auto">
               <DailyRasiPalanBroadcastPanel
                 initialDate={selectedDate}
-                initialLang={lang}
                 dayData={dayData}
                 onOpenPrintStudio={() => {
                   setWaBroadcastOpen(false);
@@ -997,7 +998,6 @@ export default function DailyRasiPalanView() {
           onClose={() => setPrintModalOpen(false)}
           dayData={dayData}
           activeRasi={activeRasi}
-          lang={lang}
           localizedDate={localizedDate}
           initialTemplate={printTemplate}
         />

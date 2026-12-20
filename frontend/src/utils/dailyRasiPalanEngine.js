@@ -7,6 +7,446 @@
 
 import * as Astronomy from 'astronomy-engine';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS, N } from './thirukanithaEngine.js';
+import { localizePanchangValue } from './multiLangDict.js';
+
+export const TARA_NAMES_6 = {
+  1: { en: 'Janma Tara', ta: 'ஜென்ம தாரை', hi: 'जन्म तारा', kn: 'ಜನ್ಮ ತಾರಾ', te: 'జన్మ తార', bn: 'জন্ম তারা' },
+  2: { en: 'Sampat Tara', ta: 'சம்பத்து தாரை', hi: 'संपत तारा', kn: 'ಸಂಪತ್ ತಾರಾ', te: 'సంపత్ తార', bn: 'সম্পদ তারা' },
+  3: { en: 'Vipat Tara', ta: 'விபத்து தாரை', hi: 'विपत तारा', kn: 'ವಿಪತ್ ತಾರಾ', te: 'విపత్ తార', bn: 'বিপদ তারা' },
+  4: { en: 'Kshema Tara', ta: 'க்ஷேம தாரை', hi: 'क्षेम तारा', kn: 'ಕ್ಷೇಮ ತಾರಾ', te: 'క్షేమ తార', bn: 'ক্ষেম তারা' },
+  5: { en: 'Pratyak Tara', ta: 'பிரத்யக்கு தாரை', hi: 'प्रत्यक तारा', kn: 'ಪ್ರತ್ಯಕ್ ತಾರಾ', te: 'ప్రత్యక్ తార', bn: 'প্রত্যক তারা' },
+  6: { en: 'Sadhaka Tara', ta: 'சாதக தாரை', hi: 'साधक तारा', kn: 'ಸಾಧಕ ತಾರಾ', te: 'సాధక తార', bn: 'সাধক তারা' },
+  7: { en: 'Vadha (Naidhana) Tara', ta: 'வத தாரை', hi: 'वध (नैधन) तारा', kn: 'ವಧ (ನೈಧನ) ತಾರಾ', te: 'వధ (నైధన) తార', bn: 'বধ (নৈধন) তারা' },
+  8: { en: 'Mitra Tara', ta: 'மைத்ர தாரை', hi: 'मित्र तारा', kn: 'ಮಿತ್ರ ತಾರಾ', te: 'మిత్ర తార', bn: 'মিত্র তারা' },
+  9: { en: 'Parama Mitra Tara', ta: 'பரம மைத்ர தாரை', hi: 'परम मित्र तारा', kn: 'ಪರಮ ಮಿತ್ರ ತಾರಾ', te: 'పరమ మిత్ర తార', bn: 'পরম মিত্র তারা' },
+};
+
+export function localizeNakshatraName(enName, taName, lang = 'en') {
+  if (lang === 'ta') return taName || enName || '';
+  if (lang === 'en') return enName || '';
+  return localizePanchangValue(enName || '', lang);
+}
+
+export function getLocalizedTaraName(taraNum, lang = 'en') {
+  return TARA_NAMES_6[taraNum]?.[lang] || TARA_NAMES_6[taraNum]?.en || '';
+}
+
+export const BROADCAST_PRINT_UI = {
+  en: {
+    invocation: 'Om Sri Ganeshaya Namah',
+    waDetailedTitle: 'ASTROJIT COMPLETE DAILY RASI & NAKSHATRA PALAN',
+    waCompactTitle: 'ASTROJIT DAILY 12 RASI PALAN',
+    waSingleRasiTitle: 'ASTROJIT DAILY RASI & NAKSHATRA PALAN',
+    waSingleNakTitle: 'ASTROJIT DAILY NAKSHATRA PALAN',
+    waAll27Title: 'ASTROJIT ALL 27 NAKSHATRAS DAILY TARA BALA',
+    pdfAll12Title: 'COMPLETE DAILY RASI & NAKSHATRA PALAN',
+    pdfSingleSubtitle: 'DAILY RASI & NAKSHATRA PALAN',
+    pdfAll27Title: 'ALL 27 NAKSHATRAS DAILY TARA BALA & CHANDRASHTAMAM CHART',
+    date: 'Date',
+    todaysMoon: "Today's Moon",
+    todaysStar: "Today's Transit Star",
+    pada: 'Pada',
+    gocharam: 'Gocharam',
+    jupiter: 'Jupiter',
+    saturn: 'Saturn',
+    chAlert: 'CHANDRASHTAMAM ALERT',
+    chToday: "Today's Chandrashtamam",
+    affectedRasi: 'Affected Rasi',
+    rasiTiming: 'Rasi Timing',
+    affectedStars: 'Affected Stars',
+    peakStar: 'Peak Star',
+    peakTag: 'Peak Chandrashtamam',
+    status: 'Status',
+    activeWindow: 'Active Window',
+    overview: 'Overview',
+    career: 'Career',
+    finance: 'Finance',
+    family: 'Family',
+    health: 'Health',
+    nakPalan: 'Nakshatra Palan (Tara Bala)',
+    taraBala: 'Tara Bala',
+    birthStar: 'Birth Star',
+    guidance: 'Key Guidance',
+    color: 'Color',
+    number: 'No',
+    direction: 'Dir',
+    time: 'Time',
+    remedy: 'Remedy',
+    brandTagline: 'ASTROJIT — Traditional Thirukanitha Vedic Astrology',
+    footerCredit: 'Suddha Thirukanitha (Lahiri Ayanamsha)',
+    page: 'Page',
+    btnWaAll12: 'WhatsApp All 12 Rasis',
+    btnPrintAll12: 'A4 Print / PDF (All 12)',
+    modalWaTitle: 'WhatsApp Daily All-12-Rasi & 27-Nakshatra Broadcast',
+    modalPrintTitle: 'Daily Rasi Palan — A4 Print / PDF Studio',
+    tabDetailed: 'Detailed All 12 Rasis',
+    tabCompact: 'Compact 12 Rasis (Group)',
+    tabAll27: 'All 27 Nakshatras',
+    optNakshatras: 'Include Nakshatra Tara Bala',
+    optChandrashtamam: 'Include Chandrashtamam Alert & Timings',
+    optBrand: 'Include Astrologer / Centre Branding',
+    chars: 'chars',
+    waPreviewTitle: 'Live WhatsApp Broadcast Preview',
+    openPrintStudio: 'A4 Print / PDF Studio',
+    copyBroadcast: 'Copy Full Broadcast',
+    copied: 'Copied!',
+    shareWa: 'Share on WhatsApp',
+    printNow: 'Print / Save PDF',
+    tplAll12: 'All 12 Rasis Bulletin (2 Pages)',
+    tplSingle: 'Single Rasi',
+    tplAll27: 'All 27 Nakshatras Chart (1 Page)',
+    colNakshatra: 'Nakshatra',
+    colRasi: 'Rasi',
+    colLord: 'Lord',
+    colTara: 'Tara Bala',
+    colGuidance: 'Daily Guidance',
+  },
+  ta: {
+    invocation: 'ஓம் ஸ்ரீ கணேசாய நமஹ',
+    waDetailedTitle: 'அஸ்ட்ரோஜித் முழுமையான தினசரி ராசி & நட்சத்திர பலன்',
+    waCompactTitle: 'அஸ்ட்ரோஜித் தினசரி 12 ராசி பலன்',
+    waSingleRasiTitle: 'அஸ்ட்ரோஜித் தினசரி ராசி & நட்சத்திர பலன்',
+    waSingleNakTitle: 'அஸ்ட்ரோஜித் தினசரி நட்சத்திர பலன்',
+    waAll27Title: 'அஸ்ட்ரோஜித் 27 நட்சத்திர தினசரி தாரா பலம்',
+    pdfAll12Title: 'முழுமையான தினசரி 12 ராசி & நட்சத்திர பலன்',
+    pdfSingleSubtitle: 'தினசரி ராசி & நட்சத்திர பலன்',
+    pdfAll27Title: '27 நட்சத்திர தினசரி தாரா பலம் & சந்திராஷ்டம அட்டவணை',
+    date: 'தேதி',
+    todaysMoon: 'இன்றைய சந்திரன்',
+    todaysStar: 'இன்றைய கோசார நட்சத்திரம்',
+    pada: 'பாதம்',
+    gocharam: 'கோசாரம்',
+    jupiter: 'குரு',
+    saturn: 'சனி',
+    chAlert: 'இன்றைய சந்திராஷ்டமம் எச்சரிக்கை',
+    chToday: 'இன்றைய சந்திராஷ்டமம்',
+    affectedRasi: 'ராசி',
+    rasiTiming: 'ராசி நேரம்',
+    affectedStars: 'நட்சத்திரங்கள்',
+    peakStar: 'உச்ச நட்சத்திரம்',
+    peakTag: 'உச்ச சந்திராஷ்டமம்',
+    status: 'நிலை',
+    activeWindow: 'சந்திராஷ்டம நேரம்',
+    overview: 'பொது பலன்',
+    career: 'தொழில்',
+    finance: 'பணம்',
+    family: 'குடும்பம்',
+    health: 'ஆரோக்கியம்',
+    nakPalan: 'நட்சத்திர பலன் (தாரா பலம்)',
+    taraBala: 'தாரா பலம்',
+    birthStar: 'நட்சத்திரம்',
+    guidance: 'வழிகாட்டுதல்',
+    color: 'நிறம்',
+    number: 'எண்',
+    direction: 'திசை',
+    time: 'நல்ல நேரம்',
+    remedy: 'பரிகாரம்',
+    brandTagline: 'அஸ்ட்ரோஜித் — பாரம்பரிய சுத்த திருக்கணித ஜோதிட தளம்',
+    footerCredit: 'சுத்த திருக்கணித பஞ்சாங்கம் (லஹிரி)',
+    page: 'பக்கம்',
+    btnWaAll12: 'WhatsApp 12 ராசி பலன்',
+    btnPrintAll12: 'A4 அச்சு / PDF (12 ராசி)',
+    modalWaTitle: 'WhatsApp தினசரி 12 ராசி & 27 நட்சத்திர பலன்',
+    modalPrintTitle: 'தினசரி ராசி பலன் — A4 அச்சு / PDF ஸ்டுடியோ',
+    tabDetailed: 'முழு 12 ராசி + நட்சத்திரம்',
+    tabCompact: 'சுருக்க 12 ராசி (குழு)',
+    tabAll27: '27 நட்சத்திர தாரா பலம்',
+    optNakshatras: 'நட்சத்திர தாரா பலம் சேர்',
+    optChandrashtamam: 'சந்திராஷ்டம எச்சரிக்கை & நேரம்',
+    optBrand: 'ஜோதிடர் / மைய விபரம் சேர்',
+    chars: 'எழுத்துக்கள்',
+    waPreviewTitle: 'WhatsApp நேரடி முன்னோட்டம்',
+    openPrintStudio: 'A4 அச்சு / PDF ஸ்டுடியோ',
+    copyBroadcast: 'முழு செய்தியை நகலெடு',
+    copied: 'நகலெடுக்கப்பட்டது!',
+    shareWa: 'WhatsApp-இல் பகிர்',
+    printNow: 'அச்சிடு / PDF சேமி',
+    tplAll12: '12 ராசி முழு புல்லட்டின் (2 பக்கம்)',
+    tplSingle: 'தனி ராசி',
+    tplAll27: '27 நட்சத்திர தாரா பலம் (1 பக்கம்)',
+    colNakshatra: 'நட்சத்திரம்',
+    colRasi: 'ராசி',
+    colLord: 'அதிபதி',
+    colTara: 'தாரா பலம்',
+    colGuidance: 'இன்றைய வழிகாட்டுதல்',
+  },
+  hi: {
+    invocation: 'ॐ श्री गणेशाय नमः',
+    waDetailedTitle: 'एस्ट्रोजित संपूर्ण दैनिक राशि और नक्षत्र फल',
+    waCompactTitle: 'एस्ट्रोजित दैनिक 12 राशिफल',
+    waSingleRasiTitle: 'एस्ट्रोजित दैनिक राशि और नक्षत्र फल',
+    waSingleNakTitle: 'एस्ट्रोजित दैनिक नक्षत्र फल',
+    waAll27Title: 'एस्ट्रोजित 27 नक्षत्र दैनिक तारा बल',
+    pdfAll12Title: 'संपूर्ण दैनिक 12 राशि और नक्षत्र फल',
+    pdfSingleSubtitle: 'दैनिक राशि और नक्षत्र फल',
+    pdfAll27Title: '27 नक्षत्र दैनिक तारा बल एवं चंद्राष्टम तालिका',
+    date: 'दिनांक',
+    todaysMoon: 'आज का चंद्रमा',
+    todaysStar: 'आज का गोचर नक्षत्र',
+    pada: 'पाद',
+    gocharam: 'गोचर',
+    jupiter: 'गुरु',
+    saturn: 'शनि',
+    chAlert: 'आज का चंद्राष्टम अलर्ट',
+    chToday: 'आज का चंद्राष्टम',
+    affectedRasi: 'प्रभावित राशि',
+    rasiTiming: 'राशि समय',
+    affectedStars: 'प्रभावित नक्षत्र',
+    peakStar: 'शीर्ष नक्षत्र',
+    peakTag: 'शीर्ष चंद्राष्टम',
+    status: 'स्थिति',
+    activeWindow: 'चंद्राष्टम समय',
+    overview: 'सामान्य फल',
+    career: 'करियर',
+    finance: 'धन',
+    family: 'परिवार',
+    health: 'स्वास्थ्य',
+    nakPalan: 'नक्षत्र फल (तारा बल)',
+    taraBala: 'तारा बल',
+    birthStar: 'जन्म नक्षत्र',
+    guidance: 'मुख्य मार्गदर्शन',
+    color: 'शुभ रंग',
+    number: 'अंक',
+    direction: 'दिशा',
+    time: 'शुभ समय',
+    remedy: 'उपाय',
+    brandTagline: 'एस्ट्रोजित — पारंपरिक शुद्ध तिरुकणित वैदिक ज्योतिष',
+    footerCredit: 'शुद्ध तिरुकणित पंचांग (लहिरी अयनांश)',
+    page: 'पृष्ठ',
+    btnWaAll12: 'WhatsApp 12 राशिफल',
+    btnPrintAll12: 'A4 प्रिंट / PDF (सभी 12)',
+    modalWaTitle: 'WhatsApp दैनिक 12 राशि और 27 नक्षत्र प्रसारण',
+    modalPrintTitle: 'दैनिक राशिफल — A4 प्रिंट / PDF स्टूडियो',
+    tabDetailed: 'विस्तृत 12 राशि + नक्षत्र',
+    tabCompact: 'संक्षिप्त 12 राशि (ग्रुप)',
+    tabAll27: 'सभी 27 नक्षत्र तारा बल',
+    optNakshatras: 'नक्षत्र तारा बल शामिल करें',
+    optChandrashtamam: 'चंद्राष्टम अलर्ट और समय शामिल करें',
+    optBrand: 'ज्योतिषी / केंद्र ब्रांडिंग शामिल करें',
+    chars: 'अक्षर',
+    waPreviewTitle: 'लाइव WhatsApp प्रसारण पूर्वावलोकन',
+    openPrintStudio: 'A4 प्रिंट / PDF स्टूडियो',
+    copyBroadcast: 'पूरा संदेश कॉपी करें',
+    copied: 'कॉपी किया गया!',
+    shareWa: 'WhatsApp पर साझा करें',
+    printNow: 'प्रिंट / PDF सहेजें',
+    tplAll12: 'सभी 12 राशि बुलेटिन (2 पृष्ठ)',
+    tplSingle: 'एकल राशि',
+    tplAll27: 'सभी 27 नक्षत्र चार्ट (1 पृष्ठ)',
+    colNakshatra: 'नक्षत्र',
+    colRasi: 'राशि',
+    colLord: 'स्वामी',
+    colTara: 'तारा बल',
+    colGuidance: 'दैनिक मार्गदर्शन',
+  },
+  kn: {
+    invocation: 'ಓಂ ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ',
+    waDetailedTitle: 'ಆಸ್ಟ್ರೋಜಿತ್ ಸಂಪೂರ್ಣ ದೈನಂದಿನ ರಾಶಿ ಮತ್ತು ನಕ್ಷತ್ರ ಫಲ',
+    waCompactTitle: 'ಆಸ್ಟ್ರೋಜಿತ್ ದೈನಂದಿನ 12 ರಾಶಿ ಭವಿಷ್ಯ',
+    waSingleRasiTitle: 'ಆಸ್ಟ್ರೋಜಿತ್ ದೈನಂದಿನ ರಾಶಿ ಮತ್ತು ನಕ್ಷತ್ರ ಫಲ',
+    waSingleNakTitle: 'ಆಸ್ಟ್ರೋಜಿತ್ ದೈನಂದಿನ ನಕ್ಷತ್ರ ಫಲ',
+    waAll27Title: 'ಆಸ್ಟ್ರೋಜಿತ್ 27 ನಕ್ಷತ್ರ ದೈನಂದಿನ ತಾರಾ ಬಲ',
+    pdfAll12Title: 'ಸಂಪೂರ್ಣ ದೈನಂದಿನ 12 ರಾಶಿ ಮತ್ತು ನಕ್ಷತ್ರ ಫಲ',
+    pdfSingleSubtitle: 'ದೈನಂದಿನ ರಾಶಿ ಮತ್ತು ನಕ್ಷತ್ರ ಫಲ',
+    pdfAll27Title: '27 ನಕ್ಷತ್ರ ದೈನಂದಿನ ತಾರಾ ಬಲ ಮತ್ತು ಚಂದ್ರಾಷ್ಟಮ ಪಟ್ಟಿ',
+    date: 'ದಿನಾಂಕ',
+    todaysMoon: 'ಇಂದಿನ ಚಂದ್ರ',
+    todaysStar: 'ಇಂದಿನ ಗೋಚಾರ ನಕ್ಷತ್ರ',
+    pada: 'ಪಾದ',
+    gocharam: 'ಗೋಚಾರ',
+    jupiter: 'ಗುರು',
+    saturn: 'ಶನಿ',
+    chAlert: 'ಇಂದಿನ ಚಂದ್ರಾಷ್ಟಮ ಎಚ್ಚರಿಕೆ',
+    chToday: 'ಇಂದಿನ ಚಂದ್ರಾಷ್ಟಮ',
+    affectedRasi: 'ಪ್ರಭಾವಿತ ರಾಶಿ',
+    rasiTiming: 'ರಾಶಿ ಸಮಯ',
+    affectedStars: 'ಪ್ರಭಾವಿತ ನಕ್ಷತ್ರಗಳು',
+    peakStar: 'ಗರಿಷ್ಠ ನಕ್ಷತ್ರ',
+    peakTag: 'ಗರಿಷ್ಠ ಚಂದ್ರಾಷ್ಟಮ',
+    status: 'ಸ್ಥಿತಿ',
+    activeWindow: 'ಚಂದ್ರಾಷ್ಟಮ ಸಮಯ',
+    overview: 'ಸಾಮಾನ್ಯ ಫಲ',
+    career: 'ವೃತ್ತಿ',
+    finance: 'ಹಣಕಾಸು',
+    family: 'ಕುಟುಂಬ',
+    health: 'ಆರೋಗ್ಯ',
+    nakPalan: 'ನಕ್ಷತ್ರ ಫಲ (ತಾರಾ ಬಲ)',
+    taraBala: 'ತಾರಾ ಬಲ',
+    birthStar: 'ಜನ್ಮ ನಕ್ಷತ್ರ',
+    guidance: 'ಮುಖ್ಯ ಮಾರ್ಗದರ್ಶನ',
+    color: 'ಬಣ್ಣ',
+    number: 'ಸಂಖ್ಯೆ',
+    direction: 'ದಿಕ್ಕು',
+    time: 'ಶುಭ ಸಮಯ',
+    remedy: 'ಪರಿಹಾರ',
+    brandTagline: 'ಆಸ್ಟ್ರೋಜಿತ್ — ಸಾಂಪ್ರದಾಯಿಕ ಶುದ್ಧ ತಿರುಕಣಿತ ವೈದಿಕ ಜ್ಯೋತಿಷ್ಯ',
+    footerCredit: 'ಶುದ್ಧ ತಿರುಕಣಿತ ಪಂಚಾಂಗ (ಲಹಿರಿ ಅಯನಾಂಶ)',
+    page: 'ಪುಟ',
+    btnWaAll12: 'WhatsApp 12 ರಾಶಿ ಫಲ',
+    btnPrintAll12: 'A4 ಪ್ರಿಂಟ್ / PDF (12 ರಾಶಿ)',
+    modalWaTitle: 'WhatsApp ದೈನಂದಿನ 12 ರಾಶಿ ಮತ್ತು 27 ನಕ್ಷತ್ರ ಪ್ರಸಾರ',
+    modalPrintTitle: 'ದೈನಂದಿನ ರಾಶಿ ಭವಿಷ್ಯ — A4 ಪ್ರಿಂಟ್ / PDF ಸ್ಟುಡಿಯೋ',
+    tabDetailed: 'ವಿವರವಾದ 12 ರಾಶಿ + ನಕ್ಷತ್ರ',
+    tabCompact: 'ಸಂಕ್ಷಿಪ್ತ 12 ರಾಶಿ (ಗುಂಪು)',
+    tabAll27: 'ಎಲ್ಲಾ 27 ನಕ್ಷತ್ರ ತಾರಾ ಬಲ',
+    optNakshatras: 'ನಕ್ಷತ್ರ ತಾರಾ ಬಲ ಸೇರಿಸಿ',
+    optChandrashtamam: 'ಚಂದ್ರಾಷ್ಟಮ ಎಚ್ಚರಿಕೆ ಮತ್ತು ಸಮಯ ಸೇರಿಸಿ',
+    optBrand: 'ಜ್ಯೋತಿಷಿ / ಕೇಂದ್ರ ವಿವರ ಸೇರಿಸಿ',
+    chars: 'ಅಕ್ಷರಗಳು',
+    waPreviewTitle: 'ನೇರ WhatsApp ಪ್ರಸಾರ ಪೂರ್ವವೀಕ್ಷಣೆ',
+    openPrintStudio: 'A4 ಪ್ರಿಂಟ್ / PDF ಸ್ಟುಡಿಯೋ',
+    copyBroadcast: 'ಪೂರ್ಣ ಸಂದೇಶ ನಕಲಿಸಿ',
+    copied: 'ನಕಲಿಸಲಾಗಿದೆ!',
+    shareWa: 'WhatsApp ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ',
+    printNow: 'ಮುದ್ರಿಸಿ / PDF ಉಳಿಸಿ',
+    tplAll12: 'ಎಲ್ಲಾ 12 ರಾಶಿ ಬುಲೆಟಿನ್ (2 ಪುಟ)',
+    tplSingle: 'ಒಂದು ರಾಶಿ',
+    tplAll27: '27 ನಕ್ಷತ್ರ ತಾರಾ ಬಲ ಪಟ್ಟಿ (1 ಪುಟ)',
+    colNakshatra: 'ನಕ್ಷತ್ರ',
+    colRasi: 'ರಾಶಿ',
+    colLord: 'ಅಧಿಪತಿ',
+    colTara: 'ತಾರಾ ಬಲ',
+    colGuidance: 'ದೈನಂದಿನ ಮಾರ್ಗದರ್ಶನ',
+  },
+  te: {
+    invocation: 'ఓం శ్రీ గణేశాయ నమః',
+    waDetailedTitle: 'ఆస్ట్రోజిత్ సంపూర్ణ దినఫలాలు (రాశి & నక్షత్ర ఫలాలు)',
+    waCompactTitle: 'ఆస్ట్రోజిత్ దినఫలాలు (12 రాశులు)',
+    waSingleRasiTitle: 'ఆస్ట్రోజిత్ దినఫలాలు (రాశి & నక్షత్రం)',
+    waSingleNakTitle: 'ఆస్ట్రోజిత్ దైనందిన నక్షత్ర ఫలం',
+    waAll27Title: 'ఆస్ట్రోజిత్ 27 నక్షత్రాల నేటి తారా బలం',
+    pdfAll12Title: 'సంపూర్ణ దినఫలాలు — 12 రాశులు & నక్షత్ర ఫలాలు',
+    pdfSingleSubtitle: 'దైనందిన రాశి & నక్షత్ర ఫలం',
+    pdfAll27Title: '27 నక్షత్రాల నేటి తారా బలం & చంద్రాష్టమ పట్టిక',
+    date: 'తేదీ',
+    todaysMoon: 'నేటి చంద్రుడు',
+    todaysStar: 'నేటి గోచార నక్షత్రం',
+    pada: 'పాదం',
+    gocharam: 'గోచారం',
+    jupiter: 'గురువు',
+    saturn: 'శని',
+    chAlert: 'నేటి చంద్రాష్టమ హెచ్చరిక',
+    chToday: 'నేటి చంద్రాష్టమం',
+    affectedRasi: 'ప్రభావిత రాశి',
+    rasiTiming: 'రాశి సమయం',
+    affectedStars: 'ప్రభావిత నక్షత్రాలు',
+    peakStar: 'ప్రధాన నక్షత్రం',
+    peakTag: 'ప్రధాన చంద్రాష్టమం',
+    status: 'స్థితి',
+    activeWindow: 'చంద్రాష్టమ సమయం',
+    overview: 'సాధారణ ఫలం',
+    career: 'ఉద్యోగం',
+    finance: 'ధనం',
+    family: 'కుటుంబం',
+    health: 'ఆరోగ్యం',
+    nakPalan: 'నక్షత్ర ఫలం (తారా బలం)',
+    taraBala: 'తారా బలం',
+    birthStar: 'జన్మ నక్షత్రం',
+    guidance: 'ముఖ్య సూచన',
+    color: 'రంగు',
+    number: 'సంఖ్య',
+    direction: 'దిశ',
+    time: 'శుభ సమయం',
+    remedy: 'పరిహారం',
+    brandTagline: 'ఆస్ట్రోజిత్ — సాంప్రదాయ శుద్ధ తిరుకణిత వైదిక జ్యోతిష్యం',
+    footerCredit: 'శుద్ధ తిరుకణిత పంచాంగం (లహిరి అయనాంశం)',
+    page: 'పేజీ',
+    btnWaAll12: 'WhatsApp 12 రాశి ఫలాలు',
+    btnPrintAll12: 'A4 ప్రింట్ / PDF (12 రాశులు)',
+    modalWaTitle: 'WhatsApp నేటి 12 రాశులు & 27 నక్షత్రాల సందేశం',
+    modalPrintTitle: 'దినఫలాలు — A4 ప్రింట్ / PDF స్టూడియో',
+    tabDetailed: 'వివరమైన 12 రాశులు + నక్షత్రాలు',
+    tabCompact: 'సంక్షిప్త 12 రాశులు (గ్రూప్)',
+    tabAll27: 'అన్ని 27 నక్షత్రాల తారా బలం',
+    optNakshatras: 'నక్షత్ర తారా బలం చేర్చండి',
+    optChandrashtamam: 'చంద్రాష్టమ హెచ్చరిక & సమయం చేర్చండి',
+    optBrand: 'జ్యోతిష్యుల / కేంద్రం వివరాలు చేర్చండి',
+    chars: 'అక్షరాలు',
+    waPreviewTitle: 'లైవ్ WhatsApp ప్రసార ప్రివ్యూ',
+    openPrintStudio: 'A4 ప్రింట్ / PDF స్టూడియో',
+    copyBroadcast: 'పూర్తి సందేశం కాపీ చేయండి',
+    copied: 'కాపీ అయింది!',
+    shareWa: 'WhatsApp లో షేర్ చేయండి',
+    printNow: 'ప్రింట్ / PDF సేవ్',
+    tplAll12: 'అన్ని 12 రాశుల బులెటిన్ (2 పేజీలు)',
+    tplSingle: 'ఒక రాశి',
+    tplAll27: '27 నక్షత్రాల తారా బలం పట్టిక (1 పేజీ)',
+    colNakshatra: 'నక్షత్రం',
+    colRasi: 'రాశి',
+    colLord: 'అధిపతి',
+    colTara: 'తారా బలం',
+    colGuidance: 'నేటి సూచన',
+  },
+  bn: {
+    invocation: 'ওঁ শ্রী গণেশায় নমঃ',
+    waDetailedTitle: 'অ্যাস্ট্রোজিৎ সম্পূর্ণ দৈনিক রাশি ও নক্ষত্র ফল',
+    waCompactTitle: 'অ্যাস্ট্রোজিৎ দৈনিক ১২ রাশিফল',
+    waSingleRasiTitle: 'অ্যাস্ট্রোজিৎ দৈনিক রাশি ও নক্ষত্র ফল',
+    waSingleNakTitle: 'অ্যাস্ট্রোজিৎ দৈনিক নক্ষত্র ফল',
+    waAll27Title: 'অ্যাস্ট্রোজিৎ ২৭ নক্ষত্রের দৈনিক তারা বল',
+    pdfAll12Title: 'সম্পূর্ণ দৈনিক ১২ রাশি ও নক্ষত্র ফল',
+    pdfSingleSubtitle: 'দৈনিক রাশি ও নক্ষত্র ফল',
+    pdfAll27Title: '২৭ নক্ষত্রের দৈনিক তারা বল ও চন্দ্রাষ্টম তালিকা',
+    date: 'তারিখ',
+    todaysMoon: 'আজকের চন্দ্র',
+    todaysStar: 'আজকের গোচর নক্ষত্র',
+    pada: 'পাদ',
+    gocharam: 'গোচর',
+    jupiter: 'বৃহস্পতি',
+    saturn: 'শনি',
+    chAlert: 'আজকের চন্দ্রাষ্টম সতর্কতা',
+    chToday: 'আজকের চন্দ্রাষ্টম',
+    affectedRasi: 'প্রভাবিত রাশি',
+    rasiTiming: 'রাশি সময়',
+    affectedStars: 'প্রভাবিত নক্ষত্রসমূহ',
+    peakStar: 'শীর্ষ নক্ষত্র',
+    peakTag: 'শীর্ষ চন্দ্রাষ্টম',
+    status: 'অবস্থা',
+    activeWindow: 'চন্দ্রাষ্টম সময়',
+    overview: 'সাধারণ ফল',
+    career: 'কর্ম',
+    finance: 'অর্থ',
+    family: 'পরিবার',
+    health: 'স্বাস্থ্য',
+    nakPalan: 'নক্ষত্র ফল (তারা বল)',
+    taraBala: 'তারা বল',
+    birthStar: 'জন্ম নক্ষত্র',
+    guidance: 'মূল নির্দেশিকা',
+    color: 'শুভ রং',
+    number: 'সংখ্যা',
+    direction: 'দিক',
+    time: 'শুভ সময়',
+    remedy: 'প্রতিকার',
+    brandTagline: 'অ্যাস্ট্রোজিৎ — ঐতিহ্যবাহী শুদ্ধ তিরুকণিত বৈদিক জ্যোতিষ',
+    footerCredit: 'শুদ্ধ তিরুকণিত পঞ্জিকা (লাহিড়ী অয়নাংশ)',
+    page: 'পৃষ্ঠা',
+    btnWaAll12: 'WhatsApp ১২ রাশিফল',
+    btnPrintAll12: 'A4 প্রিন্ট / PDF (সব ১২)',
+    modalWaTitle: 'WhatsApp দৈনিক ১২ রাশি ও ২৭ নক্ষত্র সম্প্রচার',
+    modalPrintTitle: 'দৈনিক রাশিফল — A4 প্রিন্ট / PDF স্টুডিও',
+    tabDetailed: 'বিস্তারিত ১২ রাশি + নক্ষত্র',
+    tabCompact: 'সংক্ষিপ্ত ১২ রাশি (গ্রুপ)',
+    tabAll27: 'সব ২৭ নক্ষত্র তারা বল',
+    optNakshatras: 'নক্ষত্র তারা বল অন্তর্ভুক্ত করুন',
+    optChandrashtamam: 'চন্দ্রাষ্টম সতর্কতা ও সময় অন্তর্ভুক্ত করুন',
+    optBrand: 'জ্যোতিষী / কেন্দ্রের ব্র্যান্ডিং অন্তর্ভুক্ত করুন',
+    chars: 'অক্ষর',
+    waPreviewTitle: 'লাইভ WhatsApp সম্প্রচার প্রিভিউ',
+    openPrintStudio: 'A4 প্রিন্ট / PDF স্টুডিও',
+    copyBroadcast: 'সম্পূর্ণ বার্তা কপি করুন',
+    copied: 'কপি হয়েছে!',
+    shareWa: 'WhatsApp-এ শেয়ার করুন',
+    printNow: 'প্রিন্ট / PDF সংরক্ষণ',
+    tplAll12: 'সব ১২ রাশি বুলেটিন (২ পৃষ্ঠা)',
+    tplSingle: 'একক রাশি',
+    tplAll27: '২৭ নক্ষত্র তারা বল তালিকা (১ পৃষ্ঠা)',
+    colNakshatra: 'নক্ষত্র',
+    colRasi: 'রাশি',
+    colLord: 'অধিপতি',
+    colTara: 'তারা বল',
+    colGuidance: 'দৈনিক নির্দেশিকা',
+  },
+};
 
 export const RASI_NAMES_6 = [
   { en: 'Aries (Mesham)', ta: 'மேஷம்', kn: 'ಮೇಷ', hi: 'मेष', te: 'మేషం', bn: 'মেষ' },
@@ -1253,120 +1693,111 @@ export function calculateDailyRasiPalan(dateStr, location = {}) {
   };
 }
 
-export function buildRasiPalanWhatsAppText(dayData, rasi, isTa = false) {
+function resolveLang(langOrIsTa) {
+  if (typeof langOrIsTa === 'string' && BROADCAST_PRINT_UI[langOrIsTa]) return langOrIsTa;
+  return langOrIsTa === true ? 'ta' : 'en';
+}
+
+function formatDateInLang(isoDate, lang = 'en') {
+  const localeMap = { en: 'en-IN', ta: 'ta-IN', hi: 'hi-IN', kn: 'kn-IN', te: 'te-IN', bn: 'bn-IN' };
+  try {
+    const [Y, M, D] = String(isoDate).split('-').map(Number);
+    const dt = new Date(Date.UTC(Y, (M || 1) - 1, D || 1, 12, 0, 0));
+    return dt.toLocaleDateString(localeMap[lang] || 'en-IN', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  } catch {
+    return isoDate;
+  }
+}
+
+export function buildRasiPalanWhatsAppText(dayData, rasi, langOrIsTa = 'en') {
   if (!dayData || !rasi) return '';
+  const lang = resolveLang(langOrIsTa);
+  const isTa = lang === 'ta';
+  const L = BROADCAST_PRINT_UI[lang] || BROADCAST_PRINT_UI.en;
   const chTiming = dayData.chandrashtamamTiming;
+  const rasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
+  const moonNakName = localizeNakshatraName(dayData.moonNakEn, dayData.moonNakTa, lang);
+  const dir = RASI_DIRS_6[rasi.luckyDirEn]?.[lang] || rasi.luckyDirEn;
+
   const nakLines = (rasi.nakshatraPalans || [])
-    .map((nk) =>
-      isTa
-        ? `  • ${nk.displayTa}: ${nk.taraNameTa} (★ ${nk.rating}/5)`
-        : `  • ${nk.displayEn}: ${nk.taraNameEn} (★ ${nk.rating}/5)`
-    )
+    .map((nk) => {
+      const nkName = localizeNakshatraName(nk.nameEn, nk.nameTa, lang);
+      const disp = nk.padaLabel ? `${nkName} (${nk.padaLabel})` : nkName;
+      const tara = getLocalizedTaraName(nk.taraNum, lang);
+      return `  • ${disp}: ${tara} (★ ${nk.rating}/5)`;
+    })
     .join('\n');
 
-  if (isTa) {
-    const chTransitionTa = rasi.isChandrashtamam && chTiming?.transition
-      ? `🔄 ${formatChandrashtamamTransition(dayData, 'ta')}\n`
-      : '';
-    const chLine = rasi.isChandrashtamam && chTiming
-      ? `⚠️ *சந்திராஷ்டம நேரம்:* ${chTiming.rasiStartTa} முதல் ${chTiming.rasiEndTa} வரை (IST)\n${chTransitionTa}`
-      : '';
-    return (
-      `✨ *அஸ்ட்ரோஜித் தினசரி ராசி & நட்சத்திர பலன்* ✨\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `🗓️ *தேதி:* ${dayData.date}\n` +
-      `🌙 *இன்றைய சந்திரன்:* ${dayData.moonRasiTa} (${dayData.moonNakTa} - பாதம் ${dayData.moonPada})\n\n` +
-      `${rasi.symbol} *${rasi.ta} (${rasi.shortEn})* — ★ ${rasi.rating}/5\n` +
-      `📌 *நிலை:* ${rasi.tagTa}\n` +
-      chLine +
-      `\n🔮 *இன்றைய பலன்:* ${rasi.overviewTa}\n` +
-      `💼 *தொழில்:* ${rasi.careerTa}\n` +
-      `💰 *பணம்:* ${rasi.financeTa}\n` +
-      `🏠 *குடும்பம்:* ${rasi.familyTa}\n` +
-      `🌿 *ஆரோக்கியம்:* ${rasi.healthTa}\n\n` +
-      `⭐ *நட்சத்திர பலன் (தாரா பலம்):*\n${nakLines}\n\n` +
-      `🎨 *அதிர்ஷ்ட நிறம்:* ${rasi.luckyColorTa} | 🔢 *எண்:* ${rasi.luckyNumber}\n` +
-      `⏰ *நல்ல நேரம்:* ${rasi.luckyTime} | 🧭 *திசை:* ${rasi.luckyDirTa}\n` +
-      `🙏 *பரிகாரம்:* ${rasi.remedyTa}\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `🌐 https://astrojit.co.in/`
-    );
-  }
-  const chTransitionEn = rasi.isChandrashtamam && chTiming?.transition
-    ? `🔄 ${formatChandrashtamamTransition(dayData, 'en')}\n`
+  const chTransition = rasi.isChandrashtamam && chTiming?.transition
+    ? `🔄 ${formatChandrashtamamTransition(dayData, lang)}\n`
     : '';
   const chLine = rasi.isChandrashtamam && chTiming
-    ? `⚠️ *Chandrashtamam Window:* ${chTiming.rasiStartEn} to ${chTiming.rasiEndEn} (IST)\n${chTransitionEn}`
+    ? `⚠️ *${L.activeWindow}:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} (IST)\n${chTransition}`
     : '';
+
   return (
-    `✨ *ASTROJIT DAILY RASI & NAKSHATRA PALAN* ✨\n` +
+    `✨ *${L.waSingleRasiTitle}* ✨\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
-    `🗓️ *Date:* ${dayData.formattedDateEn}\n` +
-    `🌙 *Today's Moon:* ${dayData.moonRasiEn} (${dayData.moonNakEn} - Pada ${dayData.moonPada})\n\n` +
-    `${rasi.symbol} *${rasi.en}* — ★ ${rasi.rating}/5\n` +
-    `📌 *Status:* ${rasi.tagEn}\n` +
+    `🗓️ *${L.date}:* ${formatDateInLang(dayData.date, lang)}\n` +
+    `🌙 *${L.todaysMoon}:* ${rasiLabel(dayData.moonRasiIdx)} (${moonNakName} - ${L.pada} ${dayData.moonPada})\n\n` +
+    `${rasi.symbol} *${rasiLabel(rasi.index)}* — ★ ${rasi.rating}/5\n` +
+    `📌 *${L.status}:* ${isTa ? rasi.tagTa : rasi.tagEn}\n` +
     chLine +
-    `\n🔮 *Overview:* ${rasi.overviewEn}\n` +
-    `💼 *Career:* ${rasi.careerEn}\n` +
-    `💰 *Finance:* ${rasi.financeEn}\n` +
-    `🏠 *Family:* ${rasi.familyEn}\n` +
-    `🌿 *Health:* ${rasi.healthEn}\n\n` +
-    `⭐ *Nakshatra Palan (Tara Bala):*\n${nakLines}\n\n` +
-    `🎨 *Lucky Color:* ${rasi.luckyColorEn} | 🔢 *Number:* ${rasi.luckyNumber}\n` +
-    `⏰ *Lucky Time:* ${rasi.luckyTime} | 🧭 *Direction:* ${rasi.luckyDirEn}\n` +
-    `🙏 *Remedy:* ${rasi.remedyEn}\n` +
+    `\n🔮 *${L.overview}:* ${isTa ? rasi.overviewTa : rasi.overviewEn}\n` +
+    `💼 *${L.career}:* ${isTa ? rasi.careerTa : rasi.careerEn}\n` +
+    `💰 *${L.finance}:* ${isTa ? rasi.financeTa : rasi.financeEn}\n` +
+    `🏠 *${L.family}:* ${isTa ? rasi.familyTa : rasi.familyEn}\n` +
+    `🌿 *${L.health}:* ${isTa ? rasi.healthTa : rasi.healthEn}\n\n` +
+    `⭐ *${L.nakPalan}:*\n${nakLines}\n\n` +
+    `🎨 *${L.color}:* ${isTa ? rasi.luckyColorTa : rasi.luckyColorEn} | 🔢 *${L.number}:* ${rasi.luckyNumber}\n` +
+    `⏰ *${L.time}:* ${rasi.luckyTime} | 🧭 *${L.direction}:* ${dir}\n` +
+    `🙏 *${L.remedy}:* ${isTa ? rasi.remedyTa : rasi.remedyEn}\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `🌐 https://astrojit.co.in/`
   );
 }
 
-export function buildNakshatraPalanWhatsAppText(dayData, nak, isTa = false) {
+export function buildNakshatraPalanWhatsAppText(dayData, nak, langOrIsTa = 'en') {
   if (!dayData || !nak) return '';
+  const lang = resolveLang(langOrIsTa);
+  const isTa = lang === 'ta';
+  const L = BROADCAST_PRINT_UI[lang] || BROADCAST_PRINT_UI.en;
   const chTiming = dayData.chandrashtamamTiming;
-  const rasiMeta = RASI_CATALOG[nak.primaryRasiIdx];
-  if (isTa) {
-    const chLine = nak.isPeakChandrashtamam && chTiming
-      ? `⚠️ *உச்ச சந்திராஷ்டம நேரம்:* ${chTiming.peakStarStartTa} முதல் ${chTiming.peakStarEndTa} வரை (IST)\n`
-      : nak.isRasiChandrashtamam && chTiming
-      ? `⚠️ *ராசி சந்திராஷ்டம நேரம்:* ${chTiming.rasiStartTa} முதல் ${chTiming.rasiEndTa} வரை (IST)\n`
-      : '';
-    return (
-      `⭐ *அஸ்ட்ரோஜித் தினசரி நட்சத்திர பலன்* ⭐\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `🗓️ *தேதி:* ${dayData.date}\n` +
-      `🌙 *இன்றைய நட்சத்திரம்:* ${dayData.moonNakTa} (${dayData.moonRasiTa})\n\n` +
-      `✨ *நட்சத்திரம்:* ${nak.nameTa} (${rasiMeta?.ta || ''}) — ★ ${nak.rating}/5\n` +
-      `📌 *தாரா பலம்:* ${nak.taraNameTa}\n` +
-      chLine +
-      `\n🔮 *இன்றைய பலன்:* ${nak.palanTa}\n` +
-      `💡 *வழிகாட்டுதல்:* ${nak.tipTa}\n` +
-      `🙏 *பரிகாரம்:* ${nak.remedyTa}\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `🌐 https://astrojit.co.in/`
-    );
-  }
+  const rasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
+  const moonNakName = localizeNakshatraName(dayData.moonNakEn, dayData.moonNakTa, lang);
+  const nakName = localizeNakshatraName(nak.nameEn, nak.nameTa, lang);
+  const tara = getLocalizedTaraName(nak.taraNum, lang);
+
   const chLine = nak.isPeakChandrashtamam && chTiming
-    ? `⚠️ *Peak Chandrashtamam Window:* ${chTiming.peakStarStartEn} to ${chTiming.peakStarEndEn} (IST)\n`
+    ? `⚠️ *${L.peakStar}:* ${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)} (IST)\n`
     : nak.isRasiChandrashtamam && chTiming
-    ? `⚠️ *Rasi Chandrashtamam Window:* ${chTiming.rasiStartEn} to ${chTiming.rasiEndEn} (IST)\n`
+    ? `⚠️ *${L.rasiTiming}:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} (IST)\n`
     : '';
+
   return (
-    `⭐ *ASTROJIT DAILY NAKSHATRA PALAN* ⭐\n` +
+    `⭐ *${L.waSingleNakTitle}* ⭐\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
-    `🗓️ *Date:* ${dayData.formattedDateEn}\n` +
-    `🌙 *Today's Transit Star:* ${dayData.moonNakEn} (${dayData.moonRasiEn})\n\n` +
-    `✨ *Birth Star:* ${nak.nameEn} (${rasiMeta?.shortEn || ''}) — ★ ${nak.rating}/5\n` +
-    `📌 *Tara Bala:* ${nak.taraNameEn}\n` +
+    `🗓️ *${L.date}:* ${formatDateInLang(dayData.date, lang)}\n` +
+    `🌙 *${L.todaysStar}:* ${moonNakName} (${rasiLabel(dayData.moonRasiIdx)})\n\n` +
+    `✨ *${L.birthStar}:* ${nakName} (${rasiLabel(nak.primaryRasiIdx)}) — ★ ${nak.rating}/5\n` +
+    `📌 *${L.taraBala}:* ${tara}\n` +
     chLine +
-    `\n🔮 *Today's Palan:* ${nak.palanEn}\n` +
-    `💡 *Key Guidance:* ${nak.tipEn}\n` +
-    `🙏 *Remedy:* ${nak.remedyEn}\n` +
+    `\n🔮 *${L.overview}:* ${isTa ? nak.palanTa : nak.palanEn}\n` +
+    `💡 *${L.guidance}:* ${isTa ? nak.tipTa : nak.tipEn}\n` +
+    `🙏 *${L.remedy}:* ${isTa ? nak.remedyTa : nak.remedyEn}\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `🌐 https://astrojit.co.in/`
   );
 }
 
-function buildBrandFooter(astrologerBrand, isTa) {
+function buildBrandFooter(astrologerBrand, lang = 'en') {
+  const L = BROADCAST_PRINT_UI[lang] || BROADCAST_PRINT_UI.en;
   const lines = [];
   if (astrologerBrand && (astrologerBrand.centreName || astrologerBrand.name || astrologerBrand.phone)) {
     const title = astrologerBrand.centreName || astrologerBrand.name;
@@ -1379,18 +1810,13 @@ function buildBrandFooter(astrologerBrand, isTa) {
     if (astrologerBrand.phone) contactParts.push(`📞 ${astrologerBrand.phone}`);
     if (contactParts.length) lines.push(contactParts.join(' | '));
   }
-  if (isTa) {
-    lines.push(`🔱 *அஸ்ட்ரோஜித்* — பாரம்பரிய சுத்த திருக்கணித ஜோதிட தளம்`);
-    lines.push(`🌐 https://astrojit.co.in/`);
-  } else {
-    lines.push(`🔱 *ASTROJIT* — Traditional Thirukanitha Vedic Astrology`);
-    lines.push(`🌐 https://astrojit.co.in/`);
-  }
+  lines.push(`🔱 *${L.brandTagline}*`);
+  lines.push(`🌐 https://astrojit.co.in/`);
   return lines.join('\n');
 }
 
 /**
- * Builds a complete All-12-Rasi WhatsApp Broadcast message ('detailed' or 'compact').
+ * Builds a complete All-12-Rasi WhatsApp Broadcast message ('detailed' or 'compact') in all 6 languages.
  */
 export function buildAll12RasiWhatsAppText(dayData, options = {}) {
   if (!dayData || !Array.isArray(dayData.rasis)) return '';
@@ -1401,80 +1827,63 @@ export function buildAll12RasiWhatsAppText(dayData, options = {}) {
     includeChandrashtamam = true,
     astrologerBrand = null,
   } = options;
-  const isTa = lang === 'ta';
+  const safeLang = resolveLang(lang);
+  const isTa = safeLang === 'ta';
+  const L = BROADCAST_PRINT_UI[safeLang] || BROADCAST_PRINT_UI.en;
   const chTiming = dayData.chandrashtamamTiming;
   const chIdx = dayData.chandrashtamamRasiIdx;
-  const chStars = isTa ? (RASI_NAKSHATRAS_TA_MAP[chIdx] || []) : (RASI_NAKSHATRAS_MAP[chIdx] || []);
-  const transitionLine = formatChandrashtamamTransition(dayData, lang);
-  const rasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
+  const chStars = (RASI_NAKSHATRA_ENTRIES[chIdx] || []).map((entry) => {
+    const nk = dayData.nakshatras?.[entry.idx];
+    const name = localizeNakshatraName(nk?.nameEn, nk?.nameTa, safeLang);
+    return entry.pada ? `${name} (${entry.pada})` : name;
+  });
+  const transitionLine = formatChandrashtamamTransition(dayData, safeLang);
+  const rasiLabel = (idx) => RASI_NAMES_6[idx]?.[safeLang] || RASI_NAMES_6[idx]?.en || '';
+  const moonNakName = localizeNakshatraName(dayData.moonNakEn, dayData.moonNakTa, safeLang);
+  const peakNakName = localizeNakshatraName(dayData.peakChandrashtamaNakEn, dayData.peakChandrashtamaNakTa, safeLang);
 
-  const headerLines = [];
-  if (isTa) {
-    headerLines.push(style === 'detailed'
-      ? `✨ *அஸ்ட்ரோஜித் முழுமையான தினசரி ராசி & நட்சத்திர பலன்* ✨`
-      : `✨ *அஸ்ட்ரோஜித் தினசரி 12 ராசி பலன்* ✨`);
-    headerLines.push(`🕉️ _ஓம் ஸ்ரீ கணேசாய நமஹ_`);
-    headerLines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
-    headerLines.push(`🗓️ *தேதி:* ${dayData.date}`);
-    headerLines.push(`🌙 *இன்றைய சந்திரன்:* ${rasiLabel(dayData.moonRasiIdx)} (${dayData.moonNakTa} – பாதம் ${dayData.moonPada})`);
-    headerLines.push(`🪐 *கோசாரம்:* குரு (${rasiLabel(dayData.jupRasiIdx)}) • சனி (${rasiLabel(dayData.satRasiIdx)})`);
-  } else {
-    headerLines.push(style === 'detailed'
-      ? `✨ *ASTROJIT COMPLETE DAILY RASI & NAKSHATRA PALAN* ✨`
-      : `✨ *ASTROJIT DAILY 12 RASI PALAN* ✨`);
-    headerLines.push(`🕉️ _Om Sri Ganeshaya Namah_`);
-    headerLines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
-    headerLines.push(`🗓️ *Date:* ${dayData.formattedDateEn}`);
-    headerLines.push(`🌙 *Today's Moon:* ${rasiLabel(dayData.moonRasiIdx)} (${dayData.moonNakEn} – Pada ${dayData.moonPada})`);
-    headerLines.push(`🪐 *Gocharam:* Jupiter (${rasiLabel(dayData.jupRasiIdx)}) • Saturn (${rasiLabel(dayData.satRasiIdx)})`);
-  }
+  const headerLines = [
+    `✨ *${style === 'detailed' ? L.waDetailedTitle : L.waCompactTitle}* ✨`,
+    `🕉️ _${L.invocation}_`,
+    `━━━━━━━━━━━━━━━━━━━━━━`,
+    `🗓️ *${L.date}:* ${formatDateInLang(dayData.date, safeLang)}`,
+    `🌙 *${L.todaysMoon}:* ${rasiLabel(dayData.moonRasiIdx)} (${moonNakName} – ${L.pada} ${dayData.moonPada})`,
+    `🪐 *${L.gocharam}:* ${L.jupiter} (${rasiLabel(dayData.jupRasiIdx)}) • ${L.saturn} (${rasiLabel(dayData.satRasiIdx)})`,
+  ];
 
   if (includeChandrashtamam && chTiming) {
     headerLines.push('');
-    if (isTa) {
-      headerLines.push(`⚠️ *இன்றைய சந்திராஷ்டமம் எச்சரிக்கை*`);
-      headerLines.push(`• *ராசி:* ${rasiLabel(chIdx)}`);
-      headerLines.push(`• *ராசி நேரம்:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} (IST)`);
-      headerLines.push(`• *நட்சத்திரங்கள்:* ${chStars.join(' • ')}`);
-      headerLines.push(`• *உச்ச நட்சத்திரம்:* ★ ${dayData.peakChandrashtamaNakTa} (${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)})`);
-      if (transitionLine) headerLines.push(`• 🔄 _${transitionLine}_`);
-    } else {
-      headerLines.push(`⚠️ *CHANDRASHTAMAM ALERT*`);
-      headerLines.push(`• *Affected Rasi:* ${rasiLabel(chIdx)}`);
-      headerLines.push(`• *Rasi Timing:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} IST`);
-      headerLines.push(`• *Affected Stars:* ${chStars.join(' • ')}`);
-      headerLines.push(`• *Peak Star:* ★ ${dayData.peakChandrashtamaNakEn} (${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)} IST)`);
-      if (transitionLine) headerLines.push(`• 🔄 _${transitionLine}_`);
-    }
+    headerLines.push(`⚠️ *${L.chAlert}*`);
+    headerLines.push(`• *${L.affectedRasi}:* ${rasiLabel(chIdx)}`);
+    headerLines.push(`• *${L.rasiTiming}:* ${formatIstDateTime(chTiming.rasiStartMs, safeLang)} → ${formatIstDateTime(chTiming.rasiEndMs, safeLang)} (IST)`);
+    headerLines.push(`• *${L.affectedStars}:* ${chStars.join(' • ')}`);
+    headerLines.push(`• *${L.peakStar}:* ★ ${peakNakName} (${formatIstDateTime(chTiming.peakStarStartMs, safeLang)} → ${formatIstDateTime(chTiming.peakStarEndMs, safeLang)} IST)`);
+    if (transitionLine) headerLines.push(`• 🔄 _${transitionLine}_`);
   }
   headerLines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
 
   const bodyBlocks = dayData.rasis.map((r, idx) => {
     const name = rasiLabel(r.index);
+    const dir = RASI_DIRS_6[r.luckyDirEn]?.[safeLang] || r.luckyDirEn;
     if (style === 'compact') {
       const summary = isTa ? r.overviewTa : r.overviewEn;
       const shortSum = summary.length > 92 ? `${summary.slice(0, 89).trim()}…` : summary;
       const alertMark = r.isChandrashtamam ? ' ⚠️' : '';
-      return `${r.symbol} *${idx + 1}. ${name}* ★ ${r.rating}${alertMark}\n${shortSum}\n🎨 ${isTa ? r.luckyColorTa : r.luckyColorEn} | 🔢 ${r.luckyNumber} | 🧭 ${RASI_DIRS_6[r.luckyDirEn]?.[lang] || r.luckyDirEn}`;
+      return `${r.symbol} *${idx + 1}. ${name}* ★ ${r.rating}${alertMark}\n${shortSum}\n🎨 ${isTa ? r.luckyColorTa : r.luckyColorEn} | 🔢 ${r.luckyNumber} | 🧭 ${dir}`;
     }
 
-    // Detailed block
     const lines = [];
     const warn = r.isChandrashtamam ? ' ⚠️' : '';
-    lines.push(`${r.symbol} *${idx + 1}. ${name.toUpperCase()}* — ★ ${r.rating}/5${warn}`);
-    lines.push(isTa ? `📌 *நிலை:* ${r.tagTa}` : `📌 *Status:* ${r.tagEn}`);
+    lines.push(`${r.symbol} *${idx + 1}. ${name}* — ★ ${r.rating}/5${warn}`);
+    lines.push(`📌 *${L.status}:* ${isTa ? r.tagTa : r.tagEn}`);
     if (r.isChandrashtamam && chTiming) {
-      lines.push(
-        isTa
-          ? `⏰ *சந்திராஷ்டம நேரம்:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} (IST)`
-          : `⏰ *Active Window:* ${formatIstDateTime(chTiming.rasiStartMs, lang)} → ${formatIstDateTime(chTiming.rasiEndMs, lang)} IST`
-      );
+      lines.push(`⏰ *${L.activeWindow}:* ${formatIstDateTime(chTiming.rasiStartMs, safeLang)} → ${formatIstDateTime(chTiming.rasiEndMs, safeLang)} (IST)`);
     }
-    lines.push(isTa ? `🔮 *பொது பலன்:* ${r.overviewTa}` : `🔮 *Overview:* ${r.overviewEn}`);
-    lines.push(isTa ? `💼 *தொழில் (${r.scores.career}%):* ${r.careerTa}` : `💼 *Career (${r.scores.career}%):* ${r.careerEn}`);
-    lines.push(isTa ? `💰 *பணம் (${r.scores.finance}%):* ${r.financeTa}` : `💰 *Finance (${r.scores.finance}%):* ${r.financeEn}`);
-    lines.push(isTa ? `🏠 *குடும்பம் (${r.scores.family}%):* ${r.familyTa}` : `🏠 *Family (${r.scores.family}%):* ${r.familyEn}`);
-    lines.push(isTa ? `🌿 *ஆரோக்கியம் (${r.scores.health}%):* ${r.healthTa}` : `🌿 *Health (${r.scores.health}%):* ${r.healthEn}`);
+    lines.push(`🔮 *${L.overview}:* ${isTa ? r.overviewTa : r.overviewEn}`);
+    lines.push(`💼 *${L.career} (${r.scores.career}%):* ${isTa ? r.careerTa : r.careerEn}`);
+    lines.push(`💰 *${L.finance} (${r.scores.finance}%):* ${isTa ? r.financeTa : r.financeEn}`);
+    lines.push(`🏠 *${L.family} (${r.scores.family}%):* ${isTa ? r.familyTa : r.familyEn}`);
+    lines.push(`🌿 *${L.health} (${r.scores.health}%):* ${isTa ? r.healthTa : r.healthEn}`);
 
     const notes = isTa ? r.transitNotesTa : r.transitNotesEn;
     if (notes && notes.length > 0) {
@@ -1482,24 +1891,18 @@ export function buildAll12RasiWhatsAppText(dayData, options = {}) {
     }
 
     if (includeNakshatras && Array.isArray(r.nakshatraPalans) && r.nakshatraPalans.length > 0) {
-      lines.push(isTa ? `⭐ *நட்சத்திர பலன் (தாரா பலம்):*` : `⭐ *Nakshatra Palan (Tara Bala):*`);
+      lines.push(`⭐ *${L.nakPalan}:*`);
       r.nakshatraPalans.forEach((nk) => {
-        const peakTag = nk.isPeakChandrashtamam ? (isTa ? ' ⚠️ உச்ச சந்திராஷ்டமம்' : ' ⚠️ Peak Chandrashtamam') : '';
-        lines.push(
-          isTa
-            ? `  • ${nk.displayTa} — ${nk.taraNameTa} (★ ${nk.rating})${peakTag}`
-            : `  • ${nk.displayEn} — ${nk.taraNameEn} (★ ${nk.rating})${peakTag}`
-        );
+        const nkName = localizeNakshatraName(nk.nameEn, nk.nameTa, safeLang);
+        const disp = nk.padaLabel ? `${nkName} (${nk.padaLabel})` : nkName;
+        const tara = getLocalizedTaraName(nk.taraNum, safeLang);
+        const peakTag = nk.isPeakChandrashtamam ? ` ⚠️ ${L.peakTag}` : '';
+        lines.push(`  • ${disp} — ${tara} (★ ${nk.rating})${peakTag}`);
       });
     }
 
-    const dir = RASI_DIRS_6[r.luckyDirEn]?.[lang] || r.luckyDirEn;
-    lines.push(
-      isTa
-        ? `🎨 *நிறம்:* ${r.luckyColorTa} | 🔢 *எண்:* ${r.luckyNumber} | 🧭 *திசை:* ${dir} | ⏰ ${r.luckyTime}`
-        : `🎨 *Color:* ${r.luckyColorEn} | 🔢 *No:* ${r.luckyNumber} | 🧭 *Dir:* ${dir} | ⏰ ${r.luckyTime}`
-    );
-    lines.push(isTa ? `🙏 *பரிகாரம்:* ${r.remedyTa}` : `🙏 *Remedy:* ${r.remedyEn}`);
+    lines.push(`🎨 *${L.color}:* ${isTa ? r.luckyColorTa : r.luckyColorEn} | 🔢 *${L.number}:* ${r.luckyNumber} | 🧭 *${L.direction}:* ${dir} | ⏰ ${r.luckyTime}`);
+    lines.push(`🙏 *${L.remedy}:* ${isTa ? r.remedyTa : r.remedyEn}`);
     return lines.join('\n');
   });
 
@@ -1509,31 +1912,39 @@ export function buildAll12RasiWhatsAppText(dayData, options = {}) {
     '\n\n' +
     bodyBlocks.join(sep) +
     '\n\n━━━━━━━━━━━━━━━━━━━━━━\n' +
-    buildBrandFooter(astrologerBrand, isTa)
+    buildBrandFooter(astrologerBrand, safeLang)
   );
 }
 
 /**
- * Builds an All-27-Nakshatras Daily Tara Bala WhatsApp Broadcast message.
+ * Builds an All-27-Nakshatras Daily Tara Bala WhatsApp Broadcast message in all 6 languages.
  */
 export function buildAll27NakshatraWhatsAppText(dayData, options = {}) {
   if (!dayData || !Array.isArray(dayData.nakshatras)) return '';
   const { lang = 'en', astrologerBrand = null } = options;
-  const isTa = lang === 'ta';
+  const safeLang = resolveLang(lang);
+  const isTa = safeLang === 'ta';
+  const L = BROADCAST_PRINT_UI[safeLang] || BROADCAST_PRINT_UI.en;
   const chTiming = dayData.chandrashtamamTiming;
-  const rasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
+  const rasiLabel = (idx) => RASI_NAMES_6[idx]?.[safeLang] || RASI_NAMES_6[idx]?.en || '';
+  const moonNakName = localizeNakshatraName(dayData.moonNakEn, dayData.moonNakTa, safeLang);
+  const peakNakName = localizeNakshatraName(dayData.peakChandrashtamaNakEn, dayData.peakChandrashtamaNakTa, safeLang);
 
-  const header = isTa
-    ? `⭐ *அஸ்ட்ரோஜித் 27 நட்சத்திர தினசரி தாரா பலம்* ⭐\n━━━━━━━━━━━━━━━━━━━━━━\n🗓️ *தேதி:* ${dayData.date}\n🌙 *இன்றைய நட்சத்திரம்:* ${dayData.moonNakTa} (${rasiLabel(dayData.moonRasiIdx)})\n⚠️ *உச்ச சந்திராஷ்டம நட்சத்திரம்:* ${dayData.peakChandrashtamaNakTa}${chTiming ? ` (${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)})` : ''}\n━━━━━━━━━━━━━━━━━━━━━━`
-    : `⭐ *ASTROJIT ALL 27 NAKSHATRAS DAILY TARA BALA* ⭐\n━━━━━━━━━━━━━━━━━━━━━━\n🗓️ *Date:* ${dayData.formattedDateEn}\n🌙 *Today's Transit Star:* ${dayData.moonNakEn} (${rasiLabel(dayData.moonRasiIdx)})\n⚠️ *Peak Chandrashtamam Star:* ${dayData.peakChandrashtamaNakEn}${chTiming ? ` (${formatIstDateTime(chTiming.peakStarStartMs, lang)} → ${formatIstDateTime(chTiming.peakStarEndMs, lang)} IST)` : ''}\n━━━━━━━━━━━━━━━━━━━━━━`;
+  const header =
+    `⭐ *${L.waAll27Title}* ⭐\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `🗓️ *${L.date}:* ${formatDateInLang(dayData.date, safeLang)}\n` +
+    `🌙 *${L.todaysStar}:* ${moonNakName} (${rasiLabel(dayData.moonRasiIdx)})\n` +
+    `⚠️ *${L.peakStar}:* ${peakNakName}${chTiming ? ` (${formatIstDateTime(chTiming.peakStarStartMs, safeLang)} → ${formatIstDateTime(chTiming.peakStarEndMs, safeLang)} IST)` : ''}\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━`;
 
   const rows = dayData.nakshatras.map((nk, i) => {
     const icon = nk.isPeakChandrashtamam ? '🚨' : nk.tone === 'great' ? '🟢' : nk.tone === 'caution' ? '🟠' : '🟡';
-    const peakTag = nk.isPeakChandrashtamam ? (isTa ? ' [உச்ச சந்திராஷ்டமம்]' : ' [Peak Chandrashtamam]') : '';
-    return isTa
-      ? `${i + 1}. ${icon} *${nk.nameTa}* — ${nk.taraNameTa} (★ ${nk.rating})${peakTag}\n   _${nk.tipTa}_`
-      : `${i + 1}. ${icon} *${nk.nameEn}* — ${nk.taraNameEn} (★ ${nk.rating})${peakTag}\n   _${nk.tipEn}_`;
+    const peakTag = nk.isPeakChandrashtamam ? ` [${L.peakTag}]` : '';
+    const nkName = localizeNakshatraName(nk.nameEn, nk.nameTa, safeLang);
+    const tara = getLocalizedTaraName(nk.taraNum, safeLang);
+    return `${i + 1}. ${icon} *${nkName}* — ${tara} (★ ${nk.rating})${peakTag}\n   _${isTa ? nk.tipTa : nk.tipEn}_`;
   });
 
-  return `${header}\n\n${rows.join('\n')}\n\n━━━━━━━━━━━━━━━━━━━━━━\n${buildBrandFooter(astrologerBrand, isTa)}`;
+  return `${header}\n\n${rows.join('\n')}\n\n━━━━━━━━━━━━━━━━━━━━━━\n${buildBrandFooter(astrologerBrand, safeLang)}`;
 }

@@ -655,7 +655,7 @@ export default function WhatsappFormatPanel() {
               </p>
             </div>
           </div>
-          <DailyRasiPalanBroadcastPanel initialLang={waLang} />
+          <DailyRasiPalanBroadcastPanel />
         </div>
       ) : (
       <>
