@@ -10,6 +10,8 @@ import {
   resolveNakshatraIndex,
   resolveRasiIndex,
 } from './taraChandrabalam';
+import { NAK_TO_RASIS } from './nakshatraRasiMap';
+import { calculateThirukanithaHoroscope } from './thirukanithaEngine';
 
 const GANESHA_SLOKA = {
   en: `🕉️ *Om Sri Ganeshaya Namah*\n_Shuklambaradharam Vishnum_\n_Shashivarnam Chaturbhujam |_\n_Prasannavadanam Dhyayet_\n_Sarva Vighnopashantaye ||_`,
@@ -183,18 +185,50 @@ export function buildExtendedPanchangFields(panchang, lang = 'en', loc = (v) => 
     ].join('\n');
   }
 
-  // 2. Chandrashtamam & Vratam
+  // 2. Chandrashtamam & Vratam (Live Thirukanitha exact Moon longitude — matches Daily Rasi Palan)
   const todayNakIdx = resolveNakshatraIndex(panchang?.nakshatra?.name);
-  const todayMoonRasiIdx = resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name) >= 0
-    ? resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name)
-    : (todayNakIdx >= 0 ? (NAKSHATRA_LIST[todayNakIdx]?.rasiIdx ?? -1) : -1);
+  let todayMoonRasiIdx = -1;
+  try {
+    const nowUtc = new Date();
+    const nowIst = new Date(nowUtc.getTime() + 5.5 * 3600 * 1000);
+    const todayIstIso = nowIst.toISOString().slice(0, 10);
+    const safeDate = String(dateIso || todayIstIso).slice(0, 10);
+    const useLiveNow = safeDate === todayIstIso;
+    const calcHour = useLiveNow ? nowIst.getUTCHours() : 12;
+    const calcMin = useLiveNow ? nowIst.getUTCMinutes() : 0;
+    const hh24 = String(calcHour).padStart(2, '0');
+    const mm24 = String(calcMin).padStart(2, '0');
+    const hh12 = String(calcHour % 12 || 12).padStart(2, '0');
+    const ampm = calcHour >= 12 ? 'PM' : 'AM';
+    const horo = calculateThirukanithaHoroscope({
+      name: 'Panchang Alert Moon',
+      dob: safeDate,
+      dobTime: `${hh24}:${mm24}`,
+      dobTime12: `${hh12}:${mm24}:00 ${ampm}`,
+      placeName: 'Chennai',
+      city: 'Chennai',
+      lat: 13.0827,
+      lon: 80.2707,
+      utcOffset: '05:30 UTC',
+      isTransitCalc: true,
+    });
+    const moonP = (horo?.planets || []).find((p) => p.id === 'moon');
+    if (typeof moonP?.rasi === 'number') todayMoonRasiIdx = moonP.rasi;
+  } catch {
+    // fallback below
+  }
+  if (todayMoonRasiIdx < 0) {
+    todayMoonRasiIdx = resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name) >= 0
+      ? resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name)
+      : (todayNakIdx >= 0 ? (NAKSHATRA_LIST[todayNakIdx]?.rasiIdx ?? -1) : -1);
+  }
 
   let chandrashtamamRasi = '';
   let chandrashtamamStars = '';
   if (todayMoonRasiIdx >= 0) {
     const chandraRasiIdx = (todayMoonRasiIdx + 5) % 12;
     const chandraRasi = RASI_LIST[chandraRasiIdx];
-    const chandraStars = NAKSHATRA_LIST.filter((n) => n.rasiIdx === chandraRasiIdx);
+    const chandraStars = NAKSHATRA_LIST.filter((n) => (NAK_TO_RASIS[n.idx] || [n.rasiIdx]).includes(chandraRasiIdx));
     chandrashtamamRasi = chandraRasi ? (isTa ? `${chandraRasi.ta} ராசி` : loc(chandraRasi.en)) : '';
     chandrashtamamStars = chandraStars.map((s) => (isTa ? s.ta : loc(s.en))).join(', ');
   }

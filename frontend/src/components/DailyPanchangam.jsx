@@ -18,6 +18,11 @@ import {
   computeChandrabalam,
 } from '../utils/taraChandrabalam';
 import { buildSankalpamData } from '../utils/sankalpamHelper';
+import {
+  calculateDailyRasiPalan,
+  formatIstDateTime,
+  formatChandrashtamamTransition,
+} from '../utils/dailyRasiPalanEngine';
 
 // Localization lookup dictionaries
 const VAARA_NAMES = {
@@ -1030,32 +1035,73 @@ export default function DailyPanchangam() {
     }
   };
 
+  // Live 60s tick so Moon Rasi, Nakshatra & Chandrashtamam auto-switch at exact transit minute (matching Daily Rasi Palan)
+  const [liveTick, setLiveTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setLiveTick(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
+
+  const liveChandraData = useMemo(() => {
+    try {
+      return calculateDailyRasiPalan(selectedDate, {
+        lat: location?.lat || 13.0827,
+        lon: location?.lon || 80.2707,
+        placeName: location?.name || 'Chennai',
+      });
+    } catch {
+      return null;
+    }
+  }, [selectedDate, location?.lat, location?.lon, location?.name, liveTick]);
+
   const personalTaraChandra = useMemo(() => {
     if (!panchang) return null;
-    const todayNakIdx = resolveNakshatraIndex(panchang?.nakshatra?.name || nakshatraData?.name);
-    const todayMoonRasiIdx = resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name) >= 0
-      ? resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name)
-      : (todayNakIdx >= 0 ? NAKSHATRA_LIST[todayNakIdx]?.rasiIdx ?? -1 : -1);
+    const todayNakIdx = typeof liveChandraData?.moonNakIdx === 'number'
+      ? liveChandraData.moonNakIdx
+      : resolveNakshatraIndex(panchang?.nakshatra?.name || nakshatraData?.name);
+    const todayMoonRasiIdx = typeof liveChandraData?.moonRasiIdx === 'number'
+      ? liveChandraData.moonRasiIdx
+      : (resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name) >= 0
+          ? resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name)
+          : (todayNakIdx >= 0 ? NAKSHATRA_LIST[todayNakIdx]?.rasiIdx ?? -1 : -1));
 
     const tara = janmaNakIdx >= 0 && todayNakIdx >= 0 ? computeTaraBalam(janmaNakIdx, todayNakIdx) : null;
     const chandra = janmaRasiIdx >= 0 && todayMoonRasiIdx >= 0 ? computeChandrabalam(janmaRasiIdx, todayMoonRasiIdx) : null;
     return { tara, chandra, todayNakIdx, todayMoonRasiIdx };
-  }, [panchang, nakshatraData, janmaNakIdx, janmaRasiIdx]);
+  }, [panchang, nakshatraData, janmaNakIdx, janmaRasiIdx, liveChandraData]);
 
-  // Daily Chandrashtamam Rasi/Stars & Vratam / Special Days
+  // Daily Chandrashtamam Rasi/Stars (live Thirukanitha exact Moon longitude + transition timing) & Vratam / Special Days
   const dailySpecialInfo = useMemo(() => {
     if (!panchang) return null;
-    const todayNakIdx = resolveNakshatraIndex(panchang?.nakshatra?.name || nakshatraData?.name);
-    const todayMoonRasiIdx = resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name) >= 0
-      ? resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name)
-      : (todayNakIdx >= 0 ? NAKSHATRA_LIST[todayNakIdx]?.rasiIdx ?? -1 : -1);
+    const todayNakIdx = typeof liveChandraData?.moonNakIdx === 'number'
+      ? liveChandraData.moonNakIdx
+      : resolveNakshatraIndex(panchang?.nakshatra?.name || nakshatraData?.name);
+    const todayMoonRasiIdx = typeof liveChandraData?.moonRasiIdx === 'number'
+      ? liveChandraData.moonRasiIdx
+      : (resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name) >= 0
+          ? resolveRasiIndex(panchang?.rashi?.name || panchang?.moonSign?.name)
+          : (todayNakIdx >= 0 ? NAKSHATRA_LIST[todayNakIdx]?.rasiIdx ?? -1 : -1));
 
     let chandraRasi = null;
     let chandraStars = [];
+    let chandraTiming = liveChandraData?.chandrashtamamTiming || null;
+    let chandraTransition = liveChandraData ? formatChandrashtamamTransition(liveChandraData, lang) : '';
+    let peakNakEn = liveChandraData?.peakChandrashtamaNakEn || '';
+    let peakNakTa = liveChandraData?.peakChandrashtamaNakTa || '';
     if (todayMoonRasiIdx >= 0) {
-      const chandraRasiIdx = (todayMoonRasiIdx + 5) % 12; // Moon is in 8th from this Janma Rasi
+      const chandraRasiIdx = typeof liveChandraData?.chandrashtamamRasiIdx === 'number'
+        ? liveChandraData.chandrashtamamRasiIdx
+        : (todayMoonRasiIdx + 5) % 12; // Moon is in 8th from this Janma Rasi
       chandraRasi = RASI_LIST[chandraRasiIdx] || null;
-      chandraStars = NAKSHATRA_LIST.filter((n) => n.rasiIdx === chandraRasiIdx);
+      const rasiEntry = liveChandraData?.rasis?.[chandraRasiIdx];
+      if (rasiEntry && Array.isArray(rasiEntry.nakshatraPalans) && rasiEntry.nakshatraPalans.length > 0) {
+        chandraStars = rasiEntry.nakshatraPalans.map((nk) => ({
+          en: nk.displayEn || nk.nameEn,
+          ta: nk.displayTa || nk.nameTa,
+        }));
+      } else {
+        chandraStars = NAKSHATRA_LIST.filter((n) => (NAK_TO_RASIS[n.idx] || [n.rasiIdx]).includes(chandraRasiIdx));
+      }
     }
 
     const tithiRaw = String(panchang?.tithi?.name || '').toLowerCase();
@@ -1083,8 +1129,16 @@ export default function DailyPanchangam() {
     if (nakRaw.includes('shravana')) vratams.push({ ta: 'திருவோணம் (பெருமாள் வழிபாடு)', en: 'Thiruvonam (Lord Perumal)' });
     if (nakRaw.includes('rohini')) vratams.push({ ta: 'ரோகிணி (கிருஷ்ணர் வழிபாடு)', en: 'Rohini (Lord Krishna)' });
 
-    return { chandraRasi, chandraStars, vratams };
-  }, [panchang, nakshatraData]);
+    return {
+      chandraRasi,
+      chandraStars,
+      chandraTiming,
+      chandraTransition,
+      peakNakEn,
+      peakNakTa,
+      vratams,
+    };
+  }, [panchang, nakshatraData, liveChandraData, lang]);
 
   const [sankalpamTradition, setSankalpamTradition] = useState('smarta'); // 'smarta' | 'vaishnava'
   const [sankalpamDeity, setSankalpamDeity] = useState('');
@@ -1880,6 +1934,22 @@ export default function DailyPanchangam() {
                       {lang === 'ta' ? 'நட்சத்திரங்கள்: ' : 'Affected Stars: '}
                       {dailySpecialInfo.chandraStars.map((s) => (lang === 'ta' ? s.ta : s.en)).join(', ')}
                     </p>
+                    {dailySpecialInfo.chandraTiming && (
+                      <p className="text-[10.5px] text-rose-900/85 dark:text-rose-200/90 font-semibold">
+                        ⏱️ {formatIstDateTime(dailySpecialInfo.chandraTiming.rasiStartMs, lang)} → {formatIstDateTime(dailySpecialInfo.chandraTiming.rasiEndMs, lang)}
+                        {dailySpecialInfo.peakNakEn && (
+                          <span>
+                            {' • '}
+                            {lang === 'ta' ? `உச்ச நட்சத்திரம்: ${dailySpecialInfo.peakNakTa}` : `Peak Star: ${dailySpecialInfo.peakNakEn}`}
+                          </span>
+                        )}
+                      </p>
+                    )}
+                    {dailySpecialInfo.chandraTransition && (
+                      <p className="text-[10.5px] text-amber-900 dark:text-amber-300 font-bold bg-amber-100/70 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-300/60 dark:border-amber-700/50">
+                        🔄 {dailySpecialInfo.chandraTransition}
+                      </p>
+                    )}
                   </>
                 ) : (
                   <p className="text-xs text-slate-500">—</p>
