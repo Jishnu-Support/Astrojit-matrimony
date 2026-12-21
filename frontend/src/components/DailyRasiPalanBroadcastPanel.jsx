@@ -30,6 +30,7 @@ export default function DailyRasiPalanBroadcastPanel({
   const [includeChandrashtamam, setIncludeChandrashtamam] = useState(true);
   const [includeBrand, setIncludeBrand] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [waNotice, setWaNotice] = useState('');
 
   const dayData = useMemo(() => {
     if (externalDayData && (!dateStr || externalDayData.date === dateStr)) {
@@ -74,8 +75,31 @@ export default function DailyRasiPalanBroadcastPanel({
     } catch {}
   };
 
-  const handleWhatsApp = () => {
-    window.open(`https://wa.me/?text=${encodeURIComponent(messageText)}`, '_blank', 'noopener,noreferrer');
+  const WA_CLIPBOARD_NOTICE = {
+    en: 'Full message copied to clipboard! WhatsApp has opened — select your chat/group and press Ctrl+V (or Paste) to send all 12 Rasis.',
+    ta: 'முழு செய்தியும் நகலெடுக்கப்பட்டது! WhatsApp திறக்கப்பட்டுள்ளது — உங்கள் குழு அல்லது நபரைத் தேர்ந்தெடுத்து Paste (Ctrl+V) செய்து அனுப்பவும்.',
+    hi: 'पूरा संदेश कॉपी हो गया है! WhatsApp खुल गया है — अपनी चैट/ग्रुप चुनें और Paste (Ctrl+V) करके भेजें।',
+    kn: 'ಪೂರ್ಣ ಸಂದೇಶ ನಕಲಿಸಲಾಗಿದೆ! WhatsApp ತೆರೆಯಲಾಗಿದೆ — ನಿಮ್ಮ ಚಾಟ್/ಗುಂಪು ಆಯ್ಕೆ ಮಾಡಿ Paste (Ctrl+V) ಮಾಡಿ ಕಳುಹಿಸಿ.',
+    te: 'పూర్తి సందేశం కాపీ అయింది! WhatsApp తెరుచుకుంది — మీ చాట్/గ్రూప్ ఎంచుకుని Paste (Ctrl+V) చేసి పంపండి.',
+    bn: 'সম্পূর্ণ বার্তা কপি হয়েছে! WhatsApp খোলা হয়েছে — আপনার চ্যাট/গ্রুপ নির্বাচন করে Paste (Ctrl+V) করে পাঠান।',
+  };
+
+  const handleWhatsApp = async () => {
+    const encoded = encodeURIComponent(messageText);
+    // wa.me / api.whatsapp.com rejects URLs over ~6-8KB with 4xx Client Error (common for Tamil/Indic multi-Rasi text)
+    if (encoded.length <= 5500) {
+      window.open(`https://api.whatsapp.com/send?text=${encoded}`, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(messageText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 4000);
+    } catch {}
+    setWaNotice(WA_CLIPBOARD_NOTICE[lang] || WA_CLIPBOARD_NOTICE.en);
+    setTimeout(() => setWaNotice(''), 9000);
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    window.open(isMobile ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/', '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -178,6 +202,14 @@ export default function DailyRasiPalanBroadcastPanel({
           className="w-full rounded-xl bg-[#DCF8C6] dark:bg-[#005C4B] text-slate-900 dark:text-stone-100 text-xs font-mono leading-relaxed p-3.5 border border-emerald-400/50 dark:border-emerald-800 focus:outline-none resize-y"
         />
       </div>
+
+      {/* Smart Clipboard Fallback Notice for Long Multi-Rasi Indic Messages */}
+      {waNotice && (
+        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200 text-xs font-bold flex items-center gap-2">
+          <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{waNotice}</span>
+        </div>
+      )}
 
       {/* Action Buttons */}
       <div className="flex flex-wrap items-center justify-end gap-2">

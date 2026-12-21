@@ -596,8 +596,21 @@ export default function WhatsappFormatPanel() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleTestWhatsApp = () => {
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(renderedPreview)}`, '_blank');
+  const handleTestWhatsApp = async () => {
+    const encoded = encodeURIComponent(renderedPreview);
+    if (encoded.length <= 5500) {
+      window.open(`https://api.whatsapp.com/send?text=${encoded}`, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(renderedPreview);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3500);
+    } catch {}
+    setWaSavedMsg('Full Panchangam message copied to clipboard! Paste (Ctrl+V) in WhatsApp to send.');
+    setTimeout(() => setWaSavedMsg(''), 7000);
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    window.open(isMobile ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/', '_blank', 'noopener,noreferrer');
   };
 
   if (loading || !waTemplates) {
