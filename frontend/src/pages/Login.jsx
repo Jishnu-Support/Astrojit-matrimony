@@ -183,10 +183,12 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
 
   useEffect(() => {
     let mounted = true;
-    API.getSubscriptionPlans(false)
+    API.getSubscriptionPlans(false, true)
       .then((res) => {
         if (!mounted) return;
-        const list = (res?.plans || []).filter((p) => p.active !== false && p.targetRole !== 'matrimony');
+        const list = (res?.plans || []).filter(
+          (p) => p.active !== false && !p.disabled && p.showOnWebsite !== false && p.targetRole !== 'matrimony'
+        );
         setPublicPlans(list);
       })
       .catch(() => {});

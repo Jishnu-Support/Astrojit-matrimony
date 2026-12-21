@@ -311,19 +311,40 @@ export default function HoroscopeA4PatrikaPrint({
     },
   ];
 
-  // 11 RIGHT COLUMN FIELDS (Current Dasha-Bhukti removed from top, shown below charts)
+  // 13 RIGHT COLUMN FIELDS (Balanced against 14 Left Column fields; includes Mudakku & Thiri Soolam)
+  const tithiRaw = (isTa ? summary.tithiNameTa : summary.tithiNameEn) || '---';
+  const tithiDisplay = tithiRaw === '---'
+    ? '---'
+    : /shukla|krishna|வளர்பிறை|தேய்பிறை|சுக்ல|கிருஷ்ண/i.test(tithiRaw)
+    ? tithiRaw
+    : `${tithiRaw} (${pakshaText})`;
+
+  const mudakkuSummaryShort = horoscope?.mudakkuThiriSoolam?.mudakku
+    ? (isTa ? horoscope.mudakkuThiriSoolam.mudakku.shortTa : horoscope.mudakkuThiriSoolam.mudakku.shortEn)
+    : '---';
+
+  const thiriSoolamSummaryShort = (() => {
+    const ts = horoscope?.mudakkuThiriSoolam?.thiriSoolam;
+    if (!ts) return '---';
+    const tagEn = ts.type === 'yoga' ? 'Yoga' : ts.type === 'caution' ? 'Dosha Alert' : 'Balanced';
+    const tagTa = ts.type === 'yoga' ? 'யோகம்' : ts.type === 'caution' ? 'தோஷ அமைப்பு' : 'சமநிலை';
+    return isTa ? `${ts.birthSoolamDirTa} (${tagTa})` : `${ts.birthSoolamDirEn} (${tagEn})`;
+  })();
+
   const rightColumnRows = [
     { label: isTa ? 'ஜனன லக்னம்' : 'Janma Lagna', value: summary.lagnaTa || summary.lagnaEn ? `${isTa ? summary.lagnaTa : summary.lagnaEn}${summary.lagnaDegInSign ? ` (${summary.lagnaDegInSign})` : ''}` : '---' },
     { label: isTa ? 'லக்னாதிபதி' : 'Lagna Lord', value: (isTa ? lagnaRoles.lordTa : lagnaRoles.lordEn) || '---' },
     { label: isTa ? 'ஜனன ராசி' : 'Janma Rasi', value: (isTa ? summary.rasiTa : summary.rasiEn) || '---' },
     { label: isTa ? 'ஜனன நட்சத்திரம்' : 'Janma Nakshatra', value: (isTa ? summary.nakshatraWithPadaTa : summary.nakshatraWithPadaEn) || '---' },
-    { label: isTa ? 'திதி' : 'Tithi', value: `${(isTa ? summary.tithiNameTa : summary.tithiNameEn) || '---'} (${pakshaText})` },
+    { label: isTa ? 'திதி' : 'Tithi', value: tithiDisplay },
     { label: isTa ? 'யோகம் - கரணம்' : 'Yoga - Karana', value: (isTa ? summary.yogaKarana?.textTa : summary.yogaKarana?.textEn) || '---' },
     { label: isTa ? 'சுபர்கள்' : 'Benefics', value: (isTa ? lagnaRoles.subharTa : lagnaRoles.subharEn) || '---' },
     { label: isTa ? 'அசுபர்கள்' : 'Malefics', value: (isTa ? lagnaRoles.asubharTa : lagnaRoles.asubharEn) || '---' },
     { label: isTa ? 'பாக்கியாதிபதி (9)' : 'Bhagya Lord (9th)', value: (isTa ? lagnaRoles.bhagyaTa : lagnaRoles.bhagyaEn) || '---' },
     { label: isTa ? 'பாதகாதிபதி' : 'Badhaka Lord', value: (isTa ? lagnaRoles.badhakaTa : lagnaRoles.badhakaEn) || '---' },
     { label: isTa ? 'பிறப்பு தசை இருப்பு' : 'Birth Dasha Balance', value: (isTa ? dashaBalance.textTa : dashaBalance.textEn) || '---' },
+    { label: isTa ? 'முடக்கு ராசி' : 'Mudakku Rasi', value: mudakkuSummaryShort },
+    { label: isTa ? 'திரிசூலம்' : 'Thiri Soolam', value: thiriSoolamSummaryShort },
   ];
 
   // Mahadasha Bhodhagar (Bhogan), Vedhagar, Pasagar, Karagar from fixed classical table
@@ -450,10 +471,10 @@ export default function HoroscopeA4PatrikaPrint({
         >
           {/* Thin Black Double Page Border */}
           <div className="w-full flex-1 border border-black p-[0.8mm] flex flex-col overflow-hidden">
-            <div className="w-full flex-1 border border-black/70 px-[3.5mm] py-[1.8mm] flex flex-col bg-white overflow-hidden">
+            <div className="w-full flex-1 border border-black/70 px-[3.5mm] py-[2.2mm] flex flex-col bg-white overflow-hidden">
               <div
                 ref={pageInnerRef}
-                className={`w-full flex-1 flex flex-col justify-between ${isTa ? 'gap-[2.5px]' : 'gap-1'}`}
+                className={`w-full flex-1 flex flex-col justify-between ${isTa ? 'gap-[3px]' : 'gap-1.5'}`}
               >
 
               {/* 1. HEADER – ASTROLOGY CENTRE DETAILS (Left: AstroJit Logo | Center: Astrologer Details | Right: Astrologer Logo Only) */}
@@ -496,13 +517,13 @@ export default function HoroscopeA4PatrikaPrint({
                     )}
                   </div>
 
-                  {/* Right: Astrologer Uploaded Logo ONLY (Enlarged, no name/Thirukanitha text) */}
+                  {/* Right: Astrologer Uploaded Logo ONLY (Symmetrical with left logo, no grey box border) */}
                   <div className="w-[42mm] shrink-0 flex items-center justify-end">
                     {letterhead?.astrologerLogo && (
                       <img
                         src={letterhead.astrologerLogo}
                         alt="Astrologer Logo"
-                        className={`${isTa ? 'h-[16mm]' : 'h-[18mm]'} w-auto max-w-[41mm] object-contain rounded border border-black/40 bg-white p-0.5 shrink-0`}
+                        className={`${isTa ? 'h-[16mm]' : 'h-[18mm]'} w-auto max-w-[41mm] object-contain bg-white shrink-0`}
                         onError={e => { e.target.style.display = 'none'; }}
                       />
                     )}
@@ -658,32 +679,32 @@ export default function HoroscopeA4PatrikaPrint({
               </div>
 
               {/* 5. VIMSHOTTARI DASHA & BHUKTI INFORMATION + MAHADASHA BHODHAGAR, VEDHAGAR, PASAGAR, KARAGAR */}
-              <div className={`border border-black/80 px-2 ${isTa ? 'py-0.5 text-[8.9px] leading-[1.2]' : 'py-1 text-[9.8px] leading-[1.3]'} bg-stone-50/40 space-y-0.5 shrink-0 text-black`}>
-                <div className={`font-black ${isTa ? 'text-[9.4px]' : 'text-[10px]'} border-b border-black/60 pb-0.5 uppercase flex items-center justify-between text-black`}>
+              <div className={`border border-black/80 px-2 ${isTa ? 'py-1 text-[8.6px] leading-[1.22]' : 'py-1 text-[9.2px] leading-[1.26]'} bg-stone-50/40 space-y-1 shrink-0 text-black`}>
+                <div className={`font-black ${isTa ? 'text-[9.2px]' : 'text-[9.8px]'} border-b border-black/60 pb-0.5 uppercase flex items-center justify-between text-black`}>
                   <span>{isTa ? 'விம்சோத்தரி தசா & புக்தி விவரம்' : 'Vimshottari Dasha & Bhukti Information'}</span>
-                  <span className="text-[9px] font-bold text-black">
+                  <span className="text-[8.8px] font-bold text-black">
                     {isTa ? `ஜனன தசை இருப்பு: ${dashaBalance.textTa || '---'}` : `Birth Balance: ${dashaBalance.textEn || '---'}`}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-x-2 gap-y-0.5 text-black">
-                  <div>
-                    <span className="font-semibold text-black">{isTa ? 'நடப்பு மகாதிசை:' : 'Current Mahadasha:'}</span>{' '}
+                <div className="flex items-center justify-between gap-2 text-black tabular-nums">
+                  <div className="whitespace-nowrap">
+                    <span className="font-semibold text-black">{isTa ? 'மகாதிசை:' : 'Mahadasha:'}</span>{' '}
                     <strong>{isTa ? currentDasha.mahadasha?.nameTa : currentDasha.mahadasha?.nameEn}</strong>{' '}
                     {activeMahadashaRow.startDate ? `(${activeMahadashaRow.startDate} – ${activeMahadashaRow.endDate})` : ''}
                   </div>
-                  <div>
-                    <span className="font-semibold text-black">{isTa ? 'நடப்பு புக்தி:' : 'Current Bhukti:'}</span>{' '}
+                  <div className="whitespace-nowrap">
+                    <span className="font-semibold text-black">{isTa ? 'புக்தி:' : 'Bhukti:'}</span>{' '}
                     <strong>{isTa ? currentDasha.bhukti?.nameTa : currentDasha.bhukti?.nameEn}</strong>{' '}
                     {currentDasha.startDate ? `(${currentDasha.startDate} – ${currentDasha.endDate})` : ''}
                   </div>
-                  <div>
-                    <span className="font-semibold text-black">{isTa ? 'நடப்பு அந்தரம்:' : 'Current Antara:'}</span>{' '}
+                  <div className="whitespace-nowrap">
+                    <span className="font-semibold text-black">{isTa ? 'அந்தரம்:' : 'Antara:'}</span>{' '}
                     <strong>{isTa ? currentDasha.antara?.nameTa : currentDasha.antara?.nameEn}</strong>{' '}
                     {currentDasha.antaraStartDate ? `(${currentDasha.antaraStartDate} – ${currentDasha.antaraEndDate})` : ''}
                   </div>
                 </div>
                 {/* Mahadasha Bhodhagar (Bhogan), Vedhagar, Pasagar, Karagar */}
-                <div className={`border-t border-black/40 pt-0.5 grid grid-cols-4 gap-2 ${isTa ? 'text-[8.7px]' : 'text-[9.5px]'} text-black`}>
+                <div className={`border-t border-black/40 pt-0.5 grid grid-cols-4 gap-2 ${isTa ? 'text-[8.5px]' : 'text-[9.2px]'} text-black`}>
                   <div>
                     <span className="font-semibold text-black">{isTa ? 'மகாதிசை போகன்:' : 'Bodhagar (Bhogan):'}</span>{' '}
                     <strong>{mdRoleRow ? (isTa ? mdRoleRow.bhoganTa : mdRoleRow.bhoganEn) : '---'}</strong>
@@ -703,11 +724,11 @@ export default function HoroscopeA4PatrikaPrint({
                 </div>
               </div>
 
-              {/* 6. ADDITIONAL ASTROLOGICAL + LUCKY & TRADITIONAL REFERENCE INFO */}
-              <div className={`grid grid-cols-2 gap-2 ${isTa ? 'text-[8.7px] leading-[1.2]' : 'text-[9.4px] leading-[1.28]'} shrink-0 text-black`}>
+              {/* 6. ADDITIONAL ASTROLOGICAL + LUCKY & TRADITIONAL REFERENCE INFO (Balanced 56% / 44% Split) */}
+              <div className={`grid grid-cols-[56%_1fr] gap-2 ${isTa ? 'text-[8.6px] leading-[1.24]' : 'text-[9.2px] leading-[1.28]'} shrink-0 text-black`}>
                 {/* Additional Astrological Information */}
-                <div className={`border border-black/80 px-2 ${isTa ? 'py-0.5 space-y-[1.5px]' : 'py-1 space-y-0.5'}`}>
-                  <div className={`font-black ${isTa ? 'text-[9.2px]' : 'text-[9.8px]'} border-b border-black/60 pb-0.5 uppercase text-black`}>
+                <div className={`border border-black/80 px-2 ${isTa ? 'py-1 space-y-[2px]' : 'py-1 space-y-0.5'}`}>
+                  <div className={`font-black ${isTa ? 'text-[9.1px]' : 'text-[9.6px]'} border-b border-black/60 pb-0.5 uppercase text-black`}>
                     {isTa ? 'கூடுதல் ஜோதிட விவரங்கள்' : 'Additional Astrological Information'}
                   </div>
                   <div>
@@ -734,20 +755,11 @@ export default function HoroscopeA4PatrikaPrint({
                     <span className="font-semibold text-black">{isTa ? 'முக்கிய யோகங்கள்:' : 'Active Yogas:'}</span>{' '}
                     <strong>{activeYogas.length > 0 ? activeYogas.map(y => (isTa ? y.nameTa : y.nameEn)).join(', ') : '---'}</strong>
                   </div>
-                  {horoscope?.mudakkuThiriSoolam && (
-                    <div>
-                      <span className="font-semibold text-black">{isTa ? 'முடக்கு ராசி:' : 'Mudakku:'}</span>{' '}
-                      <strong>{isTa ? horoscope.mudakkuThiriSoolam.mudakku.shortTa : horoscope.mudakkuThiriSoolam.mudakku.shortEn}</strong>
-                      {' | '}
-                      <span className="font-semibold text-black">{isTa ? 'திரிசூலம்:' : 'Thiri Soolam:'}</span>{' '}
-                      <strong>{isTa ? `${horoscope.mudakkuThiriSoolam.thiriSoolam.birthSoolamDirTa} (${horoscope.mudakkuThiriSoolam.thiriSoolam.statusTa})` : `${horoscope.mudakkuThiriSoolam.thiriSoolam.birthSoolamDirEn} (${horoscope.mudakkuThiriSoolam.thiriSoolam.statusEn})`}</strong>
-                    </div>
-                  )}
                 </div>
 
                 {/* Lucky & Traditional Reference Information */}
-                <div className={`border border-black/80 px-2 ${isTa ? 'py-0.5 space-y-[1.5px]' : 'py-1 space-y-0.5'}`}>
-                  <div className={`font-black ${isTa ? 'text-[9.2px]' : 'text-[9.8px]'} border-b border-black/60 pb-0.5 uppercase text-black`}>
+                <div className={`border border-black/80 px-2 ${isTa ? 'py-1 space-y-[2px]' : 'py-1 space-y-0.5'}`}>
+                  <div className={`font-black ${isTa ? 'text-[9.1px]' : 'text-[9.6px]'} border-b border-black/60 pb-0.5 uppercase text-black`}>
                     {isTa ? 'அதிர்ஷ்ட & பாரம்பரிய குறிப்புகள்' : 'Lucky & Traditional Reference'}
                   </div>
                   <div>

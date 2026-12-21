@@ -223,6 +223,11 @@ export default function RoleSubscriptionPlans() {
         if (role === 'client') return p.targetRole === 'client';
         return true;
       });
+      // If user has an active Disabled plan (grandfathered until expiry), show it ONLY to them here
+      const myActivePlan = myRes?.activePlan;
+      if (myActivePlan && !myRes?.expired && !filtered.some((p) => p.id === myActivePlan.id)) {
+        filtered.unshift(myActivePlan);
+      }
       setPlans(filtered);
       setMySub(myRes);
       setMyPayments((payRes?.payments || []).filter((p) => p.purpose === 'subscription').slice(0, 6));
@@ -925,6 +930,11 @@ export default function RoleSubscriptionPlans() {
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white shadow-xs">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>{tr('Current Active Plan', 'தற்போதைய செயலில் உள்ள திட்டம்')}</span>
+                        </span>
+                      )}
+                      {isCurrent && plan.disabled && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/70">
+                          {tr('Active Until Expiry', 'காலாவதியாகும் வரை செயலில்')}
                         </span>
                       )}
                       {isRecommendedUpgrade && (

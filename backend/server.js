@@ -2829,7 +2829,7 @@ app.post('/api/matchmaking/calculate-self', authenticate, (req, res) => {
       }
       if (activeAccount?.activePlanId) {
         const plans = ensureSubscriptionPlans(db);
-        const plan = plans.find((p) => p.id === activeAccount.activePlanId && p.active !== false);
+        const plan = plans.find((p) => p.id === activeAccount.activePlanId && isPlanUsableForExistingSubscriber(p));
         if (plan) {
           const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
           if (!ent.allowedModules.includes('matchmaking')) {
@@ -3967,7 +3967,7 @@ app.post('/api/vendor/products', authenticate, (req, res) => {
 
     if (vendor.activePlanId) {
       const plans = ensureSubscriptionPlans(db);
-      const plan = plans.find((p) => p.id === vendor.activePlanId && p.active !== false);
+      const plan = plans.find((p) => p.id === vendor.activePlanId && isPlanUsableForExistingSubscriber(p));
       if (plan) {
         const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
         if (ent.maxProductListings > 0) {
@@ -7481,15 +7481,40 @@ function ensureSubscriptionPlans(db) {
   return db.subscriptionPlans;
 }
 
+// Plan lifecycle helpers:
+// - Active (active !== false && !disabled): visible & usable by all (website visibility controlled by showOnWebsite)
+// - Paused (active === false && !disabled): hidden everywhere AND stops features immediately for users
+// - Disabled (active === false && disabled === true): hidden from website & other users, blocked for new subscriptions,
+//   but ALREADY-ACTIVATED users continue using features until their plan expires
+function isPlanUsableForExistingSubscriber(plan) {
+  if (!plan) return false;
+  if (plan.active !== false && !plan.disabled) return true;
+  return Boolean(plan.disabled);
+}
+
+function isPlanOpenForNewSubscription(plan) {
+  return Boolean(plan && plan.active !== false && !plan.disabled);
+}
+
 app.get('/api/subscription-plans', (req, res) => {
   try {
     const db = readDb();
     const plans = ensureSubscriptionPlans(db).map((p) => ({
       ...p,
+      disabled: Boolean(p.disabled),
+      showOnWebsite: p.showOnWebsite !== false,
       entitlements: normalizeEntitlements(p.entitlements || {}, p.targetRole)
     }));
     const includeInactive = req.query.all === '1';
-    const visible = includeInactive ? plans : plans.filter((p) => p.active !== false);
+    const websiteOnly = req.query.website === '1';
+    let visible;
+    if (includeInactive) {
+      visible = plans;
+    } else if (websiteOnly) {
+      visible = plans.filter((p) => isPlanOpenForNewSubscription(p) && p.showOnWebsite !== false);
+    } else {
+      visible = plans.filter((p) => isPlanOpenForNewSubscription(p));
+    }
     res.json({ plans: visible });
   } catch {
     res.status(500).json({ error: 'Failed to load subscription plans' });
@@ -7531,7 +7556,7 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
     if (!account) return res.status(404).json({ error: 'Account not found' });
 
     const rawActivePlan = account.activePlanId
-      ? plans.find((p) => p.id === account.activePlanId && p.active !== false) || null
+      ? plans.find((p) => p.id === account.activePlanId && isPlanUsableForExistingSubscriber(p)) || null
       : null;
 
     // Strict Fixed-Date & Expiry Enforcement:
@@ -7610,7 +7635,7 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
     }
 
     const rawActivePlan = account.activePlanId
-      ? plans.find((p) => p.id === account.activePlanId && p.active !== false) || null
+      ? plans.find((p) => p.id === account.activePlanId && isPlanUsableForExistingSubscriber(p)) || null
       : null;
 
     if (!rawActivePlan) {
@@ -7754,7 +7779,7 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
     }
 
     const rawActivePlan = account.activePlanId
-      ? plans.find((p) => p.id === account.activePlanId && p.active !== false) || null
+      ? plans.find((p) => p.id === account.activePlanId && isPlanUsableForExistingSubscriber(p)) || null
       : null;
 
     if (!rawActivePlan) {
@@ -8188,7 +8213,7 @@ app.patch('/api/company/referral-commissions/:id', authenticate, (req, res) => {
 function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '', paymentOrderId = '', paidAmountInr = null }) {
   ensureCouponsAndReferralConfig(db);
   const plans = ensureSubscriptionPlans(db);
-  const plan = plans.find((p) => p.id === planId && p.active !== false);
+  const plan = plans.find((p) => p.id === planId && isPlanOpenForNewSubscription(p));
   if (!plan) return { statusCode: 404, error: 'Active subscription plan not found' };
   const roleAllowed = plan.targetRole === userRole || (userRole === 'client' && plan.targetRole === 'matrimony');
   if (!roleAllowed) {
@@ -8327,7 +8352,7 @@ app.post('/api/subscriptions/hdfc/checkout', authenticate, async (req, res) => {
     const db = readDb();
     ensureCouponsAndReferralConfig(db);
     const plans = ensureSubscriptionPlans(db);
-    const plan = plans.find((p) => p.id === planId && p.active !== false);
+    const plan = plans.find((p) => p.id === planId && isPlanOpenForNewSubscription(p));
     if (!plan) return res.status(404).json({ error: 'Active subscription plan not found' });
 
     const roleAllowed = plan.targetRole === req.user.role || (req.user.role === 'client' && plan.targetRole === 'matrimony');
@@ -8594,6 +8619,8 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
       badge = '',
       features = [],
       active = true,
+      disabled = false,
+      showOnWebsite = true,
       isTrial = false,
       validityMode = 'cycle',
       fixedExpiryDate = ''
@@ -8630,7 +8657,9 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
         ? features.map((f) => String(f).trim()).filter(Boolean)
         : String(features || '').split('\n').map((f) => f.trim()).filter(Boolean),
       entitlements: normalizeEntitlements(req.body?.entitlements || {}, ['client', 'astrologer', 'matrimony', 'vendor'].includes(targetRole) ? targetRole : 'client'),
-      active: Boolean(active),
+      active: Boolean(disabled) ? false : Boolean(active),
+      disabled: Boolean(disabled),
+      showOnWebsite: showOnWebsite !== false,
       createdAt: now,
       updatedAt: now
     };
@@ -8674,6 +8703,22 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
       return res.status(400).json({ error: 'Valid fixedExpiryDate (YYYY-MM-DD) is required for fixed validity plans.' });
     }
     const nextCycle = body.billingCycle !== undefined ? body.billingCycle : curr.billingCycle;
+    let nextActive = body.active !== undefined ? Boolean(body.active) : curr.active !== false;
+    let nextDisabled = body.disabled !== undefined ? Boolean(body.disabled) : Boolean(curr.disabled);
+    if (body.disabled === true) {
+      nextActive = false;
+      nextDisabled = true;
+    } else if (body.active === true) {
+      nextActive = true;
+      nextDisabled = false;
+    } else if (body.active === false && body.disabled === undefined) {
+      // Explicit Pause: stops visibility and features immediately
+      nextActive = false;
+      nextDisabled = false;
+    }
+    const nextShowOnWebsite = body.showOnWebsite !== undefined
+      ? Boolean(body.showOnWebsite)
+      : (curr.showOnWebsite !== false);
     const updated = {
       ...curr,
       name: body.name !== undefined ? String(body.name).trim() : curr.name,
@@ -8686,7 +8731,9 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
       isTrial: body.isTrial !== undefined ? Boolean(body.isTrial) : Boolean(curr.isTrial || nextCycle === 'trial'),
       validityMode: nextValidityMode,
       fixedExpiryDate: nextFixedExpiry,
-      active: body.active !== undefined ? Boolean(body.active) : curr.active,
+      active: nextActive,
+      disabled: nextDisabled,
+      showOnWebsite: nextShowOnWebsite,
       features: body.features !== undefined
         ? (Array.isArray(body.features)
           ? body.features.map((f) => String(f).trim()).filter(Boolean)

@@ -256,7 +256,10 @@ export const API = {
   getMyPayments: () => apiRequest('/payments/my', 'GET'),
 
   // Super Admin Editable Subscription Plans
-  getSubscriptionPlans: (includeAll = false) => apiRequest(`/subscription-plans${includeAll ? '?all=1' : ''}`, 'GET'),
+  getSubscriptionPlans: (includeAll = false, websiteOnly = false) => {
+    const qs = includeAll ? '?all=1' : websiteOnly ? '?website=1' : '';
+    return apiRequest(`/subscription-plans${qs}`, 'GET');
+  },
   getMySubscription: () => apiRequest('/subscriptions/my', 'GET'),
   consumePrintQuota: (printType = '', documentTitle = '') => apiRequest('/subscriptions/consume-print', 'POST', { printType, documentTitle }),
   consumeHoroscopeQuota: (birthInfo = {}) => apiRequest('/subscriptions/consume-horoscope', 'POST', birthInfo),

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { CreditCard, Plus, Edit3, Trash2, CheckCircle2, XCircle, Save, X, Sparkles } from 'lucide-react';
+import { CreditCard, Plus, Edit3, Trash2, CheckCircle2, XCircle, Save, X, Sparkles, Ban, Eye, EyeOff } from 'lucide-react';
 import { API } from '../api';
 import { useLang } from '../i18n';
 import { PLATFORM_MODULES, buildDynamicModuleOptions } from '../data/platformModules';
@@ -55,6 +55,8 @@ const EMPTY_FORM = {
   fixedExpiryDate: '',
   featuresText: '',
   active: true,
+  disabled: false,
+  showOnWebsite: true,
   entitlements: { ...DEFAULT_ENTITLEMENTS }
 };
 
@@ -103,7 +105,9 @@ export default function SubscriptionPlansPanel() {
       validityMode: plan.validityMode === 'fixed_date' ? 'fixed_date' : 'cycle',
       fixedExpiryDate: plan.fixedExpiryDate || '',
       featuresText: Array.isArray(plan.features) ? plan.features.join('\n') : '',
-      active: plan.active !== false,
+      active: plan.active !== false && !plan.disabled,
+      disabled: Boolean(plan.disabled),
+      showOnWebsite: plan.showOnWebsite !== false,
       entitlements: {
         ...DEFAULT_ENTITLEMENTS,
         ...(plan.entitlements || {}),
@@ -156,7 +160,9 @@ export default function SubscriptionPlansPanel() {
           allowAiInsights: form.entitlements?.allowAiInsights !== false,
           prioritySupport: Boolean(form.entitlements?.prioritySupport),
         },
-        active: Boolean(form.active)
+        active: Boolean(form.active),
+        disabled: Boolean(form.active) ? false : Boolean(form.disabled),
+        showOnWebsite: form.showOnWebsite !== false
       };
 
       if (editingId === 'new') {
@@ -177,10 +183,41 @@ export default function SubscriptionPlansPanel() {
 
   const handleToggleActive = async (plan) => {
     try {
-      await API.updateSubscriptionPlan(plan.id, { active: plan.active === false });
+      const isCurrentlyActive = plan.active !== false && !plan.disabled;
+      if (isCurrentlyActive) {
+        // Pause: hides everywhere & stops features immediately for users
+        await API.updateSubscriptionPlan(plan.id, { active: false, disabled: false });
+      } else {
+        // Activate: active, visible & usable by all
+        await API.updateSubscriptionPlan(plan.id, { active: true, disabled: false });
+      }
       loadPlans();
     } catch (err) {
       alert(err.message || 'Failed to update status');
+    }
+  };
+
+  const handleDisablePlan = async (plan) => {
+    try {
+      if (plan.disabled) {
+        // Already disabled — clicking again re-activates or keeps disabled; let's re-activate cleanly
+        await API.updateSubscriptionPlan(plan.id, { active: true, disabled: false });
+      } else {
+        // Disable: existing activated users keep access until expiry; hidden from website & other users
+        await API.updateSubscriptionPlan(plan.id, { active: false, disabled: true });
+      }
+      loadPlans();
+    } catch (err) {
+      alert(err.message || 'Failed to disable plan');
+    }
+  };
+
+  const handleToggleWebsiteVisible = async (plan) => {
+    try {
+      await API.updateSubscriptionPlan(plan.id, { showOnWebsite: plan.showOnWebsite === false });
+      loadPlans();
+    } catch (err) {
+      alert(err.message || 'Failed to update website visibility');
     }
   };
 
@@ -663,15 +700,25 @@ export default function SubscriptionPlansPanel() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1">
-            <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.active}
-                onChange={(e) => setForm({ ...form, active: e.target.checked })}
-              />
-              <span>{tr('Plan Active (Visible to Users)', 'திட்டம் செயல்பாட்டில் உள்ளது')}</span>
-            </label>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.active}
+                  onChange={(e) => setForm({ ...form, active: e.target.checked, disabled: e.target.checked ? false : form.disabled })}
+                />
+                <span>{tr('Plan Active (Usable by All)', 'திட்டம் செயல்பாட்டில் உள்ளது')}</span>
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer text-indigo-800 dark:text-indigo-300">
+                <input
+                  type="checkbox"
+                  checked={form.showOnWebsite !== false}
+                  onChange={(e) => setForm({ ...form, showOnWebsite: e.target.checked })}
+                />
+                <span>{tr('Visible on Website (else Subscription Plans only)', 'இணையதளத்தில் காட்டுக')}</span>
+              </label>
+            </div>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -732,13 +779,30 @@ export default function SubscriptionPlansPanel() {
                       {isTa && plan.nameTa ? plan.nameTa : plan.name}
                     </h3>
                   </div>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                    plan.active !== false
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-stone-100 text-stone-500 border-stone-300'
-                  }`}>
-                    {plan.active !== false ? tr('Active', 'செயலில்') : tr('Paused', 'நிறுத்தம்')}
-                  </span>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      plan.active !== false && !plan.disabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                        : plan.disabled
+                        ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700'
+                        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
+                    }`}>
+                      {plan.active !== false && !plan.disabled
+                        ? tr('Active', 'செயலில்')
+                        : plan.disabled
+                        ? tr('Disabled (Existing Users)', 'முடக்கப்பட்டது (நடப்பு பயனர்)')
+                        : tr('Paused', 'நிறுத்தம்')}
+                    </span>
+                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${
+                      plan.showOnWebsite !== false && plan.active !== false && !plan.disabled
+                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800'
+                        : 'bg-stone-100 text-stone-500 border-stone-200 dark:bg-stone-800 dark:text-stone-400 dark:border-stone-700'
+                    }`}>
+                      {plan.showOnWebsite !== false
+                        ? tr('Website: Visible', 'இணையம்: தென்படும்')
+                        : tr('Portal Plans Only', 'சந்தா பக்கம் மட்டும்')}
+                    </span>
+                  </div>
                 </div>
                 {plan.entitlements && (
                   <div className="text-[10px] text-stone-600 dark:text-stone-400 bg-amber-50/60 dark:bg-stone-900/60 border border-amber-200/70 dark:border-stone-800 rounded-lg px-2 py-1 flex flex-wrap gap-x-2 gap-y-0.5">
@@ -788,16 +852,62 @@ export default function SubscriptionPlansPanel() {
                 </ul>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-stone-100 dark:border-stone-800">
-                <button
-                  type="button"
-                  onClick={() => handleToggleActive(plan)}
-                  className="text-[11px] font-bold text-stone-600 dark:text-stone-400 hover:text-[#7A1A22] flex items-center gap-1 cursor-pointer"
-                >
-                  {plan.active !== false ? <XCircle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                  <span>{plan.active !== false ? tr('Pause', 'நிறுத்து') : tr('Activate', 'செயல்படுத்து')}</span>
-                </button>
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100 dark:border-stone-800">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleActive(plan)}
+                    title={
+                      plan.active !== false && !plan.disabled
+                        ? tr('Pause: hides plan and stops features immediately for users', 'நிறுத்து: திட்டத்தை மறைத்து பயனர் அம்சங்களை உடனே நிறுத்தும்')
+                        : tr('Activate: makes plan active and usable by all', 'செயல்படுத்து: அனைவருக்கும் திட்டத்தை செயல்படுத்தும்')
+                    }
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                      plan.active !== false && !plan.disabled
+                        ? 'bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'
+                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                    }`}
+                  >
+                    {plan.active !== false && !plan.disabled ? <XCircle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                    <span>{plan.active !== false && !plan.disabled ? tr('Pause', 'நிறுத்து') : tr('Activate', 'செயல்படுத்து')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDisablePlan(plan)}
+                    title={tr(
+                      'Disable Plan: existing activated users keep access until expiry; hidden from website & new subscribers',
+                      'திட்டம் முடக்கு: ஏற்கனவே செயல்படுத்திய பயனர்கள் காலாவதியாகும் வரை பயன்படுத்தலாம்; புதியவர்களுக்குத் தெரியாது'
+                    )}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                      plan.disabled
+                        ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 border-amber-400 dark:border-amber-600'
+                        : 'bg-stone-50 dark:bg-stone-900 text-stone-600 dark:text-stone-400 border-stone-200 dark:border-stone-700 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300'
+                    }`}
+                  >
+                    <Ban className="w-3.5 h-3.5" />
+                    <span>{plan.disabled ? tr('Disabled', 'முடக்கப்பட்டது') : tr('Disable Plan', 'திட்டம் முடக்கு')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleWebsiteVisible(plan)}
+                    title={
+                      plan.showOnWebsite !== false
+                        ? tr('Visible on Website & Subscription Plans — click to hide from Website', 'இணையதளத்தில் தென்படும் — இணையதளத்தில் மறைக்க அழுத்தவும்')
+                        : tr('Hidden on Website (shown in Subscription Plans only) — click to show on Website', 'சந்தா பக்கத்தில் மட்டும் தென்படும் — இணையதளத்தில் காட்ட அழுத்தவும்')
+                    }
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                      plan.showOnWebsite !== false
+                        ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100'
+                        : 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border-stone-300 dark:border-stone-700 hover:bg-indigo-50 hover:text-indigo-700'
+                    }`}
+                  >
+                    {plan.showOnWebsite !== false ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    <span>{plan.showOnWebsite !== false ? tr('Visible', 'தென்படும்') : tr('Hidden (Web)', 'மறைவு (இணையம்)')}</span>
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => openEditForm(plan)}
