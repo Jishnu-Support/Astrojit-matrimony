@@ -11946,6 +11946,20 @@ export function computeMudakkuAndThiriSoolam({
     { en: 'Jupiter', ta: 'குரு' },
   ];
 
+  const PLANET_LABEL_FALLBACK = {
+    sun: { en: 'Sun', ta: 'சூரியன்' },
+    moon: { en: 'Moon', ta: 'சந்திரன்' },
+    mars: { en: 'Mars', ta: 'செவ்வாய்' },
+    mercury: { en: 'Mercury', ta: 'புதன்' },
+    jupiter: { en: 'Jupiter', ta: 'குரு' },
+    venus: { en: 'Venus', ta: 'சுக்கிரன்' },
+    saturn: { en: 'Saturn', ta: 'சனி' },
+    rahu: { en: 'Rahu', ta: 'ராகு' },
+    ketu: { en: 'Ketu', ta: 'கேது' },
+  };
+  const getPNameEn = (p) => p?.info?.en || p?.nameEn || PLANET_LABEL_FALLBACK[p?.id]?.en || p?.id || '';
+  const getPNameTa = (p) => p?.info?.ta || p?.nameTa || PLANET_LABEL_FALLBACK[p?.id]?.ta || p?.id || '';
+
   const navagrahaIds = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu'];
   const grahas = (allPlanetRows || []).filter((p) => navagrahaIds.includes(p.id));
   const jupRow = grahas.find((p) => p.id === 'jupiter');
@@ -11961,7 +11975,7 @@ export function computeMudakkuAndThiriSoolam({
     const houseFromLagna = ((rIdx - lagnaRasi + 12) % 12) + 1;
     const seatedPlanets = grahas
       .filter((p) => p.rasi === rIdx)
-      .map((p) => ({ id: p.id, nameEn: p.nameEn, nameTa: p.nameTa }));
+      .map((p) => ({ id: p.id, nameEn: getPNameEn(p), nameTa: getPNameTa(p) }));
     const hasJupiterRelief = jupAspectedRasis.includes(rIdx);
     return {
       rasiIdx: rIdx,
@@ -12026,21 +12040,21 @@ export function computeMudakkuAndThiriSoolam({
   let thiriType = 'balanced';
   let thiriStatusEn = 'Balanced Thiri Soolam Alignment';
   let thiriStatusTa = 'சமநிலை திரிசூல அமைப்பு';
-  let thiriDescEn = `Birth Vaara Soolam points ${birthSoolam.dirEn} (Remedy: ${birthSoolam.remEn}). ${trikonaOccupied.size}/3 Dharma Trikona houses (1, 5, 9) hold natal planets (${trikonaPlanets.map((p) => p.nameEn).join(', ') || 'None'}).`;
-  let thiriDescTa = `பிறந்த கிழமை சூலம் ${birthSoolam.dirTa} திசை (பரிகாரம்: ${birthSoolam.remTa}). 1–5–9 தர்ம திரிகோணங்களில் ${trikonaOccupied.size}/3 வீடுகளில் கிரகங்கள் (${trikonaPlanets.map((p) => p.nameTa).join(', ') || 'இல்லை'}) உள்ளன.`;
+  let thiriDescEn = `Birth Vaara Soolam points ${birthSoolam.dirEn} (Remedy: ${birthSoolam.remEn}). ${trikonaOccupied.size}/3 Dharma Trikona houses (1, 5, 9) hold natal planets (${trikonaPlanets.map(getPNameEn).join(', ') || 'None'}).`;
+  let thiriDescTa = `பிறந்த கிழமை சூலம் ${birthSoolam.dirTa} திசை (பரிகாரம்: ${birthSoolam.remTa}). 1–5–9 தர்ம திரிகோணங்களில் ${trikonaOccupied.size}/3 வீடுகளில் கிரகங்கள் (${trikonaPlanets.map(getPNameTa).join(', ') || 'இல்லை'}) உள்ளன.`;
 
   if (trikonaOccupied.size === 3 && benCount >= malCount) {
     thiriType = 'auspicious';
     thiriStatusEn = 'Shubha Thiri Soolam Yoga (Auspicious Trident)';
     thiriStatusTa = 'சுப திரிசூல யோகம் (அருள் & பாதுகாப்பு)';
-    thiriDescEn = `All 3 Dharma Trikona points (1st, 5th & 9th) are activated with benefic strength (${trikonaPlanets.map((p) => p.nameEn).join(', ')}), conferring spiritual protection, intuition, and leadership.`;
-    thiriDescTa = `லக்னம், 5-ஆம் & 9-ஆம் திரிகோணங்கள் மூன்றிலும் சுப பலத்துடன் கிரகங்கள் (${trikonaPlanets.map((p) => p.nameTa).join(', ')}) அமைந்து சுப திரிசூல யோகம் தருகின்றன; ஆன்மீக பலமும் பாதுகாப்பும் மிகும்.`;
+    thiriDescEn = `All 3 Dharma Trikona points (1st, 5th & 9th) are activated with benefic strength (${trikonaPlanets.map(getPNameEn).join(', ')}), conferring spiritual protection, intuition, and leadership.`;
+    thiriDescTa = `லக்னம், 5-ஆம் & 9-ஆம் திரிகோணங்கள் மூன்றிலும் சுப பலத்துடன் கிரகங்கள் (${trikonaPlanets.map(getPNameTa).join(', ')}) அமைந்து சுப திரிசூல யோகம் தருகின்றன; ஆன்மீக பலமும் பாதுகாப்பும் மிகும்.`;
   } else if ((trikonaOccupied.size >= 2 && malCount > benCount) || (isLagnaMudakku && malCount >= 2)) {
     thiriType = 'caution';
     thiriStatusEn = 'Thiri Soolam Dosha Alert (Needs Balancing)';
     thiriStatusTa = 'திரிசூல தோஷ அமைப்பு (பரிகாரம் நலம்)';
-    thiriDescEn = `Strong malefic activation across Trikona / Mudakku axes (${trikonaPlanets.filter((p) => malefics.has(p.id)).map((p) => p.nameEn).join(', ')}). Avoid starting major ventures facing ${birthSoolam.dirEn} on birth weekday; Trishul Shiva/Durga worship brings swift relief.`;
-    thiriDescTa = `திரிகோண / முடக்கு அச்சுகளில் அசுப கிரக ஆதிக்கம் (${trikonaPlanets.filter((p) => malefics.has(p.id)).map((p) => p.nameTa).join(', ')}) உள்ளது. பிறந்த கிழமையில் ${birthSoolam.dirTa} நோக்கி முக்கிய முயற்சி தொடங்குவதைத் தவிர்த்து, சிவன்/துர்க்கை வழிபாடு செய்யவும்.`;
+    thiriDescEn = `Strong malefic activation across Trikona / Mudakku axes (${trikonaPlanets.filter((p) => malefics.has(p.id)).map(getPNameEn).join(', ')}). Avoid starting major ventures facing ${birthSoolam.dirEn} on birth weekday; Trishul Shiva/Durga worship brings swift relief.`;
+    thiriDescTa = `திரிகோண / முடக்கு அச்சுகளில் அசுப கிரக ஆதிக்கம் (${trikonaPlanets.filter((p) => malefics.has(p.id)).map(getPNameTa).join(', ')}) உள்ளது. பிறந்த கிழமையில் ${birthSoolam.dirTa} நோக்கி முக்கிய முயற்சி தொடங்குவதைத் தவிர்த்து, சிவன்/துர்க்கை வழிபாடு செய்யவும்.`;
   }
 
   return {
@@ -12072,8 +12086,8 @@ export function computeMudakkuAndThiriSoolam({
       trikonaCount: trikonaOccupied.size,
       trikonaPlanets: trikonaPlanets.map((p) => ({
         id: p.id,
-        nameEn: p.nameEn,
-        nameTa: p.nameTa,
+        nameEn: getPNameEn(p),
+        nameTa: getPNameTa(p),
         house: ((p.rasi - lagnaRasi + 12) % 12) + 1
       })),
       descEn: thiriDescEn,
