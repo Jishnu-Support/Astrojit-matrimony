@@ -3960,7 +3960,15 @@ export function calculateThirukanithaHoroscope({
         textTa: DASHA_LORDS[i0].nameTa + ' இருப்பு ' + balY + 'ஆ ' + balM + 'மா ' + balD + 'நா'
       },
       dashaTable.find(d => d.isOngoingToday) ? { mahadasha: dashaTable.find(d => d.isOngoingToday).lord, bhukti: dashaTable.find(d => d.isOngoingToday).bhuktis.find(b => b.isOngoingToday)?.bhuktiLord || null } : null
-    )
+    ),
+    mudakkuThiriSoolam: computeMudakkuAndThiriSoolam({
+      lamSun_nirayana,
+      lamMoon_nirayana,
+      lagnaRasi,
+      moonNakIdx,
+      weekday: typeof effWeekday !== 'undefined' ? effWeekday : 0,
+      allPlanetRows
+    })
   };
 }
 
@@ -11878,5 +11886,200 @@ export function computeJathagaYogasSection19(allPlanetRows = [], lagnaRasiIdx = 
     rajaYogasCount,
     mahapurushaCount,
     dhanaYogasCount
+  };
+}
+
+/**
+ * Computes Classical South Indian Mudakku (Tithi Shunya / முடக்கு ராசி) and
+ * Thiri Soolam / Theri Soolam (திரிசூலம் — Birth Vaara Soolam + 3-Axis Planetary Thiri Soolam).
+ */
+export function computeMudakkuAndThiriSoolam({
+  lamSun_nirayana = 0,
+  lamMoon_nirayana = 0,
+  lagnaRasi = 0,
+  moonNakIdx = 0,
+  weekday = 0,
+  allPlanetRows = []
+}) {
+  const diff = N(lamMoon_nirayana - lamSun_nirayana);
+  const tithiIdx0 = Math.floor(diff / 12) % 30;
+  const tithiNum15 = (tithiIdx0 % 15) + 1; // 1=Pratipada .. 15=Purnima/Amavasya
+  const isShukla = tithiIdx0 < 15;
+  const tithiObj = tithiNum15 === 15
+    ? { en: isShukla ? 'Purnima' : 'Amavasya', ta: isShukla ? 'பௌர்ணமி' : 'அமாவாசை' }
+    : {
+        en: TITHI_NAMES[tithiNum15 - 1]?.nameEn || `Tithi ${tithiNum15}`,
+        ta: TITHI_NAMES[tithiNum15 - 1]?.nameTa || `திதி ${tithiNum15}`,
+      };
+
+  // Classical Tamil Jyotisha Mudakku (Tithi Shunya) Rasi mapping (0=Mesham..11=Meenam)
+  const MUDAKKU_BY_TITHI = {
+    1: [6, 9],          // Pratipada: Thulam, Magaram
+    2: [8, 11],         // Dwitiya: Dhanusu, Meenam
+    3: [4, 9],          // Tritiya: Simmam, Magaram
+    4: [1, 10],         // Chaturthi: Rishabam, Kumbam
+    5: [2, 5],          // Panchami: Mithunam, Kanni
+    6: [0, 4],          // Shashthi: Mesham, Simmam
+    7: [3, 8],          // Saptami: Kadagam, Dhanusu
+    8: [2, 5],          // Ashtami: Mithunam, Kanni
+    9: [4, 7],          // Navami: Simmam, Viruchigam
+    10: [4, 7],         // Dashami: Simmam, Viruchigam
+    11: [8, 11],        // Ekadashi: Dhanusu, Meenam
+    12: [6, 9],         // Dwadashi: Thulam, Magaram
+    13: [1, 4],         // Trayodashi: Rishabam, Simmam
+    14: [2, 5, 8, 11],  // Chaturdashi: Mithunam, Kanni, Dhanusu, Meenam
+    15: []              // Purnima / Amavasya: Free from Mudakku
+  };
+
+  const RASI_LORDS_META = [
+    { en: 'Mars', ta: 'செவ்வாய்' },
+    { en: 'Venus', ta: 'சுக்கிரன்' },
+    { en: 'Mercury', ta: 'புதன்' },
+    { en: 'Moon', ta: 'சந்திரன்' },
+    { en: 'Sun', ta: 'சூரியன்' },
+    { en: 'Mercury', ta: 'புதன்' },
+    { en: 'Venus', ta: 'சுக்கிரன்' },
+    { en: 'Mars', ta: 'செவ்வாய்' },
+    { en: 'Jupiter', ta: 'குரு' },
+    { en: 'Saturn', ta: 'சனி' },
+    { en: 'Saturn', ta: 'சனி' },
+    { en: 'Jupiter', ta: 'குரு' },
+  ];
+
+  const navagrahaIds = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu'];
+  const grahas = (allPlanetRows || []).filter((p) => navagrahaIds.includes(p.id));
+  const jupRow = grahas.find((p) => p.id === 'jupiter');
+  const jupRasi = typeof jupRow?.rasi === 'number' ? jupRow.rasi : -1;
+  const jupAspectedRasis = jupRasi >= 0
+    ? [jupRasi, (jupRasi + 4) % 12, (jupRasi + 6) % 12, (jupRasi + 8) % 12]
+    : [];
+
+  const mudakkuIndices = MUDAKKU_BY_TITHI[tithiNum15] || [];
+  const mudakkuRasis = mudakkuIndices.map((rIdx) => {
+    const rObj = RASHIS[rIdx] || { en: `Rasi ${rIdx + 1}`, ta: `ராசி ${rIdx + 1}` };
+    const lord = RASI_LORDS_META[rIdx] || { en: '', ta: '' };
+    const houseFromLagna = ((rIdx - lagnaRasi + 12) % 12) + 1;
+    const seatedPlanets = grahas
+      .filter((p) => p.rasi === rIdx)
+      .map((p) => ({ id: p.id, nameEn: p.nameEn, nameTa: p.nameTa }));
+    const hasJupiterRelief = jupAspectedRasis.includes(rIdx);
+    return {
+      rasiIdx: rIdx,
+      rasiEn: rObj.en,
+      rasiTa: rObj.ta,
+      lordEn: lord.en,
+      lordTa: lord.ta,
+      houseFromLagna,
+      seatedPlanets,
+      hasJupiterRelief,
+    };
+  });
+
+  const isLagnaMudakku = mudakkuIndices.includes(lagnaRasi);
+  const affectedPlanets = mudakkuRasis.flatMap((m) => m.seatedPlanets);
+  const hasAnyRelief = mudakkuRasis.some((m) => m.hasJupiterRelief);
+  const hasMudakku = mudakkuRasis.length > 0;
+
+  const mudakkuSummaryEn = !hasMudakku
+    ? `Born on ${tithiObj.en} (${isShukla ? 'Purnima' : 'Amavasya'}) — Free from Tithi Mudakku (Zero blocked Rasis).`
+    : affectedPlanets.length > 0
+    ? `${tithiObj.en} activates Mudakku in ${mudakkuRasis.map((m) => `${m.rasiEn} (${m.houseFromLagna}H)`).join(' & ')}. Seated planets (${affectedPlanets.map((p) => p.nameEn).join(', ')}) may face periodic delays unless remedied.${hasAnyRelief ? ' Jupiter aspect provides strong natural relief.' : ''}`
+    : `${tithiObj.en} marks ${mudakkuRasis.map((m) => `${m.rasiEn} (${m.houseFromLagna}H)`).join(' & ')} as Mudakku Rasis. No natal planets occupy them, so impact remains mild.`;
+
+  const mudakkuSummaryTa = !hasMudakku
+    ? `${tithiObj.ta} திதியில் பிறந்ததால் திதி முடக்கு தோஷம் இல்லை (மிக சுபம்).`
+    : affectedPlanets.length > 0
+    ? `${tithiObj.ta} திதியால் ${mudakkuRasis.map((m) => `${m.rasiTa} (${m.houseFromLagna}-ஆம் பாவம்)`).join(' & ')} முடக்கு ராசிகளாகின்றன. இதில் அமர்ந்த கிரகங்கள் (${affectedPlanets.map((p) => p.nameTa).join(', ')}) தசா-புக்தியில் சிறு தாமதம் தரலாம்.${hasAnyRelief ? ' குரு பார்வையால் இயற்கை நிவர்த்தி உள்ளது.' : ''}`
+    : `${tithiObj.ta} திதியால் ${mudakkuRasis.map((m) => `${m.rasiTa} (${m.houseFromLagna}-ஆம் பாவம்)`).join(' & ')} முடக்கு ராசிகளாகின்றன. இதில் கிரகங்கள் அமராததால் பாதிப்பு மிகக் குறைவு.`;
+
+  const mudakkuRemedyEn = !hasMudakku
+    ? 'No Mudakku remedy needed; continue regular prayers to your Ishta Devata.'
+    : 'Worship Lord Vinayagar / Shiva on your Janma Tithi, light a ghee lamp, and donate food or sesame on Saturdays/Mudakku Lord weekdays.';
+  const mudakkuRemedyTa = !hasMudakku
+    ? 'முடக்கு பரிகாரம் தேவையில்லை; இஷ்ட தெய்வ வழிபாடு போதுமானது.'
+    : 'ஜென்ம திதி நாளில் விநாயகர் அல்லது சிவபெருமானுக்கு நெய் தீபம் ஏற்றி வழிபட்டு, அன்னதானம் செய்வது முடக்கு நிவர்த்தி தரும்.';
+
+  // 2. THIRI SOOLAM / THERI SOOLAM (Birth Vaara Soolam + 3-Axis Dharma Trikona & Kendra Planetary Alignment)
+  const VAARA_SOOLAM = [
+    { dirEn: 'West', dirTa: 'மேற்கு', remEn: 'Jaggery', remTa: 'வெல்லம்' },       // Sun
+    { dirEn: 'East', dirTa: 'கிழக்கு', remEn: 'Curd', remTa: 'தயிர்' },             // Mon
+    { dirEn: 'North', dirTa: 'வடக்கு', remEn: 'Milk', remTa: 'பால்' },              // Tue
+    { dirEn: 'North', dirTa: 'வடக்கு', remEn: 'Milk', remTa: 'பால்' },              // Wed
+    { dirEn: 'South', dirTa: 'தெற்கு', remEn: 'Sesame Oil', remTa: 'நல்லெண்ணெய்' }, // Thu
+    { dirEn: 'West', dirTa: 'மேற்கு', remEn: 'Jaggery', remTa: 'வெல்லம்' },       // Fri
+    { dirEn: 'East', dirTa: 'கிழக்கு', remEn: 'Curd', remTa: 'தயிர்' },             // Sat
+  ];
+  const birthSoolam = VAARA_SOOLAM[((weekday % 7) + 7) % 7] || VAARA_SOOLAM[0];
+
+  // Check 3-point Trikona (1-5-9) and Kendra (1-4-7-10) planetary lock (Thiri Soolam Yoga / Dosha)
+  const benefics = new Set(['jupiter', 'venus', 'mercury', 'moon']);
+  const malefics = new Set(['saturn', 'mars', 'rahu', 'ketu', 'sun']);
+  const trikonaHouses = [1, 5, 9];
+  const trikonaPlanets = grahas.filter((p) => {
+    const h = ((p.rasi - lagnaRasi + 12) % 12) + 1;
+    return trikonaHouses.includes(h);
+  });
+  const trikonaOccupied = new Set(trikonaPlanets.map((p) => ((p.rasi - lagnaRasi + 12) % 12) + 1));
+  const benCount = trikonaPlanets.filter((p) => benefics.has(p.id)).length;
+  const malCount = trikonaPlanets.filter((p) => malefics.has(p.id)).length;
+
+  let thiriType = 'balanced';
+  let thiriStatusEn = 'Balanced Thiri Soolam Alignment';
+  let thiriStatusTa = 'சமநிலை திரிசூல அமைப்பு';
+  let thiriDescEn = `Birth Vaara Soolam points ${birthSoolam.dirEn} (Remedy: ${birthSoolam.remEn}). ${trikonaOccupied.size}/3 Dharma Trikona houses (1, 5, 9) hold natal planets (${trikonaPlanets.map((p) => p.nameEn).join(', ') || 'None'}).`;
+  let thiriDescTa = `பிறந்த கிழமை சூலம் ${birthSoolam.dirTa} திசை (பரிகாரம்: ${birthSoolam.remTa}). 1–5–9 தர்ம திரிகோணங்களில் ${trikonaOccupied.size}/3 வீடுகளில் கிரகங்கள் (${trikonaPlanets.map((p) => p.nameTa).join(', ') || 'இல்லை'}) உள்ளன.`;
+
+  if (trikonaOccupied.size === 3 && benCount >= malCount) {
+    thiriType = 'auspicious';
+    thiriStatusEn = 'Shubha Thiri Soolam Yoga (Auspicious Trident)';
+    thiriStatusTa = 'சுப திரிசூல யோகம் (அருள் & பாதுகாப்பு)';
+    thiriDescEn = `All 3 Dharma Trikona points (1st, 5th & 9th) are activated with benefic strength (${trikonaPlanets.map((p) => p.nameEn).join(', ')}), conferring spiritual protection, intuition, and leadership.`;
+    thiriDescTa = `லக்னம், 5-ஆம் & 9-ஆம் திரிகோணங்கள் மூன்றிலும் சுப பலத்துடன் கிரகங்கள் (${trikonaPlanets.map((p) => p.nameTa).join(', ')}) அமைந்து சுப திரிசூல யோகம் தருகின்றன; ஆன்மீக பலமும் பாதுகாப்பும் மிகும்.`;
+  } else if ((trikonaOccupied.size >= 2 && malCount > benCount) || (isLagnaMudakku && malCount >= 2)) {
+    thiriType = 'caution';
+    thiriStatusEn = 'Thiri Soolam Dosha Alert (Needs Balancing)';
+    thiriStatusTa = 'திரிசூல தோஷ அமைப்பு (பரிகாரம் நலம்)';
+    thiriDescEn = `Strong malefic activation across Trikona / Mudakku axes (${trikonaPlanets.filter((p) => malefics.has(p.id)).map((p) => p.nameEn).join(', ')}). Avoid starting major ventures facing ${birthSoolam.dirEn} on birth weekday; Trishul Shiva/Durga worship brings swift relief.`;
+    thiriDescTa = `திரிகோண / முடக்கு அச்சுகளில் அசுப கிரக ஆதிக்கம் (${trikonaPlanets.filter((p) => malefics.has(p.id)).map((p) => p.nameTa).join(', ')}) உள்ளது. பிறந்த கிழமையில் ${birthSoolam.dirTa} நோக்கி முக்கிய முயற்சி தொடங்குவதைத் தவிர்த்து, சிவன்/துர்க்கை வழிபாடு செய்யவும்.`;
+  }
+
+  return {
+    tithiEn: tithiObj.en,
+    tithiTa: tithiObj.ta,
+    pakshaEn: isShukla ? 'Shukla Paksha' : 'Krishna Paksha',
+    pakshaTa: isShukla ? 'வளர்பிறை' : 'தேய்பிறை',
+    mudakku: {
+      hasMudakku,
+      isLagnaMudakku,
+      hasAnyRelief,
+      rasis: mudakkuRasis,
+      affectedPlanets,
+      shortEn: hasMudakku ? mudakkuRasis.map((m) => `${m.rasiEn} (${m.houseFromLagna}H)`).join(', ') : 'None (Free)',
+      shortTa: hasMudakku ? mudakkuRasis.map((m) => `${m.rasiTa} (${m.houseFromLagna}ப)`).join(', ') : 'இல்லை (சுபம்)',
+      summaryEn: mudakkuSummaryEn,
+      summaryTa: mudakkuSummaryTa,
+      remedyEn: mudakkuRemedyEn,
+      remedyTa: mudakkuRemedyTa,
+    },
+    thiriSoolam: {
+      type: thiriType,
+      statusEn: thiriStatusEn,
+      statusTa: thiriStatusTa,
+      birthSoolamDirEn: birthSoolam.dirEn,
+      birthSoolamDirTa: birthSoolam.dirTa,
+      birthSoolamRemedyEn: birthSoolam.remEn,
+      birthSoolamRemedyTa: birthSoolam.remTa,
+      trikonaCount: trikonaOccupied.size,
+      trikonaPlanets: trikonaPlanets.map((p) => ({
+        id: p.id,
+        nameEn: p.nameEn,
+        nameTa: p.nameTa,
+        house: ((p.rasi - lagnaRasi + 12) % 12) + 1
+      })),
+      descEn: thiriDescEn,
+      descTa: thiriDescTa,
+      remedyEn: `Offer prayers to Lord Shiva / Goddess Durga (Trishul worship) and take ${birthSoolam.remEn} before important ${birthSoolam.dirEn}-facing journeys.`,
+      remedyTa: `சிவபெருமான் அல்லது துர்க்கை அம்மனுக்கு தீபம் ஏற்றி வழிபட்டு, ${birthSoolam.dirTa} நோக்கிய முக்கிய பயணங்களுக்கு முன் ${birthSoolam.remTa} எடுத்துச் செல்லவும்.`,
+    }
   };
 }

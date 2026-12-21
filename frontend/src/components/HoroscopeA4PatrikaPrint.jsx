@@ -734,6 +734,15 @@ export default function HoroscopeA4PatrikaPrint({
                     <span className="font-semibold text-black">{isTa ? 'முக்கிய யோகங்கள்:' : 'Active Yogas:'}</span>{' '}
                     <strong>{activeYogas.length > 0 ? activeYogas.map(y => (isTa ? y.nameTa : y.nameEn)).join(', ') : '---'}</strong>
                   </div>
+                  {horoscope?.mudakkuThiriSoolam && (
+                    <div>
+                      <span className="font-semibold text-black">{isTa ? 'முடக்கு ராசி:' : 'Mudakku:'}</span>{' '}
+                      <strong>{isTa ? horoscope.mudakkuThiriSoolam.mudakku.shortTa : horoscope.mudakkuThiriSoolam.mudakku.shortEn}</strong>
+                      {' | '}
+                      <span className="font-semibold text-black">{isTa ? 'திரிசூலம்:' : 'Thiri Soolam:'}</span>{' '}
+                      <strong>{isTa ? `${horoscope.mudakkuThiriSoolam.thiriSoolam.birthSoolamDirTa} (${horoscope.mudakkuThiriSoolam.thiriSoolam.statusTa})` : `${horoscope.mudakkuThiriSoolam.thiriSoolam.birthSoolamDirEn} (${horoscope.mudakkuThiriSoolam.thiriSoolam.statusEn})`}</strong>
+                    </div>
+                  )}
                 </div>
 
                 {/* Lucky & Traditional Reference Information */}

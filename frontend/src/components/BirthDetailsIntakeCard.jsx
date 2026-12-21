@@ -494,21 +494,28 @@ export default function BirthDetailsIntakeCard({
       return;
     }
 
-    // Pre-Generate Coordinate Guard: never silently fall back to Salem if user typed a city without selecting it!
+    // Mandatory City / Place + Pre-Generate Coordinate Guard
     const typedCity = (cityInput || clientData.city || '').trim();
-    if (typedCity) {
-      const exactMatch = resolveExactCity(typedCity, currentCountry, currentState);
-      if (exactMatch) {
-        handleSelectCitySuggestion(exactMatch);
-      } else if (!hasValidCoords) {
-        const msg = isTa
-          ? `"${typedCity}" ஊருக்கான அட்சாம்சம்/தீர்க்காம்சம் தேர்ந்தெடுக்கப்படவில்லை. துல்லியமான லக்னத்திற்கு பட்டியலிலிருந்து ஊரைத் தேர்ந்தெடுக்கவும்.`
-          : `Coordinates not locked for "${typedCity}". Please select a city from the dropdown (or enter Lat/Lon) for accurate Lagna.`;
-        setActionFeedback({ type: 'error', message: msg });
-        setShowCityDropdown(true);
-        setTimeout(() => setActionFeedback(null), 5000);
-        return;
-      }
+    if (!typedCity) {
+      const msg = isTa
+        ? 'பிறந்த ஊர் (City / Place) கட்டாயம் தேவை. துல்லியமான லக்னம் மற்றும் ஜாதகக் கணிப்பிற்கு ஊரைத் தேர்ந்தெடுக்கவும்.'
+        : 'Birth City / Place is mandatory. Please select or enter a city for accurate Lagna & Horoscope calculations.';
+      setActionFeedback({ type: 'error', message: msg });
+      setShowCityDropdown(true);
+      setTimeout(() => setActionFeedback(null), 5000);
+      return;
+    }
+    const exactMatch = resolveExactCity(typedCity, currentCountry, currentState);
+    if (exactMatch) {
+      handleSelectCitySuggestion(exactMatch);
+    } else if (!hasValidCoords) {
+      const msg = isTa
+        ? `"${typedCity}" ஊருக்கான அட்சாம்சம்/தீர்க்காம்சம் தேர்ந்தெடுக்கப்படவில்லை. துல்லியமான லக்னத்திற்கு பட்டியலிலிருந்து ஊரைத் தேர்ந்தெடுக்கவும்.`
+        : `Coordinates not locked for "${typedCity}". Please select a city from the dropdown (or enter Lat/Lon) for accurate Lagna.`;
+      setActionFeedback({ type: 'error', message: msg });
+      setShowCityDropdown(true);
+      setTimeout(() => setActionFeedback(null), 5000);
+      return;
     }
 
     // Enforce monthly horoscope quota & record generation in Activity Logs (for all roles)
@@ -1309,6 +1316,7 @@ Shubham Bhavatu! 🙏`;
               <label className="block font-bold opacity-90 text-stone-800 dark:text-stone-200">
                 <MapPin className="w-3.5 h-3.5 inline mr-1 text-[#7A1A22] dark:text-amber-400" />
                 {isTa ? 'பிறந்த இடம்' : 'City / Place'}
+                <span className="text-rose-600 dark:text-rose-400 ml-0.5">*</span>
               </label>
               {showCityDropdown && citySuggestions.length > 0 && (
                 <span className="text-[10px] text-amber-700 dark:text-amber-400 font-bold">
@@ -1320,6 +1328,7 @@ Shubham Bhavatu! 🙏`;
             <div className="relative">
               <input
                 type="text"
+                required
                 value={cityInput}
                 onChange={e => {
                   const val = e.target.value;
