@@ -26,6 +26,7 @@ import {
   Moon,
   MapPin,
   Printer,
+  Baby,
 } from 'lucide-react';
 import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -35,6 +36,9 @@ import MatchmakingRequestA4Print from './MatchmakingRequestA4Print';
 import TamilPoruthamCard from './TamilPoruthamCard';
 import GujaDashaChart from './GujaDashaChart';
 import RahuKetuChart from './RahuKetuChart';
+import PuthrasthanamChart from './PuthrasthanamChart';
+import PakshaMatchCard from './PakshaMatchCard';
+import MarsVenusMatchCard from './MarsVenusMatchCard';
 import ShashtashtagamMatchCard from './ShashtashtagamMatchCard';
 import ChandranMatchCard from './ChandranMatchCard';
 import GuruMatchCard from './GuruMatchCard';
@@ -311,19 +315,45 @@ export default function KundliMatchmaking() {
   const [standaloneStars, setStandaloneStars] = useState(null);
   const [findingStars, setFindingStars] = useState(false);
   const [sendAfterSelfReview, setSendAfterSelfReview] = useState(false);
-  const [selfResultTab, setSelfResultTab] = useState('tamil'); // 'tamil' | 'ashtakoota'
+  const [selfResultTab, setSelfResultTab] = useState('tamil'); // 14 tabs
+  const [selfViewMode, setSelfViewMode] = useState(() => (isSuperAdmin ? 'all14' : 'tabs')); // 'all14' | 'tabs'
+  const [openSelfSections, setOpenSelfSections] = useState({
+    1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true,
+    8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true,
+  });
+  const toggleSelfSection = (num) => setOpenSelfSections((prev) => ({ ...prev, [num]: !prev[num] }));
+  const expandAllSelfSections = () => setOpenSelfSections({
+    1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true,
+    8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true,
+  });
+  const collapseAllSelfSections = () => setOpenSelfSections({
+    1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false,
+    8: false, 9: false, 10: false, 11: false, 12: false, 13: false, 14: false,
+  });
+  const jumpToSelfSection = (num) => {
+    setSelfViewMode('all14');
+    setOpenSelfSections((prev) => ({ ...prev, [num]: true }));
+    setTimeout(() => {
+      const el = document.getElementById(`km-match-section-${num}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
   const [reqTabs, setReqTabs] = useState({}); // reqId -> 'tamil' | 'ashtakoota'
   const mapMatchSubKey = (tabId) => {
     if (tabId === 'tamil') return 'matchmaking.tamil';
     if (tabId === 'ashtakoota') return 'matchmaking.ashtakoota';
-    if (tabId === 'paavasamyam') return 'matchmaking.paavasamyam';
     if (tabId === 'guja_dasha') return 'matchmaking.chevvai';
     if (tabId === 'rahu_ketu') return 'matchmaking.rahu';
+    if (tabId === 'puthrasthanam') return 'matchmaking.puthrasthanam';
+    if (tabId === 'paksha') return 'matchmaking.paksha';
+    if (tabId === 'mars_venus') return 'matchmaking.mars_venus';
     if (tabId === 'shashtashtagam') return 'matchmaking.shashtashtagam';
     if (tabId === 'chandran') return 'matchmaking.chandran';
     if (tabId === 'guru') return 'matchmaking.guru';
     if (tabId === 'dasa_sandhi') return 'matchmaking.dasa_sandhi';
     if (tabId === 'matching_nakshatras') return 'matchmaking.matching_nakshatras';
+    if (tabId === 'paavasamyam') return 'matchmaking.paavasamyam';
+    if (tabId === 'vainasigam') return 'matchmaking.vainasigam';
     return null;
   };
   const activeMatchSubKey = mapMatchSubKey(selfResultTab);
@@ -1123,267 +1153,267 @@ export default function KundliMatchmaking() {
 
           <TabDisclaimer variant="matchmaking" className="!mt-0" />
 
-          {/* View Tab Switcher */}
-          <div className="flex flex-wrap border-b border-slate-200 dark:border-stone-700 text-xs font-bold gap-2 pb-1">
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('tamil')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'tamil'
-                  ? 'border-amber-600 text-amber-900 dark:text-amber-300'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>{MATCH_I18N.tabTamilPorutham[lang] || MATCH_I18N.tabTamilPorutham.en}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('ashtakoota')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'ashtakoota'
-                  ? 'border-indigo-600 text-indigo-900 dark:text-indigo-300'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <Heart className="w-4 h-4 text-indigo-600" />
-              <span>{MATCH_I18N.tabAshtakoota[lang] || MATCH_I18N.tabAshtakoota.en}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('guja_dasha')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'guja_dasha'
-                  ? 'border-rose-600 text-rose-900 dark:text-rose-300 font-bold'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <Flame className="w-4 h-4 text-rose-600" />
-              <span>{MATCH_I18N.tabGujaDasha[lang] || MATCH_I18N.tabGujaDasha.en}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('rahu_ketu')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'rahu_ketu'
-                  ? 'border-teal-600 text-teal-900 dark:text-teal-300 font-bold'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <Zap className="w-4 h-4 text-teal-600" />
-              <span>{MATCH_I18N.tabRahuKetu[lang] || MATCH_I18N.tabRahuKetu.en}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('shashtashtagam')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'shashtashtagam'
-                  ? 'border-[#7A1A22] text-[#7A1A22] dark:text-amber-300 font-bold'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <GitCompare className="w-4 h-4 text-[#7A1A22] dark:text-amber-300" />
-              <span>{MATCH_I18N.tabShashtashtagam[lang] || MATCH_I18N.tabShashtashtagam.en}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('chandran')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'chandran'
-                  ? 'border-indigo-700 text-indigo-900 dark:text-indigo-300 font-bold'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <Moon className="w-4 h-4 text-indigo-600" />
-              <span>{MATCH_I18N.tabChandran[lang] || MATCH_I18N.tabChandran.en}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('guru')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'guru'
-                  ? 'border-amber-600 text-amber-900 dark:text-amber-300 font-bold'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>{MATCH_I18N.tabGuru[lang] || MATCH_I18N.tabGuru.en}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('dasa_sandhi')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'dasa_sandhi'
-                  ? 'border-[#7A1A22] text-[#7A1A22] dark:text-amber-300 font-bold'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <Clock className="w-4 h-4 text-[#7A1A22] dark:text-amber-300" />
-              <span>{MATCH_I18N.tabDasaSandhi[lang] || MATCH_I18N.tabDasaSandhi.en}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('matching_nakshatras')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'matching_nakshatras'
-                  ? 'border-emerald-700 text-emerald-900 dark:text-emerald-300 font-bold'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <Star className="w-4 h-4 text-emerald-600" />
-              <span>{MATCH_I18N.tabMatchingNakshatras[lang] || MATCH_I18N.tabMatchingNakshatras.en}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelfResultTab('paavasamyam')}
-              className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                selfResultTab === 'paavasamyam'
-                  ? 'border-amber-600 text-amber-900 dark:text-amber-300 font-bold'
-                  : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
-              }`}
-            >
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>{lang === 'ta' ? 'பாவசாம்யம்' : 'Paavasamyam'}</span>
-            </button>
-          </div>
+          {/* 14-Section Navigation Toolbar (All 14 Sections Accordion / 14-Tab Switcher + Jump to Section) */}
+          {(() => {
+            const MATCH_14_SECTIONS = [
+              { num: 1, id: 'tamil', subKey: 'matchmaking.tamil', icon: Sparkles, color: 'text-amber-600', label: MATCH_I18N.tabTamilPorutham[lang] || MATCH_I18N.tabTamilPorutham.en },
+              { num: 2, id: 'ashtakoota', subKey: 'matchmaking.ashtakoota', icon: Heart, color: 'text-indigo-600', label: MATCH_I18N.tabAshtakoota[lang] || MATCH_I18N.tabAshtakoota.en },
+              { num: 3, id: 'guja_dasha', subKey: 'matchmaking.chevvai', icon: Flame, color: 'text-rose-600', label: MATCH_I18N.tabGujaDasha[lang] || MATCH_I18N.tabGujaDasha.en },
+              { num: 4, id: 'rahu_ketu', subKey: 'matchmaking.rahu', icon: Zap, color: 'text-teal-600', label: MATCH_I18N.tabRahuKetu[lang] || MATCH_I18N.tabRahuKetu.en },
+              { num: 5, id: 'puthrasthanam', subKey: 'matchmaking.puthrasthanam', icon: Baby, color: 'text-[#7A1A22] dark:text-amber-300', label: MATCH_I18N.tabPuthrasthanam[lang] || MATCH_I18N.tabPuthrasthanam.en },
+              { num: 6, id: 'paksha', subKey: 'matchmaking.paksha', icon: Moon, color: 'text-[#7A1A22] dark:text-amber-300', label: MATCH_I18N.tabPakshaMatch[lang] || MATCH_I18N.tabPakshaMatch.en },
+              { num: 7, id: 'mars_venus', subKey: 'matchmaking.mars_venus', icon: Heart, color: 'text-rose-600', label: MATCH_I18N.tabMarsVenus[lang] || MATCH_I18N.tabMarsVenus.en },
+              { num: 8, id: 'shashtashtagam', subKey: 'matchmaking.shashtashtagam', icon: GitCompare, color: 'text-[#7A1A22] dark:text-amber-300', label: MATCH_I18N.tabShashtashtagam[lang] || MATCH_I18N.tabShashtashtagam.en },
+              { num: 9, id: 'chandran', subKey: 'matchmaking.chandran', icon: Moon, color: 'text-indigo-600', label: MATCH_I18N.tabChandran[lang] || MATCH_I18N.tabChandran.en },
+              { num: 10, id: 'guru', subKey: 'matchmaking.guru', icon: Sparkles, color: 'text-amber-600', label: MATCH_I18N.tabGuru[lang] || MATCH_I18N.tabGuru.en },
+              { num: 11, id: 'dasa_sandhi', subKey: 'matchmaking.dasa_sandhi', icon: Clock, color: 'text-[#7A1A22] dark:text-amber-300', label: MATCH_I18N.tabDasaSandhi[lang] || MATCH_I18N.tabDasaSandhi.en },
+              { num: 12, id: 'matching_nakshatras', subKey: 'matchmaking.matching_nakshatras', icon: Star, color: 'text-emerald-600', label: MATCH_I18N.tabMatchingNakshatras[lang] || MATCH_I18N.tabMatchingNakshatras.en },
+              { num: 13, id: 'paavasamyam', subKey: 'matchmaking.paavasamyam', icon: Sparkles, color: 'text-amber-600', label: lang === 'ta' ? 'பாவசாம்யம் (தோஷ சமநிலை)' : 'Paavasamyam (Malefic Balance)' },
+              { num: 14, id: 'vainasigam', subKey: 'matchmaking.vainasigam', icon: AlertTriangle, color: 'text-rose-600', label: lang === 'ta' ? 'வைநாசிகம் (88-ம் பாத தோஷம்)' : 'Vainasigam (88th Pada Dosham)' },
+            ];
 
-          {/* Tab 1: 10 Poruthams View */}
-          {!activeMatchSubAllowed ? (
-            <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
-              <Lock className="w-8 h-8 text-amber-600 mx-auto" />
-              <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
-                {lang === 'ta' ? 'இந்தப் பொருத்தப் பிரிவு உங்கள் சந்தாவில் இல்லை' : 'This Matchmaking Section Requires a Plan Upgrade'}
-              </h4>
-              <p className="text-xs text-slate-500 dark:text-stone-400">
-                {lang === 'ta' ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes this section.'}
-              </p>
-              {requestPlanUpgrade && (
-                <button
-                  type="button"
-                  onClick={() => requestPlanUpgrade(activeMatchSubKey, lang === 'ta' ? 'பொருத்தப் பிரிவு' : 'Matchmaking Analysis')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
-                >
-                  <span>{lang === 'ta' ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
-                </button>
-              )}
-            </div>
-          ) : (
-          <>
-          {selfResultTab === 'tamil' && (
-            <TamilPoruthamCard matchReport={selfResult} />
-          )}
+            const renderSectionBody = (secId) => {
+              if (secId === 'tamil') return <TamilPoruthamCard matchReport={selfResult} />;
+              if (secId === 'guja_dasha') return <GujaDashaChart matchReport={selfResult} />;
+              if (secId === 'rahu_ketu') return <RahuKetuChart matchReport={selfResult} />;
+              if (secId === 'puthrasthanam') return <PuthrasthanamChart matchReport={selfResult} />;
+              if (secId === 'paksha') return <PakshaMatchCard matchReport={selfResult} />;
+              if (secId === 'mars_venus') return <MarsVenusMatchCard matchReport={selfResult} />;
+              if (secId === 'shashtashtagam') return <ShashtashtagamMatchCard matchReport={selfResult} />;
+              if (secId === 'chandran') return <ChandranMatchCard matchReport={selfResult} />;
+              if (secId === 'guru') return <GuruMatchCard matchReport={selfResult} />;
+              if (secId === 'dasa_sandhi') return <DasaSandhiMatchCard matchReport={selfResult} />;
+              if (secId === 'matching_nakshatras') return <MatchingNakshatrasCard matchReport={selfResult} />;
+              if (secId === 'paavasamyam') return <PaavasamyamMatchCard matchReport={selfResult} />;
+              if (secId === 'vainasigam') return <VainasigamMatchCard matchReport={selfResult} />;
+              if (secId === 'ashtakoota') {
+                return (
+                  <div className="space-y-4">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[480px] text-xs text-left border-collapse">
+                        <thead>
+                          <tr className="bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 font-bold border-b border-slate-200 dark:border-stone-700">
+                            <th className="py-2 px-3">{MATCH_I18N.colPorutham[lang] || 'Koota'}</th>
+                            <th className="py-2 px-3">{MATCH_I18N.colSignificance[lang] || 'Significance'}</th>
+                            <th className="py-2 px-3 text-center">{lang === 'kn' ? 'ಗರಿಷ್ಠ ಅಂಕ' : lang === 'ta' ? 'அதிகபட்சம்' : 'Max Points'}</th>
+                            <th className="py-2 px-3 text-center">{lang === 'kn' ? 'ಪಡೆದ ಅಂಕ' : lang === 'ta' ? 'பெற்றவை' : 'Obtained'}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
+                          {selfResult.kootas?.map((k, i) => {
+                            const localized = getAshtakootaLocalized(k.koota || k.name);
+                            return (
+                              <tr key={i} className="hover:bg-amber-50/30 dark:hover:bg-stone-800/70">
+                                <td className="py-2 px-3 font-bold text-slate-900 dark:text-stone-100">{localized.name}</td>
+                                <td className="py-2 px-3 text-slate-600 dark:text-stone-400">{localized.desc || k.description || k.desc}</td>
+                                <td className="py-2 px-3 text-center font-semibold text-slate-500 dark:text-stone-400">{k.max}</td>
+                                <td className="py-2 px-3 text-center font-bold text-amber-700 dark:text-amber-400">{k.obtained}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-rose-50/50 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-800/50 text-xs">
+                      <div>
+                        <span className="font-bold text-rose-900 dark:text-rose-300 block mb-0.5">
+                          {MATCH_I18N.brideHoroscope[lang] || 'Bride'}:
+                        </span>
+                        <span className="text-slate-700 dark:text-stone-300">{getManglikLocalized(selfResult.manglik?.girl)}</span>
+                      </div>
+                      <div>
+                        <span className="font-bold text-rose-900 dark:text-rose-300 block mb-0.5">
+                          {MATCH_I18N.groomHoroscope[lang] || 'Groom'}:
+                        </span>
+                        <span className="text-slate-700 dark:text-stone-300">{getManglikLocalized(selfResult.manglik?.boy)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+              return null;
+            };
 
-          {/* Tab: Paavasamyam */}
-          {selfResultTab === 'paavasamyam' && (
-            <PaavasamyamMatchCard matchReport={selfResult} />
-          )}
+            return (
+              <div className="space-y-4">
+                {/* Control Bar: Jump to Section (1-14), Mode Switch, Expand/Collapse */}
+                <div className="bg-amber-50/70 dark:bg-stone-900/60 border border-amber-200/80 dark:border-amber-800/40 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap flex-1 min-w-[220px]">
+                    <span className="text-[11px] font-bold text-[#7A1A22] dark:text-amber-300 whitespace-nowrap">
+                      {lang === 'ta' ? 'பிரிவுக்குச் செல்ல:' : 'Jump to Section:'}
+                    </span>
+                    <select
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        if (val) jumpToSelfSection(val);
+                      }}
+                      defaultValue=""
+                      className="bg-white dark:bg-[#1E1815] border border-stone-300 dark:border-stone-600 rounded-lg px-2.5 py-1 text-xs font-bold text-stone-800 dark:text-stone-200 focus:outline-none focus:border-[#7A1A22] max-w-xs cursor-pointer"
+                    >
+                      <option value="">{lang === 'ta' ? '-- 14 பிரிவுகள் (தேர்வு செய்க) --' : '-- Select Section (1 to 14) --'}</option>
+                      {MATCH_14_SECTIONS.map((s) => (
+                        <option key={s.num} value={s.num}>{s.num}. {s.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="inline-flex rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 p-0.5 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setSelfViewMode('all14')}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                          selfViewMode === 'all14'
+                            ? 'bg-[#7A1A22] text-amber-100'
+                            : 'text-stone-600 dark:text-stone-300 hover:text-[#7A1A22]'
+                        }`}
+                      >
+                        {lang === 'ta' ? 'அனைத்து 14 பிரிவுகள்' : 'All 14 Sections'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelfViewMode('tabs')}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                          selfViewMode === 'tabs'
+                            ? 'bg-[#7A1A22] text-amber-100'
+                            : 'text-stone-600 dark:text-stone-300 hover:text-[#7A1A22]'
+                        }`}
+                      >
+                        {lang === 'ta' ? 'தனித்தனி தாவல்' : 'Tab View'}
+                      </button>
+                    </div>
+                    {selfViewMode === 'all14' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={expandAllSelfSections}
+                          className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/40 hover:bg-amber-200 text-[#7A1A22] dark:text-amber-300 text-[11px] font-bold cursor-pointer"
+                        >
+                          {lang === 'ta' ? '▼ அனைத்தும் விரி' : '▼ Expand All'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={collapseAllSelfSections}
+                          className="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 text-stone-700 dark:text-stone-300 text-[11px] font-bold cursor-pointer"
+                        >
+                          {lang === 'ta' ? '▲ அனைத்தும் சுருக்கு' : '▲ Collapse All'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
 
-          {/* Tab 2: Guja Dasha & Chevvai Chart View */}
-          {selfResultTab === 'guja_dasha' && (
-            <GujaDashaChart matchReport={selfResult} />
-          )}
-
-          {/* Tab 3: Rahu-Ketu (Sarpa) Dosha & Chart View */}
-          {selfResultTab === 'rahu_ketu' && (
-            <RahuKetuChart matchReport={selfResult} />
-          )}
-
-          {/* Tab 4: Shashtashtagam (6/8 Rasi & Lagnam) View */}
-          {selfResultTab === 'shashtashtagam' && (
-            <ShashtashtagamMatchCard matchReport={selfResult} />
-          )}
-
-          {/* Tab 5: Chandran (Moon) Compatibility & Mental Harmony View */}
-          {selfResultTab === 'chandran' && (
-            <ChandranMatchCard matchReport={selfResult} />
-          )}
-
-          {/* Tab 6: Guru (Jupiter) Bala & Paarvai View */}
-          {selfResultTab === 'guru' && (
-            <GuruMatchCard matchReport={selfResult} />
-          )}
-
-          {/* Tab 7: Dasa Sandhi Porutham (Transition Overlap Scan) View */}
-          {selfResultTab === 'dasa_sandhi' && (
-            <DasaSandhiMatchCard matchReport={selfResult} />
-          )}
-
-          {/* Tab 8: Matching Nakshatras (27-Star Finder) View */}
-          {selfResultTab === 'matching_nakshatras' && (
-            <MatchingNakshatrasCard matchReport={selfResult} />
-          )}
-
-          {/* Tab 3: Ashtakoota 36 Gunas View */}
-          {selfResultTab === 'ashtakoota' && (
-            <div className="space-y-4">
-              {/* Ashtakoota 8 Kootas Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[480px] text-xs text-left border-collapse">
-                  <thead>
-                    <tr className="bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 font-bold border-b border-slate-200 dark:border-stone-700">
-                      <th className="py-2 px-3">{MATCH_I18N.colPorutham[lang] || 'Koota'}</th>
-                      <th className="py-2 px-3">{MATCH_I18N.colSignificance[lang] || 'Significance'}</th>
-                      <th className="py-2 px-3 text-center">{lang === 'kn' ? 'ಗರಿಷ್ಠ ಅಂಕ' : lang === 'ta' ? 'அதிகபட்சம்' : 'Max Points'}</th>
-                      <th className="py-2 px-3 text-center">{lang === 'kn' ? 'ಪಡೆದ ಅಂಕ' : lang === 'ta' ? 'பெற்றவை' : 'Obtained'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                    {selfResult.kootas?.map((k, i) => {
-                      const localized = getAshtakootaLocalized(k.koota || k.name);
+                {selfViewMode === 'all14' ? (
+                  /* ALL 14 COLLAPSIBLE SECTIONS (Matching Astrologer Portal) */
+                  <div className="space-y-3">
+                    {MATCH_14_SECTIONS.map((sec) => {
+                      const SecIcon = sec.icon;
+                      const isAllowed = isSuperAdmin || !hasSubFeatureAccess || hasSubFeatureAccess(sec.subKey);
                       return (
-                        <tr key={i} className="hover:bg-amber-50/30 dark:hover:bg-stone-800/70">
-                          <td className="py-2 px-3 font-bold text-slate-900 dark:text-stone-100">{localized.name}</td>
-                          <td className="py-2 px-3 text-slate-600 dark:text-stone-400">{localized.desc || k.description || k.desc}</td>
-                          <td className="py-2 px-3 text-center font-semibold text-slate-500 dark:text-stone-400">{k.max}</td>
-                          <td className="py-2 px-3 text-center font-bold text-amber-700 dark:text-amber-400">{k.obtained}</td>
-                        </tr>
+                        <div
+                          key={sec.num}
+                          id={`km-match-section-${sec.num}`}
+                          className="bg-white dark:bg-[#1E1815] rounded-2xl border border-amber-900/15 dark:border-stone-700 shadow-xs overflow-hidden"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleSelfSection(sec.num)}
+                            className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left hover:bg-amber-50/50 dark:hover:bg-stone-800/70 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <span className="w-7 h-7 rounded-xl bg-amber-900/10 text-[#7A1A22] dark:text-amber-300 font-bold flex items-center justify-center text-xs font-mono shrink-0">
+                                {sec.num}
+                              </span>
+                              <span className="text-sm font-bold text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                                <SecIcon className={`w-4 h-4 ${sec.color}`} />
+                                <span>{sec.label}</span>
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-stone-500 dark:text-stone-400">
+                              {openSelfSections[sec.num] ? '▲' : '▼'}
+                            </span>
+                          </button>
+                          {openSelfSections[sec.num] && (
+                            <div className="p-3.5 sm:p-4 pt-0 border-t border-amber-900/10 dark:border-stone-800">
+                              {isAllowed ? (
+                                renderSectionBody(sec.id)
+                              ) : (
+                                <div className="p-5 text-center space-y-2">
+                                  <Lock className="w-6 h-6 text-amber-600 mx-auto" />
+                                  <p className="text-xs font-bold text-slate-700 dark:text-stone-300">
+                                    {lang === 'ta' ? 'இந்தப் பொருத்தப் பிரிவு உங்கள் சந்தாவில் இல்லை' : 'This Matchmaking Section Requires a Plan Upgrade'}
+                                  </p>
+                                  {requestPlanUpgrade && (
+                                    <button
+                                      type="button"
+                                      onClick={() => requestPlanUpgrade(sec.subKey, sec.label)}
+                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer"
+                                    >
+                                      <span>{lang === 'ta' ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </div>
+                ) : (
+                  /* 14-TAB SWITCHER VIEW */
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap border-b border-slate-200 dark:border-stone-700 text-xs font-bold gap-1.5 pb-1">
+                      {MATCH_14_SECTIONS.map((sec) => {
+                        const SecIcon = sec.icon;
+                        const active = selfResultTab === sec.id;
+                        return (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            onClick={() => setSelfResultTab(sec.id)}
+                            className={`pb-2 px-2.5 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+                              active
+                                ? 'border-[#7A1A22] text-[#7A1A22] dark:text-amber-300 font-bold'
+                                : 'border-transparent text-slate-500 dark:text-stone-400 hover:text-slate-700 dark:hover:text-stone-200'
+                            }`}
+                          >
+                            <SecIcon className={`w-3.5 h-3.5 ${sec.color}`} />
+                            <span>{sec.num}. {sec.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {!isSuperAdmin && !activeMatchSubAllowed ? (
+                      <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
+                        <Lock className="w-8 h-8 text-amber-600 mx-auto" />
+                        <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+                          {lang === 'ta' ? 'இந்தப் பொருத்தப் பிரிவு உங்கள் சந்தாவில் இல்லை' : 'This Matchmaking Section Requires a Plan Upgrade'}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-stone-400">
+                          {lang === 'ta' ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes this section.'}
+                        </p>
+                        {requestPlanUpgrade && (
+                          <button
+                            type="button"
+                            onClick={() => requestPlanUpgrade(activeMatchSubKey, lang === 'ta' ? 'பொருத்தப் பிரிவு' : 'Matchmaking Analysis')}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+                          >
+                            <span>{lang === 'ta' ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      renderSectionBody(selfResultTab)
+                    )}
+                  </div>
+                )}
               </div>
+            );
+          })()}
 
-              {/* Manglik Dosha Summary (Bride Left & Groom Right) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-rose-50/50 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-800/50 text-xs">
-                <div>
-                  <span className="font-bold text-rose-900 dark:text-rose-300 block mb-0.5">
-                    {MATCH_I18N.brideHoroscope[lang] || 'Bride'}:
-                  </span>
-                  <span className="text-slate-700 dark:text-stone-300">{getManglikLocalized(selfResult.manglik?.girl)}</span>
-                </div>
-                <div>
-                  <span className="font-bold text-rose-900 dark:text-rose-300 block mb-0.5">
-                    {MATCH_I18N.groomHoroscope[lang] || 'Groom'}:
-                  </span>
-                  <span className="text-slate-700 dark:text-stone-300">{getManglikLocalized(selfResult.manglik?.boy)}</span>
-                </div>
-              </div>
-            </div>
-          )}
-          </>
-          )}
-
-          {/* Separate Title Section: Paavasamyam */}
-          {(!hasSubFeatureAccess || hasSubFeatureAccess('matchmaking.paavasamyam')) && (
-          <div className="pt-4 border-t border-slate-200 dark:border-stone-700 space-y-2.5">
-            <h4 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>{lang === 'ta' ? 'பாவசாம்யம் (தோஷ சமநிலை)' : 'Paavasamyam (Malefic Balance)'}</span>
-            </h4>
-            <PaavasamyamMatchCard matchReport={selfResult} />
-          </div>
-          )}
-
-          {/* Separate Title Section: Vainasigam (88th Pada Dosham) */}
-          <div className="pt-4 border-t border-slate-200 dark:border-stone-700 space-y-2.5">
-            <h4 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-rose-600" />
-              <span>{lang === 'ta' ? 'வைநாசிகம் (88-ம் பாத தோஷம்)' : 'Vainasigam (88th Pada Dosham)'}</span>
-            </h4>
-            <VainasigamMatchCard matchReport={selfResult} />
-          </div>
-
-          {/* Prominent Action: Send to Astrologer for Professional Suggestions/Review */}
+          {/* Prominent Action: Send to Astrologer for Professional Suggestions/Review (Hidden for Super Admin) */}
+          {!isSuperAdmin && (
           <div className="p-4 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/45 dark:to-slate-900/80 border border-amber-200 dark:border-amber-800/50 rounded-xl space-y-3">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
               <div>
@@ -1463,6 +1493,7 @@ export default function KundliMatchmaking() {
               </div>
             )}
           </div>
+          )}
         </div>
       )}
 
