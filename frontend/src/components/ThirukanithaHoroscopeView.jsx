@@ -3794,27 +3794,31 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <div>
-                    <div className="text-stone-500 text-[10px]">{isTamil ? 'உதயம் (Sunrise)' : 'Sunrise'}</div>
+                    <div className="text-stone-500 text-[10px]">{isTamil ? 'சூரிய உதயம்' : 'Sunrise'}</div>
                     <div className="font-bold text-amber-900 dark:text-amber-200 font-mono">
                       {horaViewTab === 'birth' ? horoscope.orai.birthSunriseSunset.sunriseFormatted : horoscope.orai.todaySunriseSunset.sunriseFormatted}
                     </div>
                   </div>
                   <div>
-                    <div className="text-stone-500 text-[10px]">{isTamil ? 'அஸ்தமனம் (Sunset)' : 'Sunset'}</div>
+                    <div className="text-stone-500 text-[10px]">{isTamil ? 'சூரிய அஸ்தமனம்' : 'Sunset'}</div>
                     <div className="font-bold text-amber-900 dark:text-amber-200 font-mono">
                       {horaViewTab === 'birth' ? horoscope.orai.birthSunriseSunset.sunsetFormatted : horoscope.orai.todaySunriseSunset.sunsetFormatted}
                     </div>
                   </div>
                   <div>
-                    <div className="text-stone-500 text-[10px]">{isTamil ? 'பகல் அளவு (Dinamana)' : 'Daylight Span'}</div>
+                    <div className="text-stone-500 text-[10px]">{isTamil ? 'பகல் அளவு (தினமானம்)' : 'Daylight Span'}</div>
                     <div className="font-semibold text-stone-700 dark:text-stone-300">
-                      {horaViewTab === 'birth' ? horoscope.orai.birthSunriseSunset.dinamanaFormatted : horoscope.orai.todaySunriseSunset.dinamanaFormatted}
+                      {horaViewTab === 'birth'
+                        ? (isTamil ? horoscope.orai.birthSunriseSunset.dinamanaFormatted : (horoscope.orai.birthSunriseSunset.dinamanaFormattedEn || horoscope.orai.birthSunriseSunset.dinamanaFormatted))
+                        : (isTamil ? horoscope.orai.todaySunriseSunset.dinamanaFormatted : (horoscope.orai.todaySunriseSunset.dinamanaFormattedEn || horoscope.orai.todaySunriseSunset.dinamanaFormatted))}
                     </div>
                   </div>
                   <div>
-                    <div className="text-stone-500 text-[10px]">{isTamil ? 'இரவு அளவு (Ratrimana)' : 'Night Span'}</div>
+                    <div className="text-stone-500 text-[10px]">{isTamil ? 'இரவு அளவு (ராத்திரிமானம்)' : 'Night Span'}</div>
                     <div className="font-semibold text-stone-700 dark:text-stone-300">
-                      {horaViewTab === 'birth' ? horoscope.orai.birthSunriseSunset.ratrimanaFormatted : horoscope.orai.todaySunriseSunset.ratrimanaFormatted}
+                      {horaViewTab === 'birth'
+                        ? (isTamil ? horoscope.orai.birthSunriseSunset.ratrimanaFormatted : (horoscope.orai.birthSunriseSunset.ratrimanaFormattedEn || horoscope.orai.birthSunriseSunset.ratrimanaFormatted))
+                        : (isTamil ? horoscope.orai.todaySunriseSunset.ratrimanaFormatted : (horoscope.orai.todaySunriseSunset.ratrimanaFormattedEn || horoscope.orai.todaySunriseSunset.ratrimanaFormatted))}
                     </div>
                   </div>
                 </div>

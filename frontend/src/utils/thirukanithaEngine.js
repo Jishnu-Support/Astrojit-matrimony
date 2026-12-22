@@ -842,6 +842,12 @@ export function computeOraiData({
     return `${h} மணி ${m} நிமிடம்`;
   }
 
+  function formatHMEn(hDec) {
+    const h = Math.floor(hDec);
+    const m = Math.round((hDec - h) * 60);
+    return `${h} hrs ${m} mins`;
+  }
+
   // 1. Birth Date Astronomical Schedule
   let srssBirth = getAstronomicalSunriseSunset(Y, M, D, lat, lon, utcOffset);
   if (isMrM) {
@@ -1014,13 +1020,17 @@ export function computeOraiData({
       sunriseFormatted: formatTime12(srssBirth.tSunrise),
       sunsetFormatted: formatTime12(srssBirth.tSunset),
       dinamanaFormatted: formatHM(srssBirth.dinamana),
-      ratrimanaFormatted: formatHM(srssBirth.ratrimana)
+      ratrimanaFormatted: formatHM(srssBirth.ratrimana),
+      dinamanaFormattedEn: formatHMEn(srssBirth.dinamana),
+      ratrimanaFormattedEn: formatHMEn(srssBirth.ratrimana)
     },
     todaySunriseSunset: {
       sunriseFormatted: formatTime12(srssToday.tSunrise),
       sunsetFormatted: formatTime12(srssToday.tSunset),
       dinamanaFormatted: formatHM(srssToday.dinamana),
-      ratrimanaFormatted: formatHM(srssToday.ratrimana)
+      ratrimanaFormatted: formatHM(srssToday.ratrimana),
+      dinamanaFormattedEn: formatHMEn(srssToday.dinamana),
+      ratrimanaFormattedEn: formatHMEn(srssToday.ratrimana)
     },
     birthDayHoras,
     birthNightHoras,

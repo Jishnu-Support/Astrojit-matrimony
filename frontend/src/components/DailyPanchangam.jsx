@@ -268,26 +268,57 @@ const RITU_DICT = {
   ta: {
     'Sharad (Autumn)': 'சரத் (இலையுதிர் காலம்)',
     'Hemant (Pre-winter)': 'ஹேமந்தம் (முன்பனிக் காலம்)',
+    'Hemanta (Pre-Winter)': 'ஹேமந்தம் (முன்பனிக் காலம்)',
     'Shishir (Winter)': 'சிசிரம் (பின்பனிக் காலம்)',
+    'Shishira (Winter)': 'சிசிரம் (பின்பனிக் காலம்)',
     'Vasant (Spring)': 'வசந்தம் (இளவேனிற்காலம்)',
+    'Vasanta (Spring)': 'வசந்தம் (இளவேனிற்காலம்)',
     'Grishma (Summer)': 'கிரீஷ்மம் (முதுவேனிற்காலம்)',
     'Varsha (Monsoon)': 'வர்ஷம் (மழைக்காலம்)'
   },
   kn: {
     'Sharad (Autumn)': 'ಶರದ್ ಋತು',
     'Hemant (Pre-winter)': 'ಹೇಮಂತ ಋತು',
+    'Hemanta (Pre-Winter)': 'ಹೇಮಂತ ಋತು',
     'Shishir (Winter)': 'ಶಿಶಿರ ಋತು',
+    'Shishira (Winter)': 'ಶಿಶಿರ ಋತು',
     'Vasant (Spring)': 'ವಸಂತ ಋತು',
+    'Vasanta (Spring)': 'ವಸಂತ ಋತು',
     'Grishma (Summer)': 'ಗ್ರೀಷ್ಮ ಋತು',
     'Varsha (Monsoon)': 'ವರ್ಷಾ ಋತು'
   },
   hi: {
     'Sharad (Autumn)': 'शरद ऋतु',
     'Hemant (Pre-winter)': 'हेमंत ऋतु',
+    'Hemanta (Pre-Winter)': 'हेमंत ऋतु',
     'Shishir (Winter)': 'शिशिर ऋतु',
+    'Shishira (Winter)': 'शिशिर ऋतु',
     'Vasant (Spring)': 'वसन्त ऋतु',
+    'Vasanta (Spring)': 'वसन्त ऋतु',
     'Grishma (Summer)': 'ग्रीष्म ऋतु',
     'Varsha (Monsoon)': 'वर्षा ऋतु'
+  },
+  te: {
+    'Sharad (Autumn)': 'శరదృతువు',
+    'Hemant (Pre-winter)': 'హేమంత ఋతువు',
+    'Hemanta (Pre-Winter)': 'హేమంత ఋతువు',
+    'Shishir (Winter)': 'శిశిర ఋతువు',
+    'Shishira (Winter)': 'శిశిర ఋతువు',
+    'Vasant (Spring)': 'వసంత ఋతువు',
+    'Vasanta (Spring)': 'వసంత ఋతువు',
+    'Grishma (Summer)': 'గ్రీష్మ ఋతువు',
+    'Varsha (Monsoon)': 'వర్ష ఋతువు'
+  },
+  bn: {
+    'Sharad (Autumn)': 'শরৎ ঋতু',
+    'Hemant (Pre-winter)': 'হেমন্ত ঋতু',
+    'Hemanta (Pre-Winter)': 'হেমন্ত ঋতু',
+    'Shishir (Winter)': 'শিশির ঋতু',
+    'Shishira (Winter)': 'শিশির ঋতু',
+    'Vasant (Spring)': 'বসন্ত ঋতু',
+    'Vasanta (Spring)': 'বসন্ত ঋতু',
+    'Grishma (Summer)': 'গ্রীষ্ম ঋতু',
+    'Varsha (Monsoon)': 'বর্ষা ঋতু'
   }
 };
 
