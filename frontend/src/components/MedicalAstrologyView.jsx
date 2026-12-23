@@ -6,6 +6,8 @@ import {
 import { RASHIS } from '../utils/thirukanithaEngine';
 import { printElementById } from '../utils/printHelper';
 import { computeExtendedAyurJyotish } from '../utils/medicalAstrologyExtras';
+import { useAuth } from '../context/AuthContext';
+import { getInitialLetterhead } from './LetterheadBrandingModal';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -279,7 +281,9 @@ function parseDmyStr(str) {
 }
 
 export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en' }) {
+  const { user } = useAuth();
   const isTa = lang === 'ta';
+  const letterhead = useMemo(() => getInitialLetterhead(user, isTa), [user, isTa]);
   const [systemFilter, setSystemFilter] = useState('all');
 
   const analysis = useMemo(() => {
@@ -288,9 +292,9 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
     const summary = horoscope.summary || {};
     const lagnaRasi = typeof summary.lagnaRasi === 'number' ? summary.lagnaRasi : 0;
     const moonRasi = typeof summary.moonRasi === 'number' ? summary.moonRasi : 0;
-    const lagnaDeg = Number(summary.lagnaLon ?? summary.lagnaDeg ?? (lagnaRasi * 30)) || 0;
+    const lagnaDeg = Number(summary.lagnaDeg360 ?? summary.lagnaLon ?? summary.lagnaDeg ?? (lagnaRasi * 30)) || 0;
     const moonObj = planets.find((p) => normalizePlanetId(p) === 'moon');
-    const moonLon = Number(moonObj?.lon ?? moonObj?.siderealLon ?? summary.moonLon ?? (moonRasi * 30)) || 0;
+    const moonLon = Number(moonObj?.longitude ?? moonObj?.lon ?? moonObj?.siderealLon ?? summary.moonLon ?? (moonRasi * 30)) || 0;
 
     // 1. Ayurvedic Dosha Score Calculation
     const doshaScores = { vata: 0, pitta: 0, kapha: 0 };
@@ -499,6 +503,37 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
 
   const primaryGuide = DOSHA_GUIDANCE[analysis.primaryDosha];
   const nativeName = birthData?.name || horoscope?.summary?.name || (isTa ? 'வாடிக்கையாளர்' : 'Client');
+  const nativeDob = birthData?.dob || horoscope?.summary?.dob || '—';
+  const rawTime =
+    birthData?.dobTime ||
+    birthData?.tob ||
+    birthData?.time ||
+    birthData?.birthTime ||
+    (birthData?.timeState?.hour ? `${birthData.timeState.hour}:${birthData.timeState.minute || '00'}:${birthData.timeState.second || '00'} ${birthData.timeState.period || 'AM'}` : '') ||
+    horoscope?.summary?.tob ||
+    horoscope?.summary?.dobTime ||
+    '';
+  const nativeTob = rawTime ? String(rawTime).trim() : '—';
+  const nativePlace =
+    birthData?.city ||
+    birthData?.placeName ||
+    birthData?.place ||
+    birthData?.birthPlace ||
+    birthData?.pob ||
+    horoscope?.summary?.city ||
+    horoscope?.summary?.place ||
+    '—';
+  const nativeGender = birthData?.gender ? (String(birthData.gender).toLowerCase() === 'female' ? (isTa ? 'பெண்' : 'Female') : (isTa ? 'ஆண்' : 'Male')) : '—';
+  const nativeMobile = birthData?.mobile || '';
+  const lagnaLabel = isTa ? (RASHIS[analysis.lagnaRasi]?.ta || '—') : (RASHIS[analysis.lagnaRasi]?.en || '—');
+  const moonLabel = isTa ? (RASHIS[analysis.moonRasi]?.ta || '—') : (RASHIS[analysis.moonRasi]?.en || '—');
+  const nakLabel = analysis.extras?.nakshatraRemedy
+    ? (isTa ? analysis.extras.nakshatraRemedy.ta : analysis.extras.nakshatraRemedy.en)
+    : (horoscope?.summary?.nakshatraName || '—');
+  const currentTimelineItem = analysis.dashaTimeline?.find((d) => d.isCurrent);
+  const curDashaLabel =
+    (analysis.curDasha && (isTa ? analysis.curDasha.textTa : analysis.curDasha.textEn)) ||
+    (currentTimelineItem ? `${currentTimelineItem.mdName} / ${currentTimelineItem.bhName}` : '—');
   const activeSysObj = ORGAN_SYSTEMS.find((s) => s.id === systemFilter) || ORGAN_SYSTEMS[0];
   const isFiltered = systemFilter !== 'all';
 
@@ -544,7 +579,8 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
     const safeName = String(nativeName).replace(/\s+/g, '_');
     printElementById('printable-medical-astrology', `${safeName}_Medical_Astrology_A4`, {
       pageSize: 'A4 portrait',
-      pageMargin: '5mm'
+      pageMargin: '8mm',
+      printType: 'medical',
     });
   };
 
@@ -600,7 +636,120 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
       </div>
 
       {/* Printable Report Body */}
-      <div id="printable-medical-astrology" className="space-y-4">
+      <div id="printable-medical-astrology" className="space-y-4 print:space-y-3">
+        {/* Standard Executive A4 Print Stylesheet (Clean Typography, Crisp Borders & Zero Split Cards) */}
+        <style>{`
+          @media print {
+            #printable-medical-astrology {
+              font-family: 'Segoe UI', 'Nirmala UI', Arial, sans-serif !important;
+              color: #0F172A !important;
+              font-size: 10px !important;
+              line-height: 1.42 !important;
+            }
+            #printable-medical-astrology .rounded-2xl,
+            #printable-medical-astrology .rounded-xl,
+            #printable-medical-astrology .med-avoid-split,
+            #printable-medical-astrology tr {
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+            }
+            #printable-medical-astrology h2,
+            #printable-medical-astrology h3,
+            #printable-medical-astrology h4 {
+              break-after: avoid !important;
+              page-break-after: avoid !important;
+            }
+            #printable-medical-astrology .rounded-2xl {
+              border-radius: 6px !important;
+              border: 1px solid #CBD5E1 !important;
+              background: #FFFFFF !important;
+              padding: 10px 12px !important;
+              margin-bottom: 8px !important;
+              box-shadow: none !important;
+            }
+            #printable-medical-astrology .rounded-xl {
+              border-radius: 4px !important;
+              padding: 7px 9px !important;
+              box-shadow: none !important;
+            }
+            #printable-medical-astrology h3 {
+              font-size: 11px !important;
+              letter-spacing: 0.04em !important;
+              color: #0F2340 !important;
+              border-bottom: 1.25px solid #E2E8F0 !important;
+              padding-bottom: 5px !important;
+              margin-bottom: 6px !important;
+            }
+            #printable-medical-astrology .grid.md\\:grid-cols-2,
+            #printable-medical-astrology .grid.lg\\:grid-cols-2 {
+              display: grid !important;
+              grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+              gap: 8px !important;
+            }
+            #printable-medical-astrology .no-print {
+              display: none !important;
+            }
+          }
+        `}</style>
+
+        {/* Print-Only Standard Professional Letterhead & Client Details Table */}
+        <div className="hidden print:block med-avoid-split mb-3">
+          {/* Top Standard Executive Header */}
+          <div className="flex items-center justify-between gap-4 pb-2.5 border-b-2 border-[#0F2340]">
+            <div className="flex items-center gap-3">
+              {letterhead?.logoUrl && (
+                <img src={letterhead.logoUrl} alt="Logo" className="w-11 h-11 rounded-full object-contain border border-slate-300 p-0.5" />
+              )}
+              <div>
+                <div className="text-[14px] font-black tracking-tight text-[#0F2340]">
+                  {letterhead?.studioName || 'Astrojit Vedic Astrology'}
+                </div>
+                <div className="text-[9.5px] text-slate-600 font-semibold">
+                  {[letterhead?.astrologerName, letterhead?.phone, letterhead?.website || 'https://astrojit.co.in'].filter(Boolean).join('  |  ')}
+                </div>
+                <div className="text-[9px] text-emerald-800 font-bold mt-0.5">
+                  https://astrojit.co.in  •  Suddha Thirukanitha Vedic Astrology Suite
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-[12px] font-black uppercase tracking-wider text-[#0F2340]">
+                {isTa ? 'மருத்துவ ஜோதிட அறிக்கை' : 'MEDICAL ASTROLOGY REPORT'}
+              </div>
+              <div className="text-[9.5px] font-bold text-emerald-800">
+                {isTa ? 'ஆயுர் ஜோதிட பகுப்பாய்வு (Ayur Jyotish)' : 'Ayur Jyotish Constitutional & Health Dossier'}
+              </div>
+              <div className="text-[9px] text-slate-500 mt-0.5">
+                {isTa ? `அறிக்கை தேதி: ${new Date().toLocaleDateString('en-IN')}` : `Report Date: ${new Date().toLocaleDateString('en-IN')}`}
+              </div>
+            </div>
+          </div>
+
+          {/* Standard Structured Client Details Table */}
+          <table className="w-full mt-2.5 border-collapse text-[10px]" style={{ border: '1px solid #CBD5E1' }}>
+            <tbody>
+              <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
+                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600 w-[16%]">{isTa ? 'வாடிக்கையாளர் பெயர்' : 'Client Name'}</td>
+                <td className="px-2.5 py-1.5 font-black text-slate-900 w-[34%]">{nativeName}{nativeGender !== '—' ? ` (${nativeGender})` : ''}</td>
+                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600 w-[16%]">{isTa ? 'பிறந்த தேதி & நேரம்' : 'Date & Time of Birth'}</td>
+                <td className="px-2.5 py-1.5 font-bold text-slate-900 w-[34%]">{`${nativeDob}  •  ${nativeTob}`}</td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
+                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600">{isTa ? 'பிறந்த இடம்' : 'Place of Birth'}</td>
+                <td className="px-2.5 py-1.5 font-bold text-slate-900">{nativePlace}{nativeMobile ? `  •  ${nativeMobile}` : ''}</td>
+                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600">{isTa ? 'லக்னம் / ராசி' : 'Lagna / Moon Rasi'}</td>
+                <td className="px-2.5 py-1.5 font-black text-[#0F2340]">{`${lagnaLabel}  /  ${moonLabel}`}</td>
+              </tr>
+              <tr>
+                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600">{isTa ? 'ஜென்ம நட்சத்திரம்' : 'Janma Nakshatra'}</td>
+                <td className="px-2.5 py-1.5 font-bold text-slate-900">{nakLabel}</td>
+                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600">{isTa ? 'நடப்பு தசை / புத்தி' : 'Current Dasha / Bhukti'}</td>
+                <td className="px-2.5 py-1.5 font-bold text-amber-900">{curDashaLabel}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
         {/* Active Organ / System Focus Spotlight Card (shown immediately when a system filter is selected) */}
         {isFiltered && (
           <div className="bg-emerald-50/70 dark:bg-emerald-950/25 border-2 border-emerald-400 dark:border-emerald-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5 text-xs">
@@ -1215,13 +1364,25 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
         )}
 
         {/* Medical Disclaimer */}
-        <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/40 flex items-start gap-2.5 text-[11px] text-amber-900 dark:text-amber-200">
+        <div className="med-avoid-split p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/40 flex items-start gap-2.5 text-[11px] text-amber-900 dark:text-amber-200">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
           <span>
             {isTa
               ? 'குறிப்பு: மருத்துவ ஜோதிடம் (Ayur Jyotish) பாரம்பரிய ஆரோக்கிய வழிகாட்டல் மட்டுமே; இது மருத்துவரின் நேரடி மருத்துவ பரிசோதனை அல்லது சிகிச்சைக்கு மாற்றானது அல்ல.'
               : 'Disclaimer: Medical Astrology (Ayur Jyotish) is a traditional Vedic wellness perspective and is not a substitute for professional medical diagnosis, advice, or treatment.'}
           </span>
+        </div>
+
+        {/* Print-Only Standard Professional Footer (No Signature Line) */}
+        <div className="hidden print:block med-avoid-split text-center pt-2.5 mt-3 border-t border-slate-300 text-[9.5px] text-slate-600">
+          <div className="font-bold text-[#0F2340]">
+            {letterhead?.studioName || 'Astrojit Vedic Astrology'}  •  https://astrojit.co.in
+          </div>
+          <div className="text-[8.5px] text-slate-500 mt-0.5">
+            {isTa
+              ? 'சுத்த திருக்கணித மருத்துவ ஜோதிட அறிக்கை (Ayur Jyotish) • Powered by Astrojit (astrojit.co.in)'
+              : 'Suddha Thirukanitha Medical Astrology (Ayur Jyotish) Report • Powered by Astrojit (astrojit.co.in)'}
+          </div>
         </div>
       </div>
     </div>

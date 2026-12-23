@@ -945,8 +945,8 @@ Shubham Bhavatu! 🙏`;
                   : (isTa ? 'பிறப்பு விவரப் படிவம் (Birth Details Intake)' : 'Birth Details Intake (Compute & Generate Pager)')}
               </h2>
 
-              {/* + New Profile Button - ONLY for horoscope module */}
-              {module === 'horoscope' && (
+              {/* + New Profile Button - available for Horoscope, Medical & Guidance modules */}
+              {module !== 'search' && module !== 'matchmaking' && (
                 <button
                   type="button"
                   onClick={handleClearForNewProfile}
@@ -1096,8 +1096,8 @@ Shubham Bhavatu! 🙏`;
         </div>
       )}
 
-      {/* Main Intake Form - ONLY rendered for horoscope module */}
-      {module === 'horoscope' && (
+      {/* Main Manual Intake Form - rendered for Horoscope, Medical & all Life Guidance modules */}
+      {module !== 'search' && module !== 'matchmaking' && (
         <form onSubmit={handleCalculateClick} className="space-y-3 pt-1">
         {/* ROW 1: Name, DOB, 12-Hour AM/PM Time */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

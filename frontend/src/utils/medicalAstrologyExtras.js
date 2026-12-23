@@ -92,7 +92,7 @@ export function computeExtendedAyurJyotish({ horoscope, normalizedPlanets, lagna
   const d6SixthLord = SIGN_LORDS[d6SixthSign];
   const d6PlanetsIn6812 = normalizedPlanets
     .map((p) => {
-      const pLon = Number(p.lon ?? p.siderealLon ?? (p.rasi * 30 + (p.deg || 15))) || 0;
+      const pLon = Number(p.longitude ?? p.lon ?? p.siderealLon ?? (p.rasi * 30 + (p.deg || 15))) || 0;
       const d6Sign = calcD6Sign(pLon);
       const d6Bhava = ((d6Sign - d6LagnaSign + 12) % 12) + 1;
       return { pid: p.pid, d6Sign, d6Bhava };
@@ -103,7 +103,7 @@ export function computeExtendedAyurJyotish({ horoscope, normalizedPlanets, lagna
   const d30Moon = calcD30Sign(moonLon);
   const d30SensitivePlanets = normalizedPlanets
     .map((p) => {
-      const pLon = Number(p.lon ?? p.siderealLon ?? (p.rasi * 30 + (p.deg || 15))) || 0;
+      const pLon = Number(p.longitude ?? p.lon ?? p.siderealLon ?? (p.rasi * 30 + (p.deg || 15))) || 0;
       const d30 = calcD30Sign(pLon);
       return { pid: p.pid, ...d30 };
     })
