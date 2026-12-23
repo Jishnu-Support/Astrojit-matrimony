@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   Activity, HeartPulse, Printer, ShieldAlert, Sparkles, Stethoscope,
   Sun, AlertTriangle, BarChart3, Clock, Filter, Compass
@@ -285,6 +285,16 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
   const isTa = lang === 'ta';
   const letterhead = useMemo(() => getInitialLetterhead(user, isTa), [user, isTa]);
   const [systemFilter, setSystemFilter] = useState('all');
+  const [isCalculated, setIsCalculated] = useState(false);
+
+  useEffect(() => {
+    const onCalc = (ev) => {
+      const ready = Boolean(ev?.detail?.ready);
+      setIsCalculated(ready);
+    };
+    window.addEventListener('astrojit:medical-calculated', onCalc);
+    return () => window.removeEventListener('astrojit:medical-calculated', onCalc);
+  }, []);
 
   const analysis = useMemo(() => {
     if (!horoscope) return null;
@@ -485,17 +495,26 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
     };
   }, [horoscope, isTa]);
 
-  if (!horoscope || !analysis) {
+  const hasDob = Boolean((birthData?.dob || '').trim());
+  const hasTob = Boolean(
+    (birthData?.dobTime || birthData?.tob || birthData?.time || birthData?.birthTime || birthData?.timeState?.hour || '').toString().trim()
+  );
+  const hasPlace = Boolean(
+    (birthData?.city || birthData?.placeName || birthData?.place || birthData?.birthPlace || birthData?.pob || '').toString().trim()
+  );
+  const hasMandatoryBirthDetails = hasDob && hasTob && hasPlace;
+
+  if (!isCalculated || !hasMandatoryBirthDetails || !horoscope || !analysis) {
     return (
-      <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-8 text-center space-y-2">
+      <div className="bg-white dark:bg-[#1E1815] border border-emerald-200 dark:border-stone-700 rounded-2xl p-8 text-center space-y-2 shadow-2xs">
         <Stethoscope className="w-10 h-10 text-emerald-600 mx-auto" />
         <h3 className="text-base font-bold text-slate-900 dark:text-stone-100">
           {isTa ? 'மருத்துவ ஜோதிட பகுப்பாய்வு (Ayur Jyotish)' : 'Medical Astrology (Ayur Jyotish)'}
         </h3>
-        <p className="text-xs text-slate-500 dark:text-stone-400">
+        <p className="text-xs text-slate-600 dark:text-stone-400 max-w-md mx-auto leading-relaxed">
           {isTa
-            ? 'மருத்துவ ஜோதிட அறிக்கையைப் பெற மேலே பிறப்பு விவரங்களை உள்ளிட்டு கணக்கிடவும்.'
-            : 'Enter birth details or select a saved client above to generate the Ayur Jyotish health profile.'}
+            ? 'மருத்துவ ஜோதிட அறிக்கையைப் பெற மேலே கட்டாய விவரங்களான பிறந்த தேதி (*), பிறந்த நேரம் (*) மற்றும் பிறந்த ஊரை (*) உள்ளிட்டு "மருத்துவ ஜோதிடம் கணிக்க" பொத்தானை அழுத்தவும் (அல்லது சேமித்த வாடிக்கையாளரைத் தேடவும்).'
+            : 'Enter the mandatory Date of Birth (*), Time of Birth (*), and Place of Birth (*) above, then click "Calculate Medical Astrology" (or select a saved client) to view the report.'}
         </p>
       </div>
     );

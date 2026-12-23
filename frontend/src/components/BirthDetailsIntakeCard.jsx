@@ -324,6 +324,7 @@ export default function BirthDetailsIntakeCard({
     setMatchingClients([]);
     setDuplicateMatch(null);
     selectClient(c);
+    window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: true, module } }));
     setShowDropdown(false);
     setIsSearching(false);
     setSearchQuery(`${c.name} (${c.clientCode || c.mobile || formatDobDDMMYYYY(c.dob, '')})`);
@@ -341,6 +342,7 @@ export default function BirthDetailsIntakeCard({
       clearTimeout(searchTimeoutRef.current);
     }
     clearClientData();
+    window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: false, module } }));
     setSearchQuery('');
     setSearchResults([]);
     setShowDropdown(false);
@@ -474,12 +476,12 @@ export default function BirthDetailsIntakeCard({
 
   const handleCalculateClick = async (e) => {
     if (e) e.preventDefault();
-    if (!clientData.name?.trim() || !clientData.dob?.trim()) {
+    if (!clientData.name?.trim() || !clientData.dob?.trim() || !clientData.timeState?.hour) {
       setActionFeedback({
         type: 'error',
         message: isTa
-          ? 'தயவுசெய்து வாடிக்கையாளர் பெயர் மற்றும் பிறந்த தேதியை உள்ளிடவும்.'
-          : 'Please enter both Client Name and Date of Birth.'
+          ? 'தயவுசெய்து பெயர், பிறந்த தேதி, பிறந்த நேரம் மற்றும் பிறந்த ஊரை கட்டாயம் உள்ளிடவும்.'
+          : 'Please enter mandatory Name, Date of Birth, Time of Birth, and Place of Birth.'
       });
       setTimeout(() => setActionFeedback(null), 4000);
       return;
@@ -548,6 +550,7 @@ export default function BirthDetailsIntakeCard({
     }
 
     refreshCalculations();
+    window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: true, module } }));
     if (onCalculate) onCalculate();
     const quotaSuffix = quotaRes && !quotaRes.unlimited && quotaRes.limit > 0
       ? ` (${quotaRes.used} / ${quotaRes.limit} ${isTa ? 'பயன்படுத்தப்பட்டது' : 'used'})`
@@ -1105,7 +1108,7 @@ Shubham Bhavatu! 🙏`;
           <div>
             <label className="block font-bold mb-1 opacity-90 text-stone-800 dark:text-stone-200">
               <User className="w-3.5 h-3.5 inline mr-1 text-[#7A1A22] dark:text-amber-400" />
-              {isTa ? 'பெயர்' : 'Full Name'}
+              {isTa ? 'பெயர்' : 'Full Name'} <span className="text-rose-600">*</span>
             </label>
             <input
               type="text"
@@ -1121,7 +1124,7 @@ Shubham Bhavatu! 🙏`;
           <div>
             <label className="block font-bold mb-1 opacity-90 text-stone-800 dark:text-stone-200">
               <Calendar className="w-3.5 h-3.5 inline mr-1 text-[#7A1A22] dark:text-amber-400" />
-              {isTa ? 'பிறந்த தேதி' : 'Date of Birth'}
+              {isTa ? 'பிறந்த தேதி' : 'Date of Birth'} <span className="text-rose-600">*</span>
             </label>
             <input
               type="date"
@@ -1131,6 +1134,9 @@ Shubham Bhavatu! 🙏`;
                 if (isFutureDob(e.target.value)) {
                   alert(isTa ? 'பிறந்த தேதி எதிர்காலத் தேதியாக இருக்கக் கூடாது.' : 'Date of Birth cannot be a future date.');
                   return;
+                }
+                if (module === 'medical') {
+                  window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: false, module } }));
                 }
                 updateField('dob', e.target.value);
               }}
@@ -1143,7 +1149,7 @@ Shubham Bhavatu! 🙏`;
           <div>
             <label className="block font-bold mb-1 opacity-90 text-stone-800 dark:text-stone-200">
               <Clock className="w-3.5 h-3.5 inline mr-1 text-[#7A1A22] dark:text-amber-400" />
-              {isTa ? 'பிறந்த நேரம் (12 மணி AM/PM)' : 'Birth Time (12-Hour AM/PM)'}
+              {isTa ? 'பிறந்த நேரம் (12 மணி AM/PM)' : 'Birth Time (12-Hour AM/PM)'} <span className="text-rose-600">*</span>
             </label>
             <div className="flex flex-wrap items-center gap-1">
               <select
