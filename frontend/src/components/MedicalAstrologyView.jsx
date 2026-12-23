@@ -579,7 +579,7 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
     const safeName = String(nativeName).replace(/\s+/g, '_');
     printElementById('printable-medical-astrology', `${safeName}_Medical_Astrology_A4`, {
       pageSize: 'A4 portrait',
-      pageMargin: '8mm',
+      pageMargin: '12mm 10mm',
       printType: 'medical',
     });
   };
@@ -635,16 +635,22 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
         </div>
       </div>
 
-      {/* Printable Report Body */}
-      <div id="printable-medical-astrology" className="space-y-4 print:space-y-3">
-        {/* Standard Executive A4 Print Stylesheet (Clean Typography, Crisp Borders & Zero Split Cards) */}
+      {/* Printable Report Body (Multi-Pager A4 Print Format) */}
+      <div id="printable-medical-astrology" className="space-y-4 print:space-y-2.5 print:border-[3px] print:border-double print:border-black print:p-3 print:bg-white">
+        {/* Multi-Pager A4 Print Stylesheet (Matches HoroscopePagerView Traditional Double-Border Serif A4 Format) */}
         <style>{`
           @media print {
             #printable-medical-astrology {
-              font-family: 'Segoe UI', 'Nirmala UI', Arial, sans-serif !important;
-              color: #0F172A !important;
-              font-size: 10px !important;
-              line-height: 1.42 !important;
+              font-family: ${isTa ? "'Noto Serif Tamil', 'Source Serif 4', Georgia, serif" : "'Source Serif 4', Georgia, serif"} !important;
+              color: #000000 !important;
+              font-size: 9.5px !important;
+              line-height: 1.38 !important;
+              border: 3px double #000000 !important;
+              padding: 12px 13px !important;
+              background: #FFFFFF !important;
+              box-sizing: border-box !important;
+              box-decoration-break: clone !important;
+              -webkit-box-decoration-break: clone !important;
             }
             #printable-medical-astrology .rounded-2xl,
             #printable-medical-astrology .rounded-xl,
@@ -660,31 +666,33 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
               page-break-after: avoid !important;
             }
             #printable-medical-astrology .rounded-2xl {
-              border-radius: 6px !important;
-              border: 1px solid #CBD5E1 !important;
+              border-radius: 2px !important;
+              border: 1px solid #000000 !important;
               background: #FFFFFF !important;
-              padding: 10px 12px !important;
-              margin-bottom: 8px !important;
+              padding: 8px 10px !important;
+              margin-bottom: 7px !important;
               box-shadow: none !important;
             }
             #printable-medical-astrology .rounded-xl {
-              border-radius: 4px !important;
-              padding: 7px 9px !important;
+              border-radius: 2px !important;
+              border: 1px solid #A8A29E !important;
+              padding: 6px 8px !important;
               box-shadow: none !important;
             }
             #printable-medical-astrology h3 {
-              font-size: 11px !important;
-              letter-spacing: 0.04em !important;
-              color: #0F2340 !important;
-              border-bottom: 1.25px solid #E2E8F0 !important;
-              padding-bottom: 5px !important;
+              font-size: 10.5px !important;
+              font-weight: 900 !important;
+              letter-spacing: 0.03em !important;
+              color: #7A1A22 !important;
+              border-bottom: 1px solid #000000 !important;
+              padding-bottom: 4px !important;
               margin-bottom: 6px !important;
             }
             #printable-medical-astrology .grid.md\\:grid-cols-2,
             #printable-medical-astrology .grid.lg\\:grid-cols-2 {
               display: grid !important;
               grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-              gap: 8px !important;
+              gap: 7px !important;
             }
             #printable-medical-astrology .no-print {
               display: none !important;
@@ -692,62 +700,89 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
           }
         `}</style>
 
-        {/* Print-Only Standard Professional Letterhead & Client Details Table */}
-        <div className="hidden print:block med-avoid-split mb-3">
-          {/* Top Standard Executive Header */}
-          <div className="flex items-center justify-between gap-4 pb-2.5 border-b-2 border-[#0F2340]">
-            <div className="flex items-center gap-3">
-              {letterhead?.logoUrl && (
-                <img src={letterhead.logoUrl} alt="Logo" className="w-11 h-11 rounded-full object-contain border border-slate-300 p-0.5" />
-              )}
-              <div>
-                <div className="text-[14px] font-black tracking-tight text-[#0F2340]">
-                  {letterhead?.studioName || 'Astrojit Vedic Astrology'}
-                </div>
-                <div className="text-[9.5px] text-slate-600 font-semibold">
-                  {[letterhead?.astrologerName, letterhead?.phone, letterhead?.website || 'https://astrojit.co.in'].filter(Boolean).join('  |  ')}
-                </div>
-                <div className="text-[9px] text-emerald-800 font-bold mt-0.5">
-                  https://astrojit.co.in  •  Suddha Thirukanitha Vedic Astrology Suite
-                </div>
+        {/* Print-Only Multi-Pager A4 Header, Invocation Verse & Two-Column Client Details */}
+        <div className="hidden print:block med-avoid-split space-y-1.5 mb-2">
+          {/* 1. Centered Thin-Bordered Official Astrojit Logo Title Bar */}
+          <div className="border border-black px-3 py-2 flex flex-col items-center justify-center text-center space-y-0.5">
+            <img
+              src="/astrojit-print-logo.png"
+              alt="Astrojit"
+              className="h-12 w-auto object-contain mx-auto block"
+              style={{ maxHeight: '46px' }}
+            />
+            {letterhead?.astrologerName && (
+              <div className="text-[10.5px] font-bold text-black">
+                {letterhead.astrologerName}
               </div>
+            )}
+            {(letterhead?.address || letterhead?.phone) && (
+              <div className="text-[9px] text-stone-800 leading-tight">
+                {[letterhead?.address, letterhead?.phone].filter(Boolean).join(' • ')}
+              </div>
+            )}
+          </div>
+
+          {/* 2. Software Credit (Left) & Invocation Verse (Center) */}
+          <div className="flex justify-between items-center text-[8.5px] px-1">
+            <div className="text-left font-mono text-stone-800 w-1/4">
+              Astrojit • astrojit.co.in
             </div>
-            <div className="text-right">
-              <div className="text-[12px] font-black uppercase tracking-wider text-[#0F2340]">
-                {isTa ? 'மருத்துவ ஜோதிட அறிக்கை' : 'MEDICAL ASTROLOGY REPORT'}
-              </div>
-              <div className="text-[9.5px] font-bold text-emerald-800">
-                {isTa ? 'ஆயுர் ஜோதிட பகுப்பாய்வு (Ayur Jyotish)' : 'Ayur Jyotish Constitutional & Health Dossier'}
-              </div>
-              <div className="text-[9px] text-slate-500 mt-0.5">
-                {isTa ? `அறிக்கை தேதி: ${new Date().toLocaleDateString('en-IN')}` : `Report Date: ${new Date().toLocaleDateString('en-IN')}`}
-              </div>
+            <div className="text-center font-bold text-[#7A1A22] w-2/4 leading-tight">
+              {isTa ? (
+                <>
+                  <div>ஆரோக்கியம் பாஸ்கராத் இச்சேத் — ஸ்ரீ தன்வந்திரி நமஹ</div>
+                  <div>சுத்த திருக்கணித ஆயுர் ஜோதிட ஆரோக்கிய அறிக்கை</div>
+                </>
+              ) : (
+                <>
+                  <div>Arogyam Bhaskarad Ichchet — Om Sri Dhanvantaraye Namaha</div>
+                  <div>Suddha Thirukanitha Ayur Jyotish Wellness Report</div>
+                </>
+              )}
+            </div>
+            <div className="w-1/4 text-right font-mono text-stone-700">
+              {new Date().toLocaleDateString('en-IN')}
             </div>
           </div>
 
-          {/* Standard Structured Client Details Table */}
-          <table className="w-full mt-2.5 border-collapse text-[10px]" style={{ border: '1px solid #CBD5E1' }}>
-            <tbody>
-              <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
-                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600 w-[16%]">{isTa ? 'வாடிக்கையாளர் பெயர்' : 'Client Name'}</td>
-                <td className="px-2.5 py-1.5 font-black text-slate-900 w-[34%]">{nativeName}{nativeGender !== '—' ? ` (${nativeGender})` : ''}</td>
-                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600 w-[16%]">{isTa ? 'பிறந்த தேதி & நேரம்' : 'Date & Time of Birth'}</td>
-                <td className="px-2.5 py-1.5 font-bold text-slate-900 w-[34%]">{`${nativeDob}  •  ${nativeTob}`}</td>
-              </tr>
-              <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
-                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600">{isTa ? 'பிறந்த இடம்' : 'Place of Birth'}</td>
-                <td className="px-2.5 py-1.5 font-bold text-slate-900">{nativePlace}{nativeMobile ? `  •  ${nativeMobile}` : ''}</td>
-                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600">{isTa ? 'லக்னம் / ராசி' : 'Lagna / Moon Rasi'}</td>
-                <td className="px-2.5 py-1.5 font-black text-[#0F2340]">{`${lagnaLabel}  /  ${moonLabel}`}</td>
-              </tr>
-              <tr>
-                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600">{isTa ? 'ஜென்ம நட்சத்திரம்' : 'Janma Nakshatra'}</td>
-                <td className="px-2.5 py-1.5 font-bold text-slate-900">{nakLabel}</td>
-                <td className="px-2.5 py-1.5 bg-slate-50 font-bold text-slate-600">{isTa ? 'நடப்பு தசை / புத்தி' : 'Current Dasha / Bhukti'}</td>
-                <td className="px-2.5 py-1.5 font-bold text-amber-900">{curDashaLabel}</td>
-              </tr>
-            </tbody>
-          </table>
+          <hr className="border-0 border-t border-black my-1" />
+
+          {/* 3. Centered Underlined Report Title */}
+          <div className="text-center">
+            <h2 className="text-sm font-black tracking-wide uppercase inline-block border-b-2 border-black pb-0.5 text-black">
+              {isTa ? 'மருத்துவ ஜோதிடம் (AYUR JYOTISH)' : 'MEDICAL ASTROLOGY (AYUR JYOTISH)'}
+            </h2>
+          </div>
+
+          {/* 4. Client Name on Left */}
+          <div className="flex items-baseline justify-between px-1 pt-0.5">
+            <div className="text-sm font-black tracking-tight text-black">
+              {nativeName}{nativeGender !== '—' ? ` (${nativeGender})` : ''}
+            </div>
+            {nativeMobile && (
+              <div className="text-[9.5px] font-mono font-bold text-stone-800">
+                {nativeMobile}
+              </div>
+            )}
+          </div>
+
+          {/* 5. Multi-Pager Two-Column Details Block (Astrological Left, Birth Details Right) */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[9.5px] px-1 border-t border-b border-stone-400 py-1.5 leading-normal">
+            {/* Left Column: Astrological Details */}
+            <div className="space-y-0.5">
+              <div className="flex"><span className="w-32 font-bold shrink-0">{isTa ? 'லக்னம்' : 'Lagna (Ascendant)'}</span><span className="mr-1">:</span><span className="font-bold text-[#7A1A22]">{lagnaLabel}</span></div>
+              <div className="flex"><span className="w-32 font-bold shrink-0">{isTa ? 'ராசி' : 'Moon Rasi'}</span><span className="mr-1">:</span><span className="font-bold text-black">{moonLabel}</span></div>
+              <div className="flex"><span className="w-32 font-bold shrink-0">{isTa ? 'ஜென்ம நட்சத்திரம்' : 'Janma Nakshatra'}</span><span className="mr-1">:</span><span className="font-bold text-black">{nakLabel}</span></div>
+              <div className="flex"><span className="w-32 font-bold shrink-0">{isTa ? 'முதன்மை தோஷம்' : 'Primary Prakriti'}</span><span className="mr-1">:</span><span className="font-bold text-[#7A1A22]">{isTa ? primaryGuide.ta : primaryGuide.en}</span></div>
+            </div>
+            {/* Right Column: Birth & Dasha Details */}
+            <div className="space-y-0.5">
+              <div className="flex"><span className="w-32 font-bold shrink-0">{isTa ? 'பிறந்த தேதி' : 'Date of Birth'}</span><span className="mr-1">:</span><span className="font-bold text-[#7A1A22]">{nativeDob}</span></div>
+              <div className="flex"><span className="w-32 font-bold shrink-0">{isTa ? 'பிறந்த நேரம்' : 'Time of Birth'}</span><span className="mr-1">:</span><span className="font-mono font-bold text-black">{nativeTob}</span></div>
+              <div className="flex"><span className="w-32 font-bold shrink-0">{isTa ? 'பிறந்த இடம்' : 'Place of Birth'}</span><span className="mr-1">:</span><span className="font-bold text-black">{nativePlace}</span></div>
+              <div className="flex"><span className="w-32 font-bold shrink-0">{isTa ? 'நடப்பு தசை / புத்தி' : 'Current Dasha'}</span><span className="mr-1">:</span><span className="font-bold text-black">{curDashaLabel}</span></div>
+            </div>
+          </div>
         </div>
 
         {/* Active Organ / System Focus Spotlight Card (shown immediately when a system filter is selected) */}
@@ -1376,12 +1411,12 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
         {/* Print-Only Standard Professional Footer (No Signature Line) */}
         <div className="hidden print:block med-avoid-split text-center pt-2.5 mt-3 border-t border-slate-300 text-[9.5px] text-slate-600">
           <div className="font-bold text-[#0F2340]">
-            {letterhead?.studioName || 'Astrojit Vedic Astrology'}  •  https://astrojit.co.in
+            {letterhead?.studioName || 'Astrojit'}  •  https://astrojit.co.in
           </div>
           <div className="text-[8.5px] text-slate-500 mt-0.5">
             {isTa
-              ? 'சுத்த திருக்கணித மருத்துவ ஜோதிட அறிக்கை (Ayur Jyotish) • Powered by Astrojit (astrojit.co.in)'
-              : 'Suddha Thirukanitha Medical Astrology (Ayur Jyotish) Report • Powered by Astrojit (astrojit.co.in)'}
+              ? 'சுத்த திருக்கணித மருத்துவ ஜோதிட அறிக்கை (Ayur Jyotish) • Powered by Jishnu Infotech Pvt Ltd'
+              : 'Suddha Thirukanitha Medical Astrology (Ayur Jyotish) Report • Powered by Jishnu Infotech Pvt Ltd'}
           </div>
         </div>
       </div>

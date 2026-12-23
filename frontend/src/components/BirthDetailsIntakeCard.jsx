@@ -942,7 +942,7 @@ Shubham Bhavatu! 🙏`;
                   ? (isTa ? 'வாடிக்கையாளர் ஜாதக வரலாறு (Client Horoscope History)' : 'Client Horoscope History')
                   : module === 'matchmaking'
                   ? (isTa ? 'வாடிக்கையாளர் தேடல் (Client Lookup for Matchmaking)' : 'Client Lookup for Matchmaking')
-                  : (isTa ? 'பிறப்பு விவரப் படிவம் (Birth Details Intake)' : 'Birth Details Intake (Compute & Generate Pager)')}
+                  : (isTa ? 'பிறப்பு விவரங்கள்' : 'Birth Details')}
               </h2>
 
               {/* + New Profile Button - available for Horoscope, Medical & Guidance modules */}
@@ -1649,13 +1649,25 @@ Shubham Bhavatu! 🙏`;
         {/* BOTTOM ACTION BUTTONS */}
         <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-2 border-t border-amber-900/10 dark:border-amber-500/15">
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-            {/* Button 1: Calculate & View Horoscope */}
+            {/* Button 1: Module-Aware Calculate Button */}
             <button
               type="submit"
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#99222C] hover:from-[#5C1017] hover:to-[#7A1A22] text-amber-100 text-xs font-bold shadow-md shadow-red-950/20 transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>{isTa ? 'ஜாதகம் கணிக்க & பார்க்க' : 'Calculate & View Horoscope'}</span>
+              <span>
+                {module === 'medical'
+                  ? (isTa ? 'மருத்துவ ஜோதிடம் கணிக்க' : 'Calculate Medical Astrology')
+                  : module === 'career'
+                  ? (isTa ? 'தொழில் வழிகாட்டல் கணிக்க' : 'Calculate Career Guidance')
+                  : module === 'business'
+                  ? (isTa ? 'வணிக வழிகாட்டல் கணிக்க' : 'Calculate Business Guidance')
+                  : module === 'education'
+                  ? (isTa ? 'கல்வி வழிகாட்டல் கணிக்க' : 'Calculate Education Guidance')
+                  : module === 'marriage-guidance'
+                  ? (isTa ? 'திருமண வழிகாட்டல் கணிக்க' : 'Calculate Marriage Guidance')
+                  : (isTa ? 'ஜாதகம் கணிக்க & பார்க்க' : 'Calculate & View Horoscope')}
+              </span>
             </button>
 
             {/* Button 2 FOR ASTROLOGER: Restrict duplicate if matched to existing registered person; otherwise Save/Update */}
