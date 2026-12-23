@@ -3,7 +3,7 @@ import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, MessageCircle, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope, Briefcase, Building2, GraduationCap, IndianRupee, Database, Lock, Tag
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, MessageCircle, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope, Briefcase, Building2, GraduationCap, IndianRupee, Database, Lock, Tag, Home, Ruler
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -65,6 +65,9 @@ export default function Sidebar({
           { id: 'career', label: tr('Career Guidance', 'தொழில் வழிகாட்டுதல்'), icon: Briefcase, badge: 'NEW' },
           { id: 'business', label: tr('Business Guidance', 'வியாபார வழிகாட்டுதல்'), icon: Building2, badge: 'NEW' },
           { id: 'education', label: tr('Education Guidance', 'கல்வி வழிகாட்டுதல்'), icon: GraduationCap, badge: 'NEW' },
+          { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்'), icon: Heart, badge: 'NEW' },
+          { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்'), icon: Home, badge: 'NEW' },
+          { id: 'manaiyadi', label: tr('Mana Adi Shastram', 'மனையடி சாஸ்திரம்'), icon: Ruler, badge: 'NEW' },
           { id: 'library', label: tr('AstroJit Library', 'ஆஸ்ட்ரோஜித் நூலகம்'), icon: BookOpen, badge: 'NEW' },
         ];
         if (isSuperAdmin) {
@@ -101,6 +104,9 @@ export default function Sidebar({
           { id: 'career', label: tr('Career Guidance', 'தொழில் வழிகாட்டுதல்'), icon: Briefcase, badge: 'NEW' },
           { id: 'business', label: tr('Business Guidance', 'வியாபார வழிகாட்டுதல்'), icon: Building2, badge: 'NEW' },
           { id: 'education', label: tr('Education Guidance', 'கல்வி வழிகாட்டுதல்'), icon: GraduationCap, badge: 'NEW' },
+          { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்'), icon: Heart, badge: 'NEW' },
+          { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்'), icon: Home, badge: 'NEW' },
+          { id: 'manaiyadi', label: tr('Mana Adi Shastram', 'மனையடி சாஸ்திரம்'), icon: Ruler, badge: 'NEW' },
           { id: 'library', label: tr('AstroJit Library', 'ஆஸ்ட்ரோஜித் நூலகம்'), icon: BookOpen, badge: 'NEW' },
           { id: 'referred', label: tr('Referred Clients', 'பரிந்துரைக்கப்பட்ட வாடிக்கையாளர்கள்'), icon: Users },
           { id: 'subscriptions', label: tr('Subscription Plans', 'சந்தாத் திட்டங்கள்'), icon: CreditCard, badge: 'Plans' },

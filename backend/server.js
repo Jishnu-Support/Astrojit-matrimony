@@ -51,8 +51,10 @@ const ALLOWED_ORIGINS = new Set([
   'https://www.astrojit.co.in',
   'http://localhost:3005',
   'http://localhost:5173',
+  'http://localhost:5174',
   'http://127.0.0.1:3005',
   'http://127.0.0.1:5173',
+  'http://127.0.0.1:5174',
   ...EXTRA_ORIGINS,
 ]);
 app.use(cors({
@@ -5556,6 +5558,7 @@ app.post('/api/matrimony/register-profile', (req, res) => {
       community: body.community || '',
       sect: body.sect || '',
       gotra: body.gotra || '',
+      kuladeivam: body.kuladeivam || '',
       manglikDosha: manglik || 'No Chevvai Dosha',
       eatingHabits: body.eatingHabits || 'Vegetarian',
       drinkingHabits: body.drinkingHabits || 'No',
@@ -5569,10 +5572,12 @@ app.post('/api/matrimony/register-profile', (req, res) => {
       rasiMoonSign: rasi || '',
       lagnamAscendant: lagna || '',
       padam: pada || 1,
+      dashaBalanceAtBirth: body.dashaBalanceAtBirth || '',
       doshamDetails: body.doshamDetails || manglik || 'None',
       birthTime: body.birthTime || '06:00',
       birthPlace: body.birthPlace || 'Chennai, India',
       horoscopeDocUrl: body.horoscopeDocUrl || '',
+      horoscopeDocName: body.horoscopeDocName || '',
       horoscopeMatchingPreference: body.horoscopeMatchingPreference || 'Must Match (பொருத்தம் அவசியம்)',
 
       // 4. Education
@@ -5612,6 +5617,8 @@ app.post('/api/matrimony/register-profile', (req, res) => {
       familyStatus: body.familyStatus || 'Middle Class',
       familyValues: body.familyValues || 'Traditional',
       nativePlace: body.nativePlace || '',
+      maternalUncle: body.maternalUncle || '',
+      familyAssets: body.familyAssets || '',
       familyOrigin: body.familyOrigin || '',
       familyDescription: body.familyDescription || '',
 
@@ -5623,6 +5630,7 @@ app.post('/api/matrimony/register-profile', (req, res) => {
       currentResidence: body.currentResidence || 'Chennai',
       citizenship: body.citizenship || 'Indian',
       residentialStatus: body.residentialStatus || 'Citizen',
+      willingToRelocate: body.willingToRelocate || 'Yes',
 
       // 8. Physical Appearance
       bodyType: body.bodyType || 'Average',
@@ -5655,10 +5663,12 @@ app.post('/api/matrimony/register-profile', (req, res) => {
       contactPerson: body.contactPerson || body.name,
       contactPersonRelation: body.contactPersonRelation || body.profileCreatedBy || 'Self',
       preferredContactMethod: body.preferredContactMethod || 'WhatsApp & Call',
+      bestTimeToCall: body.bestTimeToCall || '',
       contactVisibility: body.contactVisibility || 'Public',
 
       // 11. Profile Photos & Documents
       primaryPhotoUrl: body.primaryPhotoUrl || `https://images.unsplash.com/photo-${body.gender === 'Bride' || body.gender === 'Female' ? '1534528741775-53994a69daeb' : '1507003211169-0a1dd7228f2d'}?w=400&fit=crop`,
+      photoPrivacy: body.photoPrivacy || 'Public',
       photoGallery: body.photoGallery || [],
       educationCertificateUrl: body.educationCertificateUrl || '',
       identityProofUrl: body.identityProofUrl || '',
@@ -7137,6 +7147,9 @@ const ALL_PLAN_MODULES = [
   'career',
   'business',
   'education',
+  'marriage-guidance',
+  'vastu',
+  'manaiyadi',
   'appointments',
   'search',
   'referred',
@@ -7167,6 +7180,9 @@ const ALL_PLAN_SUBFEATURES = [
   'career.suitability', 'career.d10', 'career.exams', 'career.timing', 'career.print',
   'business.structure', 'business.d10', 'business.credit_staff', 'business.timing', 'business.print',
   'education.streams', 'education.d24', 'education.exams', 'education.timing', 'education.print',
+  'marriage-guidance.readiness', 'marriage-guidance.timing', 'marriage-guidance.love_arranged', 'marriage-guidance.spouse', 'marriage-guidance.dosha_remedy', 'marriage-guidance.print', 'marriage-guidance.biodata',
+  'vastu.mandala', 'vastu.audit', 'vastu.personal', 'vastu.days', 'vastu.print',
+  'manaiyadi.dimensions', 'manaiyadi.aayadi', 'manaiyadi.counts', 'manaiyadi.table', 'manaiyadi.print',
   'appointments.video', 'appointments.booking',
   'search.history',
   'referred.crm',
@@ -7185,6 +7201,10 @@ const PRINT_LIMIT_KEYS = [
   { key: 'career', label: 'Career Guidance Print' },
   { key: 'business', label: 'Business Guidance Print' },
   { key: 'education', label: 'Education Guidance Print' },
+  { key: 'marriageGuidance', label: 'Marriage Guidance Print' },
+  { key: 'marriageBiodata', label: 'Marriage Biodata Print' },
+  { key: 'vastu', label: 'Vastu Shastram Print' },
+  { key: 'manaiyadi', label: 'Mana Adi Shastram Print' },
   { key: 'numerology', label: 'Numerology Print' },
   { key: 'prasannam', label: 'Prasannam / Jamakol Print' },
   { key: 'babyNaming', label: 'Baby Naming Print' },

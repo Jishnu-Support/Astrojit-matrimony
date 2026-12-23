@@ -246,8 +246,9 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     community: '',
     sect: '',
     gotra: '',
+    kuladeivam: '',
     manglikDosha: 'No',
-    eatingHabits: '',
+    eatingHabits: 'Vegetarian',
     drinkingHabits: 'No',
     smokingHabits: 'No',
     hobbies: '',
@@ -259,11 +260,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     rasiMoonSign: '',
     lagnamAscendant: '',
     padam: '',
+    dashaBalanceAtBirth: '',
     doshamDetails: '',
     birthTime: user?.dobTime || '',
     birthPlace: user?.dobPlace || '',
     horoscopeMatchingPreference: 'Must Match',
     horoscopeDocUrl: '',
+    horoscopeDocName: '',
 
     // 4. Education
     highestEducation: '',
@@ -302,6 +305,8 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     familyStatus: 'Middle Class',
     familyValues: 'Traditional',
     nativePlace: '',
+    maternalUncle: '',
+    familyAssets: '',
     familyOrigin: '',
     familyDescription: '',
 
@@ -313,12 +318,14 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     currentResidence: '',
     citizenship: 'Indian',
     residentialStatus: 'Citizen',
+    willingToRelocate: 'Yes',
 
     // 8. Physical Appearance
     bodyType: '',
     complexion: '',
     physicalDisability: 'None',
     primaryPhotoUrl: '',
+    photoPrivacy: 'Public',
 
     // 9. Partner Preferences
     partnerAgeMin: '',
@@ -346,6 +353,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     contactPerson: user?.name || '',
     contactPersonRelation: 'Self',
     preferredContactMethod: 'WhatsApp & Direct Call',
+    bestTimeToCall: 'Evening (6 PM – 9 PM)',
     contactVisibility: 'Public',
 
     // 11. Profile Photos & Documents
@@ -1839,6 +1847,58 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Kuladeivam (Family Deity)', 'குலதெய்வம்', 'ಕುಲದೇವತೆ', 'कुलदेवता')}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={tr('e.g. Murugan, Ayyanar, Mariamman', 'உதா: முருகன், அய்யனார், மாரியம்மன்', 'ಉದಾ: ಮುರುಗನ್, ವೆಂಕಟೇಶ್ವರ', 'उदा: कुलदेवता का नाम')}
+                          value={formData.kuladeivam}
+                          onChange={(e) => setFormData({ ...formData, kuladeivam: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Weight (kg) & Blood Group', 'எடை (கிலோ) & இரத்த வகை', 'ತೂಕ & ರಕ್ತದ ಗುಂಪು', 'वजन एवं रक्त समूह')}
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            placeholder="e.g. 65 kg"
+                            value={formData.weight}
+                            onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
+                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          />
+                          <select
+                            value={formData.bloodGroup}
+                            onChange={(e) => setFormData({ ...formData, bloodGroup: e.target.value })}
+                            className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
+                          >
+                            <option value="">{tr('Blood Group', 'இரத்த வகை', 'ರಕ್ತದ ಗುಂಪು', 'रक्त समूह')}</option>
+                            {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
+                              <option key={bg} value={bg}>{bg}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Physical Status', 'உடல் நிலை', 'ದೈಹಿಕ ಸ್ಥಿತಿ', 'शारीरिक स्थिति')}
+                        </label>
+                        <select
+                          value={formData.physicalStatus}
+                          onChange={(e) => setFormData({ ...formData, physicalStatus: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
+                        >
+                          <option value="Normal">{tr('Normal', 'இயல்பானவர்', 'ಸಾಮಾನ್ಯ', 'सामान्य')}</option>
+                          <option value="Differently Abled">{tr('Differently Abled', 'மாற்றுத்திறனாளி', 'ವಿಶೇಷ ಚೇತನ', 'दिव्यांग')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Eating Habits', 'உணவுப் பழக்கம்', 'ಆಹಾರ ಪದ್ಧತಿ', 'खान-पान')}
                         </label>
                         <select
@@ -1889,6 +1949,18 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           placeholder="e.g. Carnatic music, reading, yoga, traveling"
                           value={formData.hobbies}
                           onChange={(e) => setFormData({ ...formData, hobbies: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                        />
+                      </div>
+                      <div className="sm:col-span-2 md:col-span-3">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('About Candidate & Personality', 'வரன் பற்றிய சுருக்கமான அறிமுகம்', 'ಅಭ್ಯರ್ಥಿಯ ಬಗ್ಗೆ', 'प्रत्याशी के बारे में')}
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder={tr('Brief introduction about nature, career goals, and family values...', 'குணம், தொழில் இலக்கு மற்றும் குடும்பப் பண்பாடு பற்றிய சுருக்கமான அறிமுகம்...', 'ಸ್ವಭಾವ, ವೃತ್ತಿ ಮತ್ತು ಕುಟುಂಬದ ಬಗ್ಗೆ...', 'स्वभाव, करियर एवं पारिवारिक मूल्यों के बारे में...')}
+                          value={formData.aboutMe}
+                          onChange={(e) => setFormData({ ...formData, aboutMe: e.target.value })}
                           className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
                         />
                       </div>
@@ -2063,7 +2135,20 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         />
                       </div>
 
-                      <div className="sm:col-span-2">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Dasha Balance at Birth', 'பிறப்பு தசா இருப்பு', 'ಜನನ ದಶಾ ಶೇಷ', 'जन्म दशा शेष')}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={tr('e.g. Venus Dasha 12 Yrs 4 Mos', 'உதா: சுக்கிர தசை 12 வரு 4 மா', 'ಉದಾ: ಶುಕ್ರ ದಶೆ 12 ವರ್ಷ', 'उदा: शुक्र दशा 12 वर्ष')}
+                          value={formData.dashaBalanceAtBirth}
+                          onChange={(e) => setFormData({ ...formData, dashaBalanceAtBirth: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                        />
+                      </div>
+
+                      <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Horoscope Matching Preference', 'பொருத்த விருப்பம்', 'ಜಾತಕ ಹೊಂದಾಣಿಕೆ ಆದ್ಯತೆ', 'कुंडली मिलान प्राथमिकता')}
                         </label>
@@ -2073,8 +2158,61 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
                         >
                           <option value="Must Match">{tr('Must Match', 'பொருத்தம் அவசியம்', 'ಹೊಂದಾಣಿಕೆ ಅಗತ್ಯ', 'मिलान आवश्यक')}</option>
+                          <option value="Flexible / Moderate">{tr('Flexible / Moderate', 'நெகிழ்வான பொருத்தம்', 'ಹೊಂದಿಕೊಳ್ಳುವ', 'लचीला')}</option>
                           <option value="Not Mandatory">{tr('Not Mandatory', 'கட்டாயமில்லை', 'ಕಡ್ಡಾಯವಲ್ಲ', 'अनिवार्य नहीं')}</option>
                         </select>
+                      </div>
+
+                      <div className="sm:col-span-2 md:col-span-3">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Upload Scanned Jathagam / Horoscope (Optional PDF or Image)', 'ஜாதக நகல் பதிவேற்றுக (PDF / படம் — விருப்பம்)', 'ಜಾತಕ ಪ್ರತಿಯನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ', 'कुंडली प्रति अपलोड करें (वैकल्पिक)')}
+                        </label>
+                        <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-dashed border-amber-300 dark:border-amber-800/60 bg-amber-50/40 dark:bg-stone-900/40">
+                          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>{formData.horoscopeDocUrl ? tr('Replace Jathagam File', 'ஜாதகக் கோப்பை மாற்று', 'ಫೈಲ್ ಬದಲಿಸಿ', 'फाइल बदलें') : tr('Browse Jathagam (PDF/Image)', 'ஜாதகம் பதிவேற்று', 'ಜಾತಕ ಅಪ್‌ಲೋಡ್', 'कुंडली अपलोड करें')}</span>
+                            <input
+                              type="file"
+                              accept="application/pdf,image/png,image/jpeg,image/webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                if (file.size > 3 * 1024 * 1024) {
+                                  alert(tr('Please upload a file under 3 MB.', '3 MB-க்கு கீழ் உள்ள கோப்பைத் தேர்ந்தெடுக்கவும்.', '3 MB ಗಿಂತ ಕಡಿಮೆ ಫೈಲ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.', 'कृपया 3 MB से कम की फाइल अपलोड करें।'));
+                                  return;
+                                }
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    horoscopeDocUrl: reader.result,
+                                    horoscopeDocName: file.name,
+                                  }));
+                                };
+                                reader.readAsDataURL(file);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          {formData.horoscopeDocUrl ? (
+                            <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                              <CheckCircle2 className="w-4 h-4" />
+                              <span className="truncate max-w-[220px]">{formData.horoscopeDocName || 'Jathagam Attached'}</span>
+                              <button
+                                type="button"
+                                onClick={() => setFormData((prev) => ({ ...prev, horoscopeDocUrl: '', horoscopeDocName: '' }))}
+                                className="text-rose-600 hover:underline text-[11px] cursor-pointer"
+                              >
+                                {tr('Remove', 'நீக்கு', 'ತೆಗೆ', 'हटाएं')}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-500 dark:text-stone-400">
+                              {tr('Attach handwritten or printed Jathagam (max 3 MB) alongside Astrojit Thirukanitha chart.', 'கையெழுத்து அல்லது அச்சிடப்பட்ட ஜாதக நகலை (3 MB வரை) இணைக்கலாம்.', 'ಹಸ್ತಲಿಖಿತ ಅಥವಾ ಮುದ್ರಿತ ಜಾತಕ ಲಗತ್ತಿಸಿ.', 'हस्तलिखित या मुद्रित कुंडली संलग्न करें।')}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2289,28 +2427,65 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Brothers Count', 'சகோதரர்கள் எண்ணிக்கை', 'ಸಹೋದರರ ಸಂಖ್ಯೆ', 'भाइयों की संख्या')}
+                          {tr('Brothers (Total / Married)', 'சகோதரர்கள் (மொத்தம் / திருமணமானவர்)', 'ಸಹೋದರರು (ಒಟ್ಟು / ವಿವಾಹಿತ)', 'भाई (कुल / विवाहित)')}
                         </label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={formData.brothersCount}
-                          onChange={(e) => setFormData({ ...formData, brothersCount: parseInt(e.target.value) || 0 })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                        />
+                        <div className="flex gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="Total"
+                            value={formData.brothersCount}
+                            onChange={(e) => setFormData({ ...formData, brothersCount: parseInt(e.target.value) || 0 })}
+                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="Married"
+                            value={formData.brothersMarried}
+                            onChange={(e) => setFormData({ ...formData, brothersMarried: parseInt(e.target.value) || 0 })}
+                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          />
+                        </div>
                       </div>
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Sisters Count', 'சகோதரிகள் எண்ணிக்கை', 'ಸಹೋದರಿಯರ ಸಂಖ್ಯೆ', 'बहनों की संख्या')}
+                          {tr('Sisters (Total / Married)', 'சகோதரிகள் (மொத்தம் / திருமணமானவர்)', 'ಸಹೋದರಿಯರು (ಒಟ್ಟು / ವಿವಾಹಿತ)', 'बहनें (कुल / विवाहित)')}
                         </label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={formData.sistersCount}
-                          onChange={(e) => setFormData({ ...formData, sistersCount: parseInt(e.target.value) || 0 })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                        />
+                        <div className="flex gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="Total"
+                            value={formData.sistersCount}
+                            onChange={(e) => setFormData({ ...formData, sistersCount: parseInt(e.target.value) || 0 })}
+                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="Married"
+                            value={formData.sistersMarried}
+                            onChange={(e) => setFormData({ ...formData, sistersMarried: parseInt(e.target.value) || 0 })}
+                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Family Status', 'குடும்ப நிலை', 'ಕುಟುಂಬದ ಸ್ಥಿತಿ', 'पारिवारिक स्थिति')}
+                        </label>
+                        <select
+                          value={formData.familyStatus}
+                          onChange={(e) => setFormData({ ...formData, familyStatus: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
+                        >
+                          <option value="Middle Class">{tr('Middle Class', 'நடுத்தர குடும்பம்', 'ಮಧ್ಯಮ ವರ್ಗ', 'मध्यम वर्ग')}</option>
+                          <option value="Upper Middle Class">{tr('Upper Middle Class', 'உயர் நடுத்தர குடும்பம்', 'ಉನ್ನತ ಮಧ್ಯಮ ವರ್ಗ', 'उच्च मध्यम वर्ग')}</option>
+                          <option value="Affluent / Rich">{tr('Affluent / Well-Settled', 'வசதியான குடும்பம்', 'ಶ್ರೀಮಂತ ಕುಟುಂಬ', 'संपन्न परिवार')}</option>
+                        </select>
                       </div>
 
                       <div>
@@ -2353,6 +2528,32 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           onChange={(e) => setFormData({ ...formData, nativePlace: e.target.value })}
                           className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
                           required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Maternal Uncle (Thaimaman)', 'தாய்மாமன் விபரம்', 'ಸೋದರ ಮಾವ', 'मामा का विवरण')}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={tr('e.g. Name & Occupation / Native', 'உதா: பெயர் & தொழில் / ஊர்', 'ಉದಾ: ಹೆಸರು ಮತ್ತು ಉದ್ಯೋಗ', 'उदा: नाम एवं व्यवसाय')}
+                          value={formData.maternalUncle}
+                          onChange={(e) => setFormData({ ...formData, maternalUncle: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Ancestral / Family Property (Optional)', 'குடும்ப சொத்து விபரம் (விருப்பம்)', 'ಕುಟುಂಬದ ಆಸ್ತಿ ವಿವರ (ಐಚ್ಛಿಕ)', 'पैतृक / पारिवारिक संपत्ति (वैकल्पिक)')}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={tr('e.g. Own House in Chennai, Agricultural Land in Native', 'உதா: சொந்த வீடு, விவசாய நிலம்', 'ಉದಾ: ಸ್ವಂತ ಮನೆ, ಕೃಷಿ ಭೂಮಿ', 'उदा: स्वयं का घर, कृषि भूमि')}
+                          value={formData.familyAssets}
+                          onChange={(e) => setFormData({ ...formData, familyAssets: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
                         />
                       </div>
                     </div>
@@ -2454,27 +2655,206 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         />
                       </div>
 
-                      <div className="sm:col-span-2 md:col-span-3">
+                      <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Profile Photograph URL*', 'புகைப்பட இணைப்பு*', 'ಫೋಟೋ ಲಿಂಕ್*', 'फोटो यूआरएल*')}
+                          {tr('Visa / Residency Status', 'விசா / குடியிருப்பு நிலை', 'ವೀಸಾ / ನಿವಾಸ ಸ್ಥಿತಿ', 'वीजा / निवास स्थिति')}
                         </label>
-                        <div className="flex gap-2">
-                          <input
-                            type="url"
-                            value={formData.primaryPhotoUrl}
-                            onChange={(e) => setFormData({ ...formData, primaryPhotoUrl: e.target.value })}
-                            className="flex-1 px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                          />
+                        <select
+                          value={formData.residentialStatus}
+                          onChange={(e) => setFormData({ ...formData, residentialStatus: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
+                        >
+                          <option value="Citizen">{tr('Indian Citizen / Resident', 'இந்திய குடிமகன்', 'ಭಾರತೀಯ ನಾಗರಿಕ', 'भारतीय नागरिक')}</option>
+                          <option value="Work Permit / H1B">{tr('Work Permit / H1B / Work Visa', 'பணி விசா / H1B', 'ವರ್ಕ್ ವೀಸಾ / H1B', 'वर्क वीजा / H1B')}</option>
+                          <option value="Permanent Resident / PR">{tr('Permanent Resident (PR / Green Card)', 'நிரந்தர குடியுரிமை (PR / Green Card)', 'ಶಾಶ್ವತ ನಿವಾಸಿ (PR)', 'स्थायी निवासी (PR)')}</option>
+                          <option value="Student Visa">{tr('Student Visa', 'மாணவர் விசா', 'ವಿದ್ಯಾರ್ಥಿ ವೀಸಾ', 'छात्र वीजा')}</option>
+                          <option value="OCI / Foreign Citizen">{tr('OCI / Foreign Citizen', 'வெளிநாட்டு குடிமகன் / OCI', 'OCI / ವಿದೇಶಿ ನಾಗರಿಕ', 'OCI / विदेशी नागरिक')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Willing to Relocate?', 'இடமாற்றத்திற்குத் தயாரா?', 'ಸ್ಥಳಾಂತರಕ್ಕೆ ಸಿದ್ಧರಿದ್ದೀರಾ?', 'स्थानांतरण के लिए तैयार?')}
+                        </label>
+                        <select
+                          value={formData.willingToRelocate}
+                          onChange={(e) => setFormData({ ...formData, willingToRelocate: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
+                        >
+                          <option value="Yes">{tr('Yes (Within India)', 'ஆம் (இந்தியாவிற்குள்)', 'ಹೌದು', 'हाँ')}</option>
+                          <option value="Open to Abroad">{tr('Open to Abroad / Anywhere', 'வெளிநாடு செல்லத் தயார்', 'ವಿದೇಶಕ್ಕೂ ಸಿದ್ಧ', 'विदेश के लिए भी तैयार')}</option>
+                          <option value="No">{tr('Prefer Same City', 'இதே நகரத்தில் மட்டும்', 'ಅದೇ ನಗರದಲ್ಲಿ', 'उसी शहर में')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Photo Privacy Control', 'புகைப்படப் பாதுகாப்பு', 'ಫೋಟೋ ಗೌಪ್ಯತೆ', 'फोटो गोपनीयता')}
+                        </label>
+                        <select
+                          value={formData.photoPrivacy}
+                          onChange={(e) => setFormData({ ...formData, photoPrivacy: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-bold text-rose-700 dark:text-rose-400 focus:ring-2 focus:ring-rose-400"
+                        >
+                          <option value="Public">{tr('Visible to All', 'அனைவருக்கும் தெரியும்', 'ಎಲ್ಲರಿಗೂ ಗೋಚರ', 'सभी को दिखाई दे')}</option>
+                          <option value="AcceptedOnly">{tr('Only Accepted Matches', 'ஏற்றுக்கொண்ட வரன்களுக்கு மட்டும்', 'ಒಪ್ಪಿಕೊಂಡವರಿಗೆ ಮಾತ್ರ', 'केवल स्वीकृत प्रस्तावों को')}</option>
+                          <option value="BlurUntilApproved">{tr('Blur Until Request Approved', 'அனுமதி பெறும் வரை மங்கலாக', 'ಅನುಮೋದನೆವರೆಗೆ ಮಸುಕು', 'अनुमति तक धुंधला')}</option>
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-2 md:col-span-3">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1.5">
+                          {tr('Profile Photograph*', 'சுயவிவரப் புகைப்படம்*', 'ಪ್ರೊಫೈಲ್ ಫೋಟೋ*', 'प्रोफ़ाइल फोटो*')}
+                        </label>
+                        <div className="p-3.5 rounded-2xl border-2 border-dashed border-rose-200 dark:border-stone-700 bg-rose-50/40 dark:bg-stone-900/40 flex flex-wrap items-center gap-4">
+                          {formData.primaryPhotoUrl ? (
+                            <img
+                              src={formData.primaryPhotoUrl}
+                              alt="Profile Preview"
+                              className="w-20 h-20 rounded-xl object-cover border-2 border-rose-300 dark:border-rose-700 shadow-xs shrink-0"
+                            />
+                          ) : (
+                            <div className="w-20 h-20 rounded-xl bg-white dark:bg-stone-900 border border-slate-200 dark:border-stone-700 flex flex-col items-center justify-center text-slate-400 shrink-0">
+                              <Camera className="w-6 h-6 text-rose-400 mb-0.5" />
+                              <span className="text-[9px] font-bold">{tr('No Photo', 'புகைப்படம் இல்லை', 'ಫೋಟೋ ಇಲ್ಲ', 'फोटो नहीं')}</span>
+                            </div>
+                          )}
+
+                          <div className="flex-1 min-w-[200px] space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-bold cursor-pointer shadow-xs transition">
+                                <Camera className="w-3.5 h-3.5" />
+                                <span>
+                                  {formData.primaryPhotoUrl
+                                    ? tr('Change / Browse Photo', 'புகைப்படம் மாற்று', 'ಫೋಟೋ ಬದಲಿಸಿ', 'फोटो बदलें')
+                                    : tr('Browse / Upload Photo', 'புகைப்படம் பதிவேற்று', 'ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ', 'फोटो अपलोड करें')}
+                                </span>
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    const reader = new FileReader();
+                                    reader.onload = () => {
+                                      const img = new Image();
+                                      img.onload = () => {
+                                        const maxDim = 640;
+                                        let w = img.width;
+                                        let h = img.height;
+                                        if (w > maxDim || h > maxDim) {
+                                          const ratio = Math.min(maxDim / w, maxDim / h);
+                                          w = Math.round(w * ratio);
+                                          h = Math.round(h * ratio);
+                                        }
+                                        const canvas = document.createElement('canvas');
+                                        canvas.width = w;
+                                        canvas.height = h;
+                                        const ctx = canvas.getContext('2d');
+                                        ctx.drawImage(img, 0, 0, w, h);
+                                        const compressed = canvas.toDataURL('image/jpeg', 0.82);
+                                        setFormData((prev) => ({ ...prev, primaryPhotoUrl: compressed }));
+                                      };
+                                      img.src = reader.result;
+                                    };
+                                    reader.readAsDataURL(file);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+
+                              {formData.primaryPhotoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setFormData((prev) => ({ ...prev, primaryPhotoUrl: '' }))}
+                                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-rose-50 text-slate-600 dark:text-stone-300 text-xs font-bold cursor-pointer"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                  <span>{tr('Remove', 'நீக்கு', 'ತೆಗೆದುಹಾಕಿ', 'हटाएं')}</span>
+                                </button>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-stone-400">
+                              {tr(
+                                'Upload JPG, PNG, or WebP from your device (auto-optimized). Clear, traditional, recent portrait photo recommended for faster responses.',
+                                'உங்கள் சாதனத்திலிருந்து JPG/PNG புகைப்படத்தைத் தேர்ந்தெடுக்கவும். தெளிவான, அண்மையில் எடுக்கப்பட்ட புகைப்படம் பரிந்துரைக்கப்படுகிறது.',
+                                'ನಿಮ್ಮ ಸಾಧನದಿಂದ JPG/PNG ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ಸ್ಪಷ್ಟ ಮತ್ತು ಇತ್ತೀಚಿನ ಭಾವಚಿತ್ರವನ್ನು ಬಳಸಿ.',
+                                'अपने डिवाइस से JPG/PNG फोटो अपलोड करें। स्पष्ट एवं नवीनतम चित्र अपलोड करने की सलाह दी जाती है।'
+                              )}
+                            </p>
+                          </div>
                         </div>
-                        <div className="mt-2 flex items-center gap-3">
-                          <img
-                            src={formData.primaryPhotoUrl}
-                            alt="Preview"
-                            className="w-16 h-16 rounded-xl object-cover border border-slate-200 dark:border-stone-700"
-                          />
-                          <span className="text-[11px] text-slate-500 dark:text-stone-400">
-                            {tr('Clear, traditional, recent portrait photo recommended for faster responses.', 'தெளிவான, அண்மையில் எடுக்கப்பட்ட நேர்த்தியான புகைப்படம் பரிந்துரைக்கப்படுகிறது.', 'ಸ್ಪಷ್ಟ ಮತ್ತು ಇತ್ತೀಚಿನ ಭಾವಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.', 'स्पष्ट एवं नवीनतम चित्र अपलोड करने की सलाह दी जाती है।')}
-                          </span>
+
+                        {/* Additional Multi-Photo Gallery Upload (Up to 4 extra photos) */}
+                        <div className="mt-3 p-3 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50/70 dark:bg-stone-900/40 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-slate-700 dark:text-stone-300">
+                              {tr('Additional Photo Gallery (Full-Length / Family Photos — up to 4)', 'கூடுதல் புகைப்படங்கள் (முழுப் படம் / குடும்பப் படம் — 4 வரை)', 'ಹೆಚ್ಚುವರಿ ಫೋಟೋ ಗ್ಯಾಲರಿ (4 ವರೆಗೆ)', 'अतिरिक्त फोटो गैलरी (4 तक)')}
+                            </span>
+                            {(formData.photoGallery || []).length < 4 && (
+                              <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold cursor-pointer">
+                                <Plus className="w-3 h-3" />
+                                <span>{tr('Add More Photos', 'மேலும் சேர்', 'ಇನ್ನಷ್ಟು ಸೇರಿಸಿ', 'और जोड़ें')}</span>
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp"
+                                  multiple
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const files = Array.from(e.target.files || []).slice(0, 4 - (formData.photoGallery || []).length);
+                                    files.forEach((file) => {
+                                      const reader = new FileReader();
+                                      reader.onload = () => {
+                                        const img = new Image();
+                                        img.onload = () => {
+                                          const maxDim = 640;
+                                          let w = img.width;
+                                          let h = img.height;
+                                          if (w > maxDim || h > maxDim) {
+                                            const ratio = Math.min(maxDim / w, maxDim / h);
+                                            w = Math.round(w * ratio);
+                                            h = Math.round(h * ratio);
+                                          }
+                                          const canvas = document.createElement('canvas');
+                                          canvas.width = w;
+                                          canvas.height = h;
+                                          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                                          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                                          setFormData((prev) => ({
+                                            ...prev,
+                                            photoGallery: [...(prev.photoGallery || []), dataUrl].slice(0, 4),
+                                          }));
+                                        };
+                                        img.src = reader.result;
+                                      };
+                                      reader.readAsDataURL(file);
+                                    });
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                            )}
+                          </div>
+                          {(formData.photoGallery || []).length > 0 && (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {(formData.photoGallery || []).map((url, idx) => (
+                                <div key={idx} className="relative group">
+                                  <img src={url} alt={`Gallery ${idx + 1}`} className="w-16 h-16 rounded-lg object-cover border border-slate-300 dark:border-stone-700" />
+                                  <button
+                                    type="button"
+                                    onClick={() => setFormData((prev) => ({
+                                      ...prev,
+                                      photoGallery: (prev.photoGallery || []).filter((_, i) => i !== idx),
+                                    }))}
+                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-xs cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2674,6 +3054,36 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Alternate / Parent Mobile Number', 'மாற்று / பெற்றோர் அலைபேசி எண்', 'ಪರ್ಯಾಯ / ಪೋಷಕರ ಫೋನ್', 'वैकल्पिक / अभिभावक मोबाइल')}
+                        </label>
+                        <input
+                          type="tel"
+                          placeholder="10-digit alternate number"
+                          value={formData.altMobile}
+                          onChange={(e) => setFormData({ ...formData, altMobile: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Best Time to Call', 'தொடர்பு கொள்ள ஏற்ற நேரம்', 'ಕರೆ ಮಾಡಲು ಸೂಕ್ತ ಸಮಯ', 'कॉल करने का उपयुक्त समय')}
+                        </label>
+                        <select
+                          value={formData.bestTimeToCall}
+                          onChange={(e) => setFormData({ ...formData, bestTimeToCall: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
+                        >
+                          <option value="Anytime (9 AM – 9 PM)">{tr('Anytime (9 AM – 9 PM)', 'எப்போதும் (காலை 9 – இரவு 9)', 'ಯಾವಾಗ ಬೇಕಾದರೂ', 'कभी भी (9 AM – 9 PM)')}</option>
+                          <option value="Morning (9 AM – 12 PM)">{tr('Morning (9 AM – 12 PM)', 'காலை (9 – 12)', 'ಬೆಳಿಗ್ಗೆ (9 – 12)', 'सुबह (9 AM – 12 PM)')}</option>
+                          <option value="Afternoon (2 PM – 5 PM)">{tr('Afternoon (2 PM – 5 PM)', 'மதியம் (2 – 5)', 'ಮಧ್ಯಾಹ್ನ (2 – 5)', 'दोपहर (2 PM – 5 PM)')}</option>
+                          <option value="Evening (6 PM – 9 PM)">{tr('Evening (6 PM – 9 PM)', 'மாலை (6 – 9)', 'ಸಂಜೆ (6 – 9)', 'शाम (6 PM – 9 PM)')}</option>
+                          <option value="Weekends Only">{tr('Weekends Only', 'வார இறுதி நாட்கள் மட்டும்', 'ವಾರಾಂತ್ಯದಲ್ಲಿ ಮಾತ್ರ', 'केवल सप्ताहांत')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Phone Number Visibility Setting', 'அலைபேசி எண் பார்வை நிலை', 'ದೂರವಾಣಿ ಸಂಖ್ಯೆ ಗೋಚರತೆ', 'फोन नंबर दृश्यता')}
                         </label>
                         <select
@@ -2709,12 +3119,30 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
                     {/* Preview Bio Card */}
                     <div className="bg-gradient-to-r from-rose-50/50 via-pink-50/30 to-amber-50/50 border border-rose-200 dark:border-rose-800/50 rounded-3xl p-5 shadow-xs flex flex-col md:flex-row gap-5">
-                      <div className="w-full md:w-44 h-56 rounded-2xl overflow-hidden shrink-0 shadow-md">
-                        <img
-                          src={formData.primaryPhotoUrl}
-                          alt="Preview"
-                          className="w-full h-full object-cover"
-                        />
+                      <div className="w-full md:w-44 shrink-0 space-y-2">
+                        <div className="w-full h-56 rounded-2xl overflow-hidden shadow-md bg-white dark:bg-stone-900 flex items-center justify-center border border-rose-200 dark:border-stone-700 relative">
+                          {formData.primaryPhotoUrl ? (
+                            <img
+                              src={formData.primaryPhotoUrl}
+                              alt="Preview"
+                              className={`w-full h-full object-cover ${formData.photoPrivacy === 'BlurUntilApproved' ? 'blur-[2px]' : ''}`}
+                            />
+                          ) : (
+                            <Camera className="w-10 h-10 text-rose-300" />
+                          )}
+                          {formData.photoPrivacy && formData.photoPrivacy !== 'Public' && (
+                            <span className="absolute bottom-2 left-2 right-2 text-center text-[9px] font-bold bg-slate-900/80 text-amber-200 px-2 py-0.5 rounded-full">
+                              🔒 {formData.photoPrivacy}
+                            </span>
+                          )}
+                        </div>
+                        {(formData.photoGallery || []).length > 0 && (
+                          <div className="flex gap-1.5 overflow-x-auto">
+                            {formData.photoGallery.map((gUrl, gi) => (
+                              <img key={gi} src={gUrl} alt={`G${gi + 1}`} className="w-10 h-10 rounded-lg object-cover border border-rose-200" />
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div className="space-y-2.5 flex-1 text-xs">
                         <div className="flex items-center gap-2">

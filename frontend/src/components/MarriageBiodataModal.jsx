@@ -445,14 +445,88 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
               <div>
                 <span className="text-[10px] text-slate-400 block font-semibold">{tr('Brothers & Sisters', 'உடன்பிறப்புகள்')}</span>
                 <strong className="text-slate-900">
-                  {profile.brothersCount || 0} Brother(s), {profile.sistersCount || 0} Sister(s)
+                  {profile.brothersCount || 0} {tr('Bro', 'சகோ')}{profile.brothersMarried ? ` (${profile.brothersMarried} ${tr('Married', 'திருமணம்')})` : ''}, {profile.sistersCount || 0} {tr('Sis', 'சகோதரி')}{profile.sistersMarried ? ` (${profile.sistersMarried} ${tr('Married', 'திருமணம்')})` : ''}
                 </strong>
               </div>
               <div>
                 <span className="text-[10px] text-slate-400 block font-semibold">{tr('Native Place / Origin', 'பூர்வீகம் / சொந்த ஊர்')}</span>
                 <strong className="text-slate-900">{profile.nativePlace || profile.familyOrigin || 'Tamil Nadu'}</strong>
               </div>
+              {profile.kuladeivam && (
+                <div>
+                  <span className="text-[10px] text-slate-400 block font-semibold">{tr('Kuladeivam', 'குலதெய்வம்')}</span>
+                  <strong className="text-slate-900">{profile.kuladeivam}</strong>
+                </div>
+              )}
+              {profile.maternalUncle && (
+                <div>
+                  <span className="text-[10px] text-slate-400 block font-semibold">{tr('Maternal Uncle (Thaimaman)', 'தாய்மாமன்')}</span>
+                  <strong className="text-slate-900">{profile.maternalUncle}</strong>
+                </div>
+              )}
+              {(profile.familyStatus || profile.familyType) && (
+                <div>
+                  <span className="text-[10px] text-slate-400 block font-semibold">{tr('Family Status & Type', 'குடும்ப நிலை')}</span>
+                  <strong className="text-slate-900">{[profile.familyStatus, profile.familyType].filter(Boolean).join(' • ')}</strong>
+                </div>
+              )}
+              {profile.familyAssets && (
+                <div>
+                  <span className="text-[10px] text-slate-400 block font-semibold">{tr('Family Property / Assets', 'குடும்ப சொத்து')}</span>
+                  <strong className="text-slate-900">{profile.familyAssets}</strong>
+                </div>
+              )}
             </div>
+
+            {(profile.weight || profile.bloodGroup || profile.residentialStatus || profile.willingToRelocate || profile.dashaBalanceAtBirth || profile.horoscopeDocUrl) && (
+              <div className="pt-2 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                {(profile.weight || profile.bloodGroup) && (
+                  <div>
+                    <span className="text-[10px] text-slate-400 block font-semibold">{tr('Weight & Blood Group', 'எடை & இரத்த வகை')}</span>
+                    <strong className="text-slate-900">{[profile.weight, profile.bloodGroup].filter(Boolean).join(' • ')}</strong>
+                  </div>
+                )}
+                {(profile.residentialStatus || profile.willingToRelocate) && (
+                  <div>
+                    <span className="text-[10px] text-slate-400 block font-semibold">{tr('Visa & Relocation', 'விசா & இடமாற்றம்')}</span>
+                    <strong className="text-slate-900">{[profile.residentialStatus, profile.willingToRelocate].filter(Boolean).join(' • ')}</strong>
+                  </div>
+                )}
+                {profile.dashaBalanceAtBirth && (
+                  <div>
+                    <span className="text-[10px] text-slate-400 block font-semibold">{tr('Dasha Balance at Birth', 'பிறப்பு தசா இருப்பு')}</span>
+                    <strong className="text-slate-900">{profile.dashaBalanceAtBirth}</strong>
+                  </div>
+                )}
+                {profile.horoscopeDocUrl && (
+                  <div className="no-print">
+                    <span className="text-[10px] text-slate-400 block font-semibold">{tr('Scanned Jathagam', 'இணைத்த ஜாதகம்')}</span>
+                    <a
+                      href={profile.horoscopeDocUrl}
+                      download={profile.horoscopeDocName || 'Jathagam'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-amber-700 hover:underline font-bold"
+                    >
+                      📄 {tr('View / Download', 'பார்க்க / பதிவிறக்கம்')}
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {Array.isArray(profile.photoGallery) && profile.photoGallery.length > 0 && (
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
+                {profile.photoGallery.map((gUrl, idx) => (
+                  <img
+                    key={idx}
+                    src={gUrl}
+                    alt={`Photo ${idx + 1}`}
+                    className={`w-16 h-16 rounded-lg object-cover border border-amber-200 ${profile.photoPrivacy === 'BlurUntilApproved' ? 'blur-[2px]' : ''}`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Box 4: Contact & Residence */}

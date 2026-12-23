@@ -74,6 +74,9 @@ import MedicalAstrologyView from '../components/MedicalAstrologyView';
 import CareerGuidanceView from '../components/CareerGuidanceView';
 import BusinessGuidanceView from '../components/BusinessGuidanceView';
 import EducationGuidanceView from '../components/EducationGuidanceView';
+import MarriageGuidanceView from '../components/MarriageGuidanceView';
+import VastuShastramView from '../components/VastuShastramView';
+import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
 import { MATCH_I18N, ASHTAKOOTA_I18N } from '../matchmakingI18n';
@@ -2443,6 +2446,46 @@ Shubham Bhavatu! 🙏`;
             horoscope={calculatedHoroscope}
             birthData={activeBirthData}
             lang={lang}
+          />
+        </div>
+      )}
+
+      {/* TAB: Marriage Guidance (Vivaha & D9 Navamsa Dossier) */}
+      {activeTab === 'marriage-guidance' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="marriage-guidance"
+            onCalculate={() => refreshCalculations()}
+            onClientSaved={loadReferredClients}
+          />
+          <MarriageGuidanceView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {/* TAB: Vastu Shastram */}
+      {activeTab === 'vastu' && (
+        <div className="space-y-4 sm:space-y-6">
+          <VastuShastramView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+            onNavigate={setActiveTab}
+          />
+        </div>
+      )}
+
+      {/* TAB: Mana Adi Shastram (Manaiyadi & Aayadi Ganitham) */}
+      {activeTab === 'manaiyadi' && (
+        <div className="space-y-4 sm:space-y-6">
+          <ManaiyadiShastramView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+            onNavigate={setActiveTab}
           />
         </div>
       )}

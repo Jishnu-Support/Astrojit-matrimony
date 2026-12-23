@@ -6,6 +6,7 @@ function detectPrintType(elementId = '', customTitle = '', explicitType = '') {
   const title = String(customTitle || '').toLowerCase();
   if (id.includes('multipage') || title.includes('halfa4_booklet') || title.includes('multipage')) return 'horoscopeMultiPage';
   if (id.includes('horoscope-1page') || id.includes('horoscope-predictions') || id.includes('horoscope-print-wrapper') || title.includes('jathagam')) return 'horoscopeOnePage';
+  if (id === 'printable-marriage-biodata' || title.includes('marriage_biodata')) return 'marriageBiodata';
   if (id.includes('matchmaking') || id.includes('matching-nakshatras') || id.includes('marriage-biodata') || title.includes('matchmaking') || title.includes('biodata')) return 'matchmaking';
   if (id.includes('daily-panchangam') || title.includes('daily_panchangam')) return 'panchangam';
   if (id.includes('panchangam-sheet') || title.includes('muhurtham')) return 'muhurtham';
@@ -13,6 +14,9 @@ function detectPrintType(elementId = '', customTitle = '', explicitType = '') {
   if (id.includes('career-guidance') || title.includes('career_guidance')) return 'career';
   if (id.includes('business-guidance') || title.includes('business_guidance')) return 'business';
   if (id.includes('education-guidance') || title.includes('education_guidance')) return 'education';
+  if (id.includes('marriage-guidance') || title.includes('marriage_guidance')) return 'marriageGuidance';
+  if (id.includes('vastu-shastram') || title.includes('vastu_shastram')) return 'vastu';
+  if (id.includes('manaiyadi-shastram') || title.includes('manaiyadi')) return 'manaiyadi';
   if (id.includes('numerology') || title.includes('numerology')) return 'numerology';
   if (id.includes('prasannam') || title.includes('prasannam')) return 'prasannam';
   if (id.includes('baby-naming') || title.includes('baby_naming')) return 'babyNaming';

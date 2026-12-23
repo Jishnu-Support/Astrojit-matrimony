@@ -28,6 +28,9 @@ import MedicalAstrologyView from '../components/MedicalAstrologyView';
 import CareerGuidanceView from '../components/CareerGuidanceView';
 import BusinessGuidanceView from '../components/BusinessGuidanceView';
 import EducationGuidanceView from '../components/EducationGuidanceView';
+import MarriageGuidanceView from '../components/MarriageGuidanceView';
+import VastuShastramView from '../components/VastuShastramView';
+import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
 import MatrimonySuperAdminSuite from '../components/MatrimonySuperAdminSuite';
 import AdminPlanAssignModal from '../components/AdminPlanAssignModal';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
@@ -1079,6 +1082,45 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                 horoscope={calculatedHoroscope}
                 birthData={activeBirthData}
                 lang={lang}
+              />
+            </div>
+          )}
+
+          {/* TAB: MARRIAGE GUIDANCE (VIVAHA & D9 NAVAMSA) */}
+          {activeTab === 'marriage-guidance' && (
+            <div className="space-y-4 sm:space-y-6">
+              <BirthDetailsIntakeCard
+                module="marriage-guidance"
+                onCalculate={() => refreshCalculations()}
+              />
+              <MarriageGuidanceView
+                horoscope={calculatedHoroscope}
+                birthData={activeBirthData}
+                lang={lang}
+              />
+            </div>
+          )}
+
+          {/* TAB: VASTU SHASTRAM */}
+          {activeTab === 'vastu' && (
+            <div className="space-y-4 sm:space-y-6">
+              <VastuShastramView
+                horoscope={calculatedHoroscope}
+                birthData={activeBirthData}
+                lang={lang}
+                onNavigate={setActiveTab}
+              />
+            </div>
+          )}
+
+          {/* TAB: MANA ADI SHASTRAM (MANAIYADI & AAYADI) */}
+          {activeTab === 'manaiyadi' && (
+            <div className="space-y-4 sm:space-y-6">
+              <ManaiyadiShastramView
+                horoscope={calculatedHoroscope}
+                birthData={activeBirthData}
+                lang={lang}
+                onNavigate={setActiveTab}
               />
             </div>
           )}
