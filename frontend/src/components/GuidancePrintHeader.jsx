@@ -75,13 +75,24 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
   return (
     <style>{`
       @media print {
-        @page { size: A4 portrait; margin: 10mm 9mm; }
+        @page { size: A4 portrait; margin: 12mm 10mm; }
         #${printId} {
           font-family: ${fontFam} !important;
           color: #000000 !important;
           background: #FFFFFF !important;
+          border: none !important;
+          padding: 10px 14px !important;
+          box-sizing: border-box !important;
+        }
+        .guidance-page-frame {
+          position: fixed !important;
+          top: 0 !important;
+          right: 0 !important;
+          bottom: 0 !important;
+          left: 0 !important;
           border: 3px double #000000 !important;
-          padding: 10px 12px !important;
+          pointer-events: none !important;
+          z-index: 9999 !important;
           box-sizing: border-box !important;
         }
         #${printId} .rounded-2xl {
@@ -169,7 +180,10 @@ export function GuidancePrintHeader({
   const padaStr = summary.pada ? (isTa ? ` பாதம் ${summary.pada}` : ` Pada ${summary.pada}`) : '';
 
   return (
-    <div className="hidden print:block space-y-2 mb-3">
+    <>
+      {/* Repeats closed 4-sided 1-pager double-line border on EVERY printed A4 page */}
+      <div className="hidden print:block guidance-page-frame" aria-hidden="true" />
+      <div className="hidden print:block space-y-2 mb-3">
       {/* 1. 1-Pager Thin-Bordered Header Box: Left = Astrojit Logo | Center = Referred Astrologer Details | Right = Astrologer Logo */}
       <div className="border border-black px-2.5 py-2 flex items-center justify-between gap-2">
         <div className="w-[125px] shrink-0 flex items-center justify-start">
@@ -268,7 +282,8 @@ export function GuidancePrintHeader({
           <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த ஊர்' : 'Place of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{placeStr}</span></div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

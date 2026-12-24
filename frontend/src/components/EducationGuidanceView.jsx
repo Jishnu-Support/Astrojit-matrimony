@@ -567,7 +567,7 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
     const safeName = String(nativeName).replace(/\s+/g, '_');
     printElementById('printable-education-guidance', `${safeName}_Education_Guidance_D24_A4`, {
       pageSize: 'A4 portrait',
-      pageMargin: '6mm',
+      pageMargin: '12mm 10mm',
       printType: 'education',
     });
   };

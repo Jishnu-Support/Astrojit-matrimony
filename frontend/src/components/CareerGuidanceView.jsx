@@ -765,7 +765,7 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
     const safeName = String(nativeName).replace(/\s+/g, '_');
     printElementById('printable-career-guidance', `${safeName}_Career_Guidance_D10_A4`, {
       pageSize: 'A4 portrait',
-      pageMargin: '6mm',
+      pageMargin: '12mm 10mm',
       printType: 'career',
     });
   };

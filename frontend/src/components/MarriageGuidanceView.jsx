@@ -327,7 +327,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
     const safeName = String(nativeName).replace(/\s+/g, '_');
     printElementById('printable-marriage-guidance', `${safeName}_Marriage_Guidance_D9_A4`, {
       pageSize: 'A4 portrait',
-      pageMargin: '6mm',
+      pageMargin: '12mm 10mm',
       printType: 'marriageGuidance',
     });
   };
