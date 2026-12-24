@@ -252,6 +252,13 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
   const isTa = lang === 'ta';
   const letterhead = useMemo(() => getInitialLetterhead(user, isTa), [user, isTa]);
   const [chartStyle, setChartStyle] = useState(() => birthData?.chartStyle || 'south');
+  const [isCalculated, setIsCalculated] = useState(false);
+
+  useEffect(() => {
+    const onCalc = (ev) => setIsCalculated(Boolean(ev?.detail?.ready));
+    window.addEventListener('astrojit:guidance-calculated', onCalc);
+    return () => window.removeEventListener('astrojit:guidance-calculated', onCalc);
+  }, []);
 
   useEffect(() => {
     if (birthData?.chartStyle) setChartStyle(birthData.chartStyle);
@@ -532,17 +539,23 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
     };
   }, [horoscope]);
 
-  if (!horoscope || !analysis) {
+  const hasMandatoryBirthDetails =
+    Boolean(String(birthData?.name || '').trim()) &&
+    Boolean(String(birthData?.dob || '').trim()) &&
+    Boolean((birthData?.dobTime || birthData?.tob || birthData?.time || birthData?.birthTime || birthData?.timeState?.hour || '').toString().trim()) &&
+    Boolean((birthData?.city || birthData?.placeName || birthData?.place || birthData?.birthPlace || birthData?.pob || '').toString().trim());
+
+  if (!isCalculated || !hasMandatoryBirthDetails || !horoscope || !analysis) {
     return (
       <div className="bg-white dark:bg-[#1E1815] border border-indigo-200 dark:border-stone-700 rounded-2xl p-8 text-center space-y-2">
         <GraduationCap className="w-10 h-10 text-indigo-600 mx-auto" />
         <h3 className="text-sm font-black text-slate-900 dark:text-stone-100">
           {isTa ? 'கல்வி வழிகாட்டுதல் (D24 சதுர்விம்சாம்சம்)' : 'Vedic Education Guidance (Vidya Jyotish — D24 Siddhamsa)'}
         </h3>
-        <p className="text-xs text-slate-500 dark:text-stone-400">
+        <p className="text-xs text-slate-500 dark:text-stone-400 max-w-md mx-auto leading-relaxed">
           {isTa
-            ? 'மேலே உள்ள படிவத்தில் மாணவர் பிறந்த விவரங்களை உள்ளிட்டு "ஜாதகம் கணிக்க & பார்க்க" என்பதைக் கிளிக் செய்யவும்.'
-            : 'Enter student birth details above and click "Calculate & View Horoscope" to generate the complete D24 Education Guidance dossier.'}
+            ? 'முழு பெயர், பிறந்த தேதி, பிறந்த நேரம் மற்றும் பிறந்த ஊரை கட்டாயம் உள்ளிட்டு, "கல்வி வழிகாட்டல் கணிக்க" பொத்தானைக் கிளிக் செய்த பின்னரே முடிவுகள் காண்பிக்கப்படும்.'
+            : 'Enter mandatory Full Name, Date of Birth, Birth Time, and Birth City / Place above, then click "Calculate Education Guidance" to generate the complete D24 Education Guidance dossier.'}
         </p>
       </div>
     );

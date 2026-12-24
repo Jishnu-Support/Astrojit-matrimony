@@ -735,8 +735,12 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
 
   const hasName = Boolean(String(birthData?.name || '').trim());
   const hasDob = Boolean(String(birthData?.dob || '').trim());
-  const hasTob = Boolean(birthData?.time || birthData?.timeState?.hour);
-  const hasPlace = Boolean(String(birthData?.city || birthData?.place || '').trim());
+  const hasTob = Boolean(
+    (birthData?.dobTime || birthData?.tob || birthData?.time || birthData?.birthTime || birthData?.timeState?.hour || '').toString().trim()
+  );
+  const hasPlace = Boolean(
+    (birthData?.city || birthData?.placeName || birthData?.place || birthData?.birthPlace || birthData?.pob || '').toString().trim()
+  );
   const hasMandatoryBirthDetails = hasName && hasDob && hasTob && hasPlace;
 
   if (!isCalculated || !hasMandatoryBirthDetails || !horoscope || !analysis) {

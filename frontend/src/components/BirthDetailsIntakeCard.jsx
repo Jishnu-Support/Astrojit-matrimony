@@ -326,6 +326,7 @@ export default function BirthDetailsIntakeCard({
     selectClient(c);
     window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: true, module } }));
     window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: true, module } }));
+    window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: true, module } }));
     setShowDropdown(false);
     setIsSearching(false);
     setSearchQuery(`${c.name} (${c.clientCode || c.mobile || formatDobDDMMYYYY(c.dob, '')})`);
@@ -345,6 +346,7 @@ export default function BirthDetailsIntakeCard({
     clearClientData();
     window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: false, module } }));
     window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
+    window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: false, module } }));
     setSearchQuery('');
     setSearchResults([]);
     setShowDropdown(false);
@@ -554,6 +556,7 @@ export default function BirthDetailsIntakeCard({
     refreshCalculations();
     window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: true, module } }));
     window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: true, module } }));
+    window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: true, module } }));
     if (onCalculate) onCalculate();
     const quotaSuffix = quotaRes && !quotaRes.unlimited && quotaRes.limit > 0
       ? ` (${quotaRes.used} / ${quotaRes.limit} ${isTa ? 'பயன்படுத்தப்பட்டது' : 'used'})`
@@ -1117,8 +1120,9 @@ Shubham Bhavatu! 🙏`;
               type="text"
               value={clientData.name}
               onChange={e => {
-                if (module === 'career') {
+                if (['career', 'business', 'education', 'marriage-guidance'].includes(module)) {
                   window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
+                  window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: false, module } }));
                 }
                 updateField('name', e.target.value);
               }}
@@ -1146,8 +1150,9 @@ Shubham Bhavatu! 🙏`;
                 if (module === 'medical') {
                   window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: false, module } }));
                 }
-                if (module === 'career') {
+                if (['career', 'business', 'education', 'marriage-guidance'].includes(module)) {
                   window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
+                  window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: false, module } }));
                 }
                 updateField('dob', e.target.value);
               }}

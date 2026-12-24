@@ -280,6 +280,13 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
   const letterhead = useMemo(() => getInitialLetterhead(user, isTa), [user, isTa]);
   const [chartStyle, setChartStyle] = useState(() => birthData?.chartStyle || 'south');
   const [showBiodataModal, setShowBiodataModal] = useState(false);
+  const [isCalculated, setIsCalculated] = useState(false);
+
+  useEffect(() => {
+    const onCalc = (ev) => setIsCalculated(Boolean(ev?.detail?.ready));
+    window.addEventListener('astrojit:guidance-calculated', onCalc);
+    return () => window.removeEventListener('astrojit:guidance-calculated', onCalc);
+  }, []);
 
   useEffect(() => {
     if (birthData?.chartStyle) setChartStyle(birthData.chartStyle);
@@ -290,14 +297,24 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
     [horoscope, birthData]
   );
 
-  if (!horoscope || !analysis) {
+  const hasMandatoryBirthDetails =
+    Boolean(String(birthData?.name || '').trim()) &&
+    Boolean(String(birthData?.dob || '').trim()) &&
+    Boolean((birthData?.dobTime || birthData?.tob || birthData?.time || birthData?.birthTime || birthData?.timeState?.hour || '').toString().trim()) &&
+    Boolean((birthData?.city || birthData?.placeName || birthData?.place || birthData?.birthPlace || birthData?.pob || '').toString().trim());
+
+  if (!isCalculated || !hasMandatoryBirthDetails || !horoscope || !analysis) {
     return (
       <div className="bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-8 text-center space-y-3">
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-700 to-amber-600 text-amber-50 flex items-center justify-center mx-auto shadow-sm">
           <HeartHandshake className="w-6 h-6" />
         </div>
         <h3 className="text-base font-black text-slate-900 dark:text-stone-100">{t('title', lang)}</h3>
-        <p className="text-xs text-slate-500 dark:text-stone-400 max-w-lg mx-auto">{t('emptyPrompt', lang)}</p>
+        <p className="text-xs text-slate-500 dark:text-stone-400 max-w-lg mx-auto leading-relaxed">
+          {isTa
+            ? 'முழு பெயர், பிறந்த தேதி, பிறந்த நேரம் மற்றும் பிறந்த ஊரை கட்டாயம் உள்ளிட்டு, "திருமண வழிகாட்டல் கணிக்க" பொத்தானைக் கிளிக் செய்த பின்னரே முடிவுகள் காண்பிக்கப்படும்.'
+            : 'Enter mandatory Full Name, Date of Birth, Birth Time, and Birth City / Place above, then click "Calculate Marriage Guidance" to generate the complete Marriage Guidance & Biodata dossier.'}
+        </p>
       </div>
     );
   }
