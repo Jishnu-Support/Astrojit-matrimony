@@ -170,36 +170,48 @@ export function GuidancePrintHeader({
 
   return (
     <div className="hidden print:block space-y-2 mb-3">
-      {/* 1. Centered Thin-Bordered Referred Astrologer Header Box (Exact 1-Pager Format) */}
-      <div className="border border-black p-2 text-center space-y-0.5">
-        {hdr.astrologerLogo && (
+      {/* 1. 1-Pager Thin-Bordered Header Box: Left = Astrojit Logo | Center = Referred Astrologer Details | Right = Astrologer Logo */}
+      <div className="border border-black px-2.5 py-2 flex items-center justify-between gap-2">
+        <div className="w-[125px] shrink-0 flex items-center justify-start">
           <img
-            src={hdr.astrologerLogo}
-            alt="Logo"
-            className="h-10 w-auto object-contain mx-auto mb-0.5"
-            style={{ maxHeight: '40px' }}
+            src="/astrojit-print-logo.png"
+            alt="Astrojit"
+            className="w-auto object-contain block"
+            style={{ maxHeight: '42px', maxWidth: '122px' }}
           />
-        )}
-        {hdr.line1 && (
-          <div className="text-base font-black tracking-tight text-black">
-            {hdr.line1}
-          </div>
-        )}
-        {hdr.line2 && (
-          <div className="text-xs font-bold text-black">
-            {hdr.line2}
-          </div>
-        )}
-        {(hdr.address1 || hdr.address2) && (
-          <div className="text-[10px] text-stone-800 leading-tight">
-            {[hdr.address1, hdr.address2].filter(Boolean).join(' • ')}
-          </div>
-        )}
-        {hdr.phoneEmail && (
-          <div className="text-[9.5px] font-mono font-semibold text-black">
-            {hdr.phoneEmail}
-          </div>
-        )}
+        </div>
+        <div className="flex-1 text-center space-y-0.5 min-w-0">
+          {hdr.line1 && (
+            <div className="text-base font-black tracking-tight text-black leading-tight">
+              {hdr.line1}
+            </div>
+          )}
+          {hdr.line2 && (
+            <div className="text-xs font-bold text-black leading-tight">
+              {hdr.line2}
+            </div>
+          )}
+          {(hdr.address1 || hdr.address2) && (
+            <div className="text-[10px] text-stone-800 leading-tight">
+              {[hdr.address1, hdr.address2].filter(Boolean).join(' • ')}
+            </div>
+          )}
+          {hdr.phoneEmail && (
+            <div className="text-[9.5px] font-mono font-semibold text-black">
+              {hdr.phoneEmail}
+            </div>
+          )}
+        </div>
+        <div className="w-[125px] shrink-0 flex items-center justify-end">
+          {hdr.astrologerLogo ? (
+            <img
+              src={hdr.astrologerLogo}
+              alt="Astrologer Logo"
+              className="w-auto object-contain block"
+              style={{ maxHeight: '42px', maxWidth: '115px' }}
+            />
+          ) : null}
+        </div>
       </div>
 
       {/* 2. Software Credit (Left) & Invocation Verse (Center) — Exact 1-Pager Row */}

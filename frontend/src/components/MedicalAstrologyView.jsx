@@ -8,6 +8,7 @@ import { printElementById } from '../utils/printHelper';
 import { computeExtendedAyurJyotish } from '../utils/medicalAstrologyExtras';
 import { useAuth } from '../context/AuthContext';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
+import { resolveReferredAstrologerHeader } from './GuidancePrintHeader';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -721,25 +722,54 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
 
         {/* Print-Only Multi-Pager A4 Header, Invocation Verse & Two-Column Client Details */}
         <div className="hidden print:block med-avoid-split space-y-1.5 mb-2">
-          {/* 1. Centered Thin-Bordered Official Astrojit Logo Title Bar */}
-          <div className="border border-black px-3 py-2 flex flex-col items-center justify-center text-center space-y-0.5">
-            <img
-              src="/astrojit-print-logo.png"
-              alt="Astrojit"
-              className="h-12 w-auto object-contain mx-auto block"
-              style={{ maxHeight: '46px' }}
-            />
-            {letterhead?.astrologerName && (
-              <div className="text-[10.5px] font-bold text-black">
-                {letterhead.astrologerName}
+          {/* 1. Thin-Bordered Header Bar: Left = Astrojit Logo | Center = Referred Astrologer Details | Right = Astrologer Logo */}
+          {(() => {
+            const medHdr = resolveReferredAstrologerHeader(birthData, user, isTa);
+            return (
+              <div className="border border-black px-2.5 py-2 flex items-center justify-between gap-2">
+                <div className="w-[125px] shrink-0 flex items-center justify-start">
+                  <img
+                    src="/astrojit-print-logo.png"
+                    alt="Astrojit"
+                    className="w-auto object-contain block"
+                    style={{ maxHeight: '42px', maxWidth: '122px' }}
+                  />
+                </div>
+                <div className="flex-1 text-center space-y-0.5 min-w-0">
+                  {medHdr.line1 && (
+                    <div className="text-base font-black tracking-tight text-black leading-tight">
+                      {medHdr.line1}
+                    </div>
+                  )}
+                  {medHdr.line2 && (
+                    <div className="text-xs font-bold text-black leading-tight">
+                      {medHdr.line2}
+                    </div>
+                  )}
+                  {(medHdr.address1 || medHdr.address2) && (
+                    <div className="text-[9.5px] text-stone-800 leading-tight">
+                      {[medHdr.address1, medHdr.address2].filter(Boolean).join(' • ')}
+                    </div>
+                  )}
+                  {medHdr.phoneEmail && (
+                    <div className="text-[9px] font-mono font-semibold text-black">
+                      {medHdr.phoneEmail}
+                    </div>
+                  )}
+                </div>
+                <div className="w-[125px] shrink-0 flex items-center justify-end">
+                  {medHdr.astrologerLogo ? (
+                    <img
+                      src={medHdr.astrologerLogo}
+                      alt="Astrologer Logo"
+                      className="w-auto object-contain block"
+                      style={{ maxHeight: '42px', maxWidth: '115px' }}
+                    />
+                  ) : null}
+                </div>
               </div>
-            )}
-            {(letterhead?.address || letterhead?.phone) && (
-              <div className="text-[9px] text-stone-800 leading-tight">
-                {[letterhead?.address, letterhead?.phone].filter(Boolean).join(' • ')}
-              </div>
-            )}
-          </div>
+            );
+          })()}
 
           {/* 2. Software Credit (Left) & Invocation Verse (Center) */}
           <div className="flex justify-between items-center text-[8.5px] px-1">

@@ -1333,29 +1333,49 @@ export default function HoroscopePagerView({ initialBirthData, astrologerProfile
             }}
           >
             <div className="space-y-2">
-              {/* 1. Header box, centred, thin border */}
+              {/* 1. Header box: Left = Astrojit Logo | Center = Astrologer Details | Right = Astrologer Logo */}
               {(data.header.line1 || data.header.line2 || data.header.address1 || data.header.address2 || data.header.phoneEmail) ? (
-                <div className="border border-black p-2 text-center rounded-xs space-y-0.5">
-                  {data.header.line1 && (
-                    <div className="text-base sm:text-lg font-black tracking-tight">
-                      {data.header.line1}
-                    </div>
-                  )}
-                  {data.header.line2 && (
-                    <div className="text-xs font-bold">
-                      {data.header.line2}
-                    </div>
-                  )}
-                  {(data.header.address1 || data.header.address2) && (
-                    <div className="text-[10px] text-stone-700 leading-tight">
-                      {data.header.address1}{data.header.address1 && data.header.address2 ? ' • ' : ''}{data.header.address2}
-                    </div>
-                  )}
-                  {data.header.phoneEmail && (
-                    <div className="text-[9px] font-mono font-semibold text-stone-800">
-                      {data.header.phoneEmail}
-                    </div>
-                  )}
+                <div className="border border-black px-2.5 py-2 rounded-xs flex items-center justify-between gap-2">
+                  <div className="w-[118px] shrink-0 flex items-center justify-start">
+                    <img
+                      src="/astrojit-print-logo.png"
+                      alt="Astrojit"
+                      className="w-auto object-contain block"
+                      style={{ maxHeight: '40px', maxWidth: '116px' }}
+                    />
+                  </div>
+                  <div className="flex-1 text-center space-y-0.5 min-w-0">
+                    {data.header.line1 && (
+                      <div className="text-base sm:text-lg font-black tracking-tight leading-tight">
+                        {data.header.line1}
+                      </div>
+                    )}
+                    {data.header.line2 && (
+                      <div className="text-xs font-bold leading-tight">
+                        {data.header.line2}
+                      </div>
+                    )}
+                    {(data.header.address1 || data.header.address2) && (
+                      <div className="text-[10px] text-stone-700 leading-tight">
+                        {data.header.address1}{data.header.address1 && data.header.address2 ? ' • ' : ''}{data.header.address2}
+                      </div>
+                    )}
+                    {data.header.phoneEmail && (
+                      <div className="text-[9px] font-mono font-semibold text-stone-800">
+                        {data.header.phoneEmail}
+                      </div>
+                    )}
+                  </div>
+                  <div className="w-[118px] shrink-0 flex items-center justify-end">
+                    {(effectiveProfile?.pagerHeader?.astrologerLogo || effectiveProfile?.astrologerLogo) ? (
+                      <img
+                        src={effectiveProfile?.pagerHeader?.astrologerLogo || effectiveProfile?.astrologerLogo}
+                        alt="Astrologer Logo"
+                        className="w-auto object-contain block"
+                        style={{ maxHeight: '40px', maxWidth: '110px' }}
+                      />
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
 
