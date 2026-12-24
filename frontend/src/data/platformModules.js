@@ -206,7 +206,7 @@ export const PLATFORM_MODULES = [
     ta: 'மனையடி சாஸ்திரம் & ஆயாதி கணிதம்',
     subs: [
       { id: 'manaiyadi.dimensions', en: 'Length × Breadth Manaiyadi Feet Calculator', ta: 'நீளம் × அகலம் மனையடி பலன் கணிப்பான்' },
-      { id: 'manaiyadi.aayadi', en: '16-Fold Classical Shilpa Porutham & Owner Tara Balam', ta: '16-பிரிவு சில்ப & ஆயாதி பொருத்தம் + தாரா பலம்' },
+      { id: 'manaiyadi.aayadi', en: '20-Fold Classical Shilpa Porutham (incl. Garbham, Netharam, Panchagam, Sutharam)', ta: '20-பிரிவு சில்ப & ஆயாதி பொருத்தம் (கர்ப்பம், நேத்திரம், பஞ்சகம், சூத்திரம்)' },
       { id: 'manaiyadi.counts', en: 'Doors, Windows & Staircase Step Checker', ta: 'கதவு, ஜன்னல் & படிக்கட்டு கணக்கு' },
       { id: 'manaiyadi.table', en: '6–60 Feet Tamil Manaiyadi Reference Table', ta: '6–60 அடி தமிழ் மனையடி அட்டவணை' },
       { id: 'manaiyadi.print', en: 'Manaiyadi A4 Print & WhatsApp Share', ta: 'மனையடி A4 அச்சு & வாட்ஸ்அப்' },

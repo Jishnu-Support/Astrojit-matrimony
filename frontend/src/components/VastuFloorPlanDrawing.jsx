@@ -2,24 +2,76 @@ import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Download, Compass, CheckCircle2, AlertTriangle, Zap, LayoutGrid,
-  DoorOpen, Square, RotateCw, Trash2, Wind, Undo2, Redo2, Plus,
+  DoorOpen, Square, RotateCw, RotateCcw, Trash2, Wind, Undo2, Redo2, Plus,
   Car, Bike, Droplets, Tag, Home, Bath, Layers, Upload, Image as ImageIcon,
   Printer, Copy, GitCompare, ZoomIn, ZoomOut, Maximize2, Minimize2,
-  Sliders, Sofa, Wrench, Ruler, Columns3
+  Sliders, Sofa, Wrench, Ruler, Columns3, Move, CheckSquare, FlipHorizontal2, FlipVertical2,
+  ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Lock, Unlock, Scissors
 } from 'lucide-react';
 import { MAHAVASTU_16_ZONES, FLOOR_PRESETS } from '../utils/vastuManaiyadiEngine';
+import {
+  roundHalf,
+  rectToPoly,
+  ensureRoomPoly,
+  getPolyBounds,
+  getPolyArea,
+  isRectPoly,
+  getPolyEdges,
+  getPolyLabelPoint,
+  formatFtDim,
+  dragRoomEdgePolygon,
+  splitRoomEdgePolygon,
+  getRoomSubEdges,
+  sculptRoomWithRect,
+  createCornerNotchPolygon,
+  generateSmartDefaultColumns,
+  rotatePointAround,
+  transformRoomPoly,
+  getRoomsGroupBounds,
+  transformGroupRooms,
+  transformWholePlanGeometry,
+} from '../utils/vastuPolygonEngine';
+import { generateElectricalMep, generatePlumbingMep } from '../utils/vastuMepEngine';
 import Vastu3DViewer from './Vastu3DViewer';
 
 const ROOM_COLOR_SWATCHES = [
-  { color: '#FEF3C7', border: '#D97706', name: 'Amber' },
-  { color: '#FFEDD5', border: '#EA580C', name: 'Saffron' },
-  { color: '#FEE2E2', border: '#DC2626', name: 'Rose' },
-  { color: '#EDE9FE', border: '#7C3AED', name: 'Violet' },
-  { color: '#DBEAFE', border: '#2563EB', name: 'Sky' },
-  { color: '#ECFDF5', border: '#059669', name: 'Emerald' },
+  // Warm & Vastu Fire / Earth Tones
+  { color: '#FFFFFF', border: '#64748B', name: 'Pure White' },
+  { color: '#FFFBEB', border: '#B45309', name: 'Ivory Cream' },
+  { color: '#FEF9C3', border: '#CA8A04', name: 'Lemon Yellow' },
+  { color: '#FEF3C7', border: '#D97706', name: 'Amber Gold' },
+  { color: '#FFEDD5', border: '#EA580C', name: 'Saffron Peach' },
+  { color: '#FED7AA', border: '#C2410C', name: 'Warm Apricot' },
+  { color: '#FEE2E2', border: '#DC2626', name: 'Coral Red' },
+  { color: '#FFE4E6', border: '#E11D48', name: 'Rose Blush' },
   { color: '#FCE7F3', border: '#DB2777', name: 'Pink' },
-  { color: '#F1F5F9', border: '#475569', name: 'Slate' },
+  { color: '#FAE8FF', border: '#C026D3', name: 'Fuchsia' },
+  // Cool & Vastu Water / Air / Space Tones
+  { color: '#F3E8FF', border: '#9333EA', name: 'Purple' },
+  { color: '#EDE9FE', border: '#7C3AED', name: 'Lavender Violet' },
+  { color: '#E0E7FF', border: '#4F46E5', name: 'Indigo' },
+  { color: '#DBEAFE', border: '#2563EB', name: 'Royal Sky' },
+  { color: '#E0F2FE', border: '#0284C7', name: 'Light Blue' },
+  { color: '#CFFAFE', border: '#0891B2', name: 'Cyan Aqua' },
+  { color: '#CCFBF1', border: '#0D9488', name: 'Teal Mint' },
+  { color: '#D1FAE5', border: '#059669', name: 'Emerald' },
+  { color: '#DCFCE7', border: '#16A34A', name: 'Fresh Green' },
+  { color: '#ECFCCB', border: '#65A30D', name: 'Lime Olive' },
+  // Earthy, Wood & Neutral Architectural Tones
+  { color: '#F5F5DC', border: '#854D0E', name: 'Sand Beige' },
+  { color: '#F3E5D8', border: '#92400E', name: 'Terracotta Wood' },
+  { color: '#F1F5F9', border: '#475569', name: 'Cool Slate' },
+  { color: '#E2E8F0', border: '#1E293B', name: 'Charcoal Gray' },
 ];
+
+function darkenHexColor(hex, factor = 0.58) {
+  const clean = String(hex || '#FEF3C7').replace('#', '');
+  if (clean.length !== 6) return '#475569';
+  const r = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(0, 2), 16) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
 
 function zoneFromCenterPct(cxPct, cyPct) {
   const col = cxPct < 33.3 ? 0 : cxPct > 66.6 ? 2 : 1;
@@ -43,8 +95,6 @@ function cardinalSideFromPct(cxPct, cyPct) {
   if (min === dW) return 'W';
   return 'E';
 }
-
-const roundHalf = (v) => Math.round(v * 2) / 2;
 
 function calcOverlapArea(a, b) {
   const xOverlap = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
@@ -74,7 +124,11 @@ export default function VastuFloorPlanDrawing({
   onUpdateRooms,
   onAddCustomRoom,
   onDuplicateRoom,
+  onDuplicateRooms,
   onDeleteRoom,
+  onDeleteRooms,
+  onUpdateSetbacks,
+  onTransformWholePlan,
   onApplyQuickTemplate,
   onResetRoomLayout,
   onUpdateUtilityDir,
@@ -139,33 +193,64 @@ export default function VastuFloorPlanDrawing({
   const [traceOpacity, setTraceOpacity] = useState(0.42);
   const [newFloorPreset, setNewFloorPreset] = useState('upper');
   const [showGhostBelow, setShowGhostBelow] = useState(true);
-  // Unified selection: { kind: 'room'|'opening'|'sitebox'|'prop'|'subline', id: string } | null
-  const [selection, setSelection] = useState(null);
+  // Unified Multi-Selection: array of { kind: 'room'|'column'|'opening'|'sitebox'|'prop'|'subline', id: string }
+  const [selectedItems, setSelectedItems] = useState([]);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
+  const [wholePlanMode, setWholePlanMode] = useState(false);
+  const [wallDragMode, setWallDragMode] = useState('carve'); // 'carve' | 'independent' | 'linked'
+  const [allowRoomSwap, setAllowRoomSwap] = useState(false); // OFF by default so dragging a room never swaps neighbors unexpectedly!
+  const [shapeSculptTool, setShapeSculptTool] = useState(null); // null | 'add' | 'subtract' (drag any rect to form L/T/U/Any shape!)
+  const [sculptRect, setSculptRect] = useState(null); // { x1, y1, x2, y2 } in building-local ft
+  const [marqueeBox, setMarqueeBox] = useState(null); // { x, y, w, h } in SVG coords
   const [hoverId, setHoverId] = useState(null);
   const [dragState, setDragState] = useState(null);
   const [snapGuides, setSnapGuides] = useState({ v: [], h: [] });
   const [swapTargetId, setSwapTargetId] = useState(null);
   const keyActionRef = useRef({});
 
+  const selection = selectedItems.length === 1 ? selectedItems[0] : null;
+  const isMultiSelected = selectedItems.length > 1;
+  const setSelection = useCallback((itemOrNull) => {
+    setSelectedItems(itemOrNull ? [itemOrNull] : []);
+  }, []);
+
   useEffect(() => {
     const onKey = (ev) => {
       const tag = (ev.target?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'a' || ev.key === 'A')) {
+        if (keyActionRef.current.selectAll) {
+          ev.preventDefault();
+          keyActionRef.current.selectAll();
+        }
+        return;
+      }
       if (ev.key === 'Escape') {
-        if (selection) setSelection(null);
+        if (shapeSculptTool) setShapeSculptTool(null);
+        else if (selectedItems.length > 0) setSelectedItems([]);
+        else if (wholePlanMode) setWholePlanMode(false);
+        else if (multiSelectMode) setMultiSelectMode(false);
         else if (isFullscreen) setIsFullscreen(false);
       } else if ((ev.key === 'r' || ev.key === 'R') && !ev.ctrlKey && !ev.metaKey) {
         keyActionRef.current.rotate?.();
       } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
-        if (selection && selection.kind !== 'sitebox') {
+        if (selectedItems.some((s) => s.kind !== 'sitebox')) {
           ev.preventDefault();
           keyActionRef.current.del?.();
+        }
+      } else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)) {
+        if (selectedItems.length > 0 || wholePlanMode) {
+          ev.preventDefault();
+          const step = ev.shiftKey ? 2 : 0.5;
+          const dx = ev.key === 'ArrowLeft' ? -step : ev.key === 'ArrowRight' ? step : 0;
+          const dy = ev.key === 'ArrowUp' ? -step : ev.key === 'ArrowDown' ? step : 0;
+          keyActionRef.current.nudge?.(dx, dy);
         }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selection, isFullscreen]);
+  }, [selectedItems, wholePlanMode, multiSelectMode, isFullscreen]);
 
   useEffect(() => {
     if (!dragState) return undefined;
@@ -227,42 +312,112 @@ export default function VastuFloorPlanDrawing({
   const bRectH = Math.max(100, buildH * pxPerFt);
   const bX = Math.max(plotX + 2, Math.min(plotX + plotRectW - bRectW - 2, plotX + setbacks.west * pxPerFt));
   const bY = Math.max(plotY + 2, Math.min(plotY + plotRectH - bRectH - 2, plotY + setbacks.north * pxPerFt));
+  const bCx = bX + bRectW / 2;
+  const bCy = bY + bRectH / 2;
+  const planRotation = ((Number(cadExtras?.planRotation) || 0) % 360 + 360) % 360;
+  const toBuildLocalSvg = (pt) => (planRotation ? rotatePointAround(pt, bCx, bCy, -planRotation) : pt);
 
-  // Resolve interior rooms
+  // Resolve interior rooms (supports arbitrary orthogonal polygons: Rect, L-Shape, T-Shape, U-Shape, Stepped!)
   const resolvedRooms = layoutBoxes.map((rm) => {
+    const poly = ensureRoomPoly(rm, buildW, buildH);
+    const bounds = getPolyBounds(poly);
+    const isPolyShape = !isRectPoly(poly);
     const isCustom =
-      typeof rm.customX === 'number' &&
-      typeof rm.customY === 'number' &&
-      typeof rm.customW === 'number' &&
-      typeof rm.customH === 'number';
+      isPolyShape ||
+      (typeof rm.customX === 'number' &&
+        typeof rm.customY === 'number' &&
+        typeof rm.customW === 'number' &&
+        typeof rm.customH === 'number');
 
-    const wFtR = isCustom ? Math.max(4, Math.min(buildW, rm.customW)) : (rm.w / 100) * buildW;
-    const hFtR = isCustom ? Math.max(4, Math.min(buildH, rm.customH)) : (rm.h / 100) * buildH;
-    const xFtR = isCustom ? Math.max(0, Math.min(buildW - wFtR, rm.customX)) : (rm.x / 100) * buildW;
-    const yFtR = isCustom ? Math.max(0, Math.min(buildH - hFtR, rm.customY)) : (rm.y / 100) * buildH;
+    const xFtR = bounds.x;
+    const yFtR = bounds.y;
+    const wFtR = Math.max(2, bounds.w);
+    const hFtR = Math.max(2, bounds.h);
+    const exactArea = Math.round(getPolyArea(poly));
+    const labelPt = getPolyLabelPoint(poly);
+    const edges = getPolyEdges(poly);
 
     const rx = bX + xFtR * pxPerFt;
     const ry = bY + yFtR * pxPerFt;
-    const rw = Math.max(24, wFtR * pxPerFt);
-    const rh = Math.max(22, hFtR * pxPerFt);
+    const rw = Math.max(20, wFtR * pxPerFt);
+    const rh = Math.max(18, hFtR * pxPerFt);
+    const polySvgPoints = poly.map((pt) => `${(bX + pt.x * pxPerFt).toFixed(1)},${(bY + pt.y * pxPerFt).toFixed(1)}`).join(' ');
 
-    const cxPct = ((xFtR + wFtR / 2) / buildW) * 100;
-    const cyPct = ((yFtR + hFtR / 2) / buildH) * 100;
+    const cxPct = (labelPt.x / Math.max(1, buildW)) * 100;
+    const cyPct = (labelPt.y / Math.max(1, buildH)) * 100;
     const liveZone = isCustom ? zoneFromCenterPct(cxPct, cyPct) : rm.zone;
 
-    return { ...rm, isCustom, xFt: xFtR, yFt: yFtR, wFt: wFtR, hFt: hFtR, rx, ry, rw, rh, liveZone };
+    return {
+      ...rm,
+      poly,
+      edges,
+      isPolyShape,
+      isCustom,
+      xFt: xFtR,
+      yFt: yFtR,
+      wFt: wFtR,
+      hFt: hFtR,
+      length: wFtR,
+      breadth: hFtR,
+      area: exactArea,
+      labelX: bX + labelPt.x * pxPerFt,
+      labelY: bY + labelPt.y * pxPerFt,
+      labelBoxW: labelPt.boxW * pxPerFt,
+      labelBoxH: labelPt.boxH * pxPerFt,
+      rx,
+      ry,
+      rw,
+      rh,
+      polySvgPoints,
+      liveZone,
+    };
   });
+
+  // Auto-split each room's walls wherever neighbor rooms meet it (enables instant 1-drag L-shape / T-shape extension into empty space!)
+  resolvedRooms.forEach((rm) => {
+    const otherPolys = resolvedRooms.filter((o) => o.id !== rm.id).map((o) => o.poly);
+    rm.subEdges = getRoomSubEdges(rm.poly, otherPolys);
+  });
+
+  // Editable RCC Structural Columns (Movable, Selectable, Resizable & Deletable!)
+  const activeColumns = Array.isArray(cadExtras?.columns)
+    ? cadExtras.columns
+    : generateSmartDefaultColumns(buildW, buildH, resolvedRooms);
+  const lockedRoomIds = Array.isArray(cadExtras?.lockedRooms) ? cadExtras.lockedRooms : [];
+  const isRoomLocked = (id) => lockedRoomIds.includes(id);
+  const toggleLockRoom = (id) => {
+    onBeforeCommit?.();
+    patchExtras((prev) => {
+      const cur = Array.isArray(prev.lockedRooms) ? prev.lockedRooms : [];
+      return { ...prev, lockedRooms: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
+    });
+  };
+
+  const isItemSelected = (kind, id) => selectedItems.some((s) => s.kind === kind && s.id === id);
+  const selectedRoomIds = selectedItems.filter((s) => s.kind === 'room').map((s) => s.id);
+  const selectedColumnIds = selectedItems.filter((s) => s.kind === 'column').map((s) => s.id);
+  const selectedOpeningIds = selectedItems.filter((s) => s.kind === 'opening').map((s) => s.id);
+  const selectedPropIds = selectedItems.filter((s) => s.kind === 'prop').map((s) => s.id);
+  const selectedSubLineIds = selectedItems.filter((s) => s.kind === 'subline').map((s) => s.id);
+  const selectedSiteBoxIds = selectedItems.filter((s) => s.kind === 'sitebox').map((s) => s.id);
 
   const selectedRoomId = selection?.kind === 'room' ? selection.id : null;
   const selectedOpeningId = selection?.kind === 'opening' ? selection.id : null;
   const selectedSiteBoxKey = selection?.kind === 'sitebox' ? selection.id : null;
   const selectedPropId = selection?.kind === 'prop' ? selection.id : null;
   const selectedSubLineId = selection?.kind === 'subline' ? selection.id : null;
+  const selectedColumnId = selection?.kind === 'column' ? selection.id : null;
+
+  const selectedRoomObjs = resolvedRooms.filter((r) => selectedRoomIds.includes(r.id));
+  const multiGroupBounds = isMultiSelected && selectedRoomObjs.length > 0
+    ? getRoomsGroupBounds(selectedRoomObjs)
+    : null;
 
   const orderedRooms = [...resolvedRooms].sort((a, b) => {
-    const activeId = dragState?.roomId || selectedRoomId;
-    if (a.id === activeId) return 1;
-    if (b.id === activeId) return -1;
+    const aHot = dragState?.roomId === a.id || isItemSelected('room', a.id);
+    const bHot = dragState?.roomId === b.id || isItemSelected('room', b.id);
+    if (aHot && !bHot) return 1;
+    if (!aHot && bHot) return -1;
     return 0;
   });
 
@@ -284,6 +439,15 @@ export default function VastuFloorPlanDrawing({
   const boreDir = plan.utilities?.borewell || 'NE';
   const septicDir = plan.utilities?.septic || 'NW';
   const ohtDir = plan.utilities?.oht || 'SW';
+  const hasBorewell = !cadExtras?.utilitiesHidden?.borewell;
+  const hasSump = !cadExtras?.utilitiesHidden?.sump;
+  const setUtilityVisible = (utilKey, visible) => {
+    onBeforeCommit?.();
+    patchExtras((prev) => ({
+      ...prev,
+      utilitiesHidden: { ...(prev.utilitiesHidden || {}), [utilKey]: !visible },
+    }));
+  };
 
   const borePct = cadExtras?.utilitiesPos?.borewell || dirToPlotPct(boreDir);
   const sumpPct = cadExtras?.utilitiesPos?.sump || { xPct: 76, yPct: 6 };
@@ -329,7 +493,7 @@ export default function VastuFloorPlanDrawing({
     arrowD = `M ${entX + 13} ${bY + bRectH + 14} L ${entX + 13} ${bY + bRectH + 4}`;
   }
 
-  // Site Boxes (Portico, Parking, Outside Stairs) — 4-Side Adjustable + Custom Labels + Live Direction!
+  // Site Boxes (Portico, Parking, Outside Stairs) — Full Polygon CAD (L/T/U/Any Shape, Rotate, Flip, Multi-Select & Lock!)
   const pSide = porticoSide || side;
   const porticoIsHoriz = pSide === 'N' || pSide === 'S';
   const availPortDepth =
@@ -345,22 +509,6 @@ export default function VastuFloorPlanDrawing({
     if (pSide === 'S') return { x: setbacks.west + buildW * 0.42, y: Math.min(plotH - defPortH - 0.25, setbacks.north + buildH + 0.2) };
     return { x: Math.min(plotW - defPortW - 0.25, setbacks.west + buildW + 0.2), y: setbacks.north + buildH * 0.26 };
   })();
-  const sbPort = cadExtras?.siteBoxes?.portico;
-  const portXFt = sbPort?.x ?? defPortPos.x;
-  const portYFt = sbPort?.y ?? defPortPos.y;
-  const portWFt = sbPort?.w ?? defPortW;
-  const portHFt = sbPort?.h ?? defPortH;
-  const porticoRect = portico ? {
-    key: 'portico',
-    x: plotX + Math.max(0.1, Math.min(plotW - portWFt - 0.1, portXFt)) * pxPerFt,
-    y: plotY + Math.max(0.1, Math.min(plotH - portHFt - 0.1, portYFt)) * pxPerFt,
-    w: Math.max(24, portWFt * pxPerFt),
-    h: Math.max(20, portHFt * pxPerFt),
-    xFt: portXFt, yFt: portYFt, wFt: portWFt, hFt: portHFt,
-    label: sbPort?.label || (isTa ? 'போர்டிகோ' : 'PORTICO'),
-    dir: pSide,
-    dimText: `${Math.round(portWFt)}'×${Math.round(portHFt)}'`,
-  } : null;
 
   const pkSide = parkingSide || 'SE';
   const availEast = Math.max(2.5, setbacks.east - 0.5);
@@ -374,22 +522,6 @@ export default function VastuFloorPlanDrawing({
     if (pkSide === 'E')  return { x: Math.min(plotW - defParkW - 0.2, setbacks.west + buildW + 0.2), y: setbacks.north + buildH * 0.62 };
     return { x: Math.min(plotW - defParkW - 0.2, setbacks.west + buildW + 0.2), y: Math.max(setbacks.north + buildH * 0.72, plotH - defParkH - 0.35) };
   })();
-  const sbPark = cadExtras?.siteBoxes?.parking;
-  const parkXFt = sbPark?.x ?? defParkPos.x;
-  const parkYFt = sbPark?.y ?? defParkPos.y;
-  const parkWFt = sbPark?.w ?? defParkW;
-  const parkHFt = sbPark?.h ?? defParkH;
-  const parkingRect = parking ? {
-    key: 'parking',
-    x: plotX + Math.max(0.1, Math.min(plotW - parkWFt - 0.1, parkXFt)) * pxPerFt,
-    y: plotY + Math.max(0.1, Math.min(plotH - parkHFt - 0.1, parkYFt)) * pxPerFt,
-    w: Math.max(28, parkWFt * pxPerFt),
-    h: Math.max(22, parkHFt * pxPerFt),
-    xFt: parkXFt, yFt: parkYFt, wFt: parkWFt, hFt: parkHFt,
-    label: sbPark?.label || (isTa ? 'பார்க்கிங்' : 'PARKING'),
-    dir: pkSide,
-    dimText: `${Math.round(parkWFt)}'×${Math.round(parkHFt)}'`,
-  } : null;
 
   const stSide = extStairSide || 'S';
   const stIsVert = stSide === 'W' || stSide === 'NW';
@@ -401,23 +533,83 @@ export default function VastuFloorPlanDrawing({
     if (stSide === 'SW') return { x: setbacks.west + 0.3, y: Math.min(plotH - defStH - 0.2, setbacks.north + buildH + 0.2) };
     return { x: setbacks.west + buildW * 0.14, y: Math.min(plotH - defStH - 0.2, setbacks.north + buildH + 0.2) };
   })();
-  const sbSt = cadExtras?.siteBoxes?.extStair;
-  const stXFt = sbSt?.x ?? defStPos.x;
-  const stYFt = sbSt?.y ?? defStPos.y;
-  const stWFt = sbSt?.w ?? defStW;
-  const stHFt = sbSt?.h ?? defStH;
-  const extStairRect = stairLocation === 'outside' ? {
-    key: 'extStair',
-    x: plotX + Math.max(0.1, Math.min(plotW - stWFt - 0.1, stXFt)) * pxPerFt,
-    y: plotY + Math.max(0.1, Math.min(plotH - stHFt - 0.1, stYFt)) * pxPerFt,
-    w: Math.max(22, stWFt * pxPerFt),
-    h: Math.max(16, stHFt * pxPerFt),
-    xFt: stXFt, yFt: stYFt, wFt: stWFt, hFt: stHFt,
-    isVert: stHFt > stWFt,
-    label: sbSt?.label || (isTa ? 'வெளிப் படி' : 'STAIRS'),
-    dir: stSide,
-    dimText: `${Math.round(stWFt)}'×${Math.round(stHFt)}'`,
-  } : null;
+
+  const buildSiteBoxObj = (key, defPos, defW, defH, defLabel, defDir, defFill, defBorder) => {
+    const saved = cadExtras?.siteBoxes?.[key];
+    const hasPoly = Array.isArray(saved?.poly) && saved.poly.length >= 4;
+    const rawX = saved?.x ?? defPos.x;
+    const rawY = saved?.y ?? defPos.y;
+    const rawW = saved?.w ?? defW;
+    const rawH = saved?.h ?? defH;
+    const poly = hasPoly
+      ? saved.poly.map((pt) => ({ x: Math.max(0, Math.min(plotW, roundHalf(pt.x))), y: Math.max(0, Math.min(plotH, roundHalf(pt.y))) }))
+      : rectToPoly(
+          Math.max(0, Math.min(plotW - Math.max(2, rawW), rawX)),
+          Math.max(0, Math.min(plotH - Math.max(2, rawH), rawY)),
+          Math.max(2, Math.min(plotW, rawW)),
+          Math.max(2, Math.min(plotH, rawH))
+        );
+    const bounds = getPolyBounds(poly);
+    const area = Math.round(getPolyArea(poly));
+    const isPolyShape = !isRectPoly(poly);
+    const lblPt = getPolyLabelPoint(poly);
+    const edges = getPolyEdges(poly);
+    const polySvgPoints = poly.map((pt) => `${(plotX + pt.x * pxPerFt).toFixed(1)},${(plotY + pt.y * pxPerFt).toFixed(1)}`).join(' ');
+    const xFt = bounds.x;
+    const yFt = bounds.y;
+    const wFt = Math.max(2, bounds.w);
+    const hFt = Math.max(2, bounds.h);
+    return {
+      key,
+      poly,
+      edges,
+      isPolyShape,
+      area,
+      x: plotX + xFt * pxPerFt,
+      y: plotY + yFt * pxPerFt,
+      w: Math.max(22, wFt * pxPerFt),
+      h: Math.max(18, hFt * pxPerFt),
+      xFt,
+      yFt,
+      wFt,
+      hFt,
+      labelX: plotX + lblPt.x * pxPerFt,
+      labelY: plotY + lblPt.y * pxPerFt,
+      polySvgPoints,
+      isVert: hFt > wFt,
+      label: saved?.label || defLabel,
+      dir: defDir,
+      color: saved?.color || defFill,
+      border: saved?.border || defBorder,
+      locked: Boolean(saved?.locked),
+      dimText: isPolyShape ? `${area} sq.ft (${formatFtDim(wFt)}×${formatFtDim(hFt)})` : `${formatFtDim(wFt)}×${formatFtDim(hFt)}`,
+    };
+  };
+
+  const porticoRect = portico ? buildSiteBoxObj('portico', defPortPos, defPortW, defPortH, isTa ? 'போர்டிகோ' : 'PORTICO', pSide, '#FEF9C3', '#B45309') : null;
+  const parkingRect = parking ? buildSiteBoxObj('parking', defParkPos, defParkW, defParkH, isTa ? 'பார்க்கிங்' : 'PARKING', pkSide, '#E2E8F0', '#475569') : null;
+  const extStairRect = stairLocation === 'outside' ? buildSiteBoxObj('extStair', defStPos, defStW, defStH, isTa ? 'வெளிப் படி' : 'STAIRS', stSide, '#F1F5F9', '#1E293B') : null;
+
+  // Auto-split Portico, Parking & Stairs AND interior rooms mutually wherever they meet each other!
+  const allSiteBoxes = [porticoRect, parkingRect, extStairRect].filter(Boolean);
+  const buildFootprintPoly = rectToPoly(setbacks.west, setbacks.north, buildW, buildH);
+  const roomPlotPolys = resolvedRooms.map((r) =>
+    r.poly.map((pt) => ({ x: roundHalf(pt.x + setbacks.west), y: roundHalf(pt.y + setbacks.north) }))
+  );
+  allSiteBoxes.forEach((sb) => {
+    const otherPolys = [buildFootprintPoly, ...roomPlotPolys, ...allSiteBoxes.filter((o) => o.key !== sb.key).map((o) => o.poly)];
+    sb.subEdges = getRoomSubEdges(sb.poly, otherPolys);
+  });
+  if (allSiteBoxes.length > 0) {
+    const siteBoxBuildPolys = allSiteBoxes.map((sb) =>
+      sb.poly.map((pt) => ({ x: roundHalf(pt.x - setbacks.west), y: roundHalf(pt.y - setbacks.north) }))
+    );
+    resolvedRooms.forEach((rm) => {
+      const otherPolys = [...resolvedRooms.filter((o) => o.id !== rm.id).map((o) => o.poly), ...siteBoxBuildPolys];
+      rm.subEdges = getRoomSubEdges(rm.poly, otherPolys);
+    });
+  }
+  const getSiteBoxByKey = (k) => (k === 'portico' ? porticoRect : k === 'parking' ? parkingRect : k === 'extStair' ? extStairRect : null);
 
   // Main Perimeter Wiring & Plumbing Nodes
   const toiletRm = resolvedRooms.find((b) => b.id === 'toilet1');
@@ -438,6 +630,56 @@ export default function VastuFloorPlanDrawing({
   const drainNodePt = wiringNodes.drainNode
     ? { x: plotX + (wiringNodes.drainNode.xPct / 100) * plotRectW, y: plotY + (wiringNodes.drainNode.yPct / 100) * plotRectH }
     : { x: plotX + Math.max(12, (bX - plotX) * 0.45), y: tCy };
+
+  // Wall-Chased Hierarchical Electrical (DB -> JB -> SB -> Wall Lights/Fan/16A) & Plumbing (OHT -> Wet Walls -> IC -> Septic)
+  const dbFt = {
+    x: Math.max(0.5, Math.min(buildW - 0.5, (dbPt.x - bX) / pxPerFt)),
+    y: Math.max(0.5, Math.min(buildH - 0.5, (dbPt.y - bY) / pxPerFt)),
+  };
+  const ohtFt = {
+    x: Math.max(0.5, Math.min(buildW - 0.5, (ohtPos.x - bX) / pxPerFt)),
+    y: Math.max(0.5, Math.min(buildH - 0.5, (ohtPos.y - bY) / pxPerFt)),
+  };
+  const septicFt = {
+    x: (septicPos.x - bX) / pxPerFt,
+    y: (septicPos.y - bY) / pxPerFt,
+  };
+  const hiddenMepIds = Array.isArray(cadExtras?.hiddenMepIds) ? cadExtras.hiddenMepIds : [];
+  const elecMep = generateElectricalMep({
+    rooms: resolvedRooms,
+    dbFt,
+    buildW,
+    buildH,
+    mepOverrides: cadExtras?.mepOverrides || {},
+    hiddenMepIds,
+  });
+  const plumbMep = generatePlumbingMep({
+    rooms: resolvedRooms,
+    ohtFt,
+    septicFt,
+    buildW,
+    buildH,
+    mepOverrides: cadExtras?.mepOverrides || {},
+    hiddenMepIds,
+  });
+  const allMepNodes = [];
+  elecMep.circuits.forEach((ckt) => {
+    if (!ckt.jb.hidden) allMepNodes.push({ id: ckt.jb.id, category: 'electrical', kindLabel: 'Junction Box (JB)', roomName: ckt.roomName, label: ckt.jb.label, x: ckt.jb.x, y: ckt.jb.y, isOutside: false });
+    if (!ckt.sb.hidden) allMepNodes.push({ id: ckt.sb.id, category: 'electrical', kindLabel: `Switch Board (${ckt.sb.modules})`, roomName: ckt.roomName, label: ckt.sb.label, x: ckt.sb.x, y: ckt.sb.y, isOutside: false });
+    ckt.lights.forEach((lt) => allMepNodes.push({ id: lt.id, category: 'electrical', kindLabel: 'Wall Light (1.5mm²)', roomName: ckt.roomName, label: lt.label, x: lt.x, y: lt.y, isOutside: false }));
+    if (ckt.fan) allMepNodes.push({ id: ckt.fan.id, category: 'electrical', kindLabel: 'Ceiling Fan', roomName: ckt.roomName, label: ckt.fan.label, x: ckt.fan.x, y: ckt.fan.y, isOutside: false });
+    if (ckt.power16A) allMepNodes.push({ id: ckt.power16A.id, category: 'electrical', kindLabel: '16A Power (4mm²)', roomName: ckt.roomName, label: ckt.power16A.label, x: ckt.power16A.x, y: ckt.power16A.y, isOutside: false });
+  });
+  plumbMep.wetRooms.forEach((wr) => {
+    wr.fixtures.forEach((fx) => allMepNodes.push({ id: fx.id, category: 'plumbing', kindLabel: `Plumbing (${fx.type})`, roomName: wr.roomName, label: fx.label, x: fx.x, y: fx.y, isOutside: false }));
+  });
+  plumbMep.inspectionChambers.forEach((ic) => {
+    allMepNodes.push({ id: ic.id, category: 'plumbing', kindLabel: 'Inspection Chamber (IC)', roomName: 'Exterior Drain', label: ic.label, x: ic.x, y: ic.y, isOutside: true });
+  });
+  const ftPtsToSvgD = (pts) => {
+    if (!Array.isArray(pts) || pts.length < 2) return '';
+    return pts.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${(bX + pt.x * pxPerFt).toFixed(1)} ${(bY + pt.y * pxPerFt).toFixed(1)}`).join(' ');
+  };
 
   // Dynamic User-Added Elements: Openings, Sub-Wiring/Plumbing Lines, Props (Cars, Bikes, Custom Labels)
   const openings = Array.isArray(cadExtras?.openings) ? cadExtras.openings : [];
@@ -490,7 +732,45 @@ export default function VastuFloorPlanDrawing({
     setSelection({ kind: 'subline', id });
   };
 
+  const addColumn = () => {
+    onBeforeCommit?.();
+    const id = `col_${Date.now().toString(36).slice(-5)}`;
+    const nextNum = activeColumns.length + 1;
+    const off = (activeColumns.length % 5) * 6;
+    const nextList = [
+      ...activeColumns,
+      { id, label: `C${nextNum}`, xPct: Math.min(92, 20 + off), yPct: Math.min(92, 20 + off), size: '9"×9"' },
+    ];
+    patchExtras((prev) => ({ ...prev, columns: nextList }));
+    setLayers((prev) => ({ ...prev, columns: true }));
+    setSelection({ kind: 'column', id });
+  };
+
+  const resetAutoColumns = () => {
+    onBeforeCommit?.();
+    const fresh = generateSmartDefaultColumns(buildW, buildH, resolvedRooms);
+    patchExtras((prev) => ({ ...prev, columns: fresh }));
+    setSelection(null);
+  };
+
+  const clearAllColumns = () => {
+    onBeforeCommit?.();
+    patchExtras((prev) => ({ ...prev, columns: [] }));
+    setSelection(null);
+  };
+
+  const deleteColumnById = (colId) => {
+    onBeforeCommit?.();
+    const nextList = activeColumns.filter((c) => c.id !== colId);
+    patchExtras((prev) => ({ ...prev, columns: nextList }));
+    if (selection?.kind === 'column' && selection.id === colId) setSelection(null);
+  };
+
   const addProp = (propType) => {
+    if (propType === 'pillar') {
+      addColumn();
+      return;
+    }
     onBeforeCommit?.();
     const id = `prop_${propType}_${Date.now()}`;
     const off = (propsList.length % 6) * 4;
@@ -557,8 +837,361 @@ export default function VastuFloorPlanDrawing({
     });
   };
 
+  const selectAllItems = () => {
+    const next = [
+      ...resolvedRooms.map((r) => ({ kind: 'room', id: r.id })),
+      ...activeColumns.map((c) => ({ kind: 'column', id: c.id })),
+      ...openings.map((o) => ({ kind: 'opening', id: o.id })),
+      ...propsList.map((pr) => ({ kind: 'prop', id: pr.id })),
+      ...allSiteBoxes.map((sb) => ({ kind: 'sitebox', id: sb.key })),
+    ];
+    setWholePlanMode(false);
+    setSelectedItems(next);
+  };
+
+  const commitSiteBoxPoly = (boxKey, nextPoly, extraPatch = {}) => {
+    if (!Array.isArray(nextPoly) || nextPoly.length < 4) return;
+    const nb = getPolyBounds(nextPoly);
+    const lp = getPolyLabelPoint(nextPoly);
+    const cxPct = (lp.x / Math.max(1, plotW)) * 100;
+    const cyPct = (lp.y / Math.max(1, plotH)) * 100;
+    const liveDir = boxKey === 'portico'
+      ? cardinalSideFromPct(cxPct, cyPct)
+      : (zoneFromCenterPct(cxPct, cyPct) === 'C' ? cardinalSideFromPct(cxPct, cyPct) : zoneFromCenterPct(cxPct, cyPct));
+    patchExtras((prev) => ({
+      ...prev,
+      siteBoxes: {
+        ...(prev.siteBoxes || {}),
+        [boxKey]: {
+          ...(prev.siteBoxes?.[boxKey] || {}),
+          ...extraPatch,
+          poly: nextPoly,
+          x: roundHalf(nb.x),
+          y: roundHalf(nb.y),
+          w: roundHalf(nb.w),
+          h: roundHalf(nb.h),
+        },
+      },
+    }));
+    if (onUpdateSiteBox) {
+      onUpdateSiteBox(boxKey, {
+        length: Math.max(3, Math.round(Math.max(nb.w, nb.h))),
+        breadth: Math.max(3, Math.round(Math.min(nb.w, nb.h))),
+        side: liveDir,
+      });
+    }
+  };
+
+  const transformSiteBox = (boxKey, action) => {
+    const sb = getSiteBoxByKey(boxKey);
+    if (!sb || sb.locked) return;
+    onBeforeCommit?.();
+    const nextPoly = transformRoomPoly(sb.poly, action, plotW, plotH);
+    commitSiteBoxPoly(boxKey, nextPoly);
+  };
+
+  const nudgeSiteBox = (boxKey, dxFt, dyFt) => {
+    const sb = getSiteBoxByKey(boxKey);
+    if (!sb || sb.locked) return;
+    onBeforeCommit?.();
+    const cdx = Math.max(-sb.xFt, Math.min(plotW - (sb.xFt + sb.wFt), roundHalf(dxFt)));
+    const cdy = Math.max(-sb.yFt, Math.min(plotH - (sb.yFt + sb.hFt), roundHalf(dyFt)));
+    const movedPoly = sb.poly.map((pt) => ({
+      x: Math.max(0, Math.min(plotW, roundHalf(pt.x + cdx))),
+      y: Math.max(0, Math.min(plotH, roundHalf(pt.y + cdy))),
+    }));
+    commitSiteBoxPoly(boxKey, movedPoly);
+  };
+
+  const applyWholePlanTransform = (action) => {
+    if (!onTransformWholePlan) return;
+    const res = transformWholePlanGeometry({
+      action,
+      buildW,
+      buildH,
+      plotW,
+      plotH,
+      facingDir,
+      rooms: resolvedRooms,
+      columns: activeColumns,
+      openings,
+      wiringNodes: cadExtras?.wiringNodes || {},
+      ohtPos: cadExtras?.utilitiesPos?.oht || null,
+    });
+    onTransformWholePlan(res);
+    if (planRotation !== 0) {
+      patchExtras((prev) => ({ ...prev, planRotation: 0 }));
+    }
+  };
+
+  const setPlanRotationDeg = (deg) => {
+    const norm = ((Math.round(Number(deg) || 0) % 360) + 360) % 360;
+    patchExtras((prev) => ({ ...prev, planRotation: norm }));
+  };
+
+  const nudgeWholeBuilding = (dxFt, dyFt) => {
+    if (!onUpdateSetbacks) return;
+    onBeforeCommit?.();
+    const maxW = Math.max(0, plotW - buildW);
+    const maxN = Math.max(0, plotH - buildH);
+    const nextWest = Math.max(0, Math.min(maxW, roundHalf((Number(setbacks.west) || 0) + dxFt)));
+    const nextNorth = Math.max(0, Math.min(maxN, roundHalf((Number(setbacks.north) || 0) + dyFt)));
+    onUpdateSetbacks({
+      enabled: true,
+      west: nextWest,
+      east: roundHalf(Math.max(0, maxW - nextWest)),
+      north: nextNorth,
+      south: roundHalf(Math.max(0, maxN - nextNorth)),
+    });
+  };
+
+  const centerWholeBuilding = () => {
+    if (!onUpdateSetbacks) return;
+    onBeforeCommit?.();
+    const remX = Math.max(0, plotW - buildW);
+    const remY = Math.max(0, plotH - buildH);
+    const wSb = roundHalf(remX / 2);
+    const nSb = roundHalf(remY / 2);
+    onUpdateSetbacks({
+      enabled: true,
+      west: wSb,
+      east: roundHalf(Math.max(0, remX - wSb)),
+      north: nSb,
+      south: roundHalf(Math.max(0, remY - nSb)),
+    });
+  };
+
+  const applyVastuIdealSetbacks = () => {
+    if (!onUpdateSetbacks) return;
+    onBeforeCommit?.();
+    const remX = Math.max(0, plotW - buildW);
+    const remY = Math.max(0, plotH - buildH);
+    const wSb = roundHalf(remX * 0.35);
+    const nSb = roundHalf(remY * 0.65);
+    onUpdateSetbacks({
+      enabled: true,
+      west: wSb,
+      east: roundHalf(Math.max(0, remX - wSb)),
+      north: nSb,
+      south: roundHalf(Math.max(0, remY - nSb)),
+    });
+  };
+
+  const rotateOrFlipSingleRoom = (roomId, action = 'cw') => {
+    const rm = resolvedRooms.find((r) => r.id === roomId);
+    if (!rm || !onUpdateRooms) return;
+    onBeforeCommit?.();
+    const nextPoly = transformRoomPoly(rm.poly, action, buildW, buildH);
+    const nb = getPolyBounds(nextPoly);
+    const lp = getPolyLabelPoint(nextPoly);
+    const z = zoneFromCenterPct((lp.x / Math.max(1, buildW)) * 100, (lp.y / Math.max(1, buildH)) * 100);
+    onUpdateRooms({
+      ...buildAllFreezeMap(roomId),
+      [roomId]: {
+        poly: nextPoly,
+        customX: nb.x,
+        customY: nb.y,
+        customW: nb.w,
+        customH: nb.h,
+        length: nb.w,
+        breadth: nb.h,
+        area: Math.round(getPolyArea(nextPoly)),
+        zone: z,
+      },
+    });
+  };
+
+  const applyGroupTransform = (action, opts = {}) => {
+    if (selectedItems.length === 0) return;
+    onBeforeCommit?.();
+    if (selectedRoomIds.length > 0 && onUpdateRooms) {
+      const patches = transformGroupRooms({
+        rooms: resolvedRooms,
+        roomIds: selectedRoomIds,
+        action,
+        buildW,
+        buildH,
+        scaleX: opts.scaleX || 1,
+        scaleY: opts.scaleY || 1,
+      });
+      if (Object.keys(patches).length > 0) {
+        onUpdateRooms({ ...buildAllFreezeMap(null), ...patches });
+      }
+    }
+    // Also rotate/flip selected columns & openings around the selected rooms group center (or building center)
+    const isRotOrFlip = ['cw', 'ccw', '180', 'flipH', 'flipV'].includes(action);
+    if (isRotOrFlip && (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0)) {
+      const pivotX = multiGroupBounds ? multiGroupBounds.x + multiGroupBounds.w / 2 : buildW / 2;
+      const pivotY = multiGroupBounds ? multiGroupBounds.y + multiGroupBounds.h / 2 : buildH / 2;
+      const mapLocalFt = (xFt, yFt) => {
+        const dx = xFt - pivotX;
+        const dy = yFt - pivotY;
+        let nx = xFt, ny = yFt;
+        if (action === 'cw') { nx = pivotX - dy; ny = pivotY + dx; }
+        else if (action === 'ccw') { nx = pivotX + dy; ny = pivotY - dx; }
+        else if (action === '180') { nx = pivotX - dx; ny = pivotY - dy; }
+        else if (action === 'flipH') { nx = pivotX - dx; ny = yFt; }
+        else if (action === 'flipV') { nx = xFt; ny = pivotY - dy; }
+        return { x: Math.max(0, Math.min(buildW, roundHalf(nx))), y: Math.max(0, Math.min(buildH, roundHalf(ny))) };
+      };
+      patchExtras((prev) => {
+        const next = { ...prev };
+        if (selectedColumnIds.length > 0) {
+          const idSet = new Set(selectedColumnIds);
+          next.columns = activeColumns.map((c) => {
+            if (!idSet.has(c.id)) return c;
+            const m = mapLocalFt(((c.xPct ?? 0) / 100) * buildW, ((c.yPct ?? 0) / 100) * buildH);
+            return { ...c, xPct: Number(((m.x / Math.max(1, buildW)) * 100).toFixed(2)), yPct: Number(((m.y / Math.max(1, buildH)) * 100).toFixed(2)) };
+          });
+        }
+        if (selectedOpeningIds.length > 0) {
+          const idSet = new Set(selectedOpeningIds);
+          next.openings = (prev.openings || []).map((o) => {
+            if (!idSet.has(o.id)) return o;
+            const m = mapLocalFt(((o.xPct ?? 50) / 100) * buildW, ((o.yPct ?? 50) / 100) * buildH);
+            const curDir = typeof o.dir === 'number' ? o.dir : (o.orient === 'V' ? 1 : 0);
+            const nextDir = action === 'cw' ? (curDir + 1) % 4 : action === 'ccw' ? (curDir + 3) % 4 : action === '180' ? (curDir + 2) % 4 : curDir;
+            const nextOrient = (action === 'cw' || action === 'ccw') ? (o.orient === 'V' ? 'H' : 'V') : o.orient;
+            return { ...o, xPct: Number(((m.x / Math.max(1, buildW)) * 100).toFixed(1)), yPct: Number(((m.y / Math.max(1, buildH)) * 100).toFixed(1)), dir: nextDir, orient: nextOrient };
+          });
+        }
+        if (selectedPropIds.length > 0) {
+          const idSet = new Set(selectedPropIds);
+          const deltaDeg = action === 'cw' ? 90 : action === 'ccw' ? 270 : action === '180' ? 180 : 0;
+          next.props = (prev.props || []).map((pr) => (idSet.has(pr.id) ? { ...pr, rot: ((pr.rot || 0) + deltaDeg) % 360 } : pr));
+        }
+        return next;
+      });
+    }
+  };
+
+  const adjustSelectedRoomsDimensions = (dwFt, dhFt) => {
+    if (selectedRoomIds.length === 0 || !onUpdateRooms) return;
+    onBeforeCommit?.();
+    const patches = { ...buildAllFreezeMap(null) };
+    selectedRoomObjs.forEach((rm) => {
+      const nw = Math.max(2.5, Math.min(buildW - rm.xFt, roundHalf(rm.wFt + dwFt)));
+      const nh = Math.max(2.5, Math.min(buildH - rm.yFt, roundHalf(rm.hFt + dhFt)));
+      const sx = nw / Math.max(0.5, rm.wFt);
+      const sy = nh / Math.max(0.5, rm.hFt);
+      const nextPoly = rm.poly.map((p) => ({
+        x: Math.max(0, Math.min(buildW, roundHalf(rm.xFt + (p.x - rm.xFt) * sx))),
+        y: Math.max(0, Math.min(buildH, roundHalf(rm.yFt + (p.y - rm.yFt) * sy))),
+      }));
+      const nb = getPolyBounds(nextPoly);
+      patches[rm.id] = {
+        poly: nextPoly,
+        customX: nb.x,
+        customY: nb.y,
+        customW: nb.w,
+        customH: nb.h,
+        length: nb.w,
+        breadth: nb.h,
+        area: Math.round(getPolyArea(nextPoly)),
+      };
+    });
+    onUpdateRooms(patches);
+  };
+
+  const nudgeSelectedItems = (dxFt, dyFt) => {
+    if (wholePlanMode && selectedItems.length === 0) {
+      nudgeWholeBuilding(dxFt, dyFt);
+      return;
+    }
+    if (selectedItems.length === 0) return;
+    onBeforeCommit?.();
+    if (selectedRoomIds.length > 0 && onUpdateRooms) {
+      // Clamp shift so the whole selected rooms block stays inside buildW × buildH
+      const gb = getRoomsGroupBounds(selectedRoomObjs);
+      const cdx = Math.max(-gb.x, Math.min(buildW - gb.maxX, roundHalf(dxFt)));
+      const cdy = Math.max(-gb.y, Math.min(buildH - gb.maxY, roundHalf(dyFt)));
+      const patches = { ...buildAllFreezeMap(null) };
+      selectedRoomObjs.forEach((rm) => {
+        const movedPoly = rm.poly.map((pt) => ({
+          x: Math.max(0, Math.min(buildW, roundHalf(pt.x + cdx))),
+          y: Math.max(0, Math.min(buildH, roundHalf(pt.y + cdy))),
+        }));
+        const nb = getPolyBounds(movedPoly);
+        const lp = getPolyLabelPoint(movedPoly);
+        patches[rm.id] = {
+          poly: movedPoly,
+          customX: nb.x,
+          customY: nb.y,
+          customW: nb.w,
+          customH: nb.h,
+          length: nb.w,
+          breadth: nb.h,
+          area: Math.round(getPolyArea(movedPoly)),
+          zone: zoneFromCenterPct((lp.x / Math.max(1, buildW)) * 100, (lp.y / Math.max(1, buildH)) * 100),
+        };
+      });
+      onUpdateRooms(patches);
+    }
+    if (selectedSiteBoxIds.length > 0) {
+      selectedSiteBoxIds.forEach((bk) => nudgeSiteBox(bk, dxFt, dyFt));
+    }
+    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0) {
+      const dxBuildPct = (dxFt / Math.max(1, buildW)) * 100;
+      const dyBuildPct = (dyFt / Math.max(1, buildH)) * 100;
+      const dxPlotPct = (dxFt / Math.max(1, plotW)) * 100;
+      const dyPlotPct = (dyFt / Math.max(1, plotH)) * 100;
+      patchExtras((prev) => {
+        const next = { ...prev };
+        if (selectedColumnIds.length > 0) {
+          const s = new Set(selectedColumnIds);
+          next.columns = activeColumns.map((c) =>
+            s.has(c.id) ? { ...c, xPct: Math.max(0, Math.min(100, Number(((c.xPct ?? 0) + dxBuildPct).toFixed(2)))), yPct: Math.max(0, Math.min(100, Number(((c.yPct ?? 0) + dyBuildPct).toFixed(2)))) } : c
+          );
+        }
+        if (selectedOpeningIds.length > 0) {
+          const s = new Set(selectedOpeningIds);
+          next.openings = (prev.openings || []).map((o) =>
+            s.has(o.id) ? { ...o, xPct: Math.max(0, Math.min(100, Number(((o.xPct ?? 50) + dxBuildPct).toFixed(1)))), yPct: Math.max(0, Math.min(100, Number(((o.yPct ?? 50) + dyBuildPct).toFixed(1)))) } : o
+          );
+        }
+        if (selectedPropIds.length > 0) {
+          const s = new Set(selectedPropIds);
+          next.props = (prev.props || []).map((pr) =>
+            s.has(pr.id) ? { ...pr, xPct: Math.max(2, Math.min(98, Number(((pr.xPct ?? 50) + dxPlotPct).toFixed(1)))), yPct: Math.max(2, Math.min(98, Number(((pr.yPct ?? 50) + dyPlotPct).toFixed(1)))) } : pr
+          );
+        }
+        if (selectedSubLineIds.length > 0) {
+          const s = new Set(selectedSubLineIds);
+          next.subLines = (prev.subLines || []).map((sl) =>
+            s.has(sl.id)
+              ? {
+                  ...sl,
+                  x1Pct: Math.max(1, Math.min(99, Number((sl.x1Pct + dxPlotPct).toFixed(1)))),
+                  y1Pct: Math.max(1, Math.min(99, Number((sl.y1Pct + dyPlotPct).toFixed(1)))),
+                  x2Pct: Math.max(1, Math.min(99, Number((sl.x2Pct + dxPlotPct).toFixed(1)))),
+                  y2Pct: Math.max(1, Math.min(99, Number((sl.y2Pct + dyPlotPct).toFixed(1)))),
+                }
+              : sl
+          );
+        }
+        return next;
+      });
+    }
+  };
+
   const rotateSelected = () => {
-    if (!selection) return;
+    if (wholePlanMode && selectedItems.length === 0) {
+      applyWholePlanTransform('cw');
+      return;
+    }
+    if (selectedItems.length === 0) return;
+    if (isMultiSelected) {
+      applyGroupTransform('cw');
+      return;
+    }
+    if (selection.kind === 'room') {
+      rotateOrFlipSingleRoom(selection.id, 'cw');
+      return;
+    }
+    if (selection.kind === 'sitebox') {
+      transformSiteBox(selection.id, 'cw');
+      return;
+    }
     onBeforeCommit?.();
     if (selection.kind === 'opening') {
       patchExtras((prev) => ({
@@ -580,27 +1213,132 @@ export default function VastuFloorPlanDrawing({
     }
   };
 
-  const deleteSelected = () => {
-    if (!selection) return;
-    onBeforeCommit?.();
-    if (selection.kind === 'opening') {
-      patchExtras((prev) => ({ ...prev, openings: (prev.openings || []).filter((o) => o.id !== selection.id) }));
-    } else if (selection.kind === 'prop') {
-      patchExtras((prev) => ({ ...prev, props: (prev.props || []).filter((pr) => pr.id !== selection.id) }));
-    } else if (selection.kind === 'subline') {
-      patchExtras((prev) => ({ ...prev, subLines: (prev.subLines || []).filter((sl) => sl.id !== selection.id) }));
-    } else if (selection.kind === 'room' && onDeleteRoom) {
-      onDeleteRoom(selection.id);
+  const duplicateSelectedItems = () => {
+    if (selectedItems.length === 0) return;
+    const nextSel = [];
+    if (selectedRoomIds.length > 0) {
+      if (onDuplicateRooms) {
+        const newIds = onDuplicateRooms(selectedRoomIds);
+        (newIds || []).forEach((id) => nextSel.push({ kind: 'room', id }));
+      } else if (onDuplicateRoom) {
+        selectedRoomIds.forEach((rid) => {
+          const nid = onDuplicateRoom(rid);
+          if (nid) nextSel.push({ kind: 'room', id: nid });
+        });
+      }
     }
-    setSelection(null);
+    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0) {
+      onBeforeCommit?.();
+      const stamp = Date.now().toString(36).slice(-4);
+      patchExtras((prev) => {
+        const next = { ...prev };
+        if (selectedColumnIds.length > 0) {
+          const newCols = activeColumns
+            .filter((c) => selectedColumnIds.includes(c.id))
+            .map((c, idx) => {
+              const id = `col_${stamp}_${idx}`;
+              nextSel.push({ kind: 'column', id });
+              return { ...c, id, label: `C${activeColumns.length + idx + 1}`, xPct: Math.min(96, (c.xPct ?? 20) + 5), yPct: Math.min(96, (c.yPct ?? 20) + 5) };
+            });
+          next.columns = [...activeColumns, ...newCols];
+        }
+        if (selectedOpeningIds.length > 0) {
+          const newOps = (prev.openings || [])
+            .filter((o) => selectedOpeningIds.includes(o.id))
+            .map((o, idx) => {
+              const id = `${o.kind}_${stamp}_${idx}`;
+              nextSel.push({ kind: 'opening', id });
+              return { ...o, id, xPct: Math.min(96, (o.xPct ?? 50) + 5), yPct: Math.min(96, (o.yPct ?? 50) + 5) };
+            });
+          next.openings = [...(prev.openings || []), ...newOps];
+        }
+        if (selectedPropIds.length > 0) {
+          const newProps = (prev.props || [])
+            .filter((pr) => selectedPropIds.includes(pr.id))
+            .map((pr, idx) => {
+              const id = `prop_${pr.propType}_${stamp}_${idx}`;
+              nextSel.push({ kind: 'prop', id });
+              return { ...pr, id, xPct: Math.min(95, (pr.xPct ?? 50) + 4), yPct: Math.min(95, (pr.yPct ?? 50) + 4) };
+            });
+          next.props = [...(prev.props || []), ...newProps];
+        }
+        return next;
+      });
+    }
+    if (nextSel.length > 0) setSelectedItems(nextSel);
+  };
+
+  const deleteSelected = () => {
+    if (selectedItems.length === 0) return;
+    onBeforeCommit?.();
+    if (selectedRoomIds.length > 0) {
+      if (onDeleteRooms) onDeleteRooms(selectedRoomIds);
+      else if (onDeleteRoom) selectedRoomIds.forEach((id) => onDeleteRoom(id));
+    }
+    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0) {
+      const colSet = new Set(selectedColumnIds);
+      const opSet = new Set(selectedOpeningIds);
+      const prSet = new Set(selectedPropIds);
+      const slSet = new Set(selectedSubLineIds);
+      patchExtras((prev) => ({
+        ...prev,
+        ...(colSet.size > 0 ? { columns: activeColumns.filter((c) => !colSet.has(c.id)) } : {}),
+        ...(opSet.size > 0 ? { openings: (prev.openings || []).filter((o) => !opSet.has(o.id)) } : {}),
+        ...(prSet.size > 0 ? { props: (prev.props || []).filter((pr) => !prSet.has(pr.id)) } : {}),
+        ...(slSet.size > 0 ? { subLines: (prev.subLines || []).filter((sl) => !slSet.has(sl.id)) } : {}),
+      }));
+    }
+    setSelectedItems([]);
+  };
+
+  const handleItemPointerDown = (e, kind, id, singleDragPayload) => {
+    if (measureMode) return;
+    if (shapeSculptTool && selectedRoomId) {
+      startDrag(e, { type: 'room-sculpt', roomId: selectedRoomId, sculptOp: shapeSculptTool });
+      return;
+    }
+    if (shapeSculptTool && selectedSiteBoxKey) {
+      startDrag(e, { type: 'sitebox-sculpt', boxKey: selectedSiteBoxKey, sculptOp: shapeSculptTool });
+      return;
+    }
+    if (wholePlanMode) {
+      startDrag(e, { type: 'whole-build-move' });
+      return;
+    }
+    const additive = e.shiftKey || multiSelectMode;
+    const alreadyIn = isItemSelected(kind, id);
+    if (additive) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (alreadyIn) {
+        setSelectedItems((prev) => prev.filter((s) => !(s.kind === kind && s.id === id)));
+      } else {
+        setSelectedItems((prev) => [...prev, { kind, id }]);
+      }
+      return;
+    }
+    if (alreadyIn && selectedItems.length > 1) {
+      startDrag(e, { type: 'group-move', groupItems: selectedItems });
+      return;
+    }
+    setSelectedItems([{ kind, id }]);
+    if (singleDragPayload) {
+      startDrag(e, singleDragPayload);
+    }
   };
 
   const buildAllFreezeMap = (excludeId) => {
     const map = {};
     resolvedRooms.forEach((r) => {
       if (r.id === excludeId) return;
-      if (!r.isCustom) {
-        map[r.id] = { customX: roundHalf(r.xFt), customY: roundHalf(r.yFt), customW: roundHalf(r.wFt), customH: roundHalf(r.hFt) };
+      if (!r.isCustom || !Array.isArray(r.poly)) {
+        map[r.id] = {
+          poly: r.poly,
+          customX: roundHalf(r.xFt),
+          customY: roundHalf(r.yFt),
+          customW: roundHalf(r.wFt),
+          customH: roundHalf(r.hFt),
+        };
       }
     });
     return map;
@@ -609,27 +1347,57 @@ export default function VastuFloorPlanDrawing({
   const startDrag = (e, payload) => {
     e.preventDefault();
     e.stopPropagation();
-    onBeforeCommit?.();
-    const p = clientToSvg(e.clientX, e.clientY);
+    if (payload.type !== 'marquee') onBeforeCommit?.();
+    const pRaw = clientToSvg(e.clientX, e.clientY);
+    const pBuild = toBuildLocalSvg(pRaw);
 
     const snapAll = {};
+    const allPolys = [];
     resolvedRooms.forEach((r) => {
-      snapAll[r.id] = { x: roundHalf(r.xFt), y: roundHalf(r.yFt), w: roundHalf(r.wFt), h: roundHalf(r.hFt), zone: r.liveZone };
+      snapAll[r.id] = {
+        x: roundHalf(r.xFt),
+        y: roundHalf(r.yFt),
+        w: roundHalf(r.wFt),
+        h: roundHalf(r.hFt),
+        area: r.area,
+        poly: r.poly.map((pt) => ({ x: pt.x, y: pt.y })),
+        zone: r.liveZone,
+      };
+      allPolys.push({
+        id: r.id,
+        poly: r.poly.map((pt) => ({ x: pt.x, y: pt.y })),
+      });
     });
 
     setSnapGuides({ v: [], h: [] });
     setSwapTargetId(null);
     setDragState({
       ...payload,
-      startSvgX: p.x,
-      startSvgY: p.y,
+      startSvgX: pRaw.x,
+      startSvgY: pRaw.y,
+      startBuildSvgX: pBuild.x,
+      startBuildSvgY: pBuild.y,
+      startPlanRot: planRotation,
+      startRotateAngle: Math.atan2(pRaw.y - bCy, pRaw.x - bCx) * (180 / Math.PI),
+      startSetbacks: { ...setbacks },
       pxPerFtSnapshot: pxPerFt,
       startPlotW: plotW,
       startPlotH: plotH,
       startBuildW: buildW,
       startBuildH: buildH,
       allSnap: snapAll,
-      freezeMap: payload.roomId ? buildAllFreezeMap(payload.roomId) : {},
+      allPolys,
+      startColumns: activeColumns.map((c) => ({ ...c })),
+      startOpenings: openings.map((o) => ({ ...o })),
+      startProps: propsList.map((pr) => ({ ...pr })),
+      startSubLines: subLines.map((sl) => ({ ...sl })),
+      startSiteBoxes: Object.fromEntries(
+        allSiteBoxes.map((sb) => [
+          sb.key,
+          { x: sb.xFt, y: sb.yFt, w: sb.wFt, h: sb.hFt, poly: sb.poly.map((pt) => ({ x: pt.x, y: pt.y })) },
+        ])
+      ),
+      freezeMap: payload.roomId ? buildAllFreezeMap(payload.roomId) : buildAllFreezeMap(null),
     });
   };
 
@@ -638,8 +1406,15 @@ export default function VastuFloorPlanDrawing({
     const ys = [0, bH];
     Object.entries(allSnap || {}).forEach(([id, box]) => {
       if (id === excludeRoomId) return;
-      xs.push(box.x, box.x + box.w);
-      ys.push(box.y, box.y + box.h);
+      if (Array.isArray(box.poly) && box.poly.length >= 4) {
+        box.poly.forEach((pt) => {
+          xs.push(pt.x);
+          ys.push(pt.y);
+        });
+      } else {
+        xs.push(box.x, box.x + box.w);
+        ys.push(box.y, box.y + box.h);
+      }
     });
     return { xs, ys };
   };
@@ -648,10 +1423,200 @@ export default function VastuFloorPlanDrawing({
     if (!dragState) return;
     e.preventDefault();
     const p = clientToSvg(e.clientX, e.clientY);
+    const pBuild = dragState.startPlanRot ? rotatePointAround(p, bCx, bCy, -dragState.startPlanRot) : p;
     const rawDxFt = (p.x - dragState.startSvgX) / dragState.pxPerFtSnapshot;
     const rawDyFt = (p.y - dragState.startSvgY) / dragState.pxPerFtSnapshot;
+    const rawBuildDxFt = (pBuild.x - (dragState.startBuildSvgX ?? dragState.startSvgX)) / dragState.pxPerFtSnapshot;
+    const rawBuildDyFt = (pBuild.y - (dragState.startBuildSvgY ?? dragState.startSvgY)) / dragState.pxPerFtSnapshot;
     const dxFtInt = Math.round(rawDxFt);
     const dyFtInt = Math.round(rawDyFt);
+
+    // 0A. Marquee Drag-Box Multi-Selection
+    if (dragState.type === 'marquee') {
+      const mx = Math.min(dragState.startSvgX, p.x);
+      const my = Math.min(dragState.startSvgY, p.y);
+      const mw = Math.abs(p.x - dragState.startSvgX);
+      const mh = Math.abs(p.y - dragState.startSvgY);
+      setMarqueeBox({ x: mx, y: my, w: mw, h: mh });
+      return;
+    }
+
+    // 0A2. Direct Shape Sculpt (+ Extend / - Cut Rectangle Boolean Drag for L, T, U, Any Shape!)
+    if (dragState.type === 'room-sculpt') {
+      const x1 = Math.max(0, Math.min(dragState.startBuildW, roundHalf((dragState.startBuildSvgX - bX) / dragState.pxPerFtSnapshot)));
+      const y1 = Math.max(0, Math.min(dragState.startBuildH, roundHalf((dragState.startBuildSvgY - bY) / dragState.pxPerFtSnapshot)));
+      const x2 = Math.max(0, Math.min(dragState.startBuildW, roundHalf((pBuild.x - bX) / dragState.pxPerFtSnapshot)));
+      const y2 = Math.max(0, Math.min(dragState.startBuildH, roundHalf((pBuild.y - bY) / dragState.pxPerFtSnapshot)));
+      setSculptRect({ x1, y1, x2, y2, space: 'build' });
+      return;
+    }
+    if (dragState.type === 'sitebox-sculpt') {
+      const x1 = Math.max(0, Math.min(dragState.startPlotW, roundHalf((dragState.startSvgX - plotX) / dragState.pxPerFtSnapshot)));
+      const y1 = Math.max(0, Math.min(dragState.startPlotH, roundHalf((dragState.startSvgY - plotY) / dragState.pxPerFtSnapshot)));
+      const x2 = Math.max(0, Math.min(dragState.startPlotW, roundHalf((p.x - plotX) / dragState.pxPerFtSnapshot)));
+      const y2 = Math.max(0, Math.min(dragState.startPlotH, roundHalf((p.y - plotY) / dragState.pxPerFtSnapshot)));
+      setSculptRect({ x1, y1, x2, y2, space: 'plot' });
+      return;
+    }
+
+    // 0B. Whole Building Move Inside Plot (Updates all 4 Setbacks live!)
+    if (dragState.type === 'whole-build-move' && onUpdateSetbacks) {
+      const maxW = Math.max(0, dragState.startPlotW - dragState.startBuildW);
+      const maxN = Math.max(0, dragState.startPlotH - dragState.startBuildH);
+      const nextWest = Math.max(0, Math.min(maxW, roundHalf((Number(dragState.startSetbacks?.west) || 0) + rawDxFt)));
+      const nextNorth = Math.max(0, Math.min(maxN, roundHalf((Number(dragState.startSetbacks?.north) || 0) + rawDyFt)));
+      onUpdateSetbacks({
+        enabled: true,
+        west: nextWest,
+        east: roundHalf(Math.max(0, maxW - nextWest)),
+        north: nextNorth,
+        south: roundHalf(Math.max(0, maxN - nextNorth)),
+      });
+      return;
+    }
+
+    // 0C. Whole Building Free-Angle Rotate Handle Drag (Shift snaps to 15° increments!)
+    if (dragState.type === 'whole-build-rotate') {
+      const curAngle = Math.atan2(p.y - bCy, p.x - bCx) * (180 / Math.PI);
+      let nextDeg = (dragState.startPlanRot || 0) + (curAngle - dragState.startRotateAngle);
+      if (e.shiftKey) nextDeg = Math.round(nextDeg / 15) * 15;
+      else nextDeg = Math.round(nextDeg);
+      const norm = ((nextDeg % 360) + 360) % 360;
+      patchExtras((prev) => ({ ...prev, planRotation: norm }));
+      return;
+    }
+
+    // 0D. Multi-Select Group Move (Moves ALL selected rooms, pillars, openings, props & sublines together!)
+    if (dragState.type === 'group-move') {
+      const gItems = dragState.groupItems || [];
+      const gRoomIds = gItems.filter((s) => s.kind === 'room').map((s) => s.id);
+      const gColIds = new Set(gItems.filter((s) => s.kind === 'column').map((s) => s.id));
+      const gOpIds = new Set(gItems.filter((s) => s.kind === 'opening').map((s) => s.id));
+      const gPropIds = new Set(gItems.filter((s) => s.kind === 'prop').map((s) => s.id));
+      const gSubIds = new Set(gItems.filter((s) => s.kind === 'subline').map((s) => s.id));
+      const gSiteBoxIds = gItems.filter((s) => s.kind === 'sitebox').map((s) => s.id);
+
+      if (gSiteBoxIds.length > 0 && dragState.startSiteBoxes) {
+        gSiteBoxIds.forEach((bk) => {
+          const snap = dragState.startSiteBoxes[bk];
+          if (!snap) return;
+          const sdx = Math.max(-snap.x, Math.min(dragState.startPlotW - (snap.x + snap.w), roundHalf(rawDxFt)));
+          const sdy = Math.max(-snap.y, Math.min(dragState.startPlotH - (snap.y + snap.h), roundHalf(rawDyFt)));
+          const movedPoly = snap.poly.map((pt) => ({
+            x: Math.max(0, Math.min(dragState.startPlotW, roundHalf(pt.x + sdx))),
+            y: Math.max(0, Math.min(dragState.startPlotH, roundHalf(pt.y + sdy))),
+          }));
+          commitSiteBoxPoly(bk, movedPoly);
+        });
+      }
+
+      let shiftBuildX = roundHalf(rawBuildDxFt);
+      let shiftBuildY = roundHalf(rawBuildDyFt);
+
+      if (gRoomIds.length > 0 && onUpdateRooms) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        gRoomIds.forEach((rid) => {
+          const snap = dragState.allSnap[rid];
+          if (!snap) return;
+          if (snap.x < minX) minX = snap.x;
+          if (snap.y < minY) minY = snap.y;
+          if (snap.x + snap.w > maxX) maxX = snap.x + snap.w;
+          if (snap.y + snap.h > maxY) maxY = snap.y + snap.h;
+        });
+        shiftBuildX = Math.max(-minX, Math.min(dragState.startBuildW - maxX, shiftBuildX));
+        shiftBuildY = Math.max(-minY, Math.min(dragState.startBuildH - maxY, shiftBuildY));
+
+        const patches = { ...dragState.freezeMap };
+        gRoomIds.forEach((rid) => {
+          const snap = dragState.allSnap[rid];
+          if (!snap) return;
+          const basePoly = snap.poly || rectToPoly(snap.x, snap.y, snap.w, snap.h);
+          const movedPoly = basePoly.map((pt) => ({
+            x: Math.max(0, Math.min(dragState.startBuildW, roundHalf(pt.x + shiftBuildX))),
+            y: Math.max(0, Math.min(dragState.startBuildH, roundHalf(pt.y + shiftBuildY))),
+          }));
+          const nb = getPolyBounds(movedPoly);
+          const lp = getPolyLabelPoint(movedPoly);
+          patches[rid] = {
+            poly: movedPoly,
+            customX: nb.x,
+            customY: nb.y,
+            customW: nb.w,
+            customH: nb.h,
+            length: nb.w,
+            breadth: nb.h,
+            area: Math.round(getPolyArea(movedPoly)),
+            zone: zoneFromCenterPct((lp.x / Math.max(1, dragState.startBuildW)) * 100, (lp.y / Math.max(1, dragState.startBuildH)) * 100),
+          };
+        });
+        onUpdateRooms(patches);
+      }
+
+      if (gColIds.size > 0 || gOpIds.size > 0 || gPropIds.size > 0 || gSubIds.size > 0) {
+        const dBuildXPct = (shiftBuildX / Math.max(1, dragState.startBuildW)) * 100;
+        const dBuildYPct = (shiftBuildY / Math.max(1, dragState.startBuildH)) * 100;
+        const dPlotXPct = (rawDxFt / Math.max(1, dragState.startPlotW)) * 100;
+        const dPlotYPct = (rawDyFt / Math.max(1, dragState.startPlotH)) * 100;
+        patchExtras((prev) => ({
+          ...prev,
+          ...(gColIds.size > 0
+            ? {
+                columns: (dragState.startColumns || activeColumns).map((c) =>
+                  gColIds.has(c.id)
+                    ? {
+                        ...c,
+                        xPct: Math.max(0, Math.min(100, Number(((c.xPct ?? 0) + dBuildXPct).toFixed(2)))),
+                        yPct: Math.max(0, Math.min(100, Number(((c.yPct ?? 0) + dBuildYPct).toFixed(2)))),
+                      }
+                    : c
+                ),
+              }
+            : {}),
+          ...(gOpIds.size > 0
+            ? {
+                openings: (dragState.startOpenings || openings).map((o) =>
+                  gOpIds.has(o.id)
+                    ? {
+                        ...o,
+                        xPct: Math.max(0, Math.min(100, Number(((o.xPct ?? 50) + dBuildXPct).toFixed(1)))),
+                        yPct: Math.max(0, Math.min(100, Number(((o.yPct ?? 50) + dBuildYPct).toFixed(1)))),
+                      }
+                    : o
+                ),
+              }
+            : {}),
+          ...(gPropIds.size > 0
+            ? {
+                props: (dragState.startProps || propsList).map((pr) =>
+                  gPropIds.has(pr.id)
+                    ? {
+                        ...pr,
+                        xPct: Math.max(2, Math.min(98, Number(((pr.xPct ?? 50) + dPlotXPct).toFixed(1)))),
+                        yPct: Math.max(2, Math.min(98, Number(((pr.yPct ?? 50) + dPlotYPct).toFixed(1)))),
+                      }
+                    : pr
+                ),
+              }
+            : {}),
+          ...(gSubIds.size > 0
+            ? {
+                subLines: (dragState.startSubLines || subLines).map((sl) =>
+                  gSubIds.has(sl.id)
+                    ? {
+                        ...sl,
+                        x1Pct: Math.max(1, Math.min(99, Number((sl.x1Pct + dPlotXPct).toFixed(1)))),
+                        y1Pct: Math.max(1, Math.min(99, Number((sl.y1Pct + dPlotYPct).toFixed(1)))),
+                        x2Pct: Math.max(1, Math.min(99, Number((sl.x2Pct + dPlotXPct).toFixed(1)))),
+                        y2Pct: Math.max(1, Math.min(99, Number((sl.y2Pct + dPlotYPct).toFixed(1)))),
+                      }
+                    : sl
+                ),
+              }
+            : {}),
+        }));
+      }
+      return;
+    }
 
     // 1. Plot & Build Outer Walls
     if (dragState.type === 'plot-east' && onUpdatePlotSize) {
@@ -663,31 +1628,32 @@ export default function VastuFloorPlanDrawing({
       return;
     }
     if (dragState.type === 'build-east' && onUpdateBuildSize) {
-      onUpdateBuildSize(Math.max(12, Math.min(dragState.startPlotW - 2, dragState.startBuildW + dxFtInt)), dragState.startBuildH);
+      onUpdateBuildSize(Math.max(12, Math.min(dragState.startPlotW - 2, dragState.startBuildW + Math.round(rawBuildDxFt))), dragState.startBuildH);
       return;
     }
     if (dragState.type === 'build-west' && onUpdateBuildSize) {
-      onUpdateBuildSize(Math.max(12, Math.min(dragState.startPlotW - 2, dragState.startBuildW - dxFtInt)), dragState.startBuildH);
+      onUpdateBuildSize(Math.max(12, Math.min(dragState.startPlotW - 2, dragState.startBuildW - Math.round(rawBuildDxFt))), dragState.startBuildH);
       return;
     }
     if (dragState.type === 'build-south' && onUpdateBuildSize) {
-      onUpdateBuildSize(dragState.startBuildW, Math.max(12, Math.min(dragState.startPlotH - 2, dragState.startBuildH + dyFtInt)));
+      onUpdateBuildSize(dragState.startBuildW, Math.max(12, Math.min(dragState.startPlotH - 2, dragState.startBuildH + Math.round(rawBuildDyFt))));
       return;
     }
     if (dragState.type === 'build-north' && onUpdateBuildSize) {
-      onUpdateBuildSize(dragState.startBuildW, Math.max(12, Math.min(dragState.startPlotH - 2, dragState.startBuildH - dyFtInt)));
+      onUpdateBuildSize(dragState.startBuildW, Math.max(12, Math.min(dragState.startPlotH - 2, dragState.startBuildH - Math.round(rawBuildDyFt))));
       return;
     }
 
     // 2. Utility Markers (BORE / SUMP / SEPTIC / OHT)
     if (dragState.type === 'utility-drag') {
       const isOht = dragState.utilKey === 'oht';
+      const refPt = isOht ? pBuild : p;
       const refX = isOht ? bX : plotX;
       const refY = isOht ? bY : plotY;
       const refW = isOht ? bRectW : plotRectW;
       const refH = isOht ? bRectH : plotRectH;
-      const xPct = Math.max(3, Math.min(97, Number((((p.x - refX) / refW) * 100).toFixed(1))));
-      const yPct = Math.max(3, Math.min(97, Number((((p.y - refY) / refH) * 100).toFixed(1))));
+      const xPct = Math.max(3, Math.min(97, Number((((refPt.x - refX) / refW) * 100).toFixed(1))));
+      const yPct = Math.max(3, Math.min(97, Number((((refPt.y - refY) / refH) * 100).toFixed(1))));
       patchExtras((prev) => ({
         ...prev,
         utilitiesPos: { ...(prev.utilitiesPos || {}), [dragState.utilKey]: { xPct, yPct } },
@@ -700,71 +1666,95 @@ export default function VastuFloorPlanDrawing({
       return;
     }
 
-    // 3. Site Boxes (Portico, Parking, External Stairs) — Move + ALL 4-Side Independent Resize + Live Direction & Header Sync!
-    if (dragState.type === 'sitebox-drag' || dragState.type === 'sitebox-edge') {
-      let nextX = dragState.startXFt;
-      let nextY = dragState.startYFt;
-      let nextW = dragState.startWFt;
-      let nextH = dragState.startHFt;
+    // 3. Site Boxes (Portico, Parking, External Stairs) — Polygon Move, Sub-Edge L/T/U Drag & 4-Corner Resize + Live Header Sync!
+    if (dragState.type === 'sitebox-drag' || dragState.type === 'sitebox-edge' || dragState.type === 'sitebox-corner') {
+      const snap = dragState.startSiteBoxes?.[dragState.boxKey];
+      if (!snap) return;
 
       if (dragState.type === 'sitebox-drag') {
-        nextX = Math.max(0.1, Math.min(plotW - nextW - 0.1, roundHalf(dragState.startXFt + rawDxFt)));
-        nextY = Math.max(0.1, Math.min(plotH - nextH - 0.1, roundHalf(dragState.startYFt + rawDyFt)));
-      } else {
-        if (dragState.edge === 'right') {
-          nextW = Math.max(2.5, Math.min(plotW - nextX - 0.1, roundHalf(dragState.startWFt + rawDxFt)));
-        } else if (dragState.edge === 'left') {
-          const rightEdge = dragState.startXFt + dragState.startWFt;
-          nextX = Math.max(0.1, Math.min(rightEdge - 2.5, roundHalf(dragState.startXFt + rawDxFt)));
-          nextW = Math.max(2.5, rightEdge - nextX);
-        } else if (dragState.edge === 'bottom') {
-          nextH = Math.max(2.5, Math.min(plotH - nextY - 0.1, roundHalf(dragState.startHFt + rawDyFt)));
-        } else if (dragState.edge === 'top') {
-          const botEdge = dragState.startYFt + dragState.startHFt;
-          nextY = Math.max(0.1, Math.min(botEdge - 2.5, roundHalf(dragState.startYFt + rawDyFt)));
-          nextH = Math.max(2.5, botEdge - nextY);
-        }
+        const sdx = Math.max(-snap.x, Math.min(dragState.startPlotW - (snap.x + snap.w), roundHalf(rawDxFt)));
+        const sdy = Math.max(-snap.y, Math.min(dragState.startPlotH - (snap.y + snap.h), roundHalf(rawDyFt)));
+        const movedPoly = snap.poly.map((pt) => ({
+          x: Math.max(0, Math.min(dragState.startPlotW, roundHalf(pt.x + sdx))),
+          y: Math.max(0, Math.min(dragState.startPlotH, roundHalf(pt.y + sdy))),
+        }));
+        commitSiteBoxPoly(dragState.boxKey, movedPoly);
+        return;
       }
 
-      const cxPct = ((nextX + nextW / 2) / plotW) * 100;
-      const cyPct = ((nextY + nextH / 2) / plotH) * 100;
-      const liveDir = dragState.boxKey === 'portico'
-        ? cardinalSideFromPct(cxPct, cyPct)
-        : (zoneFromCenterPct(cxPct, cyPct) === 'C' ? cardinalSideFromPct(cxPct, cyPct) : zoneFromCenterPct(cxPct, cyPct));
+      if (dragState.type === 'sitebox-corner') {
+        let x1 = snap.x;
+        let y1 = snap.y;
+        let x2 = snap.x + snap.w;
+        let y2 = snap.y + snap.h;
+        const c = dragState.corner;
+        if (c === 'NW' || c === 'SW') x1 = Math.max(0, Math.min(x2 - 2.5, roundHalf(snap.x + rawDxFt)));
+        if (c === 'NE' || c === 'SE') x2 = Math.max(x1 + 2.5, Math.min(dragState.startPlotW, roundHalf(snap.x + snap.w + rawDxFt)));
+        if (c === 'NW' || c === 'NE') y1 = Math.max(0, Math.min(y2 - 2.5, roundHalf(snap.y + rawDyFt)));
+        if (c === 'SW' || c === 'SE') y2 = Math.max(y1 + 2.5, Math.min(dragState.startPlotH, roundHalf(snap.y + snap.h + rawDyFt)));
+        const scaleX = (x2 - x1) / Math.max(0.5, snap.w);
+        const scaleY = (y2 - y1) / Math.max(0.5, snap.h);
+        const scaledPoly = snap.poly.map((pt) => ({
+          x: Math.max(0, Math.min(dragState.startPlotW, roundHalf(x1 + (pt.x - snap.x) * scaleX))),
+          y: Math.max(0, Math.min(dragState.startPlotH, roundHalf(y1 + (pt.y - snap.y) * scaleY))),
+        }));
+        commitSiteBoxPoly(dragState.boxKey, scaledPoly);
+        return;
+      }
 
-      patchExtras((prev) => ({
-        ...prev,
-        siteBoxes: {
-          ...(prev.siteBoxes || {}),
-          [dragState.boxKey]: {
-            ...(prev.siteBoxes?.[dragState.boxKey] || {}),
-            x: roundHalf(nextX),
-            y: roundHalf(nextY),
-            w: roundHalf(nextW),
-            h: roundHalf(nextH),
-          },
-        },
-      }));
+      // sitebox-edge: supports partial-wall L/T/U dragging using dragRoomEdgePolygon in plot coordinates!
+      const isV = dragState.orientation === 'V';
+      const targetCoord = isV
+        ? Math.max(0, Math.min(dragState.startPlotW, roundHalf(dragState.startCoord + rawDxFt)))
+        : Math.max(0, Math.min(dragState.startPlotH, roundHalf(dragState.startCoord + rawDyFt)));
 
-      if (onUpdateSiteBox) {
-        onUpdateSiteBox(dragState.boxKey, {
-          length: Math.max(3, Math.round(Math.max(nextW, nextH))),
-          breadth: Math.max(3, Math.round(Math.min(nextW, nextH))),
-          side: liveDir,
-        });
+      if (Math.abs(targetCoord - dragState.startCoord) < 0.25) {
+        commitSiteBoxPoly(dragState.boxKey, snap.poly);
+        return;
+      }
+
+      const sbPolyUpdates = dragRoomEdgePolygon({
+        rooms: [{ id: dragState.boxKey, poly: snap.poly }],
+        roomId: dragState.boxKey,
+        edgeIdx: dragState.edgeIdx,
+        targetCoord,
+        buildW: dragState.startPlotW,
+        buildH: dragState.startPlotH,
+        mode: 'independent',
+        spanStart: dragState.spanStart,
+        spanEnd: dragState.spanEnd,
+      });
+      if (sbPolyUpdates?.[dragState.boxKey]?.poly) {
+        commitSiteBoxPoly(dragState.boxKey, sbPolyUpdates[dragState.boxKey].poly);
       }
       return;
     }
 
-    // 4. Main Wiring/Plumbing Nodes
+    // 4. Main Wiring/Plumbing Nodes & Draggable Electrical (JB, SB, Lights, Fan, 16A) + Plumbing (WC, SH, WB, GY, SINK, RO, IC) Nodes
+    if (dragState.type === 'mep-node') {
+      const minP = dragState.isOutside ? -14 : 0.5;
+      const maxP = dragState.isOutside ? 114 : 99.5;
+      const xPct = Math.max(minP, Math.min(maxP, Number((((pBuild.x - bX) / bRectW) * 100).toFixed(1))));
+      const yPct = Math.max(minP, Math.min(maxP, Number((((pBuild.y - bY) / bRectH) * 100).toFixed(1))));
+      patchExtras((prev) => ({
+        ...prev,
+        mepOverrides: {
+          ...(prev.mepOverrides || {}),
+          [dragState.mepKey]: { ...(prev.mepOverrides?.[dragState.mepKey] || {}), xPct, yPct },
+        },
+      }));
+      return;
+    }
+
     if (dragState.type === 'wiring-node') {
       const inBuild = dragState.nodeKey === 'db' || dragState.nodeKey === 'elecNode';
+      const refPt = inBuild ? pBuild : p;
       const refX = inBuild ? bX : plotX;
       const refY = inBuild ? bY : plotY;
       const refW = inBuild ? bRectW : plotRectW;
       const refH = inBuild ? bRectH : plotRectH;
-      const xPct = Math.max(2, Math.min(98, Number((((p.x - refX) / refW) * 100).toFixed(1))));
-      const yPct = Math.max(2, Math.min(98, Number((((p.y - refY) / refH) * 100).toFixed(1))));
+      const xPct = Math.max(2, Math.min(98, Number((((refPt.x - refX) / refW) * 100).toFixed(1))));
+      const yPct = Math.max(2, Math.min(98, Number((((refPt.y - refY) / refH) * 100).toFixed(1))));
       patchExtras((prev) => ({
         ...prev,
         wiringNodes: { ...(prev.wiringNodes || {}), [dragState.nodeKey]: { xPct, yPct } },
@@ -789,8 +1779,8 @@ export default function VastuFloorPlanDrawing({
 
     // 6. Openings (Doors / Windows / Vents)
     if (dragState.type === 'opening-drag') {
-      const xPct = Math.max(0, Math.min(100, Number((((p.x - bX) / bRectW) * 100).toFixed(1))));
-      const yPct = Math.max(0, Math.min(100, Number((((p.y - bY) / bRectH) * 100).toFixed(1))));
+      const xPct = Math.max(0, Math.min(100, Number((((pBuild.x - bX) / bRectW) * 100).toFixed(1))));
+      const yPct = Math.max(0, Math.min(100, Number((((pBuild.y - bY) / bRectH) * 100).toFixed(1))));
       const sx = xPct < 3 ? 0 : xPct > 97 ? 100 : xPct;
       const sy = yPct < 3 ? 0 : yPct > 97 ? 100 : yPct;
       patchExtras((prev) => ({
@@ -811,15 +1801,79 @@ export default function VastuFloorPlanDrawing({
       return;
     }
 
-    // 8. Interior Room Move & 4-Edge Independent Resize
-    const SNAP_TOL = 0.85;
+    // 7B. Movable RCC Structural Pillar Drag (snaps gently to perimeter & room walls!)
+    if (dragState.type === 'column-drag') {
+      let colXFt = Math.max(0, Math.min(dragState.startBuildW, roundHalf((pBuild.x - bX) / dragState.pxPerFtSnapshot)));
+      let colYFt = Math.max(0, Math.min(dragState.startBuildH, roundHalf((pBuild.y - bY) / dragState.pxPerFtSnapshot)));
+      const { xs: colSnapXs, ys: colSnapYs } = getSnapTargets(null, dragState.allSnap, dragState.startBuildW, dragState.startBuildH);
+      const vGuides = [];
+      const hGuides = [];
+      for (const tx of colSnapXs) {
+        if (Math.abs(colXFt - tx) <= 0.65) { colXFt = tx; vGuides.push(tx); break; }
+      }
+      for (const ty of colSnapYs) {
+        if (Math.abs(colYFt - ty) <= 0.65) { colYFt = ty; hGuides.push(ty); break; }
+      }
+      setSnapGuides({ v: vGuides, h: hGuides });
+      const xPct = Number(((colXFt / Math.max(1, dragState.startBuildW)) * 100).toFixed(2));
+      const yPct = Number(((colYFt / Math.max(1, dragState.startBuildH)) * 100).toFixed(2));
+      const baseCols = Array.isArray(dragState.startColumns) ? dragState.startColumns : activeColumns;
+      patchExtras((prev) => ({
+        ...prev,
+        columns: baseCols.map((c) => (c.id === dragState.colId ? { ...c, xPct, yPct } : c)),
+      }));
+      return;
+    }
+
+    // 8. Interior Room Move (preserves arbitrary L/T/U polygon shape!), Corner Resize & Partial-Wall Boolean Polygon Edge Drag
+    const SNAP_TOL = 0.75;
     const { xs, ys } = getSnapTargets(dragState.roomId, dragState.allSnap, dragState.startBuildW, dragState.startBuildH);
+
+    if (dragState.type === 'room-corner' && onUpdateRooms) {
+      const snap = dragState.allSnap[dragState.roomId];
+      if (!snap) return;
+      let x1 = snap.x;
+      let y1 = snap.y;
+      let x2 = snap.x + snap.w;
+      let y2 = snap.y + snap.h;
+      const c = dragState.corner;
+      if (c === 'NW' || c === 'SW') x1 = Math.max(0, Math.min(x2 - 2.5, roundHalf(snap.x + rawBuildDxFt)));
+      if (c === 'NE' || c === 'SE') x2 = Math.max(x1 + 2.5, Math.min(dragState.startBuildW, roundHalf(snap.x + snap.w + rawBuildDxFt)));
+      if (c === 'NW' || c === 'NE') y1 = Math.max(0, Math.min(y2 - 2.5, roundHalf(snap.y + rawBuildDyFt)));
+      if (c === 'SW' || c === 'SE') y2 = Math.max(y1 + 2.5, Math.min(dragState.startBuildH, roundHalf(snap.y + snap.h + rawBuildDyFt)));
+      const nw = roundHalf(x2 - x1);
+      const nh = roundHalf(y2 - y1);
+      const scaleX = nw / Math.max(0.5, snap.w);
+      const scaleY = nh / Math.max(0.5, snap.h);
+      const basePoly = snap.poly || rectToPoly(snap.x, snap.y, snap.w, snap.h);
+      const scaledPoly = basePoly.map((pt) => ({
+        x: Math.max(0, Math.min(dragState.startBuildW, roundHalf(x1 + (pt.x - snap.x) * scaleX))),
+        y: Math.max(0, Math.min(dragState.startBuildH, roundHalf(y1 + (pt.y - snap.y) * scaleY))),
+      }));
+      const lp = getPolyLabelPoint(scaledPoly);
+      const z = zoneFromCenterPct((lp.x / Math.max(1, dragState.startBuildW)) * 100, (lp.y / Math.max(1, dragState.startBuildH)) * 100);
+      onUpdateRooms({
+        ...dragState.freezeMap,
+        [dragState.roomId]: {
+          poly: scaledPoly,
+          customX: roundHalf(x1),
+          customY: roundHalf(y1),
+          customW: nw,
+          customH: nh,
+          length: nw,
+          breadth: nh,
+          area: Math.round(getPolyArea(scaledPoly)),
+          zone: z,
+        },
+      });
+      return;
+    }
 
     if (dragState.type === 'room-move' && onUpdateRooms) {
       const w = dragState.startWFt;
       const h = dragState.startHFt;
-      let nextX = Math.max(0, Math.min(dragState.startBuildW - w, roundHalf(dragState.startXFt + rawDxFt)));
-      let nextY = Math.max(0, Math.min(dragState.startBuildH - h, roundHalf(dragState.startYFt + rawDyFt)));
+      let nextX = Math.max(0, Math.min(dragState.startBuildW - w, roundHalf(dragState.startXFt + rawBuildDxFt)));
+      let nextY = Math.max(0, Math.min(dragState.startBuildH - h, roundHalf(dragState.startYFt + rawBuildDyFt)));
 
       const vGuides = [];
       const hGuides = [];
@@ -839,75 +1893,248 @@ export default function VastuFloorPlanDrawing({
 
       setSnapGuides({ v: vGuides, h: hGuides });
 
+      const shiftX = roundHalf(nextX - dragState.startXFt);
+      const shiftY = roundHalf(nextY - dragState.startYFt);
+      const startPoly = dragState.allSnap[dragState.roomId]?.poly || rectToPoly(dragState.startXFt, dragState.startYFt, w, h);
+      const movedPoly = startPoly.map((pt) => ({
+        x: Math.max(0, Math.min(dragState.startBuildW, roundHalf(pt.x + shiftX))),
+        y: Math.max(0, Math.min(dragState.startBuildH, roundHalf(pt.y + shiftY))),
+      }));
+
       const movingBox = { x: nextX, y: nextY, w, h };
-      let bestSwap = null, bestRatio = 0.42;
-      Object.entries(dragState.allSnap).forEach(([otherId, otherBox]) => {
-        if (otherId === dragState.roomId) return;
-        const ov = calcOverlapArea(movingBox, otherBox);
-        const minArea = Math.min(w * h, otherBox.w * otherBox.h);
-        const ratio = minArea > 0 ? ov / minArea : 0;
-        if (ratio > bestRatio) { bestRatio = ratio; bestSwap = otherId; }
-      });
+      let bestSwap = null, bestRatio = 0.48;
+      if (allowRoomSwap) {
+        Object.entries(dragState.allSnap).forEach(([otherId, otherBox]) => {
+          if (otherId === dragState.roomId || isRoomLocked(otherId)) return;
+          const ov = calcOverlapArea(movingBox, otherBox);
+          const minArea = Math.min(w * h, otherBox.w * otherBox.h);
+          const ratio = minArea > 0 ? ov / minArea : 0;
+          if (ratio > bestRatio) { bestRatio = ratio; bestSwap = otherId; }
+        });
+      }
       setSwapTargetId(bestSwap);
 
-      const liveZone = zoneFromCenterPct(((nextX + w / 2) / dragState.startBuildW) * 100, ((nextY + h / 2) / dragState.startBuildH) * 100);
+      const lblPt = getPolyLabelPoint(movedPoly);
+      const liveZone = zoneFromCenterPct((lblPt.x / dragState.startBuildW) * 100, (lblPt.y / dragState.startBuildH) * 100);
       onUpdateRooms({
         ...dragState.freezeMap,
         [dragState.roomId]: {
+          poly: movedPoly,
           customX: roundHalf(nextX), customY: roundHalf(nextY), customW: roundHalf(w), customH: roundHalf(h),
-          length: Math.max(4, Math.round(w)), breadth: Math.max(4, Math.round(h)), zone: liveZone,
+          length: roundHalf(w), breadth: roundHalf(h), zone: liveZone,
         },
       });
       return;
     }
 
     if (dragState.type === 'room-edge' && onUpdateRooms) {
-      let nextX = dragState.startXFt, nextY = dragState.startYFt, nextW = dragState.startWFt, nextH = dragState.startHFt;
-      const vGuides = [], hGuides = [];
+      const isV = dragState.orientation === 'V';
+      let targetCoord = isV
+        ? Math.max(0, Math.min(dragState.startBuildW, roundHalf(dragState.startCoord + rawBuildDxFt)))
+        : Math.max(0, Math.min(dragState.startBuildH, roundHalf(dragState.startCoord + rawBuildDyFt)));
 
-      if (dragState.edge === 'right') {
-        let rightEdge = Math.max(nextX + 4, Math.min(dragState.startBuildW, roundHalf(dragState.startXFt + dragState.startWFt + rawDxFt)));
-        for (const tx of xs) { if (Math.abs(rightEdge - tx) <= SNAP_TOL && tx >= nextX + 4 && tx <= dragState.startBuildW) { rightEdge = tx; vGuides.push(tx); break; } }
-        nextW = Math.max(4, rightEdge - nextX);
-      } else if (dragState.edge === 'left') {
-        const rightEdge = dragState.startXFt + dragState.startWFt;
-        let leftEdge = Math.max(0, Math.min(rightEdge - 4, roundHalf(dragState.startXFt + rawDxFt)));
-        for (const tx of xs) { if (Math.abs(leftEdge - tx) <= SNAP_TOL && tx >= 0 && tx <= rightEdge - 4) { leftEdge = tx; vGuides.push(tx); break; } }
-        nextX = leftEdge; nextW = Math.max(4, rightEdge - leftEdge);
-      } else if (dragState.edge === 'bottom') {
-        let botEdge = Math.max(nextY + 4, Math.min(dragState.startBuildH, roundHalf(dragState.startYFt + dragState.startHFt + rawDyFt)));
-        for (const ty of ys) { if (Math.abs(botEdge - ty) <= SNAP_TOL && ty >= nextY + 4 && ty <= dragState.startBuildH) { botEdge = ty; hGuides.push(ty); break; } }
-        nextH = Math.max(4, botEdge - nextY);
-      } else if (dragState.edge === 'top') {
-        const botEdge = dragState.startYFt + dragState.startHFt;
-        let topEdge = Math.max(0, Math.min(botEdge - 4, roundHalf(dragState.startYFt + rawDyFt)));
-        for (const ty of ys) { if (Math.abs(topEdge - ty) <= SNAP_TOL && ty >= 0 && ty <= botEdge - 4) { topEdge = ty; hGuides.push(ty); break; } }
-        nextY = topEdge; nextH = Math.max(4, botEdge - topEdge);
+      const vGuides = [];
+      const hGuides = [];
+      if (isV) {
+        for (const tx of xs) {
+          if (Math.abs(targetCoord - tx) <= SNAP_TOL) { targetCoord = tx; vGuides.push(tx); break; }
+        }
+      } else {
+        for (const ty of ys) {
+          if (Math.abs(targetCoord - ty) <= SNAP_TOL) { targetCoord = ty; hGuides.push(ty); break; }
+        }
+      }
+      setSnapGuides({ v: vGuides, h: hGuides });
+
+      const buildBaseRestoreMap = () => {
+        const map = { ...dragState.freezeMap };
+        Object.entries(dragState.allSnap || {}).forEach(([rId, snap]) => {
+          map[rId] = {
+            poly: snap.poly,
+            customX: snap.x,
+            customY: snap.y,
+            customW: snap.w,
+            customH: snap.h,
+            length: snap.w,
+            breadth: snap.h,
+            area: snap.area,
+            zone: snap.zone,
+          };
+        });
+        return map;
+      };
+
+      if (Math.abs(targetCoord - dragState.startCoord) < 0.25) {
+        onUpdateRooms(buildBaseRestoreMap());
+        return;
       }
 
-      setSnapGuides({ v: vGuides, h: hGuides });
-      const liveZone = zoneFromCenterPct(((nextX + nextW / 2) / dragState.startBuildW) * 100, ((nextY + nextH / 2) / dragState.startBuildH) * 100);
-      onUpdateRooms({
-        ...dragState.freezeMap,
-        [dragState.roomId]: {
-          customX: roundHalf(nextX), customY: roundHalf(nextY), customW: roundHalf(nextW), customH: roundHalf(nextH),
-          length: Math.max(4, Math.round(nextW)), breadth: Math.max(4, Math.round(nextH)), zone: liveZone,
-        },
+      const polyUpdates = dragRoomEdgePolygon({
+        rooms: dragState.allPolys,
+        roomId: dragState.roomId,
+        edgeIdx: dragState.edgeIdx,
+        targetCoord,
+        buildW: dragState.startBuildW,
+        buildH: dragState.startBuildH,
+        mode: wallDragMode,
+        lockedIds: lockedRoomIds,
+        spanStart: dragState.spanStart,
+        spanEnd: dragState.spanEnd,
       });
+
+      if (polyUpdates) {
+        const patchMap = buildBaseRestoreMap();
+        Object.entries(polyUpdates).forEach(([rId, info]) => {
+          const lp = getPolyLabelPoint(info.poly);
+          const z = zoneFromCenterPct((lp.x / dragState.startBuildW) * 100, (lp.y / dragState.startBuildH) * 100);
+          patchMap[rId] = {
+            poly: info.poly,
+            customX: info.bounds.x,
+            customY: info.bounds.y,
+            customW: info.bounds.w,
+            customH: info.bounds.h,
+            length: info.bounds.w,
+            breadth: info.bounds.h,
+            area: info.area,
+            zone: z,
+          };
+        });
+        onUpdateRooms(patchMap);
+      }
     }
   };
 
   const endDrag = () => {
+    if (dragState && dragState.type === 'room-sculpt') {
+      if (sculptRect && onUpdateRooms) {
+        const res = sculptRoomWithRect({
+          rooms: dragState.allPolys,
+          roomId: dragState.roomId,
+          rect: sculptRect,
+          op: dragState.sculptOp || 'add',
+          buildW: dragState.startBuildW,
+          buildH: dragState.startBuildH,
+          mode: wallDragMode,
+          lockedIds: lockedRoomIds,
+        });
+        if (res) {
+          onBeforeCommit?.();
+          const patchMap = { ...dragState.freezeMap };
+          Object.entries(res).forEach(([rId, info]) => {
+            const lp = getPolyLabelPoint(info.poly);
+            const z = zoneFromCenterPct((lp.x / dragState.startBuildW) * 100, (lp.y / dragState.startBuildH) * 100);
+            patchMap[rId] = {
+              poly: info.poly,
+              customX: info.bounds.x,
+              customY: info.bounds.y,
+              customW: info.bounds.w,
+              customH: info.bounds.h,
+              length: info.bounds.w,
+              breadth: info.bounds.h,
+              area: info.area,
+              zone: z,
+            };
+          });
+          onUpdateRooms(patchMap);
+        }
+      }
+      setSculptRect(null);
+      setDragState(null);
+      return;
+    }
+
+    if (dragState && dragState.type === 'sitebox-sculpt') {
+      const snap = dragState.startSiteBoxes?.[dragState.boxKey];
+      if (sculptRect && snap) {
+        const res = sculptRoomWithRect({
+          rooms: [{ id: dragState.boxKey, poly: snap.poly }],
+          roomId: dragState.boxKey,
+          rect: sculptRect,
+          op: dragState.sculptOp || 'add',
+          buildW: dragState.startPlotW,
+          buildH: dragState.startPlotH,
+          mode: 'independent',
+        });
+        if (res?.[dragState.boxKey]?.poly) {
+          onBeforeCommit?.();
+          commitSiteBoxPoly(dragState.boxKey, res[dragState.boxKey].poly);
+        }
+      }
+      setSculptRect(null);
+      setDragState(null);
+      return;
+    }
+
+    if (dragState && dragState.type === 'marquee') {
+      if (marqueeBox && (marqueeBox.w > 6 || marqueeBox.h > 6)) {
+        const mx1 = marqueeBox.x;
+        const my1 = marqueeBox.y;
+        const mx2 = marqueeBox.x + marqueeBox.w;
+        const my2 = marqueeBox.y + marqueeBox.h;
+        const hits = [];
+        const ptInBox = (px, py) => px >= mx1 && px <= mx2 && py >= my1 && py <= my2;
+        const toCanvasPt = (pt) => (planRotation ? rotatePointAround(pt, bCx, bCy, planRotation) : pt);
+
+        resolvedRooms.forEach((rm) => {
+          const cPt = toCanvasPt({ x: rm.labelX, y: rm.labelY });
+          const rPts = (rm.poly || []).map((pt) => toCanvasPt({ x: bX + pt.x * pxPerFt, y: bY + pt.y * pxPerFt }));
+          const rMinX = Math.min(...rPts.map((p) => p.x));
+          const rMaxX = Math.max(...rPts.map((p) => p.x));
+          const rMinY = Math.min(...rPts.map((p) => p.y));
+          const rMaxY = Math.max(...rPts.map((p) => p.y));
+          const overlaps = rMaxX >= mx1 && rMinX <= mx2 && rMaxY >= my1 && rMinY <= my2;
+          if (overlaps || ptInBox(cPt.x, cPt.y)) hits.push({ kind: 'room', id: rm.id });
+        });
+        if (layers.columns) {
+          activeColumns.forEach((col) => {
+            const pt = toCanvasPt({ x: bX + ((col.xPct ?? 0) / 100) * bRectW, y: bY + ((col.yPct ?? 0) / 100) * bRectH });
+            if (ptInBox(pt.x, pt.y)) hits.push({ kind: 'column', id: col.id });
+          });
+        }
+        openings.forEach((op) => {
+          const pt = toCanvasPt({ x: bX + ((op.xPct ?? 50) / 100) * bRectW, y: bY + ((op.yPct ?? 50) / 100) * bRectH });
+          if (ptInBox(pt.x, pt.y)) hits.push({ kind: 'opening', id: op.id });
+        });
+        if (layers.furniture) {
+          propsList.forEach((pr) => {
+            const px = plotX + ((pr.xPct ?? 50) / 100) * plotRectW;
+            const py = plotY + ((pr.yPct ?? 50) / 100) * plotRectH;
+            if (ptInBox(px, py)) hits.push({ kind: 'prop', id: pr.id });
+          });
+        }
+        allSiteBoxes.forEach((sb) => {
+          const overlaps = (sb.x + sb.w) >= mx1 && sb.x <= mx2 && (sb.y + sb.h) >= my1 && sb.y <= my2;
+          if (overlaps || ptInBox(sb.labelX, sb.labelY)) hits.push({ kind: 'sitebox', id: sb.key });
+        });
+        if (dragState.additive && Array.isArray(dragState.prevSelected)) {
+          const merged = [...dragState.prevSelected];
+          hits.forEach((h) => {
+            if (!merged.some((m) => m.kind === h.kind && m.id === h.id)) merged.push(h);
+          });
+          setSelectedItems(merged);
+        } else {
+          setSelectedItems(hits);
+        }
+      } else if (!dragState.additive) {
+        setSelectedItems([]);
+      }
+      setMarqueeBox(null);
+      setDragState(null);
+      return;
+    }
+
     if (dragState && dragState.type === 'room-move' && swapTargetId && onUpdateRooms) {
       const origA = dragState.allSnap[dragState.roomId];
       const origB = dragState.allSnap[swapTargetId];
       if (origA && origB) {
-        const zoneA = zoneFromCenterPct(((origB.x + origB.w / 2) / dragState.startBuildW) * 100, ((origB.y + origB.h / 2) / dragState.startBuildH) * 100);
-        const zoneB = zoneFromCenterPct(((origA.x + origA.w / 2) / dragState.startBuildW) * 100, ((origA.y + origA.h / 2) / dragState.startBuildH) * 100);
+        const lpA = getPolyLabelPoint(origB.poly || rectToPoly(origB.x, origB.y, origB.w, origB.h));
+        const lpB = getPolyLabelPoint(origA.poly || rectToPoly(origA.x, origA.y, origA.w, origA.h));
+        const zoneA = zoneFromCenterPct((lpA.x / dragState.startBuildW) * 100, (lpA.y / dragState.startBuildH) * 100);
+        const zoneB = zoneFromCenterPct((lpB.x / dragState.startBuildW) * 100, (lpB.y / dragState.startBuildH) * 100);
         onUpdateRooms({
           ...dragState.freezeMap,
-          [dragState.roomId]: { customX: origB.x, customY: origB.y, customW: origB.w, customH: origB.h, length: Math.max(4, Math.round(origB.w)), breadth: Math.max(4, Math.round(origB.h)), zone: zoneA },
-          [swapTargetId]: { customX: origA.x, customY: origA.y, customW: origA.w, customH: origA.h, length: Math.max(4, Math.round(origA.w)), breadth: Math.max(4, Math.round(origA.h)), zone: zoneB },
+          [dragState.roomId]: { poly: origB.poly, customX: origB.x, customY: origB.y, customW: origB.w, customH: origB.h, length: roundHalf(origB.w), breadth: roundHalf(origB.h), zone: zoneA },
+          [swapTargetId]: { poly: origA.poly, customX: origA.x, customY: origA.y, customW: origA.w, customH: origA.h, length: roundHalf(origA.w), breadth: roundHalf(origA.h), zone: zoneB },
         });
       }
     }
@@ -918,7 +2145,7 @@ export default function VastuFloorPlanDrawing({
 
   moveHandlerRef.current = handlePointerMove;
   endHandlerRef.current = endDrag;
-  keyActionRef.current = { rotate: rotateSelected, del: deleteSelected };
+  keyActionRef.current = { rotate: rotateSelected, del: deleteSelected, nudge: nudgeSelectedItems, selectAll: selectAllItems };
 
   const handleDownloadSvg = () => {
     if (!svgRef.current) return;
@@ -974,39 +2201,92 @@ export default function VastuFloorPlanDrawing({
     win.document.close();
   };
 
-  // Helper to render 4-side edge handles on Portico / Parking / External Stairs
+  // Helper to render polygon sub-edge handles + 4 corner handles + floating 90° Rotate button on Portico / Parking / External Stairs!
   const renderSiteBoxEdgeHandles = (box) => {
+    if (wholePlanMode || box.locked || shapeSculptTool) return null;
     const isSel = selectedSiteBoxKey === box.key;
-    const cx = box.x + box.w / 2;
-    const cy = box.y + box.h / 2;
     return (
       <g className="no-print">
-        {[
-          { edge: 'left',   x1: box.x,         y1: box.y + 3,         x2: box.x,         y2: box.y + box.h - 3, cursor: 'ew-resize', hx: box.x,         hy: cy },
-          { edge: 'right',  x1: box.x + box.w, y1: box.y + 3,         x2: box.x + box.w, y2: box.y + box.h - 3, cursor: 'ew-resize', hx: box.x + box.w, hy: cy },
-          { edge: 'top',    x1: box.x + 3,     y1: box.y,             x2: box.x + box.w - 3, y2: box.y,         cursor: 'ns-resize', hx: cx,            hy: box.y },
-          { edge: 'bottom', x1: box.x + 3,     y1: box.y + box.h,     x2: box.x + box.w - 3, y2: box.y + box.h, cursor: 'ns-resize', hx: cx,            hy: box.y + box.h },
-        ].map((ed) => {
-          const ek = `sb-${box.key}-${ed.edge}`;
-          const isHot = hoverId === ek || (dragState?.boxKey === box.key && dragState?.edge === ed.edge);
+        {(box.subEdges || box.edges || []).map((ed) => {
+          const ex1 = plotX + ed.p1.x * pxPerFt;
+          const ey1 = plotY + ed.p1.y * pxPerFt;
+          const ex2 = plotX + ed.p2.x * pxPerFt;
+          const ey2 = plotY + ed.p2.y * pxPerFt;
+          const hx = (ex1 + ex2) / 2;
+          const hy = (ey1 + ey2) / 2;
+          const ek = `sb-${box.key}-${ed.subKey || `e${ed.idx}`}`;
+          const isHot = hoverId === ek || (dragState?.boxKey === box.key && dragState?.edgeKey === ek);
+          const cursor = ed.orientation === 'V' ? 'ew-resize' : 'ns-resize';
           return (
-            <g key={ed.edge}>
+            <g key={ek}>
               <line
-                x1={ed.x1} y1={ed.y1} x2={ed.x2} y2={ed.y2}
-                stroke={isHot ? '#F59E0B' : 'transparent'} strokeWidth="7" opacity={isHot ? 0.85 : 1}
-                style={{ cursor: ed.cursor }}
+                x1={ex1} y1={ey1} x2={ex2} y2={ey2}
+                stroke={isHot ? (ed.isSubSegment ? '#059669' : '#F59E0B') : 'transparent'}
+                strokeWidth="7.5" opacity={isHot ? 0.85 : 1}
+                style={{ cursor }}
                 onMouseEnter={() => setHoverId(ek)} onMouseLeave={() => setHoverId(null)}
                 onPointerDown={(e) => {
                   setSelection({ kind: 'sitebox', id: box.key });
-                  startDrag(e, { type: 'sitebox-edge', boxKey: box.key, edge: ed.edge, startXFt: box.xFt, startYFt: box.yFt, startWFt: box.wFt, startHFt: box.hFt });
+                  startDrag(e, {
+                    type: 'sitebox-edge',
+                    boxKey: box.key,
+                    edgeIdx: ed.idx,
+                    edgeKey: ek,
+                    orientation: ed.orientation,
+                    startCoord: ed.coord,
+                    spanStart: ed.isSubSegment ? ed.start : null,
+                    spanEnd: ed.isSubSegment ? ed.end : null,
+                  });
                 }}
               />
               {(isSel || isHot) && (
-                <circle cx={ed.hx} cy={ed.hy} r={isHot ? 4.8 : 3.4} fill="#D97706" stroke="#FFFFFF" strokeWidth="1.2" pointerEvents="none" />
+                <circle
+                  cx={hx} cy={hy}
+                  r={isHot ? 5 : ed.isSubSegment ? 4.2 : 3.4}
+                  fill={ed.isSubSegment ? '#059669' : '#D97706'}
+                  stroke="#FFFFFF" strokeWidth="1.2" pointerEvents="none"
+                />
+              )}
+              {isSel && ed.isSubSegment && ed.len >= 2.5 && (
+                <text x={hx - ed.nx * 9} y={hy - ed.ny * 7 + 2} textAnchor="middle" fontSize="5.4" fontWeight="900" fill="#047857" pointerEvents="none">
+                  {formatFtDim(ed.len)}
+                </text>
               )}
             </g>
           );
         })}
+
+        {/* 4 Corner Simultaneous W×H Resize Handles + Floating 90° Rotate Button when Selected */}
+        {isSel && (
+          <>
+            {[
+              { c: 'NW', x: box.x,         y: box.y,         cur: 'nwse-resize' },
+              { c: 'NE', x: box.x + box.w, y: box.y,         cur: 'nesw-resize' },
+              { c: 'SW', x: box.x,         y: box.y + box.h, cur: 'nesw-resize' },
+              { c: 'SE', x: box.x + box.w, y: box.y + box.h, cur: 'nwse-resize' },
+            ].map((cn) => (
+              <rect
+                key={`sbcn-${box.key}-${cn.c}`}
+                x={cn.x - 4} y={cn.y - 4} width="8" height="8" rx="1.5"
+                fill="#FFFFFF" stroke="#D97706" strokeWidth="1.7"
+                style={{ cursor: cn.cur }}
+                onPointerDown={(e) => {
+                  setSelection({ kind: 'sitebox', id: box.key });
+                  startDrag(e, { type: 'sitebox-corner', boxKey: box.key, corner: cn.c });
+                }}
+              />
+            ))}
+            <g
+              transform={`translate(${box.x + box.w / 2}, ${box.y - 11})`}
+              style={{ cursor: 'pointer' }}
+              onPointerDown={(e) => { e.stopPropagation(); transformSiteBox(box.key, 'cw'); }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <circle cx="0" cy="0" r="6.5" fill="#4F46E5" stroke="#FFFFFF" strokeWidth="1.2" />
+              <text x="0" y="2.3" textAnchor="middle" fontSize="7.2" fontWeight="900" fill="#FFFFFF" pointerEvents="none">↻</text>
+            </g>
+          </>
+        )}
       </g>
     );
   };
@@ -1016,11 +2296,14 @@ export default function VastuFloorPlanDrawing({
   const selectedOpeningObj = selectedOpeningId ? openings.find((o) => o.id === selectedOpeningId) : null;
   const selectedPropObj = selectedPropId ? propsList.find((pr) => pr.id === selectedPropId) : null;
   const selectedSubLineObj = selectedSubLineId ? subLines.find((sl) => sl.id === selectedSubLineId) : null;
+  const selectedColumnObj = selectedColumnId ? activeColumns.find((c) => c.id === selectedColumnId) : null;
   const selectedSiteBoxObj =
     selectedSiteBoxKey === 'portico' ? porticoRect
     : selectedSiteBoxKey === 'parking' ? parkingRect
     : selectedSiteBoxKey === 'extStair' ? extStairRect
     : null;
+  const selectedMepId = selection?.kind === 'mep' ? selection.id : null;
+  const selectedMepObj = selectedMepId ? allMepNodes.find((n) => n.id === selectedMepId) || null : null;
 
   const roadLabel = isTa ? 'சாலை (ROAD)' : 'ACCESS ROAD';
   const hasAnyCustom = resolvedRooms.some((r) => r.isCustom) || Object.keys(cadExtras?.siteBoxes || {}).length > 0 || Object.keys(cadExtras?.utilitiesPos || {}).length > 0 || Object.keys(cadExtras?.wiringNodes || {}).length > 0;
@@ -1120,6 +2403,95 @@ export default function VastuFloorPlanDrawing({
                 </button>
               ))}
             </div>
+
+            {/* Whole Plan Move & Rotate + Multi-Select (Shift+Click / Box Drag) Controls */}
+            <div className="inline-flex items-center rounded-xl border border-indigo-300 dark:border-indigo-700 overflow-hidden bg-white dark:bg-stone-900">
+              <button
+                type="button"
+                onClick={() => { setWholePlanMode((v) => !v); setMultiSelectMode(false); setSelectedItems([]); }}
+                className={`px-2 py-1.5 text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 transition ${wholePlanMode ? 'bg-amber-600 text-white' : 'text-slate-700 dark:text-stone-200 hover:bg-amber-50'}`}
+                title="Move entire house inside plot (auto-updates setbacks) & rotate whole design"
+              >
+                <Move className="w-3.5 h-3.5" /><span>{isTa ? 'முழு திட்டம்' : 'Move Plan'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => applyWholePlanTransform('ccw')}
+                className="px-1.5 py-1.5 text-slate-700 dark:text-stone-200 hover:bg-indigo-50 border-l border-stone-200 dark:border-stone-700 cursor-pointer"
+                title={isTa ? 'முழு வடிவமைப்பை -90° திருப்பு' : 'Rotate Whole Design -90° CCW'}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => applyWholePlanTransform('cw')}
+                className="px-1.5 py-1.5 text-slate-700 dark:text-stone-200 hover:bg-indigo-50 border-l border-stone-200 dark:border-stone-700 cursor-pointer"
+                title={isTa ? 'முழு வடிவமைப்பை +90° திருப்பு' : 'Rotate Whole Design +90° CW'}
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => { setMultiSelectMode((v) => !v); setWholePlanMode(false); }}
+              className={`px-2 py-1.5 rounded-xl border text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 transition ${multiSelectMode || isMultiSelected ? 'bg-violet-600 border-violet-700 text-white shadow-xs' : 'bg-white dark:bg-stone-900 border-violet-300 text-violet-900 dark:text-violet-200 hover:bg-violet-50'}`}
+              title="Toggle Multi-Select mode (or hold Shift + Click / drag empty box on canvas to select multiple rooms & pillars)"
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+              <span>{isMultiSelected ? `${selectedItems.length} ${isTa ? 'தேர்வு' : 'Selected'}` : (isTa ? 'பல தேர்வு (Shift)' : 'Multi-Select')}</span>
+            </button>
+
+            {/* Wall Drag Mode: Carve (Auto L-Shape without pulling neighbors) | Free (100% Independent) | Linked */}
+            <div className="inline-flex rounded-xl border border-emerald-300 dark:border-emerald-700 overflow-hidden bg-white dark:bg-stone-900 text-[10px] font-bold">
+              {[
+                { id: 'carve',       lbl: isTa ? 'வடிவமை' : 'Carve',  tip: 'Expand carves neighbor into L-shape; shrink NEVER stretches Puja/neighbor rooms!' },
+                { id: 'independent', lbl: isTa ? 'தனி' : 'Free',       tip: '100% Independent: dragging any wall edits ONLY that room without touching any neighbor!' },
+                { id: 'linked',      lbl: isTa ? 'இணை' : 'Linked',     tip: 'Linked Walls: dragging a shared wall moves both rooms together' },
+              ].map((wm) => (
+                <button
+                  key={wm.id}
+                  type="button"
+                  onClick={() => setWallDragMode(wm.id)}
+                  title={wm.tip}
+                  className={`px-2 py-1.5 cursor-pointer border-r last:border-r-0 border-stone-200 dark:border-stone-700 ${wallDragMode === wm.id ? 'bg-emerald-600 text-white' : 'text-slate-700 dark:text-stone-300 hover:bg-emerald-50'}`}
+                >
+                  {wm.lbl}
+                </button>
+              ))}
+            </div>
+
+            {/* Quick +Extend (L/T) & -Cut (U) Sculpting Buttons (Works for Selected Room, Portico, Parking & Stairs!) */}
+            {(selectedRoomId || selectedSiteBoxKey) && !isMultiSelected && (
+              <div className="inline-flex rounded-xl border border-emerald-400 dark:border-emerald-700 overflow-hidden bg-white dark:bg-stone-900 text-[10px] font-black shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setShapeSculptTool((t) => (t === 'add' ? null : 'add'))}
+                  title="Drag any box on the canvas to extend the selected Room / Portico / Parking into an L, T, or any shape"
+                  className={`px-2 py-1.5 cursor-pointer inline-flex items-center gap-0.5 border-r border-emerald-200 dark:border-emerald-800 transition ${shapeSculptTool === 'add' ? 'bg-emerald-600 text-white' : 'text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50'}`}
+                >
+                  <Plus className="w-3 h-3" /><span>{isTa ? 'விரிவாக்கு (L/T)' : 'Extend (L/T)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShapeSculptTool((t) => (t === 'subtract' ? null : 'subtract'))}
+                  title="Drag any box over the selected Room / Portico / Parking to cut a U-shape or corner notch"
+                  className={`px-2 py-1.5 cursor-pointer inline-flex items-center gap-0.5 transition ${shapeSculptTool === 'subtract' ? 'bg-rose-600 text-white' : 'text-rose-700 dark:text-rose-300 hover:bg-rose-50'}`}
+                >
+                  <Scissors className="w-3 h-3" /><span>{isTa ? 'வெட்டு (U)' : 'Cut (U)'}</span>
+                </button>
+              </div>
+            )}
+
+            {/* Room Swap Toggle (OFF by default so dragging Open Center/Dining never swaps Puja Room!) */}
+            <button
+              type="button"
+              onClick={() => setAllowRoomSwap((v) => !v)}
+              className={`px-2 py-1.5 rounded-xl border text-[10px] font-bold cursor-pointer transition ${allowRoomSwap ? 'bg-teal-600 border-teal-700 text-white' : 'bg-white dark:bg-stone-900 border-stone-300 text-slate-600 dark:text-stone-300 hover:bg-stone-100'}`}
+              title={allowRoomSwap ? 'Swap Rooms ON: dropping one room onto another swaps them' : 'Swap Rooms OFF: drag any room freely without accidentally swapping with neighbor rooms'}
+            >
+              {allowRoomSwap ? (isTa ? '⇄ இடமாற்று: ON' : '⇄ Swap: ON') : (isTa ? '⇄ இடமாற்று: OFF' : '⇄ Swap: OFF')}
+            </button>
 
             {/* Ruler / Measure Distance Tool */}
             <button type="button" onClick={() => { setMeasureMode((v) => !v); setMeasurePts([]); }}
@@ -1380,6 +2752,18 @@ export default function VastuFloorPlanDrawing({
                   className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-fuchsia-50 border border-fuchsia-300 flex flex-col items-center gap-1 text-[10px] font-bold text-fuchsia-900 cursor-pointer">
                   <Plus className="w-4 h-4 text-fuchsia-700" /><span>{isTa ? '+ கழிவு' : '+ Drain'}</span>
                 </button>
+                <button type="button" onClick={() => setUtilityVisible('borewell', !hasBorewell)}
+                  className={`p-2 rounded-xl border flex flex-col items-center gap-1 text-[10px] font-bold cursor-pointer transition ${hasBorewell ? 'bg-blue-50 hover:bg-rose-50 border-blue-400 text-blue-900' : 'bg-white dark:bg-stone-950 hover:bg-blue-50 border-dashed border-blue-300 text-slate-600'}`}
+                  title={hasBorewell ? 'Click to remove Borewell from blueprint & 3D' : 'Click to add Borewell to blueprint & 3D'}>
+                  <Droplets className="w-4 h-4 text-blue-600" />
+                  <span>{hasBorewell ? (isTa ? '✓ போர்வெல் ×' : '✓ Borewell ×') : (isTa ? '+ போர்வெல்' : '+ Borewell')}</span>
+                </button>
+                <button type="button" onClick={() => setUtilityVisible('sump', !hasSump)}
+                  className={`p-2 rounded-xl border flex flex-col items-center gap-1 text-[10px] font-bold cursor-pointer transition ${hasSump ? 'bg-sky-50 hover:bg-rose-50 border-sky-400 text-sky-900' : 'bg-white dark:bg-stone-950 hover:bg-sky-50 border-dashed border-sky-300 text-slate-600'}`}
+                  title={hasSump ? 'Click to remove Underground Sump from blueprint & 3D' : 'Click to add Underground Sump to blueprint & 3D'}>
+                  <Square className="w-4 h-4 text-sky-600" />
+                  <span>{hasSump ? (isTa ? '✓ சம்ப் ×' : '✓ Sump ×') : (isTa ? '+ சம்ப்' : '+ Sump')}</span>
+                </button>
                 <button type="button" onClick={() => addProp('car')}
                   className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-slate-100 border border-slate-300 flex flex-col items-center gap-1 text-[10px] font-bold text-slate-800 cursor-pointer">
                   <Car className="w-4 h-4 text-slate-700" /><span>{isTa ? '+ கார்' : '+ Car'}</span>
@@ -1421,11 +2805,22 @@ export default function VastuFloorPlanDrawing({
               balconies={balconies}
               floorHeight={floorHeight}
               showMep={showWiring}
+              show2DElec={showWiring && layers.electrical && (sheetMode === 'all' || sheetMode === 'electrical')}
+              show2DPlumb={showWiring && layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing')}
+              show2DColumns={layers.columns}
+              show2DOpenings={layers.doorsWin}
+              show2DFurniture={layers.furniture}
               clientName={clientName}
+              cadExtras={cadExtras}
+              onUpdateCadExtras={onUpdateCadExtras}
               onUpdateRooms={onUpdateRooms}
               onAddCustomRoom={onAddCustomRoom}
               onDuplicateRoom={onDuplicateRoom}
+              onDuplicateRooms={onDuplicateRooms}
               onDeleteRoom={onDeleteRoom}
+              onDeleteRooms={onDeleteRooms}
+              onUpdateSetbacks={onUpdateSetbacks}
+              onTransformWholePlan={onTransformWholePlan}
               onBeforeCommit={onBeforeCommit}
             />
           ) : (
@@ -1443,19 +2838,36 @@ export default function VastuFloorPlanDrawing({
               style={
                 !compactPrintOnly
                   ? isFullscreen && zoom === 1
-                    ? { width: 'auto', height: '100%', maxHeight: '100%', maxWidth: '100%', cursor: measureMode ? 'crosshair' : undefined }
-                    : { width: `${Math.round(zoom * 100)}%`, maxWidth: zoom <= 1 ? '100%' : 'none', cursor: measureMode ? 'crosshair' : undefined }
+                    ? { width: 'auto', height: '100%', maxHeight: '100%', maxWidth: '100%', cursor: (measureMode || shapeSculptTool) ? 'crosshair' : wholePlanMode ? 'grab' : undefined }
+                    : { width: `${Math.round(zoom * 100)}%`, maxWidth: zoom <= 1 ? '100%' : 'none', cursor: (measureMode || shapeSculptTool) ? 'crosshair' : wholePlanMode ? 'grab' : undefined }
                   : undefined
               }
               className="mx-auto block touch-none rounded-lg shadow-sm"
               xmlns="http://www.w3.org/2000/svg"
+              onPointerDown={(e) => {
+                if (measureMode || compactPrintOnly) return;
+                if (shapeSculptTool && selectedRoomId) {
+                  startDrag(e, { type: 'room-sculpt', roomId: selectedRoomId, sculptOp: shapeSculptTool });
+                  return;
+                }
+                if (wholePlanMode) {
+                  startDrag(e, { type: 'whole-build-move' });
+                  return;
+                }
+                const pt = clientToSvg(e.clientX, e.clientY);
+                setMarqueeBox({ x: pt.x, y: pt.y, w: 0, h: 0 });
+                startDrag(e, {
+                  type: 'marquee',
+                  additive: e.shiftKey || multiSelectMode,
+                  prevSelected: selectedItems,
+                });
+              }}
               onClick={(e) => {
                 if (measureMode) {
                   const pt = clientToSvg(e.clientX, e.clientY);
                   setMeasurePts((prev) => (prev.length >= 2 ? [pt] : [...prev, pt]));
                   return;
                 }
-                setSelection(null);
               }}
             >
           <defs>
@@ -1553,14 +2965,58 @@ export default function VastuFloorPlanDrawing({
           <text x={bX + bRectW + Math.max(10, (plotX + plotRectW - (bX + bRectW)) / 2)} y={bY + 14} textAnchor="middle" fontSize="7.3" fontWeight="800" fill={setbacks.east >= setbacks.west ? '#047857' : '#B45309'}>{`E:${setbacks.east}'`}</text>
           <text x={plotX + Math.max(10, (bX - plotX) / 2)} y={bY + bRectH / 2} textAnchor="middle" fontSize="7.3" fontWeight="700" fill="#64748B" transform={`rotate(-90 ${plotX + Math.max(10, (bX - plotX) / 2)} ${bY + bRectH / 2})`}>{`W: ${setbacks.west}'`}</text>
 
+          {/* ROTATABLE & MOVABLE WHOLE BUILDING GROUP */}
+          <g transform={planRotation ? `rotate(${planRotation} ${bCx} ${bCy})` : undefined}>
+
           {/* Built-Up House Footprint Shell (9" Double-Line Masonry Wall when Masonry Layer ON) */}
           {layers.masonryWalls ? (
             <g pointerEvents="none">
-              <rect x={bX - 3.2} y={bY - 3.2} width={bRectW + 6.4} height={bRectH + 6.4} fill="#1E293B" />
-              <rect x={bX} y={bY} width={bRectW} height={bRectH} fill="#FFFFFF" stroke="#0F2340" strokeWidth="1.2" />
+              <rect x={bX - 3.2} y={bY - 3.2} width={bRectW + 6.4} height={bRectH + 6.4} fill={wholePlanMode ? '#D97706' : '#1E293B'} />
+              <rect x={bX} y={bY} width={bRectW} height={bRectH} fill="#FFFFFF" stroke={wholePlanMode ? '#B45309' : '#0F2340'} strokeWidth={wholePlanMode ? '2' : '1.2'} />
             </g>
           ) : (
-            <rect x={bX} y={bY} width={bRectW} height={bRectH} fill="#FFFFFF" stroke="#0F2340" strokeWidth="2.4" />
+            <rect x={bX} y={bY} width={bRectW} height={bRectH} fill="#FFFFFF" stroke={wholePlanMode ? '#D97706' : '#0F2340'} strokeWidth="2.4" />
+          )}
+
+          {/* Whole-Plan Floating Move Grip & Circular Free-Angle Rotate Handle (No-Print) */}
+          {!compactPrintOnly && (
+            <g className="no-print">
+              {/* Thin stem + circular free-rotate handle right above building roof */}
+              <line x1={bCx} y1={bY - 14} x2={bCx} y2={bY - 30} stroke={wholePlanMode || dragState?.type === 'whole-build-rotate' ? '#D97706' : '#64748B'} strokeWidth="1.2" strokeDasharray="2 1.5" />
+              <g
+                transform={`translate(${bCx}, ${bY - 34})`}
+                style={{ cursor: 'grab' }}
+                onPointerDown={(e) => {
+                  setWholePlanMode(true);
+                  setSelectedItems([]);
+                  startDrag(e, { type: 'whole-build-rotate' });
+                }}
+              >
+                <circle cx="0" cy="0" r="8.5" fill={dragState?.type === 'whole-build-rotate' ? '#D97706' : '#0F2340'} stroke="#F59E0B" strokeWidth="1.4" />
+                <text x="0" y="2.8" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#FDE68A" pointerEvents="none">↻</text>
+                {planRotation !== 0 && (
+                  <g transform="translate(19, 0)">
+                    <rect x="-12" y="-6.5" width="24" height="13" rx="3" fill="#0F2340" stroke="#F59E0B" strokeWidth="0.8" />
+                    <text x="0" y="2.2" textAnchor="middle" fontSize="6" fontWeight="900" fill="#FDE68A" pointerEvents="none">{`${planRotation}°`}</text>
+                  </g>
+                )}
+              </g>
+              {/* Whole-Building Drag-to-Move Pill on Top-Left of Roof */}
+              <g
+                transform={`translate(${bX + 34}, ${bY - 16})`}
+                style={{ cursor: 'grab' }}
+                onPointerDown={(e) => {
+                  setWholePlanMode(true);
+                  setSelectedItems([]);
+                  startDrag(e, { type: 'whole-build-move' });
+                }}
+              >
+                <rect x="-32" y="-7" width="64" height="13" rx="4" fill={wholePlanMode || dragState?.type === 'whole-build-move' ? '#D97706' : '#0F2340'} fillOpacity="0.9" stroke="#FDE68A" strokeWidth="0.8" />
+                <text x="0" y="2" textAnchor="middle" fontSize="5.8" fontWeight="900" fill="#FFFFFF" pointerEvents="none">
+                  {isTa ? '✥ முழு திட்டம்' : '✥ Move Plan'}
+                </text>
+              </g>
+            </g>
           )}
 
           {/* Outer Engineering Dimension Chains (Top & Left Built-Up Span with Architectural Tick Marks) */}
@@ -1626,14 +3082,13 @@ export default function VastuFloorPlanDrawing({
           {showGhostBelow && belowFloorPlan?.layoutBoxes?.length > 0 && (
             <g pointerEvents="none" opacity="0.28">
               {belowFloorPlan.layoutBoxes.map((gb) => {
-                const gx = bX + (typeof gb.customX === 'number' ? gb.customX * pxPerFt : (gb.x / 100) * bRectW);
-                const gy = bY + (typeof gb.customY === 'number' ? gb.customY * pxPerFt : (gb.y / 100) * bRectH);
-                const gw = typeof gb.customW === 'number' ? gb.customW * pxPerFt : (gb.w / 100) * bRectW;
-                const gh = typeof gb.customH === 'number' ? gb.customH * pxPerFt : (gb.h / 100) * bRectH;
+                const gPoly = ensureRoomPoly(gb, buildW, buildH);
+                const gPts = gPoly.map((pt) => `${bX + pt.x * pxPerFt},${bY + pt.y * pxPerFt}`).join(' ');
+                const gLbl = getPolyLabelPoint(gPoly);
                 return (
                   <g key={`ghost-${gb.id}`}>
-                    <rect x={gx} y={gy} width={gw} height={gh} fill="none" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="4 3" />
-                    <text x={gx + gw / 2} y={gy + gh - 4} textAnchor="middle" fontSize="5.8" fontWeight="800" fill="#4338CA">
+                    <polygon points={gPts} fill="none" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="4 3" />
+                    <text x={bX + gLbl.x * pxPerFt} y={bY + gLbl.y * pxPerFt + 8} textAnchor="middle" fontSize="5.8" fontWeight="800" fill="#4338CA">
                       {`↓ ${isTa ? gb.ta : gb.en}`}
                     </text>
                   </g>
@@ -1652,84 +3107,259 @@ export default function VastuFloorPlanDrawing({
             <line key={wall.id} x1={wall.x1} y1={wall.y1} x2={wall.x2} y2={wall.y2} stroke={hoverId === wall.id || dragState?.type === wall.id ? '#0284C7' : 'transparent'} strokeWidth="7" opacity="0.5" className="no-print" style={{ cursor: wall.cursor }} onMouseEnter={() => setHoverId(wall.id)} onMouseLeave={() => setHoverId(null)} onPointerDown={(e) => startDrag(e, { type: wall.id })} />
           ))}
 
-          {/* Interior Rooms (Including User-Added Custom Rooms & Baths!) */}
+          {/* Interior Rooms (Arbitrary Orthogonal Polygons: Rect, L-Shape, T-Shape, U-Shape, Stepped!) */}
           {orderedRooms.map((rm) => {
-            const { rx, ry, rw, rh } = rm;
-            const cx = rx + rw / 2;
-            const cy = ry + rh / 2;
+            const { rx, ry, rw, rh, labelX, labelY, labelBoxW, labelBoxH, isPolyShape } = rm;
+            const cx = labelX;
+            const cy = labelY;
             const label = isTa ? rm.ta : rm.en;
-            const isSelected = selectedRoomId === rm.id;
-            const isDraggingThis = dragState?.roomId === rm.id;
+            const isSelected = isItemSelected('room', rm.id);
+            const isSingleSelected = selectedRoomId === rm.id;
+            const isLocked = isRoomLocked(rm.id);
+            const isDraggingThis = dragState?.roomId === rm.id || (dragState?.type === 'group-move' && isSelected);
             const isSwapTarget = swapTargetId === rm.id;
-            const isShortBox = rh < 52;
-            const isNarrowBox = rw < 95;
-            const titleY = isShortBox ? ry + Math.min(rh * 0.56, 25) : cy - 3;
-            const dimY = isShortBox ? ry + Math.min(rh * 0.82, 36) : cy + 10;
+            const effW = Math.min(rw, Math.max(42, labelBoxW || rw));
+            const effH = Math.min(rh, Math.max(28, labelBoxH || rh));
+            const isShortBox = effH < 46;
+            const isNarrowBox = effW < 86;
+            const titleY = isShortBox ? cy - 2 : cy - 3.5;
+            const dimY = isShortBox ? cy + 8 : cy + 9;
+            const dimText = isPolyShape
+              ? `${rm.area} sq.ft (${formatFtDim(rm.wFt)}×${formatFtDim(rm.hFt)})`
+              : `${formatFtDim(rm.wFt)} × ${formatFtDim(rm.hFt)}`;
+            const selStroke = isMultiSelected && isSelected ? '#7C3AED' : '#D97706';
 
             return (
-              <g key={rm.id} onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'room', id: rm.id }); }}>
-                <rect
-                  x={rx} y={ry} width={rw} height={rh}
+              <g key={rm.id} onClick={(e) => e.stopPropagation()}>
+                <polygon
+                  points={rm.polySvgPoints}
                   fill={rm.color || '#F8FAFC'}
                   fillOpacity={isDraggingThis ? 0.85 : isSelected ? 0.96 : 0.92}
-                  stroke={isSwapTarget ? '#059669' : isSelected || isDraggingThis ? '#D97706' : (rm.border || '#334155')}
-                  strokeWidth={isSwapTarget ? 3 : isSelected || isDraggingThis ? 2.5 : 1.5}
-                  strokeDasharray={isSwapTarget ? '5 3' : undefined}
-                  style={{ cursor: 'move' }}
+                  stroke={isSwapTarget ? '#059669' : isSelected || isDraggingThis ? selStroke : (rm.border || '#334155')}
+                  strokeWidth={isSwapTarget ? 3 : isSelected || isDraggingThis ? 2.6 : 1.5}
+                  strokeLinejoin="miter"
+                  strokeDasharray={isSwapTarget ? '5 3' : isMultiSelected && isSelected ? '6 2.5' : undefined}
+                  style={{ cursor: wholePlanMode ? 'grab' : isLocked ? 'not-allowed' : 'move' }}
                   onPointerDown={(e) => {
-                    setSelection({ kind: 'room', id: rm.id });
-                    startDrag(e, { type: 'room-move', roomId: rm.id, startXFt: rm.xFt, startYFt: rm.yFt, startWFt: rm.wFt, startHFt: rm.hFt });
+                    handleItemPointerDown(
+                      e,
+                      'room',
+                      rm.id,
+                      isLocked
+                        ? null
+                        : {
+                            type: 'room-move',
+                            roomId: rm.id,
+                            startXFt: rm.xFt,
+                            startYFt: rm.yFt,
+                            startWFt: rm.wFt,
+                            startHFt: rm.hFt,
+                          }
+                    );
                   }}
                 />
+                {isLocked && (
+                  <text x={cx + Math.min(effW / 2 - 8, 28)} y={cy + Math.min(effH / 2 - 4, 18)} textAnchor="middle" fontSize="7.5" pointerEvents="none">🔒</text>
+                )}
                 {isSwapTarget && (
                   <g pointerEvents="none">
-                    <rect x={cx - 32} y={ry + 4} width="64" height="14" rx="4" fill="#059669" />
-                    <text x={cx} y={ry + 13.5} textAnchor="middle" fontSize="7.2" fontWeight="900" fill="#FFFFFF">{isTa ? '⇄ இடமாற்று' : '⇄ Drop to Swap'}</text>
+                    <rect x={cx - 32} y={cy - 18} width="64" height="14" rx="4" fill="#059669" />
+                    <text x={cx} y={cy - 8.5} textAnchor="middle" fontSize="7.2" fontWeight="900" fill="#FFFFFF">{isTa ? '⇄ இடமாற்று' : '⇄ Drop to Swap'}</text>
                   </g>
                 )}
-                {rw >= 50 && rh >= 30 && !isSwapTarget && (
+                {effW >= 48 && effH >= 28 && !isSwapTarget && (
                   <g pointerEvents="none">
-                    <rect x={rx + 3.5} y={ry + 3} width="26" height="11" rx="2.5" fill="#0F2340" opacity="0.86" />
-                    <text x={rx + 16.5} y={ry + 10.5} textAnchor="middle" fontSize="6.4" fontWeight="800" fill="#FDE68A">{rm.liveZone}</text>
-                    <circle cx={rx + rw - 9} cy={ry + 8.5} r="5.2" fill={rm.manaiyadiGood ? '#059669' : '#D97706'} />
-                    <text x={rx + rw - 9} y={ry + 11} textAnchor="middle" fontSize="6.8" fontWeight="900" fill="#FFFFFF">{rm.manaiyadiGood ? '✓' : '!'}</text>
+                    <rect x={cx - Math.min(effW / 2 - 4, 34)} y={cy - Math.min(effH / 2 - 3, 22)} width="24" height="10" rx="2.5" fill="#0F2340" opacity="0.86" />
+                    <text x={cx - Math.min(effW / 2 - 4, 34) + 12} y={cy - Math.min(effH / 2 - 3, 22) + 7.2} textAnchor="middle" fontSize="5.9" fontWeight="800" fill="#FDE68A">{rm.liveZone}</text>
+                    <circle cx={cx + Math.min(effW / 2 - 8, 28)} cy={cy - Math.min(effH / 2 - 8, 17)} r="4.8" fill={rm.manaiyadiGood ? '#059669' : '#D97706'} />
+                    <text x={cx + Math.min(effW / 2 - 8, 28)} y={cy - Math.min(effH / 2 - 8, 17) + 2.3} textAnchor="middle" fontSize="6.4" fontWeight="900" fill="#FFFFFF">{rm.manaiyadiGood ? '✓' : '!'}</text>
                   </g>
                 )}
-                <text x={cx} y={titleY} textAnchor="middle" fontSize={isNarrowBox || isShortBox ? '7.5' : '9.2'} fontWeight="900" fill="#0F172A" fontFamily="Segoe UI, Nirmala UI, sans-serif" pointerEvents="none">{label}</text>
-                <text x={cx} y={dimY} textAnchor="middle" fontSize={isNarrowBox || isShortBox ? '6.9' : '8'} fontWeight="800" fill="#334155" pointerEvents="none">{`${rm.length}' × ${rm.breadth}'`}</text>
-                {isDraggingThis && (
+                <text x={cx} y={titleY} textAnchor="middle" fontSize={isNarrowBox || isShortBox ? '7.2' : '9'} fontWeight="900" fill="#0F172A" fontFamily="Segoe UI, Nirmala UI, sans-serif" pointerEvents="none">{label}</text>
+                <text x={cx} y={dimY} textAnchor="middle" fontSize={isNarrowBox || isShortBox ? '6.4' : '7.7'} fontWeight="800" fill="#334155" pointerEvents="none">{dimText}</text>
+
+                {/* Live Per-Wall Segment Length Badges for Custom Polygon / Selected Rooms */}
+                {(isSelected || isDraggingThis || isPolyShape) && rm.edges.map((ed) => {
+                  if (ed.len < 2) return null;
+                  const ex1 = bX + ed.p1.x * pxPerFt;
+                  const ey1 = bY + ed.p1.y * pxPerFt;
+                  const ex2 = bX + ed.p2.x * pxPerFt;
+                  const ey2 = bY + ed.p2.y * pxPerFt;
+                  const mx = (ex1 + ex2) / 2 - ed.nx * 9;
+                  const my = (ey1 + ey2) / 2 - ed.ny * 7;
+                  if (!isSelected && !isDraggingThis && Math.hypot(ex2 - ex1, ey2 - ey1) < 26) return null;
+                  return (
+                    <text key={`elbl-${rm.id}-${ed.idx}`} x={mx} y={my + 2} textAnchor="middle" fontSize="5.8" fontWeight="800" fill="#475569" opacity={isSelected || isDraggingThis ? 0.95 : 0.72} pointerEvents="none">
+                      {formatFtDim(ed.len)}
+                    </text>
+                  );
+                })}
+
+                {isDraggingThis && !isMultiSelected && (
                   <g pointerEvents="none">
-                    <rect x={cx - 38} y={Math.max(plotY - 14, ry - 18)} width="76" height="15" rx="4" fill="#0F2340" />
-                    <text x={cx} y={Math.max(plotY - 4, ry - 8)} textAnchor="middle" fontSize="7.4" fontWeight="900" fill="#FDE68A">{`${rm.length}' × ${rm.breadth}' (${rm.liveZone})`}</text>
+                    <rect x={cx - 46} y={Math.max(plotY - 14, ry - 18)} width="92" height="15" rx="4" fill="#0F2340" />
+                    <text x={cx} y={Math.max(plotY - 4, ry - 8)} textAnchor="middle" fontSize="7.1" fontWeight="900" fill="#FDE68A">{`${dimText} • ${rm.liveZone}`}</text>
                   </g>
                 )}
-                <g className="no-print">
-                  {[
-                    { edge: 'left',   x1: rx,      y1: ry + 4,      x2: rx,      y2: ry + rh - 4, cursor: 'ew-resize', hx: rx,      hy: cy },
-                    { edge: 'right',  x1: rx + rw, y1: ry + 4,      x2: rx + rw, y2: ry + rh - 4, cursor: 'ew-resize', hx: rx + rw, hy: cy },
-                    { edge: 'top',    x1: rx + 4,  y1: ry,          x2: rx + rw - 4, y2: ry,      cursor: 'ns-resize', hx: cx,      hy: ry },
-                    { edge: 'bottom', x1: rx + 4,  y1: ry + rh,     x2: rx + rw - 4, y2: ry + rh, cursor: 'ns-resize', hx: cx,      hy: ry + rh },
-                  ].map((ed) => {
-                    const edgeKey = `${rm.id}-${ed.edge}`;
-                    const isEdgeHot = hoverId === edgeKey || (dragState?.roomId === rm.id && dragState?.edge === ed.edge);
-                    return (
-                      <g key={ed.edge}>
-                        <line x1={ed.x1} y1={ed.y1} x2={ed.x2} y2={ed.y2} stroke={isEdgeHot ? '#F59E0B' : 'transparent'} strokeWidth="7" opacity={isEdgeHot ? 0.85 : 1} style={{ cursor: ed.cursor }} onMouseEnter={() => setHoverId(edgeKey)} onMouseLeave={() => setHoverId(null)}
-                          onPointerDown={(e) => {
-                            setSelection({ kind: 'room', id: rm.id });
-                            startDrag(e, { type: 'room-edge', roomId: rm.id, edge: ed.edge, startXFt: rm.xFt, startYFt: rm.yFt, startWFt: rm.wFt, startHFt: rm.hFt });
-                          }}
-                        />
-                        {(isSelected || isEdgeHot) && (
-                          <circle cx={ed.hx} cy={ed.hy} r={isEdgeHot ? 5 : 3.6} fill="#D97706" stroke="#FFFFFF" strokeWidth="1.3" pointerEvents="none" />
-                        )}
-                      </g>
-                    );
-                  })}
-                </g>
+
+                {/* Independent Draggable Handles for EVERY Wall Sub-Segment (Auto-Split at Neighbor Junctions for Instant L/T Drag!) + 4 Corners */}
+                {!wholePlanMode && !isLocked && !shapeSculptTool && (
+                  <g className="no-print">
+                    {(rm.subEdges || rm.edges).map((ed) => {
+                      const ex1 = bX + ed.p1.x * pxPerFt;
+                      const ey1 = bY + ed.p1.y * pxPerFt;
+                      const ex2 = bX + ed.p2.x * pxPerFt;
+                      const ey2 = bY + ed.p2.y * pxPerFt;
+                      const hx = (ex1 + ex2) / 2;
+                      const hy = (ey1 + ey2) / 2;
+                      const edgeKey = `${rm.id}-${ed.subKey || `e${ed.idx}`}`;
+                      const isEdgeHot = hoverId === edgeKey || (dragState?.roomId === rm.id && dragState?.edgeKey === edgeKey);
+                      const cursor = ed.orientation === 'V' ? 'ew-resize' : 'ns-resize';
+                      return (
+                        <g key={edgeKey}>
+                          <line
+                            x1={ex1} y1={ey1} x2={ex2} y2={ey2}
+                            stroke={isEdgeHot ? (ed.isSubSegment ? '#059669' : '#F59E0B') : 'transparent'}
+                            strokeWidth="7.5"
+                            opacity={isEdgeHot ? 0.85 : 1}
+                            style={{ cursor }}
+                            onMouseEnter={() => setHoverId(edgeKey)}
+                            onMouseLeave={() => setHoverId(null)}
+                            onPointerDown={(e) => {
+                              setSelection({ kind: 'room', id: rm.id });
+                              startDrag(e, {
+                                type: 'room-edge',
+                                roomId: rm.id,
+                                edgeIdx: ed.idx,
+                                edgeKey,
+                                orientation: ed.orientation,
+                                startCoord: ed.coord,
+                                spanStart: ed.isSubSegment ? ed.start : null,
+                                spanEnd: ed.isSubSegment ? ed.end : null,
+                              });
+                            }}
+                          />
+                          {(isSingleSelected || isEdgeHot) && (
+                            <circle
+                              cx={hx} cy={hy}
+                              r={isEdgeHot ? 5.2 : ed.isSubSegment ? 4.2 : 3.5}
+                              fill={ed.isSubSegment ? '#059669' : '#D97706'}
+                              stroke="#FFFFFF"
+                              strokeWidth="1.3"
+                              pointerEvents="none"
+                            />
+                          )}
+                          {isSingleSelected && ed.isSubSegment && ed.len >= 2.5 && (
+                            <text
+                              x={hx - ed.nx * 10}
+                              y={hy - ed.ny * 8 + 2}
+                              textAnchor="middle"
+                              fontSize="5.4"
+                              fontWeight="900"
+                              fill="#047857"
+                              pointerEvents="none"
+                            >
+                              {formatFtDim(ed.len)}
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+
+                    {/* 4 Corner Simultaneous W×H Resize Handles + Floating 90° Rotate Button on Single Selected Room */}
+                    {isSingleSelected && (
+                      <>
+                        {[
+                          { c: 'NW', x: rx,      y: ry,      cur: 'nwse-resize' },
+                          { c: 'NE', x: rx + rw, y: ry,      cur: 'nesw-resize' },
+                          { c: 'SW', x: rx,      y: ry + rh, cur: 'nesw-resize' },
+                          { c: 'SE', x: rx + rw, y: ry + rh, cur: 'nwse-resize' },
+                        ].map((cn) => (
+                          <rect
+                            key={`cn-${rm.id}-${cn.c}`}
+                            x={cn.x - 4} y={cn.y - 4} width="8" height="8" rx="1.5"
+                            fill="#FFFFFF" stroke="#D97706" strokeWidth="1.8"
+                            style={{ cursor: cn.cur }}
+                            onPointerDown={(e) => {
+                              setSelection({ kind: 'room', id: rm.id });
+                              startDrag(e, { type: 'room-corner', roomId: rm.id, corner: cn.c });
+                            }}
+                          />
+                        ))}
+                        <g
+                          transform={`translate(${rx + rw / 2}, ${ry - 12})`}
+                          style={{ cursor: 'pointer' }}
+                          onPointerDown={(e) => { e.stopPropagation(); rotateOrFlipSingleRoom(rm.id, 'cw'); }}
+                          onClick={(e) => { e.stopPropagation(); }}
+                        >
+                          <circle cx="0" cy="0" r="6.8" fill="#4F46E5" stroke="#FFFFFF" strokeWidth="1.3" />
+                          <text x="0" y="2.4" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#FFFFFF" pointerEvents="none">↻</text>
+                        </g>
+                      </>
+                    )}
+                  </g>
+                )}
               </g>
             );
           })}
+
+          {/* MULTI-SELECT GROUP BOUNDING BOX + DRAG & ROTATE HUD (When 2+ items selected via Shift+Click or Box Drag!) */}
+          {isMultiSelected && multiGroupBounds && !compactPrintOnly && (() => {
+            const gx = bX + multiGroupBounds.x * pxPerFt;
+            const gy = bY + multiGroupBounds.y * pxPerFt;
+            const gw = multiGroupBounds.w * pxPerFt;
+            const gh = multiGroupBounds.h * pxPerFt;
+            return (
+              <g className="no-print">
+                <rect x={gx - 3} y={gy - 3} width={gw + 6} height={gh + 6} rx="3" fill="none" stroke="#7C3AED" strokeWidth="2" strokeDasharray="6 3" pointerEvents="none" />
+                <g
+                  transform={`translate(${gx + gw / 2 - 14}, ${gy - 13})`}
+                  style={{ cursor: 'move' }}
+                  onPointerDown={(e) => startDrag(e, { type: 'group-move', groupItems: selectedItems })}
+                >
+                  <rect x="-36" y="-7.5" width="72" height="14" rx="4" fill="#7C3AED" stroke="#FFFFFF" strokeWidth="1" />
+                  <text x="0" y="2" textAnchor="middle" fontSize="6" fontWeight="900" fill="#FFFFFF" pointerEvents="none">
+                    {`✥ Group (${selectedItems.length})`}
+                  </text>
+                </g>
+                <g
+                  transform={`translate(${gx + gw / 2 + 32}, ${gy - 13})`}
+                  style={{ cursor: 'pointer' }}
+                  onPointerDown={(e) => { e.stopPropagation(); applyGroupTransform('cw'); }}
+                >
+                  <circle cx="0" cy="0" r="7" fill="#4F46E5" stroke="#FFFFFF" strokeWidth="1.2" />
+                  <text x="0" y="2.5" textAnchor="middle" fontSize="7.8" fontWeight="900" fill="#FFFFFF" pointerEvents="none">↻</text>
+                </g>
+              </g>
+            );
+          })()}
+
+          {/* LIVE +EXTEND / -CUT SHAPE SCULPT RECTANGLE PREVIEW (Building Space — Rooms!) */}
+          {sculptRect && sculptRect.space !== 'plot' && (() => {
+            const sx1 = Math.min(sculptRect.x1, sculptRect.x2);
+            const sy1 = Math.min(sculptRect.y1, sculptRect.y2);
+            const sw = Math.abs(sculptRect.x2 - sculptRect.x1);
+            const sh = Math.abs(sculptRect.y2 - sculptRect.y1);
+            if (sw < 0.5 && sh < 0.5) return null;
+            const isAdd = shapeSculptTool === 'add';
+            const rxPx = bX + sx1 * pxPerFt;
+            const ryPx = bY + sy1 * pxPerFt;
+            const rwPx = sw * pxPerFt;
+            const rhPx = sh * pxPerFt;
+            return (
+              <g pointerEvents="none" className="no-print">
+                <rect
+                  x={rxPx} y={ryPx} width={rwPx} height={rhPx}
+                  fill={isAdd ? '#10B981' : '#EF4444'} fillOpacity="0.24"
+                  stroke={isAdd ? '#059669' : '#DC2626'} strokeWidth="2" strokeDasharray="5 3"
+                />
+                <rect x={rxPx + rwPx / 2 - 34} y={ryPx + rhPx / 2 - 7.5} width="68" height="15" rx="4" fill={isAdd ? '#047857' : '#B91C1C'} />
+                <text x={rxPx + rwPx / 2} y={ryPx + rhPx / 2 + 2.5} textAnchor="middle" fontSize="6.5" fontWeight="900" fill="#FFFFFF">
+                  {`${isAdd ? '+ ' : '− '}${formatFtDim(sw)} × ${formatFtDim(sh)}`}
+                </text>
+              </g>
+            );
+          })()}
 
           {/* Snap Alignment Guides */}
           <g pointerEvents="none" className="no-print">
@@ -1747,82 +3377,22 @@ export default function VastuFloorPlanDrawing({
           <rect x={entX} y={entY} width={entW} height={entH} fill="#B91C1C" rx="2" pointerEvents="none" />
           <path d={arrowD} stroke="#B91C1C" strokeWidth="2.2" markerEnd="url(#entArrow)" pointerEvents="none" />
 
-          {/* 4-SIDE ADJUSTABLE PORTICO */}
-          {porticoRect && (
-            <g onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'sitebox', id: 'portico' }); }}>
-              <rect x={porticoRect.x} y={porticoRect.y} width={porticoRect.w} height={porticoRect.h}
-                fill="#FEF9C3" fillOpacity="0.95" stroke={selectedSiteBoxKey === 'portico' ? '#D97706' : '#B45309'}
-                strokeWidth={selectedSiteBoxKey === 'portico' ? 2.4 : 1.6} strokeDasharray="4 2" rx="2" style={{ cursor: 'move' }}
-                onPointerDown={(e) => {
-                  setSelection({ kind: 'sitebox', id: 'portico' });
-                  startDrag(e, { type: 'sitebox-drag', boxKey: 'portico', startXFt: porticoRect.xFt, startYFt: porticoRect.yFt, startWFt: porticoRect.wFt, startHFt: porticoRect.hFt });
-                }}
-              />
-              <rect x={porticoRect.x + 2} y={porticoRect.y + 2} width="3.5" height="3.5" fill="#92400E" pointerEvents="none" />
-              <rect x={porticoRect.x + porticoRect.w - 5.5} y={porticoRect.y + 2} width="3.5" height="3.5" fill="#92400E" pointerEvents="none" />
-              <rect x={porticoRect.x + 2} y={porticoRect.y + porticoRect.h - 5.5} width="3.5" height="3.5" fill="#92400E" pointerEvents="none" />
-              <rect x={porticoRect.x + porticoRect.w - 5.5} y={porticoRect.y + porticoRect.h - 5.5} width="3.5" height="3.5" fill="#92400E" pointerEvents="none" />
-              <text x={porticoRect.x + porticoRect.w / 2} y={porticoRect.y + porticoRect.h / 2 - 1} textAnchor="middle" fontSize="6.7" fontWeight="900" fill="#78350F" pointerEvents="none">{`${porticoRect.label} (${porticoRect.dir})`}</text>
-              <text x={porticoRect.x + porticoRect.w / 2} y={porticoRect.y + porticoRect.h / 2 + 8} textAnchor="middle" fontSize="6.1" fontWeight="800" fill="#92400E" pointerEvents="none">{porticoRect.dimText}</text>
-              {renderSiteBoxEdgeHandles(porticoRect)}
-            </g>
-          )}
-
-          {/* 4-SIDE ADJUSTABLE PARKING */}
-          {parkingRect && (
-            <g onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'sitebox', id: 'parking' }); }}>
-              <rect x={parkingRect.x} y={parkingRect.y} width={parkingRect.w} height={parkingRect.h}
-                fill="#E2E8F0" fillOpacity="0.95" stroke={selectedSiteBoxKey === 'parking' ? '#D97706' : '#475569'}
-                strokeWidth={selectedSiteBoxKey === 'parking' ? 2.4 : 1.6} strokeDasharray="5 3" rx="3" style={{ cursor: 'move' }}
-                onPointerDown={(e) => {
-                  setSelection({ kind: 'sitebox', id: 'parking' });
-                  startDrag(e, { type: 'sitebox-drag', boxKey: 'parking', startXFt: parkingRect.xFt, startYFt: parkingRect.yFt, startWFt: parkingRect.wFt, startHFt: parkingRect.hFt });
-                }}
-              />
-              <text x={parkingRect.x + parkingRect.w / 2} y={parkingRect.y + parkingRect.h / 2 - 1} textAnchor="middle" fontSize="6.7" fontWeight="900" fill="#0F172A" pointerEvents="none">{`${parkingRect.label} (${parkingRect.dir})`}</text>
-              <text x={parkingRect.x + parkingRect.w / 2} y={parkingRect.y + parkingRect.h / 2 + 8} textAnchor="middle" fontSize="6.1" fontWeight="800" fill="#334155" pointerEvents="none">{parkingRect.dimText}</text>
-              {renderSiteBoxEdgeHandles(parkingRect)}
-            </g>
-          )}
-
-          {/* 4-SIDE ADJUSTABLE EXTERNAL STAIRS */}
-          {extStairRect && (
-            <g onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'sitebox', id: 'extStair' }); }}>
-              <rect x={extStairRect.x} y={extStairRect.y} width={extStairRect.w} height={extStairRect.h}
-                fill="#F1F5F9" fillOpacity="0.96" stroke={selectedSiteBoxKey === 'extStair' ? '#D97706' : '#1E293B'}
-                strokeWidth={selectedSiteBoxKey === 'extStair' ? 2.4 : 1.6} rx="2" style={{ cursor: 'move' }}
-                onPointerDown={(e) => {
-                  setSelection({ kind: 'sitebox', id: 'extStair' });
-                  startDrag(e, { type: 'sitebox-drag', boxKey: 'extStair', startXFt: extStairRect.xFt, startYFt: extStairRect.yFt, startWFt: extStairRect.wFt, startHFt: extStairRect.hFt });
-                }}
-              />
-              {[0.18, 0.34, 0.5, 0.66, 0.82].map((f, i) =>
-                extStairRect.isVert
-                  ? <line key={i} x1={extStairRect.x} y1={extStairRect.y + extStairRect.h * f} x2={extStairRect.x + extStairRect.w} y2={extStairRect.y + extStairRect.h * f} stroke="#94A3B8" strokeWidth="0.9" pointerEvents="none" />
-                  : <line key={i} x1={extStairRect.x + extStairRect.w * f} y1={extStairRect.y} x2={extStairRect.x + extStairRect.w * f} y2={extStairRect.y + extStairRect.h} stroke="#94A3B8" strokeWidth="0.9" pointerEvents="none" />
-              )}
-              <rect x={extStairRect.x + extStairRect.w / 2 - 26} y={extStairRect.y + extStairRect.h / 2 - 6} width="52" height="12" rx="2" fill="#FFFFFF" fillOpacity="0.9" pointerEvents="none" />
-              <text x={extStairRect.x + extStairRect.w / 2} y={extStairRect.y + extStairRect.h / 2 + 2.5} textAnchor="middle" fontSize="6" fontWeight="900" fill="#0F172A" pointerEvents="none">{`${extStairRect.label} (${extStairRect.dir})`}</text>
-              {renderSiteBoxEdgeHandles(extStairRect)}
-            </g>
-          )}
-
-          {/* EDITABLE DOORS (4-WAY), WINDOWS & VENTILATORS */}
+          {/* EDITABLE DOORS (4-WAY), WINDOWS & VENTILATORS (Inside Rotatable Building!) */}
           {openings.map((op) => {
             const ox = bX + (op.xPct / 100) * bRectW;
             const oy = bY + (op.yPct / 100) * bRectH;
-            const isSel = selectedOpeningId === op.id;
+            const isSel = isItemSelected('opening', op.id);
             const isH = op.orient !== 'V';
             return (
               <g key={op.id} transform={`translate(${ox}, ${oy})`} style={{ cursor: 'move' }}
-                onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'opening', id: op.id }); }}
-                onPointerDown={(e) => { setSelection({ kind: 'opening', id: op.id }); startDrag(e, { type: 'opening-drag', openingId: op.id }); }}>
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => handleItemPointerDown(e, 'opening', op.id, { type: 'opening-drag', openingId: op.id })}>
                 {op.kind === 'door' && (() => {
                   const dDir = typeof op.dir === 'number' ? op.dir : (op.orient === 'V' ? 1 : 0);
                   const angle = dDir * 90;
                   return (
                     <g transform={`rotate(${angle})`}>
-                      <rect x="-11" y="-3.5" width="22" height="7" rx="1.5" fill="#B91C1C" stroke={isSel ? '#F59E0B' : '#FFFFFF'} strokeWidth={isSel ? 2 : 1} />
+                      <rect x="-11" y="-3.5" width="22" height="7" rx="1.5" fill="#B91C1C" stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#F59E0B') : '#FFFFFF'} strokeWidth={isSel ? 2.2 : 1} />
                       <line x1="-10" y1="3" x2="-10" y2="17" stroke="#B91C1C" strokeWidth="1.8" />
                       <path d="M -10 17 A 16 16 0 0 0 10 3" fill="none" stroke="#B91C1C" strokeWidth="1.2" strokeDasharray="2.2 1.5" />
                       <text x="0" y="2" textAnchor="middle" fontSize="5.6" fontWeight="900" fill="#FFFFFF" pointerEvents="none" transform={`rotate(${-angle})`}>D</text>
@@ -1831,14 +3401,14 @@ export default function VastuFloorPlanDrawing({
                 })()}
                 {op.kind === 'window' && (
                   <g>
-                    <rect x={isH ? -13 : -4} y={isH ? -4 : -13} width={isH ? 26 : 8} height={isH ? 8 : 26} rx="1.5" fill="#E0F2FE" stroke={isSel ? '#D97706' : '#0284C7'} strokeWidth={isSel ? 2.2 : 1.5} />
+                    <rect x={isH ? -13 : -4} y={isH ? -4 : -13} width={isH ? 26 : 8} height={isH ? 8 : 26} rx="1.5" fill="#E0F2FE" stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#D97706') : '#0284C7'} strokeWidth={isSel ? 2.2 : 1.5} />
                     <line x1={isH ? -11 : 0} y1={isH ? 0 : -11} x2={isH ? 11 : 0} y2={isH ? 0 : 11} stroke="#0284C7" strokeWidth="1.1" />
                     <text x="0" y={isH ? -6.5 : 2} textAnchor="middle" fontSize="5.6" fontWeight="900" fill="#0369A1" pointerEvents="none">W</text>
                   </g>
                 )}
                 {op.kind === 'ventilator' && (
                   <g>
-                    <rect x={isH ? -8 : -3.5} y={isH ? -3.5 : -8} width={isH ? 16 : 7} height={isH ? 7 : 16} rx="1.5" fill="#CCFBF1" stroke={isSel ? '#D97706' : '#0D9488'} strokeWidth={isSel ? 2 : 1.4} />
+                    <rect x={isH ? -8 : -3.5} y={isH ? -3.5 : -8} width={isH ? 16 : 7} height={isH ? 7 : 16} rx="1.5" fill="#CCFBF1" stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#D97706') : '#0D9488'} strokeWidth={isSel ? 2 : 1.4} />
                     <text x="0" y="2" textAnchor="middle" fontSize="5.5" fontWeight="900" fill="#0F766E" pointerEvents="none">V</text>
                   </g>
                 )}
@@ -1846,26 +3416,354 @@ export default function VastuFloorPlanDrawing({
             );
           })}
 
-          {/* AUTO-GENERATED RCC STRUCTURAL COLUMNS (9"×9", Avoiding Central Brahmasthanam!) */}
-          {layers.columns && (() => {
-            const colXs = [bX, bX + bRectW * 0.33, bX + bRectW * 0.67, bX + bRectW];
-            const colYs = [bY, bY + bRectH * 0.35, bY + bRectH * 0.68, bY + bRectH];
-            const bCx = bX + bRectW / 2;
-            const bCy = bY + bRectH / 2;
-            const ptsArr = [];
-            colXs.forEach((cx, ix) => {
-              colYs.forEach((cy, iy) => {
-                // Keep central Brahmasthanam 100% column-free!
-                const distFromCenter = Math.hypot(cx - bCx, cy - bCy);
-                if (ix > 0 && ix < 3 && iy > 0 && iy < 3 && distFromCenter < Math.min(bRectW, bRectH) * 0.24) return;
-                ptsArr.push({ x: cx, y: cy, key: `col-${ix}-${iy}` });
-              });
-            });
+          {/* MOVABLE & REMOVABLE RCC STRUCTURAL COLUMNS (Shift+Click Multi-Selectable & Inside Rotatable Building!) */}
+          {layers.columns && (
+            <g>
+              {activeColumns.map((col) => {
+                const cx = bX + ((col.xPct ?? 0) / 100) * bRectW;
+                const cy = bY + ((col.yPct ?? 0) / 100) * bRectH;
+                const isSel = isItemSelected('column', col.id);
+                const isSingleCol = selectedColumnId === col.id;
+                const isHot = hoverId === `col-${col.id}` || dragState?.colId === col.id;
+                const sz = col.size === '12"×15"' ? 9.5 : col.size === '12"×12"' ? 8.5 : col.size === '9"×12"' ? 7.8 : 7.0;
+                return (
+                  <g
+                    key={col.id}
+                    transform={`translate(${cx}, ${cy})`}
+                    style={{ cursor: 'move' }}
+                    onMouseEnter={() => setHoverId(`col-${col.id}`)}
+                    onMouseLeave={() => setHoverId(null)}
+                    onClick={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => handleItemPointerDown(e, 'column', col.id, { type: 'column-drag', colId: col.id })}
+                  >
+                    <circle cx="0" cy="0" r="10" fill="transparent" className="no-print" />
+                    {(isSel || isHot) && (
+                      <rect x={-sz / 2 - 3} y={-sz / 2 - 3} width={sz + 6} height={sz + 6} rx="2" fill="none" stroke={isMultiSelected && isSel ? '#7C3AED' : '#F59E0B'} strokeWidth="1.6" strokeDasharray="2.5 1.5" className="no-print" />
+                    )}
+                    <rect
+                      x={-sz / 2} y={-sz / 2} width={sz} height={sz}
+                      fill={isSel ? (isMultiSelected ? '#7C3AED' : '#B45309') : '#0F172A'}
+                      stroke={isSel ? '#FEF08A' : '#F8FAFC'}
+                      strokeWidth={isSel ? 1.4 : 0.8}
+                    />
+                    {(isSel || isHot) && (
+                      <text x="0" y={-sz / 2 - 5} textAnchor="middle" fontSize="5.8" fontWeight="900" fill={isMultiSelected && isSel ? '#6D28D9' : '#B45309'} pointerEvents="none" className="no-print">
+                        {`${col.label || 'C'} (${col.size || '9"×9"'})`}
+                      </text>
+                    )}
+                    {isSingleCol && (
+                      <g
+                        transform={`translate(${sz / 2 + 7}, ${-sz / 2 - 2})`}
+                        className="no-print"
+                        style={{ cursor: 'pointer' }}
+                        onPointerDown={(e) => { e.stopPropagation(); deleteColumnById(col.id); }}
+                        onClick={(e) => { e.stopPropagation(); deleteColumnById(col.id); }}
+                      >
+                        <circle cx="0" cy="0" r="5.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1" />
+                        <text x="0" y="2.2" textAnchor="middle" fontSize="7" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          )}
+
+          {/* WALL-CHASED ELECTRICAL CIRCUIT: MAIN DB -> JUNCTION BOX (JB) -> SWITCH BOARD (SB) -> WALL LIGHTS / FAN / 16A */}
+          {showWiring && layers.electrical && (sheetMode === 'all' || sheetMode === 'electrical') && (
+            <g>
+              {elecMep.circuits.map((ckt) => {
+                const jbX = bX + ckt.jb.x * pxPerFt;
+                const jbY = bY + ckt.jb.y * pxPerFt;
+                const sbX = bX + ckt.sb.x * pxPerFt;
+                const sbY = bY + ckt.sb.y * pxPerFt;
+                const isElecSheet = sheetMode === 'electrical';
+                return (
+                  <g key={`mep-elec-${ckt.roomId}`}>
+                    {/* 1. Main Bus Conduit: DB -> Room Junction Box (JB) along walls (2.5/4mm²) */}
+                    <path d={ftPtsToSvgD(ckt.mainBusPath)} fill="none" stroke="#EA580C" strokeWidth={isElecSheet ? 1.7 : 1.25} strokeDasharray="5 2.5" opacity={isElecSheet ? 0.92 : 0.72} pointerEvents="none" />
+                    {/* 2. Wall Feeder: JB -> Switch Board (SB) strictly along room walls */}
+                    <path d={ftPtsToSvgD(ckt.jbToSbPath)} fill="none" stroke="#D97706" strokeWidth={isElecSheet ? 1.6 : 1.25} opacity="0.9" pointerEvents="none" />
+                    {/* 3. Switch-to-Light Conduits: SB -> Wall Lights (1.5mm²) along room walls */}
+                    {ckt.sbToLightPaths.map((lp) => (
+                      <path key={lp.lightId} d={ftPtsToSvgD(lp.pts)} fill="none" stroke="#F59E0B" strokeWidth={isElecSheet ? 1.35 : 1.05} strokeDasharray="3.2 1.8" opacity="0.88" pointerEvents="none" />
+                    ))}
+                    {/* 4. Ceiling Fan Conduit Drop: JB -> Fan (1.5mm² ceiling drop) */}
+                    {ckt.fanDropPath && (
+                      <path d={ftPtsToSvgD(ckt.fanDropPath)} fill="none" stroke="#B45309" strokeWidth="0.9" strokeDasharray="2 2" opacity="0.65" pointerEvents="none" />
+                    )}
+                    {/* 5. Dedicated 16A Heavy Power Conduit: JB -> Wall 16A Socket (4mm² red) */}
+                    {ckt.jbToPowerPath && (
+                      <path d={ftPtsToSvgD(ckt.jbToPowerPath)} fill="none" stroke="#DC2626" strokeWidth={isElecSheet ? 1.4 : 1.1} strokeDasharray="4 2" opacity="0.82" pointerEvents="none" />
+                    )}
+
+                    {/* Draggable & Editable Wall-Mounted Lights (⊗) */}
+                    {ckt.lights.map((lt) => {
+                      const lx = bX + lt.x * pxPerFt;
+                      const ly = bY + lt.y * pxPerFt;
+                      const isSelMep = selectedMepId === lt.id;
+                      return (
+                        <g
+                          key={lt.id}
+                          transform={`translate(${lx}, ${ly})`}
+                          style={{ cursor: 'move' }}
+                          onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'mep', id: lt.id }); }}
+                          onPointerDown={(e) => { setSelection({ kind: 'mep', id: lt.id }); startDrag(e, { type: 'mep-node', mepKey: lt.id }); }}
+                        >
+                          <title>{`${ckt.roomName} — Wall Light (${lt.label}). Drag along any wall to reposition.`}</title>
+                          <circle cx="0" cy="0" r="7.5" fill="transparent" className="no-print" />
+                          {isSelMep && <circle cx="0" cy="0" r="6" fill="none" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="2 1.5" className="no-print" />}
+                          <circle cx="0" cy="0" r="3.8" fill="#FEF3C7" stroke={isSelMep ? '#4F46E5' : '#D97706'} strokeWidth={isSelMep ? 1.5 : 1.0} />
+                          <line x1="-2.4" y1="-2.4" x2="2.4" y2="2.4" stroke="#B45309" strokeWidth="0.85" pointerEvents="none" />
+                          <line x1="2.4" y1="-2.4" x2="-2.4" y2="2.4" stroke="#B45309" strokeWidth="0.85" pointerEvents="none" />
+                        </g>
+                      );
+                    })}
+
+                    {/* Draggable & Editable Ceiling Fan Symbol */}
+                    {ckt.fan && (() => {
+                      const isSelMep = selectedMepId === ckt.fan.id;
+                      return (
+                        <g
+                          transform={`translate(${bX + ckt.fan.x * pxPerFt}, ${bY + ckt.fan.y * pxPerFt})`}
+                          opacity={isSelMep ? 1 : 0.85}
+                          style={{ cursor: 'move' }}
+                          onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'mep', id: ckt.fan.id }); }}
+                          onPointerDown={(e) => { setSelection({ kind: 'mep', id: ckt.fan.id }); startDrag(e, { type: 'mep-node', mepKey: ckt.fan.id }); }}
+                        >
+                          <title>{`${ckt.roomName} — Ceiling Fan. Drag to reposition.`}</title>
+                          <circle cx="0" cy="0" r="8" fill="transparent" className="no-print" />
+                          {isSelMep && <circle cx="0" cy="0" r="7" fill="none" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="2 1.5" className="no-print" />}
+                          <circle cx="0" cy="0" r="2.3" fill="#FFFBEB" stroke={isSelMep ? '#4F46E5' : '#B45309'} strokeWidth="1" />
+                          <line x1="-5.2" y1="0" x2="5.2" y2="0" stroke="#B45309" strokeWidth="1.1" pointerEvents="none" />
+                          <line x1="0" y1="-5.2" x2="0" y2="5.2" stroke="#B45309" strokeWidth="1.1" pointerEvents="none" />
+                        </g>
+                      );
+                    })()}
+
+                    {/* Draggable & Editable Wall-Mounted 16A Heavy Power Socket */}
+                    {ckt.power16A && (() => {
+                      const isSelMep = selectedMepId === ckt.power16A.id;
+                      return (
+                        <g
+                          transform={`translate(${bX + ckt.power16A.x * pxPerFt}, ${bY + ckt.power16A.y * pxPerFt})`}
+                          style={{ cursor: 'move' }}
+                          onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'mep', id: ckt.power16A.id }); }}
+                          onPointerDown={(e) => { setSelection({ kind: 'mep', id: ckt.power16A.id }); startDrag(e, { type: 'mep-node', mepKey: ckt.power16A.id }); }}
+                        >
+                          <title>{`${ckt.roomName} — ${ckt.power16A.label} (4mm² Power). Drag along any wall to reposition.`}</title>
+                          {isSelMep && <rect x="-13" y="-6.5" width="26" height="13" rx="3" fill="none" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="2 1.5" className="no-print" />}
+                          <rect x="-11" y="-4.8" width="22" height="9.6" rx="2" fill="#FEF2F2" stroke={isSelMep ? '#4F46E5' : '#DC2626'} strokeWidth={isSelMep ? 1.5 : 0.95} />
+                          <text x="0" y="2" textAnchor="middle" fontSize="4.6" fontWeight="900" fill="#B91C1C" pointerEvents="none">{isElecSheet ? ckt.power16A.label : (ckt.power16A.label.length <= 6 ? ckt.power16A.label : '16A')}</text>
+                        </g>
+                      );
+                    })()}
+
+                    {/* Draggable & Editable Wall Junction Box (JB) */}
+                    {!ckt.jb.hidden && (() => {
+                      const isSelMep = selectedMepId === ckt.jb.id;
+                      return (
+                        <g
+                          transform={`translate(${jbX}, ${jbY})`}
+                          style={{ cursor: 'move' }}
+                          onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'mep', id: ckt.jb.id }); }}
+                          onPointerDown={(e) => { setSelection({ kind: 'mep', id: ckt.jb.id }); startDrag(e, { type: 'mep-node', mepKey: ckt.jb.id }); }}
+                        >
+                          <title>{`${ckt.roomName} — Junction Box (${ckt.jb.label}). Drag along room wall to reposition.`}</title>
+                          {isSelMep && <rect x="-8.5" y="-7" width="17" height="14" rx="3" fill="none" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="2 1.5" className="no-print" />}
+                          <rect x="-6.5" y="-5" width="13" height="10" rx="2" fill="#EA580C" stroke={isSelMep ? '#FEF08A' : '#FFFFFF'} strokeWidth={isSelMep ? 1.5 : 0.9} />
+                          <text x="0" y="2" textAnchor="middle" fontSize="4.8" fontWeight="900" fill="#FFFFFF" pointerEvents="none">{ckt.jb.label}</text>
+                        </g>
+                      );
+                    })()}
+
+                    {/* Draggable & Editable Wall Switch Board (SB) */}
+                    {!ckt.sb.hidden && (() => {
+                      const isSelMep = selectedMepId === ckt.sb.id;
+                      const showFull = isElecSheet || ckt.sb.label !== `SB ${ckt.sb.modules}`;
+                      return (
+                        <g
+                          transform={`translate(${sbX}, ${sbY})`}
+                          style={{ cursor: 'move' }}
+                          onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'mep', id: ckt.sb.id }); }}
+                          onPointerDown={(e) => { setSelection({ kind: 'mep', id: ckt.sb.id }); startDrag(e, { type: 'mep-node', mepKey: ckt.sb.id }); }}
+                        >
+                          <title>{`${ckt.roomName} — Switch Board (${ckt.sb.label}). Drag along room wall to reposition.`}</title>
+                          {isSelMep && <rect x={showFull ? -13 : -9.5} y="-7" width={showFull ? 26 : 19} height="14" rx="3" fill="none" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="2 1.5" className="no-print" />}
+                          <rect x={showFull ? -11 : -7.5} y="-5" width={showFull ? 22 : 15} height="10" rx="2" fill="#0F172A" stroke={isSelMep ? '#4F46E5' : '#F59E0B'} strokeWidth={isSelMep ? 1.5 : 1} />
+                          <text x="0" y="2" textAnchor="middle" fontSize="4.6" fontWeight="900" fill="#FDE68A" pointerEvents="none">{showFull ? ckt.sb.label : 'SB'}</text>
+                        </g>
+                      );
+                    })()}
+                  </g>
+                );
+              })}
+
+              {(activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (
+                <g transform={`translate(${dbPt.x + 28}, ${dbPt.y})`} pointerEvents="none">
+                  <circle cx="0" cy="0" r="7" fill="#ECFDF5" stroke="#059669" strokeWidth="1.2" />
+                  <text x="0" y="2" textAnchor="middle" fontSize="5" fontWeight="900" fill="#065F46">⏚ E</text>
+                </g>
+              )}
+              <g transform={`translate(${dbPt.x}, ${dbPt.y})`} style={{ cursor: 'move' }} onPointerDown={(e) => startDrag(e, { type: 'wiring-node', nodeKey: 'db' })}>
+                <title>Main Distribution Board (DB) — Drag to reposition</title>
+                <rect x="-22" y="-7.5" width="44" height="14" rx="3" fill="#EA580C" stroke="#FFFFFF" strokeWidth="1" />
+                <text x="0" y="2" textAnchor="middle" fontSize="6.3" fontWeight="900" fill="#FFFFFF" pointerEvents="none">DB ✥</text>
+              </g>
+            </g>
+          )}
+
+          {/* WALL-CHASED INTERIOR PLUMBING: COLD (3/4" CPVC), HOT (3/4" HOT), SOIL (4" PVC), WASTE (2" PVC) & DRAGGABLE FIXTURES + IC */}
+          {showWiring && layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing') && (
+            <g>
+              {/* Cold Water Wall Pipes (3/4" CPVC) */}
+              {plumbMep.coldPipes.map((cp, idx) => (
+                <path key={`cp-${idx}`} d={ftPtsToSvgD(cp.pts)} fill="none" stroke="#0284C7" strokeWidth={sheetMode === 'plumbing' ? 1.8 : 1.3} strokeDasharray="4 2.5" opacity="0.88" pointerEvents="none" />
+              ))}
+              {/* Hot Water Wall Pipes (Geyser -> Shower / Basin along walls) */}
+              {plumbMep.hotPipes.map((hp, idx) => (
+                <path key={`hp-${idx}`} d={ftPtsToSvgD(hp.pts)} fill="none" stroke="#F97316" strokeWidth={sheetMode === 'plumbing' ? 1.5 : 1.1} strokeDasharray="2 2" opacity="0.9" pointerEvents="none" />
+              ))}
+              {/* 4" Soil Drain Pipes (WC -> Wall -> IC -> Outer Wall -> Septic) */}
+              {plumbMep.soilPipes.map((sp, idx) => (
+                <path key={`sp-${idx}`} d={ftPtsToSvgD(sp.pts)} fill="none" stroke="#BE185D" strokeWidth={sheetMode === 'plumbing' ? 1.9 : 1.35} strokeDasharray="4 2" opacity="0.88" pointerEvents="none" />
+              ))}
+              {/* 2" Waste Drain Pipes (Sink / SH / WB -> Wall -> IC) */}
+              {plumbMep.wastePipes.map((wp, idx) => (
+                <path key={`wp-${idx}`} d={ftPtsToSvgD(wp.pts)} fill="none" stroke="#0D9488" strokeWidth={sheetMode === 'plumbing' ? 1.5 : 1.1} strokeDasharray="3 2" opacity="0.85" pointerEvents="none" />
+              ))}
+              {/* Draggable & Editable Wall-Mounted Plumbing Fixtures (WC, SH, WB, GY, SINK, RO) */}
+              {plumbMep.wetRooms.map((wr) =>
+                wr.fixtures.map((fx) => {
+                  const fxX = bX + fx.x * pxPerFt;
+                  const fxY = bY + fx.y * pxPerFt;
+                  const isSelMep = selectedMepId === fx.id;
+                  const isHot = fx.type === 'GY';
+                  const isSoil = fx.type === 'WC';
+                  const fill = isHot ? '#FFF7ED' : isSoil ? '#FDF2F8' : '#E0F2FE';
+                  const stroke = isSelMep ? '#4F46E5' : isHot ? '#EA580C' : isSoil ? '#BE185D' : '#0284C7';
+                  const txtCol = isHot ? '#C2410C' : isSoil ? '#9D174D' : '#0369A1';
+                  return (
+                    <g
+                      key={fx.id}
+                      transform={`translate(${fxX}, ${fxY})`}
+                      style={{ cursor: 'move' }}
+                      onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'mep', id: fx.id }); }}
+                      onPointerDown={(e) => { setSelection({ kind: 'mep', id: fx.id }); startDrag(e, { type: 'mep-node', mepKey: fx.id }); }}
+                    >
+                      <title>{`${wr.roomName} — ${fx.label}. Drag along any room wall; pipes auto-route in walls!`}</title>
+                      {isSelMep && <rect x="-11" y="-6.5" width="22" height="13" rx="3" fill="none" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="2 1.5" className="no-print" />}
+                      <rect x="-8.5" y="-4.8" width="17" height="9.6" rx="2" fill={fill} stroke={stroke} strokeWidth={isSelMep ? 1.5 : 0.9} />
+                      <text x="0" y="2" textAnchor="middle" fontSize="4.6" fontWeight="900" fill={txtCol} pointerEvents="none">{fx.label}</text>
+                    </g>
+                  );
+                })
+              )}
+              {/* Draggable & Editable Exterior Inspection Chambers (IC1, IC2...) */}
+              {plumbMep.inspectionChambers.map((ic) => {
+                const isSelMep = selectedMepId === ic.id;
+                return (
+                  <g
+                    key={ic.id}
+                    transform={`translate(${bX + ic.x * pxPerFt}, ${bY + ic.y * pxPerFt})`}
+                    style={{ cursor: 'move' }}
+                    onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'mep', id: ic.id }); }}
+                    onPointerDown={(e) => { setSelection({ kind: 'mep', id: ic.id }); startDrag(e, { type: 'mep-node', mepKey: ic.id, isOutside: true }); }}
+                  >
+                    <title>{`${ic.label} — Inspection Chamber. Drag along exterior wall to reroute drainage.`}</title>
+                    {isSelMep && <rect x="-9.5" y="-7.5" width="19" height="15" rx="3" fill="none" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="2 1.5" className="no-print" />}
+                    <rect x="-7.5" y="-5.5" width="15" height="11" rx="2" fill="#FDF2F8" stroke={isSelMep ? '#4F46E5' : '#BE185D'} strokeWidth={isSelMep ? 1.6 : 1.1} />
+                    <text x="0" y="2" textAnchor="middle" fontSize="4.8" fontWeight="900" fill="#9D174D" pointerEvents="none">{ic.label}</text>
+                  </g>
+                );
+              })}
+            </g>
+          )}
+
+          {(activeFloorPreset === 'ground' || activeFloorPreset === 'terrace') && (
+            <g transform={`translate(${ohtPos.x}, ${ohtPos.y})`}>
+              <rect x="-26" y="-13" width="52" height="24" rx="5" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onMouseEnter={() => setHoverId('util-oht')} onMouseLeave={() => setHoverId(null)} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'oht' })} />
+              {(hoverId === 'util-oht' || dragState?.utilKey === 'oht') && <rect x="-25" y="-11" width="50" height="20" rx="4" fill="none" stroke="#F59E0B" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
+              <rect x="-22" y="-8" width="44" height="14" rx="3" fill={ohtGood ? '#4C1D95' : '#B91C1C'} stroke="#FFFFFF" strokeWidth="1" pointerEvents="none" />
+              <text x="0" y="1.8" textAnchor="middle" fontSize="6.3" fontWeight="800" fill="#EDE9FE" pointerEvents="none">{`OHT (${ohtDir})`}</text>
+            </g>
+          )}
+
+          </g>
+          {/* END ROTATABLE & MOVABLE WHOLE BUILDING GROUP */}
+
+          {/* FULL POLYGON PORTICO, PARKING & EXTERNAL STAIRS (L/T/U/Any Shape, Rotate, Flip, Lock & Multi-Select!) */}
+          {allSiteBoxes.map((sb) => {
+            const isSel = isItemSelected('sitebox', sb.key);
+            const selCol = isMultiSelected && isSel ? '#7C3AED' : '#D97706';
+            const isPortico = sb.key === 'portico';
+            const isStair = sb.key === 'extStair';
             return (
-              <g pointerEvents="none">
-                {ptsArr.map((cp) => (
-                  <rect key={cp.key} x={cp.x - 3.2} y={cp.y - 3.2} width="6.4" height="6.4" fill="#0F172A" stroke="#F8FAFC" strokeWidth="0.6" />
+              <g key={`sb-${sb.key}`} onClick={(e) => e.stopPropagation()}>
+                <polygon
+                  points={sb.polySvgPoints}
+                  fill={sb.color}
+                  fillOpacity="0.95"
+                  stroke={isSel ? selCol : sb.border}
+                  strokeWidth={isSel ? 2.5 : 1.6}
+                  strokeDasharray={isStair ? (isMultiSelected && isSel ? '6 2.5' : undefined) : isPortico ? '4 2' : '5 3'}
+                  style={{ cursor: sb.locked ? 'not-allowed' : 'move' }}
+                  onPointerDown={(e) => {
+                    handleItemPointerDown(
+                      e,
+                      'sitebox',
+                      sb.key,
+                      sb.locked ? null : { type: 'sitebox-drag', boxKey: sb.key }
+                    );
+                  }}
+                />
+                {/* Portico Corner Pillar Markers on EVERY polygon vertex */}
+                {isPortico && (sb.poly || []).map((pt, idx) => (
+                  <rect key={`pp-${idx}`} x={plotX + pt.x * pxPerFt - 2} y={plotY + pt.y * pxPerFt - 2} width="4" height="4" fill="#92400E" pointerEvents="none" />
                 ))}
+                {/* External Stair Tread Lines */}
+                {isStair && [0.18, 0.34, 0.5, 0.66, 0.82].map((f, i) =>
+                  sb.isVert
+                    ? <line key={i} x1={sb.x} y1={sb.y + sb.h * f} x2={sb.x + sb.w} y2={sb.y + sb.h * f} stroke="#94A3B8" strokeWidth="0.9" pointerEvents="none" />
+                    : <line key={i} x1={sb.x + sb.w * f} y1={sb.y} x2={sb.x + sb.w * f} y2={sb.y + sb.h} stroke="#94A3B8" strokeWidth="0.9" pointerEvents="none" />
+                )}
+                {sb.locked && (
+                  <text x={sb.labelX + 20} y={sb.labelY - 8} textAnchor="middle" fontSize="7.2" pointerEvents="none">🔒</text>
+                )}
+                <text x={sb.labelX} y={sb.labelY - 1} textAnchor="middle" fontSize="6.5" fontWeight="900" fill={isPortico ? '#78350F' : '#0F172A'} pointerEvents="none">
+                  {`${sb.label} (${sb.dir})`}
+                </text>
+                <text x={sb.labelX} y={sb.labelY + 8} textAnchor="middle" fontSize="5.9" fontWeight="800" fill={isPortico ? '#92400E' : '#334155'} pointerEvents="none">
+                  {sb.dimText}
+                </text>
+                {renderSiteBoxEdgeHandles(sb)}
+              </g>
+            );
+          })}
+
+          {/* LIVE +EXTEND / -CUT SHAPE SCULPT RECTANGLE PREVIEW (Plot Space — Portico / Parking / Stairs!) */}
+          {sculptRect && sculptRect.space === 'plot' && (() => {
+            const sx1 = Math.min(sculptRect.x1, sculptRect.x2);
+            const sy1 = Math.min(sculptRect.y1, sculptRect.y2);
+            const sw = Math.abs(sculptRect.x2 - sculptRect.x1);
+            const sh = Math.abs(sculptRect.y2 - sculptRect.y1);
+            if (sw < 0.5 && sh < 0.5) return null;
+            const isAdd = shapeSculptTool === 'add';
+            const rxPx = plotX + sx1 * pxPerFt;
+            const ryPx = plotY + sy1 * pxPerFt;
+            const rwPx = sw * pxPerFt;
+            const rhPx = sh * pxPerFt;
+            return (
+              <g pointerEvents="none" className="no-print">
+                <rect
+                  x={rxPx} y={ryPx} width={rwPx} height={rhPx}
+                  fill={isAdd ? '#10B981' : '#EF4444'} fillOpacity="0.24"
+                  stroke={isAdd ? '#059669' : '#DC2626'} strokeWidth="2" strokeDasharray="5 3"
+                />
+                <rect x={rxPx + rwPx / 2 - 34} y={ryPx + rhPx / 2 - 7.5} width="68" height="15" rx="4" fill={isAdd ? '#047857' : '#B91C1C'} />
+                <text x={rxPx + rwPx / 2} y={ryPx + rhPx / 2 + 2.5} textAnchor="middle" fontSize="6.5" fontWeight="900" fill="#FFFFFF">
+                  {`${isAdd ? '+ ' : '− '}${formatFtDim(sw)} × ${formatFtDim(sh)}`}
+                </text>
               </g>
             );
           })()}
@@ -1874,12 +3772,12 @@ export default function VastuFloorPlanDrawing({
           {layers.furniture && propsList.map((pr) => {
             const px = plotX + (pr.xPct / 100) * plotRectW;
             const py = plotY + (pr.yPct / 100) * plotRectH;
-            const isSel = selectedPropId === pr.id;
+            const isSel = isItemSelected('prop', pr.id);
             const rot = pr.rot || 0;
             return (
               <g key={pr.id} transform={`translate(${px}, ${py})`} style={{ cursor: 'move' }}
-                onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'prop', id: pr.id }); }}
-                onPointerDown={(e) => { setSelection({ kind: 'prop', id: pr.id }); startDrag(e, { type: 'prop-drag', propId: pr.id }); }}>
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => handleItemPointerDown(e, 'prop', pr.id, { type: 'prop-drag', propId: pr.id })}>
                 {pr.propType === 'car' && (
                   <g transform={`rotate(${rot})`}>
                     <rect x="-15" y="-8.5" width="30" height="17" rx="4.5" fill="#1E293B" stroke={isSel ? '#F59E0B' : '#94A3B8'} strokeWidth={isSel ? 2.2 : 1.2} />
@@ -2078,54 +3976,22 @@ export default function VastuFloorPlanDrawing({
             );
           })()}
 
-          {/* MAIN PERIMETER + USER-ADDED SUB-WIRING, SUB-PLUMBING & FREEHAND 4.5" PARTITION WALLS */}
+          {/* SITE-LEVEL PLUMBING + USER-ADDED SUB-WIRING, SUB-PLUMBING & FREEHAND 4.5" PARTITION WALLS */}
           {(showWiring || subLines.some((s) => s.lineType === 'wall')) && (
             <g>
-              {layers.electrical && (sheetMode === 'all' || sheetMode === 'electrical') && (
-              <>
-              <path d={`M ${dbPt.x} ${dbPt.y} L ${elecNodePt.x} ${dbPt.y} L ${elecNodePt.x} ${elecNodePt.y} L ${bX + 8} ${elecNodePt.y} L ${bX + 8} ${bY + bRectH - 8}`} fill="none" stroke="#EA580C" strokeWidth="1.4" strokeDasharray="5 3" opacity="0.82" pointerEvents="none" />
-              {/* Room-by-Room Electrical Symbols (Ceiling Fan ⊗, LED Light ☀, 16A AC/Geyser/Kitchen Power Circuits) */}
-              {resolvedRooms.map((rm) => {
-                const key = `${rm.id} ${rm.en}`.toLowerCase();
-                const isHeavy16A = /kitchen|master|bed|bath|toilet/.test(key);
-                const hasFan = !/bath|toilet|puja|stair/.test(key);
-                const rCx = rm.rx + rm.rw / 2;
-                const rCy = rm.ry + rm.rh / 2;
-                const px16 = rm.rx + rm.rw - 12;
-                const py16 = rm.ry + rm.rh - 9;
-                return (
-                  <g key={`mep-${rm.id}`} pointerEvents="none">
-                    {/* Lighting/Fan Branch */}
-                    {hasFan && rm.rw > 34 && rm.rh > 32 && (
-                      <g transform={`translate(${rCx}, ${rm.ry + 12})`} opacity="0.72">
-                        <circle cx="0" cy="0" r="4" fill="none" stroke="#D97706" strokeWidth="0.9" />
-                        <line x1="-3" y1="-3" x2="3" y2="3" stroke="#D97706" strokeWidth="0.8" />
-                        <line x1="3" y1="-3" x2="-3" y2="3" stroke="#D97706" strokeWidth="0.8" />
-                      </g>
-                    )}
-                    {/* Dedicated 16A Heavy Power Circuit Point (4.0mm² Red) */}
-                    {isHeavy16A && rm.rw > 30 && rm.rh > 26 && (
-                      <g transform={`translate(${px16}, ${py16})`}>
-                        <rect x="-10" y="-5" width="20" height="10" rx="2" fill="#FEF2F2" stroke="#DC2626" strokeWidth="0.9" />
-                        <text x="0" y="2.2" textAnchor="middle" fontSize="5.2" fontWeight="900" fill="#B91C1C">16A</text>
-                      </g>
-                    )}
-                  </g>
-                );
-              })}
-              {/* Earth Pit Symbol (SE/E) */}
-              {(activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (
-                <g transform={`translate(${dbPt.x + 28}, ${dbPt.y})`} pointerEvents="none">
-                  <circle cx="0" cy="0" r="7" fill="#ECFDF5" stroke="#059669" strokeWidth="1.2" />
-                  <text x="0" y="2" textAnchor="middle" fontSize="5" fontWeight="900" fill="#065F46">⏚ E</text>
-                </g>
-              )}
-              </>
-              )}
-              {layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing') && (activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (
+              {layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing') && (activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (hasBorewell || hasSump) && (
                 <>
-                  <path d={`M ${borePos.x} ${borePos.y} L ${sumpPos.x} ${sumpPos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y} L ${ohtPos.x} ${bY + bRectH - 5} L ${kCx} ${bY + bRectH - 5}`} fill="none" stroke="#0284C7" strokeWidth="1.4" strokeDasharray="4 3" opacity="0.82" pointerEvents="none" />
-                  <path d={`M ${bX + 4} ${tCy} L ${drainNodePt.x} ${drainNodePt.y} L ${septicPos.x} ${septicPos.y}`} fill="none" stroke="#BE185D" strokeWidth="1.4" strokeDasharray="3 2" opacity="0.84" pointerEvents="none" />
+                  {/* External 1" Rising Main: Borewell -> Sump -> OHT (adapts dynamically if Borewell or Sump is deleted!) */}
+                  <path
+                    d={
+                      hasBorewell && hasSump
+                        ? `M ${borePos.x} ${borePos.y} L ${sumpPos.x} ${sumpPos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y}`
+                        : hasBorewell
+                          ? `M ${borePos.x} ${borePos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y}`
+                          : `M ${sumpPos.x} ${sumpPos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y}`
+                    }
+                    fill="none" stroke="#0284C7" strokeWidth="1.5" strokeDasharray="4 3" opacity="0.86" pointerEvents="none"
+                  />
                 </>
               )}
 
@@ -2139,10 +4005,10 @@ export default function VastuFloorPlanDrawing({
                 const y2 = plotY + (sl.y2Pct / 100) * plotRectH;
                 const isWall = sl.lineType === 'wall';
                 const col = isWall ? '#1E293B' : sl.lineType === 'elec' ? '#EA580C' : sl.lineType === 'water' ? '#0284C7' : '#BE185D';
-                const isSel = selectedSubLineId === sl.id;
+                const isSel = isItemSelected('subline', sl.id);
                 return (
-                  <g key={sl.id} onClick={(e) => { e.stopPropagation(); setSelection({ kind: 'subline', id: sl.id }); }}>
-                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={isSel ? '#F59E0B' : col} strokeWidth={isWall ? 4.2 : isSel ? 2.8 : 1.8} strokeDasharray={isWall ? undefined : sl.lineType === 'drain' ? '3 2' : '5 3'} />
+                  <g key={sl.id} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => handleItemPointerDown(e, 'subline', sl.id, null)}>
+                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#F59E0B') : col} strokeWidth={isWall ? 4.2 : isSel ? 2.8 : 1.8} strokeDasharray={isWall ? undefined : sl.lineType === 'drain' ? '3 2' : '5 3'} />
                     <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="9" style={{ cursor: 'pointer' }} />
                     {sl.label && (
                       <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 4} textAnchor="middle" fontSize="5.8" fontWeight="900" fill={col} pointerEvents="none">{sl.label}</text>
@@ -2155,36 +4021,61 @@ export default function VastuFloorPlanDrawing({
                 );
               })}
 
-              {/* Main DB & Routing Waypoints */}
-              <g transform={`translate(${dbPt.x}, ${dbPt.y})`} style={{ cursor: 'move' }} onPointerDown={(e) => startDrag(e, { type: 'wiring-node', nodeKey: 'db' })}>
-                <rect x="-22" y="-7.5" width="44" height="14" rx="3" fill="#EA580C" stroke="#FFFFFF" strokeWidth="1" />
-                <text x="0" y="2" textAnchor="middle" fontSize="6.3" fontWeight="900" fill="#FFFFFF" pointerEvents="none">DB ✥</text>
-              </g>
+              {/* Site Plumbing Routing Waypoints */}
               <g className="no-print">
-                <circle cx={elecNodePt.x} cy={elecNodePt.y} r="5.2" fill="#EA580C" stroke="#FFFFFF" strokeWidth="1.4" style={{ cursor: 'move' }} onPointerDown={(e) => startDrag(e, { type: 'wiring-node', nodeKey: 'elecNode' })} />
                 <circle cx={waterNodePt.x} cy={waterNodePt.y} r="5.2" fill="#0284C7" stroke="#FFFFFF" strokeWidth="1.4" style={{ cursor: 'move' }} onPointerDown={(e) => startDrag(e, { type: 'wiring-node', nodeKey: 'waterNode' })} />
                 <circle cx={drainNodePt.x} cy={drainNodePt.y} r="5.2" fill="#BE185D" stroke="#FFFFFF" strokeWidth="1.4" style={{ cursor: 'move' }} onPointerDown={(e) => startDrag(e, { type: 'wiring-node', nodeKey: 'drainNode' })} />
               </g>
             </g>
           )}
 
-          {/* DRAGGABLE UTILITIES: BORE, SUMP, SEPTIC (Ground/Stilt Only) & OHT (Ground/Terrace) */}
+          {/* DRAGGABLE & DELETABLE UTILITIES: BORE, SUMP, SEPTIC (Ground/Stilt Only) */}
           {(activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (
             <>
-              <g transform={`translate(${borePos.x}, ${borePos.y})`}>
-                <circle cx="0" cy="0" r="20" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onMouseEnter={() => setHoverId('util-borewell')} onMouseLeave={() => setHoverId(null)} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'borewell' })} />
-                {(hoverId === 'util-borewell' || dragState?.utilKey === 'borewell') && <circle cx="0" cy="0" r="18" fill="none" stroke="#D97706" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
-                <circle cx="0" cy="0" r="14" fill={boreGood ? '#DBEAFE' : '#FEE2E2'} stroke={boreGood ? '#2563EB' : '#DC2626'} strokeWidth="1.8" pointerEvents="none" />
-                <text x="0" y="1.5" textAnchor="middle" fontSize="6" fontWeight="900" fill={boreGood ? '#1E40AF' : '#991B1B'} pointerEvents="none">BORE</text>
-                <text x="0" y="8" textAnchor="middle" fontSize="5.2" fontWeight="800" fill={boreGood ? '#1D4ED8' : '#B91C1C'} pointerEvents="none">{boreDir}</text>
-              </g>
-              <g transform={`translate(${sumpPos.x}, ${sumpPos.y})`}>
-                <rect x="-24" y="-15" width="48" height="30" rx="5" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onMouseEnter={() => setHoverId('util-sump')} onMouseLeave={() => setHoverId(null)} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'sump' })} />
-                {(hoverId === 'util-sump' || dragState?.utilKey === 'sump') && <rect x="-22" y="-13" width="44" height="26" rx="4.5" fill="none" stroke="#D97706" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
-                <rect x="-18" y="-10" width="36" height="20" rx="4" fill={sumpGood ? '#E0F2FE' : '#FEE2E2'} stroke={sumpGood ? '#0284C7' : '#DC2626'} strokeWidth="1.6" pointerEvents="none" />
-                <text x="0" y="0.5" textAnchor="middle" fontSize="6" fontWeight="900" fill={sumpGood ? '#0369A1' : '#991B1B'} pointerEvents="none">SUMP</text>
-                <text x="0" y="7.5" textAnchor="middle" fontSize="5.2" fontWeight="800" fill={sumpGood ? '#0284C7' : '#B91C1C'} pointerEvents="none">{sumpDir}</text>
-              </g>
+              {hasBorewell && (
+                <g transform={`translate(${borePos.x}, ${borePos.y})`} onMouseEnter={() => setHoverId('util-borewell')} onMouseLeave={() => setHoverId(null)}>
+                  <circle cx="0" cy="0" r="20" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'borewell' })} />
+                  {(hoverId === 'util-borewell' || dragState?.utilKey === 'borewell') && <circle cx="0" cy="0" r="18" fill="none" stroke="#D97706" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
+                  <circle cx="0" cy="0" r="14" fill={boreGood ? '#DBEAFE' : '#FEE2E2'} stroke={boreGood ? '#2563EB' : '#DC2626'} strokeWidth="1.8" pointerEvents="none" />
+                  <text x="0" y="1.5" textAnchor="middle" fontSize="6" fontWeight="900" fill={boreGood ? '#1E40AF' : '#991B1B'} pointerEvents="none">BORE</text>
+                  <text x="0" y="8" textAnchor="middle" fontSize="5.2" fontWeight="800" fill={boreGood ? '#1D4ED8' : '#B91C1C'} pointerEvents="none">{boreDir}</text>
+                  {hoverId === 'util-borewell' && (
+                    <g
+                      transform="translate(13, -12)"
+                      className="no-print"
+                      style={{ cursor: 'pointer' }}
+                      onPointerDown={(e) => { e.stopPropagation(); setUtilityVisible('borewell', false); }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <title>Delete Borewell (re-add anytime from Tools → MEP)</title>
+                      <circle cx="0" cy="0" r="5.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1" />
+                      <text x="0" y="2.2" textAnchor="middle" fontSize="7" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+                    </g>
+                  )}
+                </g>
+              )}
+              {hasSump && (
+                <g transform={`translate(${sumpPos.x}, ${sumpPos.y})`} onMouseEnter={() => setHoverId('util-sump')} onMouseLeave={() => setHoverId(null)}>
+                  <rect x="-24" y="-15" width="48" height="30" rx="5" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'sump' })} />
+                  {(hoverId === 'util-sump' || dragState?.utilKey === 'sump') && <rect x="-22" y="-13" width="44" height="26" rx="4.5" fill="none" stroke="#D97706" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
+                  <rect x="-18" y="-10" width="36" height="20" rx="4" fill={sumpGood ? '#E0F2FE' : '#FEE2E2'} stroke={sumpGood ? '#0284C7' : '#DC2626'} strokeWidth="1.6" pointerEvents="none" />
+                  <text x="0" y="0.5" textAnchor="middle" fontSize="6" fontWeight="900" fill={sumpGood ? '#0369A1' : '#991B1B'} pointerEvents="none">SUMP</text>
+                  <text x="0" y="7.5" textAnchor="middle" fontSize="5.2" fontWeight="800" fill={sumpGood ? '#0284C7' : '#B91C1C'} pointerEvents="none">{sumpDir}</text>
+                  {hoverId === 'util-sump' && (
+                    <g
+                      transform="translate(18, -10)"
+                      className="no-print"
+                      style={{ cursor: 'pointer' }}
+                      onPointerDown={(e) => { e.stopPropagation(); setUtilityVisible('sump', false); }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <title>Delete Underground Sump (re-add anytime from Tools → MEP)</title>
+                      <circle cx="0" cy="0" r="5.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1" />
+                      <text x="0" y="2.2" textAnchor="middle" fontSize="7" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+                    </g>
+                  )}
+                </g>
+              )}
               <g transform={`translate(${septicPos.x}, ${septicPos.y})`}>
                 <rect x="-24" y="-15" width="48" height="30" rx="5" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onMouseEnter={() => setHoverId('util-septic')} onMouseLeave={() => setHoverId(null)} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'septic' })} />
                 {(hoverId === 'util-septic' || dragState?.utilKey === 'septic') && <rect x="-22" y="-13" width="44" height="26" rx="4.5" fill="none" stroke="#D97706" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
@@ -2194,13 +4085,14 @@ export default function VastuFloorPlanDrawing({
               </g>
             </>
           )}
-          {(activeFloorPreset === 'ground' || activeFloorPreset === 'terrace') && (
-            <g transform={`translate(${ohtPos.x}, ${ohtPos.y})`}>
-              <rect x="-26" y="-13" width="52" height="24" rx="5" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onMouseEnter={() => setHoverId('util-oht')} onMouseLeave={() => setHoverId(null)} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'oht' })} />
-              {(hoverId === 'util-oht' || dragState?.utilKey === 'oht') && <rect x="-25" y="-11" width="50" height="20" rx="4" fill="none" stroke="#F59E0B" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
-              <rect x="-22" y="-8" width="44" height="14" rx="3" fill={ohtGood ? '#4C1D95' : '#B91C1C'} stroke="#FFFFFF" strokeWidth="1" pointerEvents="none" />
-              <text x="0" y="1.8" textAnchor="middle" fontSize="6.3" fontWeight="800" fill="#EDE9FE" pointerEvents="none">{`OHT (${ohtDir})`}</text>
-            </g>
+
+          {/* MARQUEE DRAG-BOX MULTI-SELECTION RECTANGLE */}
+          {marqueeBox && (marqueeBox.w > 4 || marqueeBox.h > 4) && (
+            <rect
+              x={marqueeBox.x} y={marqueeBox.y} width={marqueeBox.w} height={marqueeBox.h}
+              fill="#6366F1" fillOpacity="0.14" stroke="#4F46E5" strokeWidth="1.4" strokeDasharray="4 2"
+              pointerEvents="none" className="no-print"
+            />
           )}
 
           {/* INTERACTIVE RULER / MEASURE DISTANCE OVERLAY */}
@@ -2244,33 +4136,58 @@ export default function VastuFloorPlanDrawing({
             </text>
           </g>
 
-          {/* Bottom Legend Bar */}
-          <g transform={`translate(18, ${svgH - 16})`}>
-            <rect x="0" y="-9" width="9" height="9" rx="1.5" fill="#B91C1C" />
-            <text x="12" y="-1.5" fontSize="7.4" fontWeight="800" fill="#0F172A">Door</text>
-            <rect x="44" y="-9" width="11" height="7" rx="1.5" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.2" />
-            <text x="59" y="-1.5" fontSize="7.4" fontWeight="700" fill="#0F172A">Win</text>
-            <line x1="86" y1="-5" x2="100" y2="-5" stroke="#EA580C" strokeWidth="2" strokeDasharray="4 2" />
-            <text x="104" y="-1.5" fontSize="7.4" fontWeight="700" fill="#0F172A">Light (1.5mm²)</text>
-            <rect x="174" y="-9" width="16" height="8" rx="1.5" fill="#FEF2F2" stroke="#DC2626" strokeWidth="1" />
-            <text x="194" y="-1.5" fontSize="7.4" fontWeight="700" fill="#B91C1C">16A Power (4mm²)</text>
-            <line x1="274" y1="-5" x2="288" y2="-5" stroke="#0284C7" strokeWidth="2" strokeDasharray="4 2" />
-            <text x="292" y="-1.5" fontSize="7.4" fontWeight="700" fill="#0F172A">Water (1")</text>
-            <line x1="342" y1="-5" x2="356" y2="-5" stroke="#BE185D" strokeWidth="2" strokeDasharray="3 2" />
-            <text x="360" y="-1.5" fontSize="7.4" fontWeight="700" fill="#0F172A">Drain (4")</text>
+          {/* Bottom Legend Bar (Wall-Chased MEP: DB -> JB -> SB -> Lights/16A + Cold/Hot/Soil/Waste/IC) */}
+          <g transform={`translate(14, ${svgH - 16})`}>
+            <rect x="0" y="-9" width="13" height="9" rx="1.5" fill="#EA580C" />
+            <text x="6.5" y="-2.2" textAnchor="middle" fontSize="5.4" fontWeight="900" fill="#FFFFFF">JB</text>
+            <text x="16" y="-1.5" fontSize="6.7" fontWeight="800" fill="#0F172A">DB→JB</text>
+
+            <rect x="46" y="-9" width="13" height="9" rx="1.5" fill="#0F172A" stroke="#F59E0B" strokeWidth="0.9" />
+            <text x="52.5" y="-2.2" textAnchor="middle" fontSize="5.4" fontWeight="900" fill="#FDE68A">SB</text>
+            <text x="62" y="-1.5" fontSize="6.7" fontWeight="800" fill="#0F172A">Switch→Light</text>
+
+            <rect x="115" y="-9" width="15" height="8" rx="1.5" fill="#FEF2F2" stroke="#DC2626" strokeWidth="0.9" />
+            <text x="122.5" y="-2.5" textAnchor="middle" fontSize="5" fontWeight="900" fill="#B91C1C">16A</text>
+            <text x="133" y="-1.5" fontSize="6.7" fontWeight="700" fill="#B91C1C">4mm²</text>
+
+            <line x1="160" y1="-5" x2="173" y2="-5" stroke="#0284C7" strokeWidth="1.9" strokeDasharray="4 2" />
+            <text x="176" y="-1.5" fontSize="6.7" fontWeight="700" fill="#0369A1">Cold (¾")</text>
+
+            <line x1="215" y1="-5" x2="228" y2="-5" stroke="#F97316" strokeWidth="1.8" strokeDasharray="2 2" />
+            <text x="231" y="-1.5" fontSize="6.7" fontWeight="700" fill="#C2410C">Hot</text>
+
+            <line x1="250" y1="-5" x2="263" y2="-5" stroke="#BE185D" strokeWidth="1.9" strokeDasharray="3.5 2" />
+            <text x="266" y="-1.5" fontSize="6.7" fontWeight="700" fill="#9D174D">Soil (4")</text>
+
+            <line x1="302" y1="-5" x2="315" y2="-5" stroke="#0D9488" strokeWidth="1.8" strokeDasharray="3 2" />
+            <text x="318" y="-1.5" fontSize="6.7" fontWeight="700" fill="#0F766E">Waste (2")</text>
+
+            <rect x="360" y="-9" width="13" height="9" rx="1.5" fill="#FDF2F8" stroke="#BE185D" strokeWidth="0.9" />
+            <text x="366.5" y="-2.2" textAnchor="middle" fontSize="5" fontWeight="900" fill="#9D174D">IC</text>
+            <text x="376" y="-1.5" fontSize="6.7" fontWeight="700" fill="#0F172A">Chamber</text>
           </g>
         </svg>
           </div>
           )}
           {!compactPrintOnly && (
             <div className="no-print mt-1.5 px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-stone-900/60 border border-stone-200/70 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-[9.5px] text-slate-500 dark:text-stone-400">
-              <span>{isTa ? 'கிளிக்: தேர்வு • விளிம்பு இழு: அளவு மாற்று • மையம் இழு: நகர்த்து • R: திருப்பு • Del: நீக்கு' : 'Click: Select • Drag edges: Resize • Drag center: Move/Swap • R: Rotate • Del: Delete'}</span>
-              {hasAnyCustom && onResetRoomLayout && (
-                <button type="button" onClick={() => { onBeforeCommit?.(); setSelection(null); onResetRoomLayout(); }}
-                  className="text-indigo-700 dark:text-indigo-300 font-black hover:underline inline-flex items-center gap-1 cursor-pointer">
-                  <LayoutGrid className="w-3 h-3" /><span>{isTa ? 'சீரமைப்பு' : 'Auto-Arrange'}</span>
+              <span>
+                {isTa
+                  ? 'Shift+கிளிக் / பெட்டி இழு: பல தேர்வு • ✥ முழு திட்டம்: நகர்த்து/திருப்பு • விளிம்பு/மூலை: அளவு மாற்று • Arrows: நகர்த்து • R: 90° • Ctrl+A: அனைத்தும்'
+                  : 'Shift+Click / Drag Box: Multi-Select • ✥ Move Plan / ↻ Rotate Whole Design • Edges/Corners: Resize • Arrows: Nudge • R: Rotate • Ctrl+A: Select All'}
+              </span>
+              <div className="inline-flex items-center gap-2">
+                <button type="button" onClick={selectAllItems}
+                  className="text-violet-700 dark:text-violet-300 font-black hover:underline cursor-pointer">
+                  {isTa ? 'அனைத்தும் தேர்வு' : 'Select All'}
                 </button>
-              )}
+                {hasAnyCustom && onResetRoomLayout && (
+                  <button type="button" onClick={() => { onBeforeCommit?.(); setSelectedItems([]); onResetRoomLayout(); }}
+                    className="text-indigo-700 dark:text-indigo-300 font-black hover:underline inline-flex items-center gap-1 cursor-pointer">
+                    <LayoutGrid className="w-3 h-3" /><span>{isTa ? 'சீரமைப்பு' : 'Auto-Arrange'}</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -2281,17 +4198,164 @@ export default function VastuFloorPlanDrawing({
             <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-1.5">
               <span className="font-black text-slate-800 dark:text-stone-100 uppercase text-[10px] inline-flex items-center gap-1">
                 <Sliders className="w-3.5 h-3.5 text-amber-600" />
-                <span>{selection ? (isTa ? 'பொருள் பண்புகள்' : 'Inspector') : (isTa ? 'தள அமைப்பு' : 'Floor Properties')}</span>
+                <span>
+                  {isMultiSelected
+                    ? (isTa ? `பல தேர்வு (${selectedItems.length})` : `Multi-Select (${selectedItems.length})`)
+                    : selection
+                      ? (isTa ? 'பொருள் பண்புகள்' : 'Inspector')
+                      : wholePlanMode
+                        ? (isTa ? 'முழு வடிவமைப்பு' : 'Whole Design')
+                        : (isTa ? 'தள அமைப்பு' : 'Floor Properties')}
+                </span>
               </span>
-              {selection && (
-                <button type="button" onClick={() => setSelection(null)} className="text-[10px] font-bold text-slate-400 hover:text-slate-700 cursor-pointer">
+              {(selectedItems.length > 0 || wholePlanMode) && (
+                <button type="button" onClick={() => { setSelectedItems([]); setWholePlanMode(false); }} className="text-[10px] font-bold text-slate-400 hover:text-slate-700 cursor-pointer">
                   {isTa ? 'மூடு' : 'Done'}
                 </button>
               )}
             </div>
 
+            {/* MULTI-SELECTION INSPECTOR (Shift+Click / Multi-Select Mode / Drag Box) */}
+            {isMultiSelected && (
+              <div className="space-y-2.5">
+                <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-950/30 border border-violet-300 dark:border-violet-800 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black text-violet-900 dark:text-violet-200">
+                      {`${selectedItems.length} ${isTa ? 'பொருட்கள் தேர்வு' : 'Items Selected'}`}
+                    </span>
+                    <button type="button" onClick={selectAllItems} className="text-[9.5px] font-black text-indigo-700 hover:underline cursor-pointer">
+                      {isTa ? 'அனைத்தும்' : 'Select All'}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1 text-[9px] font-bold text-violet-800 dark:text-violet-300">
+                    {selectedRoomIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedRoomIds.length} Rooms</span>}
+                    {selectedSiteBoxIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedSiteBoxIds.length} Site</span>}
+                    {selectedColumnIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedColumnIds.length} Pillars</span>}
+                    {selectedOpeningIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedOpeningIds.length} Openings</span>}
+                    {selectedPropIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedPropIds.length} Props</span>}
+                  </div>
+                  <div className="text-[9px] text-violet-700/90 leading-tight">
+                    {isTa ? 'தேர்ந்தெடுக்கப்பட்ட எதையும் இழுத்து அனைத்தையும் ஒன்றாக நகர்த்தலாம்.' : 'Drag any selected item or the Group bar to move all together. Shift+Click to add/remove.'}
+                  </div>
+                </div>
+
+                {/* Move Group 4-Way Nudge */}
+                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                  <div className="text-[9.5px] font-black text-slate-600">{isTa ? 'ஒன்றாக நகர்த்து (0.5 ft)' : 'Move Group Together (0.5 ft)'}</div>
+                  <div className="grid grid-cols-4 gap-1">
+                    <button type="button" onClick={() => nudgeSelectedItems(-0.5, 0)} title="West 0.5'" className="py-1 rounded-md bg-stone-100 hover:bg-violet-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowLeft className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => nudgeSelectedItems(0, -0.5)} title="North 0.5'" className="py-1 rounded-md bg-stone-100 hover:bg-violet-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowUp className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => nudgeSelectedItems(0, 0.5)} title="South 0.5'" className="py-1 rounded-md bg-stone-100 hover:bg-violet-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowDown className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => nudgeSelectedItems(0.5, 0)} title="East 0.5'" className="py-1 rounded-md bg-stone-100 hover:bg-violet-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowRight className="w-3.5 h-3.5" /></button>
+                  </div>
+                </div>
+
+                {/* Rotate & Flip Group Together */}
+                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                  <div className="text-[9.5px] font-black text-slate-600">{isTa ? 'குழுவை திருப்பு / பிரதிபலி' : 'Rotate & Flip Group'}</div>
+                  <div className="grid grid-cols-5 gap-1 text-[9.5px] font-black">
+                    <button type="button" onClick={() => applyGroupTransform('ccw')} title="Rotate Group -90°" className="py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 cursor-pointer">↺90</button>
+                    <button type="button" onClick={() => applyGroupTransform('cw')} title="Rotate Group +90° (R)" className="py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 cursor-pointer">↻90</button>
+                    <button type="button" onClick={() => applyGroupTransform('180')} title="Rotate Group 180°" className="py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 cursor-pointer">180°</button>
+                    <button type="button" onClick={() => applyGroupTransform('flipH')} title="Flip Horizontal" className="py-1 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center cursor-pointer"><FlipHorizontal2 className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => applyGroupTransform('flipV')} title="Flip Vertical" className="py-1 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center cursor-pointer"><FlipVertical2 className="w-3.5 h-3.5" /></button>
+                  </div>
+                </div>
+
+                {/* Group Dimensions Adjust + Align (when rooms are in selection) */}
+                {selectedRoomObjs.length > 0 && multiGroupBounds && (
+                  <>
+                    <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                      <div className="flex items-center justify-between text-[9.5px]">
+                        <span className="font-black text-slate-600">{isTa ? 'குழு அளவு மாற்றம்' : 'Adjust Group Dimensions'}</span>
+                        <span className="font-black text-violet-700">{`${formatFtDim(multiGroupBounds.w)} × ${formatFtDim(multiGroupBounds.h)}`}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 text-[9.5px] font-bold">
+                        <div className="flex items-center justify-between rounded-lg border border-stone-300 px-1 py-0.5">
+                          <span className="text-slate-500">W</span>
+                          <button type="button" onClick={() => adjustSelectedRoomsDimensions(-0.5, 0)} className="px-1.5 hover:bg-stone-100 rounded font-black cursor-pointer">−</button>
+                          <button type="button" onClick={() => adjustSelectedRoomsDimensions(0.5, 0)} className="px-1.5 hover:bg-stone-100 rounded font-black cursor-pointer">+</button>
+                        </div>
+                        <div className="flex items-center justify-between rounded-lg border border-stone-300 px-1 py-0.5">
+                          <span className="text-slate-500">H</span>
+                          <button type="button" onClick={() => adjustSelectedRoomsDimensions(0, -0.5)} className="px-1.5 hover:bg-stone-100 rounded font-black cursor-pointer">−</button>
+                          <button type="button" onClick={() => adjustSelectedRoomsDimensions(0, 0.5)} className="px-1.5 hover:bg-stone-100 rounded font-black cursor-pointer">+</button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1 text-[9px] font-black">
+                        <button type="button" onClick={() => applyGroupTransform('scale', { scaleX: 0.9, scaleY: 0.9 })} className="py-1 rounded bg-stone-100 hover:bg-stone-200 border border-stone-300 cursor-pointer">Scale −10%</button>
+                        <button type="button" onClick={() => applyGroupTransform('scale', { scaleX: 1.1, scaleY: 1.1 })} className="py-1 rounded bg-stone-100 hover:bg-stone-200 border border-stone-300 cursor-pointer">Scale +10%</button>
+                      </div>
+                    </div>
+
+                    <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1">
+                      <div className="text-[9.5px] font-black text-slate-600">{isTa ? 'வரிசைப்படுத்து (Align)' : 'Align Selected Rooms'}</div>
+                      <div className="grid grid-cols-3 gap-1 text-[9px] font-bold">
+                        {[
+                          { a: 'align-left', lbl: 'Left' },
+                          { a: 'align-centerX', lbl: 'Center' },
+                          { a: 'align-right', lbl: 'Right' },
+                          { a: 'align-top', lbl: 'Top' },
+                          { a: 'align-centerY', lbl: 'Middle' },
+                          { a: 'align-bottom', lbl: 'Bottom' },
+                        ].map((al) => (
+                          <button key={al.a} type="button" onClick={() => applyGroupTransform(al.a)}
+                            className="py-1 rounded bg-stone-50 hover:bg-violet-50 border border-stone-200 hover:border-violet-300 text-slate-700 cursor-pointer">
+                            {al.lbl}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[9.5px] font-bold text-slate-500 mb-1">{isTa ? 'குழு வண்ணம் (அனைத்து நிறங்கள்)' : 'Batch Fill Color (All Colors)'}</label>
+                      <div className="grid grid-cols-6 gap-1">
+                        {ROOM_COLOR_SWATCHES.map((sw) => (
+                          <button key={sw.name} type="button" title={sw.name}
+                            onClick={() => {
+                              onBeforeCommit?.();
+                              const patch = {};
+                              selectedRoomIds.forEach((rid) => { patch[rid] = { color: sw.color, border: sw.border }; });
+                              onUpdateRooms?.(patch);
+                            }}
+                            style={{ backgroundColor: sw.color, borderColor: sw.border }}
+                            className="h-5 rounded-md border-2 cursor-pointer transition hover:scale-110" />
+                        ))}
+                      </div>
+                      <label className="mt-1.5 flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white dark:bg-stone-950 border border-stone-300 dark:border-stone-700 cursor-pointer hover:border-indigo-400">
+                        <span className="text-[9.5px] font-bold text-slate-700 dark:text-stone-200">{isTa ? 'விருப்ப நிறம் (Custom)' : 'Custom Any Color'}</span>
+                        <input
+                          type="color"
+                          defaultValue="#FEF3C7"
+                          onChange={(e) => {
+                            const c = e.target.value;
+                            const b = darkenHexColor(c);
+                            const patch = {};
+                            selectedRoomIds.forEach((rid) => { patch[rid] = { color: c, border: b }; });
+                            onUpdateRooms?.(patch);
+                          }}
+                          className="w-7 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                        />
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button type="button" onClick={duplicateSelectedItems}
+                    className="py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+                    <Copy className="w-3.5 h-3.5" /><span>{isTa ? 'நகலெடு' : 'Duplicate'}</span>
+                  </button>
+                  <button type="button" onClick={deleteSelected}
+                    className="py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+                    <Trash2 className="w-3.5 h-3.5" /><span>{isTa ? `நீக்கு (${selectedItems.length})` : `Delete (${selectedItems.length})`}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Selected ROOM Inspector */}
-            {selectedRoomObj && (
+            {!isMultiSelected && selectedRoomObj && (
               <div className="space-y-2.5">
                 <div>
                   <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'அறை பெயர்' : 'Room Name'}</label>
@@ -2301,45 +4365,201 @@ export default function VastuFloorPlanDrawing({
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <div>
-                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'நீளம் (ft)' : 'Length (ft)'}</label>
+                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'நீளம் (ft)' : 'Width (ft)'}</label>
                     <div className="flex items-center rounded-lg border border-stone-300 bg-white dark:bg-stone-950 overflow-hidden">
-                      <button type="button" onClick={() => { const v = Math.max(4, (Number(selectedRoomObj.length) || 6) - 1); onUpdateRooms?.({ [selectedRoomObj.id]: { length: v, customW: v } }); }}
+                      <button type="button" onClick={() => { onBeforeCommit?.(); const v = Math.max(2.5, roundHalf((Number(selectedRoomObj.wFt) || 6) - 0.5)); const np = rectToPoly(selectedRoomObj.xFt, selectedRoomObj.yFt, v, selectedRoomObj.hFt); onUpdateRooms?.({ ...buildAllFreezeMap(selectedRoomObj.id), [selectedRoomObj.id]: { poly: np, length: v, customX: selectedRoomObj.xFt, customY: selectedRoomObj.yFt, customW: v, customH: selectedRoomObj.hFt, area: Math.round(v * selectedRoomObj.hFt) } }); }}
                         className="px-1.5 py-1 hover:bg-stone-100 font-black text-slate-700 cursor-pointer">−</button>
-                      <input type="number" min="4" max="60" value={selectedRoomObj.length}
-                        onChange={(e) => { const v = Math.max(4, Number(e.target.value) || 4); onUpdateRooms?.({ [selectedRoomObj.id]: { length: v, customW: v } }); }}
+                      <input type="number" min="2.5" max="60" step="0.5" value={selectedRoomObj.wFt}
+                        onChange={(e) => { const v = Math.max(2.5, roundHalf(Number(e.target.value) || 3)); const np = rectToPoly(selectedRoomObj.xFt, selectedRoomObj.yFt, v, selectedRoomObj.hFt); onUpdateRooms?.({ ...buildAllFreezeMap(selectedRoomObj.id), [selectedRoomObj.id]: { poly: np, length: v, customX: selectedRoomObj.xFt, customY: selectedRoomObj.yFt, customW: v, customH: selectedRoomObj.hFt, area: Math.round(v * selectedRoomObj.hFt) } }); }}
                         className="w-full py-1 text-xs font-black text-center bg-transparent focus:outline-none" />
-                      <button type="button" onClick={() => { const v = Math.min(60, (Number(selectedRoomObj.length) || 6) + 1); onUpdateRooms?.({ [selectedRoomObj.id]: { length: v, customW: v } }); }}
+                      <button type="button" onClick={() => { onBeforeCommit?.(); const v = Math.min(buildW - selectedRoomObj.xFt, roundHalf((Number(selectedRoomObj.wFt) || 6) + 0.5)); const np = rectToPoly(selectedRoomObj.xFt, selectedRoomObj.yFt, v, selectedRoomObj.hFt); onUpdateRooms?.({ ...buildAllFreezeMap(selectedRoomObj.id), [selectedRoomObj.id]: { poly: np, length: v, customX: selectedRoomObj.xFt, customY: selectedRoomObj.yFt, customW: v, customH: selectedRoomObj.hFt, area: Math.round(v * selectedRoomObj.hFt) } }); }}
                         className="px-1.5 py-1 hover:bg-stone-100 font-black text-slate-700 cursor-pointer">+</button>
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'அகலம் (ft)' : 'Breadth (ft)'}</label>
+                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'அகலம் (ft)' : 'Depth (ft)'}</label>
                     <div className="flex items-center rounded-lg border border-stone-300 bg-white dark:bg-stone-950 overflow-hidden">
-                      <button type="button" onClick={() => { const v = Math.max(4, (Number(selectedRoomObj.breadth) || 5) - 1); onUpdateRooms?.({ [selectedRoomObj.id]: { breadth: v, customH: v } }); }}
+                      <button type="button" onClick={() => { onBeforeCommit?.(); const v = Math.max(2.5, roundHalf((Number(selectedRoomObj.hFt) || 5) - 0.5)); const np = rectToPoly(selectedRoomObj.xFt, selectedRoomObj.yFt, selectedRoomObj.wFt, v); onUpdateRooms?.({ ...buildAllFreezeMap(selectedRoomObj.id), [selectedRoomObj.id]: { poly: np, breadth: v, customX: selectedRoomObj.xFt, customY: selectedRoomObj.yFt, customW: selectedRoomObj.wFt, customH: v, area: Math.round(selectedRoomObj.wFt * v) } }); }}
                         className="px-1.5 py-1 hover:bg-stone-100 font-black text-slate-700 cursor-pointer">−</button>
-                      <input type="number" min="4" max="60" value={selectedRoomObj.breadth}
-                        onChange={(e) => { const v = Math.max(4, Number(e.target.value) || 4); onUpdateRooms?.({ [selectedRoomObj.id]: { breadth: v, customH: v } }); }}
+                      <input type="number" min="2.5" max="60" step="0.5" value={selectedRoomObj.hFt}
+                        onChange={(e) => { const v = Math.max(2.5, roundHalf(Number(e.target.value) || 3)); const np = rectToPoly(selectedRoomObj.xFt, selectedRoomObj.yFt, selectedRoomObj.wFt, v); onUpdateRooms?.({ ...buildAllFreezeMap(selectedRoomObj.id), [selectedRoomObj.id]: { poly: np, breadth: v, customX: selectedRoomObj.xFt, customY: selectedRoomObj.yFt, customW: selectedRoomObj.wFt, customH: v, area: Math.round(selectedRoomObj.wFt * v) } }); }}
                         className="w-full py-1 text-xs font-black text-center bg-transparent focus:outline-none" />
-                      <button type="button" onClick={() => { const v = Math.min(60, (Number(selectedRoomObj.breadth) || 5) + 1); onUpdateRooms?.({ [selectedRoomObj.id]: { breadth: v, customH: v } }); }}
+                      <button type="button" onClick={() => { onBeforeCommit?.(); const v = Math.min(buildH - selectedRoomObj.yFt, roundHalf((Number(selectedRoomObj.hFt) || 5) + 0.5)); const np = rectToPoly(selectedRoomObj.xFt, selectedRoomObj.yFt, selectedRoomObj.wFt, v); onUpdateRooms?.({ ...buildAllFreezeMap(selectedRoomObj.id), [selectedRoomObj.id]: { poly: np, breadth: v, customX: selectedRoomObj.xFt, customY: selectedRoomObj.yFt, customW: selectedRoomObj.wFt, customH: v, area: Math.round(selectedRoomObj.wFt * v) } }); }}
                         className="px-1.5 py-1 hover:bg-stone-100 font-black text-slate-700 cursor-pointer">+</button>
                     </div>
                   </div>
                 </div>
-                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex items-center justify-between text-[10px]">
-                  <span className="font-bold text-slate-600">{isTa ? 'மண்டலம்:' : 'Zone:'} <strong className="text-indigo-700">{selectedRoomObj.liveZone}</strong></span>
-                  <span className={`font-black ${selectedRoomObj.manaiyadiGood ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    {selectedRoomObj.manaiyadiGood ? 'Manaiyadi ✓' : 'Manaiyadi !'}
-                  </span>
+                {/* Position (X/Y) + 4-Way Nudge + Rotate/Flip Single Room */}
+                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <label className="text-[9px] font-bold text-slate-500">
+                      <span>Pos X (ft)</span>
+                      <input type="number" min="0" max={Math.max(0, buildW - selectedRoomObj.wFt)} step="0.5" value={selectedRoomObj.xFt}
+                        onChange={(e) => {
+                          const nx = Math.max(0, Math.min(buildW - selectedRoomObj.wFt, roundHalf(Number(e.target.value) || 0)));
+                          nudgeSelectedItems(nx - selectedRoomObj.xFt, 0);
+                        }}
+                        className="mt-0.5 w-full px-1.5 py-0.5 rounded border border-stone-300 text-xs font-black text-center text-slate-900" />
+                    </label>
+                    <label className="text-[9px] font-bold text-slate-500">
+                      <span>Pos Y (ft)</span>
+                      <input type="number" min="0" max={Math.max(0, buildH - selectedRoomObj.hFt)} step="0.5" value={selectedRoomObj.yFt}
+                        onChange={(e) => {
+                          const ny = Math.max(0, Math.min(buildH - selectedRoomObj.hFt, roundHalf(Number(e.target.value) || 0)));
+                          nudgeSelectedItems(0, ny - selectedRoomObj.yFt);
+                        }}
+                        className="mt-0.5 w-full px-1.5 py-0.5 rounded border border-stone-300 text-xs font-black text-center text-slate-900" />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    <button type="button" onClick={() => nudgeSelectedItems(-0.5, 0)} title="Move West 0.5'" className="py-1 rounded bg-stone-100 hover:bg-amber-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowLeft className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => nudgeSelectedItems(0, -0.5)} title="Move North 0.5'" className="py-1 rounded bg-stone-100 hover:bg-amber-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => nudgeSelectedItems(0, 0.5)} title="Move South 0.5'" className="py-1 rounded bg-stone-100 hover:bg-amber-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => nudgeSelectedItems(0.5, 0)} title="Move East 0.5'" className="py-1 rounded bg-stone-100 hover:bg-amber-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowRight className="w-3 h-3" /></button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1 text-[9.5px] font-black">
+                    <button type="button" onClick={() => rotateOrFlipSingleRoom(selectedRoomObj.id, 'ccw')} title="Rotate Room -90°" className="py-1 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 cursor-pointer">↺90</button>
+                    <button type="button" onClick={() => rotateOrFlipSingleRoom(selectedRoomObj.id, 'cw')} title="Rotate Room +90° (R)" className="py-1 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 cursor-pointer">↻90</button>
+                    <button type="button" onClick={() => rotateOrFlipSingleRoom(selectedRoomObj.id, 'flipH')} title="Flip Room Horizontal" className="py-1 rounded bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center cursor-pointer"><FlipHorizontal2 className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => rotateOrFlipSingleRoom(selectedRoomObj.id, 'flipV')} title="Flip Room Vertical" className="py-1 rounded bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center cursor-pointer"><FlipVertical2 className="w-3 h-3" /></button>
+                  </div>
+                </div>
+                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1 text-[10px]">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-600">{isTa ? 'மண்டலம்:' : 'Zone:'} <strong className="text-indigo-700">{selectedRoomObj.liveZone}</strong></span>
+                    <span className={`font-black ${selectedRoomObj.manaiyadiGood ? 'text-emerald-600' : 'text-amber-600'}`}>
+                      {selectedRoomObj.manaiyadiGood ? 'Manaiyadi ✓' : 'Manaiyadi !'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-stone-300">
+                    <span>{isTa ? 'துல்லிய பரப்பு:' : 'Exact Area:'}</span>
+                    <strong className="text-slate-900 dark:text-stone-100">{selectedRoomObj.area} sq.ft ({selectedRoomObj.isPolyShape ? (isTa ? 'பல்கோணம்' : 'Custom Shape') : (isTa ? 'செவ்வகம்' : 'Rect')})</strong>
+                  </div>
+                </div>
+                {/* Shape Sculpting: Carve L-Shape Corner Notch, Split Any Wall, or Reset to Rectangle */}
+                <div className="p-2 rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9.5px] font-black text-amber-900 dark:text-amber-200">{isTa ? 'அறை வடிவம் (L / பல்கோணம்)' : 'Room Shape (L-Notch / Split Wall)'}</span>
+                    {selectedRoomObj.isPolyShape && (
+                      <button type="button" onClick={() => { onBeforeCommit?.(); const rp = rectToPoly(selectedRoomObj.xFt, selectedRoomObj.yFt, selectedRoomObj.wFt, selectedRoomObj.hFt); onUpdateRooms?.({ ...buildAllFreezeMap(selectedRoomObj.id), [selectedRoomObj.id]: { poly: rp, area: Math.round(selectedRoomObj.wFt * selectedRoomObj.hFt) } }); }}
+                        className="text-[9px] font-black text-indigo-700 hover:underline cursor-pointer">
+                        {isTa ? 'செவ்வகமாக்கு' : 'Reset Rect'}
+                      </button>
+                    )}
+                  </div>
+                  {/* Direct Drag-to-Sculpt (+ Extend / - Cut) for L-Shape, T-Shape, U-Shape & Any Custom Shape! */}
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setShapeSculptTool((t) => (t === 'add' ? null : 'add'))}
+                      className={`py-1.5 rounded-md border text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer transition ${shapeSculptTool === 'add' ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs' : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-900'}`}
+                      title="Drag any rectangle into empty space to extend this room into an L, T, U, or any shape!"
+                    >
+                      <Plus className="w-3 h-3" /><span>{isTa ? '+ விரிவாக்கு (L/T)' : '+ Extend (L/T)'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShapeSculptTool((t) => (t === 'subtract' ? null : 'subtract'))}
+                      className={`py-1.5 rounded-md border text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer transition ${shapeSculptTool === 'subtract' ? 'bg-rose-600 border-rose-700 text-white shadow-xs' : 'bg-rose-50 hover:bg-rose-100 border-rose-300 text-rose-800'}`}
+                      title="Drag any rectangle over this room to cut out a notch, U-shape, or alcove!"
+                    >
+                      <Scissors className="w-3 h-3" /><span>{isTa ? '− வெட்டு (U)' : '− Cut (U/Notch)'}</span>
+                    </button>
+                  </div>
+                  {shapeSculptTool && (
+                    <div className={`px-2 py-1 rounded text-[9px] font-bold ${shapeSculptTool === 'add' ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}`}>
+                      {shapeSculptTool === 'add'
+                        ? (isTa ? 'வரைபடத்தில் காலி இடத்தில் இழுத்து அறையுடன் இணைக்கவும் (Esc: நிறுத்து).' : 'Drag a box over empty space to attach it to this room! (Esc to stop)')
+                        : (isTa ? 'அறையின் மேல் இழுத்து அந்த பகுதியை வெட்டவும் (Esc: நிறுத்து).' : 'Drag a box over this room to cut out that section! (Esc to stop)')}
+                    </div>
+                  )}
+                  <div className="grid grid-cols-4 gap-1">
+                    {['NW', 'NE', 'SW', 'SE'].map((corner) => (
+                      <button key={corner} type="button"
+                        onClick={() => {
+                          onBeforeCommit?.();
+                          const notched = createCornerNotchPolygon(selectedRoomObj.poly, corner);
+                          const nb = getPolyBounds(notched);
+                          onUpdateRooms?.({
+                            ...buildAllFreezeMap(selectedRoomObj.id),
+                            [selectedRoomObj.id]: { poly: notched, customX: nb.x, customY: nb.y, customW: nb.w, customH: nb.h, length: nb.w, breadth: nb.h, area: Math.round(getPolyArea(notched)) },
+                          });
+                        }}
+                        className="py-1 rounded-md bg-white dark:bg-stone-900 hover:bg-amber-100 border border-amber-300 text-[9.5px] font-black text-amber-900 dark:text-amber-200 cursor-pointer"
+                        title={`Cut L-notch at ${corner} corner — then drag any edge freely!`}
+                      >
+                        {`⌜ ${corner}`}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const longest = [...(selectedRoomObj.edges || [])].sort((a, b) => b.len - a.len)[0];
+                        if (!longest) return;
+                        const splitPoly = splitRoomEdgePolygon(selectedRoomObj.poly, longest.idx, buildW, buildH);
+                        if (!splitPoly) return;
+                        onBeforeCommit?.();
+                        const nb = getPolyBounds(splitPoly);
+                        onUpdateRooms?.({
+                          ...buildAllFreezeMap(selectedRoomObj.id),
+                          [selectedRoomObj.id]: { poly: splitPoly, customX: nb.x, customY: nb.y, customW: nb.w, customH: nb.h, length: nb.w, breadth: nb.h, area: Math.round(getPolyArea(splitPoly)) },
+                        });
+                      }}
+                      className="py-1 rounded-md bg-white dark:bg-stone-900 hover:bg-indigo-50 border border-indigo-300 text-[9.5px] font-black text-indigo-800 inline-flex items-center justify-center gap-1 cursor-pointer"
+                      title="Split the longest wall into 2 independent draggable wall segments"
+                    >
+                      <Scissors className="w-3 h-3" /><span>{isTa ? 'சுவர் பிரி' : 'Split Wall'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleLockRoom(selectedRoomObj.id)}
+                      className={`py-1 rounded-md border text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer ${isRoomLocked(selectedRoomObj.id) ? 'bg-slate-900 border-slate-900 text-amber-300' : 'bg-white dark:bg-stone-900 hover:bg-stone-100 border-stone-300 text-slate-700'}`}
+                      title="Lock room so adjacent room drags can never move, carve, or stretch it"
+                    >
+                      {isRoomLocked(selectedRoomObj.id) ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                      <span>{isRoomLocked(selectedRoomObj.id) ? (isTa ? 'பூட்டப்பட்டது' : 'Locked') : (isTa ? 'பூட்டு' : 'Lock Room')}</span>
+                    </button>
+                  </div>
+                  <div className="text-[9px] text-amber-800/80 dark:text-amber-300/80 leading-tight">
+                    {isTa ? 'எந்த சுவர் கோட்டையும் இழுத்து அளவு மாற்றலாம்; அண்டை அறை (பூஜை) இழுபடாமல் தடுக்க "பூட்டு" அல்லது "தனி (Free)" பயன்படுத்தவும்.' : 'Shrinking a room never pulls Puja/neighbors. Use "Free" mode for 100% independent walls or "Lock Room" to protect any finalized room.'}
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[9.5px] font-bold text-slate-500 mb-1">{isTa ? 'அறை வண்ணம்' : 'Room Fill Color'}</label>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <label className="block text-[9.5px] font-bold text-slate-500 mb-1">{isTa ? 'அறை வண்ணம் (அனைத்து நிறங்கள்)' : 'Room Fill Color (All Colors)'}</label>
+                  <div className="grid grid-cols-6 gap-1">
                     {ROOM_COLOR_SWATCHES.map((sw) => (
                       <button key={sw.name} type="button" title={sw.name}
                         onClick={() => onUpdateRooms?.({ [selectedRoomObj.id]: { color: sw.color, border: sw.border } })}
                         style={{ backgroundColor: sw.color, borderColor: sw.border }}
-                        className={`h-6 rounded-lg border-2 cursor-pointer transition hover:scale-105 ${selectedRoomObj.color === sw.color ? 'ring-2 ring-indigo-500' : ''}`} />
+                        className={`h-5 rounded-md border-2 cursor-pointer transition hover:scale-110 ${selectedRoomObj.color === sw.color ? 'ring-2 ring-indigo-500' : ''}`} />
                     ))}
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                    <label className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-white dark:bg-stone-950 border border-stone-300 dark:border-stone-700 cursor-pointer hover:border-indigo-400">
+                      <span className="text-[9px] font-bold text-slate-700 dark:text-stone-200">{isTa ? 'நிரப்பு நிறம்' : 'Custom Fill'}</span>
+                      <input
+                        type="color"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(selectedRoomObj.color || '') ? selectedRoomObj.color : '#FEF3C7'}
+                        onChange={(e) => {
+                          const c = e.target.value;
+                          onUpdateRooms?.({ [selectedRoomObj.id]: { color: c, border: darkenHexColor(c) } });
+                        }}
+                        className="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-white dark:bg-stone-950 border border-stone-300 dark:border-stone-700 cursor-pointer hover:border-indigo-400">
+                      <span className="text-[9px] font-bold text-slate-700 dark:text-stone-200">{isTa ? 'விளிம்பு நிறம்' : 'Border'}</span>
+                      <input
+                        type="color"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(selectedRoomObj.border || '') ? selectedRoomObj.border : '#D97706'}
+                        onChange={(e) => {
+                          onUpdateRooms?.({ [selectedRoomObj.id]: { border: e.target.value } });
+                        }}
+                        className="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                      />
+                    </label>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -2359,7 +4579,80 @@ export default function VastuFloorPlanDrawing({
               </div>
             )}
 
-            {/* Selected SITE BOX (Portico / Parking / Stairs) Inspector */}
+            {/* Selected RCC PILLAR / COLUMN Inspector */}
+            {selectedColumnObj && (
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'தூண் பெயர் (Pillar ID)' : 'RCC Pillar Label'}</label>
+                  <input type="text" value={selectedColumnObj.label || 'C1'}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      patchExtras((prev) => ({
+                        ...prev,
+                        columns: activeColumns.map((c) => (c.id === selectedColumnObj.id ? { ...c, label: v } : c)),
+                      }));
+                    }}
+                    className="w-full px-2 py-1.5 rounded-lg border border-stone-300 bg-white dark:bg-stone-950 text-xs font-bold" />
+                </div>
+                <div>
+                  <label className="block text-[9.5px] font-bold text-slate-500 mb-1">{isTa ? 'தூண் அளவு' : 'Column Section Size'}</label>
+                  <div className="grid grid-cols-2 gap-1">
+                    {['9"×9"', '9"×12"', '12"×12"', '12"×15"'].map((sz) => (
+                      <button key={sz} type="button"
+                        onClick={() => {
+                          onBeforeCommit?.();
+                          patchExtras((prev) => ({
+                            ...prev,
+                            columns: activeColumns.map((c) => (c.id === selectedColumnObj.id ? { ...c, size: sz } : c)),
+                          }));
+                        }}
+                        className={`py-1 rounded-lg border text-[10px] font-black cursor-pointer ${(selectedColumnObj.size || '9"×9"') === sz ? 'bg-slate-900 border-slate-900 text-amber-300' : 'bg-white border-stone-300 text-slate-700 hover:bg-stone-100'}`}>
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">X (ft)</label>
+                    <input type="number" min="0" max={buildW} step="0.5"
+                      value={roundHalf(((selectedColumnObj.xPct ?? 0) / 100) * buildW)}
+                      onChange={(e) => {
+                        const xFt = Math.max(0, Math.min(buildW, Number(e.target.value) || 0));
+                        const xPct = Number(((xFt / Math.max(1, buildW)) * 100).toFixed(2));
+                        patchExtras((prev) => ({ ...prev, columns: activeColumns.map((c) => (c.id === selectedColumnObj.id ? { ...c, xPct } : c)) }));
+                      }}
+                      className="w-full px-2 py-1 rounded-lg border border-stone-300 bg-white dark:bg-stone-950 text-xs font-black text-center" />
+                  </div>
+                  <div>
+                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">Y (ft)</label>
+                    <input type="number" min="0" max={buildH} step="0.5"
+                      value={roundHalf(((selectedColumnObj.yPct ?? 0) / 100) * buildH)}
+                      onChange={(e) => {
+                        const yFt = Math.max(0, Math.min(buildH, Number(e.target.value) || 0));
+                        const yPct = Number(((yFt / Math.max(1, buildH)) * 100).toFixed(2));
+                        patchExtras((prev) => ({ ...prev, columns: activeColumns.map((c) => (c.id === selectedColumnObj.id ? { ...c, yPct } : c)) }));
+                      }}
+                      className="w-full px-2 py-1 rounded-lg border border-stone-300 bg-white dark:bg-stone-950 text-xs font-black text-center" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button type="button" onClick={addColumn}
+                    className="py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+                    <Plus className="w-3.5 h-3.5" /><span>{isTa ? 'புதிய தூண்' : '+ Pillar'}</span>
+                  </button>
+                  <button type="button" onClick={() => deleteColumnById(selectedColumnObj.id)}
+                    className="py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+                    <Trash2 className="w-3.5 h-3.5" /><span>{isTa ? 'நீக்கு' : 'Remove'}</span>
+                  </button>
+                </div>
+                <p className="text-[9.5px] text-slate-500 leading-snug">
+                  {isTa ? 'தூணை வரைபடத்தில் எங்கும் இழுத்து நகர்த்தலாம்; தேவையற்ற தூணை நீக்க "×" அல்லது Delete அழுத்தவும்.' : 'Drag pillar anywhere on canvas (snaps to walls) or press Del / click × to remove unwanted pillars.'}
+                </p>
+              </div>
+            )}
+
+            {/* Selected SITE BOX (Portico / Parking / Stairs) — FULL CAD INSPECTOR (L/T/U Shape, Rotate, Flip, Exact Size, Lock!) */}
             {selectedSiteBoxObj && (
               <div className="space-y-2.5">
                 <div>
@@ -2374,12 +4667,353 @@ export default function VastuFloorPlanDrawing({
                     }}
                     className="w-full px-2 py-1.5 rounded-lg border border-stone-300 bg-white dark:bg-stone-950 text-xs font-bold" />
                 </div>
-                <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-900">
-                  {selectedSiteBoxObj.dir} • {selectedSiteBoxObj.dimText}
-                  <div className="text-[9.5px] font-normal text-amber-800 mt-0.5">
-                    {isTa ? '4 பக்க விளிம்புகளையும் இழுத்து அளவு மாற்றலாம்.' : 'Drag all 4 edges on canvas to resize or move anywhere.'}
+
+                {/* Exact Width & Depth Steppers */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'நீளம் (ft)' : 'Width (ft)'}</label>
+                    <div className="flex items-center rounded-lg border border-stone-300 bg-white dark:bg-stone-950 overflow-hidden">
+                      <button type="button" onClick={() => { onBeforeCommit?.(); const v = Math.max(2.5, roundHalf(selectedSiteBoxObj.wFt - 0.5)); commitSiteBoxPoly(selectedSiteBoxObj.key, rectToPoly(selectedSiteBoxObj.xFt, selectedSiteBoxObj.yFt, v, selectedSiteBoxObj.hFt)); }}
+                        className="px-1.5 py-1 hover:bg-stone-100 font-black text-slate-700 cursor-pointer">−</button>
+                      <input type="number" min="2.5" max={plotW} step="0.5" value={selectedSiteBoxObj.wFt}
+                        onChange={(e) => { const v = Math.max(2.5, Math.min(plotW - selectedSiteBoxObj.xFt, roundHalf(Number(e.target.value) || 3))); commitSiteBoxPoly(selectedSiteBoxObj.key, rectToPoly(selectedSiteBoxObj.xFt, selectedSiteBoxObj.yFt, v, selectedSiteBoxObj.hFt)); }}
+                        className="w-full py-1 text-xs font-black text-center bg-transparent focus:outline-none" />
+                      <button type="button" onClick={() => { onBeforeCommit?.(); const v = Math.min(plotW - selectedSiteBoxObj.xFt, roundHalf(selectedSiteBoxObj.wFt + 0.5)); commitSiteBoxPoly(selectedSiteBoxObj.key, rectToPoly(selectedSiteBoxObj.xFt, selectedSiteBoxObj.yFt, v, selectedSiteBoxObj.hFt)); }}
+                        className="px-1.5 py-1 hover:bg-stone-100 font-black text-slate-700 cursor-pointer">+</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'அகலம் (ft)' : 'Depth (ft)'}</label>
+                    <div className="flex items-center rounded-lg border border-stone-300 bg-white dark:bg-stone-950 overflow-hidden">
+                      <button type="button" onClick={() => { onBeforeCommit?.(); const v = Math.max(2.5, roundHalf(selectedSiteBoxObj.hFt - 0.5)); commitSiteBoxPoly(selectedSiteBoxObj.key, rectToPoly(selectedSiteBoxObj.xFt, selectedSiteBoxObj.yFt, selectedSiteBoxObj.wFt, v)); }}
+                        className="px-1.5 py-1 hover:bg-stone-100 font-black text-slate-700 cursor-pointer">−</button>
+                      <input type="number" min="2.5" max={plotH} step="0.5" value={selectedSiteBoxObj.hFt}
+                        onChange={(e) => { const v = Math.max(2.5, Math.min(plotH - selectedSiteBoxObj.yFt, roundHalf(Number(e.target.value) || 3))); commitSiteBoxPoly(selectedSiteBoxObj.key, rectToPoly(selectedSiteBoxObj.xFt, selectedSiteBoxObj.yFt, selectedSiteBoxObj.wFt, v)); }}
+                        className="w-full py-1 text-xs font-black text-center bg-transparent focus:outline-none" />
+                      <button type="button" onClick={() => { onBeforeCommit?.(); const v = Math.min(plotH - selectedSiteBoxObj.yFt, roundHalf(selectedSiteBoxObj.hFt + 0.5)); commitSiteBoxPoly(selectedSiteBoxObj.key, rectToPoly(selectedSiteBoxObj.xFt, selectedSiteBoxObj.yFt, selectedSiteBoxObj.wFt, v)); }}
+                        className="px-1.5 py-1 hover:bg-stone-100 font-black text-slate-700 cursor-pointer">+</button>
+                    </div>
                   </div>
                 </div>
+
+                {/* Position X/Y + 4-Way Nudge + Rotate/Flip */}
+                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <label className="text-[9px] font-bold text-slate-500">
+                      <span>Pos X (ft)</span>
+                      <input type="number" min="0" max={Math.max(0, plotW - selectedSiteBoxObj.wFt)} step="0.5" value={selectedSiteBoxObj.xFt}
+                        onChange={(e) => { const nx = Math.max(0, Math.min(plotW - selectedSiteBoxObj.wFt, roundHalf(Number(e.target.value) || 0))); nudgeSiteBox(selectedSiteBoxObj.key, nx - selectedSiteBoxObj.xFt, 0); }}
+                        className="mt-0.5 w-full px-1.5 py-0.5 rounded border border-stone-300 text-xs font-black text-center text-slate-900" />
+                    </label>
+                    <label className="text-[9px] font-bold text-slate-500">
+                      <span>Pos Y (ft)</span>
+                      <input type="number" min="0" max={Math.max(0, plotH - selectedSiteBoxObj.hFt)} step="0.5" value={selectedSiteBoxObj.yFt}
+                        onChange={(e) => { const ny = Math.max(0, Math.min(plotH - selectedSiteBoxObj.hFt, roundHalf(Number(e.target.value) || 0))); nudgeSiteBox(selectedSiteBoxObj.key, 0, ny - selectedSiteBoxObj.yFt); }}
+                        className="mt-0.5 w-full px-1.5 py-0.5 rounded border border-stone-300 text-xs font-black text-center text-slate-900" />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    <button type="button" onClick={() => nudgeSiteBox(selectedSiteBoxObj.key, -0.5, 0)} title="West 0.5'" className="py-1 rounded bg-stone-100 hover:bg-amber-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowLeft className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => nudgeSiteBox(selectedSiteBoxObj.key, 0, -0.5)} title="North 0.5'" className="py-1 rounded bg-stone-100 hover:bg-amber-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => nudgeSiteBox(selectedSiteBoxObj.key, 0, 0.5)} title="South 0.5'" className="py-1 rounded bg-stone-100 hover:bg-amber-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => nudgeSiteBox(selectedSiteBoxObj.key, 0.5, 0)} title="East 0.5'" className="py-1 rounded bg-stone-100 hover:bg-amber-100 border border-stone-300 flex items-center justify-center cursor-pointer"><ArrowRight className="w-3 h-3" /></button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1 text-[9.5px] font-black">
+                    <button type="button" onClick={() => transformSiteBox(selectedSiteBoxObj.key, 'ccw')} title="Rotate -90°" className="py-1 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 cursor-pointer">↺90</button>
+                    <button type="button" onClick={() => transformSiteBox(selectedSiteBoxObj.key, 'cw')} title="Rotate +90° (R)" className="py-1 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 cursor-pointer">↻90</button>
+                    <button type="button" onClick={() => transformSiteBox(selectedSiteBoxObj.key, 'flipH')} title="Flip Horizontal" className="py-1 rounded bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center cursor-pointer"><FlipHorizontal2 className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => transformSiteBox(selectedSiteBoxObj.key, 'flipV')} title="Flip Vertical" className="py-1 rounded bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center cursor-pointer"><FlipVertical2 className="w-3 h-3" /></button>
+                  </div>
+                </div>
+
+                {/* Live Direction & Exact Area */}
+                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex items-center justify-between text-[10px]">
+                  <span className="font-bold text-slate-600">{isTa ? 'திசை:' : 'Side:'} <strong className="text-indigo-700">{selectedSiteBoxObj.dir}</strong></span>
+                  <strong className="text-slate-900 dark:text-stone-100">{selectedSiteBoxObj.area} sq.ft ({selectedSiteBoxObj.isPolyShape ? 'Custom' : 'Rect'})</strong>
+                </div>
+
+                {/* Shape Sculpting: +Extend (L/T), -Cut (U/Notch), Corner Notches, Split Wall & Lock */}
+                <div className="p-2 rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9.5px] font-black text-amber-900 dark:text-amber-200">{isTa ? 'வடிவம் (L / T / U)' : 'Shape (L / T / U / Custom)'}</span>
+                    {selectedSiteBoxObj.isPolyShape && (
+                      <button type="button" onClick={() => { onBeforeCommit?.(); commitSiteBoxPoly(selectedSiteBoxObj.key, rectToPoly(selectedSiteBoxObj.xFt, selectedSiteBoxObj.yFt, selectedSiteBoxObj.wFt, selectedSiteBoxObj.hFt)); }}
+                        className="text-[9px] font-black text-indigo-700 hover:underline cursor-pointer">
+                        {isTa ? 'செவ்வகமாக்கு' : 'Reset Rect'}
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setShapeSculptTool((t) => (t === 'add' ? null : 'add'))}
+                      className={`py-1.5 rounded-md border text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer transition ${shapeSculptTool === 'add' ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs' : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-900'}`}
+                      title="Drag any rectangle in the plot to extend Portico/Parking into an L, T, or wrap-around shape!"
+                    >
+                      <Plus className="w-3 h-3" /><span>{isTa ? '+ விரிவாக்கு (L/T)' : '+ Extend (L/T)'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShapeSculptTool((t) => (t === 'subtract' ? null : 'subtract'))}
+                      className={`py-1.5 rounded-md border text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer transition ${shapeSculptTool === 'subtract' ? 'bg-rose-600 border-rose-700 text-white shadow-xs' : 'bg-rose-50 hover:bg-rose-100 border-rose-300 text-rose-800'}`}
+                      title="Drag any rectangle over Portico/Parking to cut a U-shape or corner notch!"
+                    >
+                      <Scissors className="w-3 h-3" /><span>{isTa ? '− வெட்டு (U)' : '− Cut (U/Notch)'}</span>
+                    </button>
+                  </div>
+                  {shapeSculptTool && (
+                    <div className={`px-2 py-1 rounded text-[9px] font-bold ${shapeSculptTool === 'add' ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}`}>
+                      {shapeSculptTool === 'add'
+                        ? (isTa ? 'காலி இடத்தில் இழுத்து இணைக்கவும் (Esc: நிறுத்து).' : 'Drag a box in the plot to extend this space! (Esc to stop)')
+                        : (isTa ? 'மேல் இழுத்து வெட்டவும் (Esc: நிறுத்து).' : 'Drag a box over this space to cut out that section! (Esc to stop)')}
+                    </div>
+                  )}
+                  <div className="grid grid-cols-4 gap-1">
+                    {['NW', 'NE', 'SW', 'SE'].map((corner) => (
+                      <button key={corner} type="button"
+                        onClick={() => { onBeforeCommit?.(); commitSiteBoxPoly(selectedSiteBoxObj.key, createCornerNotchPolygon(selectedSiteBoxObj.poly, corner)); }}
+                        className="py-1 rounded-md bg-white dark:bg-stone-900 hover:bg-amber-100 border border-amber-300 text-[9.5px] font-black text-amber-900 cursor-pointer">
+                        {`⌜ ${corner}`}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button type="button"
+                      onClick={() => {
+                        const longest = [...(selectedSiteBoxObj.edges || [])].sort((a, b) => b.len - a.len)[0];
+                        if (!longest) return;
+                        const splitPoly = splitRoomEdgePolygon(selectedSiteBoxObj.poly, longest.idx, plotW, plotH);
+                        if (!splitPoly) return;
+                        onBeforeCommit?.();
+                        commitSiteBoxPoly(selectedSiteBoxObj.key, splitPoly);
+                      }}
+                      className="py-1 rounded-md bg-white hover:bg-indigo-50 border border-indigo-300 text-[9.5px] font-black text-indigo-800 inline-flex items-center justify-center gap-1 cursor-pointer">
+                      <Scissors className="w-3 h-3" /><span>{isTa ? 'சுவர் பிரி' : 'Split Wall'}</span>
+                    </button>
+                    <button type="button"
+                      onClick={() => {
+                        onBeforeCommit?.();
+                        patchExtras((prev) => ({
+                          ...prev,
+                          siteBoxes: {
+                            ...(prev.siteBoxes || {}),
+                            [selectedSiteBoxObj.key]: { ...(prev.siteBoxes?.[selectedSiteBoxObj.key] || {}), locked: !selectedSiteBoxObj.locked },
+                          },
+                        }));
+                      }}
+                      className={`py-1 rounded-md border text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer ${selectedSiteBoxObj.locked ? 'bg-slate-900 border-slate-900 text-amber-300' : 'bg-white hover:bg-stone-100 border-stone-300 text-slate-700'}`}>
+                      {selectedSiteBoxObj.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                      <span>{selectedSiteBoxObj.locked ? (isTa ? 'பூட்டப்பட்டது' : 'Locked') : (isTa ? 'பூட்டு' : 'Lock')}</span>
+                    </button>
+                  </div>
+                  {onUpdateRooms && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rectInBuild = {
+                          x1: Math.max(0, roundHalf(selectedSiteBoxObj.xFt - setbacks.west)),
+                          y1: Math.max(0, roundHalf(selectedSiteBoxObj.yFt - setbacks.north)),
+                          x2: Math.min(buildW, roundHalf(selectedSiteBoxObj.xFt + selectedSiteBoxObj.wFt - setbacks.west)),
+                          y2: Math.min(buildH, roundHalf(selectedSiteBoxObj.yFt + selectedSiteBoxObj.hFt - setbacks.north)),
+                        };
+                        if (rectInBuild.x2 - rectInBuild.x1 < 1 || rectInBuild.y2 - rectInBuild.y1 < 1) return;
+                        const patches = { ...buildAllFreezeMap(null) };
+                        let carvedAny = false;
+                        resolvedRooms.forEach((rm) => {
+                          if (isRoomLocked(rm.id)) return;
+                          const res = sculptRoomWithRect({
+                            rooms: [{ id: rm.id, poly: rm.poly }],
+                            roomId: rm.id,
+                            rect: rectInBuild,
+                            op: 'subtract',
+                            buildW,
+                            buildH,
+                            mode: 'independent',
+                          });
+                          if (res?.[rm.id]?.poly) {
+                            const np = res[rm.id].poly;
+                            const nb = getPolyBounds(np);
+                            const lp = getPolyLabelPoint(np);
+                            const na = Math.round(getPolyArea(np));
+                            if (na !== rm.area && na >= 4) {
+                              carvedAny = true;
+                              patches[rm.id] = {
+                                poly: np,
+                                customX: nb.x,
+                                customY: nb.y,
+                                customW: nb.w,
+                                customH: nb.h,
+                                length: nb.w,
+                                breadth: nb.h,
+                                area: na,
+                                zone: zoneFromCenterPct((lp.x / Math.max(1, buildW)) * 100, (lp.y / Math.max(1, buildH)) * 100),
+                              };
+                            }
+                          }
+                        });
+                        if (carvedAny) {
+                          onBeforeCommit?.();
+                          onUpdateRooms(patches);
+                        }
+                      }}
+                      title="Cleanly carve out overlapping interior rooms behind this Portico/Parking into an exact L/U shape"
+                      className="w-full py-1 rounded-md bg-white hover:bg-amber-100 border border-amber-300 text-[9.5px] font-black text-amber-900 inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Scissors className="w-3 h-3" />
+                      <span>{isTa ? 'பின் உள்ள அறையை வெட்டு' : 'Carve Rooms Behind'}</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Fill Color Swatches + Custom Color Picker */}
+                <div>
+                  <label className="block text-[9.5px] font-bold text-slate-500 mb-1">{isTa ? 'நிறம் (அனைத்து நிறங்கள்)' : 'Fill Color (All Colors)'}</label>
+                  <div className="grid grid-cols-6 gap-1">
+                    {ROOM_COLOR_SWATCHES.map((sw) => (
+                      <button key={sw.name} type="button" title={sw.name}
+                        onClick={() => patchExtras((prev) => ({ ...prev, siteBoxes: { ...(prev.siteBoxes || {}), [selectedSiteBoxObj.key]: { ...(prev.siteBoxes?.[selectedSiteBoxObj.key] || {}), color: sw.color, border: sw.border } } }))}
+                        style={{ backgroundColor: sw.color, borderColor: sw.border }}
+                        className={`h-5 rounded-md border-2 cursor-pointer transition hover:scale-110 ${selectedSiteBoxObj.color === sw.color ? 'ring-2 ring-indigo-500' : ''}`} />
+                    ))}
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                    <label className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-white dark:bg-stone-950 border border-stone-300 dark:border-stone-700 cursor-pointer hover:border-indigo-400">
+                      <span className="text-[9px] font-bold text-slate-700 dark:text-stone-200">{isTa ? 'நிரப்பு நிறம்' : 'Custom Fill'}</span>
+                      <input
+                        type="color"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(selectedSiteBoxObj.color || '') ? selectedSiteBoxObj.color : '#FEF9C3'}
+                        onChange={(e) => {
+                          const c = e.target.value;
+                          patchExtras((prev) => ({ ...prev, siteBoxes: { ...(prev.siteBoxes || {}), [selectedSiteBoxObj.key]: { ...(prev.siteBoxes?.[selectedSiteBoxObj.key] || {}), color: c, border: darkenHexColor(c) } } }));
+                        }}
+                        className="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-white dark:bg-stone-950 border border-stone-300 dark:border-stone-700 cursor-pointer hover:border-indigo-400">
+                      <span className="text-[9px] font-bold text-slate-700 dark:text-stone-200">{isTa ? 'விளிம்பு நிறம்' : 'Border'}</span>
+                      <input
+                        type="color"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(selectedSiteBoxObj.border || '') ? selectedSiteBoxObj.border : '#B45309'}
+                        onChange={(e) => {
+                          const b = e.target.value;
+                          patchExtras((prev) => ({ ...prev, siteBoxes: { ...(prev.siteBoxes || {}), [selectedSiteBoxObj.key]: { ...(prev.siteBoxes?.[selectedSiteBoxObj.key] || {}), border: b } } }));
+                        }}
+                        className="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Selected WALL-CHASED ELECTRICAL / PLUMBING (MEP) POINT Inspector */}
+            {selectedMepObj && (
+              <div className="space-y-2.5">
+                <div className={`p-2 rounded-lg border ${selectedMepObj.category === 'electrical' ? 'bg-amber-50 border-amber-300' : 'bg-sky-50 border-sky-300'}`}>
+                  <div className="text-[9.5px] font-black uppercase text-slate-600">{selectedMepObj.kindLabel}</div>
+                  <div className="text-[11px] font-black text-slate-900">{selectedMepObj.roomName}</div>
+                  <div className="text-[9px] text-slate-600 mt-0.5">
+                    {isTa ? 'சுவர் வழியாக இழுத்து இடமாற்றலாம் — குழாய்/வயரிங் தானாக மாறும்.' : 'Drag directly along any wall — all conduits & pipes auto-reroute inside walls.'}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'பெயர் / குறியீடு' : 'Point Label'}</label>
+                  <input
+                    type="text"
+                    value={selectedMepObj.label}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      const xPct = Number(((selectedMepObj.x / Math.max(1, buildW)) * 100).toFixed(1));
+                      const yPct = Number(((selectedMepObj.y / Math.max(1, buildH)) * 100).toFixed(1));
+                      patchExtras((prev) => ({
+                        ...prev,
+                        mepOverrides: {
+                          ...(prev.mepOverrides || {}),
+                          [selectedMepObj.id]: { xPct, yPct, ...(prev.mepOverrides?.[selectedMepObj.id] || {}), label: v },
+                        },
+                      }));
+                    }}
+                    className="w-full px-2 py-1.5 rounded-lg border border-stone-300 bg-white dark:bg-stone-950 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <div className="text-[9.5px] font-bold text-slate-500 mb-1">{isTa ? 'சுவரில் நகர்த்து (0.5 ft)' : 'Nudge Along Wall (0.5 ft)'}</div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[
+                      { dx: -0.5, dy: 0, icon: <ArrowLeft className="w-3 h-3" />, t: 'West' },
+                      { dx: 0, dy: -0.5, icon: <ArrowUp className="w-3 h-3" />, t: 'North' },
+                      { dx: 0, dy: 0.5, icon: <ArrowDown className="w-3 h-3" />, t: 'South' },
+                      { dx: 0.5, dy: 0, icon: <ArrowRight className="w-3 h-3" />, t: 'East' },
+                    ].map((b) => (
+                      <button
+                        key={b.t}
+                        type="button"
+                        title={b.t}
+                        onClick={() => {
+                          onBeforeCommit?.();
+                          const nx = selectedMepObj.x + b.dx;
+                          const ny = selectedMepObj.y + b.dy;
+                          const minP = selectedMepObj.isOutside ? -14 : 0.5;
+                          const maxP = selectedMepObj.isOutside ? 114 : 99.5;
+                          const xPct = Math.max(minP, Math.min(maxP, Number(((nx / Math.max(1, buildW)) * 100).toFixed(1))));
+                          const yPct = Math.max(minP, Math.min(maxP, Number(((ny / Math.max(1, buildH)) * 100).toFixed(1))));
+                          patchExtras((prev) => ({
+                            ...prev,
+                            mepOverrides: {
+                              ...(prev.mepOverrides || {}),
+                              [selectedMepObj.id]: { ...(prev.mepOverrides?.[selectedMepObj.id] || {}), xPct, yPct },
+                            },
+                          }));
+                        }}
+                        className="py-1 rounded bg-white hover:bg-amber-100 border border-stone-300 flex items-center justify-center cursor-pointer"
+                      >
+                        {b.icon}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onBeforeCommit?.();
+                      patchExtras((prev) => {
+                        const nextOv = { ...(prev.mepOverrides || {}) };
+                        delete nextOv[selectedMepObj.id];
+                        return { ...prev, mepOverrides: nextOv };
+                      });
+                    }}
+                    className="py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-300 text-slate-800 text-[10px] font-bold cursor-pointer"
+                  >
+                    {isTa ? 'தானியங்கி இடம்' : 'Reset Auto'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onBeforeCommit?.();
+                      patchExtras((prev) => ({
+                        ...prev,
+                        hiddenMepIds: [...(Array.isArray(prev.hiddenMepIds) ? prev.hiddenMepIds : []), selectedMepObj.id],
+                      }));
+                      setSelection(null);
+                    }}
+                    className="py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 text-[10px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" /><span>{isTa ? 'நீக்கு' : 'Remove'}</span>
+                  </button>
+                </div>
+                {(Object.keys(cadExtras?.mepOverrides || {}).length > 0 || hiddenMepIds.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onBeforeCommit?.();
+                      patchExtras((prev) => ({ ...prev, mepOverrides: {}, hiddenMepIds: [] }));
+                    }}
+                    className="w-full py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[9.5px] font-black cursor-pointer"
+                  >
+                    {isTa ? 'அனைத்து வயரிங்/பிளம்பிங் மீட்டமை' : 'Restore All Auto Wiring & Plumbing'}
+                  </button>
+                )}
               </div>
             )}
 
@@ -2433,12 +5067,73 @@ export default function VastuFloorPlanDrawing({
               </div>
             )}
 
-            {/* Default Floor Properties (When nothing is selected) */}
-            {!selection && (
+            {/* Default Floor Properties + Whole Design Move & Rotate Panel (When no single/multi item is selected) */}
+            {!selection && !isMultiSelected && (
               <div className="space-y-2.5">
                 <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800">
                   <div className="text-[9.5px] font-bold text-slate-500">{isTa ? 'செயலில் உள்ள தளம்' : 'Active Floor'}</div>
                   <div className="text-xs font-black text-amber-800 dark:text-amber-300">{activeFloorLabel}</div>
+                </div>
+
+                {/* WHOLE DESIGN MOVE & ROTATE STUDIO CARD */}
+                <div className="p-2 rounded-lg bg-amber-50/80 dark:bg-amber-950/25 border border-amber-300/90 dark:border-amber-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9.5px] font-black text-amber-950 dark:text-amber-200 inline-flex items-center gap-1">
+                      <Move className="w-3 h-3 text-amber-600" />
+                      <span>{isTa ? 'முழு வடிவமைப்பு (Move & Rotate)' : 'Whole Design Move & Rotate'}</span>
+                    </span>
+                    <button type="button" onClick={() => setWholePlanMode((v) => !v)}
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-black cursor-pointer ${wholePlanMode ? 'bg-amber-600 text-white' : 'bg-white border border-amber-300 text-amber-900'}`}>
+                      {wholePlanMode ? 'ON ✓' : 'Drag'}
+                    </button>
+                  </div>
+
+                  {/* Move Whole Building 4-Way Nudge + Live Setbacks */}
+                  <div className="space-y-1">
+                    <div className="grid grid-cols-4 gap-1">
+                      <button type="button" onClick={() => nudgeWholeBuilding(-0.5, 0)} title="Move Whole House West 0.5'" className="py-1 rounded bg-white hover:bg-amber-100 border border-amber-300 flex items-center justify-center cursor-pointer"><ArrowLeft className="w-3 h-3" /></button>
+                      <button type="button" onClick={() => nudgeWholeBuilding(0, -0.5)} title="Move Whole House North 0.5'" className="py-1 rounded bg-white hover:bg-amber-100 border border-amber-300 flex items-center justify-center cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                      <button type="button" onClick={() => nudgeWholeBuilding(0, 0.5)} title="Move Whole House South 0.5'" className="py-1 rounded bg-white hover:bg-amber-100 border border-amber-300 flex items-center justify-center cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                      <button type="button" onClick={() => nudgeWholeBuilding(0.5, 0)} title="Move Whole House East 0.5'" className="py-1 rounded bg-white hover:bg-amber-100 border border-amber-300 flex items-center justify-center cursor-pointer"><ArrowRight className="w-3 h-3" /></button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1 text-[9px] font-black">
+                      <button type="button" onClick={centerWholeBuilding} className="py-1 rounded bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 cursor-pointer">
+                        {isTa ? 'மையப்படுத்து' : 'Center in Plot'}
+                      </button>
+                      <button type="button" onClick={applyVastuIdealSetbacks} className="py-1 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 cursor-pointer">
+                        {isTa ? 'வாஸ்து இடைவெளி ✓' : 'Vastu Setbacks ✓'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* True 90° Architectural Rotation & Mirror */}
+                  <div className="space-y-1">
+                    <div className="text-[9px] font-bold text-amber-900/80">{isTa ? '90° திருப்பு / பிரதிபலி (அறை + தூண் + கதவு)' : 'Architectural Turn & Mirror'}</div>
+                    <div className="grid grid-cols-5 gap-1 text-[9.5px] font-black">
+                      <button type="button" onClick={() => applyWholePlanTransform('ccw')} title="Rotate Whole Design -90°" className="py-1 rounded bg-white hover:bg-indigo-50 border border-indigo-300 text-indigo-800 cursor-pointer">↺90</button>
+                      <button type="button" onClick={() => applyWholePlanTransform('cw')} title="Rotate Whole Design +90°" className="py-1 rounded bg-white hover:bg-indigo-50 border border-indigo-300 text-indigo-800 cursor-pointer">↻90</button>
+                      <button type="button" onClick={() => applyWholePlanTransform('180')} title="Rotate Whole Design 180°" className="py-1 rounded bg-white hover:bg-indigo-50 border border-indigo-300 text-indigo-800 cursor-pointer">180°</button>
+                      <button type="button" onClick={() => applyWholePlanTransform('flipH')} title="Flip Whole Design Horizontal" className="py-1 rounded bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 flex items-center justify-center cursor-pointer"><FlipHorizontal2 className="w-3 h-3" /></button>
+                      <button type="button" onClick={() => applyWholePlanTransform('flipV')} title="Flip Whole Design Vertical" className="py-1 rounded bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 flex items-center justify-center cursor-pointer"><FlipVertical2 className="w-3 h-3" /></button>
+                    </div>
+                  </div>
+
+                  {/* Free-Angle Rotation Slider (0°–359°) */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] font-bold text-amber-950">
+                      <span>{isTa ? `சுழற்சி கோணம்: ${planRotation}°` : `Free Angle: ${planRotation}°`}</span>
+                      {planRotation !== 0 && (
+                        <button type="button" onClick={() => { onBeforeCommit?.(); setPlanRotationDeg(0); }} className="text-indigo-700 font-black hover:underline cursor-pointer">
+                          Reset 0°
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="range" min="0" max="359" step="1" value={planRotation}
+                      onChange={(e) => setPlanRotationDeg(Number(e.target.value))}
+                      className="w-full accent-amber-600 cursor-pointer"
+                    />
+                  </div>
                 </div>
                 {onUpdateFloorHeight && (
                   <div>
@@ -2477,10 +5172,26 @@ export default function VastuFloorPlanDrawing({
                     <input type="range" min="0.1" max="0.85" step="0.05" value={traceOpacity} onChange={(e) => setTraceOpacity(Number(e.target.value))} className="w-full accent-sky-600" />
                   </div>
                 )}
+                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-black text-slate-700 dark:text-stone-200">{isTa ? `RCC தூண்கள் (${activeColumns.length})` : `RCC Pillars (${activeColumns.length})`}</span>
+                    <button type="button" onClick={addColumn} className="text-[9.5px] font-black text-indigo-700 hover:underline cursor-pointer">+ Add</button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button type="button" onClick={resetAutoColumns}
+                      className="py-1 rounded-md bg-stone-100 hover:bg-amber-50 border border-stone-300 text-[9.5px] font-bold text-slate-700 cursor-pointer">
+                      {isTa ? 'சீரமை' : 'Auto-Align'}
+                    </button>
+                    <button type="button" onClick={clearAllColumns}
+                      className="py-1 rounded-md bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[9.5px] font-bold text-rose-700 cursor-pointer">
+                      {isTa ? 'அனைத்தும் நீக்கு' : 'Remove All'}
+                    </button>
+                  </div>
+                </div>
                 <div className="p-2 rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 text-[9.5px] text-amber-900 dark:text-amber-200 leading-snug">
                   {isTa
-                    ? 'வரைபடத்தில் எந்த அறை, கதவு அல்லது பொருளையும் கிளிக் செய்தால் அதன் பெயர், அளவு, வண்ணம் ஆகியவற்றை இங்கே மாற்றலாம்.'
-                    : 'Tip: Click any room, door, furniture, or portico on the canvas to edit its name, size, color, or rotation here.'}
+                    ? 'வரைபடத்தில் எந்த அறை சுவர் கோட்டையும் இழுத்து L/பல்கோண வடிவமாக்கலாம்; தூண்களை (■) கிளிக் செய்து நகர்த்தலாம் அல்லது நீக்கலாம்.'
+                    : 'Tip: Drag any individual room wall to carve/extend custom L-shapes, and click any RCC pillar (■) to move or remove it.'}
                 </div>
               </div>
             )}
@@ -2508,7 +5219,7 @@ export default function VastuFloorPlanDrawing({
           </div>
           <div className="p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/40">
             <div className="font-black text-indigo-900 dark:text-indigo-200">{isTa ? 'மொத்த அறைப் பரப்பு' : 'Total Rooms Area'}</div>
-            <div className="text-slate-600 dark:text-stone-300">{plan.totalRoomArea} / {buildArea} sq.ft ({resolvedRooms.length} {isTa ? 'அறைகள்' : 'rooms'})</div>
+            <div className="text-slate-600 dark:text-stone-300">{resolvedRooms.reduce((s, r) => s + (r.area || 0), 0)} / {buildArea} sq.ft ({resolvedRooms.length} {isTa ? 'அறைகள்' : 'rooms'})</div>
           </div>
         </div>
       )}

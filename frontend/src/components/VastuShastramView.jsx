@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import {
   Compass, Home, ShieldAlert, CheckCircle2, Sparkles, Printer, Share2,
   Calendar, Palette, RotateCcw, Award, Building2, FileText, Save, FolderOpen,
-  Trash2, BarChart3, ShieldCheck
+  Trash2, BarChart3, ShieldCheck, FilePlus2
 } from 'lucide-react';
 import { RASHIS } from '../utils/thirukanithaEngine';
 import {
@@ -35,6 +35,7 @@ import {
 } from '../utils/vastuManaiyadiEngine';
 
 const VASTU_PROJECTS_KEY = 'astrojit_vastu_projects_v1';
+import { computeMepMaterialBOQ } from '../utils/vastuMepEngine';
 import VastuFloorPlanDrawing from './VastuFloorPlanDrawing';
 import { printElementById } from '../utils/printHelper';
 import { useAuth } from '../context/AuthContext';
@@ -459,6 +460,13 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
 
   // Continuously sync Vastu details to shared bridge so Mana Adi Shastram reflects every change automatically
   useEffect(() => {
+    const pN = Number(plotNorth) || 0;
+    const pS = Number(plotSouth) || 0;
+    const pE = Number(plotEast) || 0;
+    const pW = Number(plotWest) || 0;
+    const bL = Number(buildLength) || 0;
+    const bB = Number(buildBreadth) || 0;
+    if (pN <= 0 && bL <= 0 && !clientName && planRooms.length === 0) return;
     writeSharedPropertyDetails({
       vastuDefaultsVersion: 3,
       clientName,
@@ -467,18 +475,18 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
       customSetbacks,
       consultationNotes,
       facingDir,
-      ownerRasi,
-      ownerNakIdx: rasiToDefaultNak(ownerRasi),
-      plotLength: Math.max(plotNorth, plotSouth),
-      plotBreadth: Math.max(plotEast, plotWest),
+      ownerRasi: ownerRasi === '' ? '' : Number(ownerRasi),
+      ownerNakIdx: ownerRasi === '' ? 0 : rasiToDefaultNak(ownerRasi),
+      plotLength: Math.max(pN, pS),
+      plotBreadth: Math.max(pE, pW),
       plotNorth,
       plotSouth,
       plotEast,
       plotWest,
       buildLength,
       buildBreadth,
-      lengthFt: buildLength,
-      breadthFt: buildBreadth,
+      lengthFt: bL,
+      breadthFt: bB,
       bhk,
       numBathrooms,
       stairLocation,
@@ -505,30 +513,124 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
     cadExtras, planRooms, placements,
   ]);
 
+  // NEW BLANK PLAN: Clears EVERY field completely (no pre-filled values anywhere!)
+  const handleNewBlankPlan = () => {
+    commitHistorySnapshot();
+    setClientName('');
+    setBuildingStatus('');
+    setPropertyType('');
+    setFacingDir('');
+    setOwnerRasi('');
+    setPlacements({});
+    setPlotNorth('');
+    setPlotSouth('');
+    setPlotEast('');
+    setPlotWest('');
+    setBuildLength('');
+    setBuildBreadth('');
+    setCustomSetbacks({ enabled: false, north: '', south: '', east: '', west: '' });
+    setBhk('');
+    setNumBathrooms('');
+    setStairLocation('');
+    setExtStairSide('');
+    setExtStairLength('');
+    setExtStairBreadth('');
+    setIncludePortico(false);
+    setPorticoSide('');
+    setPorticoLength('');
+    setPorticoBreadth('');
+    setIncludeParking(false);
+    setParkingSide('');
+    setParkingLength('');
+    setParkingBreadth('');
+    setPlotShape('');
+    setVeedhiShoola('');
+    setPlotSlope('');
+    setCompoundWall('');
+    setGatePada('');
+    setCompassDeg('');
+    setFloorHeight('');
+    setBalconies({ north: '', south: '', east: '', west: '' });
+    setConsultationNotes('');
+    setPlanRooms([]);
+    setCadExtras({ openings: [], subLines: [], props: [], columns: [] });
+    setFloors([
+      {
+        id: 'ground',
+        preset: 'ground',
+        en: 'Ground Floor',
+        ta: 'தரைத் தளம்',
+        buildLength: '',
+        buildBreadth: '',
+        floorHeight: '',
+        balconies: { north: '', south: '', east: '', west: '' },
+        rooms: [],
+        cadExtras: { openings: [], subLines: [], props: [], columns: [] },
+      },
+    ]);
+    setActiveFloorId('ground');
+    setBeforeSnapshot(null);
+    setViewMode('proposed');
+    try {
+      sessionStorage.removeItem('astrojit_vastu_manaiyadi_shared');
+    } catch { /* ignore */ }
+  };
+
   const handleBhkChange = (newBhk, newBaths = numBathrooms, nextType = propertyType) => {
     setBhk(newBhk);
     setNumBathrooms(newBaths);
-    setPlanRooms(buildDefaultRoomsForPropertyType(nextType, newBhk, newBaths));
+    if (!newBhk && !newBaths) {
+      setPlanRooms([]);
+      return;
+    }
+    setPlanRooms(buildDefaultRoomsForPropertyType(nextType || 'house', Number(newBhk) || 2, Number(newBaths) || 1));
   };
 
   const handlePropertyTypeChange = (nextType) => {
     commitHistorySnapshot();
     setPropertyType(nextType);
-    const nextBhk = nextType === 'individual_plot' ? 1 : bhk;
+    if (!nextType) return;
+    const wasBlank = planRooms.length === 0;
+    const nextBhk = nextType === 'individual_plot' ? 1 : (Number(bhk) || 2);
+    const nextBaths = Number(numBathrooms) || 2;
     setBhk(nextBhk);
-    setPlanRooms(buildDefaultRoomsForPropertyType(nextType, nextBhk, numBathrooms));
-    setCadExtras((prev) => ({ openings: prev?.openings || [] }));
+    setNumBathrooms(nextBaths);
+    setPlanRooms(buildDefaultRoomsForPropertyType(nextType, nextBhk, nextBaths));
+    setCadExtras((prev) => {
+      const next = { ...(prev || {}), openings: prev?.openings || [] };
+      if (wasBlank) delete next.columns;
+      return next;
+    });
   };
 
   const updateRoomDim = (roomId, field, value) => {
-    const val = Math.max(4, Number(value) || 4);
+    const bL = Number(buildLength) || 30;
+    const bB = Number(buildBreadth) || 22;
+    const maxLim = field === 'length' ? bL : bB;
+    const val = Math.max(2, Math.min(maxLim, Math.round((Number(value) || 2) * 2) / 2));
+    const liveBox = (floorPlan?.layoutBoxes || []).find((b) => b.id === roomId);
     setPlanRooms((prev) =>
       prev.map((r) => {
         if (r.id !== roomId) return r;
-        const next = { ...r, [field]: val };
-        if (typeof r.customW === 'number' && field === 'length') next.customW = val;
-        if (typeof r.customH === 'number' && field === 'breadth') next.customH = val;
-        return next;
+        const { poly, ...clean } = r;
+        const curX = typeof clean.customX === 'number' ? clean.customX : (liveBox ? Math.round(((liveBox.x / 100) * bL) * 2) / 2 : 0);
+        const curY = typeof clean.customY === 'number' ? clean.customY : (liveBox ? Math.round(((liveBox.y / 100) * bB) * 2) / 2 : 0);
+        const curW = typeof clean.customW === 'number' ? clean.customW : (liveBox ? liveBox.length : (clean.length || 8));
+        const curH = typeof clean.customH === 'number' ? clean.customH : (liveBox ? liveBox.breadth : (clean.breadth || 8));
+        const nextW = field === 'length' ? val : curW;
+        const nextH = field === 'breadth' ? val : curH;
+        const nextX = Math.max(0, Math.min(bL - nextW, curX));
+        const nextY = Math.max(0, Math.min(bB - nextH, curY));
+        return {
+          ...clean,
+          length: nextW,
+          breadth: nextH,
+          customX: nextX,
+          customY: nextY,
+          customW: nextW,
+          customH: nextH,
+          area: Math.round(nextW * nextH),
+        };
       })
     );
   };
@@ -549,6 +651,8 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
     const w = isBath ? 6 : 10;
     const h = isBath ? 5 : 8;
     const offset = ((customCount - 1) % 4) * 2;
+    const bL = Number(buildLength) || 30;
+    const bB = Number(buildBreadth) || 22;
     const newRoom = {
       id,
       en: defaultEn,
@@ -556,8 +660,8 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
       zone: isBath ? 'NW' : 'C',
       length: w,
       breadth: h,
-      customX: Math.min(Math.max(2, 4 + offset), Math.max(2, buildLength - w)),
-      customY: Math.min(Math.max(2, 4 + offset), Math.max(2, buildBreadth - h)),
+      customX: Math.min(Math.max(2, 4 + offset), Math.max(2, bL - w)),
+      customY: Math.min(Math.max(2, 4 + offset), Math.max(2, bB - h)),
       customW: w,
       customH: h,
       color: isBath ? '#FCE7F3' : '#FEF9C3',
@@ -569,9 +673,115 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
   };
 
   const handleDeleteRoom = (roomId) => {
-    if (planRooms.length <= 1) return;
     commitHistorySnapshot();
     setPlanRooms((prev) => prev.filter((r) => r.id !== roomId));
+  };
+
+  const handleDeleteRooms = (roomIds) => {
+    if (!Array.isArray(roomIds) || roomIds.length === 0) return;
+    commitHistorySnapshot();
+    const idSet = new Set(roomIds);
+    setPlanRooms((prev) => prev.filter((r) => !idSet.has(r.id)));
+  };
+
+  const handleDuplicateRooms = (roomIds) => {
+    if (!Array.isArray(roomIds) || roomIds.length === 0) return [];
+    const bL = Number(buildLength) || 30;
+    const bB = Number(buildBreadth) || 22;
+    const sources = planRooms.filter((r) => roomIds.includes(r.id));
+    if (sources.length === 0) return [];
+    commitHistorySnapshot();
+    const newIds = [];
+    const copies = sources.map((src, idx) => {
+      const id = `copy_${Date.now().toString(36).slice(-5)}_${idx}`;
+      newIds.push(id);
+      const oldX = typeof src.customX === 'number' ? src.customX : 4;
+      const oldY = typeof src.customY === 'number' ? src.customY : 4;
+      const w = src.customW || src.length || 8;
+      const h = src.customH || src.breadth || 8;
+      const nextX = Math.min(Math.max(0.5, oldX + 2), Math.max(0.5, bL - w));
+      const nextY = Math.min(Math.max(0.5, oldY + 2), Math.max(0.5, bB - h));
+      const dx = nextX - oldX;
+      const dy = nextY - oldY;
+      const shiftedPoly = Array.isArray(src.poly) && src.poly.length >= 4
+        ? src.poly.map((pt) => ({
+            x: Math.max(0, Math.min(bL, Math.round((pt.x + dx) * 2) / 2)),
+            y: Math.max(0, Math.min(bB, Math.round((pt.y + dy) * 2) / 2)),
+          }))
+        : undefined;
+      return {
+        ...src,
+        id,
+        en: `${src.en} (Copy)`,
+        ta: `${src.ta || src.en} (நகல்)`,
+        customX: nextX,
+        customY: nextY,
+        customW: w,
+        customH: h,
+        ...(shiftedPoly ? { poly: shiftedPoly } : {}),
+        isUserAdded: true,
+      };
+    });
+    setPlanRooms((prev) => [...prev, ...copies]);
+    return newIds;
+  };
+
+  const handleUpdateSetbacks = (nextSb) => {
+    if (!nextSb) return;
+    if (nextSb.enabled === false) {
+      setCustomSetbacks((prev) => ({ ...prev, enabled: false }));
+      return;
+    }
+    setCustomSetbacks({
+      enabled: true,
+      north: Number(Math.max(0, nextSb.north).toFixed(1)),
+      south: Number(Math.max(0, nextSb.south).toFixed(1)),
+      east: Number(Math.max(0, nextSb.east).toFixed(1)),
+      west: Number(Math.max(0, nextSb.west).toFixed(1)),
+    });
+  };
+
+  const handleTransformWholePlan = ({
+    nextBuildW,
+    nextBuildH,
+    nextFacingDir,
+    roomPatches,
+    nextColumns,
+    nextOpenings,
+    nextWiringNodes,
+    nextOht,
+  } = {}) => {
+    commitHistorySnapshot();
+    const pW = Math.max(Number(plotNorth) || 0, Number(plotSouth) || 0) || 40;
+    const pH = Math.max(Number(plotEast) || 0, Number(plotWest) || 0) || 30;
+    if (typeof nextBuildW === 'number' && nextBuildW > 0) setBuildLength(nextBuildW);
+    if (typeof nextBuildH === 'number' && nextBuildH > 0) setBuildBreadth(nextBuildH);
+    if (nextFacingDir) setFacingDir(nextFacingDir);
+    if (typeof nextBuildW === 'number' && typeof nextBuildH === 'number' && customSetbacks?.enabled) {
+      const remX = Math.max(0, pW - nextBuildW);
+      const remY = Math.max(0, pH - nextBuildH);
+      const wSb = Math.min(remX, Math.max(0, Number(customSetbacks.west) || remX * 0.35));
+      const nSb = Math.min(remY, Math.max(0, Number(customSetbacks.north) || remY * 0.65));
+      setCustomSetbacks({
+        enabled: true,
+        west: Number(wSb.toFixed(1)),
+        east: Number(Math.max(0, remX - wSb).toFixed(1)),
+        north: Number(nSb.toFixed(1)),
+        south: Number(Math.max(0, remY - nSb).toFixed(1)),
+      });
+    }
+    if (roomPatches && Object.keys(roomPatches).length > 0) {
+      handleUpdateRooms(roomPatches);
+    }
+    setCadExtras((prev) => ({
+      ...(prev || {}),
+      columns: Array.isArray(nextColumns) ? nextColumns : prev?.columns,
+      openings: Array.isArray(nextOpenings) ? nextOpenings : (prev?.openings || []),
+      wiringNodes: nextWiringNodes ? { ...(prev?.wiringNodes || {}), ...nextWiringNodes } : prev?.wiringNodes,
+      utilitiesPos: nextOht
+        ? { ...(prev?.utilitiesPos || {}), oht: nextOht }
+        : prev?.utilitiesPos,
+    }));
   };
 
   const handleDuplicateRoom = (roomId) => {
@@ -579,15 +789,32 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
     if (!src) return null;
     commitHistorySnapshot();
     const id = `copy_${Date.now().toString(36).slice(-5)}`;
+    const bL = Number(buildLength) || 30;
+    const bB = Number(buildBreadth) || 22;
+    const oldX = typeof src.customX === 'number' ? src.customX : 4;
+    const oldY = typeof src.customY === 'number' ? src.customY : 4;
+    const w = src.customW || src.length || 8;
+    const h = src.customH || src.breadth || 8;
+    const nextX = Math.min(Math.max(1, oldX + 3), Math.max(1, bL - w));
+    const nextY = Math.min(Math.max(1, oldY + 3), Math.max(1, bB - h));
+    const dx = nextX - oldX;
+    const dy = nextY - oldY;
+    const shiftedPoly = Array.isArray(src.poly) && src.poly.length >= 4
+      ? src.poly.map((pt) => ({
+          x: Math.max(0, Math.min(bL, Math.round((pt.x + dx) * 2) / 2)),
+          y: Math.max(0, Math.min(bB, Math.round((pt.y + dy) * 2) / 2)),
+        }))
+      : undefined;
     const copy = {
       ...src,
       id,
       en: `${src.en} (Copy)`,
       ta: `${src.ta || src.en} (நகல்)`,
-      customX: Math.min(Math.max(1, (typeof src.customX === 'number' ? src.customX : 4) + 3), Math.max(1, buildLength - (src.length || 8))),
-      customY: Math.min(Math.max(1, (typeof src.customY === 'number' ? src.customY : 4) + 3), Math.max(1, buildBreadth - (src.breadth || 8))),
-      customW: src.customW || src.length || 8,
-      customH: src.customH || src.breadth || 8,
+      customX: nextX,
+      customY: nextY,
+      customW: w,
+      customH: h,
+      ...(shiftedPoly ? { poly: shiftedPoly } : {}),
       isUserAdded: true,
     };
     setPlanRooms((prev) => [...prev, copy]);
@@ -686,7 +913,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
   const handleResetRoomLayout = () => {
     setPlanRooms((prev) =>
       prev.map((r) => {
-        const { customX, customY, customW, customH, ...rest } = r;
+        const { customX, customY, customW, customH, poly, area, ...rest } = r;
         return rest;
       })
     );
@@ -703,33 +930,46 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
   const showPorticoOnActiveFloor = activeFloorPreset === 'ground' && includePortico;
   const showParkingOnActiveFloor = (activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && includeParking;
 
+  const hasValidDimensions =
+    (Number(plotNorth) > 0 || Number(plotSouth) > 0) &&
+    (Number(plotEast) > 0 || Number(plotWest) > 0) &&
+    Number(buildLength) > 0 &&
+    Number(buildBreadth) > 0;
+
+  const safePlotN = Number(plotNorth) || Number(plotSouth) || 0;
+  const safePlotS = Number(plotSouth) || Number(plotNorth) || 0;
+  const safePlotE = Number(plotEast) || Number(plotWest) || 0;
+  const safePlotW = Number(plotWest) || Number(plotEast) || 0;
+  const safeBuildL = Number(buildLength) || 0;
+  const safeBuildB = Number(buildBreadth) || 0;
+
   const floorPlan = useMemo(
     () =>
       generateBestVastuFloorPlan({
-        plotLength: Math.max(plotNorth, plotSouth),
-        plotBreadth: Math.max(plotEast, plotWest),
-        plotNorth,
-        plotSouth,
-        plotEast,
-        plotWest,
-        buildLength,
-        buildBreadth,
+        plotLength: Math.max(safePlotN, safePlotS) || 40,
+        plotBreadth: Math.max(safePlotE, safePlotW) || 30,
+        plotNorth: safePlotN || 40,
+        plotSouth: safePlotS || 40,
+        plotEast: safePlotE || 30,
+        plotWest: safePlotW || 30,
+        buildLength: safeBuildL || 30,
+        buildBreadth: safeBuildB || 22,
         customSetbacks,
-        facingDir,
-        bhk,
-        numBathrooms,
-        stairLocation,
+        facingDir: facingDir || 'E',
+        bhk: Number(bhk) || 2,
+        numBathrooms: Number(numBathrooms) || 2,
+        stairLocation: stairLocation || 'inside',
         includePortico: showPorticoOnActiveFloor,
-        porticoLength,
-        porticoBreadth,
+        porticoLength: Number(porticoLength) || 10,
+        porticoBreadth: Number(porticoBreadth) || 6,
         includeParking: showParkingOnActiveFloor,
-        parkingLength,
-        parkingBreadth,
+        parkingLength: Number(parkingLength) || 11,
+        parkingBreadth: Number(parkingBreadth) || 6,
         rooms: activeDisplayRooms,
         placements: activeDisplayPlacements,
       }),
     [
-      plotNorth, plotSouth, plotEast, plotWest, buildLength, buildBreadth, customSetbacks,
+      safePlotN, safePlotS, safePlotE, safePlotW, safeBuildL, safeBuildB, customSetbacks,
       facingDir, bhk, numBathrooms, stairLocation,
       showPorticoOnActiveFloor, porticoLength, porticoBreadth, showParkingOnActiveFloor, parkingLength, parkingBreadth,
       activeDisplayRooms, activeDisplayPlacements,
@@ -737,21 +977,36 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
   );
 
   const siteAudit = useMemo(
-    () => evaluateSiteVastu({ plotShape, veedhiShoola, plotSlope, compoundWall, facingDir, gatePada, compassDeg }),
+    () =>
+      evaluateSiteVastu({
+        plotShape: plotShape || 'rectangular',
+        veedhiShoola: veedhiShoola || 'none',
+        plotSlope: plotSlope || 'SW_to_NE',
+        compoundWall: compoundWall || 'SW_higher',
+        facingDir: facingDir || 'E',
+        gatePada: Number(gatePada) || 4,
+        compassDeg: Number(compassDeg) || 0,
+      }),
     [plotShape, veedhiShoola, plotSlope, compoundWall, facingDir, gatePada, compassDeg]
   );
 
   const zone16Strengths = useMemo(
-    () => compute16ZoneStrengths({ plotW: Math.max(plotNorth, plotSouth), plotH: Math.max(plotEast, plotWest), plotShape, placements }),
-    [plotNorth, plotSouth, plotEast, plotWest, plotShape, placements]
+    () =>
+      compute16ZoneStrengths({
+        plotW: Math.max(safePlotN, safePlotS) || 40,
+        plotH: Math.max(safePlotE, safePlotW) || 30,
+        plotShape: plotShape || 'rectangular',
+        placements,
+      }),
+    [safePlotN, safePlotS, safePlotE, safePlotW, plotShape, placements]
   );
 
   const vastuMuhurtham = useMemo(
-    () => getUpcomingVastuMuhurthams(Number(ownerRasi)),
+    () => getUpcomingVastuMuhurthams(ownerRasi === '' ? 0 : Number(ownerRasi)),
     [ownerRasi]
   );
 
-  const gatePadaOptions = useMemo(() => getGatePadasForFacing(facingDir), [facingDir]);
+  const gatePadaOptions = useMemo(() => getGatePadasForFacing(facingDir || 'E'), [facingDir]);
 
   // Live Merged Multi-Floor Stack + Vertical Alignment Audit + Below-Floor Ghost Plan
   const allFloorsLive = useMemo(
@@ -785,6 +1040,22 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
   const mepSchedule = useMemo(
     () => generateMepWiringSchedule(activeDisplayRooms),
     [activeDisplayRooms]
+  );
+
+  const mepBoq = useMemo(
+    () =>
+      computeMepMaterialBOQ({
+        rooms: activeDisplayRooms,
+        buildW: floorPlan?.buildW || buildLength,
+        buildH: floorPlan?.buildH || buildBreadth,
+        plotW: floorPlan?.plotW || Math.max(plotNorth, plotSouth),
+        plotH: floorPlan?.plotH || Math.max(plotEast, plotWest),
+        setbacks: floorPlan?.setbacks || customSetbacks,
+        floorHeight: activeFloorObj?.floorHeight || 10,
+        cadExtras: activeFloorObj?.cadExtras || {},
+        isGroundOrStilt: (activeFloorObj?.preset || 'ground') === 'ground' || activeFloorObj?.preset === 'stilt',
+      }),
+    [activeDisplayRooms, floorPlan, buildLength, buildBreadth, plotNorth, plotSouth, plotEast, plotWest, customSetbacks, activeFloorObj]
   );
 
   const belowFloorPlan = useMemo(() => {
@@ -889,14 +1160,26 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{isTa ? '16-பொருத்த மனையடி ஆய்வு →' : 'Check 16-Fold Mana Adi →'}</span>
+              <span>{isTa ? '20-பொருத்த மனையடி ஆய்வு →' : 'Check 20-Fold Mana Adi →'}</span>
             </button>
           )}
           <button
             type="button"
+            onClick={handleNewBlankPlan}
+            className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+            title={isTa ? 'அனைத்து தரவுகளையும் நீக்கி புதிதாகத் தொடங்கு' : 'Clear all fields completely and start a brand-new blank Vastu plan'}
+          >
+            <FilePlus2 className="w-3.5 h-3.5" />
+            <span>{isTa ? 'புதியது (அனைத்தும் அழி)' : 'New (Clear All)'}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               commitHistorySnapshot();
+              setBuildingStatus('new');
+              setPropertyType('house');
               setFacingDir('E');
+              setOwnerRasi(defaultRasi);
               setPlacements(DEFAULT_PLACEMENTS);
               setPlotNorth(40);
               setPlotSouth(40);
@@ -904,6 +1187,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               setPlotWest(30);
               setBuildLength(30);
               setBuildBreadth(22);
+              setCustomSetbacks({ enabled: false, north: 5.2, south: 2.8, east: 6.5, west: 3.5 });
               setBhk(2);
               setNumBathrooms(2);
               setStairLocation('inside');
@@ -918,6 +1202,14 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               setParkingSide('SE');
               setParkingLength(11);
               setParkingBreadth(6);
+              setPlotShape('rectangular');
+              setVeedhiShoola('none');
+              setPlotSlope('SW_to_NE');
+              setCompoundWall('SW_higher');
+              setGatePada(4);
+              setCompassDeg(0);
+              setFloorHeight(10.5);
+              setBalconies({ north: 0, south: 0, east: 0, west: 0 });
               setPlanRooms(buildDefaultRoomsForBhk(2, 2));
               setCadExtras({ openings: [] });
             }}
@@ -1024,6 +1316,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               onChange={(e) => setFacingDir(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-slate-900 dark:text-stone-100"
             >
+              <option value="">{isTa ? '-- திசை தேர்ந்தெடு --' : '-- Select Facing --'}</option>
               {VASTU_DIRECTIONS.filter((d) => d.id !== 'C').map((d) => (
                 <option key={d.id} value={d.id}>{isTa ? d.ta : d.en}</option>
               ))}
@@ -1035,9 +1328,10 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
             </label>
             <select
               value={ownerRasi}
-              onChange={(e) => setOwnerRasi(Number(e.target.value))}
+              onChange={(e) => setOwnerRasi(e.target.value === '' ? '' : Number(e.target.value))}
               className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-slate-900 dark:text-stone-100"
             >
+              <option value="">{isTa ? '-- ராசி தேர்ந்தெடு --' : '-- Select Rasi --'}</option>
               {RASHIS.map((r, idx) => (
                 <option key={idx} value={idx}>{isTa ? r.ta : r.en}</option>
               ))}
@@ -1086,6 +1380,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               onChange={(e) => handlePropertyTypeChange(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-slate-900 dark:text-stone-100"
             >
+              <option value="">{isTa ? '-- சொத்து வகை தேர்ந்தெடு --' : '-- Select Property Type --'}</option>
               {['Residential', 'Commercial', 'Industrial', 'Institutional'].map((grp) => (
                 <optgroup key={grp} label={grp}>
                   {VASTU_PROPERTY_TYPES.filter((pt) => pt.group === grp).map((pt) => (
@@ -1112,8 +1407,8 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'வடக்கு (N) அடி' : 'North Side (ft)'}
               </label>
               <input
-                type="number" min="15" max="300" value={plotNorth}
-                onChange={(e) => setPlotNorth(Number(e.target.value))}
+                type="number" min="10" max="300" placeholder="ft" value={plotNorth}
+                onChange={(e) => setPlotNorth(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
             </div>
@@ -1122,8 +1417,8 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'தெற்கு (S) அடி' : 'South Side (ft)'}
               </label>
               <input
-                type="number" min="15" max="300" value={plotSouth}
-                onChange={(e) => setPlotSouth(Number(e.target.value))}
+                type="number" min="10" max="300" placeholder="ft" value={plotSouth}
+                onChange={(e) => setPlotSouth(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
             </div>
@@ -1132,8 +1427,8 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'கிழக்கு (E) அடி' : 'East Side (ft)'}
               </label>
               <input
-                type="number" min="15" max="300" value={plotEast}
-                onChange={(e) => setPlotEast(Number(e.target.value))}
+                type="number" min="10" max="300" placeholder="ft" value={plotEast}
+                onChange={(e) => setPlotEast(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
             </div>
@@ -1142,8 +1437,8 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'மேற்கு (W) அடி' : 'West Side (ft)'}
               </label>
               <input
-                type="number" min="15" max="300" value={plotWest}
-                onChange={(e) => setPlotWest(Number(e.target.value))}
+                type="number" min="10" max="300" placeholder="ft" value={plotWest}
+                onChange={(e) => setPlotWest(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
             </div>
@@ -1152,8 +1447,8 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'கட்டிட நீளம்' : 'Build Length'}
               </label>
               <input
-                type="number" min="12" max="280" value={buildLength}
-                onChange={(e) => setBuildLength(Number(e.target.value))}
+                type="number" min="10" max="280" placeholder="ft" value={buildLength}
+                onChange={(e) => setBuildLength(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
             </div>
@@ -1162,8 +1457,8 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'கட்டிட அகலம்' : 'Build Breadth'}
               </label>
               <input
-                type="number" min="12" max="280" value={buildBreadth}
-                onChange={(e) => setBuildBreadth(Number(e.target.value))}
+                type="number" min="10" max="280" placeholder="ft" value={buildBreadth}
+                onChange={(e) => setBuildBreadth(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
             </div>
@@ -1173,9 +1468,10 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               </label>
               <select
                 value={bhk}
-                onChange={(e) => handleBhkChange(Number(e.target.value), numBathrooms)}
+                onChange={(e) => handleBhkChange(e.target.value === '' ? '' : Number(e.target.value), numBathrooms)}
                 className="w-full px-2 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               >
+                <option value="">--</option>
                 {propertyProfile.unitOptions.map((opt) => (
                   <option key={opt.v} value={opt.v}>{isTa ? opt.ta : opt.en}</option>
                 ))}
@@ -1187,9 +1483,10 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               </label>
               <select
                 value={numBathrooms}
-                onChange={(e) => handleBhkChange(bhk, Number(e.target.value))}
+                onChange={(e) => handleBhkChange(bhk, e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               >
+                <option value="">--</option>
                 <option value={1}>1</option>
                 <option value={2}>2</option>
                 <option value={3}>3</option>
@@ -1248,15 +1545,16 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                     min="0"
                     max="100"
                     step="0.5"
-                    value={customSetbacks.enabled ? customSetbacks[sb.key] : floorPlan.setbacks[sb.key]}
+                    placeholder="ft"
+                    value={customSetbacks.enabled ? customSetbacks[sb.key] : (hasValidDimensions ? floorPlan.setbacks[sb.key] : '')}
                     onChange={(e) => {
-                      const v = Math.max(0, Number(e.target.value) || 0);
+                      const v = e.target.value === '' ? '' : Math.max(0, Number(e.target.value) || 0);
                       setCustomSetbacks((prev) => ({
                         enabled: true,
-                        north: prev.enabled ? prev.north : floorPlan.setbacks.north,
-                        south: prev.enabled ? prev.south : floorPlan.setbacks.south,
-                        east: prev.enabled ? prev.east : floorPlan.setbacks.east,
-                        west: prev.enabled ? prev.west : floorPlan.setbacks.west,
+                        north: prev.enabled ? prev.north : (hasValidDimensions ? floorPlan.setbacks.north : ''),
+                        south: prev.enabled ? prev.south : (hasValidDimensions ? floorPlan.setbacks.south : ''),
+                        east: prev.enabled ? prev.east : (hasValidDimensions ? floorPlan.setbacks.east : ''),
+                        west: prev.enabled ? prev.west : (hasValidDimensions ? floorPlan.setbacks.west : ''),
                         [sb.key]: v,
                       }));
                     }}
@@ -1437,8 +1735,21 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 </button>
               </div>
             </div>
+            {planRooms.length === 0 ? (
+              <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-dashed border-stone-300 dark:border-stone-700 text-center text-[11px] text-slate-500">
+                {isTa
+                  ? 'அறைகள் எதுவும் இல்லை — மேலே BHK / சொத்து வகையைத் தேர்ந்தெடுக்கவும் அல்லது "+ புதிய அறை" கிளிக் செய்யவும்.'
+                  : 'No rooms yet — select Bedrooms (BHK) / Property Type above or click "+ Add Room" to add rooms manually.'}
+              </div>
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-              {planRooms.map((rm) => (
+              {planRooms.map((rm) => {
+                const liveBox = floorPlan.layoutBoxes?.find((b) => b.id === rm.id);
+                const dispLen = liveBox?.length ?? rm.length;
+                const dispBr = liveBox?.breadth ?? rm.breadth;
+                const dispArea = liveBox?.area ?? Math.round((Number(dispLen) || 0) * (Number(dispBr) || 0));
+                const isPolyShape = Array.isArray(rm.poly) && rm.poly.length > 4;
+                return (
                 <div key={rm.id} className="p-2 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800 flex items-center justify-between gap-1.5">
                   <div className="min-w-0 flex-1">
                     <input
@@ -1448,29 +1759,33 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                       className="w-full bg-transparent text-[10.5px] font-bold text-slate-800 dark:text-stone-200 border-b border-transparent focus:border-amber-500 focus:outline-none truncate"
                       title={isTa ? 'அறை பெயரை மாற்ற கிளிக் செய்க' : 'Click to rename room'}
                     />
-                    <div className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300">{rm.zone} • {rm.length * rm.breadth} sq.ft</div>
+                    <div className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300">
+                      {liveBox?.zone || rm.zone} • {dispArea} sq.ft{isPolyShape ? (isTa ? ' • பல்கோண வடிவம்' : ' • Custom Shape') : ''}
+                    </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <input
                       type="number"
-                      min="4"
+                      min="2"
                       max="60"
-                      value={rm.length}
+                      step="0.5"
+                      value={dispLen}
                       onChange={(e) => updateRoomDim(rm.id, 'length', e.target.value)}
                       className="w-11 px-1 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-[11px] font-black text-center text-slate-900 dark:text-stone-100"
-                      title="Length (ft)"
+                      title="Actual Drawn Width (ft)"
                     />
                     <span className="text-[10px] font-bold text-slate-400">×</span>
                     <input
                       type="number"
-                      min="4"
+                      min="2"
                       max="60"
-                      value={rm.breadth}
+                      step="0.5"
+                      value={dispBr}
                       onChange={(e) => updateRoomDim(rm.id, 'breadth', e.target.value)}
                       className="w-11 px-1 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-[11px] font-black text-center text-slate-900 dark:text-stone-100"
-                      title="Breadth (ft)"
+                      title="Actual Drawn Depth (ft)"
                     />
-                    {planRooms.length > 1 && (
+                    {planRooms.length > 0 && (
                       <button
                         type="button"
                         onClick={() => handleDeleteRoom(rm.id)}
@@ -1482,8 +1797,10 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
+            )}
           </div>
         </div>
 
@@ -1502,7 +1819,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                   {roomTitle}
                 </label>
                 <select
-                  value={placements[room.id] || room.best[0]}
+                  value={placements[room.id] || ''}
                   onChange={(e) => {
                     const val = e.target.value;
                     commitHistorySnapshot();
@@ -1521,6 +1838,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                   }}
                   className="w-full px-2 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-[11px] font-bold text-slate-900 dark:text-stone-100"
                 >
+                  <option value="">{isTa ? '-- தேர்ந்தெடு --' : '-- Select --'}</option>
                   {VASTU_DIRECTIONS.map((d) => (
                     <option key={d.id} value={d.id}>{isTa ? d.ta : d.en}</option>
                   ))}
@@ -1548,6 +1866,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               </label>
               <select value={plotShape} onChange={(e) => setPlotShape(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[11px] font-bold text-slate-900 dark:text-stone-100">
+                <option value="">{isTa ? '-- தேர்ந்தெடு --' : '-- Select --'}</option>
                 {PLOT_SHAPE_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>{isTa ? opt.ta : opt.en}</option>
                 ))}
@@ -1559,6 +1878,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               </label>
               <select value={veedhiShoola} onChange={(e) => setVeedhiShoola(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[11px] font-bold text-slate-900 dark:text-stone-100">
+                <option value="">{isTa ? '-- தேர்ந்தெடு --' : '-- Select --'}</option>
                 {VEEDHI_SHOOLA_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>{isTa ? opt.ta : opt.en}</option>
                 ))}
@@ -1566,11 +1886,11 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
             </div>
             <div>
               <label className="block text-[10px] font-bold text-slate-600 dark:text-stone-400 mb-1">
-                {isTa ? `திசைகாட்டி கோணம் (Compass Degree: ${compassDeg}°)` : `Compass Degree (0°–360° True North: ${compassDeg}°)`}
+                {isTa ? `திசைகாட்டி கோணம் (Compass Degree: ${compassDeg === '' ? '—' : `${compassDeg}°`})` : `Compass Degree (0°–360° True North: ${compassDeg === '' ? '—' : `${compassDeg}°`})`}
               </label>
               <div className="flex items-center gap-2">
-                <input type="range" min="0" max="359" value={compassDeg} onChange={(e) => setCompassDeg(Number(e.target.value))} className="flex-1 accent-amber-600" />
-                <input type="number" min="0" max="359" value={compassDeg} onChange={(e) => setCompassDeg(Math.max(0, Math.min(359, Number(e.target.value) || 0)))}
+                <input type="range" min="0" max="359" value={compassDeg === '' ? 0 : compassDeg} onChange={(e) => setCompassDeg(Number(e.target.value))} className="flex-1 accent-amber-600" />
+                <input type="number" min="0" max="359" placeholder="°" value={compassDeg} onChange={(e) => setCompassDeg(e.target.value === '' ? '' : Math.max(0, Math.min(359, Number(e.target.value) || 0)))}
                   className="w-14 px-1.5 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-[11px] font-black text-center" />
               </div>
             </div>
@@ -1580,6 +1900,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               </label>
               <select value={plotSlope} onChange={(e) => setPlotSlope(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[11px] font-bold text-slate-900 dark:text-stone-100">
+                <option value="">{isTa ? '-- தேர்ந்தெடு --' : '-- Select --'}</option>
                 {PLOT_SLOPE_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>{isTa ? opt.ta : opt.en}</option>
                 ))}
@@ -1591,6 +1912,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               </label>
               <select value={compoundWall} onChange={(e) => setCompoundWall(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[11px] font-bold text-slate-900 dark:text-stone-100">
+                <option value="">{isTa ? '-- தேர்ந்தெடு --' : '-- Select --'}</option>
                 {COMPOUND_WALL_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>{isTa ? opt.ta : opt.en}</option>
                 ))}
@@ -1600,8 +1922,9 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               <label className="block text-[10px] font-bold text-slate-600 dark:text-stone-400 mb-1">
                 {isTa ? '32-பத பிரதான நுழைவு கேட் (Main Gate Pada)' : '32-Pada Main Entrance Gate Position'}
               </label>
-              <select value={gatePada} onChange={(e) => setGatePada(Number(e.target.value))}
+              <select value={gatePada} onChange={(e) => setGatePada(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[11px] font-bold text-slate-900 dark:text-stone-100">
+                <option value="">{isTa ? '-- தேர்ந்தெடு --' : '-- Select --'}</option>
                 {gatePadaOptions.map((gp) => (
                   <option key={gp.code} value={gp.pada}>
                     {`${gp.code} — ${isTa ? gp.ta : gp.name} (${gp.status === 'best' ? '✓ Best' : gp.status === 'good' ? 'Good' : '! Dosha'})`}
@@ -1720,9 +2043,22 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
         </div>
 
         {/* 1.5 Best Vastu Architectural Floor Plan Drawing (Live True-Scale & Draggable) */}
+        {!hasValidDimensions ? (
+          <div className="bg-amber-50/70 dark:bg-amber-950/20 border-2 border-dashed border-amber-300 dark:border-amber-700 rounded-2xl p-8 text-center space-y-2.5">
+            <Compass className="w-9 h-9 text-amber-600 mx-auto" />
+            <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+              {isTa ? 'புதிய காலி வாஸ்து திட்டம் — அளவுகளை உள்ளிடவும்' : 'New Blank Vastu Plan — Enter Your Site & Building Dimensions'}
+            </h4>
+            <p className="text-xs text-slate-600 dark:text-stone-300 max-w-lg mx-auto">
+              {isTa
+                ? 'மேலே உள்ள மனை அளவுகள் (North, South, East, West) மற்றும் கட்டிட அளவுகளை (Build Length × Build Breadth) உள்ளிட்டவுடன் உங்கள் துல்லியமான 2D & 3D வாஸ்து வரைபடம் உடனடியாகத் தோன்றும்.'
+                : 'Enter Plot Dimensions (North, South, East, West) and Construction Dimensions (Build Length × Build Breadth) above to generate your true-scale 2D & 3D Vastu CAD Studio from scratch.'}
+            </p>
+          </div>
+        ) : (
         <VastuFloorPlanDrawing
           plan={floorPlan}
-          facingDir={facingDir}
+          facingDir={facingDir || 'E'}
           isTa={isTa}
           clientName={clientName}
           onUpdatePlotSize={(w, h) => {
@@ -1738,7 +2074,11 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
           onUpdateRooms={handleUpdateRooms}
           onAddCustomRoom={handleAddCustomRoom}
           onDuplicateRoom={handleDuplicateRoom}
+          onDuplicateRooms={handleDuplicateRooms}
           onDeleteRoom={handleDeleteRoom}
+          onDeleteRooms={handleDeleteRooms}
+          onUpdateSetbacks={handleUpdateSetbacks}
+          onTransformWholePlan={handleTransformWholePlan}
           onApplyQuickTemplate={handleApplyQuickTemplate}
           onResetRoomLayout={handleResetRoomLayout}
           onUpdateUtilityDir={(key, dir) => setPlacements((prev) => (prev[key] === dir ? prev : { ...prev, [key]: dir }))}
@@ -1770,23 +2110,24 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
           onToggleViewMode={setViewMode}
           activeFloorLabel={isTa ? (activeFloorObj?.ta || activeFloorObj?.en) : (activeFloorObj?.en || 'Ground Floor')}
           activeFloorPreset={activeFloorPreset}
-          floorHeight={floorHeight}
+          floorHeight={Number(floorHeight) || 10.5}
           onUpdateFloorHeight={setFloorHeight}
           balconies={balconies}
           onUpdateBalcony={(sideKey, val) => setBalconies((prev) => ({ ...prev, [sideKey]: val }))}
           belowFloorPlan={belowFloorPlan}
         />
+        )}
 
         {/* Print-Only Additional Floor Sheets (When "All Floors Complete Set" is enabled) */}
-        {printAllFloors && allFloorsLive.length > 1 && (
+        {hasValidDimensions && printAllFloors && allFloorsLive.length > 1 && (
           <div className="hidden print:block space-y-4">
             {allFloorsLive
               .filter((fl) => fl.id !== activeFloorId)
               .map((fl) => {
                 const flPlan = generateBestVastuFloorPlan({
-                  plotLength: Math.max(plotNorth, plotSouth),
-                  plotBreadth: Math.max(plotEast, plotWest),
-                  plotNorth, plotSouth, plotEast, plotWest,
+                  plotLength: Math.max(safePlotN, safePlotS) || 40,
+                  plotBreadth: Math.max(safePlotE, safePlotW) || 30,
+                  plotNorth: safePlotN || 40, plotSouth: safePlotS || 40, plotEast: safePlotE || 30, plotWest: safePlotW || 30,
                   buildLength: fl.buildLength || buildLength,
                   buildBreadth: fl.buildBreadth || buildBreadth,
                   customSetbacks,
@@ -2249,44 +2590,166 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                   <th className="text-left py-1.5 px-2 font-black">{isTa ? 'அறை' : 'Room'}</th>
                   <th className="text-center py-1.5 px-1.5 font-black">{isTa ? 'விளக்கு' : 'Lights'}</th>
                   <th className="text-center py-1.5 px-1.5 font-black">{isTa ? 'விசிறி' : 'Fans'}</th>
+                  <th className="text-center py-1.5 px-1.5 font-black">{isTa ? 'சுவிட்ச்' : 'Switches'}</th>
                   <th className="text-center py-1.5 px-1.5 font-black">6A</th>
                   <th className="text-center py-1.5 px-1.5 font-black text-rose-700">16A</th>
-                  <th className="text-left py-1.5 px-2 font-black">{isTa ? 'MCB & வயர் அளவு' : 'MCB & Wire Gauge'}</th>
+                  <th className="text-left py-1.5 px-2 font-black">{isTa ? 'MCB & வயர் நீளம்' : 'MCB & Wire Run'}</th>
                   <th className="text-left py-1.5 px-2 font-black">{isTa ? 'பிளம்பிங் / வடிகால்' : 'Plumbing / Drain Spec'}</th>
                   <th className="text-right py-1.5 px-2 font-black">kW</th>
                 </tr>
               </thead>
               <tbody>
-                {mepSchedule.rows.map((row) => (
-                  <tr key={`mep-row-${row.id}`} className="border-b border-stone-200/70 dark:border-stone-800">
-                    <td className="py-1.5 px-2 font-bold text-slate-900 dark:text-stone-100">
-                      {isTa ? row.ta : row.en}
-                      <div className="text-[9px] font-normal text-slate-500">{isTa ? row.pointsTa : row.pointsEn}</div>
-                    </td>
-                    <td className="py-1.5 px-1.5 text-center font-bold">{row.lights}</td>
-                    <td className="py-1.5 px-1.5 text-center font-bold">{row.fans}</td>
-                    <td className="py-1.5 px-1.5 text-center font-bold">{row.sock6A}</td>
-                    <td className="py-1.5 px-1.5 text-center font-black text-rose-700">{row.pow16A || '—'}</td>
-                    <td className="py-1.5 px-2">
-                      <span className="font-bold text-slate-800 dark:text-stone-200">{row.mcb}</span>
-                      <div className="text-[9px] text-slate-500">{row.wireGauge}</div>
-                    </td>
-                    <td className="py-1.5 px-2 text-sky-900 dark:text-sky-200">{isTa ? row.plumbingTa : row.plumbingEn}</td>
-                    <td className="py-1.5 px-2 text-right font-black text-orange-800 dark:text-orange-300">{row.kw}</td>
-                  </tr>
-                ))}
+                {mepSchedule.rows.map((row) => {
+                  const live = mepBoq.perRoom?.[row.id];
+                  const rLights = live ? live.lights : row.lights;
+                  const rFans = live ? live.fans : row.fans;
+                  const r6A = live ? live.sock6A : row.sock6A;
+                  const r16A = live ? live.pow16A : row.pow16A;
+                  const rSwitches = live ? live.switches : (rLights + rFans + r6A + r16A);
+                  return (
+                    <tr key={`mep-row-${row.id}`} className="border-b border-stone-200/70 dark:border-stone-800">
+                      <td className="py-1.5 px-2 font-bold text-slate-900 dark:text-stone-100">
+                        {isTa ? row.ta : row.en}
+                        <div className="text-[9px] font-normal text-slate-500">
+                          {live?.sbLabel ? `${live.sbLabel} • ` : ''}{isTa ? row.pointsTa : row.pointsEn}
+                        </div>
+                      </td>
+                      <td className="py-1.5 px-1.5 text-center font-bold">{rLights}</td>
+                      <td className="py-1.5 px-1.5 text-center font-bold">{rFans}</td>
+                      <td className="py-1.5 px-1.5 text-center font-bold text-indigo-800 dark:text-indigo-300">{rSwitches}</td>
+                      <td className="py-1.5 px-1.5 text-center font-bold">{r6A}</td>
+                      <td className="py-1.5 px-1.5 text-center font-black text-rose-700">{r16A || '—'}</td>
+                      <td className="py-1.5 px-2">
+                        <span className="font-bold text-slate-800 dark:text-stone-200">{row.mcb}</span>
+                        <div className="text-[9px] text-slate-500">
+                          {row.wireGauge}{live?.wireRunFt ? ` • ~${live.wireRunFt}' conduit` : ''}
+                        </div>
+                      </td>
+                      <td className="py-1.5 px-2 text-sky-900 dark:text-sky-200">
+                        {live?.plumbingItems?.length ? (
+                          <div>
+                            <span className="font-bold">{live.plumbingItems.join(', ')}</span>
+                            <div className="text-[9px] text-sky-700/80">{isTa ? row.plumbingTa : row.plumbingEn}</div>
+                          </div>
+                        ) : (isTa ? row.plumbingTa : row.plumbingEn)}
+                      </td>
+                      <td className="py-1.5 px-2 text-right font-black text-orange-800 dark:text-orange-300">{row.kw}</td>
+                    </tr>
+                  );
+                })}
                 <tr className="bg-stone-100/80 dark:bg-stone-900 font-black text-slate-900 dark:text-stone-100">
-                  <td className="py-1.5 px-2">{isTa ? 'மொத்த புள்ளிகள் & சுமை' : 'Total Points & Load'}</td>
-                  <td className="py-1.5 px-1.5 text-center">{mepSchedule.totals.lights}</td>
-                  <td className="py-1.5 px-1.5 text-center">{mepSchedule.totals.fans}</td>
-                  <td className="py-1.5 px-1.5 text-center">{mepSchedule.totals.sock6A}</td>
-                  <td className="py-1.5 px-1.5 text-center text-rose-700">{mepSchedule.totals.pow16A}</td>
-                  <td className="py-1.5 px-2 text-[9.5px]">FRLS Copper (1.5 / 2.5 / 4.0 mm²)</td>
-                  <td className="py-1.5 px-2 text-[9.5px]">1" UPVC / ¾" CPVC / 4" PVC</td>
+                  <td className="py-1.5 px-2">{isTa ? 'மொத்த புள்ளிகள் & சுமை (வரைபடத்துடன் ஒத்திசைவு)' : 'Total Points & Load (Synced to Blueprint)'}</td>
+                  <td className="py-1.5 px-1.5 text-center">{mepBoq.hardware.lights}</td>
+                  <td className="py-1.5 px-1.5 text-center">{mepBoq.hardware.fans}</td>
+                  <td className="py-1.5 px-1.5 text-center text-indigo-800 dark:text-indigo-300">{mepBoq.hardware.switches}</td>
+                  <td className="py-1.5 px-1.5 text-center">{mepBoq.hardware.sock6A}</td>
+                  <td className="py-1.5 px-1.5 text-center text-rose-700">{mepBoq.hardware.pow16A}</td>
+                  <td className="py-1.5 px-2 text-[9.5px]">{`Total Conduit: ${mepBoq.wires.conduit.ft}' (${mepBoq.wires.conduit.m}m)`}</td>
+                  <td className="py-1.5 px-2 text-[9.5px]">{`Total Pipes: ${mepBoq.pipes.totalPipeFt}' (${mepBoq.pipes.totalPipeM}m)`}</td>
                   <td className="py-1.5 px-2 text-right text-orange-800 dark:text-orange-300">{`${mepSchedule.totals.totalKw} kW`}</td>
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          {/* 3.10B LIVE MATERIAL & LENGTH REQUIREMENT BOQ (WIRES, CONDUITS, SWITCHES, LIGHTS, PIPES & FIXTURES) */}
+          <div className="pt-2 border-t border-orange-200/80 dark:border-orange-800/40 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-slate-900 dark:text-stone-100">
+                {isTa
+                  ? '3.10B தேவையான வயர் நீளம், குழாய் நீளம், சுவிட்ச் & உபகரணங்கள் (BOQ — +10% கழிவுடன்)'
+                  : '3.10B Required Wire Lengths, Pipe Lengths, Switches, Lights & Fixtures (Live BOQ • incl. +10% allowance)'}
+              </span>
+              <span className="text-[9.5px] font-bold text-slate-500">
+                {isTa
+                  ? `தள உயரம்: ${activeFloorObj?.floorHeight || 10}' • வரைபட மாற்றங்களுக்கு ஏற்ப தானாக புதுப்பிக்கப்படும்`
+                  : `Floor Height: ${activeFloorObj?.floorHeight || 10}' • Auto-updates with every 2D wall/MEP edit`}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 text-[10px]">
+              {/* BOQ Card 1: Electrical Wire & PVC Conduit Lengths */}
+              <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 space-y-1.5">
+                <div className="font-black text-amber-950 dark:text-amber-200 flex items-center justify-between">
+                  <span>{isTa ? 'மின் வயர் & கன்ட்யூட் நீளம்' : 'Electrical Wire & Conduit Lengths'}</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-950">{`${mepBoq.wires.totalWireM} m`}</span>
+                </div>
+                <div className="space-y-1 text-slate-700 dark:text-stone-300">
+                  <div className="flex justify-between gap-2">
+                    <span>1.5 mm² FRLS (Lights/Fans)</span>
+                    <strong className="text-slate-900 dark:text-stone-100">{`${mepBoq.wires.wire15.ft}' (${mepBoq.wires.wire15.m}m • ${mepBoq.wires.wire15.coils90m} coil)`}</strong>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span>2.5 mm² FRLS (DB→JB / SB / 6A)</span>
+                    <strong className="text-slate-900 dark:text-stone-100">{`${mepBoq.wires.wire25.ft}' (${mepBoq.wires.wire25.m}m • ${mepBoq.wires.wire25.coils90m} coil)`}</strong>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span>4.0 mm² FRLS (16A AC/GY/Kitchen)</span>
+                    <strong className="text-rose-700 dark:text-rose-300">{`${mepBoq.wires.wire40.ft}' (${mepBoq.wires.wire40.m}m • ${mepBoq.wires.wire40.coils90m} coil)`}</strong>
+                  </div>
+                  <div className="flex justify-between gap-2 pt-1 border-t border-amber-200/70">
+                    <span>20/25mm PVC Conduit Pipe</span>
+                    <strong className="text-amber-900 dark:text-amber-200">{`${mepBoq.wires.conduit.ft}' (${mepBoq.wires.conduit.m}m • ${mepBoq.wires.conduit.pipes10ft} × 10' pipes)`}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* BOQ Card 2: Switches, Switch Boards, Lights, Fans & Switchgear */}
+              <div className="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/40 space-y-1.5">
+                <div className="font-black text-indigo-950 dark:text-indigo-200 flex items-center justify-between">
+                  <span>{isTa ? 'சுவிட்ச், விளக்கு & பாக்ஸ் எண்ணிக்கை' : 'Switches, Lights, Boxes & Switchgear'}</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-200/70 text-indigo-950">{`${mepBoq.hardware.switches} Sw`}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-slate-700 dark:text-stone-300">
+                  <div className="flex justify-between"><span>Wall/LED Lights:</span><strong className="text-slate-900 dark:text-stone-100">{mepBoq.hardware.lights} nos</strong></div>
+                  <div className="flex justify-between"><span>Ceiling Fans:</span><strong className="text-slate-900 dark:text-stone-100">{mepBoq.hardware.fans} nos</strong></div>
+                  <div className="flex justify-between"><span>Modular Switches:</span><strong className="text-indigo-900 dark:text-indigo-200">{mepBoq.hardware.switches} nos</strong></div>
+                  <div className="flex justify-between"><span>Fan Regulators:</span><strong className="text-slate-900 dark:text-stone-100">{mepBoq.hardware.regulators} nos</strong></div>
+                  <div className="flex justify-between"><span>6A Sockets:</span><strong className="text-slate-900 dark:text-stone-100">{mepBoq.hardware.sock6A} nos</strong></div>
+                  <div className="flex justify-between"><span>16A Power Sockets:</span><strong className="text-rose-700 dark:text-rose-300">{mepBoq.hardware.pow16A} nos</strong></div>
+                  <div className="flex justify-between"><span>Junction Boxes (JB):</span><strong className="text-slate-900 dark:text-stone-100">{mepBoq.hardware.jb} nos</strong></div>
+                  <div className="flex justify-between"><span>Switch Boards (SB):</span><strong className="text-slate-900 dark:text-stone-100">{mepBoq.hardware.sb} nos</strong></div>
+                </div>
+                <div className="pt-1 border-t border-indigo-200/70 text-[9.5px] font-bold text-indigo-900 dark:text-indigo-200">
+                  {`SB Mix: ${Object.entries(mepBoq.hardware.sbBreakdown).filter(([, v]) => v > 0).map(([k, v]) => `${v}×${k}`).join(', ') || '—'} • ${mepBoq.hardware.mcbs} MCBs + 1 DB + 1 RCCB (30mA)`}
+                </div>
+              </div>
+
+              {/* BOQ Card 3: Plumbing Pipe Lengths & Sanitary Fixtures */}
+              <div className="p-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-800/40 space-y-1.5">
+                <div className="font-black text-sky-950 dark:text-sky-200 flex items-center justify-between">
+                  <span>{isTa ? 'பிளம்பிங் குழாய் நீளம் & பொருட்கள்' : 'Plumbing Pipe Lengths & Fixtures'}</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-200/70 text-sky-950">{`${mepBoq.pipes.totalPipeFt}' (${mepBoq.pipes.totalPipeM}m)`}</span>
+                </div>
+                <div className="space-y-1 text-slate-700 dark:text-stone-300">
+                  {mepBoq.pipes.main1Inch.ft > 0 && (
+                    <div className="flex justify-between gap-2">
+                      <span>1" UPVC Main (Bore→OHT)</span>
+                      <strong className="text-slate-900 dark:text-stone-100">{`${mepBoq.pipes.main1Inch.ft}' (${mepBoq.pipes.main1Inch.m}m • ${mepBoq.pipes.main1Inch.pipes10ft} × 10')`}</strong>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-2">
+                    <span>¾" CPVC Cold Water</span>
+                    <strong className="text-sky-900 dark:text-sky-200">{`${mepBoq.pipes.cold34.ft}' (${mepBoq.pipes.cold34.m}m • ${mepBoq.pipes.cold34.pipes10ft} × 10')`}</strong>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span>¾" CPVC Hot Water</span>
+                    <strong className="text-orange-700 dark:text-orange-300">{`${mepBoq.pipes.hot34.ft}' (${mepBoq.pipes.hot34.m}m • ${mepBoq.pipes.hot34.pipes10ft} × 10')`}</strong>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span>4" PVC Soil Drain</span>
+                    <strong className="text-rose-800 dark:text-rose-300">{`${mepBoq.pipes.soil4Inch.ft}' (${mepBoq.pipes.soil4Inch.m}m • ${mepBoq.pipes.soil4Inch.pipes10ft} × 10')`}</strong>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span>2" PVC Waste Drain</span>
+                    <strong className="text-teal-800 dark:text-teal-300">{`${mepBoq.pipes.waste2Inch.ft}' (${mepBoq.pipes.waste2Inch.m}m • ${mepBoq.pipes.waste2Inch.pipes10ft} × 10')`}</strong>
+                  </div>
+                  <div className="pt-1 border-t border-sky-200/70 text-[9.5px] font-bold text-sky-950 dark:text-sky-200">
+                    {`Fixtures: ${mepBoq.fixtures.WC} WC • ${mepBoq.fixtures.SH} Shower • ${mepBoq.fixtures.WB} Basin • ${mepBoq.fixtures.GY} Geyser • ${mepBoq.fixtures.SINK} Sink • ${mepBoq.fixtures.RO} RO • ${mepBoq.fixtures.IC} IC`}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 

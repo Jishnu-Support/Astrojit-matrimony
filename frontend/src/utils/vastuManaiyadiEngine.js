@@ -3,6 +3,7 @@
  * Authentic South Indian / Tamil Vastu & Shilpa Shastra calculations.
  */
 import { RASHIS, NAKSHATRAS } from './thirukanithaEngine.js';
+import { roundHalf, getPolyBounds, getPolyArea } from './vastuPolygonEngine.js';
 
 export const VASTU_DIRECTIONS = [
   { id: 'NE', en: 'North-East (Eesanyam)', ta: 'வடகிழக்கு (ஈசான்யம்)', rulerEn: 'Jupiter / Water', rulerTa: 'குரு / நீர்' },
@@ -395,6 +396,57 @@ const VAYASA_LIST = [
   { num: 5, en: 'Marana (Decay) — Avoid',            ta: 'மரணம் (தேய்வு) — தவிர்க்க',         good: false },
 ];
 
+const GARBHAM_LIST = [
+  { num: 1, en: 'Garuda Manai (Eagle) — Wealth & Upliftment',   ta: 'கருட மனை — செல்வ விருத்தி & உயர்வு',      good: true },
+  { num: 2, en: 'Pura Manai (Dove) — Peace & Harmony',          ta: 'புறா மனை — அமைதி & சுபிட்சம்',             good: true },
+  { num: 3, en: 'Simha Manai (Lion) — Courage & Royal Status',  ta: 'சிம்ம மனை — வீரம், வெற்றி & அரச யோகம்',   good: true },
+  { num: 4, en: 'Suvathuva Manai — Steady Gains & Auspicious',  ta: 'சுவத்துவ மனை — சுபகாரியம் & நிலையான லாபம்', good: true },
+  { num: 5, en: 'Pasu Manai (Cow) — Progeny & Abundance',       ta: 'பசு மனை — புத்திர பாக்கியம் & ஐஸ்வர்யம்',  good: true },
+  { num: 6, en: 'Kaka Manai (Crow) — Minor Obstacles',          ta: 'காக மனை — நடுத்தரம் / சிறு தடைகள்',        good: false },
+  { num: 7, en: 'Yaanai Manai (Elephant) — Strength & Luxury',  ta: 'யானை மனை — வலிமை, மிகுந்த செல்வம் & சுகம்', good: true },
+  { num: 8, en: 'Kazhuthai Manai (Donkey) — Drain / Avoid',     ta: 'கழுதை மனை — பலவீனம் (தவிர்க்க)',           good: false },
+];
+
+const NETHRAM_MAP = {
+  2: {
+    en: 'Ubaya Nethram (2 Eyes) — Uttama',
+    ta: 'உபய நேத்திரம் (2 கண்கள்) — உத்தமம்',
+    good: true,
+    noteEn: 'Full 2-eye clarity — blesses health, vision, natural brilliance & longevity.',
+    noteTa: 'இரு கண் பார்வை பலம் — ஆரோக்கியம், தெளிவு, ஒளி & நீண்ட ஆயுள் தரும்.',
+  },
+  1: {
+    en: 'Eka Nethram (1 Eye) — Madhyama',
+    ta: 'ஏக நேத்திரம் (1 கண்) — மத்திமம்',
+    good: true,
+    noteEn: 'Single-eye moderate clarity — acceptable when Aayam, Yoni & Garbham are auspicious.',
+    noteTa: 'ஒரு கண் மத்திம பலன் — ஆயம், யோனி & கர்ப்பம் சுபமாக இருந்தால் ஏற்கலாம்.',
+  },
+  0: {
+    en: 'Andham (0 Eyes) — Avoid',
+    ta: 'அந்தம் (கண் பார்வையற்றது) — தவிர்க்க',
+    good: false,
+    noteEn: 'Blind Nethram — adjust Length or Breadth by ±1 ft for clear sight & wellness.',
+    noteTa: 'நேத்திர பலம் இல்லை — நீளம் அல்லது அகலத்தை ±1 அடி மாற்றுவது சிறப்பு.',
+  },
+};
+
+const PANCHAKAM_MAP = {
+  1: { en: 'Mrityu Panchakam (Rem 1) — Avoid',     ta: 'மிருத்யு பஞ்சகம் (மீதி 1) — தவிர்க்க', good: false, noteEn: 'Obstacle & safety caution — tune Length/Breadth by ±1 ft to clear Panchaka Dosha.', noteTa: 'காரிய தடை / பாதுகாப்பு எச்சரிக்கை — ±1 அடி மாற்றி தோஷத்தை நீக்கவும்.' },
+  2: { en: 'Agni Panchakam (Rem 2) — Avoid',       ta: 'அக்னி பஞ்சகம் (மீதி 2) — தவிர்க்க',    good: false, noteEn: 'Fire, heat & electrical caution — adjust dimension by ±1 ft for calm energy.', noteTa: 'நெருப்பு / வெப்ப / மின்சார எச்சரிக்கை — ±1 அடி மாற்றுவது நலம்.' },
+  4: { en: 'Raja Panchakam (Rem 4) — Caution',     ta: 'ராஜ பஞ்சகம் (மீதி 4) — எச்சரிக்கை',    good: false, noteEn: 'Authority/legal friction risk — shift dimension by ±1 ft for smoother compliance.', noteTa: 'அரசு/வழக்கு/பொருள் விரய எச்சரிக்கை — ±1 அடி மாற்றலாம்.' },
+  6: { en: 'Chora Panchakam (Rem 6) — Avoid',      ta: 'சோர பஞ்சகம் (மீதி 6) — தவிர்க்க',     good: false, noteEn: 'Theft & financial leakage risk — adjust Length/Breadth by ±1 ft.', noteTa: 'களவு / நிதி கசிவு எச்சரிக்கை — நீளம்/அகலத்தை ±1 அடி மாற்றவும்.' },
+  8: { en: 'Roga Panchakam (Rem 8) — Avoid',       ta: 'ரோக பஞ்சகம் (மீதி 8) — தவிர்க்க',     good: false, noteEn: 'Health & chronic fatigue caution — tune dimension by ±1 ft for wellness.', noteTa: 'நோய் / உடல்நலக் குறைவு எச்சரிக்கை — ±1 அடி மாற்றுவது சிறப்பு.' },
+};
+
+const SUTRAM_LIST = [
+  { num: 1, en: 'Bala Sutram (Rising Growth) — Uttama',   ta: 'பால சூத்திரம் — உத்தமம் (வளர்ச்சி)',    good: true },
+  { num: 2, en: 'Kumara Sutram (Vibrant) — Good',         ta: 'குமர சூத்திரம் — நன்று (சுபிட்சம்)',     good: true },
+  { num: 3, en: 'Arasa / Yauvana Sutram — Good',          ta: 'அரச / வாலிப சூத்திரம் — நன்று (புகழ்)', good: true },
+  { num: 4, en: 'Vriddha Sutram (Slowdown) — Moderate',   ta: 'விருத்த சூத்திரம் — மத்திமம் (மந்தம்)', good: false },
+  { num: 5, en: 'Marana Sutram (Decay) — Avoid',          ta: 'மரண சூத்திரம் — தவிர்க்க (தேய்வு)',     good: false },
+];
+
 const NAK_PRIMARY_RASI_IDX = [
   0, 0, 0, 1, 1, 2, 2, 3, 3,
   4, 4, 5, 5, 6, 6, 6, 7, 7,
@@ -402,8 +454,9 @@ const NAK_PRIMARY_RASI_IDX = [
 ];
 
 /**
- * 16-Fold Classical Shilpa Porutham (பதினாறு சில்ப & ஆயாதி பொருத்தம்)
- * Computed from Area = Length × Breadth (in sq. ft)
+ * 20-Fold Classical Shilpa Porutham (இருபது சில்ப & ஆயாதி பொருத்தம்)
+ * Includes Shodasa Aayadi (16) + Garbham, Netharam, Panchagam & Sutharam (Kuzhi-Ganitham)
+ * Computed from Area = Length × Breadth (in sq. ft) and Kuzhi = Area / 9
  */
 export function calculateManaiyadiAndAayadi({
   lengthFt = 30,
@@ -418,6 +471,8 @@ export function calculateManaiyadiAndAayadi({
   const L = Math.max(1, Number(lengthFt) + (Number(lengthIn) || 0) / 12);
   const B = Math.max(1, Number(breadthFt) + (Number(breadthIn) || 0) / 12);
   const area = Math.round(L * B);
+  const kuzhiExact = Number((area / 9).toFixed(2));
+  const kuzhi = Math.max(1, Math.round(area / 9));
 
   const lengthPalan = getManaiyadiPalan(Math.round(L));
   const breadthPalan = getManaiyadiPalan(Math.round(B));
@@ -495,6 +550,28 @@ export function calculateManaiyadiAndAayadi({
   const vayasaNum = mod1(area * 7, 5);
   const vayasa = VAYASA_LIST[vayasaNum - 1];
 
+  // 17. Garbham / Garbaram (Kuzhi ÷ 8 — Core Fertility & Wealth Archetype)
+  const garbhamNum = mod1(kuzhi, 8);
+  const garbham = GARBHAM_LIST[garbhamNum - 1];
+
+  // 18. Netharam / Netram (Building Sight / Eye Clarity from Vara + Nakshatra)
+  const nethramNum = (varaNum + nakNum) % 3;
+  const nethram = NETHRAM_MAP[nethramNum];
+
+  // 19. Panchagam / Panchakam (5-Fold Dosha Check: (Tithi + Vara + Nakshatra + Lagna) mod 9)
+  const panchakamRem = (tithiNum + varaNum + nakNum + (lagnaIdx + 1)) % 9;
+  const panchakam = PANCHAKAM_MAP[panchakamRem] || {
+    en: `Nis-Panchakam / Subha (Rem ${panchakamRem}) — Dosha-Free`,
+    ta: `நிஷ்பஞ்சகம் / சுபம் (மீதி ${panchakamRem}) — தோஷமில்லை`,
+    good: true,
+    noteEn: 'Free from Mrityu, Agni, Raja, Chora & Roga Panchaka Doshas — highly auspicious.',
+    noteTa: 'மிருத்யு, அக்னி, ராஜ, சோர, ரோக பஞ்சக தோஷம் இல்லை — மிகவும் உத்தமம்.',
+  };
+
+  // 20. Sutharam / Sutram (Kuzhi × 7 ÷ 5 — Structural Life-Thread)
+  const sutramNum = mod1(kuzhi * 7, 5);
+  const sutram = SUTRAM_LIST[sutramNum - 1];
+
   const aayadiItems = [
     {
       id: 'aayam',
@@ -563,8 +640,8 @@ export function calculateManaiyadiAndAayadi({
       valEn: amsam.en,
       valTa: amsam.ta,
       good: amsam.good,
-      noteEn: amsam.good ? 'Auspicious Amsam — promotes joy, wealth & strength.' : 'Weak Amsam — check overall 16-fold score.',
-      noteTa: amsam.good ? 'சுப அம்சம் — மகிழ்ச்சியும் செல்வமும் தரும்.' : 'பலவீன அம்சம் — மொத்த 16-பொருத்த மதிப்பெண்ணை பார்க்கவும்.',
+      noteEn: amsam.good ? 'Auspicious Amsam — promotes joy, wealth & strength.' : 'Weak Amsam — check overall 20-fold score.',
+      noteTa: amsam.good ? 'சுப அம்சம் — மகிழ்ச்சியும் செல்வமும் தரும்.' : 'பலவீன அம்சம் — மொத்த 20-பொருத்த மதிப்பெண்ணை பார்க்கவும்.',
     },
     {
       id: 'ayul',
@@ -633,8 +710,8 @@ export function calculateManaiyadiAndAayadi({
       valEn: graha.en,
       valTa: graha.ta,
       good: graha.good,
-      noteEn: graha.good ? 'Benefic planet (Guru/Shukra/Budha/Chandra) blesses the home.' : 'Natural malefic ruler — check overall 16-fold balance.',
-      noteTa: graha.good ? 'சுப கிரக ஆதிக்கம் (குரு/சுக்கிரன்/புதன்/சந்திரன்) அருள் தரும்.' : 'பாவ கிரக ஆதிக்கம் — மொத்த 16-பொருத்த பலத்தை பார்க்கவும்.',
+      noteEn: graha.good ? 'Benefic planet (Guru/Shukra/Budha/Chandra) blesses the home.' : 'Natural malefic ruler — check overall 20-fold balance.',
+      noteTa: graha.good ? 'சுப கிரக ஆதிக்கம் (குரு/சுக்கிரன்/புதன்/சந்திரன்) அருள் தரும்.' : 'பாவ கிரக ஆதிக்கம் — மொத்த 20-பொருத்த பலத்தை பார்க்கவும்.',
     },
     {
       id: 'lagna',
@@ -656,6 +733,54 @@ export function calculateManaiyadiAndAayadi({
       noteEn: vayasa.good ? 'Youthful / Prime state (Balya/Kaumara/Yauvana) — brings vibrant growth.' : 'Aging/Decay state (Vriddha/Marana) — adjust length/breadth by 1 ft.',
       noteTa: vayasa.good ? 'வளரும்/இளமைப் பருவம் (பால்யம்/கௌமாரம்/யௌவனம்) — உத்தமம்.' : 'முதுமை/தேய்வு பருவம் — நீளம்/அகலத்தை 1 அடி மாற்றுவது சிறப்பு.',
     },
+    {
+      id: 'garbham',
+      en: '17. Garbham / Garbaram (Core Vitality)',
+      ta: '17. கர்ப்பப் பொருத்தம் (மனை வளம்)',
+      valEn: `${garbham.en} (#${garbhamNum})`,
+      valTa: `${garbham.ta} (எண் ${garbhamNum})`,
+      good: garbham.good,
+      noteEn: garbham.good
+        ? `Kuzhi ${kuzhi} ÷ 8 → Rem ${garbhamNum}: Auspicious Garbha-Manai supporting progeny, wealth & family fullness.`
+        : `Kuzhi ${kuzhi} ÷ 8 → Rem ${garbhamNum}: Weak Garbham (${garbhamNum === 6 ? 'Kaka' : 'Kazhuthai'}) — adjust Length/Breadth by ±1 ft.`,
+      noteTa: garbham.good
+        ? `${kuzhi} குழி ÷ 8 → மீதி ${garbhamNum}: சுப கர்ப்ப மனை — புத்திர பாக்கியம், செல்வம் & குடும்ப வளம் தரும்.`
+        : `${kuzhi} குழி ÷ 8 → மீதி ${garbhamNum}: பலவீன கர்ப்பம் — நீளம்/அகலத்தை ±1 அடி மாற்றுவது நலம்.`,
+    },
+    {
+      id: 'nethram',
+      en: '18. Netharam / Netram (Sight & Clarity)',
+      ta: '18. நேத்திரம் / கண் பொருத்தம்',
+      valEn: nethram.en,
+      valTa: nethram.ta,
+      good: nethram.good,
+      noteEn: nethram.noteEn,
+      noteTa: nethram.noteTa,
+    },
+    {
+      id: 'panchakam',
+      en: '19. Panchagam / Panchakam (5-Dosha Shield)',
+      ta: '19. பஞ்சகம் (பஞ்சக தோஷ ஆய்வு)',
+      valEn: panchakam.en,
+      valTa: panchakam.ta,
+      good: panchakam.good,
+      noteEn: panchakam.noteEn,
+      noteTa: panchakam.noteTa,
+    },
+    {
+      id: 'sutram',
+      en: '20. Sutharam / Sutram (Kuzhi Life-Thread)',
+      ta: '20. சூத்திரப் பொருத்தம் (குழி சூத்திரம்)',
+      valEn: `${sutram.en} (#${sutramNum})`,
+      valTa: `${sutram.ta} (எண் ${sutramNum})`,
+      good: sutram.good,
+      noteEn: sutram.good
+        ? `(${kuzhi} Kuzhi × 7) ÷ 5 → Rem ${sutramNum}: Auspicious structural life-thread for lasting stability.`
+        : `(${kuzhi} Kuzhi × 7) ÷ 5 → Rem ${sutramNum}: Vriddha/Marana Sutram — adjust dimension by ±1 ft.`,
+      noteTa: sutram.good
+        ? `(${kuzhi} குழி × 7) ÷ 5 → மீதி ${sutramNum}: உத்தம சூத்திர அமைப்பு — கட்டிடத்திற்கு ஸ்திரத்தன்மையும் வளமும் தரும்.`
+        : `(${kuzhi} குழி × 7) ÷ 5 → மீதி ${sutramNum}: விருத்த/மரண சூத்திரம் — நீளம்/அகலத்தை ±1 அடி மாற்றவும்.`,
+    },
   ];
 
   const passCount = aayadiItems.filter((i) => i.good).length;
@@ -670,7 +795,7 @@ export function calculateManaiyadiAndAayadi({
   const windowsOk = wNum > 0 && wNum % 2 === 0 && wNum % 10 !== 0;
   const stepsOk = sNum > 0 && sNum % 2 === 1 && sNum % 3 === 2; // Classical odd & remainder 2 when divided by 3 (e.g., 5, 11, 17, 23) or odd
 
-  // Nearby Smart Suggestions (±2 ft) if current dimensions aren't ideal
+  // Nearby Smart Suggestions (±2 ft) ranked by Aayam, Yoni + Garbham/Netharam/Panchagam/Sutharam pass count
   const suggestions = [];
   for (let dl = -2; dl <= 2; dl++) {
     for (let db = -2; db <= 2; db++) {
@@ -686,15 +811,37 @@ export function calculateManaiyadiAndAayadi({
       const nVya = mod1(na * 9, 10);
       const nYoni = mod1(na * 3, 8);
       if (nAay > nVya && nYoni % 2 === 1) {
-        suggestions.push({ length: nl, breadth: nb, area: na, aayam: nAay, vyayam: nVya, yoni: YONI_LIST[nYoni - 1] });
+        const nKuzhi = Math.max(1, Math.round(na / 9));
+        const nGarb = GARBHAM_LIST[mod1(nKuzhi, 8) - 1]?.good ? 1 : 0;
+        const nVara = mod1(na * 9, 7);
+        const nNak = mod1(na * 8, 27);
+        const nTithi = mod1(na * 9, 30);
+        const nLagna = mod1(na * 6, 12);
+        const nNeth = NETHRAM_MAP[(nVara + nNak) % 3]?.good ? 1 : 0;
+        const nPanch = PANCHAKAM_MAP[(nTithi + nVara + nNak + nLagna) % 9] ? 0 : 1;
+        const nSut = SUTRAM_LIST[mod1(nKuzhi * 7, 5) - 1]?.good ? 1 : 0;
+        const bonusScore = nGarb + nNeth + nPanch + nSut;
+        suggestions.push({
+          length: nl,
+          breadth: nb,
+          area: na,
+          kuzhi: nKuzhi,
+          aayam: nAay,
+          vyayam: nVya,
+          yoni: YONI_LIST[nYoni - 1],
+          bonusScore,
+        });
       }
     }
   }
+  suggestions.sort((a, b) => b.bonusScore - a.bonusScore || (b.aayam - b.vyayam) - (a.aayam - a.vyayam));
 
   return {
     lengthFt: Number(L.toFixed(2)),
     breadthFt: Number(B.toFixed(2)),
     area,
+    kuzhi,
+    kuzhiExact,
     lengthPalan,
     breadthPalan,
     aayadiItems,
@@ -1308,15 +1455,12 @@ export function generateBestVastuFloorPlan({
   const setbackVastuGood = northSetback >= southSetback && eastSetback >= westSetback;
   const openSetbackArea = Math.max(0, plotArea - buildArea);
 
-  const rawRooms = Array.isArray(rooms) && rooms.length > 0 ? rooms : buildDefaultRoomsForBhk(bhk, numBathrooms);
+  const rawRooms = Array.isArray(rooms) ? rooms : buildDefaultRoomsForBhk(bhk, numBathrooms);
   const activeRooms = stairLocation === 'outside' ? rawRooms.filter((r) => r.id !== 'staircase') : rawRooms;
   const byId = {};
   activeRooms.forEach((r) => {
     byId[r.id] = r;
   });
-
-  const totalRoomArea = activeRooms.reduce((sum, r) => sum + Math.round((Number(r.length) || 0) * (Number(r.breadth) || 0)), 0);
-  const areaFits = totalRoomArea <= buildArea * 1.15;
 
   const hasBed2 = Boolean(byId.bed2);
   const hasBed3 = Boolean(byId.bed3);
@@ -1349,6 +1493,52 @@ export function generateBestVastuFloorPlan({
 
   const dim = (id, key, fallback = 10) => Math.max(4, Number(byId[id]?.[key]) || fallback);
 
+  // Build true-scale box whose displayed length × breadth & area ALWAYS match exact drawn feet (sum of widths = bW, sum of heights = bH!)
+  const makeScaledBox = (r, xPct, yPct, wPct, hPct, zoneOverride) => {
+    const x1Ft = Math.max(0, Math.min(bW, roundHalf((xPct / 100) * bW)));
+    const x2Ft = Math.max(x1Ft + 2, Math.min(bW, roundHalf(((xPct + wPct) / 100) * bW)));
+    const y1Ft = Math.max(0, Math.min(bH, roundHalf((yPct / 100) * bH)));
+    const y2Ft = Math.max(y1Ft + 2, Math.min(bH, roundHalf(((yPct + hPct) / 100) * bH)));
+
+    const sx = Number(((x1Ft / bW) * 100).toFixed(3));
+    const sy = Number(((y1Ft / bH) * 100).toFixed(3));
+    const sw = Number((((x2Ft - x1Ft) / bW) * 100).toFixed(3));
+    const sh = Number((((y2Ft - y1Ft) / bH) * 100).toFixed(3));
+
+    const hasPoly = Array.isArray(r.poly) && r.poly.length >= 4;
+    const hasCustom = typeof r.customW === 'number' && typeof r.customH === 'number';
+    let actualW = roundHalf(x2Ft - x1Ft);
+    let actualH = roundHalf(y2Ft - y1Ft);
+    let actualArea = Math.round(actualW * actualH);
+
+    if (hasPoly) {
+      const pb = getPolyBounds(r.poly);
+      actualW = Math.max(2, pb.w);
+      actualH = Math.max(2, pb.h);
+      actualArea = Math.round(getPolyArea(r.poly));
+    } else if (hasCustom) {
+      actualW = Math.max(2, roundHalf(Math.min(bW, r.customW)));
+      actualH = Math.max(2, roundHalf(Math.min(bH, r.customH)));
+      actualArea = Math.round(actualW * actualH);
+    }
+
+    const lenP = getManaiyadiPalan(Math.round(actualW));
+    const brP = getManaiyadiPalan(Math.round(actualH));
+
+    return {
+      ...r,
+      zone: zoneOverride || r.zone,
+      x: sx,
+      y: sy,
+      w: sw,
+      h: sh,
+      length: actualW,
+      breadth: actualH,
+      area: actualArea,
+      manaiyadiGood: lenP.good && brP.good,
+    };
+  };
+
   const layoutBoxes = [];
   const pushBox = (id, x, y, w, h, zoneOverride) => {
     const r = byId[id];
@@ -1360,34 +1550,21 @@ export function generateBestVastuFloorPlan({
         const splitHoriz = w >= h;
         const step = (splitHoriz ? w : h) / bathList.length;
         bathList.forEach((br, idx) => {
-          const lenP = getManaiyadiPalan(br.length);
-          const brP = getManaiyadiPalan(br.breadth);
-          layoutBoxes.push({
-            ...br,
-            zone: zoneOverride || br.zone,
-            x: Number((splitHoriz ? x + idx * step : x).toFixed(2)),
-            y: Number((splitHoriz ? y : y + idx * step).toFixed(2)),
-            w: Number((splitHoriz ? step : w).toFixed(2)),
-            h: Number((splitHoriz ? h : step).toFixed(2)),
-            area: Math.round((Number(br.length) || 0) * (Number(br.breadth) || 0)),
-            manaiyadiGood: lenP.good && brP.good,
-          });
+          layoutBoxes.push(
+            makeScaledBox(
+              br,
+              splitHoriz ? x + idx * step : x,
+              splitHoriz ? y : y + idx * step,
+              splitHoriz ? step : w,
+              splitHoriz ? h : step,
+              zoneOverride || br.zone
+            )
+          );
         });
         return;
       }
     }
-    const lenP = getManaiyadiPalan(r.length);
-    const brP = getManaiyadiPalan(r.breadth);
-    layoutBoxes.push({
-      ...r,
-      zone: zoneOverride || r.zone,
-      x: Number(x.toFixed(2)),
-      y: Number(y.toFixed(2)),
-      w: Number(w.toFixed(2)),
-      h: Number(h.toFixed(2)),
-      area: Math.round((Number(r.length) || 0) * (Number(r.breadth) || 0)),
-      manaiyadiGood: lenP.good && brP.good,
-    });
+    layoutBoxes.push(makeScaledBox(r, x, y, w, h, zoneOverride));
   };
 
   // Proportional South Row Height (Master Bed + Kitchen vs Upper Zone)
@@ -1552,23 +1729,16 @@ export function generateBestVastuFloorPlan({
   let customIdx = 0;
   activeRooms.forEach((r) => {
     if (pushedIds.has(r.id)) return;
-    const lenP = getManaiyadiPalan(r.length);
-    const brP = getManaiyadiPalan(r.breadth);
     const defW = Math.min(35, Math.max(16, Math.round(((Number(r.length) || 8) / bW) * 100)));
     const defH = Math.min(35, Math.max(16, Math.round(((Number(r.breadth) || 8) / bH) * 100)));
     const ox = (customIdx * 11) % Math.max(10, 100 - defW);
     const oy = (customIdx * 13) % Math.max(10, 100 - defH);
-    layoutBoxes.push({
-      ...r,
-      x: ox,
-      y: oy,
-      w: defW,
-      h: defH,
-      area: Math.round((Number(r.length) || 0) * (Number(r.breadth) || 0)),
-      manaiyadiGood: lenP.good && brP.good,
-    });
+    layoutBoxes.push(makeScaledBox(r, ox, oy, defW, defH, r.zone));
     customIdx += 1;
   });
+
+  const totalRoomArea = layoutBoxes.reduce((sum, b) => sum + (Number(b.area) || 0), 0);
+  const areaFits = totalRoomArea <= buildArea * 1.15;
 
   const buildLenPalan = getManaiyadiPalan(bW);
   const buildBrPalan = getManaiyadiPalan(bH);

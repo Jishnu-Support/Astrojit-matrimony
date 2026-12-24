@@ -96,18 +96,18 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
     const msg = isTa
       ? `📐 *ஆஸ்ட்ரோஜித் மனையடி சாஸ்திரம் & ஆயாதி கணிதம்* 📐\n\n` +
         `👤 *உரிமையாளர்:* ${clientName || 'வாடிக்கையாளர்'} (${calc.ownerNakNameTa})\n` +
-        `📏 *அளவு:* ${calc.lengthFt} அடி × ${calc.breadthFt} அடி (${calc.area} ச.அடி)\n` +
+        `📏 *அளவு:* ${calc.lengthFt} அடி × ${calc.breadthFt} அடி (${calc.area} ச.அடி • ${calc.kuzhiExact} குழி)\n` +
         `• நீளம் (${calc.lengthPalan.feet} அடி): ${calc.lengthPalan.good ? '✅ உத்தமம்' : '⚠️ தவிர்க்க'} — ${calc.lengthPalan.ta}\n` +
         `• அகலம் (${calc.breadthPalan.feet} அடி): ${calc.breadthPalan.good ? '✅ உத்தமம்' : '⚠️ தவிர்க்க'} — ${calc.breadthPalan.ta}\n` +
-        `⭐ *ஆயாதி மதிப்பெண்:* ${calc.aayadiScore}% (${calc.passCount}/${calc.totalChecks})\n` +
+        `⭐ *20-பிரிவு ஆயாதி மதிப்பெண்:* ${calc.aayadiScore}% (${calc.passCount}/${calc.totalChecks})\n` +
         `🚪 *கதவு / ஜன்னல் / படி:* ${calc.counts.doors} / ${calc.counts.windows} / ${calc.counts.steps}\n\n` +
         `🌐 https://astrojit.co.in/`
       : `📐 *Astrojit Mana Adi Shastram & Aayadi Ganitham* 📐\n\n` +
         `👤 *Owner:* ${clientName || 'Client'} (${calc.ownerNakNameEn})\n` +
-        `📏 *Dimensions:* ${calc.lengthFt} ft × ${calc.breadthFt} ft (${calc.area} sq.ft)\n` +
+        `📏 *Dimensions:* ${calc.lengthFt} ft × ${calc.breadthFt} ft (${calc.area} sq.ft • ${calc.kuzhiExact} Kuzhi)\n` +
         `• Length (${calc.lengthPalan.feet} ft): ${calc.lengthPalan.good ? '✅ Auspicious' : '⚠️ Avoid'} — ${calc.lengthPalan.en}\n` +
         `• Breadth (${calc.breadthPalan.feet} ft): ${calc.breadthPalan.good ? '✅ Auspicious' : '⚠️ Avoid'} — ${calc.breadthPalan.en}\n` +
-        `⭐ *Aayadi Ganitham Score:* ${calc.aayadiScore}% (${calc.passCount}/${calc.totalChecks})\n` +
+        `⭐ *20-Fold Shilpa Porutham Score:* ${calc.aayadiScore}% (${calc.passCount}/${calc.totalChecks})\n` +
         `🚪 *Doors / Windows / Steps:* ${calc.counts.doors} / ${calc.counts.windows} / ${calc.counts.steps}\n\n` +
         `🌐 https://astrojit.co.in/`;
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
@@ -127,8 +127,8 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-stone-400">
               {isTa
-                ? 'நீளம் × அகலம் அடி பலன், 16-பிரிவு ஆயாதி சில்ப பொருத்தம், உரிமையாளர் தாரா பலம் & 6–60 அடி அட்டவணை'
-                : 'Length × Breadth Manaiyadi Palan, 16-Fold Classical Shilpa Porutham, Doors/Steps & 6–60 ft Chart'}
+                ? 'நீளம் × அகலம் அடி பலன், 20-பிரிவு ஆயாதி சில்ப பொருத்தம் (கர்ப்பம், நேத்திரம், பஞ்சகம், சூத்திரம்), தாரா பலம் & 6–60 அடி அட்டவணை'
+                : 'Length × Breadth Manaiyadi Palan, 20-Fold Classical Shilpa Porutham (incl. Garbham, Netharam, Panchagam, Sutharam) & 6–60 ft Chart'}
             </p>
           </div>
         </div>
@@ -328,7 +328,7 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
           <div className="text-right">
             <div className="text-xs font-black text-emerald-900">{TITLE_I18N[lang] || TITLE_I18N.en}</div>
             <div className="text-[10px] text-slate-600">
-              {clientName || (isTa ? 'வாடிக்கையாளர்' : 'Client')} • {calc.lengthFt} × {calc.breadthFt} ft ({calc.area} sq.ft)
+              {clientName || (isTa ? 'வாடிக்கையாளர்' : 'Client')} • {calc.lengthFt} × {calc.breadthFt} ft ({calc.area} sq.ft • {calc.kuzhiExact} {isTa ? 'குழி' : 'Kuzhi'})
             </div>
           </div>
         </div>
@@ -339,10 +339,13 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-bold">
                 <Sparkles className="w-3 h-3" />
-                <span>{isTa ? 'மனையடி & ஆயாதி கணித சுருக்கம்' : 'Manaiyadi & Aayadi Ganitham Summary'}</span>
+                <span>{isTa ? 'மனையடி & 20-பிரிவு ஆயாதி கணித சுருக்கம்' : 'Manaiyadi & 20-Fold Aayadi Ganitham Summary'}</span>
               </div>
               <h4 className="text-base sm:text-lg font-black text-amber-100">
                 {calc.lengthFt} {isTa ? 'அடி' : 'ft'} × {calc.breadthFt} {isTa ? 'அடி' : 'ft'} = {calc.area} {isTa ? 'சதுர அடி' : 'sq.ft'}
+                <span className="ml-2 text-xs sm:text-sm font-extrabold text-emerald-200">
+                  ({calc.kuzhiExact} {isTa ? 'குழி' : 'Kuzhi'})
+                </span>
               </h4>
               <p className="text-[11px] text-emerald-100/85">
                 {isTa
@@ -423,13 +426,15 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
           </div>
         )}
 
-        {/* 3. 16-Fold Classical Shilpa Porutham */}
+        {/* 3. 20-Fold Classical Shilpa Porutham */}
         <div className="bg-white dark:bg-[#1E1815] border border-emerald-200/80 dark:border-emerald-800/40 rounded-2xl p-4 print:p-3 space-y-3">
           <div className="mn-sec-head flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Award className="w-4 h-4 text-emerald-600" />
               <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">
-                {isTa ? '1. 16-பிரிவு சில்ப & ஆயாதி பொருத்தம் (பதினாறு பொருத்தம்)' : '1. 16-Fold Classical Shilpa Porutham (Shodasa Aayadi Ganitham)'}
+                {isTa
+                  ? '1. 20-பிரிவு சில்ப & ஆயாதி பொருத்தம் (ஷோடச ஆயாதி + கர்ப்பம், நேத்திரம், பஞ்சகம், சூத்திரம்)'
+                  : '1. 20-Fold Classical Shilpa Porutham (Shodasa Aayadi + Garbham, Netharam, Panchagam, Sutharam)'}
               </h4>
             </div>
             <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200">
