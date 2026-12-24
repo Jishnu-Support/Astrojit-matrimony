@@ -3060,7 +3060,28 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
       })
       .map((c) => {
         const { passwordHash, ...safeData } = c;
-        return safeData;
+        const refAstro = (db.astrologers || []).find(
+          (a) =>
+            (c.referredByAstrologerId && a.id === c.referredByAstrologerId) ||
+            (c.registeredByAstrologerId && a.id === c.registeredByAstrologerId) ||
+            (c.defaultAstrologerId && a.id === c.defaultAstrologerId) ||
+            (c.astrologerReferralCode && a.referralCode && a.referralCode.toUpperCase() === String(c.astrologerReferralCode).toUpperCase())
+        );
+        return {
+          ...safeData,
+          referredAstrologer: refAstro
+            ? {
+                id: refAstro.id,
+                name: refAstro.name || '',
+                mobile: refAstro.mobile || '',
+                email: refAstro.email || '',
+                city: refAstro.city || '',
+                state: refAstro.state || '',
+                qualification: refAstro.qualification || refAstro.specialization || '',
+                pagerHeader: refAstro.pagerHeader || null,
+              }
+            : null,
+        };
       });
 
     return res.json({
@@ -3160,7 +3181,17 @@ app.get('/api/astrologer/referred-clients', authenticate, (req, res) => {
         return {
           ...data,
           clientCode: c.clientCode,
-          plainInitialPassword: c.plainInitialPassword || 'Client@123'
+          plainInitialPassword: c.plainInitialPassword || 'Client@123',
+          referredAstrologer: {
+            id: astro.id,
+            name: astro.name || '',
+            mobile: astro.mobile || '',
+            email: astro.email || '',
+            city: astro.city || '',
+            state: astro.state || '',
+            qualification: astro.qualification || astro.specialization || '',
+            pagerHeader: astro.pagerHeader || null,
+          },
         };
       });
 

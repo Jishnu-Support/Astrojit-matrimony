@@ -12,6 +12,7 @@ import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import GuidanceExtrasPanel from './GuidanceExtrasPanel';
 import { DetailedYogasSection, DetailedObstaclesCard } from './GuidanceYogasObstacles';
+import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -625,19 +626,15 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
 
       {/* Printable Education Guidance Dossier */}
       <div id="printable-education-guidance" className="space-y-4 text-xs">
-        {/* Print-only Studio Letterhead */}
-        <div className="hidden print:block border-b-2 border-indigo-900 pb-2 mb-2 text-center">
-          <div className="text-[10px] font-bold tracking-widest uppercase text-indigo-800">
-            {letterhead?.invocation || (isTa ? '|| ஓம் ஸ்ரீ ஹயக்ரீவாய நமஹ ||' : '|| OM SRI HAYAGRIVAYA NAMAHA ||')}
-          </div>
-          <div className="text-base font-black text-black mt-0.5">
-            {letterhead?.line1 || user?.name || 'ASTROJIT VEDIC ASTROLOGY CENTRE'}
-          </div>
-          {letterhead?.line2 && <div className="text-[11px] font-semibold text-stone-700">{letterhead.line2}</div>}
-          <div className="text-[10px] text-stone-600 mt-0.5">
-            {isTa ? 'முழு கல்வி வழிகாட்டுதல் அறிக்கை (D24 சதுர்விம்சாம்சம்)' : 'COMPLETE VEDIC EDUCATION GUIDANCE & D24 SIDDHAMSA REPORT'} • {nativeName} ({birthData?.dob ? formatDobDDMMYYYY(birthData.dob) : ''})
-          </div>
-        </div>
+        <GuidancePrintStyle printId="printable-education-guidance" isTa={isTa} />
+        <GuidancePrintHeader
+          birthData={birthData}
+          horoscope={horoscope}
+          user={user}
+          isTa={isTa}
+          titleEn="VEDIC EDUCATION GUIDANCE & D24 SIDDHAMSA REPORT"
+          titleTa="வேத ஜோதிட கல்வி வழிகாட்டுதல் அறிக்கை (D24 சதுர்விம்சாம்சம்)"
+        />
 
         {/* EXECUTIVE ACADEMIC HERO BANNER */}
         <div className="bg-gradient-to-br from-[#1E1B4B] via-[#312E81] to-[#5C1219] text-white rounded-2xl p-5 shadow-md space-y-4 break-inside-avoid">
@@ -988,6 +985,7 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
             ? 'வேத ஜோதிட கல்வி வழிகாட்டுதல் திருக்கணித (லஹிரி) கணிப்புகளின் அடிப்படையில் பாரம்பரிய வழிகாட்டுதலுக்காக மட்டுமே வழங்கப்படுகிறது. மாணவரின் தனிப்பட்ட ஆர்வம் மற்றும் கல்வி ஆலோசனையையும் இணைத்து முடிவெடுக்கவும்.'
             : 'Vedic Education Guidance is generated via Thirukanitha (Lahiri) Ephemeris for traditional astrological guidance. Combine these insights with the student’s personal interest, strengths, and academic counselling.'}
         </div>
+        <GuidancePrintFooter isTa={isTa} />
       </div>
     </div>
   );

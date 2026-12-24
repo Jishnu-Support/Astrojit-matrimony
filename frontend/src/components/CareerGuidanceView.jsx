@@ -12,6 +12,7 @@ import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import GuidanceExtrasPanel from './GuidanceExtrasPanel';
 import { DetailedYogasSection, DetailedObstaclesCard } from './GuidanceYogasObstacles';
+import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -823,19 +824,15 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
 
       {/* Printable Career Guidance Dossier */}
       <div id="printable-career-guidance" className="space-y-4 text-xs">
-        {/* Print-only Studio Letterhead Header */}
-        <div className="hidden print:block border-b-2 border-[#7A1A22] pb-2 mb-2 text-center">
-          <div className="text-[10px] font-bold tracking-widest uppercase text-amber-800">
-            {letterhead?.invocation || (isTa ? '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||' : '|| OM SRI GANESHAYAH NAMAHA ||')}
-          </div>
-          <div className="text-base font-black text-black mt-0.5">
-            {letterhead?.line1 || user?.name || 'ASTROJIT VEDIC ASTROLOGY CENTRE'}
-          </div>
-          {letterhead?.line2 && <div className="text-[11px] font-semibold text-stone-700">{letterhead.line2}</div>}
-          <div className="text-[10px] text-stone-600 mt-0.5">
-            {isTa ? 'முழு தொழில் & வேலை வழிகாட்டுதல் அறிக்கை (D10 தசாம்சம்)' : 'COMPLETE VEDIC CAREER GUIDANCE & D10 DASAMSA REPORT'} • {nativeName} ({birthData?.dob ? formatDobDDMMYYYY(birthData.dob) : ''})
-          </div>
-        </div>
+        <GuidancePrintStyle printId="printable-career-guidance" isTa={isTa} />
+        <GuidancePrintHeader
+          birthData={birthData}
+          horoscope={horoscope}
+          user={user}
+          isTa={isTa}
+          titleEn="VEDIC CAREER GUIDANCE & D10 DASAMSA REPORT"
+          titleTa="வேத ஜோதிட தொழில் & வேலை வழிகாட்டுதல் அறிக்கை (D10 தசாம்சம்)"
+        />
 
         {/* SECTION 1: EXECUTIVE CAREER PILLARS & TOP PATH */}
         <div className="bg-gradient-to-br from-[#5C1219] via-[#7A1A22] to-[#92242D] text-white rounded-2xl p-5 shadow-md space-y-4 break-inside-avoid">
@@ -1254,6 +1251,7 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
             ? 'வேத ஜோதிட தொழில் வழிகாட்டுதல் திருக்கணித (லஹிரி) கணிப்புகளின் அடிப்படையில் பாரம்பரிய வழிகாட்டுதலுக்காக மட்டுமே வழங்கப்படுகிறது. கல்வி மற்றும் தொழில் முடிவுகளுக்கு தனிப்பட்ட திறன் மற்றும் தொழில்முறை ஆலோசனையையும் இணைத்து முடிவெடுக்கவும்.'
             : 'Vedic Career Guidance is generated via Thirukanitha (Lahiri) Ephemeris for traditional astrological guidance. Combine these insights with your personal aptitude, education, and professional counselling.'}
         </div>
+        <GuidancePrintFooter isTa={isTa} />
       </div>
     </div>
   );

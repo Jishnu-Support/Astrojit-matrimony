@@ -17,6 +17,7 @@ import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import MarriageBiodataBuilderModal from './MarriageBiodataBuilderModal';
+import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
 
 const SOUTH_CELLS = [
   { row: 0, col: 0, rasi: 11 },
@@ -465,26 +466,15 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
             }
           }
         `}</style>
-        {/* Print-only Studio Letterhead */}
-        <div className="hidden print:flex items-center justify-between border-b-2 border-rose-900 pb-2 mb-3">
-          <div className="flex items-center gap-2.5">
-            {letterhead?.logoUrl && (
-              <img src={letterhead.logoUrl} alt="Logo" className="w-11 h-11 rounded-full object-contain border border-amber-400" />
-            )}
-            <div>
-              <div className="text-sm font-black text-rose-950">{letterhead?.studioName || 'Astrojit Vedic Astrology'}</div>
-              <div className="text-[10px] text-slate-600">
-                {[letterhead?.astrologerName, letterhead?.phone, letterhead?.website].filter(Boolean).join(' • ')}
-              </div>
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="text-xs font-black text-rose-900">{t('title', lang)}</div>
-            <div className="text-[10px] text-slate-600">
-              {nativeName} • {formatDobDDMMYYYY(birthData?.date || birthData?.dob)} • {birthData?.place || ''}
-            </div>
-          </div>
-        </div>
+        <GuidancePrintStyle printId="printable-marriage-guidance" isTa={isTa} />
+        <GuidancePrintHeader
+          birthData={birthData}
+          horoscope={horoscope}
+          user={user}
+          isTa={isTa}
+          titleEn="VEDIC MARRIAGE GUIDANCE & D9 NAVAMSA REPORT"
+          titleTa="வேத ஜோதிட திருமண வழிகாட்டுதல் அறிக்கை (D9 நவாம்சம்)"
+        />
 
         {/* SECTION 1: Marriage Readiness & Overall Verdict */}
         <div className="mg-avoid-split bg-gradient-to-br from-rose-950 via-[#5B1325] to-[#1A1330] text-white rounded-2xl p-4 sm:p-5 print:p-3.5 border border-amber-400/40 shadow-sm">
@@ -975,6 +965,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
             ))}
           </div>
         </div>
+        <GuidancePrintFooter isTa={isTa} />
       </div>
 
       {/* Designer Marriage Biodata Print Out Modal */}

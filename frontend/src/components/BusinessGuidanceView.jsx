@@ -12,6 +12,7 @@ import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import GuidanceExtrasPanel from './GuidanceExtrasPanel';
 import { DetailedYogasSection, DetailedObstaclesCard } from './GuidanceYogasObstacles';
+import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -670,19 +671,15 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
 
       {/* Printable Business Guidance Dossier */}
       <div id="printable-business-guidance" className="space-y-4 text-xs">
-        {/* Print-only Studio Letterhead */}
-        <div className="hidden print:block border-b-2 border-[#7A1A22] pb-2 mb-2 text-center">
-          <div className="text-[10px] font-bold tracking-widest uppercase text-amber-800">
-            {letterhead?.invocation || (isTa ? '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||' : '|| OM SRI GANESHAYAH NAMAHA ||')}
-          </div>
-          <div className="text-base font-black text-black mt-0.5">
-            {letterhead?.line1 || user?.name || 'ASTROJIT VEDIC ASTROLOGY CENTRE'}
-          </div>
-          {letterhead?.line2 && <div className="text-[11px] font-semibold text-stone-700">{letterhead.line2}</div>}
-          <div className="text-[10px] text-stone-600 mt-0.5">
-            {isTa ? 'முழு வியாபார & சுயதொழில் வழிகாட்டுதல் அறிக்கை' : 'COMPLETE VEDIC BUSINESS & ENTREPRENEURSHIP REPORT'} • {nativeName} ({birthData?.dob ? formatDobDDMMYYYY(birthData.dob) : ''})
-          </div>
-        </div>
+        <GuidancePrintStyle printId="printable-business-guidance" isTa={isTa} />
+        <GuidancePrintHeader
+          birthData={birthData}
+          horoscope={horoscope}
+          user={user}
+          isTa={isTa}
+          titleEn="VEDIC BUSINESS & ENTREPRENEURSHIP GUIDANCE REPORT"
+          titleTa="வேத ஜோதிட வியாபார & சுயதொழில் வழிகாட்டுதல் அறிக்கை"
+        />
 
         {/* EXECUTIVE BUSINESS HERO BANNER */}
         <div className="bg-gradient-to-br from-[#4A1C0A] via-[#7A1A22] to-[#8C3B0C] text-white rounded-2xl p-5 shadow-md space-y-4 break-inside-avoid">
@@ -1067,6 +1064,7 @@ export default function BusinessGuidanceView({ horoscope, birthData, lang = 'en'
             ? 'வேத ஜோதிட வியாபார வழிகாட்டுதல் திருக்கணித (லஹிரி) கணிப்புகளின் அடிப்படையில் பாரம்பரிய வழிகாட்டுதலுக்காக மட்டுமே வழங்கப்படுகிறது. வணிக முதலீடு மற்றும் சட்ட முடிவுகளுக்கு தகுதியான நிதி/சட்ட ஆலோசனையையும் இணைத்து முடிவெடுக்கவும்.'
             : 'Vedic Business Guidance is computed via Thirukanitha (Lahiri) Ephemeris for traditional astrological guidance. Combine these insights with sound market research, financial planning, and legal advice.'}
         </div>
+        <GuidancePrintFooter isTa={isTa} />
       </div>
     </div>
   );

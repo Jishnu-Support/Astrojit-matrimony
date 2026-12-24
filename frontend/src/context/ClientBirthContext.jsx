@@ -212,7 +212,9 @@ export function ClientBirthProvider({ children }) {
       mobile: clientData.mobile?.trim() || '',
       gender: clientData.gender || 'male',
       chartStyle: clientData.chartStyle || 'south',
-      clientId: clientData.selectedClient?.id || null
+      clientId: clientData.selectedClient?.id || null,
+      clientCode: clientData.selectedClient?.clientCode || null,
+      referredAstrologer: clientData.selectedClient?.referredAstrologer || null,
     };
   }, [clientData, calcKey]);
 
