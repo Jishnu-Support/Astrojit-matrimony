@@ -325,6 +325,7 @@ export default function BirthDetailsIntakeCard({
     setDuplicateMatch(null);
     selectClient(c);
     window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: true, module } }));
+    window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: true, module } }));
     setShowDropdown(false);
     setIsSearching(false);
     setSearchQuery(`${c.name} (${c.clientCode || c.mobile || formatDobDDMMYYYY(c.dob, '')})`);
@@ -343,6 +344,7 @@ export default function BirthDetailsIntakeCard({
     }
     clearClientData();
     window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: false, module } }));
+    window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
     setSearchQuery('');
     setSearchResults([]);
     setShowDropdown(false);
@@ -551,6 +553,7 @@ export default function BirthDetailsIntakeCard({
 
     refreshCalculations();
     window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: true, module } }));
+    window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: true, module } }));
     if (onCalculate) onCalculate();
     const quotaSuffix = quotaRes && !quotaRes.unlimited && quotaRes.limit > 0
       ? ` (${quotaRes.used} / ${quotaRes.limit} ${isTa ? 'பயன்படுத்தப்பட்டது' : 'used'})`
@@ -1113,7 +1116,12 @@ Shubham Bhavatu! 🙏`;
             <input
               type="text"
               value={clientData.name}
-              onChange={e => updateField('name', e.target.value)}
+              onChange={e => {
+                if (module === 'career') {
+                  window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
+                }
+                updateField('name', e.target.value);
+              }}
               placeholder={isTa ? 'முழு பெயரை உள்ளிடவும்' : 'Enter Full Name'}
               required
               className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#7A1A22] dark:focus:border-amber-500"
@@ -1137,6 +1145,9 @@ Shubham Bhavatu! 🙏`;
                 }
                 if (module === 'medical') {
                   window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: false, module } }));
+                }
+                if (module === 'career') {
+                  window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
                 }
                 updateField('dob', e.target.value);
               }}
