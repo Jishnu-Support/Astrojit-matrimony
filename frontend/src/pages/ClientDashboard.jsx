@@ -20,6 +20,14 @@ import PrasannamView from '../components/PrasannamView';
 import BabyNamingView from '../components/BabyNamingView';
 import NumerologyView from '../components/NumerologyView';
 import MedicalAstrologyView from '../components/MedicalAstrologyView';
+import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
+import CareerGuidanceView from '../components/CareerGuidanceView';
+import BusinessGuidanceView from '../components/BusinessGuidanceView';
+import EducationGuidanceView from '../components/EducationGuidanceView';
+import MarriageGuidanceView from '../components/MarriageGuidanceView';
+import VastuShastramView from '../components/VastuShastramView';
+import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
+import PujaShopPanel from '../components/PujaShopPanel';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import { useClientBirth } from '../context/ClientBirthContext';
 
@@ -480,83 +488,104 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
         </div>
       )}
 
-      {/* Tab 4: Marketplace / Puja & Spiritual Shop */}
-      {(activeTab === 'marketplace' || activeTab === 'shop') && (
+      {/* Tab: Panchangam - Muhurtham */}
+      {activeTab === 'muhurtham' && (
+        <PanchangamMuhurthamSheet
+          lang={lang}
+          defaultLocation={{
+            country: user?.country || 'India',
+            state: user?.state || 'Tamil Nadu',
+            city: user?.city || 'Chennai',
+          }}
+        />
+      )}
+
+      {/* Tab: Career Guidance (D10 Dasamsa & Professional Dossier) */}
+      {activeTab === 'career' && (
         <div className="space-y-4 sm:space-y-6">
-          <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-stone-100 mb-1 flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-amber-600" />
-              {t('marketplaceTitle')}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-stone-400">
-              {t('marketplaceSubtitle')}
-            </p>
-          </div>
-
-          {loadingProducts ? (
-            <div className="p-10 text-center bg-white dark:bg-[#1E1815] rounded-2xl border border-slate-200 dark:border-stone-700">
-              <Sparkles className="w-8 h-8 text-amber-500 mx-auto animate-spin mb-3" />
-              <p className="text-slate-500 dark:text-stone-400 text-xs">{t('loadingDivineItems')}</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {products.map((item) => {
-                const locItem = getLocalizedProduct(item);
-                const locCategory = getLocalizedProductCategory(item.category);
-                const locType = item.type === 'Service'
-                  ? (lang === 'ta' ? 'சேவை' : lang === 'kn' ? 'ಸೇವೆ' : lang === 'hi' ? 'सेवा' : 'Service')
-                  : (lang === 'ta' ? 'பொருள்' : lang === 'kn' ? 'ವಸ್ತು' : lang === 'hi' ? 'सामग्री' : 'Product');
-                return (
-                  <div
-                    key={item.id}
-                    className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl overflow-hidden shadow-2xs flex flex-col hover:border-amber-400 hover:shadow-xs transition-all group"
-                  >
-                    <div className="h-40 bg-slate-100 dark:bg-stone-800/80 relative overflow-hidden">
-                      <img
-                        src={item.imageUrl}
-                        alt={locItem.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <div className="absolute top-2 left-2 flex gap-1">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          item.type === 'Service' ? 'bg-indigo-600 text-white' : 'bg-amber-500 text-slate-950 font-bold'
-                        }`}>
-                          {locType}
-                        </span>
-                      </div>
-                      <div className="absolute bottom-2 right-2 bg-white/95 dark:bg-[#1E1815]/95 text-slate-900 dark:text-stone-100 font-black text-sm px-2.5 py-0.5 rounded-lg shadow-xs border border-slate-200 dark:border-stone-700">
-                        ₹{item.price.toLocaleString('en-IN')}
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 flex-1 flex flex-col justify-between">
-                      <div>
-                        <span className="text-[10px] text-slate-400 uppercase font-bold block">{locCategory}</span>
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-stone-100 group-hover:text-amber-700 transition-colors mt-0.5">
-                          {locItem.title}
-                        </h4>
-                        <p className="text-xs text-slate-500 dark:text-stone-400 mt-1.5 line-clamp-2 leading-relaxed">{locItem.description}</p>
-                      </div>
-
-                      <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-stone-800 flex items-center justify-between text-xs">
-                        <span className="text-[11px] text-slate-500 dark:text-stone-400 truncate max-w-[130px]">
-                          {t('byVendor')} <span className="text-slate-700 dark:text-stone-300 font-semibold">{item.vendorName}</span>
-                        </span>
-                        <button
-                          onClick={() => alert(`Inquiry recorded for "${locItem.title}". The vendor has been notified.`)}
-                          className="bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-500 hover:text-slate-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
-                        >
-                          {t('orderBookBtn')}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <BirthDetailsIntakeCard
+            module="career"
+            onCalculate={() => refreshCalculations()}
+          />
+          <CareerGuidanceView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
         </div>
       )}
+
+      {/* Tab: Business Guidance */}
+      {activeTab === 'business' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="business"
+            onCalculate={() => refreshCalculations()}
+          />
+          <BusinessGuidanceView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {/* Tab: Education Guidance (D24 Siddhamsa Vidya Dossier) */}
+      {activeTab === 'education' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="education"
+            onCalculate={() => refreshCalculations()}
+          />
+          <EducationGuidanceView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {/* Tab: Marriage Guidance (Vivaha & D9 Navamsa Dossier) */}
+      {activeTab === 'marriage-guidance' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="marriage-guidance"
+            onCalculate={() => refreshCalculations()}
+          />
+          <MarriageGuidanceView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {/* Tab: Vastu Shastram */}
+      {activeTab === 'vastu' && (
+        <div className="space-y-4 sm:space-y-6">
+          <VastuShastramView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+            onNavigate={setActiveTab}
+          />
+        </div>
+      )}
+
+      {/* Tab: Mana Adi Shastram (20-Fold Manaiyadi & Aayadi Ganitham) */}
+      {activeTab === 'manaiyadi' && (
+        <div className="space-y-4 sm:space-y-6">
+          <ManaiyadiShastramView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+            onNavigate={setActiveTab}
+          />
+        </div>
+      )}
+
+      {/* Tab 4: Marketplace / Puja & Spiritual Shop */}
+      {(activeTab === 'marketplace' || activeTab === 'shop') && <PujaShopPanel />}
 
       {/* Tab 5: My Booked Appointments & Consultation Tracker */}
       {activeTab === 'appointments' && (

@@ -77,6 +77,7 @@ import EducationGuidanceView from '../components/EducationGuidanceView';
 import MarriageGuidanceView from '../components/MarriageGuidanceView';
 import VastuShastramView from '../components/VastuShastramView';
 import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
+import PujaShopPanel from '../components/PujaShopPanel';
 import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
 import HoroscopePagerView from '../components/HoroscopePagerView';
 import { MATCH_I18N, ASHTAKOOTA_I18N } from '../matchmakingI18n';
@@ -4719,6 +4720,9 @@ Shubham Bhavatu! 🙏`;
 
       {/* TAB: Numerology (Child Naming, Vehicle, Business Title) */}
       {activeTab === 'numerology' && <NumerologyView />}
+
+      {/* TAB: Puja & Spiritual Shop */}
+      {(activeTab === 'shop' || activeTab === 'marketplace') && <PujaShopPanel />}
         </>
       )}
 
