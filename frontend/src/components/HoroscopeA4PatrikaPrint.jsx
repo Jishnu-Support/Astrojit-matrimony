@@ -221,16 +221,32 @@ export default function HoroscopeA4PatrikaPrint({
     ? `${genderLabel} (${ageYears} ${isTa ? 'வயது' : 'Yrs'})`
     : genderLabel;
 
-  // Date of Birth in DD-MM-YYYY
+  // Date of Birth in DD-MM-YYYY / Day (e.g. 02-07-2004 / Friday)
   const dobFormatted = useMemo(() => {
-    const rawDob = birthData?.dob || summary?.dob || '';
+    const rawDob = (birthData?.dob || summary?.dob || '').trim();
     if (!rawDob) return '---';
     const parts = rawDob.split(/[-/.]/);
+    let y, m, d, formatted = rawDob;
     if (parts.length === 3 && parts[0].length === 4) {
-      return `${parts[2]}-${parts[1]}-${parts[0]}`;
+      y = Number(parts[0]);
+      m = Number(parts[1]);
+      d = Number(parts[2]);
+      formatted = `${parts[2]}-${parts[1]}-${parts[0]}`;
+    } else if (parts.length === 3 && parts[2].length === 4) {
+      d = Number(parts[0]);
+      m = Number(parts[1]);
+      y = Number(parts[2]);
+      formatted = `${parts[0]}-${parts[1]}-${parts[2]}`;
     }
-    return rawDob;
-  }, [birthData?.dob, summary?.dob]);
+    if (y && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+      const daysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const daysTa = ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'];
+      const dayName = isTa ? daysTa[dow] : daysEn[dow];
+      if (dayName) return `${formatted} / ${dayName}`;
+    }
+    return formatted;
+  }, [birthData?.dob, summary?.dob, isTa]);
 
   // Time of Birth in HH:MM AM/PM
   const timeFormatted = useMemo(() => {
@@ -246,7 +262,13 @@ export default function HoroscopeA4PatrikaPrint({
     return `${String(h12).padStart(2, '0')}:${(mStr || '00').slice(0, 2)} ${period}`;
   }, [birthData?.dobTime12, birthData?.dobTime, summary?.dobTime]);
 
-  const place = birthData?.placeName || birthData?.city || summary?.placeName || '---';
+  const rawPlace = String(birthData?.placeName || birthData?.city || summary?.placeName || '').trim();
+  const rawCountry = typeof (birthData?.country || summary?.country) === 'object'
+    ? String((birthData?.country || summary?.country)?.name || '').trim()
+    : String(birthData?.country || summary?.country || '').trim();
+  const place = rawPlace
+    ? (rawCountry && !rawPlace.toLowerCase().includes(rawCountry.toLowerCase()) ? `${rawPlace} / ${rawCountry}` : rawPlace)
+    : (rawCountry || '---');
   const latNum = birthData?.lat !== undefined ? Number(birthData.lat) : null;
   const lonNum = birthData?.lon !== undefined ? Number(birthData.lon) : null;
   const latLonFormatted = (latNum !== null && !isNaN(latNum) && lonNum !== null && !isNaN(lonNum))
@@ -323,13 +345,9 @@ export default function HoroscopeA4PatrikaPrint({
     ? (isTa ? horoscope.mudakkuThiriSoolam.mudakku.shortTa : horoscope.mudakkuThiriSoolam.mudakku.shortEn)
     : '---';
 
-  const thiriSoolamSummaryShort = (() => {
-    const ts = horoscope?.mudakkuThiriSoolam?.thiriSoolam;
-    if (!ts) return '---';
-    const tagEn = ts.type === 'yoga' ? 'Yoga' : ts.type === 'caution' ? 'Dosha Alert' : 'Balanced';
-    const tagTa = ts.type === 'yoga' ? 'யோகம்' : ts.type === 'caution' ? 'தோஷ அமைப்பு' : 'சமநிலை';
-    return isTa ? `${ts.birthSoolamDirTa} (${tagTa})` : `${ts.birthSoolamDirEn} (${tagEn})`;
-  })();
+  const tithiShunyamSummaryShort = horoscope?.mudakkuThiriSoolam?.tithiShunyam
+    ? (isTa ? horoscope.mudakkuThiriSoolam.tithiShunyam.shortTa : horoscope.mudakkuThiriSoolam.tithiShunyam.shortEn)
+    : '---';
 
   const rightColumnRows = [
     { label: isTa ? 'ஜனன லக்னம்' : 'Janma Lagna', value: summary.lagnaTa || summary.lagnaEn ? `${isTa ? summary.lagnaTa : summary.lagnaEn}${summary.lagnaDegInSign ? ` (${summary.lagnaDegInSign})` : ''}` : '---' },
@@ -344,7 +362,7 @@ export default function HoroscopeA4PatrikaPrint({
     { label: isTa ? 'பாதகாதிபதி' : 'Badhaka Lord', value: (isTa ? lagnaRoles.badhakaTa : lagnaRoles.badhakaEn) || '---' },
     { label: isTa ? 'பிறப்பு தசை இருப்பு' : 'Birth Dasha Balance', value: (isTa ? dashaBalance.textTa : dashaBalance.textEn) || '---' },
     { label: isTa ? 'முடக்கு ராசி' : 'Mudakku Rasi', value: mudakkuSummaryShort },
-    { label: isTa ? 'திரிசூலம்' : 'Thiri Soolam', value: thiriSoolamSummaryShort },
+    { label: isTa ? 'திதி சூன்யம்' : 'Tithi Shunyam', value: tithiShunyamSummaryShort },
   ];
 
   // Mahadasha Bhodhagar (Bhogan), Vedhagar, Pasagar, Karagar from fixed classical table

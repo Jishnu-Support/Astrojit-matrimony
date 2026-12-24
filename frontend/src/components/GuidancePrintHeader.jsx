@@ -163,14 +163,36 @@ export function GuidancePrintHeader({
   const hdr = resolveReferredAstrologerHeader(birthData, user, isTa);
   const summary = horoscope?.summary || {};
   const nativeName = birthData?.name || summary.name || (isTa ? 'வாடிக்கையாளர்' : 'Native');
-  const dobFmt = birthData?.dob ? formatDobDDMMYYYY(birthData.dob, birthData.dob) : '—';
+  const rawDob = String(birthData?.dob || '').trim();
+  const dobFmt = (() => {
+    if (!rawDob) return '—';
+    const base = formatDobDDMMYYYY(rawDob, rawDob);
+    const parts = rawDob.split(/[-/.]/);
+    let y, m, d;
+    if (parts.length === 3 && parts[0].length === 4) { [y, m, d] = parts.map(Number); }
+    else if (parts.length === 3 && parts[2].length === 4) { [d, m, y] = parts.map(Number); }
+    if (y && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+      const daysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const daysTa = ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'];
+      return `${base} / ${isTa ? daysTa[dow] : daysEn[dow]}`;
+    }
+    return base;
+  })();
   const tobStr = birthData?.dobTime12 || birthData?.dobTime || birthData?.time || '—';
-  const placeStr =
+  const rawPlaceStr = String(
     birthData?.city ||
     birthData?.placeName ||
     birthData?.place ||
     birthData?.birthPlace ||
-    '—';
+    ''
+  ).trim();
+  const rawCountryStr = typeof birthData?.country === 'object'
+    ? String(birthData?.country?.name || '').trim()
+    : String(birthData?.country || '').trim();
+  const placeStr = rawPlaceStr
+    ? (rawCountryStr && !rawPlaceStr.toLowerCase().includes(rawCountryStr.toLowerCase()) ? `${rawPlaceStr} / ${rawCountryStr}` : rawPlaceStr)
+    : (rawCountryStr || '—');
   const lagnaIdx = typeof summary.lagnaRasi === 'number' ? summary.lagnaRasi : null;
   const rasiIdx = typeof summary.moonRasi === 'number' ? summary.moonRasi : (typeof summary.rasiIndex === 'number' ? summary.rasiIndex : null);
   const nakIdx = typeof summary.nakshatraIndex === 'number' ? summary.nakshatraIndex : null;

@@ -945,21 +945,21 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                 </div>
               </div>
 
-              {/* SUB-SECTION 3: Mudakku (Tithi Shunya) & Thiri Soolam Analysis */}
+              {/* SUB-SECTION 3: Mudakku & Tithi Shunyam Analysis */}
               {horoscope.mudakkuThiriSoolam && (() => {
                 const mts = horoscope.mudakkuThiriSoolam;
                 const mk = mts.mudakku || {};
-                const ts = mts.thiriSoolam || {};
-                const mkRasis = mk.rasis || [];
+                const ts = mts.tithiShunyam || {};
                 const mkPlanets = mk.affectedPlanets || [];
-                const trikonaPlanets = ts.trikonaPlanets || [];
+                const tsRasis = ts.rasis || [];
+                const tsPlanets = ts.affectedPlanets || [];
                 return (
                   <div className="space-y-2.5 pt-1">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-900/15 dark:border-amber-500/15 pb-1.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm">🔱</span>
+                        <span className="text-sm">🚫</span>
                         <h3 className="text-xs sm:text-sm font-bold text-[#7A1A22] dark:text-[#E8838B]">
-                          {isTamil ? 'முடக்கு ராசி (திதி சூன்யம்) & திரி சூலம்' : 'Mudakku (Tithi Shunya) & Thiri Soolam'}
+                          {isTamil ? 'முடக்கு & திதி சூன்யம்' : 'Mudakku & Tithi Shunyam'}
                         </h3>
                       </div>
                       <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100/80 dark:bg-amber-900/30 text-[#7A1A22] dark:text-amber-300 border border-amber-500/30">
@@ -968,59 +968,53 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
-                      {/* Left Card: Mudakku (Tithi Shunya) */}
+                      {/* Left Card: Mudakku (Sun -> Moola -> Pooradam Nakshatra & Rasi) */}
                       <div className="rounded-xl border border-amber-400/35 dark:border-amber-500/25 bg-[#FFFDF8] dark:bg-[#1E1713] p-3.5 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#7A1A22] dark:text-amber-300">
-                            {isTamil ? '🚫 முடக்கு ராசி & முடக்கு கிரகங்கள்' : '🚫 Mudakku Rasi & Affected Planets'}
+                            {isTamil ? '🚫 முடக்கு (நட்சத்திரம், அதிபதி & ராசி)' : '🚫 Mudakku (Nakshatra, Lord & Rasi)'}
                           </h4>
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            !mk.hasMudakku
+                            mkPlanets.length === 0
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
                               : mk.hasAnyRelief
                                 ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
                                 : 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'
                           }`}>
-                            {!mk.hasMudakku
-                              ? (isTamil ? 'தோஷம் இல்லை' : 'Free')
+                            {mkPlanets.length === 0
+                              ? (isTamil ? 'பாதிப்பு குறைவு' : 'Mild (Unoccupied)')
                               : mk.hasAnyRelief
                                 ? (isTamil ? 'குரு பார்வை நிவர்த்தி' : 'Jupiter Relief')
                                 : (isTamil ? 'முடக்கு செயல்பாடு' : 'Active')}
                           </span>
                         </div>
 
-                        {!mk.hasMudakku ? (
-                          <div className="p-2.5 rounded-lg bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-400/40 text-emerald-900 dark:text-emerald-200 font-semibold">
-                            ✓ {isTamil ? 'பௌர்ணமி / அமாவாசை பிறப்பு — முடக்கு தோஷம் முற்றிலும் இல்லை.' : 'Purnima / Amavasya Birth — Completely free from Tithi Mudakku.'}
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="p-2.5 rounded-lg bg-amber-50/80 dark:bg-stone-900/60 border border-amber-300/40">
+                            <span className="block text-[10px] uppercase font-bold text-stone-500 dark:text-stone-400">
+                              {isTamil ? 'முடக்கு நட்சத்திரம் & ராசி' : 'Mudakku Nakshatra & Rasi'}
+                            </span>
+                            <strong className="text-xs font-bold text-[#7A1A22] dark:text-amber-200 mt-0.5 block">
+                              {isTamil
+                                ? `${mk.nakshatraTa || '—'} • ${mk.rasiTa || '—'} (${mk.houseFromLagna || '—'}ஆம் பாவம்)`
+                                : `${mk.nakshatraEn || '—'} • ${mk.rasiEn || '—'} (${mk.houseFromLagna || '—'}H)`}
+                            </strong>
                           </div>
-                        ) : (
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="p-2.5 rounded-lg bg-amber-50/80 dark:bg-stone-900/60 border border-amber-300/40">
-                              <span className="block text-[10px] uppercase font-bold text-stone-500 dark:text-stone-400">
-                                {isTamil ? 'முடக்கு ராசி & பாவம்' : 'Mudakku Rasi & House'}
-                              </span>
-                              <strong className="text-xs font-bold text-[#7A1A22] dark:text-amber-200 mt-0.5 block">
-                                {mkRasis
-                                  .map((r) => `${isTamil ? r.rasiTa : r.rasiEn} (${r.houseFromLagna}${isTamil ? 'ஆம் பாவம்' : 'H'})`)
-                                  .join(', ')}
-                              </strong>
-                            </div>
-                            <div className="p-2.5 rounded-lg bg-amber-50/80 dark:bg-stone-900/60 border border-amber-300/40">
-                              <span className="block text-[10px] uppercase font-bold text-stone-500 dark:text-stone-400">
-                                {isTamil ? 'முடக்கு அதிபதி & கிரகங்கள்' : 'Mudakku Lord & Planets'}
-                              </span>
-                              <strong className="text-xs font-bold text-stone-800 dark:text-stone-200 mt-0.5 block">
-                                {[...new Set(mkRasis.map((r) => (isTamil ? r.lordTa : r.lordEn)))].join(', ')}
-                                {mkPlanets.length > 0 && (
-                                  <span className="text-rose-700 dark:text-rose-300 font-semibold">
-                                    {' • '}
-                                    {mkPlanets.map((p) => (isTamil ? p.nameTa : p.nameEn)).join(', ')}
-                                  </span>
-                                )}
-                              </strong>
-                            </div>
+                          <div className="p-2.5 rounded-lg bg-amber-50/80 dark:bg-stone-900/60 border border-amber-300/40">
+                            <span className="block text-[10px] uppercase font-bold text-stone-500 dark:text-stone-400">
+                              {isTamil ? 'முடக்கு அதிபதி & உள்ள கிரகங்கள்' : 'Mudakku Lord & Seated Planets'}
+                            </span>
+                            <strong className="text-xs font-bold text-stone-800 dark:text-stone-200 mt-0.5 block">
+                              {isTamil ? (mk.starLordTa || '—') : (mk.starLordEn || '—')}
+                              {mkPlanets.length > 0 && (
+                                <span className="text-rose-700 dark:text-rose-300 font-semibold">
+                                  {' • '}
+                                  {mkPlanets.map((p) => (isTamil ? p.nameTa : p.nameEn)).join(', ')}
+                                </span>
+                              )}
+                            </strong>
                           </div>
-                        )}
+                        </div>
 
                         <p className="text-[11px] leading-relaxed text-stone-700 dark:text-stone-300">
                           {isTamil ? mk.summaryTa : mk.summaryEn}
@@ -1031,55 +1025,65 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                         </div>
                       </div>
 
-                      {/* Right Card: Thiri Soolam */}
+                      {/* Right Card: Tithi Shunyam (Dagdha / Void Lunar-Day Rasis) */}
                       <div className="rounded-xl border border-rose-400/35 dark:border-rose-500/25 bg-[#FFFBFB] dark:bg-[#1E1415] p-3.5 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#7A1A22] dark:text-rose-300">
-                            {isTamil ? '🔱 திரி சூலம் (பிறந்த சூலம் & திரிகோண அமைப்பு)' : '🔱 Thiri Soolam (Birth Soolam & 3-Axis Alignment)'}
+                            {isTamil ? '🌑 திதி சூன்யம் (சூன்ய ராசி & கிரகங்கள்)' : '🌑 Tithi Shunyam (Void Rasis & Planets)'}
                           </h4>
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            ts.type === 'yoga'
+                            !ts.hasShunyam
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                              : ts.type === 'caution'
-                                ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'
-                                : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                              : ts.hasAnyRelief
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                : 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'
                           }`}>
-                            {isTamil ? ts.statusTa : ts.statusEn}
+                            {!ts.hasShunyam
+                              ? (isTamil ? 'தோஷம் இல்லை' : 'Free')
+                              : ts.hasAnyRelief
+                                ? (isTamil ? 'குரு பார்வை நிவர்த்தி' : 'Jupiter Relief')
+                                : (isTamil ? 'சூன்ய செயல்பாடு' : 'Active')}
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="p-2.5 rounded-lg bg-rose-50/70 dark:bg-stone-900/60 border border-rose-300/35">
-                            <span className="block text-[10px] uppercase font-bold text-stone-500 dark:text-stone-400">
-                              {isTamil ? 'பிறந்த கிழமை சூலம்' : 'Birth Vaara Soolam'}
-                            </span>
-                            <strong className="text-xs font-bold text-rose-800 dark:text-rose-300 mt-0.5 block">
-                              {isTamil ? ts.birthSoolamDirTa : ts.birthSoolamDirEn}
-                              {' '}
-                              <span className="text-[10px] font-medium text-stone-600 dark:text-stone-400">
-                                ({isTamil ? `பரிகாரம்: ${ts.birthSoolamRemedyTa}` : `Remedy: ${ts.birthSoolamRemedyEn}`})
+                        {!ts.hasShunyam ? (
+                          <div className="p-2.5 rounded-lg bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-400/40 text-emerald-900 dark:text-emerald-200 font-semibold">
+                            ✓ {isTamil ? 'பௌர்ணமி / அமாவாசை பிறப்பு — திதி சூன்ய தோஷம் முற்றிலும் இல்லை.' : 'Purnima / Amavasya Birth — Completely free from Tithi Shunyam.'}
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="p-2.5 rounded-lg bg-rose-50/70 dark:bg-stone-900/60 border border-rose-300/35">
+                              <span className="block text-[10px] uppercase font-bold text-stone-500 dark:text-stone-400">
+                                {isTamil ? 'திதி சூன்ய ராசி & பாவம்' : 'Tithi Shunyam Rasi & House'}
                               </span>
-                            </strong>
+                              <strong className="text-xs font-bold text-rose-800 dark:text-rose-300 mt-0.5 block">
+                                {tsRasis
+                                  .map((r) => `${isTamil ? r.rasiTa : r.rasiEn} (${r.houseFromLagna}${isTamil ? 'ஆம் பாவம்' : 'H'})`)
+                                  .join(', ')}
+                              </strong>
+                            </div>
+                            <div className="p-2.5 rounded-lg bg-rose-50/70 dark:bg-stone-900/60 border border-rose-300/35">
+                              <span className="block text-[10px] uppercase font-bold text-stone-500 dark:text-stone-400">
+                                {isTamil ? 'சூன்ய அதிபதி & கிரகங்கள்' : 'Shunya Lord & Seated Planets'}
+                              </span>
+                              <strong className="text-xs font-bold text-stone-800 dark:text-stone-200 mt-0.5 block">
+                                {[...new Set(tsRasis.map((r) => (isTamil ? r.lordTa : r.lordEn)))].join(', ')}
+                                {tsPlanets.length > 0 && (
+                                  <span className="text-rose-700 dark:text-rose-300 font-semibold">
+                                    {' • '}
+                                    {tsPlanets.map((p) => (isTamil ? p.nameTa : p.nameEn)).join(', ')}
+                                  </span>
+                                )}
+                              </strong>
+                            </div>
                           </div>
-                          <div className="p-2.5 rounded-lg bg-rose-50/70 dark:bg-stone-900/60 border border-rose-300/35">
-                            <span className="block text-[10px] uppercase font-bold text-stone-500 dark:text-stone-400">
-                              {isTamil ? '1–5–9 திரிகோண கிரகங்கள்' : '1–5–9 Trikona Planets'}
-                            </span>
-                            <strong className="text-xs font-bold text-stone-800 dark:text-stone-200 mt-0.5 block">
-                              {trikonaPlanets.length > 0
-                                ? trikonaPlanets
-                                    .map((p) => `${isTamil ? p.nameTa : p.nameEn} (${p.house}${isTamil ? 'ஆம்' : 'H'})`)
-                                    .join(', ')
-                                : (isTamil ? 'கிரகங்கள் இல்லை' : 'None')}
-                            </strong>
-                          </div>
-                        </div>
+                        )}
 
                         <p className="text-[11px] leading-relaxed text-stone-700 dark:text-stone-300">
-                          {isTamil ? ts.descTa : ts.descEn}
+                          {isTamil ? ts.summaryTa : ts.summaryEn}
                         </p>
                         <div className="p-2 rounded-lg bg-rose-100/60 dark:bg-rose-950/30 border border-rose-400/30 text-[11px] text-rose-950 dark:text-rose-200">
-                          <strong>{isTamil ? 'வழிகாட்டுதல்:' : 'Guidance:'}</strong>{' '}
+                          <strong>{isTamil ? 'பரிகாரம்:' : 'Remedy:'}</strong>{' '}
                           {isTamil ? ts.remedyTa : ts.remedyEn}
                         </div>
                       </div>
