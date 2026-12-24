@@ -585,6 +585,52 @@ app.post('/api/auth/register-otp/verify', (req, res) => {
   }
 });
 
+const ROLE_LABELS = {
+  client: 'Client / User',
+  astrologer: 'Astrologer',
+  vendor: 'Vendor Partner',
+  company: 'Company (JIT)',
+};
+
+function findAccountInRole(db, role, rawMobile) {
+  const trimmed = (rawMobile || '').trim();
+  const cleanMob = clean10DigitMobile(trimmed);
+  if (role === 'company') {
+    return findCompanyAdmin(db, trimmed) || (cleanMob ? findCompanyAdmin(db, cleanMob) : null);
+  }
+  if (!cleanMob) return null;
+  const list = role === 'astrologer' ? db.astrologers : role === 'vendor' ? db.vendors : role === 'client' ? db.clients : null;
+  if (!list) return null;
+  return list.find((u) => {
+    const uMob = clean10DigitMobile(u.mobile || u.username);
+    return u.mobile === cleanMob || u.username === cleanMob || (uMob && uMob === cleanMob);
+  }) || null;
+}
+
+function findAccountsAcrossOtherRoles(db, rawMobile, excludeRole) {
+  const allRoles = ['client', 'astrologer', 'vendor', 'company'];
+  const matches = [];
+  for (const r of allRoles) {
+    if (r === excludeRole) continue;
+    const acct = findAccountInRole(db, r, rawMobile);
+    if (acct) matches.push({ role: r, account: acct });
+  }
+  return matches;
+}
+
+function buildWrongRoleMessage(otherRoles) {
+  if (!otherRoles || otherRoles.length === 0) return null;
+  if (otherRoles.length === 1) {
+    const r = otherRoles[0];
+    const label = ROLE_LABELS[r] || r;
+    const article = /^[aeiou]/i.test(label) ? 'an' : 'a';
+    return `These credentials belong to ${article} ${label} account. Please try these credentials on the ${label} login page.`;
+  }
+  const labels = otherRoles.map((r) => ROLE_LABELS[r] || r);
+  const joined = labels.slice(0, -1).join(', ') + ' and ' + labels[labels.length - 1];
+  return `These credentials belong to ${joined} accounts. Please try these credentials on the respective login page.`;
+}
+
 // Send login OTP (Passwordless / OTP login — Meta WhatsApp Cloud API when enabled)
 app.post('/api/auth/login-otp/send', async (req, res) => {
   try {
@@ -594,36 +640,24 @@ app.post('/api/auth/login-otp/send', async (req, res) => {
     }
 
     const db = readDb();
-    const isCompany = role === 'company' || Boolean(findCompanyAdmin(db, mobile));
+    const isCompany = role === 'company';
     const cleanMobile = isCompany ? mobile.trim() : clean10DigitMobile(mobile);
 
-    let account = null;
-    let resolvedRole = role;
-    const findByMobile = (arr) => (arr || []).find((u) => clean10DigitMobile(u.mobile) === cleanMobile || clean10DigitMobile(u.username) === cleanMobile);
-    if (isCompany) {
-      account = findCompanyAdmin(db, cleanMobile);
-      resolvedRole = 'company';
-    } else {
-      // Check requested role first, then auto-detect across astrologer / client / vendor so users never get "not registered" due to wrong tab
-      const order = role === 'astrologer'
-        ? ['astrologer', 'client', 'vendor']
-        : role === 'vendor'
-        ? ['vendor', 'astrologer', 'client']
-        : ['client', 'astrologer', 'vendor'];
-      for (const r of order) {
-        const list = r === 'astrologer' ? db.astrologers : r === 'vendor' ? db.vendors : db.clients;
-        const found = findByMobile(list);
-        if (found) {
-          account = found;
-          resolvedRole = r;
-          break;
-        }
-      }
-    }
+    const account = findAccountInRole(db, role, mobile);
 
     if (!account) {
+      const otherAccounts = findAccountsAcrossOtherRoles(db, mobile, role);
+      if (otherAccounts.length > 0) {
+        const otherRoles = otherAccounts.map((m) => m.role);
+        return res.status(403).json({
+          error: buildWrongRoleMessage(otherRoles),
+          wrongRole: true,
+          actualRole: otherRoles[0],
+          availableRoles: otherRoles,
+        });
+      }
       return res.status(404).json({
-        error: `No registered account found with mobile number ${cleanMobile}. Please register first.`,
+        error: `No registered ${ROLE_LABELS[role] || role} account found with mobile number ${cleanMobile}. Please register first.`,
       });
     }
 
@@ -657,10 +691,11 @@ app.post('/api/auth/login-otp/send', async (req, res) => {
         try { writeDb(db); } catch {}
       });
     }
-    loginOtpStore.set(cleanMobile, {
+    const otpKey = `${role}:${cleanMobile}`;
+    loginOtpStore.set(otpKey, {
       otp: generatedOtp,
       expiresAt: Date.now() + 15 * 60 * 1000,
-      role: resolvedRole,
+      role,
       attempts: 0,
     });
 
@@ -668,7 +703,7 @@ app.post('/api/auth/login-otp/send', async (req, res) => {
     return res.json({
       success: true,
       channel: delivery.channel,
-      resolvedRole,
+      resolvedRole: role,
       cooldownSeconds: 30,
       message: delivery.mode === 'dual'
         ? `Login OTP sent to +91 ${deliveryMobile} via SMS/Voice & WhatsApp. Valid for 15 minutes.`
@@ -685,7 +720,7 @@ app.post('/api/auth/login-otp/send', async (req, res) => {
   }
 });
 
-// Verify login OTP and authenticate directly (OTP as username authentication)
+// Verify login OTP and authenticate directly (strictly role-isolated)
 app.post('/api/auth/login-otp/verify', (req, res) => {
   try {
     const { role = 'client', mobile, otp } = req.body;
@@ -694,15 +729,16 @@ app.post('/api/auth/login-otp/verify', (req, res) => {
     }
 
     const db = readDb();
-    const isCompany = role === 'company' || Boolean(findCompanyAdmin(db, mobile));
+    const isCompany = role === 'company';
     const cleanMobile = isCompany ? mobile.trim() : clean10DigitMobile(mobile);
     const cleanOtp = otp.trim();
-    const record = loginOtpStore.get(cleanMobile);
+    const otpKey = `${role}:${cleanMobile}`;
+    const record = loginOtpStore.get(otpKey);
     const liveWhatsApp = isWhatsAppOtpLive();
 
     if (record && Date.now() > record.expiresAt) {
-      loginOtpStore.delete(cleanMobile);
-      return res.status(400).json({ error: 'OTP has expired (5 minutes limit). Please request a new OTP.' });
+      loginOtpStore.delete(otpKey);
+      return res.status(400).json({ error: 'OTP has expired (15 minutes limit). Please request a new OTP.' });
     }
 
     const allowDemoBypass = !liveWhatsApp && (cleanOtp === '7788' || cleanOtp === '1234');
@@ -712,54 +748,55 @@ app.post('/api/auth/login-otp/verify', (req, res) => {
       if (record) {
         record.attempts = (record.attempts || 0) + 1;
         if (record.attempts >= 5) {
-          loginOtpStore.delete(cleanMobile);
+          loginOtpStore.delete(otpKey);
           return res.status(429).json({ error: 'Too many invalid OTP attempts. Please request a new OTP.' });
         }
-        loginOtpStore.set(cleanMobile, record);
+        loginOtpStore.set(otpKey, record);
       }
       return res.status(400).json({ error: 'Invalid or expired OTP code. Please try again.' });
     }
 
     // Consume OTP on successful verification (strictly one-time use)
-    if (record) loginOtpStore.delete(cleanMobile);
+    if (record) loginOtpStore.delete(otpKey);
+
+    const acct = findAccountInRole(db, role, mobile);
+    if (!acct) {
+      const otherAccounts = findAccountsAcrossOtherRoles(db, mobile, role);
+      if (otherAccounts.length > 0) {
+        const otherRoles = otherAccounts.map((m) => m.role);
+        return res.status(403).json({
+          error: buildWrongRoleMessage(otherRoles),
+          wrongRole: true,
+          actualRole: otherRoles[0],
+          availableRoles: otherRoles,
+        });
+      }
+      return res.status(404).json({ error: `No registered ${ROLE_LABELS[role] || role} account found with mobile / username ${cleanMobile}.` });
+    }
 
     if (isCompany) {
-      const companyAdmin = findCompanyAdmin(db, cleanMobile);
-      if (companyAdmin) {
-        if (companyAdmin.status === 'disabled') {
-          return res.status(403).json({ error: 'This company admin account is disabled. Contact a Super Admin.' });
-        }
-        const token = generateToken(companyAdmin, 'company');
-        return res.json({
-          message: `${companyAdmin.adminLevel === 'super_admin' ? 'Company Super Admin' : 'Company Admin'} login successful via OTP`,
-          token,
-          user: sanitizeCompanyAdmin(companyAdmin),
-        });
+      if (acct.status === 'disabled') {
+        return res.status(403).json({ error: 'This company admin account is disabled. Contact a Super Admin.' });
       }
+      const token = generateToken(acct, 'company');
+      return res.json({
+        message: `${acct.adminLevel === 'super_admin' ? 'Company Super Admin' : 'Company Admin'} login successful via OTP`,
+        token,
+        user: sanitizeCompanyAdmin(acct),
+      });
     }
 
-    const effectiveRole = record?.role || role;
-    const roleOrder = effectiveRole === 'astrologer'
-      ? ['astrologer', 'client', 'vendor']
-      : effectiveRole === 'vendor'
-      ? ['vendor', 'astrologer', 'client']
-      : ['client', 'astrologer', 'vendor'];
-
-    for (const r of roleOrder) {
-      const list = r === 'astrologer' ? db.astrologers : r === 'vendor' ? db.vendors : db.clients;
-      const acct = (list || []).find((u) => clean10DigitMobile(u.mobile) === cleanMobile || clean10DigitMobile(u.username) === cleanMobile);
-      if (acct) {
-        const token = generateToken(acct, r);
-        const { passwordHash: _, ...acctData } = acct;
-        return res.json({
-          message: `${r.charAt(0).toUpperCase() + r.slice(1)} login successful via OTP`,
-          token,
-          user: { ...acctData, role: r, username: acct.username || acct.mobile },
-        });
-      }
+    if (acct.status === 'inactive' || acct.status === 'disabled') {
+      return res.status(403).json({ error: 'This account is currently inactive. Please contact Astrojit support (+91 95668 23219).' });
     }
 
-    return res.status(404).json({ error: `Account with mobile / username ${cleanMobile} not found.` });
+    const token = generateToken(acct, role);
+    const { passwordHash: _, ...acctData } = acct;
+    return res.json({
+      message: `${role.charAt(0).toUpperCase() + role.slice(1)} login successful via OTP`,
+      token,
+      user: { ...acctData, role, username: acct.username || acct.mobile },
+    });
   } catch (error) {
     console.error('Verify login OTP error:', error);
     return res.status(500).json({ error: 'Failed to authenticate with OTP' });
@@ -1059,17 +1096,17 @@ app.post('/api/auth/register/vendor', (req, res) => {
 
 app.post('/api/auth/login', (req, res) => {
   try {
-    let { role, mobile, username, password } = req.body;
+    const { role, mobile, username, password } = req.body;
     const rawMobile = (mobile || username || '').trim();
     const db = readDb();
-    const isCompany = role === 'company' || Boolean(findCompanyAdmin(db, rawMobile));
+    const isCompany = role === 'company';
     const cleanMobile = isCompany ? rawMobile : clean10DigitMobile(rawMobile);
 
-    if (!role && isCompany) {
-      role = 'company';
+    if (!role || !['client', 'astrologer', 'vendor', 'company'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role specified.' });
     }
 
-    if (!role || !cleanMobile || !password) {
+    if (!cleanMobile || !password) {
       return res.status(400).json({ error: 'Role, Mobile Number/Username, and Password are required.' });
     }
 
@@ -1081,112 +1118,122 @@ app.post('/api/auth/login', (req, res) => {
     }
 
     const cleanPwd = (password || '').trim();
-    const loginOtpRecord = loginOtpStore.get(cleanMobile);
+    const otpKey = `${role}:${cleanMobile}`;
+    const loginOtpRecord = loginOtpStore.get(otpKey);
     const isOtpMatch = Boolean(
       loginOtpRecord && loginOtpRecord.otp === cleanPwd && Date.now() <= loginOtpRecord.expiresAt
     );
 
-    if (role === 'company') {
-      const companyAdmin = findCompanyAdmin(db, cleanMobile);
-      if (companyAdmin) {
-        if (companyAdmin.status === 'disabled') {
-          return res.status(403).json({ error: 'This company admin account is disabled. Contact a Super Admin.' });
-        }
-        const isMatch = bcrypt.compareSync(password, companyAdmin.passwordHash) || isOtpMatch;
-        if (!isMatch) {
-          recordLoginFailure(req, cleanMobile);
+    // Strictly look up account ONLY in the selected role
+    const targetAccount = findAccountInRole(db, role, rawMobile);
+
+    if (targetAccount) {
+      if (targetAccount.status === 'disabled' || targetAccount.status === 'inactive') {
+        return res.status(403).json({
+          error: isCompany
+            ? 'This company admin account is disabled. Contact a Super Admin.'
+            : 'This account is currently inactive. Please contact Astrojit support (+91 95668 23219).',
+        });
+      }
+
+      const isMatch = (targetAccount.passwordHash && bcrypt.compareSync(password, targetAccount.passwordHash)) || isOtpMatch;
+      if (isMatch) {
+        clearLoginFailures(req, cleanMobile);
+        if (isOtpMatch) loginOtpStore.delete(otpKey);
+
+        if (isCompany) {
           logActivity({
-            actorId: companyAdmin.id,
-            actorName: companyAdmin.name || cleanMobile,
+            actorId: targetAccount.id,
+            actorName: targetAccount.name || cleanMobile,
             actorRole: 'company',
-            action: 'LOGIN_FAILED',
+            action: 'LOGIN_SUCCESS',
             module: 'auth',
-            severity: 'warning',
-            summary: `Failed login attempt for Company Admin (${cleanMobile})`,
+            severity: 'success',
+            summary: `${targetAccount.adminLevel === 'super_admin' ? 'Super Admin' : 'Admin'} signed in`,
             ip: req.ip,
           });
-          return res.status(401).json({ error: 'Invalid username and password.' });
+          const token = generateToken(targetAccount, 'company');
+          return res.json({
+            message: `${targetAccount.adminLevel === 'super_admin' ? 'Company Super Admin' : 'Company Admin'} login successful`,
+            token,
+            user: sanitizeCompanyAdmin(targetAccount),
+          });
         }
 
-        clearLoginFailures(req, cleanMobile);
-        if (isOtpMatch) loginOtpStore.delete(cleanMobile);
-
         logActivity({
-          actorId: companyAdmin.id,
-          actorName: companyAdmin.name || cleanMobile,
-          actorRole: 'company',
+          actorId: targetAccount.id,
+          actorName: targetAccount.name || targetAccount.shopName || cleanMobile,
+          actorRole: role,
           action: 'LOGIN_SUCCESS',
           module: 'auth',
           severity: 'success',
-          summary: `${companyAdmin.adminLevel === 'super_admin' ? 'Super Admin' : 'Admin'} signed in`,
+          targetId: cleanMobile,
+          summary: `${role.charAt(0).toUpperCase() + role.slice(1)} signed in: ${targetAccount.name || targetAccount.shopName || cleanMobile} (+91 ${cleanMobile})`,
+          ip: req.ip,
+        }, db);
+        setImmediate(() => { try { writeDb(db); } catch {} });
+        const token = generateToken(targetAccount, role);
+        const { passwordHash: _, ...acctData } = targetAccount;
+        return res.json({
+          message: `${role.charAt(0).toUpperCase() + role.slice(1)} login successful`,
+          token,
+          user: { ...acctData, role, username: targetAccount.username || targetAccount.mobile },
+        });
+      }
+
+      // Password didn't match for the selected role — check if it matches an account in another role for the same mobile
+      const otherMatches = findAccountsAcrossOtherRoles(db, rawMobile, role).filter(({ account }) =>
+        account.passwordHash && bcrypt.compareSync(password, account.passwordHash)
+      );
+      if (otherMatches.length > 0) {
+        const otherRoles = otherMatches.map((m) => m.role);
+        return res.status(403).json({
+          error: buildWrongRoleMessage(otherRoles),
+          wrongRole: true,
+          actualRole: otherRoles[0],
+          availableRoles: otherRoles,
+        });
+      }
+
+      recordLoginFailure(req, cleanMobile);
+      if (isCompany) {
+        logActivity({
+          actorId: targetAccount.id,
+          actorName: targetAccount.name || cleanMobile,
+          actorRole: 'company',
+          action: 'LOGIN_FAILED',
+          module: 'auth',
+          severity: 'warning',
+          summary: `Failed login attempt for Company Admin (${cleanMobile})`,
           ip: req.ip,
         });
-        const token = generateToken(companyAdmin, 'company');
-        return res.json({
-          message: `${companyAdmin.adminLevel === 'super_admin' ? 'Company Super Admin' : 'Company Admin'} login successful`,
-          token,
-          user: sanitizeCompanyAdmin(companyAdmin),
-        });
       }
-      return res.status(401).json({ error: 'Invalid username and password.' });
-    }
-
-    // Smart cross-role password login: check selected role first, then auto-detect across astrologer / client / vendor
-    const loginRoleOrder = role === 'astrologer'
-      ? ['astrologer', 'client', 'vendor']
-      : role === 'vendor'
-      ? ['vendor', 'astrologer', 'client']
-      : ['client', 'astrologer', 'vendor'];
-
-    let matchedAccount = null;
-    let matchedRole = null;
-    for (const r of loginRoleOrder) {
-      const list = r === 'astrologer' ? db.astrologers : r === 'vendor' ? db.vendors : db.clients;
-      const found = (list || []).find((u) => {
-        const uMob = clean10DigitMobile(u.mobile || u.username);
-        return u.mobile === cleanMobile || u.username === cleanMobile || (uMob && uMob === cleanMobile);
+      return res.status(401).json({
+        error: isCompany ? 'Invalid username and password.' : 'Invalid mobile number or password.',
       });
-      if (found) {
-        if (found.status === 'inactive' || found.status === 'disabled') {
-          return res.status(403).json({ error: 'This account is currently inactive. Please contact Astrojit support (+91 95668 23219).' });
-        }
-        const isMatch = (found.passwordHash && bcrypt.compareSync(password, found.passwordHash)) || isOtpMatch;
-        if (isMatch) {
-          matchedAccount = found;
-          matchedRole = r;
-          break;
-        }
-      }
     }
 
-    if (matchedAccount && matchedRole) {
-      clearLoginFailures(req, cleanMobile);
-      if (isOtpMatch) loginOtpStore.delete(cleanMobile);
-      logActivity({
-        actorId: matchedAccount.id,
-        actorName: matchedAccount.name || matchedAccount.shopName || cleanMobile,
-        actorRole: matchedRole,
-        action: 'LOGIN_SUCCESS',
-        module: 'auth',
-        severity: 'success',
-        targetId: cleanMobile,
-        summary: `${matchedRole.charAt(0).toUpperCase() + matchedRole.slice(1)} signed in: ${matchedAccount.name || matchedAccount.shopName || cleanMobile} (+91 ${cleanMobile})`,
-        ip: req.ip,
-      }, db);
-      setImmediate(() => { try { writeDb(db); } catch {} });
-      const token = generateToken(matchedAccount, matchedRole);
-      const { passwordHash: _, ...acctData } = matchedAccount;
-      return res.json({
-        message: `${matchedRole.charAt(0).toUpperCase() + matchedRole.slice(1)} login successful`,
-        token,
-        user: { ...acctData, role: matchedRole, username: matchedAccount.username || matchedAccount.mobile },
+    // No account exists in the selected role — check if this mobile/username belongs to another role
+    const otherAccounts = findAccountsAcrossOtherRoles(db, rawMobile, role);
+    if (otherAccounts.length > 0) {
+      const passwordMatchedRoles = otherAccounts
+        .filter(({ account }) => account.passwordHash && bcrypt.compareSync(password, account.passwordHash))
+        .map((m) => m.role);
+      const targetRoles = passwordMatchedRoles.length > 0
+        ? passwordMatchedRoles
+        : otherAccounts.map((m) => m.role);
+      return res.status(403).json({
+        error: buildWrongRoleMessage(targetRoles),
+        wrongRole: true,
+        actualRole: targetRoles[0],
+        availableRoles: targetRoles,
       });
     }
 
     recordLoginFailure(req, cleanMobile);
-    return res.status(401).json({ error: 'Invalid mobile number or password.' });
-
-    return res.status(400).json({ error: 'Invalid role specified.' });
+    return res.status(401).json({
+      error: isCompany ? 'Invalid username and password.' : 'Invalid mobile number or password.',
+    });
   } catch (error) {
     console.error('Login error:', error);
     return res.status(500).json({ error: 'Internal server error during login' });
@@ -1204,23 +1251,23 @@ app.post('/api/auth/forgot-password/verify', async (req, res) => {
     }
 
     const db = readDb();
-    const isCompany = role === 'company' || Boolean(findCompanyAdmin(db, mobile));
+    const isCompany = role === 'company';
     const cleanMobile = isCompany ? mobile.trim() : clean10DigitMobile(mobile);
-    let account = null;
-
-    if (isCompany) {
-      account = findCompanyAdmin(db, cleanMobile);
-    } else if (role === 'client') {
-      account = db.clients.find((c) => clean10DigitMobile(c.mobile) === cleanMobile || clean10DigitMobile(c.username) === cleanMobile);
-    } else if (role === 'astrologer') {
-      account = db.astrologers.find((a) => clean10DigitMobile(a.mobile) === cleanMobile || clean10DigitMobile(a.username) === cleanMobile);
-    } else if (role === 'vendor') {
-      account = db.vendors.find((v) => clean10DigitMobile(v.mobile) === cleanMobile || clean10DigitMobile(v.username) === cleanMobile);
-    }
+    const account = findAccountInRole(db, role, mobile);
 
     if (!account) {
+      const otherAccounts = findAccountsAcrossOtherRoles(db, mobile, role);
+      if (otherAccounts.length > 0) {
+        const otherRoles = otherAccounts.map((m) => m.role);
+        return res.status(403).json({
+          error: buildWrongRoleMessage(otherRoles),
+          wrongRole: true,
+          actualRole: otherRoles[0],
+          availableRoles: otherRoles,
+        });
+      }
       return res.status(404).json({
-        error: `No registered ${role} account found with mobile number ${cleanMobile}.`,
+        error: `No registered ${ROLE_LABELS[role] || role} account found with mobile number ${cleanMobile}.`,
       });
     }
 

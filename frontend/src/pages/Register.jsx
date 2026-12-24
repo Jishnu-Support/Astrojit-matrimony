@@ -26,7 +26,8 @@ import LegalPolicyModal from '../components/LegalPolicyModal';
 
 export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
   const { registerClient, registerAstrologer, registerVendor } = useAuth();
-  const [selectedRole, setSelectedRole] = useState(defaultRole === 'company' ? 'client' : defaultRole);
+  const lockedRole = ['client', 'astrologer', 'vendor'].includes(defaultRole) ? defaultRole : 'client';
+  const selectedRole = lockedRole;
   const [astroType, setAstroType] = useState('individual');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -45,17 +46,30 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
   const [city, setCity] = useState('');
   const [coords, setCoords] = useState(null);
 
-  // Switch role handler: resets verification and clears error
-  const handleRoleChange = (role) => {
-    setSelectedRole(role);
-    setError('');
-    setMobile('');
-    setIsMobileVerified(false);
-    setPassword('');
-    setConfirmPassword('');
-    setCity('');
-    setAcceptedTerms(false);
-  };
+  const roleMeta = {
+    client: {
+      title: 'Client / User Registration',
+      subtitle: 'Create your personal Client account for Horoscope, Panchangam, Matchmaking & Consultations.',
+      icon: User,
+      badgeClass: 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300',
+      iconClass: 'text-amber-600 dark:text-amber-400',
+    },
+    astrologer: {
+      title: 'Astrologer Registration',
+      subtitle: 'Create your professional Astrologer account for client charts, A4 reports & consultations.',
+      icon: Compass,
+      badgeClass: 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800/60 text-indigo-800 dark:text-indigo-300',
+      iconClass: 'text-indigo-600 dark:text-indigo-400',
+    },
+    vendor: {
+      title: 'Vendor Partner Registration',
+      subtitle: 'Create your Vendor Partner account to list puja samagri & spiritual essentials on Astrojit.',
+      icon: Store,
+      badgeClass: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300',
+      iconClass: 'text-emerald-600 dark:text-emerald-400',
+    },
+  }[selectedRole];
+  const RoleIcon = roleMeta.icon;
 
   const handleClientSubmit = async (e) => {
     e.preventDefault();
@@ -216,39 +230,24 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
         </p>
       </div>
 
-      {/* Role Picker */}
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-slate-100 dark:bg-stone-900 p-1 rounded-2xl border border-slate-200 dark:border-stone-800">
+      {/* Locked Single-Role Registration Header */}
+      <div className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border ${roleMeta.badgeClass}`}>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-9 h-9 rounded-xl bg-white dark:bg-stone-900 border border-current/15 flex items-center justify-center shrink-0 shadow-2xs">
+            <RoleIcon className={`w-4 h-4 ${roleMeta.iconClass}`} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-extrabold leading-tight">{roleMeta.title}</p>
+            <p className="text-[11px] opacity-80 leading-snug mt-0.5">{roleMeta.subtitle}</p>
+          </div>
+        </div>
         <button
-          onClick={() => handleRoleChange('client')}
-          className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            selectedRole === 'client'
-              ? 'bg-white dark:bg-stone-800 text-slate-950 dark:text-stone-100 shadow-xs border border-slate-300 dark:border-stone-700'
-              : 'text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-stone-100'
-          }`}
+          type="button"
+          onClick={onSwitchToLogin}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-stone-900/80 hover:bg-white dark:hover:bg-stone-800 border border-current/15 text-[11px] font-bold shrink-0 cursor-pointer transition-colors"
         >
-          <User className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> Client
-        </button>
-
-        <button
-          onClick={() => handleRoleChange('astrologer')}
-          className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            selectedRole === 'astrologer'
-              ? 'bg-white dark:bg-stone-800 text-slate-950 dark:text-stone-100 shadow-xs border border-slate-300 dark:border-stone-700'
-              : 'text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-stone-100'
-          }`}
-        >
-          <Compass className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Astrologer
-        </button>
-
-        <button
-          onClick={() => handleRoleChange('vendor')}
-          className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            selectedRole === 'vendor'
-              ? 'bg-white dark:bg-stone-800 text-slate-950 dark:text-stone-100 shadow-xs border border-slate-300 dark:border-stone-700'
-              : 'text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-stone-100'
-          }`}
-        >
-          <Store className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Vendor
+          <ArrowLeft className="w-3 h-3" />
+          <span>Login</span>
         </button>
       </div>
 

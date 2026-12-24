@@ -162,6 +162,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [wrongRoleTarget, setWrongRoleTarget] = useState(null);
 
   // Forgot password workflow state
   const [forgotStep, setForgotStep] = useState(1); // 1: Verify Mobile, 2: OTP & New Password, 3: Success
@@ -210,24 +211,30 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
     e.preventDefault();
     setIsLoading(true);
     setError('');
+    setWrongRoleTarget(null);
 
     const finalMobile = selectedRole === 'company' ? mobile.trim() : clean10DigitMobile(mobile);
     try {
       await login(selectedRole, finalMobile, password);
     } catch (err) {
-      const rawMsg = (err.message || '').toLowerCase();
-      if (
-        rawMsg.includes('invalid') ||
-        rawMsg.includes('not found') ||
-        rawMsg.includes('password') ||
-        rawMsg.includes('credentials') ||
-        rawMsg.includes('failed') ||
-        rawMsg.includes('401') ||
-        rawMsg.includes('404')
-      ) {
-        setError(tr('Invalid username and password.', 'தவறான பயனர்பெயர் மற்றும் கடவுச்சொல்.'));
+      if (err?.data?.wrongRole) {
+        setError(err.message);
+        setWrongRoleTarget(err.data.actualRole || null);
       } else {
-        setError(err.message || tr('Invalid username and password.', 'தவறான பயனர்பெயர் மற்றும் கடவுச்சொல்.'));
+        const rawMsg = (err.message || '').toLowerCase();
+        if (
+          rawMsg.includes('invalid') ||
+          rawMsg.includes('not found') ||
+          rawMsg.includes('password') ||
+          rawMsg.includes('credentials') ||
+          rawMsg.includes('failed') ||
+          rawMsg.includes('401') ||
+          rawMsg.includes('404')
+        ) {
+          setError(tr('Invalid username and password.', 'தவறான பயனர்பெயர் மற்றும் கடவுச்சொல்.'));
+        } else {
+          setError(err.message || tr('Invalid username and password.', 'தவறான பயனர்பெயர் மற்றும் கடவுச்சொல்.'));
+        }
       }
     } finally {
       setIsLoading(false);
@@ -941,6 +948,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                         onClick={() => {
                           setSelectedRole(r.id);
                           setError('');
+                          setWrongRoleTarget(null);
                         }}
                         className={`flex items-center justify-center gap-1.5 p-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                           isSelected
@@ -967,9 +975,31 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                   </div>
 
                   {error && (
-                    <div className="mb-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs p-2.5 rounded-xl font-medium flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                      <span className="text-[11px]">{error}</span>
+                    <div className={`mb-3 border text-xs p-2.5 rounded-xl font-medium flex flex-col gap-2 ${
+                      wrongRoleTarget
+                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/70 text-amber-900 dark:text-amber-200'
+                        : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
+                    }`}>
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className={`w-4 h-4 shrink-0 mt-0.5 ${wrongRoleTarget ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'}`} />
+                        <span className="text-[11px] leading-relaxed">{error}</span>
+                      </div>
+                      {wrongRoleTarget && roles.some((r) => r.id === wrongRoleTarget) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedRole(wrongRoleTarget);
+                            setError('');
+                            setWrongRoleTarget(null);
+                          }}
+                          className="self-start ml-6 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
+                        >
+                          <span>
+                            {tr('Switch to', 'மாறுக:')} {roles.find((r) => r.id === wrongRoleTarget)?.label} {tr('Login', 'உள்நுழைவு')}
+                          </span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   )}
 
