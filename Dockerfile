@@ -6,15 +6,15 @@ COPY frontend/package*.json ./
 RUN npm install
 
 COPY frontend/ ./
-RUN npm run build
+RUN NODE_OPTIONS="--max-old-space-size=1024" npm run build
 
 # Stage 2: Production Node.js Backend & Static Server
 FROM node:20-alpine
 WORKDIR /app
 
-# Install backend production dependencies
+# Install backend production dependencies (lean, low-RAM, no audit/fund overhead)
 COPY backend/package*.json ./backend/
-RUN cd backend && npm install --production
+RUN cd backend && npm ci --omit=dev --no-audit --no-fund --prefer-offline --maxsockets=3 && npm cache clean --force
 
 # Copy backend code
 COPY backend/ ./backend/

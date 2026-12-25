@@ -1,10 +1,9 @@
 /**
  * Worldwide City Coordinate & Timezone Search Engine (Tier 2)
  * Powered by `country-state-city` (250 countries, 148,000+ cities worldwide).
- * Builds a compact in-memory search index lazily on first request for sub-10ms global lookup.
+ * Builds a compact in-memory search index lazily on first request, then releases
+ * raw `country-state-city` JSON modules from `require.cache` to keep VPS RAM lean.
  */
-
-const { Country, State, City } = require('country-state-city');
 
 // Common alternate city / country spellings used by Indian & global clients
 const QUERY_ALIASES = {
@@ -191,6 +190,13 @@ const MAJOR_WORLD_CITIES = new Set([
 
 let indexedCities = null;
 let popularCitiesCache = null;
+let countryNameList = [];
+let countryLowerList = [];
+let countryCodeList = [];
+let countryCodeLowerList = [];
+let countryPriorityList = [];
+let stateNameList = [];
+let stateLowerList = [];
 
 function formatUtcOffsetLabel(offsetHours) {
   const num = Number(offsetHours);
@@ -248,8 +254,18 @@ function normalizeText(str) {
 function buildWorldCityIndex() {
   if (indexedCities) return indexedCities;
 
+  const { Country, State, City } = require('country-state-city');
+
   const countries = Country.getAllCountries();
-  const countryMap = new Map();
+  const countryIdxMap = new Map();
+  const countryOffsetsByIdx = [];
+  countryNameList = [''];
+  countryLowerList = [''];
+  countryCodeList = [''];
+  countryCodeLowerList = [''];
+  countryPriorityList = [9];
+  countryOffsetsByIdx.push([]);
+
   for (const c of countries) {
     const uniqueOffsets = [];
     const seen = new Set();
@@ -260,20 +276,25 @@ function buildWorldCityIndex() {
         uniqueOffsets.push(hrs);
       }
     }
-    countryMap.set(c.isoCode, {
-      name: c.name,
-      lower: normalizeText(c.name),
-      offsets: uniqueOffsets,
-    });
+    const idx = countryNameList.length;
+    countryIdxMap.set(c.isoCode, idx);
+    countryNameList.push(c.name);
+    countryLowerList.push(normalizeText(c.name));
+    countryCodeList.push(c.isoCode);
+    countryCodeLowerList.push((c.isoCode || '').toLowerCase());
+    countryPriorityList.push(PRIORITY_COUNTRY_RANK[c.isoCode] || 9);
+    countryOffsetsByIdx.push(uniqueOffsets);
   }
 
   const states = State.getAllStates();
-  const stateMap = new Map();
+  const stateIdxMap = new Map();
+  stateNameList = [''];
+  stateLowerList = [''];
   for (const s of states) {
-    stateMap.set(`${s.countryCode}_${s.isoCode}`, {
-      name: s.name,
-      lower: normalizeText(s.name),
-    });
+    const idx = stateNameList.length;
+    stateIdxMap.set(`${s.countryCode}_${s.isoCode}`, idx);
+    stateNameList.push(s.name);
+    stateLowerList.push(normalizeText(s.name));
   }
 
   const rawCities = City.getAllCities();
@@ -286,52 +307,44 @@ function buildWorldCityIndex() {
     const lon = parseFloat(city.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
 
-    const cInfo = countryMap.get(city.countryCode) || { name: city.countryCode || '', lower: '', offsets: [] };
-    const sInfo = stateMap.get(`${city.countryCode}_${city.stateCode}`) || { name: '', lower: '' };
-    const utcOffset = resolveUtcOffset(city.countryCode, city.stateCode, lon, cInfo.offsets);
+    const cIdx = countryIdxMap.get(city.countryCode) || 0;
+    const sIdx = stateIdxMap.get(`${city.countryCode}_${city.stateCode}`) || 0;
+    const utcOffset = resolveUtcOffset(city.countryCode, city.stateCode, lon, countryOffsetsByIdx[cIdx]);
     const nameLower = normalizeText(city.name);
+    const isMajor = MAJOR_WORLD_CITIES.has(`${nameLower}|${city.countryCode}|${stateNameList[sIdx]}`) ? 0 : 1;
 
-    const isMajor = MAJOR_WORLD_CITIES.has(`${nameLower}|${city.countryCode}|${sInfo.name}`) ? 0 : 1;
-
-    list[count++] = {
-      name: city.name,
-      state: sInfo.name,
-      country: cInfo.name,
-      countryCode: city.countryCode,
-      lat: Number(lat.toFixed(5)),
-      lon: Number(lon.toFixed(5)),
+    // Compact 8-slot tuple keeps memory footprint minimal on small VPS containers
+    list[count++] = [
+      city.name,
+      nameLower,
+      sIdx,
+      cIdx,
+      Number(lat.toFixed(5)),
+      Number(lon.toFixed(5)),
       utcOffset,
-      tzLabel: formatUtcOffsetLabel(utcOffset),
-      _nl: nameLower,
-      _sl: sInfo.lower,
-      _cl: cInfo.lower,
-      _cc: (city.countryCode || '').toLowerCase(),
-      _mj: isMajor,
-      _pr: PRIORITY_COUNTRY_RANK[city.countryCode] || 9,
-    };
+      isMajor,
+    ];
   }
   list.length = count;
 
   // Ensure major global city-states or key metro names are present cleanly
   const extraEntries = [
-    { name: 'Singapore', state: 'Singapore', country: 'Singapore', countryCode: 'SG', lat: 1.35208, lon: 103.81984, utcOffset: 8 },
-    { name: 'New York', state: 'New York', country: 'United States', countryCode: 'US', lat: 40.71278, lon: -74.00597, utcOffset: -5 },
-    { name: 'Bangalore', state: 'Karnataka', country: 'India', countryCode: 'IN', lat: 12.9716, lon: 77.5946, utcOffset: 5.5 },
+    { name: 'Singapore', state: 'Singapore', countryCode: 'SG', lat: 1.35208, lon: 103.81984, utcOffset: 8 },
+    { name: 'New York', state: 'New York', countryCode: 'US', lat: 40.71278, lon: -74.00597, utcOffset: -5 },
+    { name: 'Bangalore', state: 'Karnataka', countryCode: 'IN', lat: 12.9716, lon: 77.5946, utcOffset: 5.5 },
   ];
   for (const ex of extraEntries) {
     const nl = normalizeText(ex.name);
-    const exists = list.some((c) => c._nl === nl && c.countryCode === ex.countryCode && c.state === ex.state);
+    const cIdx = countryIdxMap.get(ex.countryCode) || 0;
+    let sIdx = stateNameList.indexOf(ex.state);
+    if (sIdx < 0) {
+      sIdx = stateNameList.length;
+      stateNameList.push(ex.state);
+      stateLowerList.push(normalizeText(ex.state));
+    }
+    const exists = list.some((c) => c[1] === nl && c[3] === cIdx && stateNameList[c[2]] === ex.state);
     if (!exists) {
-      list.push({
-        ...ex,
-        tzLabel: formatUtcOffsetLabel(ex.utcOffset),
-        _nl: nl,
-        _sl: normalizeText(ex.state),
-        _cl: normalizeText(ex.country),
-        _cc: ex.countryCode.toLowerCase(),
-        _mj: 0,
-        _pr: PRIORITY_COUNTRY_RANK[ex.countryCode] || 2,
-      });
+      list.push([ex.name, nl, sIdx, cIdx, ex.lat, ex.lon, ex.utcOffset, 0]);
     }
   }
 
@@ -341,26 +354,46 @@ function buildWorldCityIndex() {
   const pop = [];
   for (const [hubName, cc] of POPULAR_HUB_KEYS) {
     const nl = normalizeText(hubName);
-    const found = list.find((c) => c._nl === nl && c.countryCode === cc)
-      || list.find((c) => c._nl.startsWith(nl) && c.countryCode === cc);
+    const cIdx = countryIdxMap.get(cc) || 0;
+    const found = list.find((c) => c[1] === nl && c[3] === cIdx && c[7] === 0)
+      || list.find((c) => c[1] === nl && c[3] === cIdx)
+      || list.find((c) => c[1].startsWith(nl) && c[3] === cIdx);
     if (found) pop.push(toPublicCity(found));
   }
   popularCitiesCache = pop;
+
+  // Release raw country-state-city JSON payloads from Node's require cache (~100MB RAM saved)
+  try {
+    for (const key of Object.keys(require.cache)) {
+      if (key.includes('country-state-city')) {
+        delete require.cache[key];
+      }
+    }
+  } catch {
+    // non-fatal
+  }
 
   return indexedCities;
 }
 
 function toPublicCity(item) {
-  const parts = [item.name, item.state, item.country].filter(Boolean);
+  const name = item[0];
+  const state = stateNameList[item[2]] || '';
+  const country = countryNameList[item[3]] || '';
+  const countryCode = countryCodeList[item[3]] || '';
+  const lat = item[4];
+  const lon = item[5];
+  const utcOffset = item[6];
+  const parts = [name, state, country].filter(Boolean);
   return {
-    name: item.name,
-    state: item.state,
-    country: item.country,
-    countryCode: item.countryCode,
-    lat: item.lat,
-    lon: item.lon,
-    utcOffset: item.utcOffset,
-    tzLabel: item.tzLabel,
+    name,
+    state,
+    country,
+    countryCode,
+    lat,
+    lon,
+    utcOffset,
+    tzLabel: formatUtcOffsetLabel(utcOffset),
     displayName: parts.join(', '),
   };
 }
@@ -388,27 +421,25 @@ function searchWorldCities(rawQuery, rawLimit = 25) {
 
   for (let i = 0; i < cities.length; i++) {
     const c = cities[i];
+    const nl = c[1];
 
     if (secondaryTokens.length === 0) {
-      // Single-term or full-phrase match
-      if (c._nl === fullAliased || c._nl === cleaned) {
+      if (nl === fullAliased || nl === cleaned) {
         exactHits.push(c);
-      } else if (c._nl.startsWith(fullAliased) || c._nl.startsWith(cleaned)) {
+      } else if (nl.startsWith(fullAliased) || nl.startsWith(cleaned)) {
         if (prefixHits.length < 250) prefixHits.push(c);
-      } else if (fullAliased.length >= 3 && (c._nl.includes(fullAliased) || c._nl.includes(cleaned))) {
+      } else if (fullAliased.length >= 3 && (nl.includes(fullAliased) || nl.includes(cleaned))) {
         if (substringHits.length < 180) substringHits.push(c);
       }
     } else {
-      // Multi-word query: either full phrase matches city name ("new york", "san francisco", "kuala lumpur")
-      // OR first token(s) match city and remaining token(s) match state/country ("salem usa", "london ontario", "dubai uae")
-      if (c._nl === fullAliased || c._nl === cleaned) {
+      if (nl === fullAliased || nl === cleaned) {
         exactHits.push(c);
-      } else if (c._nl.startsWith(cleaned) || c._nl.startsWith(fullAliased)) {
+      } else if (nl.startsWith(cleaned) || nl.startsWith(fullAliased)) {
         if (prefixHits.length < 200) prefixHits.push(c);
-      } else if (c._nl.includes(cleaned) || c._nl.includes(fullAliased)) {
+      } else if (nl.includes(cleaned) || nl.includes(fullAliased)) {
         if (substringHits.length < 120) substringHits.push(c);
-      } else if (c._nl.startsWith(primaryQuery) || c._nl.includes(primaryQuery)) {
-        const hay = `${c._nl} ${c._sl} ${c._cl} ${c._cc}`;
+      } else if (nl.startsWith(primaryQuery) || nl.includes(primaryQuery)) {
+        const hay = `${nl} ${stateLowerList[c[2]]} ${countryLowerList[c[3]]} ${countryCodeLowerList[c[3]]}`;
         let allMatch = true;
         for (let k = 0; k < secondaryTokens.length; k++) {
           if (!hay.includes(secondaryTokens[k])) {
@@ -424,10 +455,12 @@ function searchWorldCities(rawQuery, rawLimit = 25) {
   }
 
   const sortBucket = (arr) => arr.sort((a, b) => {
-    if (a._mj !== b._mj) return a._mj - b._mj;
-    if (a._pr !== b._pr) return a._pr - b._pr;
-    if (a.name.length !== b.name.length) return a.name.length - b.name.length;
-    return a.name.localeCompare(b.name);
+    if (a[7] !== b[7]) return a[7] - b[7];
+    const prA = countryPriorityList[a[3]];
+    const prB = countryPriorityList[b[3]];
+    if (prA !== prB) return prA - prB;
+    if (a[0].length !== b[0].length) return a[0].length - b[0].length;
+    return a[0].localeCompare(b[0]);
   });
 
   sortBucket(exactHits);
@@ -441,7 +474,7 @@ function searchWorldCities(rawQuery, rawLimit = 25) {
 
   for (let i = 0; i < combined.length && deduped.length < limit; i++) {
     const c = combined[i];
-    const key = `${c._nl}|${c._sl}|${c.countryCode}`;
+    const key = `${c[1]}|${c[2]}|${c[3]}`;
     if (seenKey.has(key)) continue;
     seenKey.add(key);
     deduped.push(toPublicCity(c));

@@ -4,4 +4,8 @@ frontend/dist
 .git
 .github
 *.pdf
+*.log
 scripts
+mobile
+dossier_algorithms
+backend/data/*.json
