@@ -1207,10 +1207,12 @@ export default function Vastu3DViewer({
           wm.receiveShadow = true;
           bGroup.add(wm);
         };
+        const rmWithBounds = { ...rm, xFt, yFt, wFt, hFt };
         edges.forEach((ed) => {
-          const edgeIn = getEdgeWallThicknessIn(ed, rm, floorBoxes, buildW, buildH, ws);
+          const edgeIn = getEdgeWallThicknessIn(ed, rmWithBounds, rawRooms, buildW, buildH, ws);
           if (edgeIn <= 0) return; // 0" Open / Merged wall
           const et = Math.max(0.28, edgeIn / 12);
+          const outExpand = ws.includeOuterInLength === true ? et / 2 : -et / 2;
           const x1 = bOffX + ed.p1.x;
           const y1 = bOffY + ed.p1.y;
           const x2 = bOffX + ed.p2.x;
@@ -1218,11 +1220,13 @@ export default function Vastu3DViewer({
           if (ed.orientation === 'H') {
             const segLen = Math.abs(x2 - x1);
             if (segLen < 0.2) return;
-            makeWall(segLen + et * 0.5, thisWallH, et, toWX((x1 + x2) / 2), yCursor + thisWallH / 2, toWZ(y1));
+            const zShift = ed.p1.y <= 0.45 ? -outExpand : ed.p1.y >= buildH - 0.45 ? outExpand : 0;
+            makeWall(segLen + et, thisWallH, et, toWX((x1 + x2) / 2), yCursor + thisWallH / 2, toWZ(y1 + zShift));
           } else {
             const segLen = Math.abs(y2 - y1);
             if (segLen < 0.2) return;
-            makeWall(et, thisWallH, segLen + et * 0.5, toWX(x1), yCursor + thisWallH / 2, toWZ((y1 + y2) / 2));
+            const xShift = ed.p1.x <= 0.45 ? -outExpand : ed.p1.x >= buildW - 0.45 ? outExpand : 0;
+            makeWall(et, thisWallH, segLen + et, toWX(x1 + xShift), yCursor + thisWallH / 2, toWZ((y1 + y2) / 2));
           }
         });
 

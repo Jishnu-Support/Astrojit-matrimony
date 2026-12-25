@@ -40,6 +40,11 @@ import {
   getEdgeWallThicknessIn,
   getRoomClearCarpetDims,
   getSharedWallPairKey,
+  formatFeetInches,
+  computeOuterWallDesignDims,
+  computeCompoundWallSummary,
+  computeWallChainAudit,
+  computeWallSpacedRoomsPatch,
 } from '../utils/vastuWallEngine';
 import Vastu3DViewer from './Vastu3DViewer';
 
@@ -321,6 +326,11 @@ export default function VastuFloorPlanDrawing({
 
   const bRectW = Math.max(110, buildW * pxPerFt);
   const bRectH = Math.max(100, buildH * pxPerFt);
+  const wallDims = computeOuterWallDesignDims(buildW, buildH, wallSpecs);
+  const wallWPx = wallDims.outerWIn > 0 ? Math.max(2.4, wallDims.outerWFt * pxPerFt) : 0;
+  const wallEPx = wallDims.outerEIn > 0 ? Math.max(2.4, wallDims.outerEFt * pxPerFt) : 0;
+  const wallNPx = wallDims.outerNIn > 0 ? Math.max(2.4, wallDims.outerNFt * pxPerFt) : 0;
+  const wallSPx = wallDims.outerSIn > 0 ? Math.max(2.4, wallDims.outerSFt * pxPerFt) : 0;
   const bX = Math.max(plotX + 2, Math.min(plotX + plotRectW - bRectW - 2, plotX + setbacks.west * pxPerFt));
   const bY = Math.max(plotY + 2, Math.min(plotY + plotRectH - bRectH - 2, plotY + setbacks.north * pxPerFt));
   const bCx = bX + bRectW / 2;
@@ -1883,33 +1893,71 @@ export default function VastuFloorPlanDrawing({
     if (dragState.type === 'room-move' && onUpdateRooms) {
       const w = dragState.startWFt;
       const h = dragState.startHFt;
-      let nextX = Math.max(0, Math.min(dragState.startBuildW - w, roundHalf(dragState.startXFt + rawBuildDxFt)));
-      let nextY = Math.max(0, Math.min(dragState.startBuildH - h, roundHalf(dragState.startYFt + rawBuildDyFt)));
+      const dWs = normalizeWallSpecs(wallSpecs);
+      const dDims = computeOuterWallDesignDims(dragState.startBuildW, dragState.startBuildH, dWs);
+      const minX = dDims.innerMinX;
+      const maxX = Math.max(minX, dDims.innerMaxX - w);
+      const minY = dDims.innerMinY;
+      const maxY = Math.max(minY, dDims.innerMaxY - h);
+      const defWallFt = (Number(dWs.defaultInnerIn) || 4.5) / 12;
 
+      let nextX = Math.max(minX, Math.min(maxX, roundHalf(dragState.startXFt + rawBuildDxFt)));
+      let nextY = Math.max(minY, Math.min(maxY, roundHalf(dragState.startYFt + rawBuildDyFt)));
+
+      // Wall-aware snapping: snaps to inner face of outer walls AND to neighbor room ± exact partition wall thickness (4.5" / 9")
       const vGuides = [];
       const hGuides = [];
       let bestDx = SNAP_TOL + 1, snappedX = nextX, guideX = null;
-      for (const tx of xs) {
+      const snapToOuterX = [minX, dDims.innerMaxX];
+      for (const tx of snapToOuterX) {
         if (Math.abs(nextX - tx) < bestDx) { bestDx = Math.abs(nextX - tx); snappedX = tx; guideX = tx; }
         if (Math.abs(nextX + w - tx) < bestDx) { bestDx = Math.abs(nextX + w - tx); snappedX = tx - w; guideX = tx; }
       }
-      if (bestDx <= SNAP_TOL) { nextX = Math.max(0, Math.min(dragState.startBuildW - w, snappedX)); if (guideX !== null) vGuides.push(guideX); }
+      Object.entries(dragState.allSnap || {}).forEach(([otherId, ob]) => {
+        if (otherId === dragState.roomId) return;
+        const pKey = getSharedWallPairKey(dragState.roomId, otherId);
+        const wFt = dWs.sharedWalls[pKey] !== undefined ? Number(dWs.sharedWalls[pKey]) / 12 : defWallFt;
+        // Moving room West edge placed East of other room (+ wFt wall gap)
+        const txRight = Number((ob.x + ob.w + wFt).toFixed(4));
+        if (Math.abs(nextX - txRight) < bestDx) { bestDx = Math.abs(nextX - txRight); snappedX = txRight; guideX = txRight; }
+        // Moving room East edge placed West of other room (- wFt wall gap)
+        const txLeft = Number((ob.x - wFt - w).toFixed(4));
+        if (Math.abs(nextX - txLeft) < bestDx) { bestDx = Math.abs(nextX - txLeft); snappedX = txLeft; guideX = Number((ob.x - wFt).toFixed(4)); }
+        // Flush alignment with other room's X edge (same column stack)
+        if (Math.abs(nextX - ob.x) < bestDx) { bestDx = Math.abs(nextX - ob.x); snappedX = ob.x; guideX = ob.x; }
+      });
+      if (bestDx <= SNAP_TOL) { nextX = Math.max(minX, Math.min(maxX, snappedX)); if (guideX !== null) vGuides.push(guideX); }
 
       let bestDy = SNAP_TOL + 1, snappedY = nextY, guideY = null;
-      for (const ty of ys) {
+      const snapToOuterY = [minY, dDims.innerMaxY];
+      for (const ty of snapToOuterY) {
         if (Math.abs(nextY - ty) < bestDy) { bestDy = Math.abs(nextY - ty); snappedY = ty; guideY = ty; }
         if (Math.abs(nextY + h - ty) < bestDy) { bestDy = Math.abs(nextY + h - ty); snappedY = ty - h; guideY = ty; }
       }
-      if (bestDy <= SNAP_TOL) { nextY = Math.max(0, Math.min(dragState.startBuildH - h, snappedY)); if (guideY !== null) hGuides.push(guideY); }
+      Object.entries(dragState.allSnap || {}).forEach(([otherId, ob]) => {
+        if (otherId === dragState.roomId) return;
+        const pKey = getSharedWallPairKey(dragState.roomId, otherId);
+        const wFt = dWs.sharedWalls[pKey] !== undefined ? Number(dWs.sharedWalls[pKey]) / 12 : defWallFt;
+        // Moving room North edge placed South of other room (+ wFt wall gap)
+        const tyBelow = Number((ob.y + ob.h + wFt).toFixed(4));
+        if (Math.abs(nextY - tyBelow) < bestDy) { bestDy = Math.abs(nextY - tyBelow); snappedY = tyBelow; guideY = tyBelow; }
+        // Moving room South edge placed North of other room (- wFt wall gap)
+        const tyAbove = Number((ob.y - wFt - h).toFixed(4));
+        if (Math.abs(nextY - tyAbove) < bestDy) { bestDy = Math.abs(nextY - tyAbove); snappedY = tyAbove; guideY = Number((ob.y - wFt).toFixed(4)); }
+        // Flush alignment with other room's Y edge (same row)
+        if (Math.abs(nextY - ob.y) < bestDy) { bestDy = Math.abs(nextY - ob.y); snappedY = ob.y; guideY = ob.y; }
+      });
+      if (bestDy <= SNAP_TOL) { nextY = Math.max(minY, Math.min(maxY, snappedY)); if (guideY !== null) hGuides.push(guideY); }
 
       setSnapGuides({ v: vGuides, h: hGuides });
 
-      const shiftX = roundHalf(nextX - dragState.startXFt);
-      const shiftY = roundHalf(nextY - dragState.startYFt);
+      const cleanCoord = (v) => Number(v.toFixed(4));
+      const shiftX = cleanCoord(nextX - dragState.startXFt);
+      const shiftY = cleanCoord(nextY - dragState.startYFt);
       const startPoly = dragState.allSnap[dragState.roomId]?.poly || rectToPoly(dragState.startXFt, dragState.startYFt, w, h);
       const movedPoly = startPoly.map((pt) => ({
-        x: Math.max(0, Math.min(dragState.startBuildW, roundHalf(pt.x + shiftX))),
-        y: Math.max(0, Math.min(dragState.startBuildH, roundHalf(pt.y + shiftY))),
+        x: cleanCoord(Math.max(minX, Math.min(dDims.innerMaxX, pt.x + shiftX))),
+        y: cleanCoord(Math.max(minY, Math.min(dDims.innerMaxY, pt.y + shiftY))),
       }));
 
       const movingBox = { x: nextX, y: nextY, w, h };
@@ -1931,8 +1979,8 @@ export default function VastuFloorPlanDrawing({
         ...dragState.freezeMap,
         [dragState.roomId]: {
           poly: movedPoly,
-          customX: roundHalf(nextX), customY: roundHalf(nextY), customW: roundHalf(w), customH: roundHalf(h),
-          length: roundHalf(w), breadth: roundHalf(h), zone: liveZone,
+          customX: cleanCoord(nextX), customY: cleanCoord(nextY), customW: cleanCoord(w), customH: cleanCoord(h),
+          length: cleanCoord(w), breadth: cleanCoord(h), zone: liveZone,
         },
       });
       return;
@@ -2304,32 +2352,39 @@ export default function VastuFloorPlanDrawing({
 
   // Resolve Selected Item for Inspector Bar
   const selectedRoomObj = selectedRoomId ? resolvedRooms.find((r) => r.id === selectedRoomId) : null;
-  const sharedWallPairs = useMemo(
-    () => detectSharedRoomWalls(resolvedRooms, wallSpecs),
-    [resolvedRooms, wallSpecs]
-  );
+  const sharedWallPairs = detectSharedRoomWalls(resolvedRooms, wallSpecs);
+  const wallAudit = computeWallChainAudit(resolvedRooms, buildW, buildH, wallSpecs);
+
+  const handleApplyExactWallSpacing = (overrideWallSpecs = null) => {
+    if (!onUpdateRooms || resolvedRooms.length === 0) return;
+    onBeforeCommit?.();
+    const patch = computeWallSpacedRoomsPatch(resolvedRooms, buildW, buildH, overrideWallSpecs || wallSpecs);
+    onUpdateRooms(patch);
+  };
 
   const applySharedWallThickness = (pair, thicknessIn) => {
     if (!pair) return;
     onBeforeCommit?.();
     const val = Number(thicknessIn);
+    const nextWs = {
+      ...normalizeWallSpecs(wallSpecs),
+      sharedWalls: { ...normalizeWallSpecs(wallSpecs).sharedWalls, [pair.pairKey]: val },
+    };
     if (onUpdateWallSpecs) {
-      onUpdateWallSpecs((prev) => {
-        const ws = normalizeWallSpecs(prev);
-        return {
-          ...ws,
-          sharedWalls: { ...ws.sharedWalls, [pair.pairKey]: val },
-        };
-      });
+      onUpdateWallSpecs(nextWs);
     }
     if (onUpdateRooms && pair.roomA && pair.roomB) {
-      const wA = getRoomFourSideWallsIn(pair.roomA, buildW, buildH, wallSpecs);
-      const wB = getRoomFourSideWallsIn(pair.roomB, buildW, buildH, wallSpecs);
+      const wA = getRoomFourSideWallsIn(pair.roomA, buildW, buildH, nextWs);
+      const wB = getRoomFourSideWallsIn(pair.roomB, buildW, buildH, nextWs);
+      const spacingPatch = computeWallSpacedRoomsPatch(resolvedRooms, buildW, buildH, nextWs);
       onUpdateRooms({
+        ...spacingPatch,
         [pair.roomA.id]: {
+          ...(spacingPatch[pair.roomA.id] || {}),
           walls: { north: wA.north, south: wA.south, east: wA.east, west: wA.west, [pair.sideOnA]: val },
         },
         [pair.roomB.id]: {
+          ...(spacingPatch[pair.roomB.id] || {}),
           walls: { north: wB.north, south: wB.south, east: wB.east, west: wB.west, [pair.sideOnB]: val },
         },
       });
@@ -2694,14 +2749,15 @@ export default function VastuFloorPlanDrawing({
         {!compactPrintOnly && (
           <div className="no-print bg-stone-50/90 dark:bg-stone-900/70 border border-stone-200/90 dark:border-stone-800 rounded-xl p-2 flex flex-col gap-2 overflow-y-auto">
             {/* Category Tabs */}
-            <div className="grid grid-cols-3 gap-1 bg-white dark:bg-stone-950 p-1 rounded-lg border border-stone-200 dark:border-stone-800">
+            <div className="grid grid-cols-4 gap-0.5 bg-white dark:bg-stone-950 p-1 rounded-lg border border-stone-200 dark:border-stone-800">
               {[
                 { id: 'build', label: isTa ? 'அமைப்பு' : 'Build', Icon: Home },
+                { id: 'walls', label: isTa ? 'சுவர்' : 'Walls', Icon: Columns3 },
                 { id: 'furniture', label: isTa ? 'வாஸ்து' : 'Vastu', Icon: Sofa },
                 { id: 'mep', label: isTa ? 'குழாய்' : 'MEP', Icon: Wrench },
               ].map((t) => (
                 <button key={t.id} type="button" onClick={() => setToolTab(t.id)}
-                  className={`py-1 px-1 rounded-md text-[9.5px] font-black flex flex-col items-center gap-0.5 cursor-pointer transition ${toolTab === t.id ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 dark:text-stone-400 hover:bg-amber-50'}`}>
+                  className={`py-1 px-0.5 rounded-md text-[8.5px] font-black flex flex-col items-center gap-0.5 cursor-pointer transition ${toolTab === t.id ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 dark:text-stone-400 hover:bg-amber-50'}`}>
                   <t.Icon className="w-3.5 h-3.5" />
                   <span>{t.label}</span>
                 </button>
@@ -2749,6 +2805,237 @@ export default function VastuFloorPlanDrawing({
                 </button>
               </div>
             )}
+
+            {/* WALLS SIDEBAR TAB: Define Outer Wall (Uniform/4-Side), Inner Wall, Design Length Wall Inclusion, Wall Height, Compound Wall & Shared Walls directly in Sidebar */}
+            {toolTab === 'walls' && (() => {
+              const ws = normalizeWallSpecs(wallSpecs);
+              const cw = computeCompoundWallSummary(nFt, sFt, eFt, wFt, ws);
+              const updateWs = (patch) => {
+                if (!onUpdateWallSpecs) return;
+                onBeforeCommit?.();
+                onUpdateWallSpecs((prev) => ({ ...normalizeWallSpecs(prev), ...patch }));
+              };
+              return (
+                <div className="space-y-2 text-[10px]">
+                  {/* Live Wall-Inclusive Design Dimensions Summary */}
+                  <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 space-y-1">
+                    <div className="text-[9px] font-black uppercase text-amber-900 dark:text-amber-300">
+                      {isTa ? 'சுவர் சேர்த்த வடிவமைப்பு அளவு' : 'Design Length (incl. Outer Walls)'}
+                    </div>
+                    <div className="text-[11px] font-black text-slate-900 dark:text-stone-100 leading-tight">
+                      {wallDims.labelOuterW} × {wallDims.labelOuterH}
+                    </div>
+                    <div className="text-[8.5px] font-bold text-amber-800 dark:text-amber-200 leading-tight">
+                      {isTa ? `உள் அளவு: ${wallDims.labelInnerW} × ${wallDims.labelInnerH}` : `Inner Span: ${wallDims.labelInnerW} × ${wallDims.labelInnerH}`}
+                      {' • '}
+                      {wallDims.totalOuterAreaSqFt} sq.ft
+                    </div>
+                    <label className="flex items-center gap-1.5 pt-1 border-t border-amber-200/80 dark:border-amber-800/50 cursor-pointer text-[9px] font-bold text-slate-700 dark:text-stone-200">
+                      <input
+                        type="checkbox"
+                        checked={wallDims.includeOuterInLength}
+                        onChange={(e) => updateWs({ includeOuterInLength: e.target.checked })}
+                        className="accent-amber-600 rounded"
+                      />
+                      <span>{isTa ? 'வெளிச் சுவரை வெளியே சேர்' : 'Add Outer Wall Outside L×B'}</span>
+                    </label>
+                  </div>
+
+                  {/* Live Civil Wall-Stack Consumed vs Remaining Clear Free Space Audit */}
+                  <div className="p-2 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 space-y-1.5">
+                    <div className="text-[9px] font-black uppercase text-emerald-900 dark:text-emerald-300">
+                      {isTa ? 'சுவர் + அறை கணக்கு (மீதமுள்ள இடம்)' : 'Consumed vs Remaining Space'}
+                    </div>
+                    <div className="space-y-1 text-[8.5px] leading-snug">
+                      <div className="p-1 rounded bg-white/90 dark:bg-stone-900/70 border border-emerald-200">
+                        <div className="flex justify-between font-black text-slate-800 dark:text-stone-100">
+                          <span>N–S ({formatFeetInches(wallAudit.ns.totalOuterSpan)})</span>
+                          <span className={wallAudit.ns.remainingFreeFt >= 0 ? 'text-emerald-700' : 'text-rose-600'}>
+                            Free: {formatFeetInches(Math.max(0, wallAudit.ns.remainingFreeFt))}
+                          </span>
+                        </div>
+                        <div className="text-slate-600 dark:text-stone-300">
+                          Used: <strong>{formatFeetInches(wallAudit.ns.totalConsumedFt)}</strong> (Rooms {formatFeetInches(wallAudit.ns.roomsClearFt)} + Out {formatFeetInches(wallAudit.ns.outerWallsFt)} + {wallAudit.ns.innerWallCount}W {formatFeetInches(wallAudit.ns.innerWallsFt)})
+                        </div>
+                      </div>
+                      <div className="p-1 rounded bg-white/90 dark:bg-stone-900/70 border border-emerald-200">
+                        <div className="flex justify-between font-black text-slate-800 dark:text-stone-100">
+                          <span>W–E ({formatFeetInches(wallAudit.ew.totalOuterSpan)})</span>
+                          <span className={wallAudit.ew.remainingFreeFt >= 0 ? 'text-emerald-700' : 'text-rose-600'}>
+                            Free: {formatFeetInches(Math.max(0, wallAudit.ew.remainingFreeFt))}
+                          </span>
+                        </div>
+                        <div className="text-slate-600 dark:text-stone-300">
+                          Used: <strong>{formatFeetInches(wallAudit.ew.totalConsumedFt)}</strong> (Rooms {formatFeetInches(wallAudit.ew.roomsClearFt)} + Out {formatFeetInches(wallAudit.ew.outerWallsFt)} + {wallAudit.ew.innerWallCount}W {formatFeetInches(wallAudit.ew.innerWallsFt)})
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyExactWallSpacing()}
+                      className="w-full py-1 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-black cursor-pointer shadow-2xs"
+                    >
+                      {isTa ? 'சரியான சுவர் இடைவெளி பொருத்து (9" & 4.5")' : 'Apply Exact Wall Spacing (9" & 4.5")'}
+                    </button>
+                  </div>
+
+                  {/* Outer Wall Thickness (Uniform or 4-Side N/S/E/W) */}
+                  <div className="p-2 rounded-xl bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-black text-slate-800 dark:text-stone-100 text-[9.5px]">{isTa ? 'வெளிச் சுவர் (Outer)' : 'Outer Wall (in)'}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateWs({
+                          outerUniform: !ws.outerUniform,
+                          outerNorthIn: ws.outerNorthIn || ws.outerIn || 9,
+                          outerSouthIn: ws.outerSouthIn || ws.outerIn || 9,
+                          outerEastIn: ws.outerEastIn || ws.outerIn || 9,
+                          outerWestIn: ws.outerWestIn || ws.outerIn || 9,
+                        })}
+                        className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 text-[8.5px] font-black cursor-pointer"
+                      >
+                        {ws.outerUniform ? 'N/S/E/W' : 'Uniform'}
+                      </button>
+                    </div>
+                    {ws.outerUniform ? (
+                      <div className="space-y-1">
+                        <div className="grid grid-cols-4 gap-1">
+                          {[4.5, 6, 9, 11.5].map((v) => (
+                            <button key={v} type="button"
+                              onClick={() => updateWs({ outerIn: v, outerNorthIn: v, outerSouthIn: v, outerEastIn: v, outerWestIn: v })}
+                              className={`py-1 rounded border text-[9px] font-black cursor-pointer ${Number(ws.outerIn) === v ? 'bg-amber-600 border-amber-600 text-white' : 'bg-stone-50 dark:bg-stone-900 border-stone-300 text-slate-700 dark:text-stone-200'}`}>
+                              {v}&quot;
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span className="text-[8.5px] font-bold text-slate-500">{isTa ? 'தனி (in):' : 'Custom (in):'}</span>
+                          <input
+                            type="number" min="0" max="36" step="0.5"
+                            value={ws.outerIn}
+                            onChange={(e) => {
+                              const v = Math.max(0, Number(e.target.value) || 0);
+                              updateWs({ outerIn: v, outerNorthIn: v, outerSouthIn: v, outerEastIn: v, outerWestIn: v });
+                            }}
+                            className="w-full px-1.5 py-0.5 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[10px] font-black text-center"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-1">
+                        {[
+                          { k: 'outerNorthIn', l: 'North"' },
+                          { k: 'outerSouthIn', l: 'South"' },
+                          { k: 'outerEastIn',  l: 'East"' },
+                          { k: 'outerWestIn',  l: 'West"' },
+                        ].map((sd) => (
+                          <div key={sd.k}>
+                            <label className="block text-[8px] font-bold text-slate-500">{sd.l}</label>
+                            <input
+                              type="number" min="0" max="36" step="0.5"
+                              value={ws[sd.k]}
+                              onChange={(e) => updateWs({ [sd.k]: Math.max(0, Number(e.target.value) || 0) })}
+                              className="w-full px-1 py-0.5 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[10px] font-black text-center"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Inner Partition Wall & Building Wall Height */}
+                  <div className="p-2 rounded-xl bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                    <div className="font-black text-slate-800 dark:text-stone-100 text-[9.5px]">
+                      {isTa ? 'உள் சுவர் & சுவர் உயரம்' : 'Inner Wall & Wall Height'}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[4.5, 6, 9].map((v) => (
+                        <button key={v} type="button"
+                          onClick={() => updateWs({ defaultInnerIn: v })}
+                          className={`py-1 rounded border text-[9px] font-black cursor-pointer ${Number(ws.defaultInnerIn) === v ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-stone-50 dark:bg-stone-900 border-stone-300 text-slate-700 dark:text-stone-200'}`}>
+                          {v}&quot;
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1 pt-1">
+                      <span className="text-[8.5px] font-bold text-slate-500 shrink-0">{isTa ? 'உயரம் (ft):' : 'Wall Ht (ft):'}</span>
+                      <input
+                        type="number" min="7" max="24" step="0.5"
+                        value={floorHeight}
+                        onChange={(e) => {
+                          const h = Math.max(7, Number(e.target.value) || 10);
+                          onUpdateFloorHeight?.(h);
+                          updateWs({ wallHeightFt: h });
+                        }}
+                        className="w-full px-1.5 py-0.5 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[10px] font-black text-center"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Compound Wall (Thickness + 4-Side Heights) */}
+                  <div className="p-2 rounded-xl bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-black text-slate-800 dark:text-stone-100 text-[9.5px]">{isTa ? 'சுற்றுச்சுவர்' : 'Compound Wall'}</span>
+                      <span className="text-[8.5px] font-bold text-emerald-700">{cw.totalPerimeterFt} Rft</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[4.5, 6, 9].map((v) => (
+                        <button key={v} type="button"
+                          onClick={() => updateWs({ compoundThicknessIn: v })}
+                          className={`py-0.5 rounded border text-[9px] font-black cursor-pointer ${Number(ws.compoundThicknessIn) === v ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-stone-50 dark:bg-stone-900 border-stone-300 text-slate-700 dark:text-stone-200'}`}>
+                          {v}&quot;
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1 pt-0.5">
+                      {[
+                        { k: 'compoundNorthH', l: `N Ht (${cw.northLen}')` },
+                        { k: 'compoundSouthH', l: `S Ht (${cw.southLen}')` },
+                        { k: 'compoundEastH',  l: `E Ht (${cw.eastLen}')` },
+                        { k: 'compoundWestH',  l: `W Ht (${cw.westLen}')` },
+                      ].map((sd) => (
+                        <div key={sd.k}>
+                          <label className="block text-[7.5px] font-bold text-slate-500">{sd.l}</label>
+                          <input
+                            type="number" min="2" max="15" step="0.5"
+                            value={ws[sd.k]}
+                            onChange={(e) => updateWs({ compoundUniformHeight: false, [sd.k]: Math.max(2, Number(e.target.value) || 5) })}
+                            className="w-full px-1 py-0.5 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[9.5px] font-black text-center"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Quick List of Merged / Shared Room Walls */}
+                  {sharedWallPairs.length > 0 && (
+                    <div className="p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-1.5">
+                      <div className="font-black text-indigo-900 dark:text-indigo-200 text-[9px]">
+                        {isTa ? `இணைந்த சுவர்கள் (${sharedWallPairs.length})` : `Merged / Shared Walls (${sharedWallPairs.length})`}
+                      </div>
+                      <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+                        {sharedWallPairs.map((pair) => (
+                          <div key={pair.pairKey} className="p-1 rounded bg-white dark:bg-stone-900 border border-indigo-200/70 space-y-1">
+                            <div className="text-[8.5px] font-bold text-slate-700 dark:text-stone-200 truncate">
+                              {(isTa ? pair.roomA.ta : pair.roomA.en)} ↔ {(isTa ? pair.roomB.ta : pair.roomB.en)}
+                            </div>
+                            <div className="grid grid-cols-3 gap-0.5">
+                              {[9, 4.5, 0].map((val) => (
+                                <button key={val} type="button"
+                                  onClick={() => applySharedWallThickness(pair, val)}
+                                  className={`py-0.5 rounded text-[8.5px] font-black border cursor-pointer ${Number(pair.thicknessIn) === val ? 'bg-amber-600 border-amber-600 text-white' : 'bg-stone-50 border-stone-300 text-slate-700'}`}>
+                                  {val === 0 ? '0"' : `${val}"`}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {toolTab === 'furniture' && (
               <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-2 gap-1.5">
@@ -3011,12 +3298,33 @@ export default function VastuFloorPlanDrawing({
           {/* ROTATABLE & MOVABLE WHOLE BUILDING GROUP */}
           <g transform={planRotation ? `rotate(${planRotation} ${bCx} ${bCy})` : undefined}>
 
-          {/* Built-Up House Footprint Shell (9" Double-Line Masonry Wall when Masonry Layer ON) */}
+          {/* Built-Up House Footprint Shell (True Outer-to-Outer when includeOuterInLength=false, or expanded outside when true) */}
           {layers.masonryWalls ? (
-            <g pointerEvents="none">
-              <rect x={bX - 3.2} y={bY - 3.2} width={bRectW + 6.4} height={bRectH + 6.4} fill={wholePlanMode ? '#D97706' : '#1E293B'} />
-              <rect x={bX} y={bY} width={bRectW} height={bRectH} fill="#FFFFFF" stroke={wholePlanMode ? '#B45309' : '#0F2340'} strokeWidth={wholePlanMode ? '2' : '1.2'} />
-            </g>
+            wallDims.includeOuterInLength ? (
+              <g pointerEvents="none">
+                <rect
+                  x={bX - wallWPx}
+                  y={bY - wallNPx}
+                  width={bRectW + wallWPx + wallEPx}
+                  height={bRectH + wallNPx + wallSPx}
+                  fill={wholePlanMode ? '#D97706' : '#1E293B'}
+                />
+                <rect x={bX} y={bY} width={bRectW} height={bRectH} fill="#FFFFFF" stroke={wholePlanMode ? '#B45309' : '#0F2340'} strokeWidth={wholePlanMode ? '2' : '1.1'} />
+              </g>
+            ) : (
+              <g pointerEvents="none">
+                <rect x={bX} y={bY} width={bRectW} height={bRectH} fill={wholePlanMode ? '#D97706' : '#1E293B'} />
+                <rect
+                  x={bX + wallWPx}
+                  y={bY + wallNPx}
+                  width={Math.max(20, bRectW - wallWPx - wallEPx)}
+                  height={Math.max(20, bRectH - wallNPx - wallSPx)}
+                  fill="#FFFFFF"
+                  stroke={wholePlanMode ? '#B45309' : '#0F2340'}
+                  strokeWidth={wholePlanMode ? '1.8' : '0.9'}
+                />
+              </g>
+            )
           ) : (
             <rect x={bX} y={bY} width={bRectW} height={bRectH} fill="#FFFFFF" stroke={wholePlanMode ? '#D97706' : '#0F2340'} strokeWidth="2.4" />
           )}
@@ -3062,22 +3370,50 @@ export default function VastuFloorPlanDrawing({
             </g>
           )}
 
-          {/* Outer Engineering Dimension Chains (Top & Left Built-Up Span with Architectural Tick Marks) */}
-          {layers.dimensions && (
-            <g pointerEvents="none">
-              {/* Top Horizontal Built-Up Dimension Chain */}
-              <line x1={bX} y1={bY - 12} x2={bX + bRectW} y2={bY - 12} stroke="#0F2340" strokeWidth="0.9" />
-              <line x1={bX} y1={bY - 15} x2={bX} y2={bY - 9} stroke="#0F2340" strokeWidth="1.1" />
-              <line x1={bX + bRectW} y1={bY - 15} x2={bX + bRectW} y2={bY - 9} stroke="#0F2340" strokeWidth="1.1" />
-              <rect x={bX + bRectW / 2 - 22} y={bY - 17} width="44" height="10" rx="2" fill="#FFFDF8" />
-              <text x={bX + bRectW / 2} y={bY - 9.8} textAnchor="middle" fontSize="6.8" fontWeight="900" fill="#0F2340">{`${buildW}'-0"`}</text>
-              {/* Left Vertical Built-Up Dimension Chain */}
-              <line x1={bX - 11} y1={bY} x2={bX - 11} y2={bY + bRectH} stroke="#0F2340" strokeWidth="0.9" />
-              <line x1={bX - 14} y1={bY} x2={bX - 8} y2={bY} stroke="#0F2340" strokeWidth="1.1" />
-              <line x1={bX - 14} y1={bY + bRectH} x2={bX - 8} y2={bY + bRectH} stroke="#0F2340" strokeWidth="1.1" />
-              <text x={bX - 15} y={bY + bRectH / 2} textAnchor="middle" fontSize="6.8" fontWeight="900" fill="#0F2340" transform={`rotate(-90 ${bX - 15} ${bY + bRectH / 2})`}>{`${buildH}'-0"`}</text>
-            </g>
-          )}
+          {/* Outer Engineering Dimension Chains (Outer-to-Outer Length & Breadth INCLUDING Outer Wall Inches!) */}
+          {layers.dimensions && (() => {
+            const dimX1 = wallDims.includeOuterInLength ? bX - wallWPx : bX;
+            const dimX2 = wallDims.includeOuterInLength ? bX + bRectW + wallEPx : bX + bRectW;
+            const dimYTop = (wallDims.includeOuterInLength ? bY - wallNPx : bY) - 10;
+            const dimY1 = wallDims.includeOuterInLength ? bY - wallNPx : bY;
+            const dimY2 = wallDims.includeOuterInLength ? bY + bRectH + wallSPx : bY + bRectH;
+            const dimXLeft = (wallDims.includeOuterInLength ? bX - wallWPx : bX) - 10;
+            const topText = `${wallDims.labelOuterW} (${wallDims.wallNoteW})`;
+            const leftText = `${wallDims.labelOuterH} (${wallDims.wallNoteH})`;
+            return (
+              <g pointerEvents="none">
+                {/* Top Horizontal Built-Up Dimension Chain (incl. West & East Outer Wall Inches) */}
+                <line x1={dimX1} y1={dimYTop} x2={dimX2} y2={dimYTop} stroke="#0F2340" strokeWidth="0.95" />
+                <line x1={dimX1} y1={dimYTop - 3} x2={dimX1} y2={dimYTop + 3} stroke="#0F2340" strokeWidth="1.15" />
+                <line x1={dimX2} y1={dimYTop - 3} x2={dimX2} y2={dimYTop + 3} stroke="#0F2340" strokeWidth="1.15" />
+                <rect x={(dimX1 + dimX2) / 2 - 48} y={dimYTop - 5.5} width="96" height="10.5" rx="2" fill="#FFFDF8" />
+                <text x={(dimX1 + dimX2) / 2} y={dimYTop + 2.2} textAnchor="middle" fontSize="6.4" fontWeight="900" fill="#0F2340">{topText}</text>
+                {/* Left Vertical Built-Up Dimension Chain (incl. North & South Outer Wall Inches) */}
+                <line x1={dimXLeft} y1={dimY1} x2={dimXLeft} y2={dimY2} stroke="#0F2340" strokeWidth="0.95" />
+                <line x1={dimXLeft - 3} y1={dimY1} x2={dimXLeft + 3} y2={dimY1} stroke="#0F2340" strokeWidth="1.15" />
+                <line x1={dimXLeft - 3} y1={dimY2} x2={dimXLeft + 3} y2={dimY2} stroke="#0F2340" strokeWidth="1.15" />
+                <text x={dimXLeft - 4.5} y={(dimY1 + dimY2) / 2} textAnchor="middle" fontSize="6.4" fontWeight="900" fill="#0F2340" transform={`rotate(-90 ${dimXLeft - 4.5} ${(dimY1 + dimY2) / 2})`}>{leftText}</text>
+                {/* Live N-S Remaining Clear Free Space Callout inside Open Space (accounting for outer + deduplicated inner walls!) */}
+                {wallAudit.ns.chainRooms.length > 0 && wallAudit.ns.remainingFreeFt > 0.25 && wallAudit.ns.freeGapEndFt > wallAudit.ns.freeGapStartFt + 0.5 && (() => {
+                  const gx = bX + Math.min(buildW - 2, Math.max(2, wallAudit.ns.samplePos || 3)) * pxPerFt;
+                  const gy1 = bY + wallAudit.ns.freeGapStartFt * pxPerFt;
+                  const gy2 = bY + wallAudit.ns.freeGapEndFt * pxPerFt;
+                  const gMidY = (gy1 + gy2) / 2;
+                  return (
+                    <g>
+                      <line x1={gx} y1={gy1 + 2} x2={gx} y2={gy2 - 2} stroke="#059669" strokeWidth="1.1" strokeDasharray="2.5 2" />
+                      <line x1={gx - 3} y1={gy1 + 2} x2={gx + 3} y2={gy1 + 2} stroke="#059669" strokeWidth="1.1" />
+                      <line x1={gx - 3} y1={gy2 - 2} x2={gx + 3} y2={gy2 - 2} stroke="#059669" strokeWidth="1.1" />
+                      <rect x={gx - 28} y={gMidY - 6} width="56" height="12" rx="3" fill="#ECFDF5" stroke="#059669" strokeWidth="0.8" />
+                      <text x={gx} y={gMidY + 2.2} textAnchor="middle" fontSize="5.8" fontWeight="900" fill="#047857">
+                        {`Free: ${formatFeetInches(wallAudit.ns.remainingFreeFt)}`}
+                      </text>
+                    </g>
+                  );
+                })()}
+              </g>
+            );
+          })()}
 
           {/* 4-Side Balcony Projections (Upper / Duplex Floors) */}
           {balconies && (
@@ -3487,6 +3823,52 @@ export default function VastuFloorPlanDrawing({
                   </g>
                 )}
               </g>
+            );
+          })}
+
+          {/* True-Thickness Solid Masonry Partition Bands in Shared Wall Gaps (Counted Once — 4.5" or 9") */}
+          {layers.masonryWalls && sharedWallPairs.map((pair) => {
+            if (!pair.thicknessIn || pair.thicknessIn <= 0 || pair.actualGapFt <= 0.05) return null;
+            const a = pair.roomA;
+            const b = pair.roomB;
+            const isHoriz = pair.sideOnA === 'south' || pair.sideOnA === 'north';
+            if (isHoriz) {
+              const x1 = Math.max(a.xFt, b.xFt);
+              const x2 = Math.min(a.xFt + a.wFt, b.xFt + b.wFt);
+              const topRm = a.yFt < b.yFt ? a : b;
+              const botRm = a.yFt < b.yFt ? b : a;
+              const wy1 = topRm.yFt + topRm.hFt;
+              const wy2 = botRm.yFt;
+              if (x2 <= x1 || wy2 <= wy1) return null;
+              return (
+                <rect
+                  key={`swband-${pair.pairKey}`}
+                  x={bX + x1 * pxPerFt}
+                  y={bY + wy1 * pxPerFt}
+                  width={(x2 - x1) * pxPerFt}
+                  height={Math.max(2, (wy2 - wy1) * pxPerFt)}
+                  fill="#334155"
+                  pointerEvents="none"
+                />
+              );
+            }
+            const y1 = Math.max(a.yFt, b.yFt);
+            const y2 = Math.min(a.yFt + a.hFt, b.yFt + b.hFt);
+            const leftRm = a.xFt < b.xFt ? a : b;
+            const rightRm = a.xFt < b.xFt ? b : a;
+            const wx1 = leftRm.xFt + leftRm.wFt;
+            const wx2 = rightRm.xFt;
+            if (y2 <= y1 || wx2 <= wx1) return null;
+            return (
+              <rect
+                key={`swband-${pair.pairKey}`}
+                x={bX + wx1 * pxPerFt}
+                y={bY + y1 * pxPerFt}
+                width={Math.max(2, (wx2 - wx1) * pxPerFt)}
+                height={(y2 - y1) * pxPerFt}
+                fill="#334155"
+                pointerEvents="none"
+              />
             );
           })}
 
@@ -4659,7 +5041,9 @@ export default function VastuFloorPlanDrawing({
                           {isTa ? '4 பக்க சுவர் தடிமன் (N/S/E/W)' : '4-Side Room Walls (N/S/E/W)'}
                         </span>
                         <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
-                          {isTa ? `உள்: ${carpet.innerW}'×${carpet.innerH}'` : `Inner: ${carpet.innerW}'×${carpet.innerH}' (${carpet.carpetSqFt}sf)`}
+                          {isTa
+                            ? `உள்: ${formatFeetInches(carpet.innerW)}×${formatFeetInches(carpet.innerH)}`
+                            : `Inner: ${formatFeetInches(carpet.innerW)}×${formatFeetInches(carpet.innerH)} (${carpet.carpetSqFt}sf)`}
                         </span>
                       </div>
                       <div className="grid grid-cols-4 gap-1">
@@ -5353,6 +5737,64 @@ export default function VastuFloorPlanDrawing({
                     />
                   </div>
                 </div>
+                {/* Quick Wall Thickness & Outer-Wall-Included Design Length in Right Sidebar */}
+                {onUpdateWallSpecs && (() => {
+                  const ws = normalizeWallSpecs(wallSpecs);
+                  return (
+                    <div className="p-2 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-800 space-y-1.5">
+                      <div className="flex items-center justify-between text-[9.5px] font-black text-amber-950 dark:text-amber-200">
+                        <span>{isTa ? 'சுவர் தடிமன் & நீளம்' : 'Walls & Total Length'}</span>
+                        <button
+                          type="button"
+                          onClick={() => setToolTab('walls')}
+                          className="text-[8.5px] text-indigo-700 dark:text-indigo-300 underline cursor-pointer"
+                        >
+                          {isTa ? 'முழு அமைப்பு' : 'All Wall Settings'}
+                        </button>
+                      </div>
+                      <div className="text-[10px] font-black text-slate-900 dark:text-stone-100">
+                        {wallDims.labelOuterW} × {wallDims.labelOuterH}
+                        <span className="ml-1 text-[8.5px] font-bold text-amber-800 dark:text-amber-300">({wallDims.totalOuterAreaSqFt} sf)</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1">
+                        <div>
+                          <label className="block text-[8px] font-bold text-slate-500">{isTa ? 'வெளிச் சுவர்"' : 'Outer Wall"'}</label>
+                          <select
+                            value={ws.outerIn}
+                            onChange={(e) => {
+                              const v = Number(e.target.value);
+                              onBeforeCommit?.();
+                              onUpdateWallSpecs((prev) => ({ ...normalizeWallSpecs(prev), outerUniform: true, outerIn: v, outerNorthIn: v, outerSouthIn: v, outerEastIn: v, outerWestIn: v }));
+                            }}
+                            className="w-full px-1 py-0.5 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-[10px] font-black"
+                          >
+                            <option value={9}>9&quot; Outer</option>
+                            <option value={6}>6&quot; Outer</option>
+                            <option value={4.5}>4.5&quot; Outer</option>
+                            <option value={11.5}>11.5&quot; Outer</option>
+                            <option value={13.5}>13.5&quot; Outer</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[8px] font-bold text-slate-500">{isTa ? 'உள் சுவர்"' : 'Inner Wall"'}</label>
+                          <select
+                            value={ws.defaultInnerIn}
+                            onChange={(e) => {
+                              const v = Number(e.target.value);
+                              onBeforeCommit?.();
+                              onUpdateWallSpecs((prev) => ({ ...normalizeWallSpecs(prev), defaultInnerIn: v }));
+                            }}
+                            className="w-full px-1 py-0.5 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-[10px] font-black"
+                          >
+                            <option value={4.5}>4.5&quot; Inner</option>
+                            <option value={6}>6&quot; Inner</option>
+                            <option value={9}>9&quot; Inner</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
                 {onUpdateFloorHeight && (
                   <div>
                     <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'தள உயரம் (ft)' : 'Floor Height (ft)'}</label>
@@ -5429,10 +5871,10 @@ export default function VastuFloorPlanDrawing({
             <div className="text-slate-600 dark:text-stone-300">N:{setbacks.north}' • E:{setbacks.east}' • S:{setbacks.south}' • W:{setbacks.west}'</div>
           </div>
           <div className="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40">
-            <div className="font-black text-amber-900 dark:text-amber-200">{isTa ? 'கட்டிட மனையடி' : 'Built-Up Manaiyadi'}</div>
+            <div className="font-black text-amber-900 dark:text-amber-200">{isTa ? 'கட்டிட அளவு (வெளிச் சுவருடன்)' : 'Built-Up (incl. Outer Walls)'}</div>
             <div className="text-slate-700 dark:text-stone-300 flex items-center gap-1">
-              {plan.buildLenPalan.good && plan.buildBrPalan.good ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <AlertTriangle className="w-3 h-3 text-amber-600" />}
-              <span>{buildW}' ({plan.buildLenPalan.good ? '✓' : '!'}) × {buildH}' ({plan.buildBrPalan.good ? '✓' : '!'})</span>
+              {plan.buildLenPalan.good && plan.buildBrPalan.good ? <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" /> : <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />}
+              <span>{wallDims.labelOuterW} × {wallDims.labelOuterH} ({wallDims.totalOuterAreaSqFt} sq.ft)</span>
             </div>
           </div>
           <div className="p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/40">

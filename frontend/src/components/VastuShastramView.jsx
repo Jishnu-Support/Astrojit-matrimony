@@ -40,6 +40,7 @@ import {
   DEFAULT_WALL_SPECS,
   normalizeWallSpecs,
   computeCompoundWallSummary,
+  computeOuterWallDesignDims,
 } from '../utils/vastuWallEngine';
 import VastuFloorPlanDrawing from './VastuFloorPlanDrawing';
 import { printElementById } from '../utils/printHelper';
@@ -1596,6 +1597,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
           {/* Wall Thickness (Outer 4-Side + Inner Default), Building Wall Height & Compound Wall (Thickness, Height & All 4 Sides Length) */}
           {(() => {
             const cwSummary = computeCompoundWallSummary(plotNorth, plotSouth, plotEast, plotWest, wallSpecs);
+            const designDims = computeOuterWallDesignDims(safeBuildL, safeBuildB, wallSpecs);
             const sharedCount = Object.keys(wallSpecs?.sharedWalls || {}).length;
             return (
               <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 space-y-2.5">
@@ -1606,6 +1608,11 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                       : 'Outer & Inner Wall Thickness, Building Wall Height & Compound Wall Specs'}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white">
+                      {isTa
+                        ? `வெளிச் சுவருடன்: ${designDims.labelOuterW} × ${designDims.labelOuterH} (${designDims.totalOuterAreaSqFt} ச.அடி)`
+                        : `Incl. Outer Walls: ${designDims.labelOuterW} × ${designDims.labelOuterH} (${designDims.totalOuterAreaSqFt} sq.ft)`}
+                    </span>
                     <span className="px-2 py-0.5 rounded-full bg-white dark:bg-stone-900 border border-amber-300 text-amber-900 dark:text-amber-200">
                       {isTa ? `சுற்றுச்சுவர் நீளம்: ${cwSummary.totalPerimeterFt} அடி` : `Compound Run: ${cwSummary.totalPerimeterFt} Rft (${cwSummary.areaSqFt} sq.ft)`}
                     </span>
@@ -2420,6 +2427,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
         {/* 1B. Structural Wall Thickness, Setback & Compound Wall Specification Table (Screen + A4 Print) */}
         {hasValidDimensions && (() => {
           const cw = computeCompoundWallSummary(safePlotN, safePlotS, safePlotE, safePlotW, wallSpecs);
+          const designDims = computeOuterWallDesignDims(safeBuildL, safeBuildB, wallSpecs);
           const ws = normalizeWallSpecs(wallSpecs);
           const outerLabel = ws.outerUniform
             ? `${ws.outerIn}" Uniform (N/S/E/W)`
@@ -2434,7 +2442,9 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                     : 'Wall Thickness, Setback, Height & Compound Wall Specifications'}
                 </h4>
                 <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300">
-                  {isTa ? `கட்டிட உயரம்: ${Number(floorHeight) || 10.5} அடி` : `Building Wall Height: ${Number(floorHeight) || 10.5} ft`}
+                  {isTa
+                    ? `வெளிச் சுவருடன்: ${designDims.labelOuterW} × ${designDims.labelOuterH} (${designDims.totalOuterAreaSqFt} ச.அடி) • உயரம்: ${Number(floorHeight) || 10.5} அடி`
+                    : `Total incl. Outer Walls: ${designDims.labelOuterW} × ${designDims.labelOuterH} (${designDims.totalOuterAreaSqFt} sq.ft) • Wall Ht: ${Number(floorHeight) || 10.5} ft`}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
