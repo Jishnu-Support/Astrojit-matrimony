@@ -64,6 +64,19 @@ export const API = {
   changePassword: (data) => apiRequest('/user/change-password', 'POST', data),
   updateUserSettings: (settings) => apiRequest('/user/settings', 'PUT', { settings }),
 
+  // Global World City Search (Tier 2: 250 countries, 148,000+ cities)
+  searchGlobalCities: async (query = '', limit = 25, signal = undefined) => {
+    const qs = new URLSearchParams();
+    if (query) qs.set('q', query);
+    if (limit) qs.set('limit', String(limit));
+    const res = await fetch(`${API_BASE}/geo/search?${qs.toString()}`, {
+      method: 'GET',
+      signal,
+    });
+    if (!res.ok) throw new Error(`Global city search failed (${res.status})`);
+    return res.json();
+  },
+
   // Daily Panchangam
   getPanchangam: (date, params = {}) => {
     const qs = new URLSearchParams();

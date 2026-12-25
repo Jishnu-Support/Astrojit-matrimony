@@ -87,6 +87,7 @@ import { DEFAULT_LETTERHEAD_TA, DEFAULT_LETTERHEAD_EN, EMPTY_LETTERHEAD, getInit
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 import { GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
+import GlobalCitySearchInput from '../components/GlobalCitySearchInput';
 
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -133,8 +134,12 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     dob: '',
     dobTime: '',
     dobPlace: '',
+    state: '',
+    country: '',
     lat: 11.6643,
-    lon: 78.1460
+    lon: 78.1460,
+    utcOffset: 5.5,
+    coordLocked: false,
   });
 
   // Automatically use searched/selected active client in Matchmaking when loaded
@@ -156,13 +161,22 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         dobTime: manualPerson1Details.dobTime || '12:00',
         city: manualPerson1Details.dobPlace || 'Salem',
         placeName: manualPerson1Details.dobPlace || 'Salem',
-        lat: manualPerson1Details.lat || 11.6643,
-        lon: manualPerson1Details.lon || 78.1460
+        lat: Number.isFinite(Number(manualPerson1Details.lat)) ? Number(manualPerson1Details.lat) : 11.6643,
+        lon: Number.isFinite(Number(manualPerson1Details.lon)) ? Number(manualPerson1Details.lon) : 78.1460,
+        utcOffset: Number.isFinite(Number(manualPerson1Details.utcOffset)) ? Number(manualPerson1Details.utcOffset) : 5.5,
       });
     } catch {
       return null;
     }
-  }, [manualPerson1Details.dob, manualPerson1Details.dobTime, manualPerson1Details.dobPlace, manualPerson1Details.name]);
+  }, [
+    manualPerson1Details.dob,
+    manualPerson1Details.dobTime,
+    manualPerson1Details.dobPlace,
+    manualPerson1Details.name,
+    manualPerson1Details.lat,
+    manualPerson1Details.lon,
+    manualPerson1Details.utcOffset,
+  ]);
 
   const [partnerDetails, setPartnerDetails] = useState({
     name: '',
@@ -170,8 +184,12 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     dob: '',
     dobTime: '',
     dobPlace: '',
+    state: '',
+    country: '',
     lat: 13.0827,
-    lon: 80.2707
+    lon: 80.2707,
+    utcOffset: 5.5,
+    coordLocked: false,
   });
 
   // Calculate live Thirukanitha Horoscope for partner only after all details are entered
@@ -186,26 +204,30 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         dobTime: partnerDetails.dobTime || '12:00',
         city: partnerDetails.dobPlace || 'Chennai',
         placeName: partnerDetails.dobPlace || 'Chennai',
-        lat: partnerDetails.lat || 13.0827,
-        lon: partnerDetails.lon || 80.2707
+        lat: Number.isFinite(Number(partnerDetails.lat)) ? Number(partnerDetails.lat) : 13.0827,
+        lon: Number.isFinite(Number(partnerDetails.lon)) ? Number(partnerDetails.lon) : 80.2707,
+        utcOffset: Number.isFinite(Number(partnerDetails.utcOffset)) ? Number(partnerDetails.utcOffset) : 5.5,
       });
     } catch {
       return null;
     }
-  }, [partnerDetails.dob, partnerDetails.dobTime, partnerDetails.dobPlace, partnerDetails.name]);
+  }, [
+    partnerDetails.dob,
+    partnerDetails.dobTime,
+    partnerDetails.dobPlace,
+    partnerDetails.name,
+    partnerDetails.lat,
+    partnerDetails.lon,
+    partnerDetails.utcOffset,
+  ]);
 
   // 12-Hour Time States for Matchmaking (same as in Horoscope)
   const [p1TimeState, setP1TimeState] = useState({ hour: '10', minute: '30', second: '00', period: 'AM' });
   const [p2TimeState, setP2TimeState] = useState({ hour: '09', minute: '15', second: '00', period: 'AM' });
 
-  // Place Autocomplete States for Matchmaking (same as in Horoscope)
+  // Worldwide Birth City / Place inputs for Matchmaking
   const [p1CityInput, setP1CityInput] = useState('');
-  const [showP1CityDropdown, setShowP1CityDropdown] = useState(false);
-  const p1CityBoxRef = useRef(null);
-
   const [p2CityInput, setP2CityInput] = useState('');
-  const [showP2CityDropdown, setShowP2CityDropdown] = useState(false);
-  const p2CityBoxRef = useRef(null);
 
   const updateP1TimePart = (field, val) => {
     const next = { ...p1TimeState, [field]: val };
@@ -287,8 +309,10 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     const t24 = to24HourTime(parsedTime.hour, parsedTime.minute, parsedTime.second, parsedTime.period);
     const t12 = `${parsedTime.hour}:${parsedTime.minute}:${parsedTime.second} ${parsedTime.period}`;
     const place = cl.placeName || cl.dobPlace || cl.city || 'Chennai';
-    const latVal = Number(cl.lat) || 13.0827;
-    const lonVal = Number(cl.lon) || 80.2707;
+    const latVal = Number.isFinite(Number(cl.lat ?? cl.latitude)) ? Number(cl.lat ?? cl.latitude) : 13.0827;
+    const lonVal = Number.isFinite(Number(cl.lon ?? cl.longitude)) ? Number(cl.lon ?? cl.longitude) : 80.2707;
+    const tzVal = Number.isFinite(Number(cl.utcOffset)) ? Number(cl.utcOffset) : 5.5;
+    const hasSavedCoords = Number.isFinite(Number(cl.lat ?? cl.latitude)) && Number.isFinite(Number(cl.lon ?? cl.longitude));
 
     if (side === 'p1') {
       setPerson1Mode('manual');
@@ -302,8 +326,12 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         dobTime: t24,
         dobTime12: t12,
         dobPlace: place,
+        state: cl.state || '',
+        country: cl.country || '',
         lat: latVal,
         lon: lonVal,
+        utcOffset: tzVal,
+        coordLocked: hasSavedCoords,
       }));
       setP1ClientQuery(cl.name || '');
       setShowP1ClientDropdown(false);
@@ -317,23 +345,21 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         dobTime: t24,
         dobTime12: t12,
         dobPlace: place,
+        state: cl.state || '',
+        country: cl.country || '',
         lat: latVal,
         lon: lonVal,
+        utcOffset: tzVal,
+        coordLocked: hasSavedCoords,
       }));
       setP2ClientQuery(cl.name || '');
       setShowP2ClientDropdown(false);
     }
   };
 
-  // Close city & client autocomplete dropdowns on click outside
+  // Close client autocomplete dropdowns on click outside
   useEffect(() => {
     function handleClickOutside(e) {
-      if (p1CityBoxRef.current && !p1CityBoxRef.current.contains(e.target)) {
-        setShowP1CityDropdown(false);
-      }
-      if (p2CityBoxRef.current && !p2CityBoxRef.current.contains(e.target)) {
-        setShowP2CityDropdown(false);
-      }
       if (p1ClientBoxRef.current && !p1ClientBoxRef.current.contains(e.target)) {
         setShowP1ClientDropdown(false);
       }
@@ -344,26 +370,6 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // Filtered cities for Person 1 (strictly Tamil Nadu by default, matching state)
-  const p1CitySuggestions = React.useMemo(() => {
-    const q = (p1CityInput || '').trim().toLowerCase();
-    const tnCities = GEO_DATA['India']?.['Tamil Nadu'] || [];
-    if (!q) return tnCities.slice(0, 15);
-    const starts = tnCities.filter(c => (c.name || '').toLowerCase().startsWith(q));
-    const contains = tnCities.filter(c => !(c.name || '').toLowerCase().startsWith(q) && (c.name || '').toLowerCase().includes(q));
-    return [...starts, ...contains].slice(0, 30);
-  }, [p1CityInput]);
-
-  // Filtered cities for Partner (strictly Tamil Nadu by default, matching state)
-  const p2CitySuggestions = React.useMemo(() => {
-    const q = (p2CityInput || '').trim().toLowerCase();
-    const tnCities = GEO_DATA['India']?.['Tamil Nadu'] || [];
-    if (!q) return tnCities.slice(0, 15);
-    const starts = tnCities.filter(c => (c.name || '').toLowerCase().startsWith(q));
-    const contains = tnCities.filter(c => !(c.name || '').toLowerCase().startsWith(q) && (c.name || '').toLowerCase().includes(q));
-    return [...starts, ...contains].slice(0, 30);
-  }, [p2CityInput]);
   const [activeClientMatchReport, setActiveClientMatchReport] = useState(null);
   const [calculatingActiveMatch, setCalculatingActiveMatch] = useState(false);
   const [standaloneStarMatch, setStandaloneStarMatch] = useState(null);
@@ -392,8 +398,12 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       dob: '',
       dobTime: '',
       dobPlace: '',
+      state: '',
+      country: '',
       lat: 13.0827,
-      lon: 80.2707
+      lon: 80.2707,
+      utcOffset: 5.5,
+      coordLocked: false,
     });
     setManualPerson1Details({
       name: '',
@@ -401,8 +411,12 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       dob: '',
       dobTime: '',
       dobPlace: '',
+      state: '',
+      country: '',
       lat: 11.6643,
-      lon: 78.1460
+      lon: 78.1460,
+      utcOffset: 5.5,
+      coordLocked: false,
     });
     setP1CityInput('');
     setP2CityInput('');
@@ -1112,8 +1126,11 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
             dobTime12: details.dobTime12 || '',
             dobPlace: cPlace || 'Salem',
             city: cPlace || 'Salem',
-            latitude: details.lat ? String(details.lat) : '',
-            longitude: details.lon ? String(details.lon) : '',
+            state: details.state || '',
+            country: details.country || '',
+            latitude: Number.isFinite(Number(details.lat)) ? String(details.lat) : '',
+            longitude: Number.isFinite(Number(details.lon)) ? String(details.lon) : '',
+            utcOffset: Number.isFinite(Number(details.utcOffset)) ? Number(details.utcOffset) : 5.5,
             clientCategory: 'matchmaking',
           });
           return true;
@@ -1157,8 +1174,9 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
             dob: manualPerson1Details.dob,
             dobTime: manualPerson1Details.dobTime || '12:00',
             dobPlace: manualPerson1Details.dobPlace || 'Salem',
-            lat: manualPerson1Details.lat || 11.6643,
-            lon: manualPerson1Details.lon || 78.1460,
+            lat: Number.isFinite(Number(manualPerson1Details.lat)) ? Number(manualPerson1Details.lat) : 11.6643,
+            lon: Number.isFinite(Number(manualPerson1Details.lon)) ? Number(manualPerson1Details.lon) : 78.1460,
+            utcOffset: Number.isFinite(Number(manualPerson1Details.utcOffset)) ? Number(manualPerson1Details.utcOffset) : 5.5,
             starNakshatra: p1Nak,
             nakshatra: p1Nak,
             moonSign: p1Rasi,
@@ -1171,8 +1189,9 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
             dob: activeBirthData.dob,
             dobTime: activeBirthData.dobTime || '10:30',
             dobPlace: activeBirthData.city || activeBirthData.placeName || 'Salem',
-            lat: activeBirthData.lat || 11.6643,
-            lon: activeBirthData.lon || 78.1460,
+            lat: Number.isFinite(Number(activeBirthData.lat)) ? Number(activeBirthData.lat) : 11.6643,
+            lon: Number.isFinite(Number(activeBirthData.lon)) ? Number(activeBirthData.lon) : 78.1460,
+            utcOffset: Number.isFinite(Number(activeBirthData.utcOffset)) ? Number(activeBirthData.utcOffset) : 5.5,
             starNakshatra: p1Nak,
             nakshatra: p1Nak,
             moonSign: p1Rasi,
@@ -1186,8 +1205,9 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
         dob: partnerDetails.dob,
         dobTime: partnerDetails.dobTime || '12:00',
         dobPlace: partnerDetails.dobPlace || 'Chennai',
-        lat: partnerDetails.lat || 13.0827,
-        lon: partnerDetails.lon || 80.2707,
+        lat: Number.isFinite(Number(partnerDetails.lat)) ? Number(partnerDetails.lat) : 13.0827,
+        lon: Number.isFinite(Number(partnerDetails.lon)) ? Number(partnerDetails.lon) : 80.2707,
+        utcOffset: Number.isFinite(Number(partnerDetails.utcOffset)) ? Number(partnerDetails.utcOffset) : 5.5,
         starNakshatra: partnerNak,
         nakshatra: partnerNak,
         moonSign: partnerRasi,
@@ -1238,8 +1258,9 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
             name: manualPerson1Details.name.trim(),
             dob: manualPerson1Details.dob,
             dobTime: manualPerson1Details.dobTime || '12:00',
-            lat: manualPerson1Details.lat || 11.6643,
-            lon: manualPerson1Details.lon || 78.1460,
+            lat: Number.isFinite(Number(manualPerson1Details.lat)) ? Number(manualPerson1Details.lat) : 11.6643,
+            lon: Number.isFinite(Number(manualPerson1Details.lon)) ? Number(manualPerson1Details.lon) : 78.1460,
+            utcOffset: Number.isFinite(Number(manualPerson1Details.utcOffset)) ? Number(manualPerson1Details.utcOffset) : 5.5,
             starNakshatra: p1Nak,
             moonSign: p1Rasi,
             pada: p1Pada
@@ -1248,8 +1269,9 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
             name: activeBirthData.name || 'Client',
             dob: activeBirthData.dob,
             dobTime: activeBirthData.dobTime || '10:30',
-            lat: activeBirthData.lat || 11.6643,
-            lon: activeBirthData.lon || 78.1460,
+            lat: Number.isFinite(Number(activeBirthData.lat)) ? Number(activeBirthData.lat) : 11.6643,
+            lon: Number.isFinite(Number(activeBirthData.lon)) ? Number(activeBirthData.lon) : 78.1460,
+            utcOffset: Number.isFinite(Number(activeBirthData.utcOffset)) ? Number(activeBirthData.utcOffset) : 5.5,
             starNakshatra: p1Nak,
             moonSign: p1Rasi,
             pada: p1Pada
@@ -3128,85 +3150,48 @@ Shubham Bhavatu! 🙏`;
                             </div>
                           </div>
 
-                          {/* Birth City / Place - Search by letter autocomplete (same as in Horoscope) */}
-                          <div ref={p1CityBoxRef} className="relative">
+                          {/* Birth City / Place - Worldwide Global Search (250 countries, 148,000+ cities) */}
+                          <div>
                             <label className="text-[10px] uppercase font-bold text-slate-600 dark:text-stone-400 block mb-0.5">
                               <MapPin className={`w-3 h-3 inline mr-1 ${!isP1Male ? 'text-rose-600' : 'text-indigo-600'}`} />
-                              {lang === 'ta' ? 'பிறந்த இடம் (City / Place)' : 'Birth City / Place'}
+                              {lang === 'ta' ? 'பிறந்த இடம் (உலகளாவிய நகரம்)' : 'Birth City / Place (Worldwide)'}
                             </label>
-                            <div className="relative">
-                              <input
-                                type="text"
-                                value={p1CityInput}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setP1CityInput(val);
-                                  setManualPerson1Details(prev => ({ ...prev, dobPlace: val }));
-                                  setShowP1CityDropdown(true);
-
-                                  const exact = (GEO_DATA['India']?.['Tamil Nadu'] || []).find(c => c.name.toLowerCase() === val.trim().toLowerCase());
-                                  if (exact) {
-                                    setManualPerson1Details(prev => ({
-                                      ...prev,
-                                      dobPlace: exact.name,
-                                      lat: exact.latDec !== undefined ? exact.latDec : exact.lat,
-                                      lon: exact.lonDec !== undefined ? exact.lonDec : exact.lon
-                                    }));
-                                  }
-                                }}
-                                onFocus={() => setShowP1CityDropdown(true)}
-                                placeholder={lang === 'ta' ? 'ஊர் பெயர் தட்டச்சு செய்க...' : 'Type city name...'}
-                                className={`w-full bg-white dark:bg-[#1E1815] border rounded-lg px-2.5 py-1.5 pr-7 text-xs text-slate-900 dark:text-stone-100 font-medium focus:outline-none placeholder:text-slate-400 ${
-                                  !isP1Male ? 'border-rose-200 dark:border-rose-800/50 focus:border-rose-400' : 'border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-400'
-                                }`}
-                                autoComplete="off"
-                              />
-                              {p1CityInput && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setP1CityInput('');
-                                    setManualPerson1Details(prev => ({ ...prev, dobPlace: '' }));
-                                    setShowP1CityDropdown(true);
-                                  }}
-                                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 text-xs font-bold cursor-pointer"
-                                  title="Clear"
-                                >
-                                  ✕
-                                </button>
-                              )}
-                            </div>
-
-                            {showP1CityDropdown && p1CitySuggestions.length > 0 && (
-                              <div className={`absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border rounded-xl shadow-xl z-20 max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800 ${
-                                !isP1Male ? 'border-rose-200 dark:border-rose-800/50' : 'border-indigo-200 dark:border-indigo-800/50'
-                              }`}>
-                                {p1CitySuggestions.map((item, idx) => (
-                                  <button
-                                    key={`${item.name}-${idx}`}
-                                    type="button"
-                                    onClick={() => {
-                                      setP1CityInput(item.name);
-                                      setManualPerson1Details(prev => ({
-                                        ...prev,
-                                        dobPlace: item.name,
-                                        lat: item.latDec !== undefined ? item.latDec : item.lat,
-                                        lon: item.lonDec !== undefined ? item.lonDec : item.lon
-                                      }));
-                                      setShowP1CityDropdown(false);
-                                    }}
-                                    className={`w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between cursor-pointer ${
-                                      !isP1Male ? 'hover:bg-rose-50' : 'hover:bg-indigo-50'
-                                    }`}
-                                  >
-                                    <span className="font-semibold text-slate-900 dark:text-stone-100">{item.name}</span>
-                                    <span className="text-[10px] font-mono text-slate-400">
-                                      ({typeof item.latDec === 'number' ? item.latDec.toFixed(2) : item.lat}°, {typeof item.lonDec === 'number' ? item.lonDec.toFixed(2) : item.lon}°)
-                                    </span>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
+                            <GlobalCitySearchInput
+                              value={p1CityInput}
+                              lat={manualPerson1Details.lat}
+                              lon={manualPerson1Details.lon}
+                              utcOffset={manualPerson1Details.utcOffset}
+                              state={manualPerson1Details.state}
+                              country={manualPerson1Details.country}
+                              coordLocked={manualPerson1Details.coordLocked}
+                              accent={!isP1Male ? 'rose' : 'indigo'}
+                              lang={lang}
+                              placeholder={lang === 'ta' ? 'உலகில் எந்த ஊரையும் தேடுங்கள் (எ.கா. Hosur, Dubai, London)...' : 'Search any city worldwide (Hosur, Dubai, London)...'}
+                              inputClassName={`w-full bg-white dark:bg-[#1E1815] border rounded-lg px-2.5 py-1.5 pr-7 text-xs text-slate-900 dark:text-stone-100 font-medium focus:outline-none placeholder:text-slate-400 ${
+                                !isP1Male ? 'border-rose-200 dark:border-rose-800/50 focus:border-rose-400' : 'border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-400'
+                              }`}
+                              onChangeText={(val) => {
+                                setP1CityInput(val);
+                                setManualPerson1Details(prev => ({
+                                  ...prev,
+                                  dobPlace: val,
+                                  coordLocked: false,
+                                }));
+                              }}
+                              onSelectCity={(city) => {
+                                setP1CityInput(city.name);
+                                setManualPerson1Details(prev => ({
+                                  ...prev,
+                                  dobPlace: city.name,
+                                  state: city.state || '',
+                                  country: city.country || '',
+                                  lat: city.lat,
+                                  lon: city.lon,
+                                  utcOffset: city.utcOffset,
+                                  coordLocked: true,
+                                }));
+                              }}
+                            />
                           </div>
                         </div>
 
@@ -3412,85 +3397,48 @@ Shubham Bhavatu! 🙏`;
                         </div>
                       </div>
 
-                      {/* Birth City / Place - Search by letter autocomplete (same as in Horoscope) */}
-                      <div ref={p2CityBoxRef} className="relative">
+                      {/* Birth City / Place - Worldwide Global Search (250 countries, 148,000+ cities) */}
+                      <div>
                         <label className="text-[10px] uppercase font-bold text-slate-600 dark:text-stone-400 block mb-0.5">
                           <MapPin className={`w-3 h-3 inline mr-1 ${isP1Male ? 'text-rose-600' : 'text-indigo-600'}`} />
-                          {lang === 'ta' ? 'பிறந்த இடம் (City / Place)' : 'Birth City / Place'}
+                          {lang === 'ta' ? 'பிறந்த இடம் (உலகளாவிய நகரம்)' : 'Birth City / Place (Worldwide)'}
                         </label>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            value={p2CityInput}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setP2CityInput(val);
-                              setPartnerDetails(prev => ({ ...prev, dobPlace: val }));
-                              setShowP2CityDropdown(true);
-
-                              const exact = (GEO_DATA['India']?.['Tamil Nadu'] || []).find(c => c.name.toLowerCase() === val.trim().toLowerCase());
-                              if (exact) {
-                                setPartnerDetails(prev => ({
-                                  ...prev,
-                                  dobPlace: exact.name,
-                                  lat: exact.latDec !== undefined ? exact.latDec : exact.lat,
-                                  lon: exact.lonDec !== undefined ? exact.lonDec : exact.lon
-                                }));
-                              }
-                            }}
-                            onFocus={() => setShowP2CityDropdown(true)}
-                            placeholder={lang === 'ta' ? 'ஊர் பெயர் தட்டச்சு செய்க...' : 'Type city name...'}
-                            className={`w-full bg-white dark:bg-[#1E1815] border rounded-lg px-2.5 py-1.5 pr-7 text-xs text-slate-900 dark:text-stone-100 font-medium focus:outline-none placeholder:text-slate-400 ${
-                              isP1Male ? 'border-rose-200 dark:border-rose-800/50 focus:border-rose-400' : 'border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-400'
-                            }`}
-                            autoComplete="off"
-                          />
-                          {p2CityInput && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setP2CityInput('');
-                                setPartnerDetails(prev => ({ ...prev, dobPlace: '' }));
-                                setShowP2CityDropdown(true);
-                              }}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 text-xs font-bold cursor-pointer"
-                              title="Clear"
-                            >
-                              ✕
-                            </button>
-                          )}
-                        </div>
-
-                        {showP2CityDropdown && p2CitySuggestions.length > 0 && (
-                          <div className={`absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border rounded-xl shadow-xl z-20 max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800 ${
-                            isP1Male ? 'border-rose-200 dark:border-rose-800/50' : 'border-indigo-200 dark:border-indigo-800/50'
-                          }`}>
-                            {p2CitySuggestions.map((item, idx) => (
-                              <button
-                                key={`${item.name}-${idx}`}
-                                type="button"
-                                onClick={() => {
-                                  setP2CityInput(item.name);
-                                  setPartnerDetails(prev => ({
-                                    ...prev,
-                                    dobPlace: item.name,
-                                    lat: item.latDec !== undefined ? item.latDec : item.lat,
-                                    lon: item.lonDec !== undefined ? item.lonDec : item.lon
-                                  }));
-                                  setShowP2CityDropdown(false);
-                                }}
-                                className={`w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between cursor-pointer ${
-                                  isP1Male ? 'hover:bg-rose-50' : 'hover:bg-indigo-50'
-                                }`}
-                              >
-                                <span className="font-semibold text-slate-900 dark:text-stone-100">{item.name}</span>
-                                <span className="text-[10px] font-mono text-slate-400">
-                                  ({typeof item.latDec === 'number' ? item.latDec.toFixed(2) : item.lat}°, {typeof item.lonDec === 'number' ? item.lonDec.toFixed(2) : item.lon}°)
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                        <GlobalCitySearchInput
+                          value={p2CityInput}
+                          lat={partnerDetails.lat}
+                          lon={partnerDetails.lon}
+                          utcOffset={partnerDetails.utcOffset}
+                          state={partnerDetails.state}
+                          country={partnerDetails.country}
+                          coordLocked={partnerDetails.coordLocked}
+                          accent={isP1Male ? 'rose' : 'indigo'}
+                          lang={lang}
+                          placeholder={lang === 'ta' ? 'உலகில் எந்த ஊரையும் தேடுங்கள் (எ.கா. Hosur, Dubai, London)...' : 'Search any city worldwide (Hosur, Dubai, London)...'}
+                          inputClassName={`w-full bg-white dark:bg-[#1E1815] border rounded-lg px-2.5 py-1.5 pr-7 text-xs text-slate-900 dark:text-stone-100 font-medium focus:outline-none placeholder:text-slate-400 ${
+                            isP1Male ? 'border-rose-200 dark:border-rose-800/50 focus:border-rose-400' : 'border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-400'
+                          }`}
+                          onChangeText={(val) => {
+                            setP2CityInput(val);
+                            setPartnerDetails(prev => ({
+                              ...prev,
+                              dobPlace: val,
+                              coordLocked: false,
+                            }));
+                          }}
+                          onSelectCity={(city) => {
+                            setP2CityInput(city.name);
+                            setPartnerDetails(prev => ({
+                              ...prev,
+                              dobPlace: city.name,
+                              state: city.state || '',
+                              country: city.country || '',
+                              lat: city.lat,
+                              lon: city.lon,
+                              utcOffset: city.utcOffset,
+                              coordLocked: true,
+                            }));
+                          }}
+                        />
                       </div>
                     </div>
 

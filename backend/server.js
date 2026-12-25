@@ -15,6 +15,7 @@ const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const { readDb, writeDb, getPgStatus, initDb } = require('./db');
 const { getDailyPanchangam, calculateKundliMatch, calculateTamilPoruthams, evaluateChevvaiDosha, findMatchingNakshatrasForHoroscope } = require('./astroEngine');
+const { searchWorldCities } = require('./worldGeoSearch');
 const { generatePanchangamMuhurthamSheet } = require('./services/panchangamSheetService');
 const { getHdfcConfig, createHdfcSession, getHdfcOrderStatus, verifyHdfcSignature } = require('./hdfcGateway');
 const {
@@ -1794,8 +1795,20 @@ app.put('/api/user/settings', authenticate, (req, res) => {
 });
 
 // --------------------------------------------------------------------------
-// 2. PANCHANGAM & HOROSCOPE
+// 2. PANCHANGAM, GLOBAL GEO SEARCH & HOROSCOPE
 // --------------------------------------------------------------------------
+
+app.get('/api/geo/search', (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    const limit = Math.max(1, Math.min(50, parseInt(req.query.limit, 10) || 25));
+    const results = searchWorldCities(q, limit);
+    return res.json({ query: q, count: results.length, cities: results });
+  } catch (error) {
+    console.error('Global geo search error:', error);
+    return res.status(500).json({ error: 'Failed to search global cities' });
+  }
+});
 
 app.get('/api/panchangam', (req, res) => {
   try {

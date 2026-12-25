@@ -29,6 +29,7 @@ import {
   Baby,
 } from 'lucide-react';
 import { API } from '../api';
+import { calculateThirukanithaHoroscope } from '../utils/thirukanithaEngine';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { printElementById } from '../utils/printHelper';
@@ -47,7 +48,7 @@ import MatchingNakshatrasCard from './MatchingNakshatrasCard';
 import PaavasamyamMatchCard from './PaavasamyamMatchCard';
 import VainasigamMatchCard from './VainasigamMatchCard';
 import { MATCH_I18N, ASHTAKOOTA_I18N, getMatchText } from '../matchmakingI18n';
-import { GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
+import GlobalCitySearchInput from './GlobalCitySearchInput';
 
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -190,8 +191,12 @@ export default function KundliMatchmaking() {
     dob: isUserFemale ? (user?.dob || '') : '',
     dobTime: isUserFemale ? (user?.dobTime || '10:30') : '10:30',
     dobPlace: isUserFemale ? (user?.dobPlace || '') : '',
-    lat: 11.6643,
-    lon: 78.1460,
+    state: isUserFemale ? (user?.state || '') : '',
+    country: isUserFemale ? (user?.country || '') : '',
+    lat: isUserFemale && Number.isFinite(Number(user?.lat)) ? Number(user.lat) : 11.6643,
+    lon: isUserFemale && Number.isFinite(Number(user?.lon)) ? Number(user.lon) : 78.1460,
+    utcOffset: isUserFemale && Number.isFinite(Number(user?.utcOffset)) ? Number(user.utcOffset) : 5.5,
+    coordLocked: Boolean(isUserFemale && user?.dobPlace && Number.isFinite(Number(user?.lat))),
   });
 
   const [boy, setBoy] = useState({
@@ -200,54 +205,21 @@ export default function KundliMatchmaking() {
     dob: !isUserFemale ? (user?.dob || '') : '',
     dobTime: !isUserFemale ? (user?.dobTime || '09:15') : '09:15',
     dobPlace: !isUserFemale ? (user?.dobPlace || '') : '',
-    lat: 13.0827,
-    lon: 80.2707,
+    state: !isUserFemale ? (user?.state || '') : '',
+    country: !isUserFemale ? (user?.country || '') : '',
+    lat: !isUserFemale && Number.isFinite(Number(user?.lat)) ? Number(user.lat) : 13.0827,
+    lon: !isUserFemale && Number.isFinite(Number(user?.lon)) ? Number(user.lon) : 80.2707,
+    utcOffset: !isUserFemale && Number.isFinite(Number(user?.utcOffset)) ? Number(user.utcOffset) : 5.5,
+    coordLocked: Boolean(!isUserFemale && user?.dobPlace && Number.isFinite(Number(user?.lat))),
   });
 
   // 12-Hour Time States for Matchmaking (same as in Horoscope)
   const [girlTimeState, setGirlTimeState] = useState({ hour: '10', minute: '30', second: '00', period: 'AM' });
   const [boyTimeState, setBoyTimeState] = useState({ hour: '09', minute: '15', second: '00', period: 'AM' });
 
-  // Place Autocomplete States for Matchmaking (same as in Horoscope)
+  // Worldwide Birth City / Place inputs for Matchmaking
   const [girlCityInput, setGirlCityInput] = useState(isUserFemale ? (user?.dobPlace || '') : '');
-  const [showGirlCityDropdown, setShowGirlCityDropdown] = useState(false);
-  const girlCityBoxRef = useRef(null);
-
   const [boyCityInput, setBoyCityInput] = useState(!isUserFemale ? (user?.dobPlace || '') : '');
-  const [showBoyCityDropdown, setShowBoyCityDropdown] = useState(false);
-  const boyCityBoxRef = useRef(null);
-
-  // Close dropdowns on outside click
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (girlCityBoxRef.current && !girlCityBoxRef.current.contains(e.target)) {
-        setShowGirlCityDropdown(false);
-      }
-      if (boyCityBoxRef.current && !boyCityBoxRef.current.contains(e.target)) {
-        setShowBoyCityDropdown(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const girlCitySuggestions = React.useMemo(() => {
-    const q = (girlCityInput || '').trim().toLowerCase();
-    const tnCities = GEO_DATA['India']?.['Tamil Nadu'] || [];
-    if (!q) return tnCities.slice(0, 15);
-    const starts = tnCities.filter(c => (c.name || '').toLowerCase().startsWith(q));
-    const contains = tnCities.filter(c => !(c.name || '').toLowerCase().startsWith(q) && (c.name || '').toLowerCase().includes(q));
-    return [...starts, ...contains].slice(0, 30);
-  }, [girlCityInput]);
-
-  const boyCitySuggestions = React.useMemo(() => {
-    const q = (boyCityInput || '').trim().toLowerCase();
-    const tnCities = GEO_DATA['India']?.['Tamil Nadu'] || [];
-    if (!q) return tnCities.slice(0, 15);
-    const starts = tnCities.filter(c => (c.name || '').toLowerCase().startsWith(q));
-    const contains = tnCities.filter(c => !(c.name || '').toLowerCase().startsWith(q) && (c.name || '').toLowerCase().includes(q));
-    return [...starts, ...contains].slice(0, 30);
-  }, [boyCityInput]);
 
   const updateGirlTimePart = (field, val) => {
     const next = { ...girlTimeState, [field]: val };
@@ -434,7 +406,41 @@ export default function KundliMatchmaking() {
     setCalculatingSelf(true);
     setActionMessage(null);
     try {
-      const res = await API.calculateMatchSelf(boy, girl);
+      const enrichForMatch = (p) => {
+        if (!p?.dob) return p;
+        try {
+          const h = calculateThirukanithaHoroscope({
+            name: p.name || 'Native',
+            dob: p.dob,
+            dobTime: p.dobTime || p.time || '12:00',
+            city: p.dobPlace || p.city || 'Chennai',
+            placeName: p.dobPlace || p.city || 'Chennai',
+            lat: Number.isFinite(Number(p.lat)) ? Number(p.lat) : 13.0827,
+            lon: Number.isFinite(Number(p.lon)) ? Number(p.lon) : 80.2707,
+            utcOffset: Number.isFinite(Number(p.utcOffset)) ? Number(p.utcOffset) : 5.5,
+          });
+          const nakEn = h?.summary?.nakshatraEn || '';
+          const rasiEn = h?.summary?.moonSignEn || '';
+          const padaNum = Number(h?.summary?.pada) || 1;
+          if (nakEn) {
+            return {
+              ...p,
+              time: p.dobTime || p.time || '12:00',
+              star: nakEn,
+              nakshatra: nakEn,
+              starNakshatra: nakEn,
+              pada: padaNum,
+              padam: padaNum,
+              rasi: rasiEn,
+              rashi: rasiEn,
+              moonSign: rasiEn,
+              lagna: h?.summary?.lagnaEn || p.lagna,
+            };
+          }
+        } catch {}
+        return p;
+      };
+      const res = await API.calculateMatchSelf(enrichForMatch(boy), enrichForMatch(girl));
       setSelfResult(res);
       API.trackActivity({
         module: 'matchmaking',
@@ -697,80 +703,47 @@ export default function KundliMatchmaking() {
             </div>
           </div>
 
-          {/* Birth City / Place - Search by letter autocomplete (same as in Horoscope) */}
-          <div ref={girlCityBoxRef} className="relative">
+          {/* Birth City / Place - Worldwide Global Search (250 countries, 148,000+ cities) */}
+          <div>
             <label className="text-slate-600 dark:text-stone-400 font-semibold block mb-1">
               <MapPin className="w-3 h-3 inline mr-1 text-rose-600" />
               {MATCH_I18N.pob[lang] || 'Birth Place / City'} *
             </label>
-            <div className="relative">
-              <input
-                type="text"
-                required
-                placeholder={lang === 'ta' ? 'ஊர் பெயர் தட்டச்சு செய்க...' : 'Type city name...'}
-                value={girlCityInput}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setGirlCityInput(val);
-                  setGirl(prev => ({ ...prev, dobPlace: val }));
-                  setShowGirlCityDropdown(true);
-
-                  const exact = (GEO_DATA['India']?.['Tamil Nadu'] || []).find(c => c.name.toLowerCase() === val.trim().toLowerCase());
-                  if (exact) {
-                    setGirl(prev => ({
-                      ...prev,
-                      dobPlace: exact.name,
-                      lat: exact.latDec !== undefined ? exact.latDec : exact.lat,
-                      lon: exact.lonDec !== undefined ? exact.lonDec : exact.lon
-                    }));
-                  }
-                }}
-                onFocus={() => setShowGirlCityDropdown(true)}
-                className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 pr-7 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-rose-500"
-                autoComplete="off"
-              />
-              {girlCityInput && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGirlCityInput('');
-                    setGirl(prev => ({ ...prev, dobPlace: '' }));
-                    setShowGirlCityDropdown(true);
-                  }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 text-xs font-bold cursor-pointer"
-                  title="Clear"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            {showGirlCityDropdown && girlCitySuggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border border-rose-200 dark:border-rose-800/50 rounded-xl shadow-xl z-20 max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800">
-                {girlCitySuggestions.map((item, idx) => (
-                  <button
-                    key={`${item.name}-${idx}`}
-                    type="button"
-                    onClick={() => {
-                      setGirlCityInput(item.name);
-                      setGirl(prev => ({
-                        ...prev,
-                        dobPlace: item.name,
-                        lat: item.latDec !== undefined ? item.latDec : item.lat,
-                        lon: item.lonDec !== undefined ? item.lonDec : item.lon
-                      }));
-                      setShowGirlCityDropdown(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between hover:bg-rose-50 cursor-pointer"
-                  >
-                    <span className="font-semibold text-slate-900 dark:text-stone-100">{item.name}</span>
-                    <span className="text-[10px] font-mono text-slate-400">
-                      ({typeof item.latDec === 'number' ? item.latDec.toFixed(2) : item.lat}°, {typeof item.lonDec === 'number' ? item.lonDec.toFixed(2) : item.lon}°)
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
+            <GlobalCitySearchInput
+              value={girlCityInput}
+              lat={girl.lat}
+              lon={girl.lon}
+              utcOffset={girl.utcOffset}
+              state={girl.state}
+              country={girl.country}
+              coordLocked={girl.coordLocked}
+              required
+              accent="rose"
+              lang={lang}
+              placeholder={lang === 'ta' ? 'உலகில் எந்த ஊரையும் தேடுங்கள் (எ.கா. Hosur, Dubai, London)...' : 'Search any city worldwide (Hosur, Dubai, London)...'}
+              inputClassName="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 pr-8 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-rose-500"
+              onChangeText={(val) => {
+                setGirlCityInput(val);
+                setGirl(prev => ({
+                  ...prev,
+                  dobPlace: val,
+                  coordLocked: false,
+                }));
+              }}
+              onSelectCity={(city) => {
+                setGirlCityInput(city.name);
+                setGirl(prev => ({
+                  ...prev,
+                  dobPlace: city.name,
+                  state: city.state || '',
+                  country: city.country || '',
+                  lat: city.lat,
+                  lon: city.lon,
+                  utcOffset: city.utcOffset,
+                  coordLocked: true,
+                }));
+              }}
+            />
           </div>
         </div>
 
@@ -863,80 +836,47 @@ export default function KundliMatchmaking() {
             </div>
           </div>
 
-          {/* Birth City / Place - Search by letter autocomplete (same as in Horoscope) */}
-          <div ref={boyCityBoxRef} className="relative">
+          {/* Birth City / Place - Worldwide Global Search (250 countries, 148,000+ cities) */}
+          <div>
             <label className="text-slate-600 dark:text-stone-400 font-semibold block mb-1">
               <MapPin className="w-3 h-3 inline mr-1 text-indigo-600" />
               {MATCH_I18N.pob[lang] || 'Birth Place / City'} *
             </label>
-            <div className="relative">
-              <input
-                type="text"
-                required
-                placeholder={lang === 'ta' ? 'ஊர் பெயர் தட்டச்சு செய்க...' : 'Type city name...'}
-                value={boyCityInput}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setBoyCityInput(val);
-                  setBoy(prev => ({ ...prev, dobPlace: val }));
-                  setShowBoyCityDropdown(true);
-
-                  const exact = (GEO_DATA['India']?.['Tamil Nadu'] || []).find(c => c.name.toLowerCase() === val.trim().toLowerCase());
-                  if (exact) {
-                    setBoy(prev => ({
-                      ...prev,
-                      dobPlace: exact.name,
-                      lat: exact.latDec !== undefined ? exact.latDec : exact.lat,
-                      lon: exact.lonDec !== undefined ? exact.lonDec : exact.lon
-                    }));
-                  }
-                }}
-                onFocus={() => setShowBoyCityDropdown(true)}
-                className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 pr-7 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
-                autoComplete="off"
-              />
-              {boyCityInput && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBoyCityInput('');
-                    setBoy(prev => ({ ...prev, dobPlace: '' }));
-                    setShowBoyCityDropdown(true);
-                  }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 text-xs font-bold cursor-pointer"
-                  title="Clear"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            {showBoyCityDropdown && boyCitySuggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border border-indigo-200 dark:border-indigo-800/50 rounded-xl shadow-xl z-20 max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800">
-                {boyCitySuggestions.map((item, idx) => (
-                  <button
-                    key={`${item.name}-${idx}`}
-                    type="button"
-                    onClick={() => {
-                      setBoyCityInput(item.name);
-                      setBoy(prev => ({
-                        ...prev,
-                        dobPlace: item.name,
-                        lat: item.latDec !== undefined ? item.latDec : item.lat,
-                        lon: item.lonDec !== undefined ? item.lonDec : item.lon
-                      }));
-                      setShowBoyCityDropdown(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between hover:bg-indigo-50 cursor-pointer"
-                  >
-                    <span className="font-semibold text-slate-900 dark:text-stone-100">{item.name}</span>
-                    <span className="text-[10px] font-mono text-slate-400">
-                      ({typeof item.latDec === 'number' ? item.latDec.toFixed(2) : item.lat}°, {typeof item.lonDec === 'number' ? item.lonDec.toFixed(2) : item.lon}°)
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
+            <GlobalCitySearchInput
+              value={boyCityInput}
+              lat={boy.lat}
+              lon={boy.lon}
+              utcOffset={boy.utcOffset}
+              state={boy.state}
+              country={boy.country}
+              coordLocked={boy.coordLocked}
+              required
+              accent="indigo"
+              lang={lang}
+              placeholder={lang === 'ta' ? 'உலகில் எந்த ஊரையும் தேடுங்கள் (எ.கா. Hosur, Dubai, London)...' : 'Search any city worldwide (Hosur, Dubai, London)...'}
+              inputClassName="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 pr-8 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
+              onChangeText={(val) => {
+                setBoyCityInput(val);
+                setBoy(prev => ({
+                  ...prev,
+                  dobPlace: val,
+                  coordLocked: false,
+                }));
+              }}
+              onSelectCity={(city) => {
+                setBoyCityInput(city.name);
+                setBoy(prev => ({
+                  ...prev,
+                  dobPlace: city.name,
+                  state: city.state || '',
+                  country: city.country || '',
+                  lat: city.lat,
+                  lon: city.lon,
+                  utcOffset: city.utcOffset,
+                  coordLocked: true,
+                }));
+              }}
+            />
           </div>
         </div>
       </div>
