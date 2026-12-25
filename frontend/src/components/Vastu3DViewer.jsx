@@ -24,6 +24,12 @@ import {
   transformWholePlanGeometry,
 } from '../utils/vastuPolygonEngine';
 import { generateElectricalMep, generatePlumbingMep } from '../utils/vastuMepEngine';
+import {
+  DEFAULT_WALL_SPECS,
+  getCompoundWallHeights,
+  getEdgeWallThicknessIn,
+  normalizeWallSpecs,
+} from '../utils/vastuWallEngine';
 
 const SWATCHES_3D = [
   { color: '#FFFFFF', border: '#64748B', wall: '#FFFFFF' },
@@ -162,6 +168,7 @@ export default function Vastu3DViewer({
   parkingSide = 'SE',
   balconies = { north: 0, south: 0, east: 0, west: 0 },
   floorHeight = 10,
+  wallSpecs = DEFAULT_WALL_SPECS,
   showMep = true,
   show2DElec = true,
   show2DPlumb = true,
@@ -748,7 +755,10 @@ export default function Vastu3DViewer({
     plotMesh.receiveShadow = true;
     scene.add(plotMesh);
 
-    // Low Compound Boundary Wall (S & W slightly taller per Vastu!)
+    // Compound Boundary Wall (Synced to user Compound Wall Thickness & 4-Side Heights!)
+    const ws = normalizeWallSpecs(wallSpecs);
+    const cwH = getCompoundWallHeights(ws);
+    const cwT = Math.max(0.32, (Number(ws.compoundThicknessIn) || 9) / 12);
     const wallMatExt = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.85 });
     const addCompWall = (w, h, d, x, y, z) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMatExt);
@@ -757,10 +767,10 @@ export default function Vastu3DViewer({
       m.receiveShadow = true;
       scene.add(m);
     };
-    addCompWall(plotW, 2.2, 0.5, 0, 1.1, -plotH / 2); // North (lower)
-    addCompWall(plotW, 3.0, 0.6, 0, 1.5, plotH / 2);  // South (taller)
-    addCompWall(0.5, 2.2, plotH, plotW / 2, 1.1, 0);  // East (lower)
-    addCompWall(0.6, 3.0, plotH, -plotW / 2, 1.5, 0); // West (taller)
+    addCompWall(plotW, cwH.north, cwT, 0, cwH.north / 2, -plotH / 2); // North
+    addCompWall(plotW, cwH.south, cwT, 0, cwH.south / 2, plotH / 2);  // South
+    addCompWall(cwT, cwH.east, plotH, plotW / 2, cwH.east / 2, 0);    // East
+    addCompWall(cwT, cwH.west, plotH, -plotW / 2, cwH.west / 2, 0);   // West
 
     // Access Road outside Facing Side
     const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.9 });
@@ -1198,6 +1208,9 @@ export default function Vastu3DViewer({
           bGroup.add(wm);
         };
         edges.forEach((ed) => {
+          const edgeIn = getEdgeWallThicknessIn(ed, rm, floorBoxes, buildW, buildH, ws);
+          if (edgeIn <= 0) return; // 0" Open / Merged wall
+          const et = Math.max(0.28, edgeIn / 12);
           const x1 = bOffX + ed.p1.x;
           const y1 = bOffY + ed.p1.y;
           const x2 = bOffX + ed.p2.x;
@@ -1205,11 +1218,11 @@ export default function Vastu3DViewer({
           if (ed.orientation === 'H') {
             const segLen = Math.abs(x2 - x1);
             if (segLen < 0.2) return;
-            makeWall(segLen + t * 0.5, thisWallH, t, toWX((x1 + x2) / 2), yCursor + thisWallH / 2, toWZ(y1));
+            makeWall(segLen + et * 0.5, thisWallH, et, toWX((x1 + x2) / 2), yCursor + thisWallH / 2, toWZ(y1));
           } else {
             const segLen = Math.abs(y2 - y1);
             if (segLen < 0.2) return;
-            makeWall(t, thisWallH, segLen + t * 0.5, toWX(x1), yCursor + thisWallH / 2, toWZ((y1 + y2) / 2));
+            makeWall(et, thisWallH, segLen + et * 0.5, toWX(x1), yCursor + thisWallH / 2, toWZ((y1 + y2) / 2));
           }
         });
 
@@ -1588,7 +1601,7 @@ export default function Vastu3DViewer({
   }, [
     plan, floors, activeFloorId, facingDir, isTa, porticoSide, parkingSide,
     balconies, floorHeight, lightMode, wallMode, stackAllFloors,
-    show3DElec, show3DPlumb, show2DColumns, show2DOpenings, show2DFurniture, showStaging, showLabels, selectedRoomIds, cadExtras,
+    show3DElec, show3DPlumb, show2DColumns, show2DOpenings, show2DFurniture, showStaging, showLabels, selectedRoomIds, cadExtras, wallSpecs,
   ]);
 
   if (!plan) return null;

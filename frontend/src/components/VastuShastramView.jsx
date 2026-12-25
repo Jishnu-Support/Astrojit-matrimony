@@ -36,6 +36,11 @@ import {
 
 const VASTU_PROJECTS_KEY = 'astrojit_vastu_projects_v1';
 import { computeMepMaterialBOQ } from '../utils/vastuMepEngine';
+import {
+  DEFAULT_WALL_SPECS,
+  normalizeWallSpecs,
+  computeCompoundWallSummary,
+} from '../utils/vastuWallEngine';
 import VastuFloorPlanDrawing from './VastuFloorPlanDrawing';
 import { printElementById } from '../utils/printHelper';
 import { useAuth } from '../context/AuthContext';
@@ -133,6 +138,9 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
   const [veedhiShoola, setVeedhiShoola] = useState(() => (useSavedLayout && shared?.veedhiShoola) || 'none');
   const [plotSlope, setPlotSlope] = useState(() => (useSavedLayout && shared?.plotSlope) || 'SW_to_NE');
   const [compoundWall, setCompoundWall] = useState(() => (useSavedLayout && shared?.compoundWall) || 'SW_higher');
+  const [wallSpecs, setWallSpecs] = useState(() =>
+    useSavedLayout && shared?.wallSpecs ? normalizeWallSpecs(shared.wallSpecs) : { ...DEFAULT_WALL_SPECS }
+  );
   const [gatePada, setGatePada] = useState(() => (useSavedLayout && Number(shared?.gatePada)) || 4);
   const [compassDeg, setCompassDeg] = useState(() => (useSavedLayout && Number(shared?.compassDeg)) || 0);
 
@@ -473,6 +481,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
       buildingStatus,
       propertyType,
       customSetbacks,
+      wallSpecs,
       consultationNotes,
       facingDir,
       ownerRasi: ownerRasi === '' ? '' : Number(ownerRasi),
@@ -506,7 +515,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
       placements,
     });
   }, [
-    clientName, buildingStatus, propertyType, customSetbacks, consultationNotes,
+    clientName, buildingStatus, propertyType, customSetbacks, wallSpecs, consultationNotes,
     facingDir, ownerRasi, plotNorth, plotSouth, plotEast, plotWest,
     buildLength, buildBreadth, bhk, numBathrooms, stairLocation, extStairSide, extStairLength, extStairBreadth,
     includePortico, porticoSide, porticoLength, porticoBreadth, includeParking, parkingSide, parkingLength, parkingBreadth,
@@ -547,6 +556,25 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
     setVeedhiShoola('');
     setPlotSlope('');
     setCompoundWall('');
+    setWallSpecs({
+      outerUniform: true,
+      outerIn: '',
+      outerNorthIn: '',
+      outerSouthIn: '',
+      outerEastIn: '',
+      outerWestIn: '',
+      defaultInnerIn: '',
+      wallHeightFt: '',
+      compoundThicknessIn: '',
+      compoundUniformHeight: false,
+      compoundHeightFt: '',
+      compoundNorthH: '',
+      compoundSouthH: '',
+      compoundEastH: '',
+      compoundWestH: '',
+      compoundGateWidthFt: '',
+      sharedWalls: {},
+    });
     setGatePada('');
     setCompassDeg('');
     setFloorHeight('');
@@ -1565,6 +1593,223 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
             </div>
           </div>
 
+          {/* Wall Thickness (Outer 4-Side + Inner Default), Building Wall Height & Compound Wall (Thickness, Height & All 4 Sides Length) */}
+          {(() => {
+            const cwSummary = computeCompoundWallSummary(plotNorth, plotSouth, plotEast, plotWest, wallSpecs);
+            const sharedCount = Object.keys(wallSpecs?.sharedWalls || {}).length;
+            return (
+              <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-[10.5px] font-black uppercase text-amber-950 dark:text-amber-200">
+                    {isTa
+                      ? 'சுவர் தடிமன் (வெளி & உள்), கட்டிட உயரம் & சுற்றுச்சுவர் விவரங்கள்'
+                      : 'Outer & Inner Wall Thickness, Building Wall Height & Compound Wall Specs'}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-white dark:bg-stone-900 border border-amber-300 text-amber-900 dark:text-amber-200">
+                      {isTa ? `சுற்றுச்சுவர் நீளம்: ${cwSummary.totalPerimeterFt} அடி` : `Compound Run: ${cwSummary.totalPerimeterFt} Rft (${cwSummary.areaSqFt} sq.ft)`}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-white ${cwSummary.swHigherGood ? 'bg-emerald-600' : 'bg-amber-600'}`}>
+                      {cwSummary.swHigherGood
+                        ? (isTa ? 'தென்மேற்கு உயரம் சரி ✓' : 'S/W Higher Vastu ✓')
+                        : (isTa ? 'தெற்கு/மேற்கு உயரமாக வைக்கவும்' : 'Keep S & W Taller')}
+                    </span>
+                    {sharedCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+                        {sharedCount} {isTa ? 'இணைந்த சுவர்' : 'Shared Wall(s)'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Row 1: Outer Wall Thickness + Inner Partition Default + Building Wall Height */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  {/* Outer Wall Thickness */}
+                  <div className="p-2 rounded-lg bg-white/90 dark:bg-stone-950/70 border border-amber-200/80 dark:border-stone-800 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-extrabold text-slate-700 dark:text-stone-200">
+                        {isTa ? 'வெளிச் சுவர் தடிமன் (Outer)' : 'Outer Wall Thickness'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setWallSpecs((p) => ({
+                          ...p,
+                          outerUniform: !p.outerUniform,
+                          outerNorthIn: p.outerNorthIn || p.outerIn || 9,
+                          outerSouthIn: p.outerSouthIn || p.outerIn || 9,
+                          outerEastIn: p.outerEastIn || p.outerIn || 9,
+                          outerWestIn: p.outerWestIn || p.outerIn || 9,
+                        }))}
+                        className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 cursor-pointer"
+                      >
+                        {wallSpecs.outerUniform ? (isTa ? '4 பக்கம் தனி' : 'Per-Side N/S/E/W') : (isTa ? 'அனைத்தும் சமம்' : 'Uniform')}
+                      </button>
+                    </div>
+                    {wallSpecs.outerUniform ? (
+                      <select
+                        value={wallSpecs.outerIn}
+                        onChange={(e) => {
+                          const v = e.target.value === '' ? '' : Number(e.target.value);
+                          setWallSpecs((p) => ({ ...p, outerIn: v, outerNorthIn: v, outerSouthIn: v, outerEastIn: v, outerWestIn: v }));
+                        }}
+                        className="w-full px-2 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
+                      >
+                        <option value={9}>9&quot; (230 mm — Standard Outer)</option>
+                        <option value={6}>6&quot; (150 mm — AAC / Block)</option>
+                        <option value={4.5}>4.5&quot; (115 mm — Single Brick)</option>
+                        <option value={11.5}>11.5&quot; (290 mm — Heavy)</option>
+                        <option value={13.5}>13.5&quot; (340 mm — Load Bearing)</option>
+                      </select>
+                    ) : (
+                      <div className="grid grid-cols-4 gap-1">
+                        {[
+                          { key: 'outerNorthIn', lbl: 'N"' },
+                          { key: 'outerSouthIn', lbl: 'S"' },
+                          { key: 'outerEastIn',  lbl: 'E"' },
+                          { key: 'outerWestIn',  lbl: 'W"' },
+                        ].map((s) => (
+                          <div key={s.key}>
+                            <label className="block text-[9px] font-bold text-slate-500 text-center">{s.lbl}</label>
+                            <select
+                              value={wallSpecs[s.key]}
+                              onChange={(e) => setWallSpecs((p) => ({ ...p, [s.key]: Number(e.target.value) }))}
+                              className="w-full px-1 py-1 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[10px] font-bold"
+                            >
+                              <option value={9}>9&quot;</option>
+                              <option value={6}>6&quot;</option>
+                              <option value={4.5}>4.5&quot;</option>
+                              <option value={11.5}>11.5&quot;</option>
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Inner Room Default Wall + Building Wall Height */}
+                  <div className="p-2 rounded-lg bg-white/90 dark:bg-stone-950/70 border border-amber-200/80 dark:border-stone-800 grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-700 dark:text-stone-200 mb-1">
+                        {isTa ? 'உள் அறை சுவர் (Inner)' : 'Inner Room Wall'}
+                      </label>
+                      <select
+                        value={wallSpecs.defaultInnerIn}
+                        onChange={(e) => setWallSpecs((p) => ({ ...p, defaultInnerIn: Number(e.target.value) }))}
+                        className="w-full px-2 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
+                      >
+                        <option value={4.5}>4.5&quot; (115 mm)</option>
+                        <option value={6}>6&quot; (150 mm)</option>
+                        <option value={9}>9&quot; (230 mm)</option>
+                      </select>
+                      <div className="text-[9px] text-slate-500 mt-0.5">
+                        {isTa ? 'தனி அறை 4 பக்க சுவரை 2D-ல் மாற்றலாம்' : 'Edit 4 sides per room in 2D'}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-700 dark:text-stone-200 mb-1">
+                        {isTa ? 'கட்டிட சுவர் உயரம் (அடி)' : 'Building Wall Height (ft)'}
+                      </label>
+                      <input
+                        type="number"
+                        min="7"
+                        max="24"
+                        step="0.5"
+                        value={floorHeight}
+                        onChange={(e) => {
+                          const v = e.target.value === '' ? '' : Math.max(7, Number(e.target.value) || 10);
+                          setFloorHeight(v);
+                          setWallSpecs((p) => ({ ...p, wallHeightFt: v }));
+                        }}
+                        className="w-full px-2 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black"
+                      />
+                      <div className="text-[9px] text-slate-500 mt-0.5">
+                        {isTa ? '3D உயரத்துடன் நேரடி இணைப்பு' : 'Syncs directly to 3D walls'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Compound Wall Thickness + Gate Width */}
+                  <div className="p-2 rounded-lg bg-white/90 dark:bg-stone-950/70 border border-amber-200/80 dark:border-stone-800 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-extrabold text-slate-700 dark:text-stone-200">
+                        {isTa ? 'சுற்றுச்சுவர் தடிமன் & உயரம்' : 'Compound Wall (Thick & Ht)'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setWallSpecs((p) => ({ ...p, compoundUniformHeight: !p.compoundUniformHeight }))}
+                        className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 cursor-pointer"
+                      >
+                        {wallSpecs.compoundUniformHeight ? (isTa ? '4 பக்கம் தனி உயரம்' : 'Per-Side Ht') : (isTa ? 'சம உயரம்' : 'Uniform Ht')}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <label className="block text-[9px] font-bold text-slate-500">{isTa ? 'தடிமன்' : 'Thickness'}</label>
+                        <select
+                          value={wallSpecs.compoundThicknessIn}
+                          onChange={(e) => setWallSpecs((p) => ({ ...p, compoundThicknessIn: Number(e.target.value) }))}
+                          className="w-full px-1.5 py-1 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[11px] font-bold"
+                        >
+                          <option value={9}>9&quot; (230 mm)</option>
+                          <option value={6}>6&quot; (150 mm)</option>
+                          <option value={4.5}>4.5&quot; (115 mm)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold text-slate-500">{isTa ? 'கேட் அகலம் (அடி)' : 'Gate Opening (ft)'}</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="40"
+                          step="1"
+                          value={wallSpecs.compoundGateWidthFt}
+                          onChange={(e) => setWallSpecs((p) => ({ ...p, compoundGateWidthFt: e.target.value === '' ? '' : Math.max(0, Number(e.target.value) || 0) }))}
+                          className="w-full px-1.5 py-1 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[11px] font-bold"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 2: Compound Wall All 4 Sides Length & Height */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { hKey: 'compoundNorthH', len: cwSummary.northLen, en: 'North Compound', ta: 'வடக்கு சுற்றுச்சுவர்' },
+                    { hKey: 'compoundSouthH', len: cwSummary.southLen, en: 'South Compound', ta: 'தெற்கு சுற்றுச்சுவர்' },
+                    { hKey: 'compoundEastH',  len: cwSummary.eastLen,  en: 'East Compound',  ta: 'கிழக்கு சுற்றுச்சுவர்' },
+                    { hKey: 'compoundWestH',  len: cwSummary.westLen,  en: 'West Compound',  ta: 'மேற்கு சுற்றுச்சுவர்' },
+                  ].map((cw) => (
+                    <div key={cw.hKey} className="p-2 rounded-lg bg-white/80 dark:bg-stone-950/60 border border-amber-200/70 dark:border-stone-800">
+                      <div className="flex items-center justify-between text-[9.5px] font-bold text-slate-600 dark:text-stone-300 mb-1">
+                        <span>{isTa ? cw.ta : cw.en}</span>
+                        <span className="text-amber-800 dark:text-amber-300 font-black">{cw.len}&apos; L</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[9px] text-slate-500 font-bold">{isTa ? 'உயரம்:' : 'Ht (ft):'}</span>
+                        <input
+                          type="number"
+                          min="2"
+                          max="15"
+                          step="0.5"
+                          value={wallSpecs.compoundUniformHeight ? wallSpecs.compoundHeightFt : wallSpecs[cw.hKey]}
+                          onChange={(e) => {
+                            const v = e.target.value === '' ? '' : Math.max(2, Number(e.target.value) || 5);
+                            if (wallSpecs.compoundUniformHeight) {
+                              setWallSpecs((p) => ({ ...p, compoundHeightFt: v, compoundNorthH: v, compoundSouthH: v, compoundEastH: v, compoundWestH: v }));
+                            } else {
+                              setWallSpecs((p) => ({ ...p, [cw.hKey]: v }));
+                            }
+                          }}
+                          className="w-full px-1.5 py-1 rounded border border-amber-300 dark:border-amber-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Staircase Inside/Outside + Portico (Editable Side) + Parking (Editable Zone) */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
             {/* Staircase Control */}
@@ -2111,7 +2356,12 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
           activeFloorLabel={isTa ? (activeFloorObj?.ta || activeFloorObj?.en) : (activeFloorObj?.en || 'Ground Floor')}
           activeFloorPreset={activeFloorPreset}
           floorHeight={Number(floorHeight) || 10.5}
-          onUpdateFloorHeight={setFloorHeight}
+          onUpdateFloorHeight={(h) => {
+            setFloorHeight(h);
+            setWallSpecs((p) => ({ ...p, wallHeightFt: h }));
+          }}
+          wallSpecs={wallSpecs}
+          onUpdateWallSpecs={setWallSpecs}
           balconies={balconies}
           onUpdateBalcony={(sideKey, val) => setBalconies((prev) => ({ ...prev, [sideKey]: val }))}
           belowFloorPlan={belowFloorPlan}
@@ -2157,6 +2407,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                       compassDeg={compassDeg}
                       activeFloorLabel={isTa ? (fl.ta || fl.en) : fl.en}
                       floorHeight={fl.floorHeight || 10}
+                      wallSpecs={wallSpecs}
                       balconies={fl.balconies || { north: 0, south: 0, east: 0, west: 0 }}
                       compactPrintOnly
                     />
@@ -2165,6 +2416,71 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
               })}
           </div>
         )}
+
+        {/* 1B. Structural Wall Thickness, Setback & Compound Wall Specification Table (Screen + A4 Print) */}
+        {hasValidDimensions && (() => {
+          const cw = computeCompoundWallSummary(safePlotN, safePlotS, safePlotE, safePlotW, wallSpecs);
+          const ws = normalizeWallSpecs(wallSpecs);
+          const outerLabel = ws.outerUniform
+            ? `${ws.outerIn}" Uniform (N/S/E/W)`
+            : `N:${ws.outerNorthIn}" • S:${ws.outerSouthIn}" • E:${ws.outerEastIn}" • W:${ws.outerWestIn}"`;
+          const sharedEntries = Object.entries(ws.sharedWalls || {});
+          return (
+            <div className="vs-avoid-split bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-amber-800/40 rounded-2xl p-3.5 sm:p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 dark:border-stone-800 pb-2">
+                <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">
+                  {isTa
+                    ? 'சுவர் தடிமன், செட்பேக் & சுற்றுச்சுவர் தொழில்நுட்ப விவரங்கள்'
+                    : 'Wall Thickness, Setback, Height & Compound Wall Specifications'}
+                </h4>
+                <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                  {isTa ? `கட்டிட உயரம்: ${Number(floorHeight) || 10.5} அடி` : `Building Wall Height: ${Number(floorHeight) || 10.5} ft`}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
+                <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200 dark:border-stone-800">
+                  <div className="text-[9.5px] font-bold uppercase text-slate-500">{isTa ? 'மனை 4 பக்க நீளம்' : 'Plot 4-Side Lengths'}</div>
+                  <div className="font-black text-slate-900 dark:text-stone-100 mt-0.5">
+                    N: {safePlotN}&apos; • S: {safePlotS}&apos; • E: {safePlotE}&apos; • W: {safePlotW}&apos;
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50">
+                  <div className="text-[9.5px] font-bold uppercase text-emerald-700 dark:text-emerald-300">{isTa ? '4 பக்க செட்பேக்' : '4-Side Setbacks'}</div>
+                  <div className="font-black text-slate-900 dark:text-stone-100 mt-0.5">
+                    N: {floorPlan.setbacks.north}&apos; • S: {floorPlan.setbacks.south}&apos; • E: {floorPlan.setbacks.east}&apos; • W: {floorPlan.setbacks.west}&apos;
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50">
+                  <div className="text-[9.5px] font-bold uppercase text-amber-800 dark:text-amber-300">{isTa ? 'வெளி & உள் சுவர்' : 'Outer & Inner Walls'}</div>
+                  <div className="font-black text-slate-900 dark:text-stone-100 mt-0.5">
+                    Outer: {outerLabel} • Inner: {ws.defaultInnerIn}&quot;
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/50">
+                  <div className="text-[9.5px] font-bold uppercase text-indigo-800 dark:text-indigo-300">{isTa ? 'சுற்றுச்சுவர் (தடிமன் & உயரம்)' : 'Compound Wall'}</div>
+                  <div className="font-black text-slate-900 dark:text-stone-100 mt-0.5">
+                    {cw.thicknessIn}&quot; • N:{cw.heights.north}&apos; S:{cw.heights.south}&apos; E:{cw.heights.east}&apos; W:{cw.heights.west}&apos; ({cw.totalPerimeterFt} Rft)
+                  </div>
+                </div>
+              </div>
+              {sharedEntries.length > 0 && (
+                <div className="text-[10.5px] text-slate-600 dark:text-stone-300 pt-1 border-t border-amber-100 dark:border-stone-800 flex flex-wrap gap-1.5 items-center">
+                  <span className="font-black text-amber-900 dark:text-amber-300">{isTa ? 'இணைந்த சுவர் தடிமன்:' : 'Combined / Merged Room Walls:'}</span>
+                  {sharedEntries.map(([k, v]) => {
+                    const [idA, idB] = k.split('__');
+                    const rA = activeDisplayRooms.find((r) => r.id === idA);
+                    const rB = activeDisplayRooms.find((r) => r.id === idB);
+                    return (
+                      <span key={k} className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-950 dark:text-amber-200 font-bold text-[10px]">
+                        {(isTa ? rA?.ta : rA?.en) || idA} ↔ {(isTa ? rB?.ta : rB?.en) || idB}: {Number(v) === 0 ? '0" Open' : `${v}"`}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* 2. Vastu Purusha Mandala (3x3 Directional Grid) + Personal Rasi Vastu */}
         <div className="grid grid-cols-1 lg:grid-cols-3 vs-print-grid-2 gap-4">

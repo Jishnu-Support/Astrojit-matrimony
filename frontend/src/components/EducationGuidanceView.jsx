@@ -227,7 +227,9 @@ function EducationSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hou
                       <span
                         key={idx}
                         className={`px-1 rounded text-[9.5px] font-bold ${
-                          isLagna ? 'bg-indigo-800 text-amber-100' : 'text-slate-900 dark:text-stone-100'
+                          isLagna
+                            ? 'bg-indigo-800 text-amber-100 print:bg-amber-100 print:text-amber-950 print:border print:border-amber-800'
+                            : 'text-slate-900 dark:text-stone-100'
                         }`}
                       >
                         {label}

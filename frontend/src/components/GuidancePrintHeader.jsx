@@ -75,13 +75,14 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
   return (
     <style>{`
       @media print {
-        @page { size: A4 portrait; margin: 12mm 10mm; }
-        #${printId} {
+        @page { size: A4 portrait; margin: 13mm 11mm; }
+        #${printId},
+        #${printId}.astrojit-isolated-print-target {
           font-family: ${fontFam} !important;
           color: #000000 !important;
           background: #FFFFFF !important;
           border: none !important;
-          padding: 10px 14px !important;
+          padding: 12px 16px 24px 16px !important;
           box-sizing: border-box !important;
         }
         .guidance-page-frame {
@@ -101,10 +102,10 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
           background: #FFFFFF !important;
           color: #000000 !important;
           padding: 8px 10px !important;
-          margin-bottom: 7px !important;
+          margin-bottom: 8px !important;
           box-shadow: none !important;
-          break-inside: avoid;
-          page-break-inside: avoid;
+          break-inside: avoid !important;
+          page-break-inside: avoid !important;
         }
         #${printId} .rounded-xl {
           border-radius: 2px !important;
@@ -112,20 +113,54 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
           background: #FFFFFF !important;
           color: #000000 !important;
           padding: 6px 8px !important;
+          margin-bottom: 6px !important;
           box-shadow: none !important;
-          break-inside: avoid;
-          page-break-inside: avoid;
+          break-inside: avoid !important;
+          page-break-inside: avoid !important;
         }
         #${printId} [class*="bg-gradient-to"] {
           background: #FFFFFF !important;
           color: #000000 !important;
           border: 1.5px solid #000000 !important;
         }
-        #${printId} [class*="text-amber-100"],
-        #${printId} [class*="text-amber-200"],
-        #${printId} [class*="text-amber-300"],
-        #${printId} [class*="text-white"] {
-          color: #000000 !important;
+        /* Ensure ALL light/muted screen texts (-100 to -500 and white) print in crisp dark ink */
+        #${printId} [class*="text-white"],
+        #${printId} [class*="text-"][class*="-100"],
+        #${printId} [class*="text-"][class*="-200"],
+        #${printId} [class*="text-"][class*="-300"],
+        #${printId} [class*="text-"][class*="-400"],
+        #${printId} [class*="text-"][class*="-500"] {
+          color: #111827 !important;
+          opacity: 1 !important;
+        }
+        /* Ensure dark badges (Asc, Active pills, etc.) print with sharp high contrast */
+        #${printId} [class*="bg-indigo-600"],
+        #${printId} [class*="bg-indigo-700"],
+        #${printId} [class*="bg-indigo-800"],
+        #${printId} [class*="bg-indigo-900"],
+        #${printId} [class*="bg-blue-600"],
+        #${printId} [class*="bg-blue-700"],
+        #${printId} [class*="bg-blue-800"],
+        #${printId} [class*="bg-rose-600"],
+        #${printId} [class*="bg-rose-700"],
+        #${printId} [class*="bg-rose-800"],
+        #${printId} [class*="bg-emerald-600"],
+        #${printId} [class*="bg-emerald-700"],
+        #${printId} [class*="bg-emerald-800"],
+        #${printId} [class*="bg-amber-600"],
+        #${printId} [class*="bg-amber-700"],
+        #${printId} [class*="bg-amber-800"],
+        #${printId} [class*="bg-amber-900"],
+        #${printId} [class*="bg-purple-600"],
+        #${printId} [class*="bg-purple-700"],
+        #${printId} [class*="bg-purple-800"],
+        #${printId} [class*="bg-slate-700"],
+        #${printId} [class*="bg-slate-800"],
+        #${printId} [class*="bg-slate-900"] {
+          background: #FEF3C7 !important;
+          color: #7C2D12 !important;
+          border: 1px solid #92400E !important;
+          font-weight: 800 !important;
         }
         #${printId} h3,
         #${printId} h4 {
@@ -193,13 +228,44 @@ export function GuidancePrintHeader({
   const placeStr = rawPlaceStr
     ? (rawCountryStr && !rawPlaceStr.toLowerCase().includes(rawCountryStr.toLowerCase()) ? `${rawPlaceStr} / ${rawCountryStr}` : rawPlaceStr)
     : (rawCountryStr || '—');
-  const lagnaIdx = typeof summary.lagnaRasi === 'number' ? summary.lagnaRasi : null;
-  const rasiIdx = typeof summary.moonRasi === 'number' ? summary.moonRasi : (typeof summary.rasiIndex === 'number' ? summary.rasiIndex : null);
-  const nakIdx = typeof summary.nakshatraIndex === 'number' ? summary.nakshatraIndex : null;
-  const lagnaName = lagnaIdx !== null ? (isTa ? RASHIS[lagnaIdx]?.ta : RASHIS[lagnaIdx]?.en) : (summary.lagna || '—');
-  const rasiName = rasiIdx !== null ? (isTa ? RASHIS[rasiIdx]?.ta : RASHIS[rasiIdx]?.en) : (summary.rasi || '—');
-  const nakName = nakIdx !== null ? (isTa ? NAKSHATRAS[nakIdx]?.ta : NAKSHATRAS[nakIdx]?.en) : (summary.nakshatra || '—');
-  const padaStr = summary.pada ? (isTa ? ` பாதம் ${summary.pada}` : ` Pada ${summary.pada}`) : '';
+  const moonPl = Array.isArray(horoscope?.planets)
+    ? horoscope.planets.find((p) => p.id === 'moon')
+    : null;
+  const resolveRasiIdx = (numVal, strVal) => {
+    if (typeof numVal === 'number' && numVal >= 0 && numVal < 12) return numVal;
+    if (strVal) {
+      const s = String(strVal).trim().toLowerCase();
+      const idx = RASHIS.findIndex((r) => r.en.toLowerCase() === s || r.ta === strVal);
+      if (idx >= 0) return idx;
+    }
+    return null;
+  };
+  const resolveNakIdx = (numVal, strVal) => {
+    if (typeof numVal === 'number' && numVal >= 0 && numVal < 27) return numVal;
+    if (strVal) {
+      const s = String(strVal).trim().toLowerCase();
+      const idx = NAKSHATRAS.findIndex((n) => n.en.toLowerCase() === s || n.ta === strVal);
+      if (idx >= 0) return idx;
+    }
+    return null;
+  };
+  const lagnaIdx = resolveRasiIdx(
+    typeof summary.lagnaRasi === 'number' ? summary.lagnaRasi : horoscope?.lagna?.rasi,
+    summary.lagna || summary.lagnaEn || summary.lagnaTa
+  );
+  const rasiIdx = resolveRasiIdx(
+    typeof summary.moonRasi === 'number' ? summary.moonRasi : (typeof summary.rasiIndex === 'number' ? summary.rasiIndex : moonPl?.rasi),
+    summary.rasi || summary.rasiEn || summary.rasiTa
+  );
+  const nakIdx = resolveNakIdx(
+    typeof summary.moonNak === 'number' ? summary.moonNak : summary.nakshatraIndex,
+    summary.nakshatra || summary.nakshatraEn || summary.nakshatraTa
+  );
+  const padaNum = summary.moonPada ?? summary.pada ?? null;
+  const lagnaName = lagnaIdx !== null ? (isTa ? RASHIS[lagnaIdx]?.ta : RASHIS[lagnaIdx]?.en) : (isTa ? (summary.lagnaTa || summary.lagna || '—') : (summary.lagnaEn || summary.lagna || '—'));
+  const rasiName = rasiIdx !== null ? (isTa ? RASHIS[rasiIdx]?.ta : RASHIS[rasiIdx]?.en) : (isTa ? (summary.rasiTa || summary.rasi || '—') : (summary.rasiEn || summary.rasi || '—'));
+  const nakName = nakIdx !== null ? (isTa ? NAKSHATRAS[nakIdx]?.ta : NAKSHATRAS[nakIdx]?.en) : (isTa ? (summary.nakshatraTa || summary.nakshatra || '—') : (summary.nakshatraEn || summary.nakshatra || '—'));
+  const padaStr = padaNum ? (isTa ? ` - பாதம் ${padaNum}` : ` - Pada ${padaNum}`) : '';
 
   return (
     <>
@@ -250,42 +316,22 @@ export function GuidancePrintHeader({
         </div>
       </div>
 
-      {/* 2. Software Credit (Left) & Invocation Verse (Center) — Exact 1-Pager Row */}
-      <div className="flex justify-between items-center text-[9px] px-1">
-        <div className="text-left font-mono text-stone-800 w-1/4">
-          Astrojit • astrojit.co.in
-        </div>
-        <div className="text-center font-bold text-[#7A1A22] w-2/4 leading-tight">
-          {isTa ? (
-            <>
-              <div>ஜனனீ ஜன்ம ஸௌக்யானாம் வர்த்தனீ குலஸம்பதாம்</div>
-              <div>பதவீ பூர்வ புண்யானாம் லிக்யதே ஜன்ம பத்ரிகா.</div>
-            </>
-          ) : (
-            <>
-              <div>Janani Janma Saukhyanam Vardhani Kulasampadam</div>
-              <div>Padavi Poorva Punyanam Likhyate Janma Patrika.</div>
-            </>
-          )}
-        </div>
-        <div className="w-1/4 text-right text-[8.5px] font-mono text-stone-700">
-          {birthData?.clientCode || ''}
-        </div>
-      </div>
+      <hr className="border-0 border-t border-black my-1.5" />
 
-      <hr className="border-0 border-t border-black my-1" />
-
-      {/* 3. Centered Report Title */}
+      {/* 2. Centered Report Title */}
       <div className="text-center">
         <h2 className="text-sm font-black tracking-wide uppercase inline-block border-b-2 border-black pb-0.5 text-black">
           {isTa ? titleTa : titleEn}
         </h2>
       </div>
 
-      {/* 4. Client Name + Two-Column Birth & Astrological Details (1-Pager Style) */}
+      {/* 3. Client Name + Two-Column Birth & Astrological Details (1-Pager Style) */}
       <div className="flex items-baseline justify-between px-1">
         <div className="text-sm font-black tracking-tight text-black">
           {nativeName}
+          {birthData?.clientCode ? (
+            <span className="ml-2 text-[9px] font-mono font-semibold text-stone-700">({birthData.clientCode})</span>
+          ) : null}
         </div>
         <div className="text-[9.5px] font-mono text-stone-700">
           {isTa ? `அச்சு தேதி: ${formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}` : `Date: ${formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}`}
@@ -314,7 +360,7 @@ export function GuidancePrintHeader({
  */
 export function GuidancePrintFooter({ isTa = false }) {
   return (
-    <div className="hidden print:flex items-center justify-between border-t border-black pt-1.5 mt-3 text-[8.5px] text-stone-800">
+    <div className="hidden print:flex items-center justify-between border-t border-black pt-1.5 mt-3 mb-2 text-[8.5px] text-stone-800 break-inside-avoid">
       <span>{isTa ? 'திருக்கணித பஞ்சாங்கம் (லஹிரி அயனாம்சம்)' : 'Thirukanitha Panchangam (Lahiri Ayanamsa)'}</span>
       <span className="font-bold text-black">Powered by Jishnu Infotech Pvt Ltd</span>
     </div>

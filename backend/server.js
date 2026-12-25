@@ -5859,31 +5859,37 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
       dobPlace: girl.birthPlace || girl.dobPlace || 'Chennai, India',
     };
 
-    // 1. 36 Gunas Ashtakoota
+    // 1. Complete Vedic Matchmaking (36 Gunas Ashtakoota + 10 Tamil Poruthams + Chevvai + Rahu-Ketu + Dasa Sandhi)
     const kundliMatch = calculateKundliMatch(boyBirth, girlBirth);
 
-    // 2. 10 Tamil Poruthams
-    const tamilMatch = calculateTamilPoruthams(boyBirth, girlBirth);
+    // 2. 10 Tamil Poruthams (prefer kundliMatch.tamilPorutham, fallback to calculateTamilPoruthams)
+    const tamilMatch = kundliMatch.tamilPorutham || calculateTamilPoruthams(boyBirth, girlBirth);
 
-    // 3. Chevvai Dosha
-    const boyDosha = evaluateChevvaiDosha(boy, 'male');
-    const girlDosha = evaluateChevvaiDosha(girl, 'female');
+    // 3. Chevvai Dosha (rich chart-based analysis from kundliMatch.chevvaiAnalysis, with profile fallback)
+    const chevvaiAnalysis = kundliMatch.chevvaiAnalysis || null;
+    const boyDosha = chevvaiAnalysis?.boy || evaluateChevvaiDosha(boy, 'male');
+    const girlDosha = chevvaiAnalysis?.girl || evaluateChevvaiDosha(girl, 'female');
 
-    let doshaVerdict = 'Compatible';
-    let doshaVerdictTamil = 'பொருத்தமானது';
+    const boyActiveDosha = boyDosha.netHasDosha !== undefined ? boyDosha.netHasDosha : Boolean(boyDosha.hasDosha);
+    const girlActiveDosha = girlDosha.netHasDosha !== undefined ? girlDosha.netHasDosha : Boolean(girlDosha.hasDosha);
 
-    if (boyDosha.hasDosha && !girlDosha.hasDosha) {
-      doshaVerdict = 'Chevvai Dosha Mismatch (Groom has Dosha, Bride has None)';
-      doshaVerdictTamil = 'செவ்வாய் தோஷ பொருந்தாமை (வரனுக்கு தோஷம் உள்ளது)';
-    } else if (!boyDosha.hasDosha && girlDosha.hasDosha) {
-      doshaVerdict = 'Chevvai Dosha Mismatch (Bride has Dosha, Groom has None)';
-      doshaVerdictTamil = 'செவ்வாய் தோஷ பொருந்தாமை (மணமகளுக்கு தோஷம் உள்ளது)';
-    } else if (boyDosha.hasDosha && girlDosha.hasDosha) {
-      doshaVerdict = 'Both have Chevvai Dosha (Sama Dosha - Auspicious Match)';
-      doshaVerdictTamil = 'இருவருக்கும் செவ்வாய் தோஷம் (சம தோஷம் - உத்தமம்)';
-    } else {
-      doshaVerdict = 'Both are free from Chevvai Dosha (No Affliction)';
-      doshaVerdictTamil = 'இருவருக்கும் செவ்வாய் தோஷம் இல்லை (சுபம்)';
+    let doshaVerdict = chevvaiAnalysis?.doshaSamyam?.verdict || 'Compatible';
+    let doshaVerdictTamil = chevvaiAnalysis?.doshaSamyam?.verdictTamil || 'பொருத்தமானது';
+
+    if (!chevvaiAnalysis?.doshaSamyam) {
+      if (boyActiveDosha && !girlActiveDosha) {
+        doshaVerdict = 'Chevvai Dosha Mismatch (Groom has Dosha, Bride has None)';
+        doshaVerdictTamil = 'செவ்வாய் தோஷ பொருந்தாமை (வரனுக்கு தோஷம் உள்ளது)';
+      } else if (!boyActiveDosha && girlActiveDosha) {
+        doshaVerdict = 'Chevvai Dosha Mismatch (Bride has Dosha, Groom has None)';
+        doshaVerdictTamil = 'செவ்வாய் தோஷ பொருந்தாமை (மணமகளுக்கு தோஷம் உள்ளது)';
+      } else if (boyActiveDosha && girlActiveDosha) {
+        doshaVerdict = 'Both have Chevvai Dosha (Sama Dosha - Auspicious Match)';
+        doshaVerdictTamil = 'இருவருக்கும் செவ்வாய் தோஷம் (சம தோஷம் - உத்தமம்)';
+      } else {
+        doshaVerdict = 'Both are free from Chevvai Dosha (No Affliction)';
+        doshaVerdictTamil = 'இருவருக்கும் செவ்வாய் தோஷம் இல்லை (சுபம்)';
+      }
     }
 
     // Overall Match Verdict
@@ -5906,43 +5912,53 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
     res.json({
       success: true,
       boy: {
-        name: boy.name,
-        matrimonyId: boy.matrimonyId,
-        nakshatra: boyHoro.astrologicalDetails.nakshatra,
-        rasi: boyHoro.astrologicalDetails.moonSign,
-        lagna: boyHoro.astrologicalDetails.ascendant,
+        name: boy.name || 'Groom',
+        matrimonyId: boy.matrimonyId || boy.id,
+        dob: boy.dob || boyBirth.dob,
+        nakshatra: boy.starNakshatra || boy.nakshatra || chevvaiAnalysis?.boy?.star || tamilMatch?.boyDetails?.nakshatra || '—',
+        rasi: boy.rasiMoonSign || boy.rasi || chevvaiAnalysis?.boy?.moonRasi || tamilMatch?.boyDetails?.rasi || '—',
+        lagna: boy.lagnamAscendant || boy.lagna || chevvaiAnalysis?.boy?.lagnaRasi || '—',
         chevvaiDosha: boyDosha,
       },
       girl: {
-        name: girl.name,
-        matrimonyId: girl.matrimonyId,
-        nakshatra: girlHoro.astrologicalDetails.nakshatra,
-        rasi: girlHoro.astrologicalDetails.moonSign,
-        lagna: girlHoro.astrologicalDetails.ascendant,
+        name: girl.name || 'Bride',
+        matrimonyId: girl.matrimonyId || girl.id,
+        dob: girl.dob || girlBirth.dob,
+        nakshatra: girl.starNakshatra || girl.nakshatra || chevvaiAnalysis?.girl?.star || tamilMatch?.girlDetails?.nakshatra || '—',
+        rasi: girl.rasiMoonSign || girl.rasi || chevvaiAnalysis?.girl?.moonRasi || tamilMatch?.girlDetails?.rasi || '—',
+        lagna: girl.lagnamAscendant || girl.lagna || chevvaiAnalysis?.girl?.lagnaRasi || '—',
         chevvaiDosha: girlDosha,
       },
       ashtakoota: {
         totalScore: kundliMatch.totalScore,
-        maxScore: 36,
-        percentage: Math.round((kundliMatch.totalScore / 36) * 100),
-        verdict: kundliMatch.verdict,
-        categories: kundliMatch.categories,
+        maxScore: kundliMatch.maxScore || 36,
+        percentage: kundliMatch.percentage ?? Math.round((kundliMatch.totalScore / 36) * 100),
+        verdict: kundliMatch.verdict || kundliMatch.compatibility,
+        kootas: kundliMatch.kootas || kundliMatch.categories || [],
+        categories: kundliMatch.kootas || kundliMatch.categories || [],
       },
       tamilPoruthams: {
         totalPoints: poruthamPoints,
-        maxPossible: tamilMatch.maxScore || 10,
-        verdict: tamilMatch.overallVerdict,
-        verdictTamil: tamilMatch.overallVerdictTamil,
-        poruthams: tamilMatch.poruthams,
-        rajjuAnalysis: tamilMatch.rajjuAnalysis,
-        vedhaAnalysis: tamilMatch.vedhaAnalysis,
+        maxPossible: tamilMatch.maxScore || tamilMatch.maxPoints || 10,
+        verdict: tamilMatch.verdict || tamilMatch.overallVerdict,
+        verdictTamil: tamilMatch.verdictTamil || tamilMatch.overallVerdictTamil,
+        poruthams: tamilMatch.poruthams || [],
+        rajjuAnalysis: tamilMatch.rajjuAnalysis || null,
+        vedhaAnalysis: tamilMatch.vedhaAnalysis || null,
       },
       chevvaiDoshaMatch: {
         verdict: doshaVerdict,
         verdictTamil: doshaVerdictTamil,
+        summary: chevvaiAnalysis?.doshaSamyam?.summary || chevvaiAnalysis?.compatibilitySummary || '',
+        isCompatible: chevvaiAnalysis?.doshaSamyam?.isCompatible ?? (boyActiveDosha === girlActiveDosha),
         boyDosha,
         girlDosha,
       },
+      rahuKetuAnalysis: kundliMatch.rahuKetuAnalysis || null,
+      dasaSandhiAnalysis: kundliMatch.dasaSandhiAnalysis || null,
+      shashtashtagamAnalysis: kundliMatch.shashtashtagamAnalysis || null,
+      guruAnalysis: kundliMatch.guruAnalysis || null,
+      chandranAnalysis: kundliMatch.chandranAnalysis || null,
       overallVerdict,
       overallColor,
     });

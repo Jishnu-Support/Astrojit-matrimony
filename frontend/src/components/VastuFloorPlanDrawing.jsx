@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback, useEffect } from 'react';
+import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Download, Compass, CheckCircle2, AlertTriangle, Zap, LayoutGrid,
@@ -32,6 +32,15 @@ import {
   transformWholePlanGeometry,
 } from '../utils/vastuPolygonEngine';
 import { generateElectricalMep, generatePlumbingMep } from '../utils/vastuMepEngine';
+import {
+  DEFAULT_WALL_SPECS,
+  normalizeWallSpecs,
+  getRoomFourSideWallsIn,
+  detectSharedRoomWalls,
+  getEdgeWallThicknessIn,
+  getRoomClearCarpetDims,
+  getSharedWallPairKey,
+} from '../utils/vastuWallEngine';
 import Vastu3DViewer from './Vastu3DViewer';
 
 const ROOM_COLOR_SWATCHES = [
@@ -162,6 +171,8 @@ export default function VastuFloorPlanDrawing({
   activeFloorPreset = 'ground',
   floorHeight = 10.5,
   onUpdateFloorHeight,
+  wallSpecs = DEFAULT_WALL_SPECS,
+  onUpdateWallSpecs,
   balconies = { north: 0, south: 0, east: 0, west: 0 },
   onUpdateBalcony,
   belowFloorPlan = null,
@@ -2293,6 +2304,37 @@ export default function VastuFloorPlanDrawing({
 
   // Resolve Selected Item for Inspector Bar
   const selectedRoomObj = selectedRoomId ? resolvedRooms.find((r) => r.id === selectedRoomId) : null;
+  const sharedWallPairs = useMemo(
+    () => detectSharedRoomWalls(resolvedRooms, wallSpecs),
+    [resolvedRooms, wallSpecs]
+  );
+
+  const applySharedWallThickness = (pair, thicknessIn) => {
+    if (!pair) return;
+    onBeforeCommit?.();
+    const val = Number(thicknessIn);
+    if (onUpdateWallSpecs) {
+      onUpdateWallSpecs((prev) => {
+        const ws = normalizeWallSpecs(prev);
+        return {
+          ...ws,
+          sharedWalls: { ...ws.sharedWalls, [pair.pairKey]: val },
+        };
+      });
+    }
+    if (onUpdateRooms && pair.roomA && pair.roomB) {
+      const wA = getRoomFourSideWallsIn(pair.roomA, buildW, buildH, wallSpecs);
+      const wB = getRoomFourSideWallsIn(pair.roomB, buildW, buildH, wallSpecs);
+      onUpdateRooms({
+        [pair.roomA.id]: {
+          walls: { north: wA.north, south: wA.south, east: wA.east, west: wA.west, [pair.sideOnA]: val },
+        },
+        [pair.roomB.id]: {
+          walls: { north: wB.north, south: wB.south, east: wB.east, west: wB.west, [pair.sideOnB]: val },
+        },
+      });
+    }
+  };
   const selectedOpeningObj = selectedOpeningId ? openings.find((o) => o.id === selectedOpeningId) : null;
   const selectedPropObj = selectedPropId ? propsList.find((pr) => pr.id === selectedPropId) : null;
   const selectedSubLineObj = selectedSubLineId ? subLines.find((sl) => sl.id === selectedSubLineId) : null;
@@ -2804,6 +2846,7 @@ export default function VastuFloorPlanDrawing({
               parkingSide={parkingSide}
               balconies={balconies}
               floorHeight={floorHeight}
+              wallSpecs={wallSpecs}
               showMep={showWiring}
               show2DElec={showWiring && layers.electrical && (sheetMode === 'all' || sheetMode === 'electrical')}
               show2DPlumb={showWiring && layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing')}
@@ -3158,6 +3201,37 @@ export default function VastuFloorPlanDrawing({
                     );
                   }}
                 />
+                {/* Proportional 2D Wall Thickness Overlay (9" thick vs 4.5" thin vs 0" open/merged) */}
+                {!isSelected && !isDraggingThis && !isSwapTarget && getPolyEdges(rm.poly).map((ed, eIdx) => {
+                  const tIn = getEdgeWallThicknessIn(ed, rm, resolvedRooms, buildW, buildH, wallSpecs);
+                  const x1 = bx + ed.p1.x * scale;
+                  const y1 = by + ed.p1.y * scale;
+                  const x2 = bx + ed.p2.x * scale;
+                  const y2 = by + ed.p2.y * scale;
+                  if (tIn <= 0) {
+                    return (
+                      <line
+                        key={`w-${rm.id}-${eIdx}`}
+                        x1={x1} y1={y1} x2={x2} y2={y2}
+                        stroke={rm.color || '#F8FAFC'}
+                        strokeWidth={2.4}
+                        strokeDasharray="3 3"
+                        pointerEvents="none"
+                      />
+                    );
+                  }
+                  const sw = tIn >= 11 ? 4.4 : tIn >= 8.5 ? 3.5 : tIn >= 5.5 ? 2.5 : 1.7;
+                  return (
+                    <line
+                      key={`w-${rm.id}-${eIdx}`}
+                      x1={x1} y1={y1} x2={x2} y2={y2}
+                      stroke={tIn >= 8.5 ? '#1E293B' : (rm.border || '#475569')}
+                      strokeWidth={sw}
+                      strokeLinecap="square"
+                      pointerEvents="none"
+                    />
+                  );
+                })}
                 {isLocked && (
                   <text x={cx + Math.min(effW / 2 - 8, 28)} y={cy + Math.min(effH / 2 - 4, 18)} textAnchor="middle" fontSize="7.5" pointerEvents="none">🔒</text>
                 )}
@@ -4239,6 +4313,53 @@ export default function VastuFloorPlanDrawing({
                   </div>
                 </div>
 
+                {/* Combined / Merged Wall Prompt when 2 Rooms are selected */}
+                {selectedRoomObjs.length === 2 && (() => {
+                  const [rA, rB] = selectedRoomObjs;
+                  const pairKey = getSharedWallPairKey(rA.id, rB.id);
+                  const detected = sharedWallPairs.find((p) => p.pairKey === pairKey) || {
+                    pairKey,
+                    roomA: rA,
+                    roomB: rB,
+                    sideOnA: 'east',
+                    sideOnB: 'west',
+                    sharedLengthFt: Math.min(rA.wFt, rA.hFt, rB.wFt, rB.hFt),
+                    thicknessIn: wallSpecs?.sharedWalls?.[pairKey] ?? Number(wallSpecs?.defaultInnerIn ?? 4.5),
+                  };
+                  return (
+                    <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 space-y-1.5">
+                      <div className="text-[9.5px] font-black text-amber-950 dark:text-amber-200">
+                        {isTa
+                          ? `இணைந்த சுவர் தடிமன் (${rA.ta} ↔ ${rB.ta})`
+                          : `Combined / Merged Wall (${rA.en} ↔ ${rB.en})`}
+                      </div>
+                      <div className="text-[9px] text-amber-800 dark:text-amber-300">
+                        {isTa ? 'இரு அறைகளுக்கு இடையேயான பொது சுவர் 9" அல்லது 4.5"?' : 'Choose combined wall thickness between both rooms:'}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {[
+                          { val: 9, lbl: '9" Wall' },
+                          { val: 4.5, lbl: '4.5" Wall' },
+                          { val: 0, lbl: '0" Open' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() => applySharedWallThickness(detected, opt.val)}
+                            className={`py-1 rounded-md text-[9.5px] font-black border cursor-pointer ${
+                              Number(detected.thicknessIn) === opt.val
+                                ? 'bg-amber-600 border-amber-600 text-white'
+                                : 'bg-white dark:bg-stone-900 border-amber-300 text-amber-900 dark:text-amber-200 hover:bg-amber-100'
+                            }`}
+                          >
+                            {opt.lbl}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Move Group 4-Way Nudge */}
                 <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
                   <div className="text-[9.5px] font-black text-slate-600">{isTa ? 'ஒன்றாக நகர்த்து (0.5 ft)' : 'Move Group Together (0.5 ft)'}</div>
@@ -4526,6 +4647,103 @@ export default function VastuFloorPlanDrawing({
                     {isTa ? 'எந்த சுவர் கோட்டையும் இழுத்து அளவு மாற்றலாம்; அண்டை அறை (பூஜை) இழுபடாமல் தடுக்க "பூட்டு" அல்லது "தனி (Free)" பயன்படுத்தவும்.' : 'Shrinking a room never pulls Puja/neighbors. Use "Free" mode for 100% independent walls or "Lock Room" to protect any finalized room.'}
                   </div>
                 </div>
+
+                {/* 4-Side Room Wall Thickness (N / S / E / W) + Inner Carpet Area + Shared/Merged Wall Prompt */}
+                {(() => {
+                  const carpet = getRoomClearCarpetDims(selectedRoomObj, buildW, buildH, wallSpecs);
+                  const roomShared = sharedWallPairs.filter((p) => p.roomA.id === selectedRoomObj.id || p.roomB.id === selectedRoomObj.id);
+                  return (
+                    <div className="p-2 rounded-lg bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 space-y-2">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[9.5px] font-black text-slate-800 dark:text-stone-100">
+                          {isTa ? '4 பக்க சுவர் தடிமன் (N/S/E/W)' : '4-Side Room Walls (N/S/E/W)'}
+                        </span>
+                        <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+                          {isTa ? `உள்: ${carpet.innerW}'×${carpet.innerH}'` : `Inner: ${carpet.innerW}'×${carpet.innerH}' (${carpet.carpetSqFt}sf)`}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1">
+                        {[
+                          { key: 'north', lbl: 'N' },
+                          { key: 'south', lbl: 'S' },
+                          { key: 'east',  lbl: 'E' },
+                          { key: 'west',  lbl: 'W' },
+                        ].map((sd) => (
+                          <div key={sd.key}>
+                            <label className="block text-[8.5px] font-bold text-slate-500 text-center">
+                              {sd.lbl}{carpet.walls.isOuter[sd.key] ? ' (Out)' : ''}
+                            </label>
+                            <select
+                              value={carpet.walls[sd.key]}
+                              onChange={(e) => {
+                                const val = Number(e.target.value);
+                                onBeforeCommit?.();
+                                onUpdateRooms?.({
+                                  [selectedRoomObj.id]: {
+                                    walls: {
+                                      north: carpet.walls.north,
+                                      south: carpet.walls.south,
+                                      east: carpet.walls.east,
+                                      west: carpet.walls.west,
+                                      [sd.key]: val,
+                                    },
+                                  },
+                                });
+                              }}
+                              className="w-full px-0.5 py-1 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-[9.5px] font-bold"
+                            >
+                              <option value={9}>9&quot;</option>
+                              <option value={6}>6&quot;</option>
+                              <option value={4.5}>4.5&quot;</option>
+                              <option value={11.5}>11.5&quot;</option>
+                              <option value={0}>0&quot;</option>
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Shared / Merged Room Wall Prompt (9" or 4.5" or 0" Open) */}
+                      {roomShared.length > 0 && (
+                        <div className="pt-1.5 border-t border-slate-200 dark:border-stone-700 space-y-1.5">
+                          <div className="text-[9px] font-black text-amber-800 dark:text-amber-300">
+                            {isTa ? 'இணைந்த அறை சுவர் (9" / 4.5" தேர்வு):' : 'Merged / Shared Wall (Choose 9" or 4.5"):'}
+                          </div>
+                          {roomShared.map((pair) => {
+                            const other = pair.roomA.id === selectedRoomObj.id ? pair.roomB : pair.roomA;
+                            return (
+                              <div key={pair.pairKey} className="p-1.5 rounded-md bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-1">
+                                <div className="flex items-center justify-between text-[9px] font-bold text-slate-700 dark:text-stone-200">
+                                  <span className="truncate">↔ {isTa ? other.ta : other.en}</span>
+                                  <span className="text-amber-800 dark:text-amber-300 shrink-0">{pair.sharedLengthFt}&apos;</span>
+                                </div>
+                                <div className="grid grid-cols-3 gap-1">
+                                  {[
+                                    { val: 9, lbl: '9"' },
+                                    { val: 4.5, lbl: '4.5"' },
+                                    { val: 0, lbl: '0" Open' },
+                                  ].map((opt) => (
+                                    <button
+                                      key={opt.val}
+                                      type="button"
+                                      onClick={() => applySharedWallThickness(pair, opt.val)}
+                                      className={`py-0.5 rounded text-[9px] font-black border cursor-pointer ${
+                                        Number(pair.thicknessIn) === opt.val
+                                          ? 'bg-amber-600 border-amber-600 text-white'
+                                          : 'bg-white dark:bg-stone-900 border-amber-300 text-amber-900 dark:text-amber-200 hover:bg-amber-100'
+                                      }`}
+                                    >
+                                      {opt.lbl}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div>
                   <label className="block text-[9.5px] font-bold text-slate-500 mb-1">{isTa ? 'அறை வண்ணம் (அனைத்து நிறங்கள்)' : 'Room Fill Color (All Colors)'}</label>
                   <div className="grid grid-cols-6 gap-1">
