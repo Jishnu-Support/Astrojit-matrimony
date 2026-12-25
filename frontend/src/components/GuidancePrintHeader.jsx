@@ -156,7 +156,12 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
         #${printId} [class*="bg-purple-800"],
         #${printId} [class*="bg-slate-700"],
         #${printId} [class*="bg-slate-800"],
-        #${printId} [class*="bg-slate-900"] {
+        #${printId} [class*="bg-slate-900"],
+        #${printId} [class*="bg-[#7A1A22]"],
+        #${printId} [class*="bg-[#5C1219]"],
+        #${printId} [class*="bg-[#1E1B4B]"],
+        #${printId} [class*="bg-[#312E81]"],
+        #${printId} [class*="bg-[#4C1D95]"] {
           background: #FEF3C7 !important;
           color: #7C2D12 !important;
           border: 1px solid #92400E !important;

@@ -173,7 +173,7 @@ function EducationSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hou
   }, [chartBoxes]);
 
   return (
-    <div className="w-full max-w-[330px] print:max-w-[270px] mx-auto border-2 border-indigo-900/30 dark:border-indigo-700/50 rounded-xl overflow-hidden bg-white dark:bg-[#1A1412] shadow-2xs">
+    <div className="w-full max-w-[330px] print:max-w-[244px] mx-auto border-2 border-indigo-900/30 dark:border-indigo-700/50 rounded-xl overflow-hidden bg-white dark:bg-[#1A1412] shadow-2xs">
       <div className="grid grid-cols-4 grid-rows-4 w-full aspect-square text-[11px] leading-tight">
         {[0, 1, 2, 3].map((r) =>
           [0, 1, 2, 3].map((c) => {
@@ -218,7 +218,7 @@ function EducationSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hou
                     : ''
                 }`}
               >
-                <div className="flex flex-wrap gap-0.5">
+                <div className="flex flex-wrap gap-x-1 gap-y-0.5 leading-[1.15]">
                   {occ.map((p, idx) => {
                     const pid = typeof p === 'string' ? p : p.id;
                     const label = isTa ? (SHORT_PLANET_TA[pid] || pid) : (SHORT_PLANET_EN[pid] || pid);
@@ -226,10 +226,10 @@ function EducationSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hou
                     return (
                       <span
                         key={idx}
-                        className={`px-1 rounded text-[9.5px] font-bold ${
+                        className={`rounded text-[9px] print:text-[8px] font-bold ${
                           isLagna
-                            ? 'bg-indigo-800 text-amber-100 print:bg-amber-100 print:text-amber-950 print:border print:border-amber-800'
-                            : 'text-slate-900 dark:text-stone-100'
+                            ? 'px-1 bg-indigo-800 text-amber-100 print:bg-amber-100 print:text-amber-950 print:border print:border-amber-800'
+                            : 'px-0.5 text-slate-900 dark:text-stone-100'
                         }`}
                       >
                         {label}
@@ -237,7 +237,7 @@ function EducationSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hou
                     );
                   })}
                 </div>
-                <div className="flex items-center justify-between text-[8px] font-bold text-stone-500 dark:text-stone-400">
+                <div className="flex items-center justify-between text-[7.5px] font-bold text-stone-500 dark:text-stone-400 leading-none pt-0.5 shrink-0">
                   <span>{is5 ? '5H' : is9 ? '9H' : is4 ? '4H' : isAsc ? '1H' : ''}</span>
                   <span>{isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : RASHIS[cell.rasi]?.en?.slice(0, 3)}</span>
                 </div>
