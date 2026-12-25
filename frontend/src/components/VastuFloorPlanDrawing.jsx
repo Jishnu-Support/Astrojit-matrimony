@@ -3204,10 +3204,10 @@ export default function VastuFloorPlanDrawing({
                 {/* Proportional 2D Wall Thickness Overlay (9" thick vs 4.5" thin vs 0" open/merged) */}
                 {!isSelected && !isDraggingThis && !isSwapTarget && getPolyEdges(rm.poly).map((ed, eIdx) => {
                   const tIn = getEdgeWallThicknessIn(ed, rm, resolvedRooms, buildW, buildH, wallSpecs);
-                  const x1 = bx + ed.p1.x * scale;
-                  const y1 = by + ed.p1.y * scale;
-                  const x2 = bx + ed.p2.x * scale;
-                  const y2 = by + ed.p2.y * scale;
+                  const x1 = bX + ed.p1.x * pxPerFt;
+                  const y1 = bY + ed.p1.y * pxPerFt;
+                  const x2 = bX + ed.p2.x * pxPerFt;
+                  const y2 = bY + ed.p2.y * pxPerFt;
                   if (tIn <= 0) {
                     return (
                       <line
