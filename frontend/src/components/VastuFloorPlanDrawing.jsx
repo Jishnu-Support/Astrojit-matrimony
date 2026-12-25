@@ -6,8 +6,23 @@ import {
   Car, Bike, Droplets, Tag, Home, Bath, Layers, Upload, Image as ImageIcon,
   Printer, Copy, GitCompare, ZoomIn, ZoomOut, Maximize2, Minimize2,
   Sliders, Sofa, Wrench, Ruler, Columns3, Move, CheckSquare, FlipHorizontal2, FlipVertical2,
-  ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Lock, Unlock, Scissors
+  ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Lock, Unlock, Scissors,
+  ClipboardPaste, Pencil, Minus, MoveUpRight, Circle, Triangle, Diamond, Star, Type, Shapes, MousePointer2, CornerDownRight, ArrowLeftRight,
+  Eraser, Highlighter, Cloud, MessageSquare, Pentagon, Hexagon, Octagon, Lightbulb, Fan, Plug, Tv, Camera, Wifi, Bell, Flame, Utensils, ArrowUpDown, Spline, Grid2X2, XSquare, CornerUpLeft, TrendingUp
 } from 'lucide-react';
+import {
+  PAINT_DRAW_TOOLS,
+  PAINT_STAMP_SYMBOLS,
+  PAINT_STROKE_COLORS,
+  PAINT_FILL_COLORS,
+  PAINT_STROKE_WIDTHS,
+  isLineLikeShape,
+  isFreehandShape,
+  getPaintShapeBoundsPct,
+  shiftPaintShapePct,
+  snapLineAngle,
+} from '../utils/vastuPaintShapes';
+import VastuPaintShapesLayer from './VastuPaintShapesLayer';
 import { MAHAVASTU_16_ZONES, FLOOR_PRESETS } from '../utils/vastuManaiyadiEngine';
 import {
   roundHalf,
@@ -30,6 +45,8 @@ import {
   getRoomsGroupBounds,
   transformGroupRooms,
   transformWholePlanGeometry,
+  mergeRoomsIntoSingleRoom,
+  alignRoomsToStraightGrid,
 } from '../utils/vastuPolygonEngine';
 import { generateElectricalMep, generatePlumbingMep } from '../utils/vastuMepEngine';
 import {
@@ -45,6 +62,7 @@ import {
   computeCompoundWallSummary,
   computeWallChainAudit,
   computeWallSpacedRoomsPatch,
+  computeBuildWallBreakdown,
 } from '../utils/vastuWallEngine';
 import Vastu3DViewer from './Vastu3DViewer';
 
@@ -139,8 +157,10 @@ export default function VastuFloorPlanDrawing({
   onAddCustomRoom,
   onDuplicateRoom,
   onDuplicateRooms,
+  onPasteRooms,
   onDeleteRoom,
   onDeleteRooms,
+  onMergeRooms,
   onUpdateSetbacks,
   onTransformWholePlan,
   onApplyQuickTemplate,
@@ -192,18 +212,39 @@ export default function VastuFloorPlanDrawing({
   const [sheetMode, setSheetMode] = useState('all'); // 'all' | 'civil' | 'electrical' | 'plumbing'
   const [layers, setLayers] = useState({
     masonryWalls: true,
+    wallDims: true,
     columns: true,
     dimensions: true,
     doorsWin: true,
     furniture: true,
     electrical: true,
     plumbing: true,
+    shapes: true,
   });
   const [showLayersPanel, setShowLayersPanel] = useState(false);
   const [measureMode, setMeasureMode] = useState(false);
   const [measurePts, setMeasurePts] = useState([]); // [{x,y}, {x,y}] in SVG coords
   const [show16ZoneOverlay, setShow16ZoneOverlay] = useState(false);
-  const [toolTab, setToolTab] = useState('build'); // 'build' | 'furniture' | 'mep'
+  const [toolTab, setToolTab] = useState('build'); // 'build' | 'walls' | 'draw' | 'furniture' | 'mep'
+  // Paint-Style Drawing Tools & Clipboard (Copy / Cut / Paste across all CAD items & floors!)
+  const [paintTool, setPaintTool] = useState(null); // null | 'line'|'dashed'|'arrow'|'double_arrow'|'elbow_arrow'|'rect'|'round_rect'|'ellipse'|'triangle'|'diamond'|'star'|'freehand'|'textbox'
+  const [paintStyle, setPaintStyle] = useState({
+    stroke: '#B91C1C',
+    fill: 'none',
+    fillOpacity: 0.25,
+    strokeWidth: 2.2,
+    lineStyle: 'solid',
+    fontSize: 9,
+  });
+  const [draftShape, setDraftShape] = useState(null);
+  const [clipboard, setClipboard] = useState(null);
+  const [clipboardMsg, setClipboardMsg] = useState('');
+  const clipTimerRef = useRef(null);
+  const flashClipboardMsg = useCallback((msg) => {
+    setClipboardMsg(msg);
+    if (clipTimerRef.current) clearTimeout(clipTimerRef.current);
+    clipTimerRef.current = setTimeout(() => setClipboardMsg(''), 2400);
+  }, []);
   const [zoom, setZoom] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [traceOpacity, setTraceOpacity] = useState(0.42);
@@ -241,8 +282,37 @@ export default function VastuFloorPlanDrawing({
         }
         return;
       }
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'c' || ev.key === 'C')) {
+        if (keyActionRef.current.copy) {
+          ev.preventDefault();
+          keyActionRef.current.copy();
+        }
+        return;
+      }
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'x' || ev.key === 'X')) {
+        if (keyActionRef.current.cut) {
+          ev.preventDefault();
+          keyActionRef.current.cut();
+        }
+        return;
+      }
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'v' || ev.key === 'V')) {
+        if (keyActionRef.current.paste) {
+          ev.preventDefault();
+          keyActionRef.current.paste();
+        }
+        return;
+      }
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'd' || ev.key === 'D')) {
+        if (keyActionRef.current.dup) {
+          ev.preventDefault();
+          keyActionRef.current.dup();
+        }
+        return;
+      }
       if (ev.key === 'Escape') {
-        if (shapeSculptTool) setShapeSculptTool(null);
+        if (paintTool) setPaintTool(null);
+        else if (shapeSculptTool) setShapeSculptTool(null);
         else if (selectedItems.length > 0) setSelectedItems([]);
         else if (wholePlanMode) setWholePlanMode(false);
         else if (multiSelectMode) setMultiSelectMode(false);
@@ -266,7 +336,7 @@ export default function VastuFloorPlanDrawing({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedItems, wholePlanMode, multiSelectMode, isFullscreen]);
+  }, [selectedItems, wholePlanMode, multiSelectMode, isFullscreen, paintTool, shapeSculptTool]);
 
   useEffect(() => {
     if (!dragState) return undefined;
@@ -420,6 +490,7 @@ export default function VastuFloorPlanDrawing({
   const selectedOpeningIds = selectedItems.filter((s) => s.kind === 'opening').map((s) => s.id);
   const selectedPropIds = selectedItems.filter((s) => s.kind === 'prop').map((s) => s.id);
   const selectedSubLineIds = selectedItems.filter((s) => s.kind === 'subline').map((s) => s.id);
+  const selectedShapeIds = selectedItems.filter((s) => s.kind === 'shape').map((s) => s.id);
   const selectedSiteBoxIds = selectedItems.filter((s) => s.kind === 'sitebox').map((s) => s.id);
 
   const selectedRoomId = selection?.kind === 'room' ? selection.id : null;
@@ -427,6 +498,7 @@ export default function VastuFloorPlanDrawing({
   const selectedSiteBoxKey = selection?.kind === 'sitebox' ? selection.id : null;
   const selectedPropId = selection?.kind === 'prop' ? selection.id : null;
   const selectedSubLineId = selection?.kind === 'subline' ? selection.id : null;
+  const selectedShapeId = selection?.kind === 'shape' ? selection.id : null;
   const selectedColumnId = selection?.kind === 'column' ? selection.id : null;
 
   const selectedRoomObjs = resolvedRooms.filter((r) => selectedRoomIds.includes(r.id));
@@ -702,12 +774,13 @@ export default function VastuFloorPlanDrawing({
     return pts.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${(bX + pt.x * pxPerFt).toFixed(1)} ${(bY + pt.y * pxPerFt).toFixed(1)}`).join(' ');
   };
 
-  // Dynamic User-Added Elements: Openings, Sub-Wiring/Plumbing Lines, Props (Cars, Bikes, Custom Labels)
+  // Dynamic User-Added Elements: Openings, Sub-Wiring/Plumbing Lines, Props (Cars, Bikes, Custom Labels) & Paint Shapes/Symbols
   const openings = Array.isArray(cadExtras?.openings) ? cadExtras.openings : [];
   const subLines = Array.isArray(cadExtras?.subLines) ? cadExtras.subLines : [];
   const propsList = Array.isArray(cadExtras?.props) ? cadExtras.props : [];
+  const shapesList = Array.isArray(cadExtras?.shapes) ? cadExtras.shapes : [];
 
-  const doorCount = openings.filter((o) => o.kind === 'door').length + 1;
+  const doorCount = openings.filter((o) => o.kind === 'door' || o.kind === 'double_door' || o.kind === 'sliding_door').length + 1;
   const windowCount = openings.filter((o) => o.kind === 'window').length;
 
   const patchExtras = (patchOrFn) => {
@@ -742,6 +815,8 @@ export default function VastuFloorPlanDrawing({
       lineType === 'elec' ? (isTa ? 'துணை வயரிங்' : 'Sub-Wiring')
       : lineType === 'water' ? (isTa ? 'தண்ணீர் குழாய்' : 'Water Pipe')
       : lineType === 'wall' ? (isTa ? 'பிரிவு சுவர் (4.5")' : 'Partition Wall 4.5"')
+      : lineType === 'wall9' ? (isTa ? 'முதன்மை சுவர் (9")' : 'Main Wall 9"')
+      : lineType === 'beam' ? (isTa ? 'RCC பீம் (Beam)' : 'RCC Beam / Lintel')
       : (isTa ? 'கழிவு குழாய்' : 'Drain Pipe');
     patchExtras((prev) => ({
       ...prev,
@@ -818,8 +893,37 @@ export default function VastuFloorPlanDrawing({
       tulsi: isTa ? 'துளசி மாடம்' : 'Tulsi (NE)',
       gate: isTa ? 'மெயின் கேட்' : 'Main Gate',
       tree: isTa ? 'மரம் / செடி' : 'Tree (S/W)',
+      // Lighting & Electricals
+      ceiling_light: isTa ? 'சீலிங் விளக்கு' : 'Ceiling LED',
+      wall_light: isTa ? 'சுவர் விளக்கு' : 'Wall Light',
+      tube_light: isTa ? 'டியூப் லைட்' : 'Tube Light',
+      chandelier: isTa ? 'சரவிளக்கு' : 'Chandelier',
+      spot_light: isTa ? 'ஃபோகஸ் விளக்கு' : 'Spot Light',
+      gate_lamp: isTa ? 'கேட் விளக்கு' : 'Gate Lamp',
+      ceiling_fan: isTa ? 'சீலிங் ஃபேன்' : 'Ceiling Fan',
+      exhaust_fan: isTa ? 'எக்ஸாஸ்ட் ஃபேன்' : 'Exhaust Fan',
+      switch_board: isTa ? 'சுவிட்ச் போர்டு' : 'Switch Board',
+      db_box: isTa ? 'மெயின் DB பாக்ஸ்' : 'Main DB Box',
+      socket_16a: isTa ? '16A பவர்' : '16A Power',
+      socket_6a: isTa ? '6A சாக்கெட்' : '6A Socket',
+      eb_meter: isTa ? 'EB மீட்டர்' : 'EB Meter',
+      inverter: isTa ? 'இன்வெர்ட்டர்' : 'Inverter/UPS',
+      geyser: isTa ? 'கீசர் (Heater)' : 'Geyser',
+      tv_unit: isTa ? 'TV யூனிட்' : 'TV Unit',
+      fridge: isTa ? 'ஃபிரிட்ஜ்' : 'Fridge',
+      washing_machine: isTa ? 'வாஷிங் மெஷின்' : 'Wash M/c',
+      water_pump: isTa ? 'நீர் மோட்டார்' : 'Water Motor',
+      cctv: isTa ? 'CCTV கேமரா' : 'CCTV Cam',
+      wifi_router: isTa ? 'வைஃபை ரூட்டர்' : 'Wi-Fi',
+      door_bell: isTa ? 'அழைப்பு மணி' : 'Door Bell',
     };
-    const isIndoor = ['bed', 'stove', 'sink', 'safe', 'puja_idol', 'wc', 'ac', 'pillar', 'sofa', 'dining_table', 'kitchen_counter', 'wardrobe', 'study_desk', 'wash_basin'].includes(propType);
+    const isIndoor = [
+      'bed', 'stove', 'sink', 'safe', 'puja_idol', 'wc', 'ac', 'pillar', 'sofa', 'dining_table',
+      'kitchen_counter', 'wardrobe', 'study_desk', 'wash_basin',
+      'ceiling_light', 'wall_light', 'tube_light', 'chandelier', 'spot_light',
+      'ceiling_fan', 'exhaust_fan', 'switch_board', 'db_box', 'socket_16a', 'socket_6a',
+      'inverter', 'geyser', 'tv_unit', 'fridge', 'washing_machine', 'wifi_router', 'door_bell',
+    ].includes(propType);
     patchExtras((prev) => ({
       ...prev,
       props: [
@@ -858,15 +962,74 @@ export default function VastuFloorPlanDrawing({
     });
   };
 
+  const addPaintSymbol = (symDef) => {
+    if (!symDef) return;
+    onBeforeCommit?.();
+    const id = `shape_${symDef.id}_${Date.now().toString(36).slice(-5)}`;
+    const off = (shapesList.length % 6) * 3.5;
+    const isWide = symDef.id === 'sym_entry' || symDef.id === 'sym_slope' || symDef.id === 'sym_wind';
+    const wPct = isWide ? 11 : 7.5;
+    const hPct = isWide ? 6.5 : 7.5;
+    const x1Pct = Math.min(86, 44 + off);
+    const y1Pct = Math.min(86, 44 + off);
+    const newShape = {
+      id,
+      shapeType: symDef.id,
+      x1Pct,
+      y1Pct,
+      x2Pct: Number((x1Pct + wPct).toFixed(2)),
+      y2Pct: Number((y1Pct + hPct).toFixed(2)),
+      stroke: symDef.color || paintStyle.stroke,
+      fill: symDef.fill || '#FEF3C7',
+      fillOpacity: 0.9,
+      strokeWidth: 2,
+      lineStyle: 'solid',
+      rot: 0,
+      label: symDef.label || '',
+      fontSize: 9,
+    };
+    patchExtras((prev) => ({
+      ...prev,
+      shapes: [...(Array.isArray(prev.shapes) ? prev.shapes : []), newShape],
+    }));
+    setLayers((prev) => ({ ...prev, shapes: true }));
+    setPaintTool(null);
+    setSelection({ kind: 'shape', id });
+  };
+
+  const updateShapeById = (shapeId, patch) => {
+    patchExtras((prev) => ({
+      ...prev,
+      shapes: (Array.isArray(prev.shapes) ? prev.shapes : []).map((sh) =>
+        sh.id === shapeId ? { ...sh, ...patch } : sh
+      ),
+    }));
+  };
+
+  const reorderShape = (shapeId, dir) => {
+    onBeforeCommit?.();
+    patchExtras((prev) => {
+      const list = Array.isArray(prev.shapes) ? [...prev.shapes] : [];
+      const idx = list.findIndex((sh) => sh.id === shapeId);
+      if (idx < 0) return prev;
+      const [item] = list.splice(idx, 1);
+      if (dir === 'front') list.push(item);
+      else list.unshift(item);
+      return { ...prev, shapes: list };
+    });
+  };
+
   const selectAllItems = () => {
     const next = [
       ...resolvedRooms.map((r) => ({ kind: 'room', id: r.id })),
       ...activeColumns.map((c) => ({ kind: 'column', id: c.id })),
       ...openings.map((o) => ({ kind: 'opening', id: o.id })),
       ...propsList.map((pr) => ({ kind: 'prop', id: pr.id })),
+      ...shapesList.map((sh) => ({ kind: 'shape', id: sh.id })),
       ...allSiteBoxes.map((sb) => ({ kind: 'sitebox', id: sb.key })),
     ];
     setWholePlanMode(false);
+    setPaintTool(null);
     setSelectedItems(next);
   };
 
@@ -1151,7 +1314,7 @@ export default function VastuFloorPlanDrawing({
     if (selectedSiteBoxIds.length > 0) {
       selectedSiteBoxIds.forEach((bk) => nudgeSiteBox(bk, dxFt, dyFt));
     }
-    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0) {
+    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0 || selectedShapeIds.length > 0) {
       const dxBuildPct = (dxFt / Math.max(1, buildW)) * 100;
       const dyBuildPct = (dyFt / Math.max(1, buildH)) * 100;
       const dxPlotPct = (dxFt / Math.max(1, plotW)) * 100;
@@ -1190,6 +1353,10 @@ export default function VastuFloorPlanDrawing({
               : sl
           );
         }
+        if (selectedShapeIds.length > 0) {
+          const s = new Set(selectedShapeIds);
+          next.shapes = (prev.shapes || []).map((sh) => (s.has(sh.id) ? shiftPaintShapePct(sh, dxPlotPct, dyPlotPct) : sh));
+        }
         return next;
       });
     }
@@ -1219,7 +1386,7 @@ export default function VastuFloorPlanDrawing({
         ...prev,
         openings: (prev.openings || []).map((o) => {
           if (o.id !== selection.id) return o;
-          if (o.kind === 'door') {
+          if (o.kind === 'door' || o.kind === 'double_door') {
             const nextDir = ((typeof o.dir === 'number' ? o.dir : 0) + 1) % 4;
             return { ...o, dir: nextDir, orient: nextDir % 2 === 0 ? 'H' : 'V' };
           }
@@ -1231,7 +1398,179 @@ export default function VastuFloorPlanDrawing({
         ...prev,
         props: (prev.props || []).map((pr) => (pr.id === selection.id ? { ...pr, rot: ((pr.rot || 0) + 90) % 360 } : pr)),
       }));
+    } else if (selection.kind === 'shape') {
+      patchExtras((prev) => ({
+        ...prev,
+        shapes: (prev.shapes || []).map((sh) => (sh.id === selection.id ? { ...sh, rot: ((sh.rot || 0) + 45) % 360 } : sh)),
+      }));
     }
+  };
+
+  // Full CAD Clipboard: Copy (Ctrl+C), Cut (Ctrl+X) & Paste (Ctrl+V) — works for Rooms, Shapes, Symbols, Pillars, Openings, Props & Sub-Lines (even across floors!)
+  const copySelectedItems = () => {
+    if (selectedItems.length === 0) return false;
+    const snapRooms = selectedRoomObjs.map((rm) => ({
+      id: rm.id,
+      en: rm.en,
+      ta: rm.ta,
+      zone: rm.liveZone || rm.zone || 'C',
+      length: rm.wFt,
+      breadth: rm.hFt,
+      customX: rm.xFt,
+      customY: rm.yFt,
+      customW: rm.wFt,
+      customH: rm.hFt,
+      area: rm.area,
+      color: rm.color,
+      border: rm.border,
+      walls: rm.walls ? { ...rm.walls } : undefined,
+      poly: Array.isArray(rm.poly) ? rm.poly.map((pt) => ({ x: pt.x, y: pt.y })) : undefined,
+    }));
+    const snapColumns = activeColumns.filter((c) => selectedColumnIds.includes(c.id)).map((c) => ({ ...c }));
+    const snapOpenings = openings.filter((o) => selectedOpeningIds.includes(o.id)).map((o) => ({ ...o }));
+    const snapProps = propsList.filter((pr) => selectedPropIds.includes(pr.id)).map((pr) => ({ ...pr }));
+    const snapSubLines = subLines.filter((sl) => selectedSubLineIds.includes(sl.id)).map((sl) => ({ ...sl }));
+    const snapShapes = shapesList
+      .filter((sh) => selectedShapeIds.includes(sh.id))
+      .map((sh) => ({
+        ...sh,
+        ...(Array.isArray(sh.points) ? { points: sh.points.map((pt) => ({ ...pt })) } : {}),
+      }));
+    const totalCount =
+      snapRooms.length + snapColumns.length + snapOpenings.length + snapProps.length + snapSubLines.length + snapShapes.length;
+    if (totalCount === 0) return false;
+    setClipboard({
+      rooms: snapRooms,
+      columns: snapColumns,
+      openings: snapOpenings,
+      props: snapProps,
+      subLines: snapSubLines,
+      shapes: snapShapes,
+      totalCount,
+      pasteCount: 0,
+    });
+    flashClipboardMsg(
+      isTa
+        ? `${totalCount} உருப்படி நகலெடுக்கப்பட்டது — Ctrl+V ஒட்டவும்`
+        : `Copied ${totalCount} ${totalCount === 1 ? 'item' : 'items'} — Ctrl+V to Paste`
+    );
+    return true;
+  };
+
+  const pasteClipboardItems = () => {
+    if (!clipboard || clipboard.totalCount === 0) return;
+    const nextPasteStep = (clipboard.pasteCount || 0) + 1;
+    const pctOff = Math.min(18, nextPasteStep * 3);
+    const stamp = `${Date.now().toString(36).slice(-5)}${nextPasteStep}`;
+    const nextSel = [];
+
+    if (clipboard.rooms.length > 0) {
+      if (onPasteRooms) {
+        const newIds = onPasteRooms(clipboard.rooms, nextPasteStep);
+        (newIds || []).forEach((id) => nextSel.push({ kind: 'room', id }));
+      } else if (onDuplicateRooms) {
+        const newIds = onDuplicateRooms(clipboard.rooms.map((r) => r.id));
+        (newIds || []).forEach((id) => nextSel.push({ kind: 'room', id }));
+      }
+    }
+
+    const hasExtras =
+      clipboard.columns.length > 0 ||
+      clipboard.openings.length > 0 ||
+      clipboard.props.length > 0 ||
+      clipboard.subLines.length > 0 ||
+      clipboard.shapes.length > 0;
+
+    if (hasExtras) {
+      if (clipboard.rooms.length === 0) onBeforeCommit?.();
+      patchExtras((prev) => {
+        const next = { ...prev };
+        if (clipboard.columns.length > 0) {
+          const baseCols = Array.isArray(prev.columns) ? prev.columns : activeColumns;
+          const addedCols = clipboard.columns.map((c, idx) => {
+            const id = `col_p_${stamp}_${idx}`;
+            nextSel.push({ kind: 'column', id });
+            return {
+              ...c,
+              id,
+              label: `C${baseCols.length + idx + 1}`,
+              xPct: Math.min(96, Number(((c.xPct ?? 20) + pctOff).toFixed(2))),
+              yPct: Math.min(96, Number(((c.yPct ?? 20) + pctOff).toFixed(2))),
+            };
+          });
+          next.columns = [...baseCols, ...addedCols];
+        }
+        if (clipboard.openings.length > 0) {
+          const addedOps = clipboard.openings.map((o, idx) => {
+            const id = `${o.kind}_p_${stamp}_${idx}`;
+            nextSel.push({ kind: 'opening', id });
+            return {
+              ...o,
+              id,
+              xPct: Math.min(96, Number(((o.xPct ?? 50) + pctOff).toFixed(1))),
+              yPct: Math.min(96, Number(((o.yPct ?? 50) + pctOff).toFixed(1))),
+            };
+          });
+          next.openings = [...(prev.openings || []), ...addedOps];
+        }
+        if (clipboard.props.length > 0) {
+          const addedProps = clipboard.props.map((pr, idx) => {
+            const id = `prop_${pr.propType}_p_${stamp}_${idx}`;
+            nextSel.push({ kind: 'prop', id });
+            return {
+              ...pr,
+              id,
+              xPct: Math.min(95, Number(((pr.xPct ?? 50) + pctOff).toFixed(1))),
+              yPct: Math.min(95, Number(((pr.yPct ?? 50) + pctOff).toFixed(1))),
+            };
+          });
+          next.props = [...(prev.props || []), ...addedProps];
+        }
+        if (clipboard.subLines.length > 0) {
+          const addedSub = clipboard.subLines.map((sl, idx) => {
+            const id = `sub_${sl.lineType}_p_${stamp}_${idx}`;
+            nextSel.push({ kind: 'subline', id });
+            return {
+              ...sl,
+              id,
+              x1Pct: Math.min(98, Number(((sl.x1Pct ?? 20) + pctOff).toFixed(1))),
+              y1Pct: Math.min(98, Number(((sl.y1Pct ?? 30) + pctOff).toFixed(1))),
+              x2Pct: Math.min(98, Number(((sl.x2Pct ?? 60) + pctOff).toFixed(1))),
+              y2Pct: Math.min(98, Number(((sl.y2Pct ?? 30) + pctOff).toFixed(1))),
+            };
+          });
+          next.subLines = [...(prev.subLines || []), ...addedSub];
+        }
+        if (clipboard.shapes.length > 0) {
+          const addedShapes = clipboard.shapes.map((sh, idx) => {
+            const id = `shape_p_${stamp}_${idx}`;
+            nextSel.push({ kind: 'shape', id });
+            return shiftPaintShapePct({ ...sh, id }, pctOff, pctOff);
+          });
+          next.shapes = [...(prev.shapes || []), ...addedShapes];
+        }
+        return next;
+      });
+    }
+
+    setClipboard((prev) => (prev ? { ...prev, pasteCount: nextPasteStep } : prev));
+    if (clipboard.shapes.length > 0) setLayers((prev) => ({ ...prev, shapes: true }));
+    setPaintTool(null);
+    if (nextSel.length > 0) setSelectedItems(nextSel);
+    flashClipboardMsg(
+      isTa
+        ? `${nextSel.length} உருப்படி ஒட்டப்பட்டது ✓`
+        : `Pasted ${nextSel.length} ${nextSel.length === 1 ? 'item' : 'items'} ✓`
+    );
+  };
+
+  const cutSelectedItems = () => {
+    const ok = copySelectedItems();
+    if (!ok) return;
+    deleteSelected();
+    flashClipboardMsg(
+      isTa ? 'வெட்டப்பட்டது — Ctrl+V மூலம் ஒட்டவும்' : 'Cut to Clipboard — Ctrl+V to Paste'
+    );
   };
 
   const duplicateSelectedItems = () => {
@@ -1248,7 +1587,7 @@ export default function VastuFloorPlanDrawing({
         });
       }
     }
-    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0) {
+    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0 || selectedShapeIds.length > 0) {
       onBeforeCommit?.();
       const stamp = Date.now().toString(36).slice(-4);
       patchExtras((prev) => {
@@ -1283,6 +1622,26 @@ export default function VastuFloorPlanDrawing({
             });
           next.props = [...(prev.props || []), ...newProps];
         }
+        if (selectedSubLineIds.length > 0) {
+          const newSub = (prev.subLines || [])
+            .filter((sl) => selectedSubLineIds.includes(sl.id))
+            .map((sl, idx) => {
+              const id = `sub_${sl.lineType}_${stamp}_${idx}`;
+              nextSel.push({ kind: 'subline', id });
+              return { ...sl, id, x1Pct: Math.min(98, sl.x1Pct + 4), y1Pct: Math.min(98, sl.y1Pct + 4), x2Pct: Math.min(98, sl.x2Pct + 4), y2Pct: Math.min(98, sl.y2Pct + 4) };
+            });
+          next.subLines = [...(prev.subLines || []), ...newSub];
+        }
+        if (selectedShapeIds.length > 0) {
+          const newShapes = (prev.shapes || [])
+            .filter((sh) => selectedShapeIds.includes(sh.id))
+            .map((sh, idx) => {
+              const id = `shape_d_${stamp}_${idx}`;
+              nextSel.push({ kind: 'shape', id });
+              return shiftPaintShapePct({ ...sh, id }, 4, 4);
+            });
+          next.shapes = [...(prev.shapes || []), ...newShapes];
+        }
         return next;
       });
     }
@@ -1296,17 +1655,19 @@ export default function VastuFloorPlanDrawing({
       if (onDeleteRooms) onDeleteRooms(selectedRoomIds);
       else if (onDeleteRoom) selectedRoomIds.forEach((id) => onDeleteRoom(id));
     }
-    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0) {
+    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0 || selectedShapeIds.length > 0) {
       const colSet = new Set(selectedColumnIds);
       const opSet = new Set(selectedOpeningIds);
       const prSet = new Set(selectedPropIds);
       const slSet = new Set(selectedSubLineIds);
+      const shSet = new Set(selectedShapeIds);
       patchExtras((prev) => ({
         ...prev,
         ...(colSet.size > 0 ? { columns: activeColumns.filter((c) => !colSet.has(c.id)) } : {}),
         ...(opSet.size > 0 ? { openings: (prev.openings || []).filter((o) => !opSet.has(o.id)) } : {}),
         ...(prSet.size > 0 ? { props: (prev.props || []).filter((pr) => !prSet.has(pr.id)) } : {}),
         ...(slSet.size > 0 ? { subLines: (prev.subLines || []).filter((sl) => !slSet.has(sl.id)) } : {}),
+        ...(shSet.size > 0 ? { shapes: (prev.shapes || []).filter((sh) => !shSet.has(sh.id)) } : {}),
       }));
     }
     setSelectedItems([]);
@@ -1314,6 +1675,11 @@ export default function VastuFloorPlanDrawing({
 
   const handleItemPointerDown = (e, kind, id, singleDragPayload) => {
     if (measureMode) return;
+    if (paintTool === 'eraser') return;
+    if (paintTool) {
+      startDrag(e, { type: 'paint-draw', shapeType: paintTool });
+      return;
+    }
     if (shapeSculptTool && selectedRoomId) {
       startDrag(e, { type: 'room-sculpt', roomId: selectedRoomId, sculptOp: shapeSculptTool });
       return;
@@ -1368,9 +1734,33 @@ export default function VastuFloorPlanDrawing({
   const startDrag = (e, payload) => {
     e.preventDefault();
     e.stopPropagation();
-    if (payload.type !== 'marquee') onBeforeCommit?.();
+    if (payload.type !== 'marquee' && payload.type !== 'paint-draw') onBeforeCommit?.();
     const pRaw = clientToSvg(e.clientX, e.clientY);
     const pBuild = toBuildLocalSvg(pRaw);
+
+    if (payload.type === 'paint-draw') {
+      const startXPct = Math.max(1, Math.min(99, Number((((pRaw.x - plotX) / plotRectW) * 100).toFixed(2))));
+      const startYPct = Math.max(1, Math.min(99, Number((((pRaw.y - plotY) / plotRectH) * 100).toFixed(2))));
+      const st = payload.shapeType || paintTool || 'line';
+      const baseDraft = {
+        id: `draft_${Date.now()}`,
+        shapeType: st,
+        x1Pct: startXPct,
+        y1Pct: startYPct,
+        x2Pct: startXPct,
+        y2Pct: startYPct,
+        stroke: paintStyle.stroke,
+        fill: (st === 'textbox' || st === 'callout') && paintStyle.fill === 'none' ? '#FFFBEB' : paintStyle.fill,
+        fillOpacity: paintStyle.fillOpacity,
+        strokeWidth: paintStyle.strokeWidth,
+        lineStyle: st === 'dashed' ? 'dashed' : paintStyle.lineStyle,
+        rot: 0,
+        label: (st === 'textbox' || st === 'callout') ? (isTa ? 'குறிப்பு' : 'Note') : '',
+        fontSize: paintStyle.fontSize || 9,
+        ...(isFreehandShape(st) ? { points: [{ xPct: startXPct, yPct: startYPct }] } : {}),
+      };
+      setDraftShape(baseDraft);
+    }
 
     const snapAll = {};
     const allPolys = [];
@@ -1412,6 +1802,10 @@ export default function VastuFloorPlanDrawing({
       startOpenings: openings.map((o) => ({ ...o })),
       startProps: propsList.map((pr) => ({ ...pr })),
       startSubLines: subLines.map((sl) => ({ ...sl })),
+      startShapes: shapesList.map((sh) => ({
+        ...sh,
+        ...(Array.isArray(sh.points) ? { points: sh.points.map((pt) => ({ ...pt })) } : {}),
+      })),
       startSiteBoxes: Object.fromEntries(
         allSiteBoxes.map((sb) => [
           sb.key,
@@ -1459,6 +1853,86 @@ export default function VastuFloorPlanDrawing({
       const mw = Math.abs(p.x - dragState.startSvgX);
       const mh = Math.abs(p.y - dragState.startSvgY);
       setMarqueeBox({ x: mx, y: my, w: mw, h: mh });
+      return;
+    }
+
+    // 0A1. Live MS Paint Shape / Arrow / Freehand Pencil Draw
+    if (dragState.type === 'paint-draw') {
+      const st = dragState.shapeType || 'line';
+      let curX = p.x;
+      let curY = p.y;
+      if (isLineLikeShape(st) && e.shiftKey) {
+        const sn = snapLineAngle(dragState.startSvgX, dragState.startSvgY, p.x, p.y);
+        curX = sn.x;
+        curY = sn.y;
+      } else if (!isLineLikeShape(st) && !isFreehandShape(st) && e.shiftKey) {
+        const dx = p.x - dragState.startSvgX;
+        const dy = p.y - dragState.startSvgY;
+        const side = Math.max(Math.abs(dx), Math.abs(dy));
+        curX = dragState.startSvgX + Math.sign(dx || 1) * side;
+        curY = dragState.startSvgY + Math.sign(dy || 1) * side;
+      }
+      const xPct = Math.max(1, Math.min(99, Number((((curX - plotX) / plotRectW) * 100).toFixed(2))));
+      const yPct = Math.max(1, Math.min(99, Number((((curY - plotY) / plotRectH) * 100).toFixed(2))));
+      setDraftShape((prev) => {
+        if (!prev) return prev;
+        if (isFreehandShape(st)) {
+          const pts = Array.isArray(prev.points) ? prev.points : [];
+          const last = pts[pts.length - 1];
+          if (last && Math.hypot(xPct - last.xPct, yPct - last.yPct) < 0.35) return prev;
+          return { ...prev, points: [...pts, { xPct, yPct }] };
+        }
+        return { ...prev, x2Pct: xPct, y2Pct: yPct };
+      });
+      return;
+    }
+
+    // 0A1b. Move Existing Paint Shape / Symbol
+    if (dragState.type === 'shape-move') {
+      const dPlotXPct = (rawDxFt / Math.max(1, dragState.startPlotW)) * 100;
+      const dPlotYPct = (rawDyFt / Math.max(1, dragState.startPlotH)) * 100;
+      const baseShapes = Array.isArray(dragState.startShapes) ? dragState.startShapes : shapesList;
+      patchExtras((prev) => ({
+        ...prev,
+        shapes: baseShapes.map((sh) => (sh.id === dragState.shapeId ? shiftPaintShapePct(sh, dPlotXPct, dPlotYPct) : sh)),
+      }));
+      return;
+    }
+
+    // 0A1c. Resize / Endpoint Handle Drag for Paint Shape or Symbol
+    if (dragState.type === 'shape-handle') {
+      const baseShapes = Array.isArray(dragState.startShapes) ? dragState.startShapes : shapesList;
+      const orig = baseShapes.find((sh) => sh.id === dragState.shapeId);
+      if (!orig) return;
+      const hType = dragState.handle;
+      let curX = p.x;
+      let curY = p.y;
+      if ((hType === 'p1' || hType === 'p2') && e.shiftKey) {
+        const anchorXPct = hType === 'p1' ? orig.x2Pct : orig.x1Pct;
+        const anchorYPct = hType === 'p1' ? orig.y2Pct : orig.y1Pct;
+        const ax = plotX + (anchorXPct / 100) * plotRectW;
+        const ay = plotY + (anchorYPct / 100) * plotRectH;
+        const sn = snapLineAngle(ax, ay, p.x, p.y);
+        curX = sn.x;
+        curY = sn.y;
+      }
+      const xPct = Math.max(1, Math.min(99, Number((((curX - plotX) / plotRectW) * 100).toFixed(2))));
+      const yPct = Math.max(1, Math.min(99, Number((((curY - plotY) / plotRectH) * 100).toFixed(2))));
+      patchExtras((prev) => ({
+        ...prev,
+        shapes: baseShapes.map((sh) => {
+          if (sh.id !== dragState.shapeId) return sh;
+          if (hType === 'p1') return { ...sh, x1Pct: xPct, y1Pct: yPct };
+          if (hType === 'p2') return { ...sh, x2Pct: xPct, y2Pct: yPct };
+          const b = getPaintShapeBoundsPct(sh);
+          let nx1 = b.x1, ny1 = b.y1, nx2 = b.x2, ny2 = b.y2;
+          if (hType === 'NW' || hType === 'SW') nx1 = Math.min(nx2 - 1.5, xPct);
+          if (hType === 'NE' || hType === 'SE') nx2 = Math.max(nx1 + 1.5, xPct);
+          if (hType === 'NW' || hType === 'NE') ny1 = Math.min(ny2 - 1.5, yPct);
+          if (hType === 'SW' || hType === 'SE') ny2 = Math.max(ny1 + 1.5, yPct);
+          return { ...sh, x1Pct: nx1, y1Pct: ny1, x2Pct: nx2, y2Pct: ny2 };
+        }),
+      }));
       return;
     }
 
@@ -1515,6 +1989,7 @@ export default function VastuFloorPlanDrawing({
       const gOpIds = new Set(gItems.filter((s) => s.kind === 'opening').map((s) => s.id));
       const gPropIds = new Set(gItems.filter((s) => s.kind === 'prop').map((s) => s.id));
       const gSubIds = new Set(gItems.filter((s) => s.kind === 'subline').map((s) => s.id));
+      const gShapeIds = new Set(gItems.filter((s) => s.kind === 'shape').map((s) => s.id));
       const gSiteBoxIds = gItems.filter((s) => s.kind === 'sitebox').map((s) => s.id);
 
       if (gSiteBoxIds.length > 0 && dragState.startSiteBoxes) {
@@ -1573,7 +2048,7 @@ export default function VastuFloorPlanDrawing({
         onUpdateRooms(patches);
       }
 
-      if (gColIds.size > 0 || gOpIds.size > 0 || gPropIds.size > 0 || gSubIds.size > 0) {
+      if (gColIds.size > 0 || gOpIds.size > 0 || gPropIds.size > 0 || gSubIds.size > 0 || gShapeIds.size > 0) {
         const dBuildXPct = (shiftBuildX / Math.max(1, dragState.startBuildW)) * 100;
         const dBuildYPct = (shiftBuildY / Math.max(1, dragState.startBuildH)) * 100;
         const dPlotXPct = (rawDxFt / Math.max(1, dragState.startPlotW)) * 100;
@@ -1631,6 +2106,13 @@ export default function VastuFloorPlanDrawing({
                         y2Pct: Math.max(1, Math.min(99, Number((sl.y2Pct + dPlotYPct).toFixed(1)))),
                       }
                     : sl
+                ),
+              }
+            : {}),
+          ...(gShapeIds.size > 0
+            ? {
+                shapes: (dragState.startShapes || shapesList).map((sh) =>
+                  gShapeIds.has(sh.id) ? shiftPaintShapePct(sh, dPlotXPct, dPlotYPct) : sh
                 ),
               }
             : {}),
@@ -2064,6 +2546,44 @@ export default function VastuFloorPlanDrawing({
   };
 
   const endDrag = () => {
+    if (dragState && dragState.type === 'paint-draw') {
+      if (draftShape) {
+        const st = draftShape.shapeType;
+        let finalShape = null;
+        if (isFreehandShape(st)) {
+          if (Array.isArray(draftShape.points) && draftShape.points.length >= 2) {
+            finalShape = { ...draftShape, id: `shape_fh_${Date.now().toString(36).slice(-5)}` };
+          }
+        } else {
+          const spanX = Math.abs((draftShape.x2Pct ?? 0) - (draftShape.x1Pct ?? 0));
+          const spanY = Math.abs((draftShape.y2Pct ?? 0) - (draftShape.y1Pct ?? 0));
+          if (Math.hypot(spanX, spanY) >= 1.2) {
+            finalShape = { ...draftShape, id: `shape_${st}_${Date.now().toString(36).slice(-5)}` };
+          } else if (st === 'textbox' || st === 'callout') {
+            finalShape = {
+              ...draftShape,
+              id: `shape_${st}_${Date.now().toString(36).slice(-5)}`,
+              x2Pct: Math.min(98, Number(((draftShape.x1Pct ?? 30) + 16).toFixed(2))),
+              y2Pct: Math.min(98, Number(((draftShape.y1Pct ?? 30) + (st === 'callout' ? 9 : 6)).toFixed(2))),
+            };
+          }
+        }
+        if (finalShape) {
+          onBeforeCommit?.();
+          patchExtras((prev) => ({
+            ...prev,
+            shapes: [...(Array.isArray(prev.shapes) ? prev.shapes : []), finalShape],
+          }));
+          setLayers((prev) => ({ ...prev, shapes: true }));
+          setSelection({ kind: 'shape', id: finalShape.id });
+          if (st === 'textbox' || st === 'callout') setPaintTool(null);
+        }
+      }
+      setDraftShape(null);
+      setDragState(null);
+      return;
+    }
+
     if (dragState && dragState.type === 'room-sculpt') {
       if (sculptRect && onUpdateRooms) {
         const res = sculptRoomWithRect({
@@ -2161,6 +2681,18 @@ export default function VastuFloorPlanDrawing({
             if (ptInBox(px, py)) hits.push({ kind: 'prop', id: pr.id });
           });
         }
+        if (layers.shapes) {
+          shapesList.forEach((sh) => {
+            const bPct = getPaintShapeBoundsPct(sh);
+            const sx1 = plotX + (bPct.x1 / 100) * plotRectW;
+            const sy1 = plotY + (bPct.y1 / 100) * plotRectH;
+            const sx2 = plotX + (bPct.x2 / 100) * plotRectW;
+            const sy2 = plotY + (bPct.y2 / 100) * plotRectH;
+            if (sx2 >= mx1 && sx1 <= mx2 && sy2 >= my1 && sy1 <= my2) {
+              hits.push({ kind: 'shape', id: sh.id });
+            }
+          });
+        }
         allSiteBoxes.forEach((sb) => {
           const overlaps = (sb.x + sb.w) >= mx1 && sb.x <= mx2 && (sb.y + sb.h) >= my1 && sb.y <= my2;
           if (overlaps || ptInBox(sb.labelX, sb.labelY)) hits.push({ kind: 'sitebox', id: sb.key });
@@ -2204,7 +2736,16 @@ export default function VastuFloorPlanDrawing({
 
   moveHandlerRef.current = handlePointerMove;
   endHandlerRef.current = endDrag;
-  keyActionRef.current = { rotate: rotateSelected, del: deleteSelected, nudge: nudgeSelectedItems, selectAll: selectAllItems };
+  keyActionRef.current = {
+    rotate: rotateSelected,
+    del: deleteSelected,
+    nudge: nudgeSelectedItems,
+    selectAll: selectAllItems,
+    copy: copySelectedItems,
+    cut: cutSelectedItems,
+    paste: pasteClipboardItems,
+    dup: duplicateSelectedItems,
+  };
 
   const handleDownloadSvg = () => {
     if (!svgRef.current) return;
@@ -2262,7 +2803,7 @@ export default function VastuFloorPlanDrawing({
 
   // Helper to render polygon sub-edge handles + 4 corner handles + floating 90° Rotate button on Portico / Parking / External Stairs!
   const renderSiteBoxEdgeHandles = (box) => {
-    if (wholePlanMode || box.locked || shapeSculptTool) return null;
+    if (wholePlanMode || box.locked || shapeSculptTool || paintTool) return null;
     const isSel = selectedSiteBoxKey === box.key;
     return (
       <g className="no-print">
@@ -2354,12 +2895,44 @@ export default function VastuFloorPlanDrawing({
   const selectedRoomObj = selectedRoomId ? resolvedRooms.find((r) => r.id === selectedRoomId) : null;
   const sharedWallPairs = detectSharedRoomWalls(resolvedRooms, wallSpecs);
   const wallAudit = computeWallChainAudit(resolvedRooms, buildW, buildH, wallSpecs);
+  const wallBreakdown = computeBuildWallBreakdown(resolvedRooms, sharedWallPairs, buildW, buildH, wallSpecs);
 
   const handleApplyExactWallSpacing = (overrideWallSpecs = null) => {
     if (!onUpdateRooms || resolvedRooms.length === 0) return;
     onBeforeCommit?.();
     const patch = computeWallSpacedRoomsPatch(resolvedRooms, buildW, buildH, overrideWallSpecs || wallSpecs);
     onUpdateRooms(patch);
+  };
+
+  // True Polygon Merge: fuses 2+ rooms into ONE single unified room (not two separate blocks!)
+  const handleMergeRoomIds = (roomIds) => {
+    if (!onMergeRooms || !Array.isArray(roomIds) || roomIds.length < 2) return;
+    const res = mergeRoomsIntoSingleRoom({ rooms: resolvedRooms, roomIds, buildW, buildH });
+    if (res?.error) {
+      window.alert(res.error);
+      return;
+    }
+    if (res?.keepId && res?.removedIds?.length) {
+      onMergeRooms(res.keepId, res.removedIds, res.mergedRoomPatch);
+      setSelection({ kind: 'room', id: res.keepId });
+    }
+  };
+
+  // Straight Wall Alignment (Align Left/Right/Top/Bottom, Match Width/Height, or Straighten All Walls)
+  const handleStraightAlign = (action, roomIds = null) => {
+    if (!onUpdateRooms || resolvedRooms.length === 0) return;
+    onBeforeCommit?.();
+    const patch = alignRoomsToStraightGrid({
+      rooms: resolvedRooms,
+      roomIds,
+      action,
+      buildW,
+      buildH,
+      innerBounds: wallDims,
+    });
+    if (patch && Object.keys(patch).length > 0) {
+      onUpdateRooms(patch);
+    }
   };
 
   const applySharedWallThickness = (pair, thicknessIn) => {
@@ -2393,6 +2966,7 @@ export default function VastuFloorPlanDrawing({
   const selectedOpeningObj = selectedOpeningId ? openings.find((o) => o.id === selectedOpeningId) : null;
   const selectedPropObj = selectedPropId ? propsList.find((pr) => pr.id === selectedPropId) : null;
   const selectedSubLineObj = selectedSubLineId ? subLines.find((sl) => sl.id === selectedSubLineId) : null;
+  const selectedShapeObj = selectedShapeId ? shapesList.find((sh) => sh.id === selectedShapeId) : null;
   const selectedColumnObj = selectedColumnId ? activeColumns.find((c) => c.id === selectedColumnId) : null;
   const selectedSiteBoxObj =
     selectedSiteBoxKey === 'portico' ? porticoRect
@@ -2467,6 +3041,74 @@ export default function VastuFloorPlanDrawing({
                   </button>
                 )}
               </div>
+            )}
+
+            {/* Copy / Cut / Paste Clipboard Pill (Ctrl+C / Ctrl+X / Ctrl+V) */}
+            <div className="inline-flex items-center rounded-xl border border-sky-300 dark:border-sky-700 overflow-hidden bg-white dark:bg-stone-900">
+              <button
+                type="button"
+                disabled={selectedItems.length === 0 || selectedItems.every((s) => s.kind === 'sitebox')}
+                onClick={copySelectedItems}
+                title={isTa ? 'நகலெடு (Ctrl+C)' : 'Copy Selected (Ctrl+C)'}
+                className={`px-2 py-1.5 text-[10.5px] font-bold inline-flex items-center gap-1 transition ${
+                  selectedItems.some((s) => s.kind !== 'sitebox')
+                    ? 'text-sky-900 dark:text-sky-200 hover:bg-sky-50 cursor-pointer'
+                    : 'text-stone-300 dark:text-stone-600 cursor-not-allowed'
+                }`}
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{isTa ? 'நகல்' : 'Copy'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={selectedItems.length === 0 || selectedItems.every((s) => s.kind === 'sitebox')}
+                onClick={cutSelectedItems}
+                title={isTa ? 'வெட்டு (Ctrl+X)' : 'Cut Selected (Ctrl+X)'}
+                className={`px-1.5 py-1.5 text-[10.5px] font-bold inline-flex items-center border-l border-stone-200 dark:border-stone-700 transition ${
+                  selectedItems.some((s) => s.kind !== 'sitebox')
+                    ? 'text-rose-700 dark:text-rose-300 hover:bg-rose-50 cursor-pointer'
+                    : 'text-stone-300 dark:text-stone-600 cursor-not-allowed'
+                }`}
+              >
+                <Scissors className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={!clipboard || !clipboard.totalCount}
+                onClick={pasteClipboardItems}
+                title={isTa ? 'ஒட்டு (Ctrl+V)' : 'Paste Clipboard (Ctrl+V)'}
+                className={`px-2 py-1.5 text-[10.5px] font-bold inline-flex items-center gap-1 border-l border-stone-200 dark:border-stone-700 transition ${
+                  clipboard?.totalCount
+                    ? 'bg-sky-600 hover:bg-sky-700 text-white cursor-pointer'
+                    : 'text-stone-300 dark:text-stone-600 cursor-not-allowed'
+                }`}
+              >
+                <ClipboardPaste className="w-3.5 h-3.5" />
+                <span>{clipboard?.totalCount ? `${isTa ? 'ஒட்டு' : 'Paste'} (${clipboard.totalCount})` : (isTa ? 'ஒட்டு' : 'Paste')}</span>
+              </button>
+            </div>
+
+            {clipboardMsg && (
+              <span className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-black shadow-xs">
+                {clipboardMsg}
+              </span>
+            )}
+
+            {/* Active Paint Draw Tool Quick Indicator / Exit Button */}
+            {paintTool && (
+              <button
+                type="button"
+                onClick={() => setPaintTool(null)}
+                className="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer shadow-xs"
+                title="Press Esc or click to return to Select tool"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>
+                  {isTa
+                    ? `வரைவு: ${PAINT_DRAW_TOOLS.find((t) => t.id === paintTool)?.ta || paintTool} ×`
+                    : `Draw: ${PAINT_DRAW_TOOLS.find((t) => t.id === paintTool)?.en || paintTool} (Esc)`}
+                </span>
+              </button>
             )}
 
             {/* Zoom Controls */}
@@ -2608,12 +3250,14 @@ export default function VastuFloorPlanDrawing({
                   <div className="font-black text-[9.5px] uppercase text-slate-400 pb-1 border-b border-stone-200">Toggle CAD Layers</div>
                   {[
                     { k: 'masonryWalls', lbl: '9"/4.5" Masonry Walls' },
+                    { k: 'wallDims',     lbl: 'Wall Size Badges (9"/4.5")' },
                     { k: 'columns',      lbl: 'RCC Columns (9"×9")' },
                     { k: 'dimensions',   lbl: 'Outer Dimension Lines' },
                     { k: 'doorsWin',     lbl: 'Doors & Windows' },
                     { k: 'furniture',    lbl: 'Furniture & Landscape' },
                     { k: 'electrical',   lbl: 'Electrical Wiring' },
                     { k: 'plumbing',     lbl: 'Plumbing & Drainage' },
+                    { k: 'shapes',       lbl: 'Shapes, Arrows & Symbols' },
                   ].map((ly) => (
                     <label key={ly.k} className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-stone-200 cursor-pointer py-0.5">
                       <input type="checkbox" checked={layers[ly.k]} onChange={(e) => setLayers((prev) => ({ ...prev, [ly.k]: e.target.checked }))} className="accent-amber-600" />
@@ -2749,60 +3393,112 @@ export default function VastuFloorPlanDrawing({
         {!compactPrintOnly && (
           <div className="no-print bg-stone-50/90 dark:bg-stone-900/70 border border-stone-200/90 dark:border-stone-800 rounded-xl p-2 flex flex-col gap-2 overflow-y-auto">
             {/* Category Tabs */}
-            <div className="grid grid-cols-4 gap-0.5 bg-white dark:bg-stone-950 p-1 rounded-lg border border-stone-200 dark:border-stone-800">
+            <div className="grid grid-cols-5 gap-0.5 bg-white dark:bg-stone-950 p-1 rounded-lg border border-stone-200 dark:border-stone-800">
               {[
-                { id: 'build', label: isTa ? 'அமைப்பு' : 'Build', Icon: Home },
+                { id: 'build', label: isTa ? 'அமை' : 'Build', Icon: Home },
                 { id: 'walls', label: isTa ? 'சுவர்' : 'Walls', Icon: Columns3 },
+                { id: 'draw',  label: isTa ? 'வரை' : 'Draw',  Icon: Shapes },
                 { id: 'furniture', label: isTa ? 'வாஸ்து' : 'Vastu', Icon: Sofa },
                 { id: 'mep', label: isTa ? 'குழாய்' : 'MEP', Icon: Wrench },
               ].map((t) => (
                 <button key={t.id} type="button" onClick={() => setToolTab(t.id)}
-                  className={`py-1 px-0.5 rounded-md text-[8.5px] font-black flex flex-col items-center gap-0.5 cursor-pointer transition ${toolTab === t.id ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 dark:text-stone-400 hover:bg-amber-50'}`}>
+                  className={`py-1 px-0.5 rounded-md text-[8px] font-black flex flex-col items-center gap-0.5 cursor-pointer transition ${toolTab === t.id ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 dark:text-stone-400 hover:bg-amber-50'}`}>
                   <t.Icon className="w-3.5 h-3.5" />
                   <span>{t.label}</span>
                 </button>
               ))}
             </div>
 
-            {/* Tool Tiles */}
+            {/* Tool Tiles — BUILD TAB (Spaces, Stairs, Rooms, Openings, Walls & Structure) */}
             {toolTab === 'build' && (
-              <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-2 gap-1.5">
+              <div className="space-y-2">
                 {onAddCustomRoom && (
-                  <>
-                    <button type="button" onClick={() => { onBeforeCommit?.(); const id = onAddCustomRoom('room'); if (id) setSelection({ kind: 'room', id }); }}
-                      className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-amber-50 border border-amber-300/80 flex flex-col items-center gap-1 text-[10px] font-bold text-amber-900 dark:text-amber-200 cursor-pointer transition shadow-2xs">
-                      <Home className="w-4 h-4 text-amber-600" /><span>{isTa ? '+ அறை' : '+ Room'}</span>
-                    </button>
-                    <button type="button" onClick={() => { onBeforeCommit?.(); const id = onAddCustomRoom('bath'); if (id) setSelection({ kind: 'room', id }); }}
-                      className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-pink-50 border border-pink-300/80 flex flex-col items-center gap-1 text-[10px] font-bold text-pink-900 dark:text-pink-200 cursor-pointer transition shadow-2xs">
-                      <Bath className="w-4 h-4 text-pink-600" /><span>{isTa ? '+ பாத்' : '+ Bath'}</span>
-                    </button>
-                  </>
+                  <div className="space-y-1">
+                    <div className="text-[8.5px] font-black uppercase text-slate-500 px-0.5">
+                      {isTa ? 'அறைகள் & பகுதிகள்' : 'Spaces & Rooms'}
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-2 gap-1">
+                      {[
+                        { k: 'room',    en: '+ Room',    ta: '+ அறை',        Icon: Home,        cls: 'border-amber-300/80 hover:bg-amber-50 text-amber-900 dark:text-amber-200', iconCls: 'text-amber-600' },
+                        { k: 'bath',    en: '+ Bath',    ta: '+ பாத்',       Icon: Bath,        cls: 'border-pink-300/80 hover:bg-pink-50 text-pink-900 dark:text-pink-200', iconCls: 'text-pink-600' },
+                        { k: 'stair',   en: '+ Stairs',  ta: '+ படிக்கட்டு', Icon: ArrowUpDown, cls: 'border-slate-400 hover:bg-slate-100 text-slate-900 dark:text-stone-200', iconCls: 'text-slate-700' },
+                        { k: 'puja',    en: '+ Puja',    ta: '+ பூஜை',       Icon: Flame,       cls: 'border-orange-300/90 hover:bg-orange-50 text-orange-900 dark:text-orange-200', iconCls: 'text-orange-600' },
+                        { k: 'kitchen', en: '+ Kitchen', ta: '+ சமையல்',     Icon: Utensils,    cls: 'border-rose-300/90 hover:bg-rose-50 text-rose-900 dark:text-rose-200', iconCls: 'text-rose-600' },
+                        { k: 'balcony', en: '+ Balcony', ta: '+ பால்கனி',    Icon: Wind,        cls: 'border-sky-300/90 hover:bg-sky-50 text-sky-900 dark:text-sky-200', iconCls: 'text-sky-600' },
+                        { k: 'utility', en: '+ Utility', ta: '+ ஸ்டோர்',     Icon: LayoutGrid,  cls: 'border-violet-300/90 hover:bg-violet-50 text-violet-900 dark:text-violet-200', iconCls: 'text-violet-600' },
+                        { k: 'lift',    en: '+ Lift',    ta: '+ லிஃப்ட்',    Icon: XSquare,     cls: 'border-indigo-300/90 hover:bg-indigo-50 text-indigo-900 dark:text-indigo-200', iconCls: 'text-indigo-600' },
+                        { k: 'portico', en: '+ Portico', ta: '+ போர்டிகோ',   Icon: Home,        cls: 'border-yellow-400/90 hover:bg-yellow-50 text-amber-900 dark:text-amber-200', iconCls: 'text-yellow-700' },
+                        { k: 'parking', en: '+ Parking', ta: '+ பார்க்கிங்', Icon: Car,         cls: 'border-slate-300 hover:bg-slate-100 text-slate-800 dark:text-stone-200', iconCls: 'text-slate-600' },
+                      ].map((rmBtn) => (
+                        <button
+                          key={rmBtn.k}
+                          type="button"
+                          onClick={() => {
+                            onBeforeCommit?.();
+                            const id = onAddCustomRoom(rmBtn.k);
+                            if (id) setSelection({ kind: 'room', id });
+                          }}
+                          className={`p-1.5 rounded-xl bg-white dark:bg-stone-950 border flex flex-col items-center gap-0.5 text-[9px] font-bold cursor-pointer transition shadow-2xs ${rmBtn.cls}`}
+                        >
+                          <rmBtn.Icon className={`w-3.5 h-3.5 ${rmBtn.iconCls}`} />
+                          <span className="leading-tight text-center">{isTa ? rmBtn.ta : rmBtn.en}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
-                <button type="button" onClick={() => addOpening('door')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-rose-50 border border-rose-300/80 flex flex-col items-center gap-1 text-[10px] font-bold text-rose-900 dark:text-rose-200 cursor-pointer transition shadow-2xs">
-                  <DoorOpen className="w-4 h-4 text-rose-600" /><span>{isTa ? '+ கதவு' : '+ Door'}</span>
-                </button>
-                <button type="button" onClick={() => addOpening('window')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-sky-50 border border-sky-300/80 flex flex-col items-center gap-1 text-[10px] font-bold text-sky-900 dark:text-sky-200 cursor-pointer transition shadow-2xs">
-                  <Square className="w-4 h-4 text-sky-600" /><span>{isTa ? '+ ஜன்னல்' : '+ Window'}</span>
-                </button>
-                <button type="button" onClick={() => addOpening('ventilator')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-teal-50 border border-teal-300/80 flex flex-col items-center gap-1 text-[10px] font-bold text-teal-900 dark:text-teal-200 cursor-pointer transition shadow-2xs">
-                  <Wind className="w-4 h-4 text-teal-600" /><span>{isTa ? '+ வென்ட்' : '+ Vent'}</span>
-                </button>
-                <button type="button" onClick={() => addSubLine('wall')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-stone-100 border border-slate-400 flex flex-col items-center gap-1 text-[10px] font-bold text-slate-800 dark:text-stone-200 cursor-pointer transition shadow-2xs">
-                  <Columns3 className="w-4 h-4 text-slate-700" /><span>{isTa ? '+ சுவர்' : '+ Wall 4.5"'}</span>
-                </button>
-                <button type="button" onClick={() => addProp('pillar')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-stone-100 border border-slate-500 flex flex-col items-center gap-1 text-[10px] font-bold text-slate-900 dark:text-stone-200 cursor-pointer transition shadow-2xs">
-                  <Square className="w-4 h-4 text-slate-900 fill-slate-700" /><span>{isTa ? '+ தூண்' : '+ Pillar 9"'}</span>
-                </button>
-                <button type="button" onClick={() => addProp('label')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-emerald-50 border border-emerald-300/80 flex flex-col items-center gap-1 text-[10px] font-bold text-emerald-900 dark:text-emerald-200 cursor-pointer transition shadow-2xs">
-                  <Tag className="w-4 h-4 text-emerald-600" /><span>{isTa ? '+ குறிப்பு' : '+ Label'}</span>
-                </button>
+
+                <div className="space-y-1">
+                  <div className="text-[8.5px] font-black uppercase text-slate-500 px-0.5">
+                    {isTa ? 'கதவு, சுவர் & தூண்' : 'Doors, Walls & Structure'}
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-2 gap-1">
+                    <button type="button" onClick={() => addOpening('door')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-rose-50 border border-rose-300/80 flex flex-col items-center gap-0.5 text-[9px] font-bold text-rose-900 dark:text-rose-200 cursor-pointer transition shadow-2xs">
+                      <DoorOpen className="w-3.5 h-3.5 text-rose-600" /><span>{isTa ? '+ கதவு' : '+ Door'}</span>
+                    </button>
+                    <button type="button" onClick={() => addOpening('double_door')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-red-50 border border-red-400/80 flex flex-col items-center gap-0.5 text-[9px] font-bold text-red-900 dark:text-red-200 cursor-pointer transition shadow-2xs">
+                      <DoorOpen className="w-3.5 h-3.5 text-red-700" /><span>{isTa ? '+ இரட்டை கதவு' : '+ Dbl Door'}</span>
+                    </button>
+                    <button type="button" onClick={() => addOpening('sliding_door')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-cyan-50 border border-cyan-300/80 flex flex-col items-center gap-0.5 text-[9px] font-bold text-cyan-900 dark:text-cyan-200 cursor-pointer transition shadow-2xs">
+                      <ArrowLeftRight className="w-3.5 h-3.5 text-cyan-600" /><span>{isTa ? '+ ஸ்லைடு' : '+ Slide Dr'}</span>
+                    </button>
+                    <button type="button" onClick={() => addOpening('arch')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-amber-50 border border-amber-300/80 flex flex-col items-center gap-0.5 text-[9px] font-bold text-amber-900 dark:text-amber-200 cursor-pointer transition shadow-2xs">
+                      <Spline className="w-3.5 h-3.5 text-amber-700" /><span>{isTa ? '+ ஆர்ச்' : '+ Archway'}</span>
+                    </button>
+                    <button type="button" onClick={() => addOpening('window')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-sky-50 border border-sky-300/80 flex flex-col items-center gap-0.5 text-[9px] font-bold text-sky-900 dark:text-sky-200 cursor-pointer transition shadow-2xs">
+                      <Square className="w-3.5 h-3.5 text-sky-600" /><span>{isTa ? '+ ஜன்னல்' : '+ Window'}</span>
+                    </button>
+                    <button type="button" onClick={() => addOpening('ventilator')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-teal-50 border border-teal-300/80 flex flex-col items-center gap-0.5 text-[9px] font-bold text-teal-900 dark:text-teal-200 cursor-pointer transition shadow-2xs">
+                      <Wind className="w-3.5 h-3.5 text-teal-600" /><span>{isTa ? '+ வென்ட்' : '+ Vent'}</span>
+                    </button>
+                    <button type="button" onClick={() => addSubLine('wall')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-stone-100 border border-slate-400 flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-800 dark:text-stone-200 cursor-pointer transition shadow-2xs">
+                      <Columns3 className="w-3.5 h-3.5 text-slate-700" /><span>{isTa ? '+ சுவர் 4.5"' : '+ Wall 4.5"'}</span>
+                    </button>
+                    <button type="button" onClick={() => addSubLine('wall9')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-stone-100 border border-slate-700 flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-900 dark:text-stone-100 cursor-pointer transition shadow-2xs">
+                      <Columns3 className="w-3.5 h-3.5 text-slate-900" /><span>{isTa ? '+ சுவர் 9"' : '+ Wall 9"'}</span>
+                    </button>
+                    <button type="button" onClick={() => addSubLine('beam')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-indigo-50 border border-indigo-300 flex flex-col items-center gap-0.5 text-[9px] font-bold text-indigo-900 dark:text-indigo-200 cursor-pointer transition shadow-2xs">
+                      <Minus className="w-3.5 h-3.5 text-indigo-600" /><span>{isTa ? '+ பீம் (Beam)' : '+ RCC Beam'}</span>
+                    </button>
+                    <button type="button" onClick={() => addProp('pillar')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-stone-100 border border-slate-500 flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-900 dark:text-stone-200 cursor-pointer transition shadow-2xs">
+                      <Square className="w-3.5 h-3.5 text-slate-900 fill-slate-700" /><span>{isTa ? '+ தூண் 9"' : '+ Pillar 9"'}</span>
+                    </button>
+                    <button type="button" onClick={() => addProp('label')}
+                      className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-emerald-50 border border-emerald-300/80 flex flex-col items-center gap-0.5 text-[9px] font-bold text-emerald-900 dark:text-emerald-200 cursor-pointer transition shadow-2xs col-span-2">
+                      <Tag className="w-3.5 h-3.5 text-emerald-600" /><span>{isTa ? '+ குறிப்பு (Label)' : '+ Custom Label'}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -2828,7 +3524,12 @@ export default function VastuFloorPlanDrawing({
                     <div className="text-[8.5px] font-bold text-amber-800 dark:text-amber-200 leading-tight">
                       {isTa ? `உள் அளவு: ${wallDims.labelInnerW} × ${wallDims.labelInnerH}` : `Inner Span: ${wallDims.labelInnerW} × ${wallDims.labelInnerH}`}
                       {' • '}
-                      {wallDims.totalOuterAreaSqFt} sq.ft
+                      {wallBreakdown.totalOuterAreaSqFt} sq.ft
+                    </div>
+                    <div className="text-[8px] font-bold text-slate-600 dark:text-stone-300 leading-tight">
+                      {isTa
+                        ? `வெளி சுவர்: ${wallBreakdown.outerWallAreaSqFt} sf • உள் சுவர்: ${wallBreakdown.innerWallAreaSqFt} sf (மொத்தம்: ${wallBreakdown.totalWallAreaSqFt} sf)`
+                        : `Outer Walls: ${wallBreakdown.outerWallAreaSqFt} sf • Inner Walls: ${wallBreakdown.innerWallAreaSqFt} sf (Total Walls: ${wallBreakdown.totalWallAreaSqFt} sf)`}
                     </div>
                     <label className="flex items-center gap-1.5 pt-1 border-t border-amber-200/80 dark:border-amber-800/50 cursor-pointer text-[9px] font-bold text-slate-700 dark:text-stone-200">
                       <input
@@ -2876,6 +3577,13 @@ export default function VastuFloorPlanDrawing({
                       className="w-full py-1 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-black cursor-pointer shadow-2xs"
                     >
                       {isTa ? 'சரியான சுவர் இடைவெளி பொருத்து (9" & 4.5")' : 'Apply Exact Wall Spacing (9" & 4.5")'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStraightAlign('straighten-all')}
+                      className="w-full py-1 px-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[9px] font-black cursor-pointer shadow-2xs"
+                    >
+                      {isTa ? 'அனைத்து சுவர்களையும் நேராக சீரமை' : 'Straighten & Align All Walls'}
                     </button>
                   </div>
 
@@ -3020,13 +3728,19 @@ export default function VastuFloorPlanDrawing({
                               {(isTa ? pair.roomA.ta : pair.roomA.en)} ↔ {(isTa ? pair.roomB.ta : pair.roomB.en)}
                             </div>
                             <div className="grid grid-cols-3 gap-0.5">
-                              {[9, 4.5, 0].map((val) => (
+                              {[9, 4.5].map((val) => (
                                 <button key={val} type="button"
                                   onClick={() => applySharedWallThickness(pair, val)}
                                   className={`py-0.5 rounded text-[8.5px] font-black border cursor-pointer ${Number(pair.thicknessIn) === val ? 'bg-amber-600 border-amber-600 text-white' : 'bg-stone-50 border-stone-300 text-slate-700'}`}>
-                                  {val === 0 ? '0"' : `${val}"`}
+                                  {`${val}"`}
                                 </button>
                               ))}
+                              <button type="button"
+                                onClick={() => handleMergeRoomIds([pair.roomA.id, pair.roomB.id])}
+                                className="py-0.5 rounded text-[8px] font-black border bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white cursor-pointer"
+                                title="Fuse both rooms into 1 single unified room">
+                                {isTa ? 'இணை' : 'Merge 1'}
+                              </button>
                             </div>
                           </div>
                         ))}
@@ -3037,33 +3751,293 @@ export default function VastuFloorPlanDrawing({
               );
             })()}
 
+            {/* DRAW TAB: MS Paint-Style Shapes, Lines, Arrows, Pencil, TextBox & Architectural/Vastu Symbols */}
+            {toolTab === 'draw' && (() => {
+              const toolIconMap = {
+                line: Minus,
+                dashed: Minus,
+                arrow: MoveUpRight,
+                double_arrow: ArrowLeftRight,
+                elbow_arrow: CornerDownRight,
+                curve: Spline,
+                curved_arrow: TrendingUp,
+                u_arrow: CornerUpLeft,
+                rect: Square,
+                round_rect: Square,
+                ellipse: Circle,
+                triangle: Triangle,
+                right_triangle: Triangle,
+                diamond: Diamond,
+                pentagon: Pentagon,
+                hexagon: Hexagon,
+                octagon: Octagon,
+                trapezoid: Square,
+                star: Star,
+                hatch_rect: Grid2X2,
+                cross_box: XSquare,
+                callout: MessageSquare,
+                cloud: Cloud,
+                textbox: Type,
+                freehand: Pencil,
+                highlighter: Highlighter,
+                eraser: Eraser,
+              };
+              const applyStyleUpdate = (patch) => {
+                setPaintStyle((prev) => ({ ...prev, ...patch }));
+                if (selectedShapeObj) {
+                  onBeforeCommit?.();
+                  updateShapeById(selectedShapeObj.id, patch);
+                }
+              };
+              return (
+                <div className="space-y-2 text-[9.5px]">
+                  {/* Mode Header + Select Pointer Reset */}
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-black text-slate-700 dark:text-stone-200 uppercase text-[8.5px]">
+                      {isTa ? 'வடிவங்கள் & அம்புகள்' : 'Paint Shapes & Lines'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPaintTool(null)}
+                      className={`px-1.5 py-0.5 rounded-md border text-[8.5px] font-black inline-flex items-center gap-0.5 cursor-pointer ${
+                        !paintTool ? 'bg-slate-800 border-slate-900 text-white' : 'bg-white border-stone-300 text-slate-700 hover:bg-stone-100'
+                      }`}
+                      title="Pointer / Select Mode (Esc)"
+                    >
+                      <MousePointer2 className="w-3 h-3" /><span>{isTa ? 'தேர்வு' : 'Select'}</span>
+                    </button>
+                  </div>
+
+                  {/* 13 Paint Draw Tools (Click & Drag on Canvas) */}
+                  <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-2 gap-1">
+                    {PAINT_DRAW_TOOLS.map((tool) => {
+                      const TIcon = toolIconMap[tool.id] || Shapes;
+                      const active = paintTool === tool.id;
+                      return (
+                        <button
+                          key={tool.id}
+                          type="button"
+                          title={tool.desc}
+                          onClick={() => {
+                            setPaintTool((cur) => (cur === tool.id ? null : tool.id));
+                            setMeasureMode(false);
+                            setShapeSculptTool(null);
+                            setWholePlanMode(false);
+                            setLayers((prev) => ({ ...prev, shapes: true }));
+                          }}
+                          className={`p-1.5 rounded-lg border flex flex-col items-center gap-0.5 text-[8.5px] font-bold cursor-pointer transition ${
+                            active
+                              ? 'bg-rose-600 border-rose-700 text-white shadow-xs'
+                              : 'bg-white dark:bg-stone-950 hover:bg-amber-50 border-stone-200 dark:border-stone-700 text-slate-700 dark:text-stone-200'
+                          }`}
+                        >
+                          <TIcon className={`w-3.5 h-3.5 ${tool.id === 'dashed' ? 'opacity-70' : ''}`} />
+                          <span className="leading-tight text-center">{isTa ? tool.ta : tool.en}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Paint Color, Fill, Width & Dash Controls */}
+                  <div className="p-1.5 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[8.5px] font-black text-slate-600 dark:text-stone-300">{isTa ? 'கோட்டு நிறம்' : 'Stroke Color'}</span>
+                      <input
+                        type="color"
+                        value={paintStyle.stroke}
+                        onChange={(e) => applyStyleUpdate({ stroke: e.target.value })}
+                        className="w-5 h-4 p-0 border-0 bg-transparent cursor-pointer"
+                        title="Custom Stroke Color"
+                      />
+                    </div>
+                    <div className="grid grid-cols-6 gap-1">
+                      {PAINT_STROKE_COLORS.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => applyStyleUpdate({ stroke: c })}
+                          style={{ backgroundColor: c }}
+                          className={`h-4 rounded border cursor-pointer ${paintStyle.stroke === c ? 'ring-2 ring-amber-500 border-white' : 'border-stone-300'}`}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-stone-100 dark:border-stone-800">
+                      <span className="text-[8.5px] font-black text-slate-600 dark:text-stone-300">{isTa ? 'உள் நிறம்' : 'Fill Color'}</span>
+                      <input
+                        type="color"
+                        value={paintStyle.fill === 'none' ? '#FEF3C7' : paintStyle.fill}
+                        onChange={(e) => applyStyleUpdate({ fill: e.target.value })}
+                        className="w-5 h-4 p-0 border-0 bg-transparent cursor-pointer"
+                        title="Custom Fill Color"
+                      />
+                    </div>
+                    <div className="grid grid-cols-6 gap-1">
+                      {PAINT_FILL_COLORS.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => applyStyleUpdate({ fill: c })}
+                          title={c === 'none' ? 'No Fill (Transparent)' : c}
+                          style={{ backgroundColor: c === 'none' ? '#FFFFFF' : c }}
+                          className={`h-4 rounded border cursor-pointer relative overflow-hidden ${paintStyle.fill === c ? 'ring-2 ring-amber-500 border-amber-600' : 'border-stone-300'}`}
+                        >
+                          {c === 'none' && <span className="absolute inset-0 flex items-center justify-center text-[8px] font-black text-rose-500">/</span>}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-5 gap-0.5 pt-1 border-t border-stone-100 dark:border-stone-800">
+                      {PAINT_STROKE_WIDTHS.map((w) => (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() => applyStyleUpdate({ strokeWidth: w })}
+                          className={`py-0.5 rounded border text-[8px] font-black cursor-pointer ${
+                            Number(paintStyle.strokeWidth) === w
+                              ? 'bg-amber-600 border-amber-700 text-white'
+                              : 'bg-stone-50 border-stone-200 text-slate-700'
+                          }`}
+                        >
+                          {w}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { id: 'solid',  lbl: '───' },
+                        { id: 'dashed', lbl: '- - -' },
+                        { id: 'dotted', lbl: '• • •' },
+                      ].map((ls) => (
+                        <button
+                          key={ls.id}
+                          type="button"
+                          onClick={() => applyStyleUpdate({ lineStyle: ls.id })}
+                          className={`py-0.5 rounded border text-[8.5px] font-black cursor-pointer ${
+                            paintStyle.lineStyle === ls.id
+                              ? 'bg-indigo-600 border-indigo-700 text-white'
+                              : 'bg-stone-50 border-stone-200 text-slate-700'
+                          }`}
+                        >
+                          {ls.lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 1-Click Architectural & Vastu Design Symbols */}
+                  <div className="space-y-1">
+                    <div className="font-black text-slate-700 dark:text-stone-200 uppercase text-[8.5px]">
+                      {isTa ? 'வடிவமைப்பு & வாஸ்து குறியீடுகள்' : 'Design & Vastu Symbols'}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {PAINT_STAMP_SYMBOLS.map((sym) => (
+                        <button
+                          key={sym.id}
+                          type="button"
+                          onClick={() => addPaintSymbol(sym)}
+                          className={`px-1.5 py-1 rounded-lg border text-[8.5px] font-bold text-left truncate cursor-pointer transition hover:brightness-95 ${
+                            sym.category === 'vastu'
+                              ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300/80 text-amber-950 dark:text-amber-200'
+                              : 'bg-sky-50/70 dark:bg-sky-950/30 border-sky-300/80 text-sky-950 dark:text-sky-200'
+                          }`}
+                        >
+                          + {isTa ? sym.ta : sym.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {shapesList.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onBeforeCommit?.();
+                        patchExtras((prev) => ({ ...prev, shapes: [] }));
+                        setSelectedItems((prev) => prev.filter((s) => s.kind !== 'shape'));
+                      }}
+                      className="w-full py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[8.5px] font-black cursor-pointer"
+                    >
+                      {isTa ? `அனைத்து வடிவங்களையும் அழி (${shapesList.length})` : `Clear All Drawings (${shapesList.length})`}
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+
             {toolTab === 'furniture' && (
-              <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-2 gap-1.5">
-                {[
-                  { k: 'bed', en: 'Bed (S)', ta: 'படுக்கை', col: 'border-violet-300 text-violet-900 bg-violet-50/40' },
-                  { k: 'sofa', en: 'L-Sofa', ta: 'சோபா', col: 'border-amber-300 text-amber-900 bg-amber-50/40' },
-                  { k: 'dining_table', en: 'Dining 6P', ta: 'உணவு மேசை', col: 'border-emerald-300 text-emerald-900 bg-emerald-50/40' },
-                  { k: 'kitchen_counter', en: 'Kitchen Slab', ta: 'சமையல் மேடை', col: 'border-rose-300 text-rose-900 bg-rose-50/40' },
-                  { k: 'stove', en: 'Stove (E)', ta: 'அடுப்பு', col: 'border-red-300 text-red-900 bg-red-50/40' },
-                  { k: 'sink', en: 'Sink (NE)', ta: 'சிங்க்', col: 'border-sky-300 text-sky-900 bg-sky-50/40' },
-                  { k: 'wardrobe', en: 'Wardrobe', ta: 'அலமாரி', col: 'border-stone-400 text-stone-800 bg-stone-100/60' },
-                  { k: 'study_desk', en: 'Study Desk', ta: 'படிப்பு மேசை', col: 'border-indigo-300 text-indigo-900 bg-indigo-50/40' },
-                  { k: 'safe', en: 'Safe (N)', ta: 'பீரோ', col: 'border-amber-400 text-amber-900 bg-amber-50/50' },
-                  { k: 'puja_idol', en: 'Puja Idol', ta: 'பூஜை', col: 'border-orange-300 text-orange-900 bg-orange-50/40' },
-                  { k: 'wc', en: 'WC (N-S)', ta: 'WC', col: 'border-pink-300 text-pink-900 bg-pink-50/40' },
-                  { k: 'wash_basin', en: 'Basin', ta: 'பேசின்', col: 'border-cyan-300 text-cyan-900 bg-cyan-50/40' },
-                  { k: 'ac', en: 'AC / Inv', ta: 'AC/Inv', col: 'border-cyan-400 text-cyan-900 bg-cyan-50/50' },
-                  { k: 'solar', en: 'Solar', ta: 'சோலார்', col: 'border-yellow-400 text-yellow-900 bg-yellow-50/50' },
-                  { k: 'rwh', en: 'RWH Pit', ta: 'மழைநீர்', col: 'border-emerald-400 text-emerald-900 bg-emerald-50/50' },
-                  { k: 'tulsi', en: 'Tulsi (NE)', ta: 'துளசி மாடம்', col: 'border-lime-400 text-lime-900 bg-lime-50/50' },
-                  { k: 'gate', en: 'Main Gate', ta: 'மெயின் கேட்', col: 'border-slate-400 text-slate-900 bg-slate-100/60' },
-                  { k: 'tree', en: 'Tree (S/W)', ta: 'மரம்', col: 'border-green-400 text-green-900 bg-green-50/50' },
-                ].map((item) => (
-                  <button key={item.k} type="button" onClick={() => addProp(item.k)}
-                    className={`p-1.5 rounded-xl border text-[9.5px] font-bold hover:brightness-95 cursor-pointer transition text-center ${item.col}`}>
-                    + {isTa ? item.ta : item.en}
-                  </button>
-                ))}
+              <div className="space-y-2.5">
+                <div className="space-y-1">
+                  <div className="text-[8.5px] font-black uppercase text-amber-800 dark:text-amber-300 px-0.5 flex items-center gap-1">
+                    <Lightbulb className="w-3 h-3 text-amber-500" />
+                    <span>{isTa ? 'விளக்குகள் & மின் சாதனங்கள்' : 'Lights & Electricals'}</span>
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-2 gap-1">
+                    {[
+                      { k: 'ceiling_light',   en: 'Ceiling LED', ta: 'சீலிங் LED',   col: 'border-amber-300 text-amber-900 bg-amber-50/60' },
+                      { k: 'wall_light',      en: 'Wall Light',  ta: 'சுவர் விளக்கு', col: 'border-yellow-400 text-yellow-900 bg-yellow-50/60' },
+                      { k: 'tube_light',      en: 'Tube Light',  ta: 'டியூப் லைட்',   col: 'border-amber-200 text-amber-950 bg-amber-50/40' },
+                      { k: 'chandelier',      en: 'Chandelier',  ta: 'சரவிளக்கு',     col: 'border-orange-300 text-orange-900 bg-orange-50/50' },
+                      { k: 'spot_light',      en: 'Spot Light',  ta: 'ஃபோகஸ் லைட்',   col: 'border-yellow-300 text-amber-900 bg-yellow-50/40' },
+                      { k: 'gate_lamp',       en: 'Gate Lamp',   ta: 'கேட் விளக்கு',  col: 'border-amber-400 text-amber-950 bg-amber-50/60' },
+                      { k: 'ceiling_fan',     en: 'Ceiling Fan', ta: 'சீலிங் ஃபேன்',  col: 'border-sky-300 text-sky-900 bg-sky-50/50' },
+                      { k: 'exhaust_fan',     en: 'Exhaust Fan', ta: 'எக்ஸாஸ்ட்',     col: 'border-teal-300 text-teal-900 bg-teal-50/50' },
+                      { k: 'switch_board',    en: 'Switch Brd',  ta: 'சுவிட்ச் போர்டு', col: 'border-slate-400 text-slate-900 bg-slate-100/70' },
+                      { k: 'db_box',          en: 'Main DB',     ta: 'மெயின் DB',     col: 'border-orange-400 text-orange-950 bg-orange-50/70' },
+                      { k: 'socket_16a',      en: 'Power 16A',   ta: '16A பவர்',      col: 'border-red-300 text-red-900 bg-red-50/60' },
+                      { k: 'socket_6a',       en: 'Socket 6A',   ta: '6A சாக்கெட்',   col: 'border-indigo-300 text-indigo-900 bg-indigo-50/50' },
+                      { k: 'eb_meter',        en: 'EB Meter',    ta: 'EB மீட்டர்',    col: 'border-slate-500 text-slate-900 bg-slate-100/80' },
+                      { k: 'inverter',        en: 'Inverter',    ta: 'இன்வெர்ட்டர்',   col: 'border-emerald-300 text-emerald-900 bg-emerald-50/50' },
+                      { k: 'geyser',          en: 'Geyser',      ta: 'கீசர்',         col: 'border-rose-300 text-rose-900 bg-rose-50/50' },
+                      { k: 'tv_unit',         en: 'TV Unit',     ta: 'TV யூனிட்',     col: 'border-indigo-300 text-indigo-950 bg-indigo-50/50' },
+                      { k: 'fridge',          en: 'Fridge',      ta: 'ஃபிரிட்ஜ்',     col: 'border-cyan-300 text-cyan-900 bg-cyan-50/50' },
+                      { k: 'washing_machine', en: 'Wash M/c',    ta: 'வாஷிங் M/c',    col: 'border-blue-300 text-blue-900 bg-blue-50/50' },
+                      { k: 'water_pump',      en: 'Motor Pump',  ta: 'நீர் மோட்டார்', col: 'border-sky-400 text-sky-950 bg-sky-50/60' },
+                      { k: 'cctv',            en: 'CCTV Cam',    ta: 'CCTV கேமரா',    col: 'border-blue-400 text-blue-950 bg-blue-50/60' },
+                      { k: 'wifi_router',     en: 'Wi-Fi',       ta: 'வைஃபை',         col: 'border-cyan-400 text-cyan-950 bg-cyan-50/50' },
+                      { k: 'door_bell',       en: 'Door Bell',   ta: 'அழைப்பு மணி',   col: 'border-violet-300 text-violet-900 bg-violet-50/50' },
+                    ].map((item) => (
+                      <button key={item.k} type="button" onClick={() => addProp(item.k)}
+                        className={`p-1.5 rounded-xl border text-[9px] font-bold hover:brightness-95 cursor-pointer transition text-center ${item.col}`}>
+                        + {isTa ? item.ta : item.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1 pt-1 border-t border-stone-200 dark:border-stone-800">
+                  <div className="text-[8.5px] font-black uppercase text-slate-600 dark:text-stone-300 px-0.5">
+                    {isTa ? 'மரச்சாமான்கள் & வாஸ்து' : 'Furniture & Vastu Items'}
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-2 gap-1">
+                    {[
+                      { k: 'bed', en: 'Bed (S)', ta: 'படுக்கை', col: 'border-violet-300 text-violet-900 bg-violet-50/40' },
+                      { k: 'sofa', en: 'L-Sofa', ta: 'சோபா', col: 'border-amber-300 text-amber-900 bg-amber-50/40' },
+                      { k: 'dining_table', en: 'Dining 6P', ta: 'உணவு மேசை', col: 'border-emerald-300 text-emerald-900 bg-emerald-50/40' },
+                      { k: 'kitchen_counter', en: 'Kitchen Slab', ta: 'சமையல் மேடை', col: 'border-rose-300 text-rose-900 bg-rose-50/40' },
+                      { k: 'stove', en: 'Stove (E)', ta: 'அடுப்பு', col: 'border-red-300 text-red-900 bg-red-50/40' },
+                      { k: 'sink', en: 'Sink (NE)', ta: 'சிங்க்', col: 'border-sky-300 text-sky-900 bg-sky-50/40' },
+                      { k: 'wardrobe', en: 'Wardrobe', ta: 'அலமாரி', col: 'border-stone-400 text-stone-800 bg-stone-100/60' },
+                      { k: 'study_desk', en: 'Study Desk', ta: 'படிப்பு மேசை', col: 'border-indigo-300 text-indigo-900 bg-indigo-50/40' },
+                      { k: 'safe', en: 'Safe (N)', ta: 'பீரோ', col: 'border-amber-400 text-amber-900 bg-amber-50/50' },
+                      { k: 'puja_idol', en: 'Puja Idol', ta: 'பூஜை', col: 'border-orange-300 text-orange-900 bg-orange-50/40' },
+                      { k: 'wc', en: 'WC (N-S)', ta: 'WC', col: 'border-pink-300 text-pink-900 bg-pink-50/40' },
+                      { k: 'wash_basin', en: 'Basin', ta: 'பேசின்', col: 'border-cyan-300 text-cyan-900 bg-cyan-50/40' },
+                      { k: 'ac', en: 'AC / Inv', ta: 'AC/Inv', col: 'border-cyan-400 text-cyan-900 bg-cyan-50/50' },
+                      { k: 'solar', en: 'Solar', ta: 'சோலார்', col: 'border-yellow-400 text-yellow-900 bg-yellow-50/50' },
+                      { k: 'rwh', en: 'RWH Pit', ta: 'மழைநீர்', col: 'border-emerald-400 text-emerald-900 bg-emerald-50/50' },
+                      { k: 'tulsi', en: 'Tulsi (NE)', ta: 'துளசி மாடம்', col: 'border-lime-400 text-lime-900 bg-lime-50/50' },
+                      { k: 'gate', en: 'Main Gate', ta: 'மெயின் கேட்', col: 'border-slate-400 text-slate-900 bg-slate-100/60' },
+                      { k: 'tree', en: 'Tree (S/W)', ta: 'மரம்', col: 'border-green-400 text-green-900 bg-green-50/50' },
+                    ].map((item) => (
+                      <button key={item.k} type="button" onClick={() => addProp(item.k)}
+                        className={`p-1.5 rounded-xl border text-[9px] font-bold hover:brightness-95 cursor-pointer transition text-center ${item.col}`}>
+                        + {isTa ? item.ta : item.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -3149,6 +4123,7 @@ export default function VastuFloorPlanDrawing({
               onDuplicateRooms={onDuplicateRooms}
               onDeleteRoom={onDeleteRoom}
               onDeleteRooms={onDeleteRooms}
+              onMergeRooms={onMergeRooms}
               onUpdateSetbacks={onUpdateSetbacks}
               onTransformWholePlan={onTransformWholePlan}
               onBeforeCommit={onBeforeCommit}
@@ -3168,14 +4143,19 @@ export default function VastuFloorPlanDrawing({
               style={
                 !compactPrintOnly
                   ? isFullscreen && zoom === 1
-                    ? { width: 'auto', height: '100%', maxHeight: '100%', maxWidth: '100%', cursor: (measureMode || shapeSculptTool) ? 'crosshair' : wholePlanMode ? 'grab' : undefined }
-                    : { width: `${Math.round(zoom * 100)}%`, maxWidth: zoom <= 1 ? '100%' : 'none', cursor: (measureMode || shapeSculptTool) ? 'crosshair' : wholePlanMode ? 'grab' : undefined }
+                    ? { width: 'auto', height: '100%', maxHeight: '100%', maxWidth: '100%', cursor: paintTool === 'eraser' ? 'not-allowed' : (measureMode || shapeSculptTool || paintTool) ? 'crosshair' : wholePlanMode ? 'grab' : undefined }
+                    : { width: `${Math.round(zoom * 100)}%`, maxWidth: zoom <= 1 ? '100%' : 'none', cursor: paintTool === 'eraser' ? 'not-allowed' : (measureMode || shapeSculptTool || paintTool) ? 'crosshair' : wholePlanMode ? 'grab' : undefined }
                   : undefined
               }
               className="mx-auto block touch-none rounded-lg shadow-sm"
               xmlns="http://www.w3.org/2000/svg"
               onPointerDown={(e) => {
                 if (measureMode || compactPrintOnly) return;
+                if (paintTool === 'eraser') return;
+                if (paintTool) {
+                  startDrag(e, { type: 'paint-draw', shapeType: paintTool });
+                  return;
+                }
                 if (shapeSculptTool && selectedRoomId) {
                   startDrag(e, { type: 'room-sculpt', roomId: selectedRoomId, sculptOp: shapeSculptTool });
                   return;
@@ -3217,8 +4197,8 @@ export default function VastuFloorPlanDrawing({
               ? `ஆஸ்ட்ரோஜித் — ${activeFloorLabel} வாஸ்து CAD & வயரிங் வரைபடம்`
               : `ASTROJIT — ${String(activeFloorLabel || 'GROUND FLOOR').toUpperCase()} VASTU CAD & WIRING BLUEPRINT`}
           </text>
-          <text x="20" y="35" fontSize="8.6" fontWeight="600" fill="#64748B" fontFamily="Segoe UI, Nirmala UI, sans-serif">
-            {`${buildingStatus === 'old' ? (isTa ? 'பழைய கட்டிடம்' : 'Old') : (isTa ? 'புதிய கட்டிடம்' : 'New')}${propertyTypeLabel ? ` (${propertyTypeLabel})` : ''} • Plot N:${nFt}' S:${sFt}' E:${eFt}' W:${wFt}' • Build ${buildW}'×${buildH}' (H:${floorHeight}') • Facing:${facingDir}${porticoRect ? ` • Portico:${porticoRect.dir}(${porticoRect.dimText})` : ''}${parkingRect ? ` • Park:${parkingRect.dir}(${parkingRect.dimText})` : ''}`}
+          <text x="20" y="35" fontSize="8.3" fontWeight="700" fill="#475569" fontFamily="Segoe UI, Nirmala UI, sans-serif">
+            {`${buildingStatus === 'old' ? (isTa ? 'பழைய கட்டிடம்' : 'Old') : (isTa ? 'புதிய கட்டிடம்' : 'New')}${propertyTypeLabel ? ` (${propertyTypeLabel})` : ''} • Plot ${nFt}'×${eFt}' • Build (incl. Walls) ${wallBreakdown.labelOuterW}×${wallBreakdown.labelOuterH} (${wallBreakdown.totalOuterAreaSqFt} sf | Inner ${wallBreakdown.innerAreaSqFt} sf | Walls ${wallBreakdown.totalWallAreaSqFt} sf) • H:${floorHeight}' • ${facingDir}`}
           </text>
 
           {/* Compass Rose (Rotated Live by Compass Degree 0°–360°) */}
@@ -3370,29 +4350,59 @@ export default function VastuFloorPlanDrawing({
             </g>
           )}
 
-          {/* Outer Engineering Dimension Chains (Outer-to-Outer Length & Breadth INCLUDING Outer Wall Inches!) */}
+          {/* Outer Engineering Dimension Chains (Outer-to-Outer Build Area INCLUDING Outer Walls + Inner Span + 4-Side Wall Thickness Badges!) */}
           {layers.dimensions && (() => {
             const dimX1 = wallDims.includeOuterInLength ? bX - wallWPx : bX;
             const dimX2 = wallDims.includeOuterInLength ? bX + bRectW + wallEPx : bX + bRectW;
-            const dimYTop = (wallDims.includeOuterInLength ? bY - wallNPx : bY) - 10;
-            const dimY1 = wallDims.includeOuterInLength ? bY - wallNPx : bY;
-            const dimY2 = wallDims.includeOuterInLength ? bY + bRectH + wallSPx : bY + bRectH;
-            const dimXLeft = (wallDims.includeOuterInLength ? bX - wallWPx : bX) - 10;
-            const topText = `${wallDims.labelOuterW} (${wallDims.wallNoteW})`;
-            const leftText = `${wallDims.labelOuterH} (${wallDims.wallNoteH})`;
+            const outerTopY = wallDims.includeOuterInLength ? bY - wallNPx : bY;
+            const outerBotY = wallDims.includeOuterInLength ? bY + bRectH + wallSPx : bY + bRectH;
+            const dimYTop = outerTopY - 12;
+            const dimXLeft = dimX1 - 13;
+            const topText = `BUILD AREA (incl. ${wallDims.wallNoteW}): ${wallDims.labelOuterW} × ${wallDims.labelOuterH} = ${wallBreakdown.totalOuterAreaSqFt} sq.ft • Inner: ${wallDims.labelInnerW}`;
+            const leftText = `${wallDims.labelOuterH} (${wallDims.wallNoteH} • Inner ${wallDims.labelInnerH})`;
+            const topPillW = Math.min(dimX2 - dimX1 + 30, Math.max(185, topText.length * 3.55));
+            const leftPillW = Math.min(outerBotY - outerTopY + 12, Math.max(125, leftText.length * 3.4));
+            const leftMidY = (outerTopY + outerBotY) / 2;
             return (
               <g pointerEvents="none">
-                {/* Top Horizontal Built-Up Dimension Chain (incl. West & East Outer Wall Inches) */}
-                <line x1={dimX1} y1={dimYTop} x2={dimX2} y2={dimYTop} stroke="#0F2340" strokeWidth="0.95" />
-                <line x1={dimX1} y1={dimYTop - 3} x2={dimX1} y2={dimYTop + 3} stroke="#0F2340" strokeWidth="1.15" />
-                <line x1={dimX2} y1={dimYTop - 3} x2={dimX2} y2={dimYTop + 3} stroke="#0F2340" strokeWidth="1.15" />
-                <rect x={(dimX1 + dimX2) / 2 - 48} y={dimYTop - 5.5} width="96" height="10.5" rx="2" fill="#FFFDF8" />
-                <text x={(dimX1 + dimX2) / 2} y={dimYTop + 2.2} textAnchor="middle" fontSize="6.4" fontWeight="900" fill="#0F2340">{topText}</text>
-                {/* Left Vertical Built-Up Dimension Chain (incl. North & South Outer Wall Inches) */}
-                <line x1={dimXLeft} y1={dimY1} x2={dimXLeft} y2={dimY2} stroke="#0F2340" strokeWidth="0.95" />
-                <line x1={dimXLeft - 3} y1={dimY1} x2={dimXLeft + 3} y2={dimY1} stroke="#0F2340" strokeWidth="1.15" />
-                <line x1={dimXLeft - 3} y1={dimY2} x2={dimXLeft + 3} y2={dimY2} stroke="#0F2340" strokeWidth="1.15" />
-                <text x={dimXLeft - 4.5} y={(dimY1 + dimY2) / 2} textAnchor="middle" fontSize="6.4" fontWeight="900" fill="#0F2340" transform={`rotate(-90 ${dimXLeft - 4.5} ${(dimY1 + dimY2) / 2})`}>{leftText}</text>
+                {/* Top Horizontal Built-Up Dimension Chain (incl. West & East Outer Wall Inches + Build Area sq.ft) */}
+                <line x1={dimX1} y1={dimYTop} x2={dimX2} y2={dimYTop} stroke="#0F2340" strokeWidth="1" />
+                <line x1={dimX1} y1={dimYTop - 3.2} x2={dimX1} y2={dimYTop + 3.2} stroke="#0F2340" strokeWidth="1.2" />
+                <line x1={dimX2} y1={dimYTop - 3.2} x2={dimX2} y2={dimYTop + 3.2} stroke="#0F2340" strokeWidth="1.2" />
+                <rect x={(dimX1 + dimX2) / 2 - topPillW / 2} y={dimYTop - 6.2} width={topPillW} height="12" rx="3" fill="#FFFDF8" stroke="#CBD5E1" strokeWidth="0.7" />
+                <text x={(dimX1 + dimX2) / 2} y={dimYTop + 2.1} textAnchor="middle" fontSize="6.1" fontWeight="900" fill="#0F2340">{topText}</text>
+
+                {/* Left Vertical Built-Up Dimension Chain (incl. North & South Outer Wall Inches — clean white pill so zero collision with W setback!) */}
+                <line x1={dimXLeft} y1={outerTopY} x2={dimXLeft} y2={outerBotY} stroke="#0F2340" strokeWidth="1" />
+                <line x1={dimXLeft - 3.2} y1={outerTopY} x2={dimXLeft + 3.2} y2={outerTopY} stroke="#0F2340" strokeWidth="1.2" />
+                <line x1={dimXLeft - 3.2} y1={outerBotY} x2={dimXLeft + 3.2} y2={outerBotY} stroke="#0F2340" strokeWidth="1.2" />
+                <g transform={`translate(${dimXLeft - 5}, ${leftMidY}) rotate(-90)`}>
+                  <rect x={-leftPillW / 2} y="-5.6" width={leftPillW} height="11" rx="2.5" fill="#FFFDF8" stroke="#CBD5E1" strokeWidth="0.65" />
+                  <text x="0" y="2.2" textAnchor="middle" fontSize="6" fontWeight="900" fill="#0F2340">{leftText}</text>
+                </g>
+
+                {/* 4 Outer Wall Thickness Micro-Badges directly on the Outer Masonry Walls inside Build Area */}
+                {layers.wallDims && layers.masonryWalls && (
+                  <g>
+                    {/* North Outer Wall Badge */}
+                    <rect x={bX + bRectW * 0.72 - 14} y={outerTopY + Math.max(0.5, wallNPx / 2) - 4.5} width="28" height="9" rx="2" fill="#0F172A" stroke="#FDE68A" strokeWidth="0.6" />
+                    <text x={bX + bRectW * 0.72} y={outerTopY + Math.max(0.5, wallNPx / 2) + 2} textAnchor="middle" fontSize="5.2" fontWeight="900" fill="#FDE68A">{`${wallDims.outerNIn}" N`}</text>
+                    {/* South Outer Wall Badge */}
+                    <rect x={bX + bRectW * 0.5 - 14} y={outerBotY - Math.max(0.5, wallSPx / 2) - 4.5} width="28" height="9" rx="2" fill="#0F172A" stroke="#FDE68A" strokeWidth="0.6" />
+                    <text x={bX + bRectW * 0.5} y={outerBotY - Math.max(0.5, wallSPx / 2) + 2} textAnchor="middle" fontSize="5.2" fontWeight="900" fill="#FDE68A">{`${wallDims.outerSIn}" S`}</text>
+                    {/* West Outer Wall Badge */}
+                    <g transform={`translate(${dimX1 + Math.max(0.5, wallWPx / 2)}, ${bY + bRectH * 0.82}) rotate(-90)`}>
+                      <rect x="-14" y="-4.5" width="28" height="9" rx="2" fill="#0F172A" stroke="#FDE68A" strokeWidth="0.6" />
+                      <text x="0" y="2" textAnchor="middle" fontSize="5.2" fontWeight="900" fill="#FDE68A">{`${wallDims.outerWIn}" W`}</text>
+                    </g>
+                    {/* East Outer Wall Badge */}
+                    <g transform={`translate(${dimX2 - Math.max(0.5, wallEPx / 2)}, ${bY + bRectH * 0.22}) rotate(-90)`}>
+                      <rect x="-14" y="-4.5" width="28" height="9" rx="2" fill="#0F172A" stroke="#FDE68A" strokeWidth="0.6" />
+                      <text x="0" y="2" textAnchor="middle" fontSize="5.2" fontWeight="900" fill="#FDE68A">{`${wallDims.outerEIn}" E`}</text>
+                    </g>
+                  </g>
+                )}
+
                 {/* Live N-S Remaining Clear Free Space Callout inside Open Space (accounting for outer + deduplicated inner walls!) */}
                 {wallAudit.ns.chainRooms.length > 0 && wallAudit.ns.remainingFreeFt > 0.25 && wallAudit.ns.freeGapEndFt > wallAudit.ns.freeGapStartFt + 0.5 && (() => {
                   const gx = bX + Math.min(buildW - 2, Math.max(2, wallAudit.ns.samplePos || 3)) * pxPerFt;
@@ -3585,8 +4595,49 @@ export default function VastuFloorPlanDrawing({
                     <text x={cx + Math.min(effW / 2 - 8, 28)} y={cy - Math.min(effH / 2 - 8, 17) + 2.3} textAnchor="middle" fontSize="6.4" fontWeight="900" fill="#FFFFFF">{rm.manaiyadiGood ? '✓' : '!'}</text>
                   </g>
                 )}
+                {/* Architectural Interior Pattern for Stairs (Treads + UP Arrow), Lift Shaft (X Cross) & Balcony (Rail) */}
+                {/stair|படி/i.test(`${rm.id} ${rm.en} ${rm.ta || ''}`) && (() => {
+                  const isVertSt = rh > rw;
+                  const stepsN = Math.max(5, Math.min(12, Math.round((isVertSt ? rm.hFt : rm.wFt) * 1.1)));
+                  const treadLines = Array.from({ length: stepsN - 1 }, (_, si) => {
+                    const frac = (si + 1) / stepsN;
+                    return isVertSt
+                      ? <line key={si} x1={rx + 2} y1={ry + rh * frac} x2={rx + rw - 2} y2={ry + rh * frac} stroke="#64748B" strokeWidth="0.85" opacity="0.7" pointerEvents="none" />
+                      : <line key={si} x1={rx + rw * frac} y1={ry + 2} x2={rx + rw * frac} y2={ry + rh - 2} stroke="#64748B" strokeWidth="0.85" opacity="0.7" pointerEvents="none" />;
+                  });
+                  return (
+                    <g pointerEvents="none">
+                      {treadLines}
+                      {isVertSt ? (
+                        <line x1={cx} y1={ry + rh - 6} x2={cx} y2={ry + 8} stroke="#0F172A" strokeWidth="1.2" opacity="0.65" />
+                      ) : (
+                        <line x1={rx + 6} y1={cy} x2={rx + rw - 8} y2={cy} stroke="#0F172A" strokeWidth="1.2" opacity="0.65" />
+                      )}
+                    </g>
+                  );
+                })()}
+                {/lift|elevator|லிஃப்ட்/i.test(`${rm.id} ${rm.en} ${rm.ta || ''}`) && (
+                  <g pointerEvents="none" opacity="0.55">
+                    <line x1={rx + 2} y1={ry + 2} x2={rx + rw - 2} y2={ry + rh - 2} stroke="#334155" strokeWidth="1.1" strokeDasharray="3 2" />
+                    <line x1={rx + rw - 2} y1={ry + 2} x2={rx + 2} y2={ry + rh - 2} stroke="#334155" strokeWidth="1.1" strokeDasharray="3 2" />
+                  </g>
+                )}
+                {/balcon|பால்கனி|sit-?out/i.test(`${rm.id} ${rm.en} ${rm.ta || ''}`) && (
+                  <rect x={rx + 3} y={ry + 3} width={Math.max(4, rw - 6)} height={Math.max(4, rh - 6)} fill="none" stroke="#0284C7" strokeWidth="0.9" strokeDasharray="4 2" opacity="0.65" pointerEvents="none" />
+                )}
+
                 <text x={cx} y={titleY} textAnchor="middle" fontSize={isNarrowBox || isShortBox ? '7.2' : '9'} fontWeight="900" fill="#0F172A" fontFamily="Segoe UI, Nirmala UI, sans-serif" pointerEvents="none">{label}</text>
                 <text x={cx} y={dimY} textAnchor="middle" fontSize={isNarrowBox || isShortBox ? '6.4' : '7.7'} fontWeight="800" fill="#334155" pointerEvents="none">{dimText}</text>
+                {layers.wallDims && effW >= 68 && effH >= 44 && (() => {
+                  const rw4 = getRoomFourSideWallsIn(rm, buildW, buildH, wallSpecs);
+                  const wWithWalls = rm.wFt + (rw4.west + rw4.east) / 12;
+                  const hWithWalls = rm.hFt + (rw4.north + rw4.south) / 12;
+                  return (
+                    <text x={cx} y={dimY + 9.5} textAnchor="middle" fontSize="5.4" fontWeight="700" fill="#64748B" pointerEvents="none">
+                      {`w/ wall: ${formatFeetInches(wWithWalls)}×${formatFeetInches(hWithWalls)}`}
+                    </text>
+                  );
+                })()}
 
                 {/* Live Per-Wall Segment Length Badges for Custom Polygon / Selected Rooms */}
                 {(isSelected || isDraggingThis || isPolyShape) && rm.edges.map((ed) => {
@@ -3613,7 +4664,7 @@ export default function VastuFloorPlanDrawing({
                 )}
 
                 {/* Independent Draggable Handles for EVERY Wall Sub-Segment (Auto-Split at Neighbor Junctions for Instant L/T Drag!) + 4 Corners */}
-                {!wholePlanMode && !isLocked && !shapeSculptTool && (
+                {!wholePlanMode && !isLocked && !shapeSculptTool && !paintTool && (
                   <g className="no-print">
                     {(rm.subEdges || rm.edges).map((ed) => {
                       const ex1 = bX + ed.p1.x * pxPerFt;
@@ -3816,6 +4867,43 @@ export default function VastuFloorPlanDrawing({
                     <text x="0" y={isH ? -6.5 : 2} textAnchor="middle" fontSize="5.6" fontWeight="900" fill="#0369A1" pointerEvents="none">W</text>
                   </g>
                 )}
+                {op.kind === 'double_door' && (() => {
+                  const dDir = typeof op.dir === 'number' ? op.dir : (op.orient === 'V' ? 1 : 0);
+                  const angle = dDir * 90;
+                  return (
+                    <g transform={`rotate(${angle})`}>
+                      <rect x="-15" y="-3.5" width="30" height="7" rx="1.5" fill="#991B1B" stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#F59E0B') : '#FFFFFF'} strokeWidth={isSel ? 2.2 : 1} />
+                      <line x1="-14" y1="3" x2="-14" y2="16" stroke="#991B1B" strokeWidth="1.6" />
+                      <line x1="14" y1="3" x2="14" y2="16" stroke="#991B1B" strokeWidth="1.6" />
+                      <path d="M -14 16 A 14 14 0 0 0 0 3" fill="none" stroke="#991B1B" strokeWidth="1.1" strokeDasharray="2.2 1.5" />
+                      <path d="M 14 16 A 14 14 0 0 1 0 3" fill="none" stroke="#991B1B" strokeWidth="1.1" strokeDasharray="2.2 1.5" />
+                      <text x="0" y="2" textAnchor="middle" fontSize="5.2" fontWeight="900" fill="#FFFFFF" pointerEvents="none" transform={`rotate(${-angle})`}>MD</text>
+                    </g>
+                  );
+                })()}
+                {op.kind === 'sliding_door' && (
+                  <g>
+                    <rect x={isH ? -15 : -4} y={isH ? -4 : -15} width={isH ? 30 : 8} height={isH ? 8 : 30} rx="1.5" fill="#CFFAFE" stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#D97706') : '#0891B2'} strokeWidth={isSel ? 2.2 : 1.5} />
+                    {isH ? (
+                      <>
+                        <line x1="-13" y1="-1.2" x2="2" y2="-1.2" stroke="#0E7490" strokeWidth="1.5" />
+                        <line x1="-2" y1="1.2" x2="13" y2="1.2" stroke="#0E7490" strokeWidth="1.5" />
+                      </>
+                    ) : (
+                      <>
+                        <line x1="-1.2" y1="-13" x2="-1.2" y2="2" stroke="#0E7490" strokeWidth="1.5" />
+                        <line x1="1.2" y1="-2" x2="1.2" y2="13" stroke="#0E7490" strokeWidth="1.5" />
+                      </>
+                    )}
+                    <text x="0" y={isH ? -6.5 : 2} textAnchor="middle" fontSize="5.1" fontWeight="900" fill="#0E7490" pointerEvents="none">SD</text>
+                  </g>
+                )}
+                {op.kind === 'arch' && (
+                  <g>
+                    <rect x={isH ? -14 : -4} y={isH ? -4 : -14} width={isH ? 28 : 8} height={isH ? 8 : 28} rx="2" fill="#FFFBEB" stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#F59E0B') : '#B45309'} strokeWidth={isSel ? 2.2 : 1.4} strokeDasharray="3 2" />
+                    <text x="0" y="2" textAnchor="middle" fontSize="4.9" fontWeight="900" fill="#92400E" pointerEvents="none">ARCH</text>
+                  </g>
+                )}
                 {op.kind === 'ventilator' && (
                   <g>
                     <rect x={isH ? -8 : -3.5} y={isH ? -3.5 : -8} width={isH ? 16 : 7} height={isH ? 7 : 16} rx="1.5" fill="#CCFBF1" stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#D97706') : '#0D9488'} strokeWidth={isSel ? 2 : 1.4} />
@@ -3826,9 +4914,9 @@ export default function VastuFloorPlanDrawing({
             );
           })}
 
-          {/* True-Thickness Solid Masonry Partition Bands in Shared Wall Gaps (Counted Once — 4.5" or 9") */}
+          {/* True-Thickness Solid Masonry Partition Bands + Inner Wall Thickness Dimension Badges (4.5" / 9") inside Build Area */}
           {layers.masonryWalls && sharedWallPairs.map((pair) => {
-            if (!pair.thicknessIn || pair.thicknessIn <= 0 || pair.actualGapFt <= 0.05) return null;
+            if (!pair.thicknessIn || pair.thicknessIn <= 0) return null;
             const a = pair.roomA;
             const b = pair.roomB;
             const isHoriz = pair.sideOnA === 'south' || pair.sideOnA === 'north';
@@ -3839,17 +4927,27 @@ export default function VastuFloorPlanDrawing({
               const botRm = a.yFt < b.yFt ? b : a;
               const wy1 = topRm.yFt + topRm.hFt;
               const wy2 = botRm.yFt;
-              if (x2 <= x1 || wy2 <= wy1) return null;
+              if (x2 <= x1) return null;
+              const midX = bX + ((x1 + x2) / 2) * pxPerFt;
+              const midY = bY + ((wy1 + Math.max(wy1, wy2)) / 2) * pxPerFt;
               return (
-                <rect
-                  key={`swband-${pair.pairKey}`}
-                  x={bX + x1 * pxPerFt}
-                  y={bY + wy1 * pxPerFt}
-                  width={(x2 - x1) * pxPerFt}
-                  height={Math.max(2, (wy2 - wy1) * pxPerFt)}
-                  fill="#334155"
-                  pointerEvents="none"
-                />
+                <g key={`swband-${pair.pairKey}`} pointerEvents="none">
+                  {pair.actualGapFt > 0.05 && wy2 > wy1 && (
+                    <rect
+                      x={bX + x1 * pxPerFt}
+                      y={bY + wy1 * pxPerFt}
+                      width={(x2 - x1) * pxPerFt}
+                      height={Math.max(2, (wy2 - wy1) * pxPerFt)}
+                      fill="#334155"
+                    />
+                  )}
+                  {layers.wallDims && (x2 - x1) * pxPerFt >= 24 && (
+                    <g>
+                      <rect x={midX - 11} y={midY - 4.2} width="22" height="8.4" rx="2" fill="#FFFFFF" fillOpacity="0.93" stroke="#475569" strokeWidth="0.65" />
+                      <text x={midX} y={midY + 2} textAnchor="middle" fontSize="5" fontWeight="900" fill="#1E293B">{`${pair.thicknessIn}"`}</text>
+                    </g>
+                  )}
+                </g>
               );
             }
             const y1 = Math.max(a.yFt, b.yFt);
@@ -3858,17 +4956,27 @@ export default function VastuFloorPlanDrawing({
             const rightRm = a.xFt < b.xFt ? b : a;
             const wx1 = leftRm.xFt + leftRm.wFt;
             const wx2 = rightRm.xFt;
-            if (y2 <= y1 || wx2 <= wx1) return null;
+            if (y2 <= y1) return null;
+            const midX = bX + ((wx1 + Math.max(wx1, wx2)) / 2) * pxPerFt;
+            const midY = bY + ((y1 + y2) / 2) * pxPerFt;
             return (
-              <rect
-                key={`swband-${pair.pairKey}`}
-                x={bX + wx1 * pxPerFt}
-                y={bY + y1 * pxPerFt}
-                width={Math.max(2, (wx2 - wx1) * pxPerFt)}
-                height={(y2 - y1) * pxPerFt}
-                fill="#334155"
-                pointerEvents="none"
-              />
+              <g key={`swband-${pair.pairKey}`} pointerEvents="none">
+                {pair.actualGapFt > 0.05 && wx2 > wx1 && (
+                  <rect
+                    x={bX + wx1 * pxPerFt}
+                    y={bY + y1 * pxPerFt}
+                    width={Math.max(2, (wx2 - wx1) * pxPerFt)}
+                    height={(y2 - y1) * pxPerFt}
+                    fill="#334155"
+                  />
+                )}
+                {layers.wallDims && (y2 - y1) * pxPerFt >= 24 && (
+                  <g transform={`translate(${midX}, ${midY}) rotate(-90)`}>
+                    <rect x="-11" y="-4.2" width="22" height="8.4" rx="2" fill="#FFFFFF" fillOpacity="0.93" stroke="#475569" strokeWidth="0.65" />
+                    <text x="0" y="2" textAnchor="middle" fontSize="5" fontWeight="900" fill="#1E293B">{`${pair.thicknessIn}"`}</text>
+                  </g>
+                )}
+              </g>
             );
           })}
 
@@ -4399,6 +5507,172 @@ export default function VastuFloorPlanDrawing({
                     <text x="0" y="15.5" textAnchor="middle" fontSize="4.6" fontWeight="900" fill="#166534" pointerEvents="none">{pr.label}</text>
                   </g>
                 )}
+                {/* LIGHTING & ELECTRICAL ARCHITECTURAL SYMBOLS (Added from Vastu Tab) */}
+                {pr.propType === 'ceiling_light' && (
+                  <g>
+                    <circle cx="0" cy="0" r="6.5" fill="#FEF9C3" stroke={isSel ? '#F59E0B' : '#D97706'} strokeWidth={isSel ? 2 : 1.4} />
+                    <line x1="-4.5" y1="-4.5" x2="4.5" y2="4.5" stroke="#B45309" strokeWidth="1" />
+                    <line x1="4.5" y1="-4.5" x2="-4.5" y2="4.5" stroke="#B45309" strokeWidth="1" />
+                    <circle cx="0" cy="0" r="2" fill="#F59E0B" />
+                    <text x="0" y="12.5" textAnchor="middle" fontSize="4.5" fontWeight="900" fill="#92400E" pointerEvents="none">{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'wall_light' && (
+                  <g transform={`rotate(${rot})`}>
+                    <line x1="-6" y1="-5" x2="6" y2="-5" stroke="#334155" strokeWidth="2" />
+                    <path d="M -5 -5 A 5 5 0 0 0 5 -5" fill="#FEF08A" stroke={isSel ? '#F59E0B' : '#CA8A04'} strokeWidth={isSel ? 2 : 1.3} />
+                    <line x1="0" y1="0" x2="0" y2="4.5" stroke="#CA8A04" strokeWidth="1" />
+                    <line x1="-3.5" y1="-0.8" x2="-5.5" y2="3" stroke="#CA8A04" strokeWidth="0.9" />
+                    <line x1="3.5" y1="-0.8" x2="5.5" y2="3" stroke="#CA8A04" strokeWidth="0.9" />
+                    <text x="0" y="11" textAnchor="middle" fontSize="4.4" fontWeight="900" fill="#A16207" pointerEvents="none" transform={`rotate(${-rot})`}>{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'tube_light' && (
+                  <g transform={`rotate(${rot})`}>
+                    <rect x="-15" y="-2.8" width="30" height="5.6" rx="2.5" fill="#FEF9C3" stroke={isSel ? '#F59E0B' : '#CA8A04'} strokeWidth={isSel ? 2 : 1.3} />
+                    <line x1="-12" y1="0" x2="12" y2="0" stroke="#F59E0B" strokeWidth="1.2" />
+                    <text x="0" y="9" textAnchor="middle" fontSize="4.4" fontWeight="900" fill="#92400E" pointerEvents="none" transform={`rotate(${-rot})`}>{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'chandelier' && (
+                  <g>
+                    <circle cx="0" cy="0" r="9.5" fill="#FFFBEB" stroke={isSel ? '#F59E0B' : '#D97706'} strokeWidth={isSel ? 2 : 1.4} strokeDasharray="2.5 1.5" />
+                    {[0, 60, 120, 180, 240, 300].map((a) => {
+                      const rad = (a * Math.PI) / 180;
+                      return <circle key={a} cx={Math.cos(rad) * 6} cy={Math.sin(rad) * 6} r="1.8" fill="#F59E0B" />;
+                    })}
+                    <circle cx="0" cy="0" r="2.4" fill="#B45309" />
+                    <text x="0" y="15" textAnchor="middle" fontSize="4.4" fontWeight="900" fill="#92400E" pointerEvents="none">{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'spot_light' && (
+                  <g>
+                    <circle cx="0" cy="0" r="5" fill="#FDE047" stroke={isSel ? '#F59E0B' : '#B45309'} strokeWidth={isSel ? 2 : 1.3} />
+                    <circle cx="0" cy="0" r="1.8" fill="#FFFFFF" />
+                    <text x="0" y="10.5" textAnchor="middle" fontSize="4.3" fontWeight="900" fill="#92400E" pointerEvents="none">{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'gate_lamp' && (
+                  <g>
+                    <rect x="-5.5" y="-5.5" width="11" height="11" rx="2" fill="#FEF3C7" stroke={isSel ? '#F59E0B' : '#B45309'} strokeWidth={isSel ? 2 : 1.4} />
+                    <circle cx="0" cy="0" r="3" fill="#F59E0B" />
+                    <text x="0" y="11.5" textAnchor="middle" fontSize="4.4" fontWeight="900" fill="#92400E" pointerEvents="none">{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'ceiling_fan' && (
+                  <g transform={`rotate(${rot})`}>
+                    <circle cx="0" cy="0" r="10" fill="none" stroke={isSel ? '#F59E0B' : '#0284C7'} strokeWidth={isSel ? 1.8 : 1} strokeDasharray="3 2" />
+                    {[0, 120, 240].map((a) => (
+                      <ellipse key={a} cx="0" cy="-5.2" rx="2.2" ry="4.8" fill="#BAE6FD" stroke="#0369A1" strokeWidth="0.9" transform={`rotate(${a})`} />
+                    ))}
+                    <circle cx="0" cy="0" r="2.6" fill="#0369A1" />
+                    <text x="0" y="15.5" textAnchor="middle" fontSize="4.4" fontWeight="900" fill="#0369A1" pointerEvents="none" transform={`rotate(${-rot})`}>{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'exhaust_fan' && (
+                  <g>
+                    <rect x="-7" y="-7" width="14" height="14" rx="2" fill="#CCFBF1" stroke={isSel ? '#F59E0B' : '#0D9488'} strokeWidth={isSel ? 2 : 1.3} />
+                    <circle cx="0" cy="0" r="4.8" fill="none" stroke="#0F766E" strokeWidth="1" />
+                    <line x1="-3.5" y1="-3.5" x2="3.5" y2="3.5" stroke="#0F766E" strokeWidth="1.2" />
+                    <line x1="3.5" y1="-3.5" x2="-3.5" y2="3.5" stroke="#0F766E" strokeWidth="1.2" />
+                    <text x="0" y="12.5" textAnchor="middle" fontSize="4.4" fontWeight="900" fill="#0F766E" pointerEvents="none">{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'switch_board' && (
+                  <g transform={`rotate(${rot})`}>
+                    <rect x="-9" y="-5" width="18" height="10" rx="1.8" fill="#0F172A" stroke={isSel ? '#F59E0B' : '#FDE68A'} strokeWidth={isSel ? 2 : 1.2} />
+                    <text x="0" y="2" textAnchor="middle" fontSize="5" fontWeight="900" fill="#FDE68A" pointerEvents="none" transform={`rotate(${-rot})`}>SB</text>
+                    <text x="0" y="10.5" textAnchor="middle" fontSize="4.2" fontWeight="800" fill="#0F172A" pointerEvents="none" transform={`rotate(${-rot})`}>{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'db_box' && (
+                  <g transform={`rotate(${rot})`}>
+                    <rect x="-11" y="-6.5" width="22" height="13" rx="2" fill="#EA580C" stroke={isSel ? '#F59E0B' : '#FFFFFF'} strokeWidth={isSel ? 2.2 : 1.3} />
+                    <text x="0" y="2.2" textAnchor="middle" fontSize="5.4" fontWeight="900" fill="#FFFFFF" pointerEvents="none" transform={`rotate(${-rot})`}>DB</text>
+                    <text x="0" y="12" textAnchor="middle" fontSize="4.3" fontWeight="900" fill="#C2410C" pointerEvents="none" transform={`rotate(${-rot})`}>{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'socket_16a' && (
+                  <g>
+                    <rect x="-8.5" y="-5" width="17" height="10" rx="1.8" fill="#FEF2F2" stroke={isSel ? '#F59E0B' : '#DC2626'} strokeWidth={isSel ? 2 : 1.3} />
+                    <text x="0" y="1.8" textAnchor="middle" fontSize="4.9" fontWeight="900" fill="#B91C1C" pointerEvents="none">16A</text>
+                  </g>
+                )}
+                {pr.propType === 'socket_6a' && (
+                  <g>
+                    <rect x="-7.5" y="-4.8" width="15" height="9.6" rx="1.8" fill="#EEF2FF" stroke={isSel ? '#F59E0B' : '#4F46E5'} strokeWidth={isSel ? 2 : 1.2} />
+                    <text x="0" y="1.8" textAnchor="middle" fontSize="4.8" fontWeight="900" fill="#3730A3" pointerEvents="none">6A</text>
+                  </g>
+                )}
+                {pr.propType === 'eb_meter' && (
+                  <g>
+                    <rect x="-10" y="-7" width="20" height="14" rx="2" fill="#1E293B" stroke={isSel ? '#F59E0B' : '#FACC15'} strokeWidth={isSel ? 2 : 1.3} />
+                    <rect x="-6.5" y="-3.5" width="13" height="5" rx="1" fill="#DCFCE7" />
+                    <text x="0" y="5.5" textAnchor="middle" fontSize="4.6" fontWeight="900" fill="#FACC15" pointerEvents="none">EB</text>
+                  </g>
+                )}
+                {pr.propType === 'inverter' && (
+                  <g transform={`rotate(${rot})`}>
+                    <rect x="-11" y="-6.5" width="22" height="13" rx="2" fill="#D1FAE5" stroke={isSel ? '#F59E0B' : '#059669'} strokeWidth={isSel ? 2 : 1.3} />
+                    <text x="0" y="2" textAnchor="middle" fontSize="4.8" fontWeight="900" fill="#065F46" pointerEvents="none" transform={`rotate(${-rot})`}>UPS</text>
+                  </g>
+                )}
+                {pr.propType === 'geyser' && (
+                  <g>
+                    <rect x="-6.5" y="-9" width="13" height="18" rx="5.5" fill="#FFE4E6" stroke={isSel ? '#F59E0B' : '#E11D48'} strokeWidth={isSel ? 2 : 1.3} />
+                    <text x="0" y="1.8" textAnchor="middle" fontSize="4.5" fontWeight="900" fill="#9F1239" pointerEvents="none">GEY</text>
+                  </g>
+                )}
+                {pr.propType === 'tv_unit' && (
+                  <g transform={`rotate(${rot})`}>
+                    <rect x="-16" y="-4" width="32" height="8" rx="1.5" fill="#1E1B4B" stroke={isSel ? '#F59E0B' : '#6366F1'} strokeWidth={isSel ? 2 : 1.2} />
+                    <line x1="-12" y1="-2" x2="12" y2="-2" stroke="#A5B4FC" strokeWidth="1.2" />
+                    <text x="0" y="2.8" textAnchor="middle" fontSize="4.4" fontWeight="900" fill="#E0E7FF" pointerEvents="none" transform={`rotate(${-rot})`}>TV</text>
+                  </g>
+                )}
+                {pr.propType === 'fridge' && (
+                  <g transform={`rotate(${rot})`}>
+                    <rect x="-8.5" y="-8.5" width="17" height="17" rx="2" fill="#ECFEFF" stroke={isSel ? '#F59E0B' : '#0891B2'} strokeWidth={isSel ? 2 : 1.3} />
+                    <line x1="-8.5" y1="4.5" x2="8.5" y2="4.5" stroke="#0891B2" strokeWidth="1" />
+                    <text x="0" y="1" textAnchor="middle" fontSize="4.6" fontWeight="900" fill="#155E75" pointerEvents="none" transform={`rotate(${-rot})`}>FRG</text>
+                  </g>
+                )}
+                {pr.propType === 'washing_machine' && (
+                  <g>
+                    <rect x="-8.5" y="-8.5" width="17" height="17" rx="2" fill="#EFF6FF" stroke={isSel ? '#F59E0B' : '#2563EB'} strokeWidth={isSel ? 2 : 1.3} />
+                    <circle cx="0" cy="0" r="5" fill="#BFDBFE" stroke="#1D4ED8" strokeWidth="1" />
+                    <text x="0" y="1.8" textAnchor="middle" fontSize="4.2" fontWeight="900" fill="#1E3A8A" pointerEvents="none">WM</text>
+                  </g>
+                )}
+                {pr.propType === 'water_pump' && (
+                  <g>
+                    <circle cx="0" cy="0" r="8.5" fill="#E0F2FE" stroke={isSel ? '#F59E0B' : '#0369A1'} strokeWidth={isSel ? 2 : 1.4} />
+                    <text x="0" y="2" textAnchor="middle" fontSize="5" fontWeight="900" fill="#075985" pointerEvents="none">M</text>
+                    <text x="0" y="14" textAnchor="middle" fontSize="4.3" fontWeight="900" fill="#0369A1" pointerEvents="none">{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'cctv' && (
+                  <g transform={`rotate(${rot})`}>
+                    <rect x="-7" y="-3.8" width="10" height="7.6" rx="1.5" fill="#1D4ED8" stroke={isSel ? '#F59E0B' : '#FFFFFF'} strokeWidth={isSel ? 2 : 1} />
+                    <polygon points="3,0 13,-7 13,7" fill="#60A5FA" fillOpacity="0.35" stroke="#2563EB" strokeWidth="0.7" />
+                    <text x="0" y="11" textAnchor="middle" fontSize="4.2" fontWeight="900" fill="#1E40AF" pointerEvents="none" transform={`rotate(${-rot})`}>CCTV</text>
+                  </g>
+                )}
+                {pr.propType === 'wifi_router' && (
+                  <g>
+                    <circle cx="0" cy="0" r="7.5" fill="#ECFEFF" stroke={isSel ? '#F59E0B' : '#0284C7'} strokeWidth={isSel ? 2 : 1.2} />
+                    <path d="M -4.2 -0.8 Q 0 -4.8 4.2 -0.8" fill="none" stroke="#0369A1" strokeWidth="1.2" />
+                    <path d="M -2.5 1.2 Q 0 -1.5 2.5 1.2" fill="none" stroke="#0369A1" strokeWidth="1.2" />
+                    <circle cx="0" cy="3.2" r="1.2" fill="#0369A1" />
+                    <text x="0" y="13" textAnchor="middle" fontSize="4.3" fontWeight="900" fill="#0369A1" pointerEvents="none">{pr.label}</text>
+                  </g>
+                )}
+                {pr.propType === 'door_bell' && (
+                  <g>
+                    <circle cx="0" cy="0" r="6.5" fill="#F5F3FF" stroke={isSel ? '#F59E0B' : '#7C3AED'} strokeWidth={isSel ? 2 : 1.3} />
+                    <text x="0" y="2" textAnchor="middle" fontSize="4.8" fontWeight="900" fill="#5B21B6" pointerEvents="none">BELL</text>
+                  </g>
+                )}
               </g>
             );
           })}
@@ -4432,8 +5706,8 @@ export default function VastuFloorPlanDrawing({
             );
           })()}
 
-          {/* SITE-LEVEL PLUMBING + USER-ADDED SUB-WIRING, SUB-PLUMBING & FREEHAND 4.5" PARTITION WALLS */}
-          {(showWiring || subLines.some((s) => s.lineType === 'wall')) && (
+          {/* SITE-LEVEL PLUMBING + USER-ADDED SUB-WIRING, SUB-PLUMBING, FREEHAND 4.5"/9" WALLS & RCC BEAMS */}
+          {(showWiring || subLines.some((s) => s.lineType === 'wall' || s.lineType === 'wall9' || s.lineType === 'beam')) && (
             <g>
               {layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing') && (activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (hasBorewell || hasSump) && (
                 <>
@@ -4459,12 +5733,19 @@ export default function VastuFloorPlanDrawing({
                 const y1 = plotY + (sl.y1Pct / 100) * plotRectH;
                 const x2 = plotX + (sl.x2Pct / 100) * plotRectW;
                 const y2 = plotY + (sl.y2Pct / 100) * plotRectH;
-                const isWall = sl.lineType === 'wall';
-                const col = isWall ? '#1E293B' : sl.lineType === 'elec' ? '#EA580C' : sl.lineType === 'water' ? '#0284C7' : '#BE185D';
+                const isWall = sl.lineType === 'wall' || sl.lineType === 'wall9';
+                const isWall9 = sl.lineType === 'wall9';
+                const isBeam = sl.lineType === 'beam';
+                const col = isWall9 ? '#0F172A' : isWall ? '#1E293B' : isBeam ? '#4F46E5' : sl.lineType === 'elec' ? '#EA580C' : sl.lineType === 'water' ? '#0284C7' : '#BE185D';
                 const isSel = isItemSelected('subline', sl.id);
                 return (
                   <g key={sl.id} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => handleItemPointerDown(e, 'subline', sl.id, null)}>
-                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#F59E0B') : col} strokeWidth={isWall ? 4.2 : isSel ? 2.8 : 1.8} strokeDasharray={isWall ? undefined : sl.lineType === 'drain' ? '3 2' : '5 3'} />
+                    <line
+                      x1={x1} y1={y1} x2={x2} y2={y2}
+                      stroke={isSel ? (isMultiSelected ? '#7C3AED' : '#F59E0B') : col}
+                      strokeWidth={isWall9 ? 6.4 : isWall ? 4.2 : isBeam ? 2.6 : isSel ? 2.8 : 1.8}
+                      strokeDasharray={isWall ? undefined : isBeam ? '7 3' : sl.lineType === 'drain' ? '3 2' : '5 3'}
+                    />
                     <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="9" style={{ cursor: 'pointer' }} />
                     {sl.label && (
                       <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 4} textAnchor="middle" fontSize="5.8" fontWeight="900" fill={col} pointerEvents="none">{sl.label}</text>
@@ -4576,6 +5857,46 @@ export default function VastuFloorPlanDrawing({
             </g>
           )}
 
+          {/* PAINT-STYLE SHAPES, LINES, ARROWS, FREEHAND & ARCHITECTURAL/VASTU SYMBOLS LAYER */}
+          {(layers.shapes || draftShape) && (
+            <VastuPaintShapesLayer
+              shapes={layers.shapes ? shapesList : []}
+              draftShape={draftShape}
+              plotX={plotX}
+              plotY={plotY}
+              plotRectW={plotRectW}
+              plotRectH={plotRectH}
+              plotW={plotW}
+              plotH={plotH}
+              pxPerFt={pxPerFt}
+              isItemSelected={isItemSelected}
+              isMultiSelected={isMultiSelected}
+              paintToolActive={Boolean(paintTool)}
+              eraserActive={paintTool === 'eraser'}
+              compactPrintOnly={compactPrintOnly}
+              onShapePointerDown={(e, sh) =>
+                handleItemPointerDown(e, 'shape', sh.id, { type: 'shape-move', shapeId: sh.id })
+              }
+              onShapeEraseClick={(shapeId) => {
+                onBeforeCommit?.();
+                patchExtras((prev) => ({
+                  ...prev,
+                  shapes: (prev.shapes || []).filter((s) => s.id !== shapeId),
+                }));
+                setSelectedItems((prev) => prev.filter((s) => !(s.kind === 'shape' && s.id === shapeId)));
+              }}
+              onShapeHandlePointerDown={(e, sh, handle) => {
+                setSelection({ kind: 'shape', id: sh.id });
+                startDrag(e, { type: 'shape-handle', shapeId: sh.id, handle });
+              }}
+              onShapeRotateClick={(shapeId, deltaDeg) => {
+                onBeforeCommit?.();
+                const cur = shapesList.find((s) => s.id === shapeId);
+                updateShapeById(shapeId, { rot: (((cur?.rot || 0) + deltaDeg) % 360 + 360) % 360 });
+              }}
+            />
+          )}
+
           {/* CIVIL ENGINEERING TITLE BLOCK (Bottom-Right Corner) */}
           <g transform={`translate(${svgW - 186}, ${svgH - 42})`} pointerEvents="none">
             <rect x="0" y="0" width="174" height="34" rx="2.5" fill="#FFFFFF" fillOpacity="0.95" stroke="#0F2340" strokeWidth="1.2" />
@@ -4587,8 +5908,8 @@ export default function VastuFloorPlanDrawing({
             <text x="5" y="19.5" fontSize="5.8" fontWeight="700" fill="#334155">
               {`OWNER: ${String(clientName || 'CLIENT').slice(0, 14)} • SCALE 1:100 • REV 1.0`}
             </text>
-            <text x="5" y="30.2" fontSize="5.6" fontWeight="800" fill="#B45309">
-              {`PLOT: ${plan.plotArea} SQ.FT • BUILT: ${buildArea} SQ.FT • ASTROJIT`}
+            <text x="5" y="30.2" fontSize="5.4" fontWeight="800" fill="#B45309">
+              {`PLOT: ${plan.plotArea} SF • BUILD(w/WALL): ${wallBreakdown.totalOuterAreaSqFt} SF (WALLS ${wallBreakdown.totalWallAreaSqFt} SF)`}
             </text>
           </g>
 
@@ -4629,8 +5950,8 @@ export default function VastuFloorPlanDrawing({
             <div className="no-print mt-1.5 px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-stone-900/60 border border-stone-200/70 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-[9.5px] text-slate-500 dark:text-stone-400">
               <span>
                 {isTa
-                  ? 'Shift+கிளிக் / பெட்டி இழு: பல தேர்வு • ✥ முழு திட்டம்: நகர்த்து/திருப்பு • விளிம்பு/மூலை: அளவு மாற்று • Arrows: நகர்த்து • R: 90° • Ctrl+A: அனைத்தும்'
-                  : 'Shift+Click / Drag Box: Multi-Select • ✥ Move Plan / ↻ Rotate Whole Design • Edges/Corners: Resize • Arrows: Nudge • R: Rotate • Ctrl+A: Select All'}
+                  ? 'Ctrl+C/X/V: நகல்/வெட்டு/ஒட்டு • வரை தாவல்: கோடுகள், அம்புகள் & குறியீடுகள் • Shift+கிளிக்: பல தேர்வு • R: திருப்பு • Arrows: நகர்த்து • Ctrl+A: அனைத்தும்'
+                  : 'Ctrl+C/X/V: Copy/Cut/Paste • Draw Tab: Paint Shapes, Arrows & Symbols • Shift+Click: Multi-Select • R: Rotate • Arrows: Nudge • Ctrl+A: Select All'}
               </span>
               <div className="inline-flex items-center gap-2">
                 <button type="button" onClick={selectAllItems}
@@ -4689,11 +6010,38 @@ export default function VastuFloorPlanDrawing({
                     {selectedColumnIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedColumnIds.length} Pillars</span>}
                     {selectedOpeningIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedOpeningIds.length} Openings</span>}
                     {selectedPropIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedPropIds.length} Props</span>}
+                    {selectedShapeIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedShapeIds.length} Shapes</span>}
                   </div>
                   <div className="text-[9px] text-violet-700/90 leading-tight">
                     {isTa ? 'தேர்ந்தெடுக்கப்பட்ட எதையும் இழுத்து அனைத்தையும் ஒன்றாக நகர்த்தலாம்.' : 'Drag any selected item or the Group bar to move all together. Shift+Click to add/remove.'}
                   </div>
                 </div>
+
+                {/* TRUE ROOM MERGE + STRAIGHT ALIGNMENT TOOLS when 2+ Rooms are selected */}
+                {selectedRoomObjs.length >= 2 && (
+                  <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-700 space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleMergeRoomIds(selectedRoomIds)}
+                      className="w-full py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black cursor-pointer shadow-xs"
+                    >
+                      {isTa
+                        ? `⊕ ${selectedRoomObjs.length} அறைகளை 1 அறையாக இணை`
+                        : `⊕ Merge ${selectedRoomObjs.length} Rooms into 1 Single Room`}
+                    </button>
+                    <div className="text-[9px] font-black text-emerald-900 dark:text-emerald-200 pt-1 border-t border-emerald-200">
+                      {isTa ? 'நேரான சுவர் சீரமைப்பு (Straight Align)' : 'Straight Wall Alignment'}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1 text-[8.5px] font-black">
+                      <button type="button" onClick={() => handleStraightAlign('align-left', selectedRoomIds)} className="py-1 rounded bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 cursor-pointer">⇤ West</button>
+                      <button type="button" onClick={() => handleStraightAlign('align-top', selectedRoomIds)} className="py-1 rounded bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 cursor-pointer">⇡ North</button>
+                      <button type="button" onClick={() => handleStraightAlign('align-right', selectedRoomIds)} className="py-1 rounded bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 cursor-pointer">East ⇥</button>
+                      <button type="button" onClick={() => handleStraightAlign('align-bottom', selectedRoomIds)} className="py-1 rounded bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 cursor-pointer">⇣ South</button>
+                      <button type="button" onClick={() => handleStraightAlign('match-width', selectedRoomIds)} className="py-1 rounded bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 cursor-pointer">Same W</button>
+                      <button type="button" onClick={() => handleStraightAlign('match-height', selectedRoomIds)} className="py-1 rounded bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 cursor-pointer">Same H</button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Combined / Merged Wall Prompt when 2 Rooms are selected */}
                 {selectedRoomObjs.length === 2 && (() => {
@@ -4844,6 +6192,20 @@ export default function VastuFloorPlanDrawing({
                   </>
                 )}
 
+                <div className="grid grid-cols-3 gap-1">
+                  <button type="button" onClick={copySelectedItems}
+                    className="py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[10px] font-bold inline-flex items-center justify-center gap-0.5 cursor-pointer">
+                    <Copy className="w-3 h-3" /><span>{isTa ? 'நகல்' : 'Copy'}</span>
+                  </button>
+                  <button type="button" onClick={cutSelectedItems}
+                    className="py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold inline-flex items-center justify-center gap-0.5 cursor-pointer">
+                    <Scissors className="w-3 h-3" /><span>{isTa ? 'வெட்டு' : 'Cut'}</span>
+                  </button>
+                  <button type="button" disabled={!clipboard?.totalCount} onClick={pasteClipboardItems}
+                    className={`py-1.5 rounded-lg border text-[10px] font-bold inline-flex items-center justify-center gap-0.5 ${clipboard?.totalCount ? 'bg-sky-600 hover:bg-sky-700 border-sky-700 text-white cursor-pointer' : 'bg-stone-100 border-stone-200 text-stone-400 cursor-not-allowed'}`}>
+                    <ClipboardPaste className="w-3 h-3" /><span>{isTa ? 'ஒட்டு' : 'Paste'}</span>
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button type="button" onClick={duplicateSelectedItems}
                     className="py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
@@ -5104,7 +6466,6 @@ export default function VastuFloorPlanDrawing({
                                   {[
                                     { val: 9, lbl: '9"' },
                                     { val: 4.5, lbl: '4.5"' },
-                                    { val: 0, lbl: '0" Open' },
                                   ].map((opt) => (
                                     <button
                                       key={opt.val}
@@ -5119,6 +6480,14 @@ export default function VastuFloorPlanDrawing({
                                       {opt.lbl}
                                     </button>
                                   ))}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleMergeRoomIds([selectedRoomObj.id, other.id])}
+                                    className="py-0.5 rounded text-[8.5px] font-black border bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white cursor-pointer"
+                                    title="Merge both rooms into 1 unified room"
+                                  >
+                                    {isTa ? '1 அறை' : 'Merge 1'}
+                                  </button>
                                 </div>
                               </div>
                             );
@@ -5163,6 +6532,20 @@ export default function VastuFloorPlanDrawing({
                       />
                     </label>
                   </div>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  <button type="button" onClick={copySelectedItems}
+                    className="py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[10px] font-bold inline-flex items-center justify-center gap-0.5 cursor-pointer">
+                    <Copy className="w-3 h-3" /><span>{isTa ? 'நகல்' : 'Copy'}</span>
+                  </button>
+                  <button type="button" onClick={cutSelectedItems}
+                    className="py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold inline-flex items-center justify-center gap-0.5 cursor-pointer">
+                    <Scissors className="w-3 h-3" /><span>{isTa ? 'வெட்டு' : 'Cut'}</span>
+                  </button>
+                  <button type="button" disabled={!clipboard?.totalCount} onClick={pasteClipboardItems}
+                    className={`py-1.5 rounded-lg border text-[10px] font-bold inline-flex items-center justify-center gap-0.5 ${clipboard?.totalCount ? 'bg-sky-600 hover:bg-sky-700 border-sky-700 text-white cursor-pointer' : 'bg-stone-100 border-stone-200 text-stone-400 cursor-not-allowed'}`}>
+                    <ClipboardPaste className="w-3 h-3" /><span>{isTa ? 'ஒட்டு' : 'Paste'}</span>
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {onDuplicateRoom && (
@@ -5619,9 +7002,200 @@ export default function VastuFloorPlanDrawing({
               </div>
             )}
 
+            {/* Selected PAINT SHAPE / ARROW / SYMBOL Inspector */}
+            {!isMultiSelected && selectedShapeObj && (
+              <div className="space-y-2.5">
+                <div className="p-2 rounded-lg bg-rose-50/80 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 flex items-center justify-between">
+                  <span className="text-[10px] font-black text-rose-900 dark:text-rose-200 uppercase">
+                    {PAINT_DRAW_TOOLS.find((t) => t.id === selectedShapeObj.shapeType)?.[isTa ? 'ta' : 'en']
+                      || PAINT_STAMP_SYMBOLS.find((s) => s.id === selectedShapeObj.shapeType)?.[isTa ? 'ta' : 'en']
+                      || 'Shape / Symbol'}
+                  </span>
+                  <span className="text-[9px] font-bold text-slate-500">
+                    {selectedShapeObj.rot ? `${selectedShapeObj.rot}°` : '0°'}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'உரை / குறிப்பு (Label)' : 'Text / Label'}</label>
+                  <input
+                    type="text"
+                    value={selectedShapeObj.label || ''}
+                    placeholder={isTa ? 'உரை உள்ளிடவும்...' : 'Optional text / dimension...'}
+                    onChange={(e) => updateShapeById(selectedShapeObj.id, { label: e.target.value })}
+                    className="w-full px-2 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs font-bold"
+                  />
+                </div>
+
+                {/* Stroke Color + Fill Color */}
+                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9.5px] font-bold text-slate-600">{isTa ? 'கோட்டு நிறம்' : 'Stroke Color'}</span>
+                    <input
+                      type="color"
+                      value={selectedShapeObj.stroke || '#B91C1C'}
+                      onChange={(e) => updateShapeById(selectedShapeObj.id, { stroke: e.target.value })}
+                      className="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                    />
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {PAINT_STROKE_COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => { onBeforeCommit?.(); updateShapeById(selectedShapeObj.id, { stroke: c }); }}
+                        style={{ backgroundColor: c }}
+                        className={`h-4 rounded border cursor-pointer ${selectedShapeObj.stroke === c ? 'ring-2 ring-amber-500 border-white' : 'border-stone-300'}`}
+                      />
+                    ))}
+                  </div>
+
+                  {!isLineLikeShape(selectedShapeObj.shapeType) && !isFreehandShape(selectedShapeObj.shapeType) && (
+                    <>
+                      <div className="flex items-center justify-between pt-1 border-t border-stone-100">
+                        <span className="text-[9.5px] font-bold text-slate-600">{isTa ? 'உள் நிறம்' : 'Fill Color'}</span>
+                        <input
+                          type="color"
+                          value={selectedShapeObj.fill && selectedShapeObj.fill !== 'none' ? selectedShapeObj.fill : '#FEF3C7'}
+                          onChange={(e) => updateShapeById(selectedShapeObj.id, { fill: e.target.value })}
+                          className="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                        />
+                      </div>
+                      <div className="grid grid-cols-6 gap-1">
+                        {PAINT_FILL_COLORS.map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => { onBeforeCommit?.(); updateShapeById(selectedShapeObj.id, { fill: c }); }}
+                            style={{ backgroundColor: c === 'none' ? '#FFFFFF' : c }}
+                            className={`h-4 rounded border cursor-pointer relative ${selectedShapeObj.fill === c ? 'ring-2 ring-amber-500 border-amber-600' : 'border-stone-300'}`}
+                          >
+                            {c === 'none' && <span className="absolute inset-0 flex items-center justify-center text-[8px] font-black text-rose-500">/</span>}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="pt-1">
+                        <div className="flex items-center justify-between text-[9px] font-bold text-slate-500">
+                          <span>{isTa ? 'நிறத் தெளிவு' : 'Fill Opacity'}</span>
+                          <span>{Math.round((selectedShapeObj.fillOpacity ?? 0.25) * 100)}%</span>
+                        </div>
+                        <input
+                          type="range" min="0.05" max="1" step="0.05"
+                          value={selectedShapeObj.fillOpacity ?? 0.25}
+                          onChange={(e) => updateShapeById(selectedShapeObj.id, { fillOpacity: Number(e.target.value) })}
+                          className="w-full accent-amber-600 cursor-pointer"
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Stroke Width, Line Style & Font Size */}
+                <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                  <div className="text-[9px] font-bold text-slate-500">{isTa ? 'கோட்டு தடிமன் & வகை' : 'Stroke Width & Line Style'}</div>
+                  <div className="grid grid-cols-5 gap-1">
+                    {PAINT_STROKE_WIDTHS.map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => { onBeforeCommit?.(); updateShapeById(selectedShapeObj.id, { strokeWidth: w }); }}
+                        className={`py-1 rounded border text-[9px] font-black cursor-pointer ${Number(selectedShapeObj.strokeWidth) === w ? 'bg-amber-600 border-amber-700 text-white' : 'bg-stone-50 border-stone-200 text-slate-700'}`}
+                      >
+                        {w}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { id: 'solid',  lbl: 'Solid' },
+                      { id: 'dashed', lbl: 'Dashed' },
+                      { id: 'dotted', lbl: 'Dotted' },
+                    ].map((ls) => (
+                      <button
+                        key={ls.id}
+                        type="button"
+                        onClick={() => { onBeforeCommit?.(); updateShapeById(selectedShapeObj.id, { lineStyle: ls.id }); }}
+                        className={`py-1 rounded border text-[9px] font-black cursor-pointer ${(selectedShapeObj.lineStyle || 'solid') === ls.id ? 'bg-indigo-600 border-indigo-700 text-white' : 'bg-stone-50 border-stone-200 text-slate-700'}`}
+                      >
+                        {ls.lbl}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[9px] font-bold text-slate-500">{isTa ? 'எழுத்து அளவு' : 'Font Size'}</span>
+                    <input
+                      type="number" min="6" max="24" step="1"
+                      value={selectedShapeObj.fontSize || 9}
+                      onChange={(e) => updateShapeById(selectedShapeObj.id, { fontSize: Math.max(6, Math.min(24, Number(e.target.value) || 9)) })}
+                      className="w-16 px-1.5 py-0.5 rounded border border-stone-300 text-center text-[10px] font-black"
+                    />
+                  </div>
+                </div>
+
+                {/* Rotation & Layer Order */}
+                {!isLineLikeShape(selectedShapeObj.shapeType) && !isFreehandShape(selectedShapeObj.shapeType) && (
+                  <div className="grid grid-cols-4 gap-1 text-[9.5px] font-black">
+                    <button type="button" onClick={() => { onBeforeCommit?.(); updateShapeById(selectedShapeObj.id, { rot: (((selectedShapeObj.rot || 0) - 45) % 360 + 360) % 360 }); }}
+                      className="py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 cursor-pointer">↺45°</button>
+                    <button type="button" onClick={() => { onBeforeCommit?.(); updateShapeById(selectedShapeObj.id, { rot: ((selectedShapeObj.rot || 0) + 45) % 360 }); }}
+                      className="py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 cursor-pointer">↻45°</button>
+                    <button type="button" onClick={() => { onBeforeCommit?.(); updateShapeById(selectedShapeObj.id, { rot: ((selectedShapeObj.rot || 0) + 90) % 360 }); }}
+                      className="py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 cursor-pointer">↻90°</button>
+                    <button type="button" onClick={() => { onBeforeCommit?.(); updateShapeById(selectedShapeObj.id, { rot: 0 }); }}
+                      className="py-1 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-300 text-slate-700 cursor-pointer">0°</button>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-1 text-[9.5px] font-bold">
+                  <button type="button" onClick={() => reorderShape(selectedShapeObj.id, 'front')}
+                    className="py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-slate-700 cursor-pointer">
+                    {isTa ? 'முன்னால் கொண்டு வா' : 'Bring to Front'}
+                  </button>
+                  <button type="button" onClick={() => reorderShape(selectedShapeObj.id, 'back')}
+                    className="py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-slate-700 cursor-pointer">
+                    {isTa ? 'பின்னால் அனுப்பு' : 'Send to Back'}
+                  </button>
+                </div>
+
+                {/* Copy / Cut / Paste / Delete */}
+                <div className="grid grid-cols-3 gap-1">
+                  <button type="button" onClick={copySelectedItems}
+                    className="py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[10px] font-bold inline-flex items-center justify-center gap-0.5 cursor-pointer">
+                    <Copy className="w-3 h-3" /><span>{isTa ? 'நகல்' : 'Copy'}</span>
+                  </button>
+                  <button type="button" onClick={cutSelectedItems}
+                    className="py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold inline-flex items-center justify-center gap-0.5 cursor-pointer">
+                    <Scissors className="w-3 h-3" /><span>{isTa ? 'வெட்டு' : 'Cut'}</span>
+                  </button>
+                  <button type="button" disabled={!clipboard?.totalCount} onClick={pasteClipboardItems}
+                    className={`py-1.5 rounded-lg border text-[10px] font-bold inline-flex items-center justify-center gap-0.5 ${clipboard?.totalCount ? 'bg-sky-600 hover:bg-sky-700 border-sky-700 text-white cursor-pointer' : 'bg-stone-100 border-stone-200 text-stone-400 cursor-not-allowed'}`}>
+                    <ClipboardPaste className="w-3 h-3" /><span>{isTa ? 'ஒட்டு' : 'Paste'}</span>
+                  </button>
+                </div>
+                <button type="button" onClick={deleteSelected}
+                  className="w-full py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+                  <Trash2 className="w-3.5 h-3.5" /><span>{isTa ? 'நீக்கு (Del)' : 'Delete (Del)'}</span>
+                </button>
+              </div>
+            )}
+
             {/* Selected PROP / OPENING / SUB-LINE Inspector */}
             {(selectedPropObj || selectedOpeningObj || selectedSubLineObj) && (
               <div className="space-y-2.5">
+                <div className="grid grid-cols-3 gap-1">
+                  <button type="button" onClick={copySelectedItems}
+                    className="py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[10px] font-bold inline-flex items-center justify-center gap-0.5 cursor-pointer">
+                    <Copy className="w-3 h-3" /><span>{isTa ? 'நகல்' : 'Copy'}</span>
+                  </button>
+                  <button type="button" onClick={cutSelectedItems}
+                    className="py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold inline-flex items-center justify-center gap-0.5 cursor-pointer">
+                    <Scissors className="w-3 h-3" /><span>{isTa ? 'வெட்டு' : 'Cut'}</span>
+                  </button>
+                  <button type="button" disabled={!clipboard?.totalCount} onClick={pasteClipboardItems}
+                    className={`py-1 rounded-lg border text-[10px] font-bold inline-flex items-center justify-center gap-0.5 ${clipboard?.totalCount ? 'bg-sky-600 hover:bg-sky-700 border-sky-700 text-white cursor-pointer' : 'bg-stone-100 border-stone-200 text-stone-400 cursor-not-allowed'}`}>
+                    <ClipboardPaste className="w-3 h-3" /><span>{isTa ? 'ஒட்டு' : 'Paste'}</span>
+                  </button>
+                </div>
                 {selectedPropObj && (
                   <div>
                     <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'பொருள் பெயர்' : 'Item Label'}</label>
@@ -5871,15 +7445,22 @@ export default function VastuFloorPlanDrawing({
             <div className="text-slate-600 dark:text-stone-300">N:{setbacks.north}' • E:{setbacks.east}' • S:{setbacks.south}' • W:{setbacks.west}'</div>
           </div>
           <div className="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40">
-            <div className="font-black text-amber-900 dark:text-amber-200">{isTa ? 'கட்டிட அளவு (வெளிச் சுவருடன்)' : 'Built-Up (incl. Outer Walls)'}</div>
+            <div className="font-black text-amber-900 dark:text-amber-200">{isTa ? 'கட்டிட பரப்பு (சுவர்களுடன்)' : 'Build Area (incl. Outer & Inner Walls)'}</div>
             <div className="text-slate-700 dark:text-stone-300 flex items-center gap-1">
               {plan.buildLenPalan.good && plan.buildBrPalan.good ? <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" /> : <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />}
-              <span>{wallDims.labelOuterW} × {wallDims.labelOuterH} ({wallDims.totalOuterAreaSqFt} sq.ft)</span>
+              <span>{wallBreakdown.labelOuterW} × {wallBreakdown.labelOuterH} ({wallBreakdown.totalOuterAreaSqFt} sq.ft)</span>
+            </div>
+            <div className="text-[9.5px] text-amber-800/90 dark:text-amber-300 font-bold mt-0.5">
+              {isTa
+                ? `உள் பரப்பு: ${wallBreakdown.innerAreaSqFt} sf • வெளி சுவர்: ${wallBreakdown.outerWallAreaSqFt} sf • உள் சுவர்: ${wallBreakdown.innerWallAreaSqFt} sf`
+                : `Inner: ${wallBreakdown.innerAreaSqFt} sf • Outer Walls: ${wallBreakdown.outerWallAreaSqFt} sf • Inner Walls: ${wallBreakdown.innerWallAreaSqFt} sf`}
             </div>
           </div>
           <div className="p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/40">
-            <div className="font-black text-indigo-900 dark:text-indigo-200">{isTa ? 'மொத்த அறைப் பரப்பு' : 'Total Rooms Area'}</div>
-            <div className="text-slate-600 dark:text-stone-300">{resolvedRooms.reduce((s, r) => s + (r.area || 0), 0)} / {buildArea} sq.ft ({resolvedRooms.length} {isTa ? 'அறைகள்' : 'rooms'})</div>
+            <div className="font-black text-indigo-900 dark:text-indigo-200">{isTa ? 'மொத்த அறைப் பரப்பு (சுவர்கள் உட்பட)' : 'Rooms + Walls Footprint'}</div>
+            <div className="text-slate-600 dark:text-stone-300">
+              {wallBreakdown.roomsClearAreaSqFt} sf {isTa ? 'அறை' : 'rooms'} + {wallBreakdown.totalWallAreaSqFt} sf {isTa ? 'சுவர்' : 'walls'} / {wallBreakdown.totalOuterAreaSqFt} sf ({resolvedRooms.length} {isTa ? 'அறைகள்' : 'rooms'})
+            </div>
           </div>
         </div>
       )}

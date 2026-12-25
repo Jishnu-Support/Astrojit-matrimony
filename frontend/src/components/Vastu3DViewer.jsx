@@ -22,6 +22,8 @@ import {
   getRoomsGroupBounds,
   transformGroupRooms,
   transformWholePlanGeometry,
+  mergeRoomsIntoSingleRoom,
+  alignRoomsToStraightGrid,
 } from '../utils/vastuPolygonEngine';
 import { generateElectricalMep, generatePlumbingMep } from '../utils/vastuMepEngine';
 import {
@@ -29,6 +31,7 @@ import {
   getCompoundWallHeights,
   getEdgeWallThicknessIn,
   normalizeWallSpecs,
+  computeOuterWallDesignDims,
 } from '../utils/vastuWallEngine';
 
 const SWATCHES_3D = [
@@ -184,6 +187,7 @@ export default function Vastu3DViewer({
   onDuplicateRooms,
   onDeleteRoom,
   onDeleteRooms,
+  onMergeRooms,
   onUpdateSetbacks,
   onTransformWholePlan,
   onBeforeCommit,
@@ -1126,6 +1130,37 @@ export default function Vastu3DViewer({
       const rawRooms = isActiveFl ? resolvedActiveBoxes : (Array.isArray(fl.rooms) && fl.rooms.length ? fl.rooms : resolvedActiveBoxes);
       const dbPos = new THREE.Vector3(toWX(bOffX + buildW - 1.5), yCursor + wallH * 0.72, toWZ(bOffY + buildH - 1.2));
 
+      // Continuous Dead-Straight 4-Sided Outer Building Shell (Eliminates jagged room-block outer walls & fins!)
+      const flDims = computeOuterWallDesignDims(buildW, buildH, ws);
+      const drawnInteriorWalls = []; // Deduplicate shared interior partition walls on this floor
+      if (!isTerrace) {
+        const outerShellMat = new THREE.MeshStandardMaterial({ color: 0xf5f2eb, roughness: 0.82 });
+        const oN = Math.max(0.32, flDims.outerNFt);
+        const oS = Math.max(0.32, flDims.outerSFt);
+        const oW = Math.max(0.32, flDims.outerWFt);
+        const oE = Math.max(0.32, flDims.outerEFt);
+        const addOuterWall = (w, h, d, wx, wy, wz) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), outerShellMat);
+          m.position.set(wx, wy, wz);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          bGroup.add(m);
+        };
+        const outY = yCursor + wallH / 2;
+        if (ws.includeOuterInLength === true) {
+          addOuterWall(buildW + oW + oE, wallH, oN, toWX(bOffX + buildW / 2), outY, toWZ(bOffY - oN / 2));
+          addOuterWall(buildW + oW + oE, wallH, oS, toWX(bOffX + buildW / 2), outY, toWZ(bOffY + buildH + oS / 2));
+          addOuterWall(oW, wallH, buildH, toWX(bOffX - oW / 2), outY, toWZ(bOffY + buildH / 2));
+          addOuterWall(oE, wallH, buildH, toWX(bOffX + buildW + oE / 2), outY, toWZ(bOffY + buildH / 2));
+        } else {
+          // Outer walls sit strictly INSIDE [0..buildW] x [0..buildH] (True Outer-to-Outer standard!)
+          addOuterWall(buildW, wallH, oN, toWX(bOffX + buildW / 2), outY, toWZ(bOffY + oN / 2));
+          addOuterWall(buildW, wallH, oS, toWX(bOffX + buildW / 2), outY, toWZ(bOffY + buildH - oS / 2));
+          addOuterWall(oW, wallH, Math.max(1, buildH - oN - oS), toWX(bOffX + oW / 2), outY, toWZ(bOffY + oN + (buildH - oN - oS) / 2));
+          addOuterWall(oE, wallH, Math.max(1, buildH - oN - oS), toWX(bOffX + buildW - oE / 2), outY, toWZ(bOffY + oN + (buildH - oN - oS) / 2));
+        }
+      }
+
       if (show3DElec && !isTerrace) {
         const dbMesh = new THREE.Mesh(
           new THREE.BoxGeometry(1.4, 1.8, 0.6),
@@ -1208,25 +1243,47 @@ export default function Vastu3DViewer({
           bGroup.add(wm);
         };
         const rmWithBounds = { ...rm, xFt, yFt, wFt, hFt };
+        const outerEps = 0.85;
         edges.forEach((ed) => {
           const edgeIn = getEdgeWallThicknessIn(ed, rmWithBounds, rawRooms, buildW, buildH, ws);
           if (edgeIn <= 0) return; // 0" Open / Merged wall
           const et = Math.max(0.28, edgeIn / 12);
-          const outExpand = ws.includeOuterInLength === true ? et / 2 : -et / 2;
-          const x1 = bOffX + ed.p1.x;
-          const y1 = bOffY + ed.p1.y;
-          const x2 = bOffX + ed.p2.x;
-          const y2 = bOffY + ed.p2.y;
+          const lx1 = ed.p1.x;
+          const ly1 = ed.p1.y;
+          const lx2 = ed.p2.x;
+          const ly2 = ed.p2.y;
+
+          // Skip outer building perimeter edges on non-terrace floors (already drawn as one clean straight 4-sided shell!)
+          if (!isTerrace) {
+            if (ed.orientation === 'H' && (ly1 <= flDims.innerMinY + outerEps || ly1 >= flDims.innerMaxY - outerEps)) return;
+            if (ed.orientation === 'V' && (lx1 <= flDims.innerMinX + outerEps || lx1 >= flDims.innerMaxX - outerEps)) return;
+          }
+
+          // Deduplicate shared interior walls across adjacent rooms so each partition wall renders ONCE cleanly
+          const spanMin = ed.orientation === 'H' ? Math.min(lx1, lx2) : Math.min(ly1, ly2);
+          const spanMax = ed.orientation === 'H' ? Math.max(lx1, lx2) : Math.max(ly1, ly2);
+          const coord = ed.orientation === 'H' ? ly1 : lx1;
+          const alreadyDrawn = drawnInteriorWalls.some(
+            (w) =>
+              w.o === ed.orientation &&
+              Math.abs(w.c - coord) <= 0.95 &&
+              Math.min(w.max, spanMax) - Math.max(w.min, spanMin) >= Math.min(w.max - w.min, spanMax - spanMin) * 0.65
+          );
+          if (alreadyDrawn && !isSel) return;
+          drawnInteriorWalls.push({ o: ed.orientation, c: coord, min: spanMin, max: spanMax });
+
+          const x1 = bOffX + lx1;
+          const y1 = bOffY + ly1;
+          const x2 = bOffX + lx2;
+          const y2 = bOffY + ly2;
           if (ed.orientation === 'H') {
             const segLen = Math.abs(x2 - x1);
             if (segLen < 0.2) return;
-            const zShift = ed.p1.y <= 0.45 ? -outExpand : ed.p1.y >= buildH - 0.45 ? outExpand : 0;
-            makeWall(segLen + et, thisWallH, et, toWX((x1 + x2) / 2), yCursor + thisWallH / 2, toWZ(y1 + zShift));
+            makeWall(segLen + et * 0.35, thisWallH, et, toWX((x1 + x2) / 2), yCursor + thisWallH / 2, toWZ(y1));
           } else {
             const segLen = Math.abs(y2 - y1);
             if (segLen < 0.2) return;
-            const xShift = ed.p1.x <= 0.45 ? -outExpand : ed.p1.x >= buildW - 0.45 ? outExpand : 0;
-            makeWall(et, thisWallH, segLen + et, toWX(x1 + xShift), yCursor + thisWallH / 2, toWZ((y1 + y2) / 2));
+            makeWall(et, thisWallH, segLen + et * 0.35, toWX(x1), yCursor + thisWallH / 2, toWZ((y1 + y2) / 2));
           }
         });
 
@@ -1247,8 +1304,8 @@ export default function Vastu3DViewer({
           bGroup.add(pLight);
         }
 
-        // Floating Room Name Label with Exact Drawn Dimensions / Area
-        if (showLabels && Math.max(wFt, hFt) >= 4.5) {
+        // Floating Room Name Label (Render ONLY on Active Floor so multi-floor stack never duplicates labels!)
+        if (isActiveFl && showLabels && Math.max(wFt, hFt) >= 4.5) {
           const subText = isPolyShape
             ? `${area} sq.ft (${formatFtDim(wFt)}×${formatFtDim(hFt)})`
             : `${formatFtDim(wFt)}×${formatFtDim(hFt)} (${area}sf)`;
@@ -1750,6 +1807,42 @@ export default function Vastu3DViewer({
               <input type="text" value={isTa ? (selectedRoomObj.ta || selectedRoomObj.en) : selectedRoomObj.en}
                 onChange={(e) => { const v = e.target.value; onUpdateRooms?.({ [selectedRoomObj.id]: isTa ? { ta: v } : { en: v } }); }}
                 className="px-2 py-0.5 rounded-lg border border-amber-400 bg-white font-bold text-xs w-36 text-slate-900" />
+            )}
+            {isMultiSelected && onMergeRooms && (
+              <button
+                type="button"
+                onClick={() => {
+                  const res = mergeRoomsIntoSingleRoom({ rooms: resolvedActiveBoxes, roomIds: selectedRoomIds, buildW: plan.buildW, buildH: plan.buildH });
+                  if (res?.error) { window.alert(res.error); return; }
+                  if (res?.keepId && res?.removedIds?.length) {
+                    onMergeRooms(res.keepId, res.removedIds, res.mergedRoomPatch);
+                    setSelectedRoomIds([res.keepId]);
+                  }
+                }}
+                className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] cursor-pointer shadow-2xs"
+              >
+                {isTa ? '⊕ 1 அறையாக இணை' : '⊕ Merge into 1 Room'}
+              </button>
+            )}
+            {isMultiSelected && onUpdateRooms && (
+              <button
+                type="button"
+                onClick={() => {
+                  onBeforeCommit?.();
+                  const p = alignRoomsToStraightGrid({
+                    rooms: resolvedActiveBoxes,
+                    roomIds: selectedRoomIds,
+                    action: 'straighten-all',
+                    buildW: plan.buildW,
+                    buildH: plan.buildH,
+                    innerBounds: computeOuterWallDesignDims(plan.buildW, plan.buildH, wallSpecs),
+                  });
+                  if (p && Object.keys(p).length) onUpdateRooms(p);
+                }}
+                className="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] cursor-pointer shadow-2xs"
+              >
+                {isTa ? 'நேராக சீரமை' : 'Straight Align'}
+              </button>
             )}
             <div className="inline-flex items-center gap-1 bg-white px-1.5 py-0.5 rounded-lg border border-amber-300 font-bold text-slate-900">
               <span>L:</span>

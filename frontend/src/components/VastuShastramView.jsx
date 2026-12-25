@@ -673,28 +673,38 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
   const handleAddCustomRoom = (kind = 'room') => {
     commitHistorySnapshot();
     const id = `custom_${kind}_${Date.now().toString(36).slice(-5)}`;
-    const isBath = kind === 'bath';
     const customCount = planRooms.filter((r) => r.isUserAdded).length + 1;
-    const defaultEn = isBath ? `Bathroom ${customCount}` : `Custom Room ${customCount}`;
-    const defaultTa = isBath ? `குளியலறை ${customCount}` : `கூடுதல் அறை ${customCount}`;
-    const w = isBath ? 6 : 10;
-    const h = isBath ? 5 : 8;
+    const presetMap = {
+      room:    { en: `Custom Room ${customCount}`, ta: `கூடுதல் அறை ${customCount}`, w: 10, h: 8,  zone: 'C',  color: '#FEF9C3', border: '#CA8A04' },
+      bath:    { en: `Bathroom ${customCount}`,    ta: `குளியலறை ${customCount}`,    w: 6,  h: 5,  zone: 'NW', color: '#FCE7F3', border: '#DB2777' },
+      stair:   { en: 'Staircase',                  ta: 'மாடிப் படிக்கட்டு',          w: 10, h: 6,  zone: 'SW', color: '#F1F5F9', border: '#475569' },
+      puja:    { en: 'Puja Room',                  ta: 'பூஜை அறை',                   w: 6,  h: 6,  zone: 'NE', color: '#FFEDD5', border: '#EA580C' },
+      kitchen: { en: 'Kitchen',                    ta: 'சமையலறை',                    w: 10, h: 8,  zone: 'SE', color: '#FEE2E2', border: '#DC2626' },
+      balcony: { en: 'Balcony / Sit-Out',          ta: 'பால்கனி',                    w: 10, h: 4,  zone: 'N',  color: '#E0F2FE', border: '#0284C7' },
+      utility: { en: 'Utility / Store',            ta: 'யூட்டிலிட்டி / ஸ்டோர்',       w: 6,  h: 6,  zone: 'NW', color: '#F3E8FF', border: '#7C3AED' },
+      lift:    { en: 'Lift Shaft',                 ta: 'லிஃப்ட் (Lift)',             w: 5,  h: 5,  zone: 'W',  color: '#E2E8F0', border: '#334155' },
+      portico: { en: 'Portico / Verandah',         ta: 'போர்டிகோ',                    w: 12, h: 8,  zone: 'NE', color: '#FEF3C7', border: '#B45309' },
+      parking: { en: 'Parking Bay',                ta: 'பார்க்கிங்',                 w: 14, h: 9,  zone: 'SE', color: '#E2E8F0', border: '#475569' },
+    };
+    const preset = presetMap[kind] || presetMap.room;
+    const w = preset.w;
+    const h = preset.h;
     const offset = ((customCount - 1) % 4) * 2;
     const bL = Number(buildLength) || 30;
     const bB = Number(buildBreadth) || 22;
     const newRoom = {
       id,
-      en: defaultEn,
-      ta: defaultTa,
-      zone: isBath ? 'NW' : 'C',
+      en: preset.en,
+      ta: preset.ta,
+      zone: preset.zone,
       length: w,
       breadth: h,
-      customX: Math.min(Math.max(2, 4 + offset), Math.max(2, bL - w)),
-      customY: Math.min(Math.max(2, 4 + offset), Math.max(2, bB - h)),
+      customX: Math.min(Math.max(1, 3 + offset), Math.max(1, bL - w - 0.75)),
+      customY: Math.min(Math.max(1, 3 + offset), Math.max(1, bB - h - 0.75)),
       customW: w,
       customH: h,
-      color: isBath ? '#FCE7F3' : '#FEF9C3',
-      border: isBath ? '#DB2777' : '#CA8A04',
+      color: preset.color,
+      border: preset.border,
       isUserAdded: true,
     };
     setPlanRooms((prev) => [...prev, newRoom]);
@@ -711,6 +721,27 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
     commitHistorySnapshot();
     const idSet = new Set(roomIds);
     setPlanRooms((prev) => prev.filter((r) => !idSet.has(r.id)));
+  };
+
+  // TRUE MERGE: Replace 2+ selected/adjacent rooms with ONE single unified polygon room (removes merged duplicates)
+  const handleMergeRooms = (keepId, removedIds, mergedRoomPatch) => {
+    if (!keepId || !Array.isArray(removedIds) || removedIds.length === 0 || !mergedRoomPatch) return;
+    commitHistorySnapshot();
+    const removeSet = new Set(removedIds);
+    setPlanRooms((prev) =>
+      prev
+        .filter((r) => !removeSet.has(r.id))
+        .map((r) => (r.id === keepId ? { ...r, ...mergedRoomPatch } : r))
+    );
+    setWallSpecs((prev) => {
+      const ws = normalizeWallSpecs(prev);
+      const nextShared = {};
+      Object.entries(ws.sharedWalls || {}).forEach(([k, v]) => {
+        const [a, b] = k.split('__');
+        if (!removeSet.has(a) && !removeSet.has(b)) nextShared[k] = v;
+      });
+      return { ...ws, sharedWalls: nextShared };
+    });
   };
 
   const handleDuplicateRooms = (roomIds) => {
@@ -743,6 +774,52 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
         id,
         en: `${src.en} (Copy)`,
         ta: `${src.ta || src.en} (நகல்)`,
+        customX: nextX,
+        customY: nextY,
+        customW: w,
+        customH: h,
+        ...(shiftedPoly ? { poly: shiftedPoly } : {}),
+        isUserAdded: true,
+      };
+    });
+    setPlanRooms((prev) => [...prev, ...copies]);
+    return newIds;
+  };
+
+  const handlePasteRooms = (roomSnapshots = [], pasteStep = 1) => {
+    if (!Array.isArray(roomSnapshots) || roomSnapshots.length === 0) return [];
+    const bL = Number(buildLength) || 30;
+    const bB = Number(buildBreadth) || 22;
+    commitHistorySnapshot();
+    const stepShift = Math.min(8, Math.max(1, Number(pasteStep) || 1) * 1.5);
+    const stamp = Date.now().toString(36).slice(-5);
+    const newIds = [];
+    const copies = roomSnapshots.map((src, idx) => {
+      const id = `paste_${stamp}_${idx}`;
+      newIds.push(id);
+      const oldX = typeof src.customX === 'number' ? src.customX : (typeof src.xFt === 'number' ? src.xFt : 2);
+      const oldY = typeof src.customY === 'number' ? src.customY : (typeof src.yFt === 'number' ? src.yFt : 2);
+      const w = src.customW || src.wFt || src.length || 8;
+      const h = src.customH || src.hFt || src.breadth || 8;
+      const nextX = Math.min(Math.max(0.5, Math.round((oldX + stepShift) * 2) / 2), Math.max(0.5, bL - w));
+      const nextY = Math.min(Math.max(0.5, Math.round((oldY + stepShift) * 2) / 2), Math.max(0.5, bB - h));
+      const dx = nextX - oldX;
+      const dy = nextY - oldY;
+      const shiftedPoly = Array.isArray(src.poly) && src.poly.length >= 4
+        ? src.poly.map((pt) => ({
+            x: Math.max(0, Math.min(bL, Math.round((pt.x + dx) * 2) / 2)),
+            y: Math.max(0, Math.min(bB, Math.round((pt.y + dy) * 2) / 2)),
+          }))
+        : undefined;
+      const cleanEn = String(src.en || 'Room').replace(/\s*\(Copy\)$/i, '');
+      const cleanTa = String(src.ta || cleanEn).replace(/\s*\(நகல்\)$/i, '');
+      return {
+        ...src,
+        id,
+        en: `${cleanEn} (Copy)`,
+        ta: `${cleanTa} (நகல்)`,
+        length: Math.round(w * 2) / 2,
+        breadth: Math.round(h * 2) / 2,
         customX: nextX,
         customY: nextY,
         customW: w,
@@ -948,6 +1025,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
     );
     setCadExtras((prev) => ({
       openings: prev?.openings || [],
+      shapes: prev?.shapes || [],
     }));
   };
 
@@ -2327,8 +2405,10 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
           onAddCustomRoom={handleAddCustomRoom}
           onDuplicateRoom={handleDuplicateRoom}
           onDuplicateRooms={handleDuplicateRooms}
+          onPasteRooms={handlePasteRooms}
           onDeleteRoom={handleDeleteRoom}
           onDeleteRooms={handleDeleteRooms}
+          onMergeRooms={handleMergeRooms}
           onUpdateSetbacks={handleUpdateSetbacks}
           onTransformWholePlan={handleTransformWholePlan}
           onApplyQuickTemplate={handleApplyQuickTemplate}

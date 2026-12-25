@@ -637,3 +637,42 @@ export function computeCompoundWallSummary(plotN, plotS, plotE, plotW, wallSpecs
     swHigherGood,
   };
 }
+
+/**
+ * Compute full Built-Up Area breakdown INCLUDING Outer Walls & Interior Partition Walls
+ * plus total running length and sq.ft footprint of every masonry wall inside the Build Area.
+ */
+export function computeBuildWallBreakdown(rooms, sharedWallPairs, buildW, buildH, wallSpecs) {
+  const dims = computeOuterWallDesignDims(buildW, buildH, wallSpecs);
+  const list = Array.isArray(rooms) ? rooms : [];
+  const pairs = Array.isArray(sharedWallPairs) ? sharedWallPairs : detectSharedRoomWalls(list, wallSpecs);
+
+  let innerWallRunFt = 0;
+  let innerWallAreaSqFtRaw = 0;
+  pairs.forEach((p) => {
+    const tIn = Number(p.thicknessIn) || 0;
+    const len = Number(p.sharedLengthFt) || 0;
+    if (tIn > 0 && len > 0) {
+      innerWallRunFt += len;
+      innerWallAreaSqFtRaw += len * (tIn / 12);
+    }
+  });
+
+  const roomsClearAreaSqFt = Math.round(list.reduce((s, r) => s + (Number(r.area) || (Number(r.wFt) || 0) * (Number(r.hFt) || 0)), 0));
+  const outerWallAreaSqFt = dims.outerWallAreaSqFt;
+  const innerWallAreaSqFt = Math.round(innerWallAreaSqFtRaw);
+  const totalWallAreaSqFt = outerWallAreaSqFt + innerWallAreaSqFt;
+  const netUsableInnerSqFt = Math.max(0, dims.innerAreaSqFt - innerWallAreaSqFt);
+
+  return {
+    ...dims,
+    innerWallRunFt: Number(innerWallRunFt.toFixed(1)),
+    innerWallCount: pairs.filter((p) => Number(p.thicknessIn) > 0).length,
+    outerWallAreaSqFt,
+    innerWallAreaSqFt,
+    totalWallAreaSqFt,
+    roomsClearAreaSqFt,
+    netUsableInnerSqFt,
+    wallPctOfBuild: dims.totalOuterAreaSqFt > 0 ? Math.round((totalWallAreaSqFt / dims.totalOuterAreaSqFt) * 100) : 0,
+  };
+}

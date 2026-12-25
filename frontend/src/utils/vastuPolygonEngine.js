@@ -1132,3 +1132,253 @@ export function transformWholePlanGeometry({
     nextOht,
   };
 }
+
+/**
+ * TRUE ORTHOGONAL POLYGON ROOM MERGE:
+ * Fuses 2 or more selected/adjacent rooms into ONE SINGLE UNIFIED ROOM (Rectangle, L-Shape, T-Shape, U-Shape, etc.)
+ * Automatically bridges any narrow dividing wall strip (<= 1.35 ft) between them so they become ONE room
+ * with ONE label, ONE continuous floor, and ZERO interior dividing wall!
+ */
+export function mergeRoomsIntoSingleRoom({ rooms, roomIds, buildW, buildH }) {
+  if (!Array.isArray(roomIds) || roomIds.length < 2) return { error: 'Select at least 2 rooms to merge.' };
+  const targetRooms = (rooms || []).filter((r) => roomIds.includes(r.id));
+  if (targetRooms.length < 2) return { error: 'Select at least 2 valid rooms to merge.' };
+
+  const clean3 = (v) => Number(Number(v).toFixed(3));
+  const polys = targetRooms.map((r) => ensureRoomPoly(r, buildW, buildH));
+
+  const xSet = new Set();
+  const ySet = new Set();
+  polys.forEach((poly) => {
+    poly.forEach((p) => {
+      xSet.add(clean3(Math.max(0, Math.min(buildW, p.x))));
+      ySet.add(clean3(Math.max(0, Math.min(buildH, p.y))));
+    });
+  });
+
+  const dedupe = (s) =>
+    Array.from(s)
+      .sort((a, b) => a - b)
+      .filter((v, i, arr) => i === 0 || Math.abs(v - arr[i - 1]) > 0.02);
+
+  const xs = dedupe(xSet);
+  const ys = dedupe(ySet);
+  const nx = xs.length - 1;
+  const ny = ys.length - 1;
+  if (nx <= 0 || ny <= 0) return { error: 'Could not form a valid merged polygon.' };
+
+  // Mark cells covered by ANY of the selected rooms
+  const grid = Array.from({ length: nx }, () => new Array(ny).fill(false));
+  for (let i = 0; i < nx; i++) {
+    const mx = (xs[i] + xs[i + 1]) / 2;
+    for (let j = 0; j < ny; j++) {
+      const my = (ys[j] + ys[j + 1]) / 2;
+      for (const poly of polys) {
+        if (pointInPoly(mx, my, poly)) {
+          grid[i][j] = true;
+          break;
+        }
+      }
+    }
+  }
+
+  // Bridge narrow shared-wall strips (<= 1.35 ft) sandwiched directly between two selected rooms
+  const bridgePass = () => {
+    let changed = false;
+    for (let i = 0; i < nx; i++) {
+      const cw = xs[i + 1] - xs[i];
+      for (let j = 0; j < ny; j++) {
+        if (grid[i][j]) continue;
+        const ch = ys[j + 1] - ys[j];
+        const bridgeH = cw <= 1.35 && i > 0 && i < nx - 1 && grid[i - 1][j] && grid[i + 1][j];
+        const bridgeV = ch <= 1.35 && j > 0 && j < ny - 1 && grid[i][j - 1] && grid[i][j + 1];
+        const bridgeCorner =
+          cw <= 1.35 &&
+          ch <= 1.35 &&
+          ((i > 0 && grid[i - 1][j]) || (i < nx - 1 && grid[i + 1][j])) &&
+          ((j > 0 && grid[i][j - 1]) || (j < ny - 1 && grid[i][j + 1]));
+        if (bridgeH || bridgeV || bridgeCorner) {
+          grid[i][j] = true;
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  };
+  for (let pass = 0; pass < 3; pass++) {
+    if (!bridgePass()) break;
+  }
+
+  const hasFn = (i, j) => i >= 0 && i < nx && j >= 0 && j < ny && grid[i][j];
+  const mergedPoly = cellsToPolygon(hasFn, xs, ys);
+  if (!mergedPoly || mergedPoly.length < 4) {
+    return {
+      error: 'Selected rooms must touch or share a wall (within 1.3 ft) to merge into a single room.',
+    };
+  }
+
+  const area = Math.round(getPolyArea(mergedPoly));
+  const bounds = getPolyBounds(mergedPoly);
+  const keepRoom = targetRooms[0];
+  const removedIds = targetRooms.slice(1).map((r) => r.id);
+
+  return {
+    keepId: keepRoom.id,
+    removedIds,
+    mergedPoly,
+    bounds,
+    area,
+    mergedRoomPatch: {
+      poly: mergedPoly,
+      customX: clean3(bounds.x),
+      customY: clean3(bounds.y),
+      customW: clean3(bounds.w),
+      customH: clean3(bounds.h),
+      length: clean3(bounds.w),
+      breadth: clean3(bounds.h),
+      area,
+    },
+  };
+}
+
+/**
+ * STRAIGHT WALL ALIGNMENT ENGINE:
+ * Aligns selected rooms (or ALL rooms on the floor) cleanly onto straight continuous wall axes.
+ * Supports: 'align-left' | 'align-right' | 'align-top' | 'align-bottom' | 'match-width' | 'match-height' | 'straighten-all'
+ */
+export function alignRoomsToStraightGrid({
+  rooms,
+  roomIds = null,
+  action = 'straighten-all',
+  buildW,
+  buildH,
+  innerBounds = null,
+}) {
+  const list = Array.isArray(rooms) ? rooms : [];
+  if (list.length === 0) return {};
+
+  const minX = innerBounds?.innerMinX ?? 0;
+  const maxX = innerBounds?.innerMaxX ?? buildW;
+  const minY = innerBounds?.innerMinY ?? 0;
+  const maxY = innerBounds?.innerMaxY ?? buildH;
+  const clean3 = (v) => Number(Number(v).toFixed(3));
+
+  const targetList = Array.isArray(roomIds) && roomIds.length > 0
+    ? list.filter((r) => roomIds.includes(r.id))
+    : list;
+  if (targetList.length === 0) return {};
+
+  const items = targetList.map((r) => {
+    const poly = ensureRoomPoly(r, buildW, buildH);
+    const b = getPolyBounds(poly);
+    return { room: r, poly, x: b.x, y: b.y, w: b.w, h: b.h, isRect: isRectPoly(poly) };
+  });
+
+  const shiftItem = (it, newX, newY, newW = it.w, newH = it.h) => {
+    const cx = clean3(Math.max(minX, Math.min(Math.max(minX, maxX - newW), newX)));
+    const cy = clean3(Math.max(minY, Math.min(Math.max(minY, maxY - newH), newY)));
+    const cw = clean3(Math.max(2, Math.min(maxX - cx, newW)));
+    const ch = clean3(Math.max(2, Math.min(maxY - cy, newH)));
+    let nextPoly;
+    if (it.isRect) {
+      nextPoly = rectToPoly(cx, cy, cw, ch);
+    } else {
+      const sx = cw / Math.max(0.5, it.w);
+      const sy = ch / Math.max(0.5, it.h);
+      nextPoly = it.poly.map((pt) => ({
+        x: clean3(Math.max(minX, Math.min(maxX, cx + (pt.x - it.x) * sx))),
+        y: clean3(Math.max(minY, Math.min(maxY, cy + (pt.y - it.y) * sy))),
+      }));
+    }
+    return {
+      poly: nextPoly,
+      customX: cx,
+      customY: cy,
+      customW: cw,
+      customH: ch,
+      length: cw,
+      breadth: ch,
+      area: Math.round(getPolyArea(nextPoly)),
+    };
+  };
+
+  const patch = {};
+
+  if (action === 'align-left') {
+    const refX = Math.min(...items.map((it) => it.x));
+    items.forEach((it) => { patch[it.room.id] = shiftItem(it, refX, it.y); });
+    return patch;
+  }
+  if (action === 'align-right') {
+    const refR = Math.max(...items.map((it) => it.x + it.w));
+    items.forEach((it) => { patch[it.room.id] = shiftItem(it, refR - it.w, it.y); });
+    return patch;
+  }
+  if (action === 'align-top') {
+    const refY = Math.min(...items.map((it) => it.y));
+    items.forEach((it) => { patch[it.room.id] = shiftItem(it, it.x, refY); });
+    return patch;
+  }
+  if (action === 'align-bottom') {
+    const refB = Math.max(...items.map((it) => it.y + it.h));
+    items.forEach((it) => { patch[it.room.id] = shiftItem(it, it.x, refB - it.h); });
+    return patch;
+  }
+  if (action === 'match-width') {
+    const refW = items[0].w;
+    items.forEach((it) => { patch[it.room.id] = shiftItem(it, it.x, it.y, refW, it.h); });
+    return patch;
+  }
+  if (action === 'match-height') {
+    const refH = items[0].h;
+    items.forEach((it) => { patch[it.room.id] = shiftItem(it, it.x, it.y, it.w, refH); });
+    return patch;
+  }
+
+  // 'straighten-all': cluster near-aligned X & Y edges (within 1.5 ft) onto clean continuous straight axes!
+  const clusterSnap = (vals, minBound, maxBound, tol = 1.5) => {
+    const sorted = [...vals].sort((a, b) => a - b);
+    const clusters = [];
+    sorted.forEach((v) => {
+      const last = clusters[clusters.length - 1];
+      if (last && v - last[last.length - 1] <= tol) last.push(v);
+      else clusters.push([v]);
+    });
+    const targets = clusters.map((c) => {
+      const avg = c.reduce((s, v) => s + v, 0) / c.length;
+      if (Math.abs(avg - minBound) <= tol) return minBound;
+      if (Math.abs(avg - maxBound) <= tol) return maxBound;
+      return Math.round(avg * 2) / 2;
+    });
+    return (val) => {
+      let best = val;
+      let bestD = tol + 0.01;
+      for (const t of targets) {
+        const d = Math.abs(val - t);
+        if (d < bestD) { bestD = d; best = t; }
+      }
+      return best;
+    };
+  };
+
+  const allXs = [];
+  const allYs = [];
+  items.forEach((it) => {
+    allXs.push(it.x, it.x + it.w);
+    allYs.push(it.y, it.y + it.h);
+  });
+  const snapX = clusterSnap(allXs, minX, maxX, 1.5);
+  const snapY = clusterSnap(allYs, minY, maxY, 1.5);
+
+  items.forEach((it) => {
+    const nx1 = snapX(it.x);
+    const nx2 = snapX(it.x + it.w);
+    const ny1 = snapY(it.y);
+    const ny2 = snapY(it.y + it.h);
+    const nw = Math.max(2.5, nx2 - nx1);
+    const nh = Math.max(2.5, ny2 - ny1);
+    patch[it.room.id] = shiftItem(it, nx1, ny1, nw, nh);
+  });
+
+  return patch;
+}
