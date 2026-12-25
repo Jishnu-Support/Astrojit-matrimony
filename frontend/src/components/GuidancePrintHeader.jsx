@@ -75,14 +75,14 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
   return (
     <style>{`
       @media print {
-        @page { size: A4 portrait; margin: 13mm 11mm; }
+        @page { size: A4 portrait; margin: 10mm 9mm; }
         #${printId},
         #${printId}.astrojit-isolated-print-target {
           font-family: ${fontFam} !important;
           color: #000000 !important;
           background: #FFFFFF !important;
           border: none !important;
-          padding: 12px 16px 24px 16px !important;
+          padding: 0 !important;
           box-sizing: border-box !important;
         }
         .guidance-page-frame {

@@ -219,10 +219,41 @@ export async function printElementById(elementId, customTitle = 'Astrojit_Docume
           #printable-daily-panchangam > * + * {
             margin-top: 10px !important;
           }
+          /* Repeating Top/Bottom/Side Safe Margin Table for Multi-Page Guidance Double-Border Reports */
+          table.guidance-frame-layout-table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            border: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          table.guidance-frame-layout-table > thead {
+            display: table-header-group !important;
+          }
+          table.guidance-frame-layout-table > tfoot {
+            display: table-footer-group !important;
+          }
+          table.guidance-frame-layout-table > thead > tr > td.guidance-frame-spacer-top {
+            height: 5.5mm !important;
+            border: none !important;
+            padding: 0 !important;
+          }
+          table.guidance-frame-layout-table > tfoot > tr > td.guidance-frame-spacer-bottom {
+            height: 6.5mm !important;
+            border: none !important;
+            padding: 0 !important;
+          }
+          table.guidance-frame-layout-table > tbody > tr > td.guidance-frame-layout-body {
+            border: none !important;
+            padding: 0 4.5mm !important;
+            vertical-align: top !important;
+          }
         </style>
       </head>
       <body>
-        ${element.outerHTML}
+        ${element.querySelector('.guidance-page-frame')
+          ? `<table class="guidance-frame-layout-table"><thead><tr><td class="guidance-frame-spacer-top"></td></tr></thead><tbody><tr><td class="guidance-frame-layout-body">${element.outerHTML}</td></tr></tbody><tfoot><tr><td class="guidance-frame-spacer-bottom"></td></tr></tfoot></table>`
+          : element.outerHTML}
       </body>
     </html>
   `);
@@ -241,6 +272,26 @@ export async function printElementById(elementId, customTitle = 'Astrojit_Docume
     const restoreTitle = () => {
       document.title = prevTitle;
     };
+
+    // Native Android Capacitor bridge: send isolated HTML directly to AndroidPrint.printHtml
+    // (iframeDoc.open() resets iframe.contentWindow.print in Android WebView, so call bridge directly!)
+    if (window.AndroidPrint && typeof window.AndroidPrint.printHtml === 'function') {
+      try {
+        const html = `<!DOCTYPE html>${iframeDoc.documentElement.outerHTML}`;
+        if (typeof window.__ASTROJIT_PRINT_HTML__ === 'function') {
+          window.__ASTROJIT_PRINT_HTML__(safeTitle, html);
+        } else {
+          window.AndroidPrint.printHtml(safeTitle, html);
+        }
+      } catch (e) {
+        console.warn('AndroidPrint.printHtml failed, falling back:', e);
+        window.AndroidPrint.print(safeTitle);
+      } finally {
+        setTimeout(restoreTitle, 1500);
+      }
+      return;
+    }
+
     try {
       iframe.contentWindow.addEventListener('afterprint', restoreTitle, { once: true });
       window.addEventListener('afterprint', restoreTitle, { once: true });
