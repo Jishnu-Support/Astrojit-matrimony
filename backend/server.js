@@ -315,33 +315,6 @@ app.get('/api/company/activity-logs', authenticate, (req, res) => {
   }
 });
 
-// Temporary Admin-ONLY (NOT Super Admin): Delete a single activity log entry
-app.delete('/api/company/activity-logs/:id', authenticate, (req, res) => {
-  const authCtx = requireCompanyAccess(req, res);
-  if (!authCtx) return;
-  const { db, admin } = authCtx;
-  if (admin.adminLevel !== 'admin') {
-    return res.status(403).json({ error: 'Only Admin accounts (not Super Admin) can delete activity logs.' });
-  }
-  try {
-    const targetId = String(req.params.id || '').trim();
-    if (!targetId) {
-      return res.status(400).json({ error: 'Activity log ID is required.' });
-    }
-    const currentLogs = Array.isArray(db.activityLogs) ? db.activityLogs : [];
-    const idx = currentLogs.findIndex((entry) => String(entry.id) === targetId);
-    if (idx === -1) {
-      return res.status(404).json({ error: 'Activity log entry not found.' });
-    }
-    currentLogs.splice(idx, 1);
-    db.activityLogs = currentLogs;
-    writeDb(db);
-    return res.json({ success: true, deletedId: targetId, remaining: currentLogs.length });
-  } catch (error) {
-    return res.status(500).json({ error: 'Failed to delete activity log entry' });
-  }
-});
-
 app.get('/api/health', (req, res) => {
   const dbStatus = getPgStatus();
   return res.json({

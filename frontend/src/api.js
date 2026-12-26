@@ -249,7 +249,6 @@ export const API = {
     const q = new URLSearchParams(params).toString();
     return apiRequest(`/company/activity-logs${q ? `?${q}` : ''}`, 'GET');
   },
-  deleteActivityLog: (id) => apiRequest(`/company/activity-logs/${encodeURIComponent(id)}`, 'DELETE'),
   lookupCompanyMobile: (mobile) => apiRequest(`/company/mobile-lookup/${encodeURIComponent(mobile)}`, 'GET'),
 
   // Sponsored Ads & Ad Manager

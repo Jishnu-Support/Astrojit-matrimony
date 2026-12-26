@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Activity, RefreshCw, Download, Search, ShieldCheck, AlertTriangle, Info, CheckCircle2, Phone, X, MessageCircle, UserCheck, Clock, Trash2 } from 'lucide-react';
+import { Activity, RefreshCw, Download, Search, ShieldCheck, AlertTriangle, Info, CheckCircle2, Phone, X, MessageCircle, UserCheck, Clock } from 'lucide-react';
 import { API } from '../api';
 import { useLang } from '../i18n';
-import { useAuth } from '../context/AuthContext';
 
 const SEVERITY_BADGE = {
   info: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700',
@@ -13,15 +12,12 @@ const SEVERITY_BADGE = {
 
 export default function ActivityLogsPanel() {
   const { lang } = useLang();
-  const { user } = useAuth();
   const isTa = lang === 'ta';
   const tr = (en, ta) => (isTa ? ta : en);
-  const canDeleteLogs = user?.role === 'company' && user?.adminLevel === 'admin';
 
   const [logs, setLogs] = useState([]);
   const [sectionCounts, setSectionCounts] = useState({});
   const [loading, setLoading] = useState(true);
-  const [deletingLogId, setDeletingLogId] = useState(null);
   const [moduleFilter, setModuleFilter] = useState('all');
   const [roleFilter, setRoleFilter] = useState('all');
   const [severityFilter, setSeverityFilter] = useState('all');
@@ -92,31 +88,6 @@ export default function ActivityLogsPanel() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  };
-
-  const handleDeleteLog = async (logEntry) => {
-    if (!canDeleteLogs || !logEntry?.id) return;
-    const confirmed = window.confirm(
-      tr(
-        `Delete this activity log permanently?\n\nAction: ${logEntry.action || '—'}\nActor: ${logEntry.actorName || '—'}\nTime: ${new Date(logEntry.timestamp).toLocaleString()}`,
-        `இந்த செயல்பாட்டுப் பதிவை நிரந்தரமாக நீக்கவா?\n\nசெயல்: ${logEntry.action || '—'}\nபயனர்: ${logEntry.actorName || '—'}`
-      )
-    );
-    if (!confirmed) return;
-    setDeletingLogId(logEntry.id);
-    try {
-      await API.deleteActivityLog(logEntry.id);
-      setLogs((prev) => prev.filter((item) => item.id !== logEntry.id));
-      const mod = logEntry.module || 'general';
-      setSectionCounts((prev) => ({
-        ...prev,
-        [mod]: Math.max(0, (prev[mod] || 0) - 1),
-      }));
-    } catch (err) {
-      window.alert(err?.message || tr('Failed to delete activity log', 'பதிவை நீக்க முடியவில்லை'));
-    } finally {
-      setDeletingLogId(null);
-    }
   };
 
   useEffect(() => {
@@ -282,19 +253,18 @@ export default function ActivityLogsPanel() {
                 <th className="px-3 py-2.5">{tr('Action', 'செயல்')}</th>
                 <th className="px-3 py-2.5">{tr('Severity', 'நிலை')}</th>
                 <th className="px-3 py-2.5">{tr('Details', 'விவரம்')}</th>
-                {canDeleteLogs && <th className="px-3 py-2.5 text-right">{tr('Action', 'நீக்கு')}</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={canDeleteLogs ? 7 : 6} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
                     {tr('Loading activity logs...', 'பதிவுகள் ஏற்றப்படுகின்றன...')}
                   </td>
                 </tr>
               ) : filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={canDeleteLogs ? 7 : 6} className="px-4 py-8 text-center text-slate-500 italic">
+                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500 italic">
                     {tr('No activity logs recorded yet.', 'இதுவரை செயல்பாட்டுப் பதிவுகள் இல்லை.')}
                   </td>
                 </tr>
@@ -341,20 +311,6 @@ export default function ActivityLogsPanel() {
                         </button>
                       )}
                     </td>
-                    {canDeleteLogs && (
-                      <td className="px-3 py-2 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          disabled={deletingLogId === l.id}
-                          onClick={() => handleDeleteLog(l)}
-                          title={tr('Delete this activity log', 'இந்த பதிவை நீக்கு')}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50 text-[10px] font-bold cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>{deletingLogId === l.id ? tr('Deleting...', 'நீக்குகிறது...') : tr('Delete', 'நீக்கு')}</span>
-                        </button>
-                      </td>
-                    )}
                   </tr>
                   );
                 })
