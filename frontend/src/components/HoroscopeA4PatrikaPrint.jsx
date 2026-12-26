@@ -513,23 +513,23 @@ export default function HoroscopeA4PatrikaPrint({
                     />
                   </div>
 
-                  {/* Center: Astrology Centre & Astrologer Name + Address */}
-                  <div className="flex-1 text-center px-1.5 min-w-0 space-y-[2px]">
-                    <div className={`${isTa ? 'text-[13px]' : 'text-[14px]'} font-black text-black tracking-wide uppercase leading-tight`}>
+                  {/* Center: Astrology Centre & Astrologer Name + Address (clamped to single line each so fixed 285mm 1-pager never clips bottom footer) */}
+                  <div className="flex-1 text-center px-1.5 min-w-0 overflow-hidden space-y-[2px]">
+                    <div className={`${astrologerTitle.length > 36 ? 'text-[12px]' : (isTa ? 'text-[13px]' : 'text-[14px]')} font-black text-black tracking-wide uppercase leading-tight truncate`}>
                       {astrologerTitle}
                     </div>
                     {astrologerSubTitle && (
-                      <div className="text-[10px] font-bold text-stone-800 tracking-wide leading-tight">
+                      <div className="text-[10px] font-bold text-stone-800 tracking-wide leading-tight truncate">
                         {astrologerSubTitle}
                       </div>
                     )}
                     {astrologerAddress && (
-                      <div className="text-[9px] font-medium text-stone-700 leading-tight">
+                      <div className="text-[9px] font-medium text-stone-700 leading-tight truncate">
                         {astrologerAddress}
                       </div>
                     )}
                     {astrologerContact && (
-                      <div className="text-[9px] font-semibold text-black tracking-tight leading-tight tabular-nums">
+                      <div className="text-[9px] font-semibold text-black tracking-tight leading-tight tabular-nums truncate">
                         {astrologerContact}
                       </div>
                     )}

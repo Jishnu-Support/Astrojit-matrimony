@@ -226,20 +226,49 @@ function generateToken(user, role) {
 // so the frontend cleanly falls back to the official Astrojit default letterhead.
 function buildReferredAstrologerInfo(db, client) {
   if (!client || !db) return null;
-  const rawCode = String(client.astrologerReferralCode || '').trim().toUpperCase();
-  const isGenericCode = !rawCode || rawCode === 'JIT' || rawCode === 'ASTROJIT' || rawCode === 'NONE';
+  const codeCandidates = [
+    client.astrologerReferralCode,
+    client.referredByCode,
+    client.referralCode,
+  ]
+    .map((c) => String(c || '').trim().toUpperCase())
+    .filter((c) => c && c !== 'JIT' && c !== 'ASTROJIT' && c !== 'NONE');
+
   const astroIdCandidates = [
     client.referredByAstrologerId,
     client.registeredByAstrologerId,
     client.defaultAstrologerId,
+    client.astrologerId,
   ].filter((id) => id && id !== 'admin-jit');
 
   const refAstro = (db.astrologers || []).find(
     (a) =>
       (astroIdCandidates.length > 0 && astroIdCandidates.includes(a.id)) ||
-      (!isGenericCode && a.referralCode && String(a.referralCode).trim().toUpperCase() === rawCode)
+      (codeCandidates.length > 0 &&
+        a.referralCode &&
+        codeCandidates.includes(String(a.referralCode).trim().toUpperCase()))
   );
   if (!refAstro) return null;
+
+  const ph = refAstro.pagerHeader && typeof refAstro.pagerHeader === 'object' ? refAstro.pagerHeader : {};
+  const mergedPagerHeader = {
+    invocation: ph.invocation || refAstro.invocation || '',
+    line1: ph.line1 || refAstro.brandLine1 || '',
+    line2: ph.line2 || refAstro.brandLine2 || '',
+    address1: ph.address1 || refAstro.address1 || '',
+    address2: ph.address2 || refAstro.address2 || '',
+    phoneEmail: ph.phoneEmail || refAstro.phoneEmail || '',
+    astrologerLogo: ph.astrologerLogo || refAstro.astrologerLogo || '',
+  };
+  const hasAnyPagerHeader = Boolean(
+    mergedPagerHeader.invocation ||
+    mergedPagerHeader.line1 ||
+    mergedPagerHeader.line2 ||
+    mergedPagerHeader.address1 ||
+    mergedPagerHeader.address2 ||
+    mergedPagerHeader.phoneEmail ||
+    mergedPagerHeader.astrologerLogo
+  );
 
   return {
     id: refAstro.id,
@@ -252,7 +281,7 @@ function buildReferredAstrologerInfo(db, client) {
     address: refAstro.officeAddress || refAstro.address || '',
     qualification: refAstro.qualification || refAstro.specialization || '',
     referralCode: refAstro.referralCode || '',
-    pagerHeader: refAstro.pagerHeader || null,
+    pagerHeader: hasAnyPagerHeader ? mergedPagerHeader : null,
   };
 }
 
@@ -5423,35 +5452,169 @@ function isMatrimonyProfileOwner(profile, user) {
   return candidateMobs.includes(userMob);
 }
 
-function canViewerSeeMatrimonyContact(profile, db, viewerUser) {
-  if (!profile) return false;
-  if (viewerUser && isMatrimonyProfileOwner(profile, viewerUser)) return true;
+function normalizeMatrimonyProfileVisibility(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'private' || s === 'request only' || s === 'request_only' || s === 'hidden') return 'Private';
+  if (s === 'members only' || s === 'members_only') return 'Members Only';
+  return 'Public';
+}
 
-  const vis = String(profile.contactPrivacy || profile.contactVisibility || profile.contact?.visibility || 'accepted_or_unlocked').toLowerCase();
-  if (vis === 'public') return true;
+function normalizeMatrimonyContactPrivacy(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'public') return 'public';
+  if (s === 'private' || s === 'request_only' || s === 'request only' || s === 'accepted_or_unlocked' || s === 'acceptedonly' || s === 'accepted_only' || s === 'on request') {
+    return 'private';
+  }
+  return '';
+}
 
-  if (!viewerUser?.id) return false;
-  const pIds = new Set([profile.id, profile.matrimonyId].filter(Boolean));
+function normalizeMatrimonyPhotoPrivacy(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'private' || s.includes('blur') || s.includes('accepted') || s === 'request_only' || s === 'request only') {
+    return 'private';
+  }
+  return 'public';
+}
 
-  const hasUnlock = (db.matrimonyUnlocks || []).some(
-    (u) => u.viewerId === viewerUser.id && pIds.has(u.profileId)
+function resolveProfileVisibility(profile) {
+  if (!profile) return 'Public';
+  return normalizeMatrimonyProfileVisibility(
+    profile.profileVisibility || profile.account?.profileVisibility || 'Public'
   );
-  if (hasUnlock) return true;
+}
 
-  // Check if viewer owns a profile that has an accepted mutual interest with this profile
+function resolveContactPrivacy(profile) {
+  if (!profile) return 'private';
+  const explicit =
+    normalizeMatrimonyContactPrivacy(profile.contactPrivacy) ||
+    normalizeMatrimonyContactPrivacy(profile.contactVisibility) ||
+    normalizeMatrimonyContactPrivacy(profile.contact?.visibility);
+  if (explicit) return explicit;
+  // Default follows profile visibility when no explicit contact setting is present
+  return resolveProfileVisibility(profile) === 'Private' ? 'private' : 'public';
+}
+
+function resolvePhotoPrivacy(profile) {
+  if (!profile) return 'public';
+  return normalizeMatrimonyPhotoPrivacy(profile.photoPrivacy || 'public');
+}
+
+function applyCanonicalMatrimonyPrivacy(profile, patch = {}) {
+  if (!profile) return profile;
+  const nextProfileVis = normalizeMatrimonyProfileVisibility(
+    patch.profileVisibility ??
+    patch.account?.profileVisibility ??
+    profile.profileVisibility ??
+    profile.account?.profileVisibility ??
+    'Public'
+  );
+
+  let nextContactPrivacy =
+    normalizeMatrimonyContactPrivacy(patch.contactPrivacy) ||
+    normalizeMatrimonyContactPrivacy(patch.contactVisibility) ||
+    normalizeMatrimonyContactPrivacy(patch.contact?.visibility) ||
+    resolveContactPrivacy(profile);
+
+  // When switching profile to Private without explicitly requesting Public contact, keep contact private too
+  if (
+    nextProfileVis === 'Private' &&
+    patch.profileVisibility !== undefined &&
+    patch.contactPrivacy === undefined &&
+    patch.contactVisibility === undefined &&
+    patch.contact?.visibility === undefined
+  ) {
+    nextContactPrivacy = 'private';
+  }
+
+  const nextPhotoPrivacy = normalizeMatrimonyPhotoPrivacy(
+    patch.photoPrivacy !== undefined ? patch.photoPrivacy : (profile.photoPrivacy || 'public')
+  );
+  const nextContactVisLabel = nextContactPrivacy === 'public' ? 'Public' : 'Private';
+
+  profile.profileVisibility = nextProfileVis;
+  profile.contactPrivacy = nextContactPrivacy;
+  profile.contactVisibility = nextContactVisLabel;
+  profile.photoPrivacy = nextPhotoPrivacy;
+  profile.account = {
+    ...(profile.account || {}),
+    profileVisibility: nextProfileVis,
+  };
+  profile.contact = {
+    ...(profile.contact || {}),
+    mobile: profile.contact?.mobile || profile.mobile || '',
+    whatsapp: profile.contact?.whatsapp || profile.whatsappNumber || profile.mobile || '',
+    email: profile.contact?.email || profile.email || '',
+    visibility: nextContactVisLabel,
+  };
+  return profile;
+}
+
+function hasViewerMatrimonyInterest(profile, db, viewerUser, { acceptedOnly = false, activeOnly = false } = {}) {
+  if (!profile || !viewerUser?.id) return false;
+  const pIds = new Set([profile.id, profile.matrimonyId].filter(Boolean));
   const viewerProfileIds = new Set(
     (db.matrimonyProfiles || [])
       .filter((p) => isMatrimonyProfileOwner(p, viewerUser))
       .flatMap((p) => [p.id, p.matrimonyId])
       .filter(Boolean)
   );
-  const hasAcceptedInterest = (db.matrimonyInterests || []).some((i) => {
-    if (i.status !== 'accepted') return false;
+  return (db.matrimonyInterests || []).some((i) => {
+    const st = String(i.status || 'pending').toLowerCase();
+    if (acceptedOnly && st !== 'accepted') return false;
+    if (activeOnly && ['rejected', 'declined', 'withdrawn', 'cancelled'].includes(st)) return false;
+    if (!acceptedOnly && !activeOnly && (st === 'withdrawn' || st === 'cancelled')) return false;
     const touchesTarget = pIds.has(i.fromProfileId) || pIds.has(i.toProfileId);
     if (!touchesTarget) return false;
     return viewerProfileIds.has(i.fromProfileId) || viewerProfileIds.has(i.toProfileId) || i.fromUserId === viewerUser.id;
   });
-  return hasAcceptedInterest;
+}
+
+function hasViewerMatrimonyUnlock(profile, db, viewerUser) {
+  if (!profile || !viewerUser?.id) return false;
+  const pIds = new Set([profile.id, profile.matrimonyId].filter(Boolean));
+  return (db.matrimonyUnlocks || []).some(
+    (u) => u.viewerId === viewerUser.id && (pIds.has(u.profileId) || pIds.has(u.internalProfileId))
+  );
+}
+
+function canViewerSeeMatrimonyProfile(profile, db, viewerUser, { forBrowse = false } = {}) {
+  if (!profile) return false;
+  if (viewerUser && isMatrimonyProfileOwner(profile, viewerUser)) return true;
+
+  const status = String(profile.status || profile.accountStatus || 'active').toLowerCase();
+  if (status === 'paused' || status === 'inactive' || status === 'married') {
+    if (forBrowse) return false;
+    return hasViewerMatrimonyInterest(profile, db, viewerUser, { acceptedOnly: false });
+  }
+
+  const profileVis = resolveProfileVisibility(profile);
+  if (profileVis === 'Private') {
+    if (forBrowse) {
+      // Private profiles are hidden from public browse unless actively connected via pending/accepted interest or unlock
+      return hasViewerMatrimonyInterest(profile, db, viewerUser, { activeOnly: true }) || hasViewerMatrimonyUnlock(profile, db, viewerUser);
+    }
+    return hasViewerMatrimonyInterest(profile, db, viewerUser, { acceptedOnly: false }) || hasViewerMatrimonyUnlock(profile, db, viewerUser);
+  }
+  if (profileVis === 'Members Only') {
+    return Boolean(viewerUser?.id);
+  }
+  return true;
+}
+
+function canViewerSeeMatrimonyContact(profile, db, viewerUser) {
+  if (!profile) return false;
+  if (viewerUser && isMatrimonyProfileOwner(profile, viewerUser)) return true;
+
+  const profileVis = resolveProfileVisibility(profile);
+  const contactPrivacy = resolveContactPrivacy(profile);
+
+  // Contact is directly visible ONLY when contact privacy is Public AND profile is not Private
+  if (contactPrivacy === 'public' && profileVis !== 'Private') return true;
+
+  if (!viewerUser?.id) return false;
+  if (hasViewerMatrimonyUnlock(profile, db, viewerUser)) return true;
+  if (hasViewerMatrimonyInterest(profile, db, viewerUser, { acceptedOnly: true })) return true;
+  return false;
 }
 
 function maskPhoneStr(num) {
@@ -5469,7 +5632,18 @@ function maskEmailStr(email) {
 }
 
 function sanitizeMatrimonyProfileForViewer(p, db, viewerUser) {
+  const isOwnerOrAdmin = Boolean(viewerUser && isMatrimonyProfileOwner(p, viewerUser));
+  const profileVisibility = resolveProfileVisibility(p);
+  const contactPrivacy = resolveContactPrivacy(p);
+  const contactVisibility = contactPrivacy === 'public' ? 'Public' : 'Private';
+  const photoPrivacy = resolvePhotoPrivacy(p);
   const canSeeContact = canViewerSeeMatrimonyContact(p, db, viewerUser);
+  const hasAcceptedOrUnlock = Boolean(
+    viewerUser?.id &&
+    (hasViewerMatrimonyInterest(p, db, viewerUser, { acceptedOnly: true }) ||
+      hasViewerMatrimonyUnlock(p, db, viewerUser))
+  );
+  const photoProtected = photoPrivacy === 'private' && !isOwnerOrAdmin && !hasAcceptedOrUnlock;
   const rawMobile = p.mobile || (p.contact && p.contact.mobile) || '';
   const rawAltMobile = p.altMobile || '';
   const rawWa = p.whatsappNumber || (p.contact && p.contact.whatsapp) || rawMobile;
@@ -5480,14 +5654,13 @@ function sanitizeMatrimonyProfileForViewer(p, db, viewerUser) {
   const primaryPhotoUrl = resolveCanonicalMatrimonyPhoto(p);
   const completeness = p.completenessScore || (p.account && p.account.completenessPercentage) || calculateMatrimonyCompleteness(p);
 
-  const safeContact = p.contact
-    ? {
-        ...p.contact,
-        mobile: canSeeContact ? (p.contact.mobile || rawMobile) : maskPhoneStr(p.contact.mobile || rawMobile),
-        whatsapp: canSeeContact ? (p.contact.whatsapp || rawWa) : maskPhoneStr(p.contact.whatsapp || rawWa),
-        email: canSeeContact ? (p.contact.email || rawEmail) : maskEmailStr(p.contact.email || rawEmail),
-      }
-    : undefined;
+  const safeContact = {
+    ...(p.contact || {}),
+    mobile: canSeeContact ? (p.contact?.mobile || rawMobile) : maskPhoneStr(p.contact?.mobile || rawMobile),
+    whatsapp: canSeeContact ? (p.contact?.whatsapp || rawWa) : maskPhoneStr(p.contact?.whatsapp || rawWa),
+    email: canSeeContact ? (p.contact?.email || rawEmail) : maskEmailStr(p.contact?.email || rawEmail),
+    visibility: contactVisibility,
+  };
 
   return {
     ...p,
@@ -5498,13 +5671,23 @@ function sanitizeMatrimonyProfileForViewer(p, db, viewerUser) {
     photoUrl: primaryPhotoUrl,
     primaryPhoto: primaryPhotoUrl,
     completenessScore: completeness,
+    profileVisibility,
+    contactPrivacy,
+    contactVisibility,
+    photoPrivacy,
+    photoProtected,
+    isOwner: isOwnerOrAdmin,
     contactUnlocked: canSeeContact,
+    account: {
+      ...(p.account || {}),
+      profileVisibility,
+    },
     mobile: canSeeContact ? rawMobile : maskPhoneStr(rawMobile),
     altMobile: canSeeContact ? rawAltMobile : maskPhoneStr(rawAltMobile),
     whatsappNumber: canSeeContact ? rawWa : maskPhoneStr(rawWa),
     email: canSeeContact ? rawEmail : maskEmailStr(rawEmail),
     loginMobile: canSeeContact ? (p.loginMobile || rawMobile) : maskPhoneStr(p.loginMobile || rawMobile),
-    ...(safeContact ? { contact: safeContact } : {}),
+    contact: safeContact,
   };
 }
 
@@ -5533,7 +5716,8 @@ app.get('/api/matrimony/my-profile', authenticate, (req, res) => {
     }
 
     if (myProfile) {
-      return res.json({ hasProfile: true, profile: normalizeMatrimonyPhotoFields(myProfile) });
+      const normalized = applyCanonicalMatrimonyPrivacy(normalizeMatrimonyPhotoFields({ ...myProfile }));
+      return res.json({ hasProfile: true, profile: normalized });
     }
     return res.json({ hasProfile: false, profile: null });
   } catch (error) {
@@ -5795,9 +5979,11 @@ app.get('/api/matrimony/profiles', (req, res) => {
       );
     }
 
-    // Mask sensitive contact info consistently based on viewer auth, ownership, unlocks & accepted interests
+    // Enforce profile visibility (hide Private/Paused profiles from unrelated viewers)
+    // and mask sensitive contact info consistently based on Public/Private, ownership, unlocks & accepted interests
     const viewerUser = tryDecodeBearerUser(req);
-    const safeProfiles = profiles.map((p) => sanitizeMatrimonyProfileForViewer(p, db, viewerUser));
+    const visibleProfiles = profiles.filter((p) => canViewerSeeMatrimonyProfile(p, db, viewerUser, { forBrowse: true }));
+    const safeProfiles = visibleProfiles.map((p) => sanitizeMatrimonyProfileForViewer(p, db, viewerUser));
 
     res.json(safeProfiles);
   } catch (error) {
@@ -5806,7 +5992,7 @@ app.get('/api/matrimony/profiles', (req, res) => {
   }
 });
 
-// Single Profile Detail (enforces identical contact masking as profile listing)
+// Single Profile Detail (enforces identical visibility & contact masking as profile listing)
 app.get('/api/matrimony/profiles/:id', (req, res) => {
   try {
     const db = readDb();
@@ -5815,6 +6001,9 @@ app.get('/api/matrimony/profiles/:id', (req, res) => {
       return res.status(404).json({ error: 'Matrimony profile not found' });
     }
     const viewerUser = tryDecodeBearerUser(req);
+    if (!canViewerSeeMatrimonyProfile(profile, db, viewerUser, { forBrowse: false })) {
+      return res.status(403).json({ error: 'This matrimony profile is set to Private.' });
+    }
     res.json(sanitizeMatrimonyProfileForViewer(profile, db, viewerUser));
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch profile' });
@@ -6056,6 +6245,9 @@ app.post('/api/matrimony/register-profile', authenticate, (req, res) => {
       updatedAt: new Date().toISOString(),
     };
 
+    // Synchronize canonical privacy & visibility aliases (Public vs Private)
+    applyCanonicalMatrimonyPrivacy(newProfile, body);
+
     // Calculate completeness
     newProfile.completenessScore = calculateMatrimonyCompleteness(newProfile);
 
@@ -6123,6 +6315,8 @@ app.put('/api/matrimony/profiles/:id', authenticate, (req, res) => {
       updated.photoUrl = canonical;
       updated.primaryPhoto = canonical;
     }
+    // Synchronize all privacy & visibility aliases whenever profile is updated
+    applyCanonicalMatrimonyPrivacy(updated, safeBody);
     if (updated.dob) {
       updated.age = calculateMatrimonyAge(updated.dob);
     }
@@ -6371,26 +6565,63 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
   }
 });
 
+// Helper: enrich a matrimony interest with direction & sanitized sender/recipient profiles
+function enrichMatrimonyInterest(interest, db, viewerUser) {
+  const allProfiles = db.matrimonyProfiles || [];
+  const findProf = (pid) => allProfiles.find((p) => p.id === pid || p.matrimonyId === pid) || null;
+  const fromProfRaw = findProf(interest.fromProfileId);
+  const toProfRaw = findProf(interest.toProfileId);
+
+  const isAdminViewer = viewerUser?.role === 'company';
+  const myProfileIds = isAdminViewer
+    ? new Set()
+    : new Set(
+        allProfiles
+          .filter((p) => isMatrimonyProfileOwner(p, viewerUser))
+          .flatMap((p) => [p.id, p.matrimonyId])
+          .filter(Boolean)
+      );
+  const isSender = Boolean(
+    interest.fromUserId === viewerUser?.id ||
+    myProfileIds.has(interest.fromProfileId)
+  );
+  const isRecipient = Boolean(!isAdminViewer && myProfileIds.has(interest.toProfileId));
+  const direction = isAdminViewer
+    ? 'admin'
+    : (isRecipient && !isSender ? 'received' : (isSender ? 'sent' : 'received'));
+
+  return {
+    ...interest,
+    status: interest.status === 'declined' ? 'rejected' : (interest.status || 'pending'),
+    direction,
+    isRecipient,
+    isSender,
+    fromProfile: fromProfRaw ? sanitizeMatrimonyProfileForViewer(fromProfRaw, db, viewerUser) : null,
+    toProfile: toProfRaw ? sanitizeMatrimonyProfileForViewer(toProfRaw, db, viewerUser) : null,
+  };
+}
+
 // Interests Management (Authenticated & scoped to caller unless Company Admin)
 app.get('/api/matrimony/interests', authenticate, (req, res) => {
   try {
     const db = readDb();
     const all = db.matrimonyInterests || [];
-    if (req.user?.role === 'company') {
-      return res.json(all);
-    }
-    const myProfileIds = new Set(
-      (db.matrimonyProfiles || [])
-        .filter((p) => isMatrimonyProfileOwner(p, req.user))
-        .flatMap((p) => [p.id, p.matrimonyId])
-        .filter(Boolean)
-    );
-    const mine = all.filter((i) => (
-      i.fromUserId === req.user?.id ||
-      myProfileIds.has(i.fromProfileId) ||
-      myProfileIds.has(i.toProfileId)
-    ));
-    res.json(mine);
+    const list = req.user?.role === 'company'
+      ? all
+      : (() => {
+          const myProfileIds = new Set(
+            (db.matrimonyProfiles || [])
+              .filter((p) => isMatrimonyProfileOwner(p, req.user))
+              .flatMap((p) => [p.id, p.matrimonyId])
+              .filter(Boolean)
+          );
+          return all.filter((i) => (
+            i.fromUserId === req.user?.id ||
+            myProfileIds.has(i.fromProfileId) ||
+            myProfileIds.has(i.toProfileId)
+          ));
+        })();
+    res.json(list.map((i) => enrichMatrimonyInterest(i, db, req.user)));
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch interests' });
   }
@@ -6406,16 +6637,48 @@ app.post('/api/matrimony/interests', authenticate, (req, res) => {
       return res.status(400).json({ error: 'Sender and Recipient Profile IDs are required.' });
     }
 
-    const existing = db.matrimonyInterests.find(i => i.fromProfileId === fromProfileId && i.toProfileId === toProfileId);
-    if (existing) {
-      return res.json({ success: true, message: 'Interest already sent', interest: existing });
+    const allProfiles = db.matrimonyProfiles || [];
+    const fromProf = allProfiles.find((p) => p.id === fromProfileId || p.matrimonyId === fromProfileId);
+    const toProf = allProfiles.find((p) => p.id === toProfileId || p.matrimonyId === toProfileId);
+    const fromIds = new Set([fromProfileId, fromProf?.id, fromProf?.matrimonyId].filter(Boolean));
+    const toIds = new Set([toProfileId, toProf?.id, toProf?.matrimonyId].filter(Boolean));
+
+    const sameProfile = [...fromIds].some((id) => toIds.has(id));
+    if (sameProfile) {
+      return res.status(400).json({ error: 'You cannot send an interest to your own profile.' });
+    }
+
+    const canonicalFromId = fromProf?.matrimonyId || fromProf?.id || fromProfileId;
+    const canonicalToId = toProf?.matrimonyId || toProf?.id || toProfileId;
+
+    const existingIdx = db.matrimonyInterests.findIndex(
+      (i) => fromIds.has(i.fromProfileId) && toIds.has(i.toProfileId)
+    );
+    if (existingIdx >= 0) {
+      const existing = db.matrimonyInterests[existingIdx];
+      if (['rejected', 'declined', 'withdrawn', 'cancelled'].includes(existing.status)) {
+        existing.status = 'pending';
+        existing.message = message || existing.message || 'I am interested in your matrimony profile. Please connect with us.';
+        existing.updatedAt = new Date().toISOString();
+        writeDb(db);
+        return res.json({
+          success: true,
+          message: 'Interest re-sent successfully',
+          interest: enrichMatrimonyInterest(existing, db, req.user),
+        });
+      }
+      return res.json({
+        success: true,
+        message: 'Interest already sent',
+        interest: enrichMatrimonyInterest(existing, db, req.user),
+      });
     }
 
     const newInterest = {
       id: 'int-' + uuidv4().substring(0, 8),
       fromUserId: req.user?.id || '',
-      fromProfileId,
-      toProfileId,
+      fromProfileId: canonicalFromId,
+      toProfileId: canonicalToId,
       message: message || 'I am interested in your matrimony profile. Please connect with us.',
       status: 'pending',
       createdAt: new Date().toISOString(),
@@ -6424,7 +6687,11 @@ app.post('/api/matrimony/interests', authenticate, (req, res) => {
     db.matrimonyInterests.push(newInterest);
     writeDb(db);
 
-    res.status(201).json({ success: true, message: 'Interest sent successfully', interest: newInterest });
+    res.status(201).json({
+      success: true,
+      message: 'Interest sent successfully',
+      interest: enrichMatrimonyInterest(newInterest, db, req.user),
+    });
   } catch (error) {
     res.status(500).json({ error: 'Failed to send interest' });
   }
@@ -6439,6 +6706,21 @@ app.post('/api/matrimony/interests/:id/status', authenticate, (req, res) => {
     }
 
     const target = db.matrimonyInterests[index];
+    const requestedRaw = String(req.body.status || '').trim().toLowerCase();
+    const nextStatus =
+      requestedRaw === 'accepted'
+        ? 'accepted'
+        : requestedRaw === 'rejected' || requestedRaw === 'declined'
+        ? 'rejected'
+        : requestedRaw === 'withdrawn' || requestedRaw === 'cancelled'
+        ? 'withdrawn'
+        : requestedRaw === 'pending'
+        ? 'pending'
+        : null;
+    if (!nextStatus) {
+      return res.status(400).json({ error: 'Invalid status. Allowed: accepted, rejected, withdrawn, pending.' });
+    }
+
     if (req.user?.role !== 'company') {
       const myProfileIds = new Set(
         (db.matrimonyProfiles || [])
@@ -6446,32 +6728,62 @@ app.post('/api/matrimony/interests/:id/status', authenticate, (req, res) => {
           .flatMap((p) => [p.id, p.matrimonyId])
           .filter(Boolean)
       );
-      const isParticipant = target.fromUserId === req.user?.id || myProfileIds.has(target.fromProfileId) || myProfileIds.has(target.toProfileId);
-      if (!isParticipant) {
+      const isRecipient = myProfileIds.has(target.toProfileId);
+      const isSender = target.fromUserId === req.user?.id || myProfileIds.has(target.fromProfileId);
+      if (!isRecipient && !isSender) {
         return res.status(403).json({ error: 'You are not authorized to update this interest request.' });
+      }
+      if ((nextStatus === 'accepted' || nextStatus === 'rejected') && !isRecipient) {
+        return res.status(403).json({ error: 'Only the recipient of an interest request can accept or reject it.' });
+      }
+      if (nextStatus === 'withdrawn' && !isSender) {
+        return res.status(403).json({ error: 'Only the sender can withdraw a sent interest request.' });
       }
     }
 
-    const nextStatus = ['pending', 'accepted', 'declined', 'rejected'].includes(req.body.status) ? req.body.status : 'accepted';
     db.matrimonyInterests[index].status = nextStatus;
     db.matrimonyInterests[index].updatedAt = new Date().toISOString();
     writeDb(db);
 
-    res.json({ success: true, interest: db.matrimonyInterests[index] });
+    res.json({
+      success: true,
+      interest: enrichMatrimonyInterest(db.matrimonyInterests[index], db, req.user),
+    });
   } catch (error) {
     res.status(500).json({ error: 'Failed to update interest status' });
   }
 });
 
-// Shortlist / Bookmarks (Authenticated & scoped to caller)
+// Shortlist / Bookmarks (Authenticated, scoped to caller, enriched with profile & interest state)
 app.get('/api/matrimony/shortlists', authenticate, (req, res) => {
   try {
     const db = readDb();
     const all = db.matrimonyShortlists || [];
-    if (req.user?.role === 'company') {
-      return res.json(all);
-    }
-    res.json(all.filter((s) => s.userId === req.user?.id));
+    const list = req.user?.role === 'company' ? all : all.filter((s) => s.userId === req.user?.id);
+    const allProfiles = db.matrimonyProfiles || [];
+    const allInterests = db.matrimonyInterests || [];
+    const myProfileIds = new Set(
+      allProfiles
+        .filter((p) => isMatrimonyProfileOwner(p, req.user))
+        .flatMap((p) => [p.id, p.matrimonyId])
+        .filter(Boolean)
+    );
+
+    const enriched = list.map((s) => {
+      const profRaw = allProfiles.find((p) => p.id === s.profileId || p.matrimonyId === s.profileId) || null;
+      const targetIds = new Set([s.profileId, profRaw?.id, profRaw?.matrimonyId].filter(Boolean));
+      const matchedInt = allInterests.find((i) => {
+        const touchesTarget = targetIds.has(i.fromProfileId) || targetIds.has(i.toProfileId);
+        if (!touchesTarget) return false;
+        return req.user?.role === 'company' || i.fromUserId === req.user?.id || myProfileIds.has(i.fromProfileId) || myProfileIds.has(i.toProfileId);
+      });
+      return {
+        ...s,
+        profile: profRaw ? sanitizeMatrimonyProfileForViewer(profRaw, db, req.user) : null,
+        interest: matchedInt ? enrichMatrimonyInterest(matchedInt, db, req.user) : null,
+      };
+    });
+    res.json(enriched);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch shortlists' });
   }
@@ -6487,8 +6799,12 @@ app.post('/api/matrimony/shortlists/toggle', authenticate, (req, res) => {
       return res.status(400).json({ error: 'Profile ID required' });
     }
 
+    const prof = (db.matrimonyProfiles || []).find((p) => p.id === profileId || p.matrimonyId === profileId);
+    const targetIds = new Set([profileId, prof?.id, prof?.matrimonyId].filter(Boolean));
+    const canonicalId = prof?.matrimonyId || prof?.id || profileId;
+
     const effectiveUserId = req.user.id;
-    const index = db.matrimonyShortlists.findIndex(s => s.userId === effectiveUserId && s.profileId === profileId);
+    const index = db.matrimonyShortlists.findIndex((s) => s.userId === effectiveUserId && targetIds.has(s.profileId));
 
     let isShortlisted = false;
     if (index >= 0) {
@@ -6498,7 +6814,7 @@ app.post('/api/matrimony/shortlists/toggle', authenticate, (req, res) => {
       db.matrimonyShortlists.push({
         id: 'short-' + uuidv4().substring(0, 8),
         userId: effectiveUserId,
-        profileId,
+        profileId: canonicalId,
         createdAt: new Date().toISOString(),
       });
       isShortlisted = true;
@@ -6747,7 +7063,7 @@ app.delete('/api/matrimony/profiles/:id', authenticate, (req, res) => {
   }
 });
 
-// Profile Owner or Super Admin: Update Photo & Contact Privacy + Active/Paused/Married Status
+// Profile Owner or Super Admin: Update Profile Visibility, Photo & Contact Privacy + Active/Paused/Married Status
 app.put('/api/matrimony/profiles/:id/privacy', authenticate, (req, res) => {
   try {
     const db = readDb();
@@ -6756,13 +7072,10 @@ app.put('/api/matrimony/profiles/:id/privacy', authenticate, (req, res) => {
     if (!isMatrimonyProfileOwner(profile, req.user)) {
       return res.status(403).json({ error: 'You are not authorized to update privacy settings for this profile.' });
     }
-    if (req.body.photoPrivacy) profile.photoPrivacy = req.body.photoPrivacy;
-    if (req.body.contactPrivacy) {
-      profile.contactPrivacy = req.body.contactPrivacy;
-      profile.contactVisibility = req.body.contactPrivacy === 'public' ? 'Public' : 'request_only';
-    }
+    applyCanonicalMatrimonyPrivacy(profile, req.body || {});
     if (req.body.status && ['active', 'paused', 'married'].includes(req.body.status)) {
       profile.status = req.body.status;
+      profile.accountStatus = req.body.status === 'active' ? 'Active' : (req.body.status === 'paused' ? 'Paused' : 'Married');
     }
     profile.updatedAt = new Date().toISOString();
     writeDb(db);
@@ -6798,7 +7111,21 @@ app.post('/api/matrimony/unlocks', authenticate, (req, res) => {
     const targetIds = new Set([profile.id, profile.matrimonyId].filter(Boolean));
     const canonicalProfileId = profile.matrimonyId || profile.id;
 
-    const existing = db.matrimonyUnlocks.find((u) => u.viewerId === viewerId && targetIds.has(u.profileId));
+    // If contact is ALREADY public, owned, or unlocked via accepted interest, return directly without consuming an unlock credit
+    if (canViewerSeeMatrimonyContact(profile, db, req.user)) {
+      return res.json({
+        success: true,
+        alreadyUnlocked: true,
+        isPublicContact: resolveContactPrivacy(profile) === 'public' && resolveProfileVisibility(profile) !== 'Private',
+        contact: {
+          mobile: profile.mobile || profile.contact?.mobile || '',
+          whatsapp: profile.whatsappNumber || profile.contact?.whatsapp || profile.mobile || '',
+          email: profile.email || profile.contact?.email || '',
+        },
+      });
+    }
+
+    const existing = db.matrimonyUnlocks.find((u) => u.viewerId === viewerId && (targetIds.has(u.profileId) || targetIds.has(u.internalProfileId)));
     if (existing) {
       return res.json({
         success: true,

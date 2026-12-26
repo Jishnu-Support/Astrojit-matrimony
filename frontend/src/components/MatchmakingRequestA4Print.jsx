@@ -420,27 +420,31 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
         fontFamily: isTa ? "'Noto Serif Tamil', 'Source Serif 4', Georgia, serif" : "'Source Serif 4', Georgia, serif"
       }}
     >
-      {/* Letterhead */}
+      {/* Letterhead (Symmetrical Left Astrojit Logo | Centered Referred Astrologer/Astrojit Details | Right Astrologer Logo) */}
       <div className="border-b-2 border-[#7A1A22] pb-2 break-inside-avoid">
-        <div className="text-center text-[11.5px] font-bold text-amber-800 tracking-widest uppercase">
+        <div className="text-center text-[11px] font-bold text-amber-800 tracking-widest uppercase">
           {invocationText}
         </div>
-        <div className="flex items-center justify-between gap-3 mt-1">
-          <img src="/astrojit-logo.webp" alt="AstroJit" className="h-11 w-auto object-contain shrink-0" onError={(e) => { e.target.style.display = 'none'; }} />
-          <div className="text-center flex-1">
-            <h1 className="text-[18px] font-black text-[#7A1A22] uppercase leading-tight">{cleanTitle}</h1>
-            {cleanSubTitle && <div className="text-[12.5px] font-bold text-stone-700">{cleanSubTitle}</div>}
-            {astrologerAddress && <div className="text-[11px] text-stone-600">{astrologerAddress}</div>}
-            {astrologerContact && <div className="text-[11px] font-mono text-stone-700">{astrologerContact}</div>}
+        <div className="flex items-center justify-between gap-2 mt-1">
+          <div className="w-[34mm] shrink-0 flex items-center justify-start">
+            <img src="/astrojit-logo.webp" alt="AstroJit" className="h-11 max-w-[33mm] w-auto object-contain shrink-0" onError={(e) => { e.target.style.display = 'none'; }} />
           </div>
-          {(letterhead?.astrologerLogo || (!isClientUser && user?.pagerHeader?.astrologerLogo)) && (
-            <img
-              src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
-              alt="Astrologer"
-              className="h-11 w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
-              onError={(e) => { e.target.style.display = 'none'; }}
-            />
-          )}
+          <div className="text-center flex-1 min-w-0 overflow-hidden px-1 space-y-0.5">
+            <h1 className="text-[16px] font-black text-[#7A1A22] uppercase leading-tight break-words">{cleanTitle}</h1>
+            {cleanSubTitle && <div className="text-[12px] font-bold text-stone-700 leading-tight break-words">{cleanSubTitle}</div>}
+            {astrologerAddress && <div className="text-[10.5px] text-stone-600 leading-tight break-words">{astrologerAddress}</div>}
+            {astrologerContact && <div className="text-[10.5px] font-mono text-stone-700 leading-tight break-words">{astrologerContact}</div>}
+          </div>
+          <div className="w-[34mm] shrink-0 flex items-center justify-end">
+            {(letterhead?.astrologerLogo || (!isClientUser && user?.pagerHeader?.astrologerLogo)) && (
+              <img
+                src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
+                alt="Astrologer"
+                className="h-11 max-w-[33mm] w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
+                onError={(e) => { e.target.style.display = 'none'; }}
+              />
+            )}
+          </div>
         </div>
       </div>
 

@@ -96,6 +96,7 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
       const res = await API.updateMatrimonyPrivacy(myProfileData.id, patch);
       if (res?.profile) {
         setMyProfileData(res.profile);
+        window.dispatchEvent(new Event('astrojit-matrimony-updated'));
         setToastMsg(tr('Privacy & visibility settings saved!', 'தனியுரிமை அமைப்புகள் சேமிக்கப்பட்டன!'));
         setTimeout(() => setToastMsg(''), 3000);
       }
@@ -460,43 +461,74 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
                   </div>
                 )}
 
-                {/* Privacy & Visibility Controls */}
-                <div className="bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-stone-700 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2 font-black text-slate-900 dark:text-stone-100">
-                    <Lock className="w-4 h-4 text-rose-600" />
-                    <span>{tr('Photo, Contact Privacy & Profile Status', 'புகைப்படம், தொடர்பு தனியுரிமை & நிலை')}</span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <select
-                      disabled={savingPrivacy}
-                      value={myProfileData.photoPrivacy || 'public'}
-                      onChange={(e) => handleUpdatePrivacy({ photoPrivacy: e.target.value })}
-                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-xs font-bold"
-                    >
-                      <option value="public">📷 Photo: Public</option>
-                      <option value="blur_until_accepted">🔒 Photo: Blur Until Accepted</option>
-                    </select>
-                    <select
-                      disabled={savingPrivacy}
-                      value={myProfileData.contactPrivacy || 'accepted_or_unlocked'}
-                      onChange={(e) => handleUpdatePrivacy({ contactPrivacy: e.target.value })}
-                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-xs font-bold"
-                    >
-                      <option value="accepted_or_unlocked">🔐 Phone: Accepted / Unlocked Only</option>
-                      <option value="public">📞 Phone: Visible to Verified Members</option>
-                    </select>
-                    <select
-                      disabled={savingPrivacy}
-                      value={myProfileData.status || 'active'}
-                      onChange={(e) => handleUpdatePrivacy({ status: e.target.value })}
-                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-xs font-bold"
-                    >
-                      <option value="active">✅ Active (Visible in Browse)</option>
-                      <option value="paused">⏸️ Paused (Temporarily Hidden)</option>
-                      <option value="married">💍 Married (Success Story)</option>
-                    </select>
-                  </div>
-                </div>
+                {/* Privacy & Visibility Controls (Profile Public/Private, Contact Public/Private, Photo, Status) */}
+                {(() => {
+                  const profVisVal = /private|request|hidden/i.test(String(myProfileData.profileVisibility || myProfileData.account?.profileVisibility || 'Public'))
+                    ? 'Private'
+                    : 'Public';
+                  const contactPrivRaw = String(myProfileData.contactPrivacy || myProfileData.contactVisibility || myProfileData.contact?.visibility || '').toLowerCase();
+                  const contactPrivVal = contactPrivRaw === 'public'
+                    ? 'public'
+                    : (contactPrivRaw ? 'private' : (profVisVal === 'Private' ? 'private' : 'public'));
+                  const photoPrivVal = /private|blur|accepted/i.test(String(myProfileData.photoPrivacy || 'public'))
+                    ? 'private'
+                    : 'public';
+                  return (
+                    <div className="bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-stone-700 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2 font-black text-slate-900 dark:text-stone-100">
+                        <Lock className="w-4 h-4 text-rose-600" />
+                        <span>{tr('Profile, Contact & Photo Privacy Controls', 'சுயவிவரம், தொடர்பு & புகைப்பட தனியுரிமை')}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          disabled={savingPrivacy}
+                          value={profVisVal}
+                          onChange={(e) => handleUpdatePrivacy({ profileVisibility: e.target.value })}
+                          className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                            profVisVal === 'Private'
+                              ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300'
+                              : 'border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300'
+                          }`}
+                        >
+                          <option value="Public">🌐 {tr('Profile: Public', 'சுயவிவரம்: பொது')}</option>
+                          <option value="Private">🔒 {tr('Profile: Private', 'சுயவிவரம்: தனிப்பட்ட')}</option>
+                        </select>
+                        <select
+                          disabled={savingPrivacy}
+                          value={contactPrivVal}
+                          onChange={(e) => handleUpdatePrivacy({ contactPrivacy: e.target.value })}
+                          className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                            contactPrivVal === 'private'
+                              ? 'border-rose-300 bg-rose-50/70 dark:bg-rose-950/30 text-rose-900 dark:text-rose-300'
+                              : 'border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300'
+                          }`}
+                        >
+                          <option value="public">📞 {tr('Contact: Public', 'தொடர்பு: பொது')}</option>
+                          <option value="private">🔐 {tr('Contact: Private (Accepted / Unlocked)', 'தொடர்பு: தனிப்பட்ட (ஏற்பிற்குப் பின்)')}</option>
+                        </select>
+                        <select
+                          disabled={savingPrivacy}
+                          value={photoPrivVal}
+                          onChange={(e) => handleUpdatePrivacy({ photoPrivacy: e.target.value })}
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-xs font-bold cursor-pointer"
+                        >
+                          <option value="public">📷 {tr('Photo: Public', 'படம்: பொது')}</option>
+                          <option value="private">🔒 {tr('Photo: Private (Blur Until Accepted)', 'படம்: தனிப்பட்ட (மங்கல்)')}</option>
+                        </select>
+                        <select
+                          disabled={savingPrivacy}
+                          value={myProfileData.status || 'active'}
+                          onChange={(e) => handleUpdatePrivacy({ status: e.target.value })}
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-xs font-bold cursor-pointer"
+                        >
+                          <option value="active">✅ {tr('Active', 'செயலில்')}</option>
+                          <option value="paused">⏸️ {tr('Paused (Hidden)', 'தற்காலிக மறைப்பு')}</option>
+                          <option value="married">💍 {tr('Married', 'திருமணம் முடிந்தது')}</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Profile Overview Card */}
                 <div className="bg-white dark:bg-[#1E1815] border-2 border-rose-200/80 dark:border-rose-800/50 rounded-3xl p-4 sm:p-7 md:p-8 shadow-sm space-y-5 sm:space-y-6">
@@ -663,7 +695,25 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
                               return /\d{7,}/.test(rawMob) ? rawMob : tr('Not provided', 'வழங்கப்படவில்லை');
                             })()}
                           </strong>
-                          <p className="text-[11px] text-slate-500 dark:text-stone-400">{tr('Visibility', 'பார்வை நிலை', 'ಗೋಚರತೆ', 'दृश्यता')}: {myProfileData.contactPrivacy === 'accepted_or_unlocked' ? tr('Accepted / Unlocked Only', 'ஏற்பு / திறப்பிற்குப் பின்') : (myProfileData.account?.profileVisibility || tr('Public', 'பொது', 'ಸಾರ್ವಜನಿಕ', 'सार्वजनिक'))}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-stone-400">
+                            {(() => {
+                              const isPrivProfile = /private|request|hidden/i.test(String(myProfileData.profileVisibility || myProfileData.account?.profileVisibility || 'Public'));
+                              const isPrivContact = isPrivProfile || /private|request|accepted/i.test(String(myProfileData.contactPrivacy || myProfileData.contactVisibility || ''));
+                              return (
+                                <>
+                                  {tr('Profile', 'சுயவிவரம்')}:{' '}
+                                  <strong className={isPrivProfile ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}>
+                                    {isPrivProfile ? tr('Private', 'தனிப்பட்ட') : tr('Public', 'பொது')}
+                                  </strong>
+                                  {' • '}
+                                  {tr('Contact', 'தொடர்பு')}:{' '}
+                                  <strong className={isPrivContact ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}>
+                                    {isPrivContact ? tr('Private', 'தனிப்பட்ட') : tr('Public', 'பொது')}
+                                  </strong>
+                                </>
+                              );
+                            })()}
+                          </p>
                         </div>
 
                         <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">

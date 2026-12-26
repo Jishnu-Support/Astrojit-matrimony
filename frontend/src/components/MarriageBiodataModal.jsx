@@ -5,8 +5,10 @@ import {
   Compass, ShieldCheck, Calendar, IndianRupee, FileText
 } from 'lucide-react';
 import { useLang } from '../i18n';
+import { useAuth } from '../context/AuthContext';
 import { formatNakshatra, formatRasi, formatDosha, formatMaritalStatus } from '../matrimonyLocalization';
 import { printElementById } from '../utils/printHelper';
+import { StandardPrintLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY, formatTime12Hour } from '../utils/dateUtils';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 import { lookupCoordinates } from '../data/geoCoordinates';
@@ -170,6 +172,7 @@ function FieldCell({ label, value, sub, highlight = false, className = '' }) {
 
 export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
   const { lang } = useLang();
+  const { user } = useAuth();
   const printRef = useRef(null);
   const [includeHoroscope, setIncludeHoroscope] = useState(true);
 
@@ -269,15 +272,24 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
     : (profile.dashaBalanceAtBirth || '');
 
   const rawContactPhone = String(profile.mobile || profile.contact?.mobile || '').trim();
-  const isContactLocked = profile.contactUnlocked === false || rawContactPhone.includes('*');
+  const rawContactEmail = String(profile.email || profile.contact?.email || '').trim();
+  const isOwnerViewer = Boolean(profile.isOwner || user?.role === 'company');
+  const isContactLocked = !isOwnerViewer && (profile.contactUnlocked === false || rawContactPhone.includes('*'));
   const displayContactPhone = isContactLocked
     ? (rawContactPhone || '**********')
     : (/\d{7,}/.test(rawContactPhone) ? rawContactPhone : '—');
+  const displayContactEmail = isContactLocked
+    ? (rawContactEmail.includes('*') ? rawContactEmail : (rawContactEmail ? `${rawContactEmail[0]}***@${rawContactEmail.split('@')[1] || 'hidden'}` : '—'))
+    : (rawContactEmail || '—');
   const rawWhatsappPhone = String(profile.whatsappNumber || profile.contact?.whatsapp || '').trim();
   const displayWhatsappPhone = !isContactLocked && /\d{7,}/.test(rawWhatsappPhone) && rawWhatsappPhone !== displayContactPhone ? rawWhatsappPhone : '';
   const rawAltPhone = String(profile.altMobile || '').trim();
   const displayAltPhone = !isContactLocked && /\d{7,}/.test(rawAltPhone) && rawAltPhone !== displayContactPhone ? rawAltPhone : '';
-  const shouldBlurPhoto = /blur/i.test(String(profile.photoPrivacy || '')) && isContactLocked;
+  const shouldBlurPhoto = !isOwnerViewer && (
+    profile.photoProtected !== undefined
+      ? Boolean(profile.photoProtected)
+      : (/blur|private|accepted/i.test(String(profile.photoPrivacy || '')) && isContactLocked)
+  );
 
   const prefs = profile.partnerPreferences || {};
   const prefMinAge = prefs.minAge || profile.partnerAgeMin;
@@ -392,6 +404,15 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
             ref={printRef}
             className="p-4 sm:p-7 bg-[#FFFDF7] space-y-4 print:p-5 text-slate-900 border-[6px] border-double border-amber-500/85 m-2 sm:m-4 rounded-2xl shadow-sm print:border-amber-700 print:m-0 print:rounded-none print:shadow-none"
           >
+            {/* Print-Only Letterhead (Client's Referred Astrologer or Official Astrojit Default) */}
+            <StandardPrintLetterhead
+              user={user}
+              isTa={lang === 'ta'}
+              borderClass="border-amber-700"
+              compact
+              hideInvocation
+            />
+
             {/* 1. ROYAL INVOCATION & HEADER */}
             <div className="text-center space-y-1 border-b-2 border-amber-400/70 pb-3 relative">
               <div className="text-xs sm:text-sm font-serif font-bold text-amber-900 tracking-[0.14em]">
@@ -764,7 +785,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
                   <span className="inline-flex items-center gap-1">
                     <Mail className="w-3 h-3 text-amber-800" />
-                    <span>{profile.email || profile.contact?.email || '—'}</span>
+                    <span>{displayContactEmail}</span>
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="w-3 h-3 text-amber-800" />

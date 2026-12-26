@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { StandardPrintLetterhead } from './LetterheadBrandingModal';
 import LocationHierarchyInput from './LocationHierarchyInput';
 import AdBannerSlot from './AdBannerSlot';
 import { lookupCoordinates } from '../data/geoCoordinates';
@@ -96,7 +97,7 @@ function formatLocalizedTime(str, isTa) {
 }
 
 export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation = null }) {
-  const { hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
+  const { user, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
   const mapMuhurthamSubKey = (catId) => {
     if (catId === 'business') return 'muhurtham.vehicle';
@@ -838,6 +839,16 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
 
         return (
           <div id="printable-panchangam-sheet" className="bg-white dark:bg-[#1A1512] border-2 border-amber-700/60 dark:border-stone-600 rounded-xl overflow-hidden shadow-md text-xs text-slate-900 dark:text-stone-100">
+            <div className="hidden print:block px-3 pt-2 bg-white">
+              <StandardPrintLetterhead
+                user={user}
+                isTa={isTa}
+                reportTitle={isTa ? activeFilter.titleTa : activeFilter.titleEn}
+                reportSubtitle={monthTitle}
+                printOnly={false}
+                compact
+              />
+            </div>
             <div className="bg-amber-100/90 dark:bg-stone-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 dark:border-stone-600">
               <div>
                 <h3 className="font-black text-sm text-[#7A1A22] dark:text-amber-300">
@@ -1268,9 +1279,30 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
       {/* TRADITIONAL 3-COLUMN PANCHANGAM SHEET (Shown in Classic Sheet View OR when Printing) */}
       {sheet && categoryFilter === 'all' && (
         <div id="printable-panchangam-sheet" className={`${viewMode === 'topics' ? 'hidden print:block' : ''} bg-white dark:bg-[#1A1512] border-2 border-slate-700 dark:border-stone-600 rounded-xl overflow-hidden shadow-md text-[11px] text-slate-900 dark:text-stone-100`}>
-          <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x-2 divide-slate-700 dark:divide-stone-600">
+          <style>{`
+            @media print {
+              #printable-panchangam-sheet .overflow-x-auto { overflow: visible !important; }
+              #printable-panchangam-sheet .muhurtham-3col { display: grid !important; grid-template-columns: repeat(12, minmax(0, 1fr)) !important; }
+              #printable-panchangam-sheet .muhurtham-col-6 { grid-column: span 6 / span 6 !important; }
+              #printable-panchangam-sheet .muhurtham-col-3 { grid-column: span 3 / span 3 !important; }
+              #printable-panchangam-sheet table { font-size: 7.5px !important; line-height: 1.15 !important; width: 100% !important; }
+              #printable-panchangam-sheet th, #printable-panchangam-sheet td { padding: 1.5px 2px !important; white-space: normal !important; word-break: break-word !important; }
+            }
+          `}</style>
+          <div className="hidden print:block px-3 pt-1.5 bg-white">
+            <StandardPrintLetterhead
+              user={user}
+              isTa={isTa}
+              reportTitle={isTa ? 'பஞ்சாங்கம் & சுப முகூர்த்த அட்டவணை' : 'Panchangam & Subha Muhurtham Sheet'}
+              reportSubtitle={monthTitle}
+              printOnly={false}
+              compact
+              hideInvocation
+            />
+          </div>
+          <div className="muhurtham-3col grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x-2 divide-slate-700 dark:divide-stone-600">
             {/* ==================== LEFT PANEL (6 cols -> 9-Column Muhurtham + Homam Lists) ==================== */}
-            <div className="lg:col-span-6 flex flex-col justify-between divide-y divide-slate-700 dark:divide-stone-600 min-w-0">
+            <div className="muhurtham-col-6 lg:col-span-6 flex flex-col justify-between divide-y divide-slate-700 dark:divide-stone-600 min-w-0">
               <div>
                 {/* Header */}
                 <div className="bg-amber-100/90 dark:bg-stone-800 px-3 py-1.5 text-center font-black text-sm border-b border-slate-700 dark:border-stone-600 text-amber-950 dark:text-amber-300">
@@ -1496,7 +1528,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
             </div>
 
             {/* ==================== MIDDLE PANEL (3 cols -> Kaathu Kuthu / Vehicle / Debt / Delivery) ==================== */}
-            <div className="lg:col-span-3 flex flex-col divide-y divide-slate-700 dark:divide-stone-600 min-w-0">
+            <div className="muhurtham-col-3 lg:col-span-3 flex flex-col divide-y divide-slate-700 dark:divide-stone-600 min-w-0">
               <div className="bg-amber-100/90 dark:bg-stone-800 px-3 py-1.5 text-center font-black text-sm border-b border-slate-700 dark:border-stone-600 text-amber-950 dark:text-amber-300">
                 {monthTitle}
               </div>
@@ -1567,7 +1599,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
             </div>
 
             {/* ==================== RIGHT PANEL (3 cols -> Observances + Monthly South Indian Gochara Chart) ==================== */}
-            <div className="lg:col-span-3 flex flex-col justify-between divide-y divide-slate-700 dark:divide-stone-600 min-w-0">
+            <div className="muhurtham-col-3 lg:col-span-3 flex flex-col justify-between divide-y divide-slate-700 dark:divide-stone-600 min-w-0">
               <div className="flex-1 flex flex-col">
                 <div className="bg-amber-100/90 dark:bg-stone-800 px-3 py-1.5 text-center font-black text-sm border-b border-slate-700 dark:border-stone-600 text-amber-950 dark:text-amber-300">
                   {tr(`${sheet.config.tamilMonthEn} Special Observances`, `${sheet.config.tamilMonthTa} மாத முக்கிய விசேஷங்கள்`)}

@@ -24,6 +24,8 @@ import {
 } from '../utils/vastuPaintShapes';
 import VastuPaintShapesLayer from './VastuPaintShapesLayer';
 import { MAHAVASTU_16_ZONES, FLOOR_PRESETS } from '../utils/vastuManaiyadiEngine';
+import { useAuth } from '../context/AuthContext';
+import { buildPrintLetterheadHtml } from './LetterheadBrandingModal';
 import {
   roundHalf,
   rectToPoly,
@@ -210,6 +212,7 @@ export default function VastuFloorPlanDrawing({
   belowFloorPlan = null,
   compactPrintOnly = false,
 }) {
+  const { user } = useAuth();
   const svgRef = useRef(null);
   const traceFileRef = useRef(null);
   const moveHandlerRef = useRef(null);
@@ -2906,15 +2909,18 @@ export default function VastuFloorPlanDrawing({
     if (!svgRef.current) return;
     const serializer = new XMLSerializer();
     const svgStr = serializer.serializeToString(svgRef.current);
+    const letterheadHtml = buildPrintLetterheadHtml(user, isTa, window.location.origin);
     const win = window.open('', '_blank', 'width=1200,height=850');
     if (!win) return;
     win.document.write(`<!DOCTYPE html><html><head><title>Astrojit Vastu Blueprint — A3 Landscape</title>
       <style>
-        @page { size: A3 landscape; margin: 8mm; }
-        body { margin: 0; background: #FFFDF8; font-family: 'Segoe UI', 'Nirmala UI', sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
-        svg { width: 100%; max-width: 400mm; height: auto; }
+        @page { size: A3 landscape; margin: 7mm; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        html, body { margin: 0; padding: 0; width: 100%; height: 281mm; max-height: 281mm; overflow: hidden; background: #FFFDF8; font-family: 'Segoe UI', 'Nirmala UI', sans-serif; display: flex; flex-direction: column; align-items: center; }
+        .blueprint-wrap { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        svg { max-width: 404mm; max-height: 252mm; width: auto; height: auto; }
         .no-print { display: none !important; }
-      </style></head><body>${svgStr}<script>setTimeout(()=>{window.print();}, 350);</script></body></html>`);
+      </style></head><body>${letterheadHtml}<div class="blueprint-wrap">${svgStr}</div><script>setTimeout(()=>{window.print();}, 350);</script></body></html>`);
     win.document.close();
   };
 

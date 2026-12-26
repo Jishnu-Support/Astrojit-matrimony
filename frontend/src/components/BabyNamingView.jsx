@@ -2,11 +2,13 @@ import React, { useState, useMemo } from 'react';
 import TabDisclaimer from './TabDisclaimer';
 import { Baby, Sparkles, ShieldAlert, ShieldCheck, Calendar, Printer } from 'lucide-react';
 import { useLang } from '../i18n';
+import { useAuth } from '../context/AuthContext';
 import { calculateThirukanithaHoroscope, RASHIS } from '../utils/thirukanithaEngine';
 import { NAKSHATRA_LIST } from '../utils/taraChandrabalam';
 import { lookupCoordinates } from '../data/geoCoordinates';
 import LocationHierarchyInput from './LocationHierarchyInput';
 import { printElementById } from '../utils/printHelper';
+import { StandardPrintLetterhead } from './LetterheadBrandingModal';
 
 // Complete 27 Nakshatras x 4 Padas (108 Padas) Tamil & English syllables + Shanti & Sample Names
 const NAKSHATRA_NAMING_DATA = [
@@ -277,6 +279,7 @@ function addDaysFmt(dobStr, days) {
 
 export default function BabyNamingView() {
   const { lang } = useLang();
+  const { user } = useAuth();
   const isTa = lang === 'ta';
   const tr = (en, ta) => (isTa ? ta : en);
 
@@ -534,6 +537,12 @@ export default function BabyNamingView() {
         </div>
       ) : (
       <div id="printable-baby-naming" className="space-y-4">
+        <StandardPrintLetterhead
+          user={user}
+          isTa={isTa}
+          reportTitle={tr('Kuzhandhai Jathagam & Baby Naming Report', 'குழந்தை ஜாதகம் & நாமகரண அறிக்கை')}
+          reportSubtitle={`${isTa ? nakData.ta : nakData.en} (${isTa ? `${activePada}-ம் பாதம்` : `Pada ${activePada}`})`}
+        />
         {/* 1. Primary Nakshatra, Pada & Starting Syllable Highlight */}
         <div className="bg-gradient-to-br from-amber-50 via-[#FFFDF8] to-amber-50 dark:from-[#231B16] dark:via-[#1E1815] dark:to-[#231B16] border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">

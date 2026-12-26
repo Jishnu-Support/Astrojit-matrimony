@@ -59,7 +59,8 @@ export const OFFICIAL_ASTROJIT_LETTERHEAD_TA = {
   address2: '',
   phoneEmail: '+91 95668 23219 • https://astrojit.co.in/',
   invocation: '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||',
-  astrologerLogo: ''
+  astrologerLogo: '',
+  astrologerName: 'ASTROJIT'
 };
 
 export const OFFICIAL_ASTROJIT_LETTERHEAD_EN = {
@@ -69,7 +70,8 @@ export const OFFICIAL_ASTROJIT_LETTERHEAD_EN = {
   address2: '',
   phoneEmail: '+91 95668 23219 • https://astrojit.co.in/',
   invocation: '|| OM SRI GANESHAYA NAMAH ||',
-  astrologerLogo: ''
+  astrologerLogo: '',
+  astrologerName: 'ASTROJIT'
 };
 
 function withLetterheadAliases(lh, isTa = false) {
@@ -192,6 +194,155 @@ export function getInitialLetterhead(user, isTa, birthData = null) {
 
   // Leave blank by default when astrologer has not entered any details
   return withLetterheadAliases({ ...EMPTY_LETTERHEAD }, isTa);
+}
+
+/**
+ * Resolve display-ready letterhead fields for any print view.
+ * - For clients: referred astrologer letterhead if available, else official Astrojit default.
+ * - For astrologers/company: their saved letterhead if configured, else clean fallback.
+ */
+export function resolvePrintLetterheadFields(user, isTa = false, birthData = null) {
+  const lh = getInitialLetterhead(user, isTa, birthData) || {};
+  const isClient = user?.role === 'client';
+  const hasContent = Boolean(
+    lh.line1 || lh.line2 || lh.address1 || lh.address2 || lh.phoneEmail || lh.astrologerLogo
+  );
+
+  if (hasContent) {
+    return {
+      invocation: lh.invocation || (isTa ? '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||' : '|| OM SRI GANESHAYA NAMAH ||'),
+      line1: lh.line1 || (isClient ? 'ASTROJIT' : (user?.name || 'ASTROJIT')),
+      line2: lh.line2 || '',
+      address: [lh.address1, lh.address2].filter(Boolean).join(' • '),
+      phoneEmail: lh.phoneEmail || (!isClient ? [user?.phone || user?.mobile, user?.email].filter(Boolean).join(' • ') : ''),
+      astrologerLogo: lh.astrologerLogo || '',
+      isReferredAstrologer: Boolean(lh.isReferredAstrologer),
+      isOfficialDefault: Boolean(lh.isOfficialDefault),
+    };
+  }
+
+  const def = isTa ? OFFICIAL_ASTROJIT_LETTERHEAD_TA : OFFICIAL_ASTROJIT_LETTERHEAD_EN;
+  return {
+    invocation: def.invocation,
+    line1: isClient ? def.line1 : (user?.name || def.line1),
+    line2: isClient ? def.line2 : (user?.qualification || def.line2),
+    address: isClient ? def.address1 : ([user?.city, user?.state].filter(Boolean).join(', ') || def.address1),
+    phoneEmail: isClient ? def.phoneEmail : ([user?.phone || user?.mobile, user?.email].filter(Boolean).join(' • ') || def.phoneEmail),
+    astrologerLogo: '',
+    isReferredAstrologer: false,
+    isOfficialDefault: isClient,
+  };
+}
+
+/**
+ * Standard Printable Letterhead Banner (Left: Astrojit Logo | Center: Referred Astrologer or Astrojit Default | Right: Astrologer Logo).
+ * Drops cleanly into any printable report container across Client, Astrologer, and Company portals.
+ */
+export function StandardPrintLetterhead({
+  user,
+  isTa = false,
+  birthData = null,
+  reportTitle = '',
+  reportSubtitle = '',
+  printOnly = true,
+  borderClass = 'border-black',
+  compact = false,
+  hideInvocation = false,
+}) {
+  const hdr = resolvePrintLetterheadFields(user, isTa, birthData);
+
+  return (
+    <div className={`${printOnly ? 'hidden print:block' : 'block'} border-b-2 ${borderClass} ${compact ? 'pb-1.5 mb-2' : 'pb-2 mb-3'} bg-white text-black break-inside-avoid`}>
+      {!hideInvocation && hdr.invocation && (
+        <div className="text-center text-[9px] font-bold text-stone-800 tracking-[0.14em] uppercase mb-0.5 break-words">
+          {hdr.invocation}
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <div className={`${compact ? 'w-[28mm]' : 'w-[36mm]'} shrink-0 flex items-center justify-start`}>
+          <img
+            src="/astrojit-logo.webp"
+            alt="AstroJit"
+            className={`${compact ? 'h-9 max-w-[27mm]' : 'h-12 max-w-[35mm]'} w-auto object-contain shrink-0`}
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        </div>
+        <div className="flex-1 text-center min-w-0 px-1 space-y-0.5 overflow-hidden">
+          <div className={`${compact ? 'text-[12px]' : 'text-[13.5px]'} font-black text-black uppercase tracking-wide leading-tight break-words`}>
+            {hdr.line1}
+          </div>
+          {hdr.line2 && (
+            <div className="text-[9.5px] font-bold text-stone-800 leading-tight break-words">
+              {hdr.line2}
+            </div>
+          )}
+          {hdr.address && (
+            <div className="text-[8.5px] font-medium text-stone-700 leading-tight break-words">
+              {hdr.address}
+            </div>
+          )}
+          {hdr.phoneEmail && (
+            <div className="text-[8.5px] font-semibold text-black leading-tight tabular-nums break-words">
+              {hdr.phoneEmail}
+            </div>
+          )}
+        </div>
+        <div className={`${compact ? 'w-[28mm]' : 'w-[36mm]'} shrink-0 flex items-center justify-end`}>
+          {hdr.astrologerLogo && (
+            <img
+              src={hdr.astrologerLogo}
+              alt="Astrologer Logo"
+              className={`${compact ? 'h-9 max-w-[27mm]' : 'h-12 max-w-[35mm]'} w-auto object-contain bg-white shrink-0`}
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            />
+          )}
+        </div>
+      </div>
+      {(reportTitle || reportSubtitle) && (
+        <div className="mt-1.5 pt-1 border-t border-stone-300 flex items-center justify-between gap-2 text-[9.5px]">
+          <div className="font-black text-[#7A1A22] uppercase tracking-wide min-w-0">{reportTitle}</div>
+          {reportSubtitle && <div className="text-stone-700 font-semibold text-right shrink-0">{reportSubtitle}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Standalone HTML string letterhead generator for popup print windows (e.g. Vastu A3 Blueprint).
+ */
+export function buildPrintLetterheadHtml(user, isTa = false, origin = '', birthData = null) {
+  const hdr = resolvePrintLetterheadFields(user, isTa, birthData);
+  const esc = (s) =>
+    String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  const baseOrigin = origin || (typeof window !== 'undefined' ? window.location.origin : '');
+  const leftLogoUrl = `${baseOrigin}/astrojit-logo.webp`;
+  const rightLogoHtml = hdr.astrologerLogo
+    ? `<img src="${esc(hdr.astrologerLogo)}" alt="Astrologer Logo" style="max-height:44px;max-width:126px;width:auto;object-fit:contain;background:#fff;" />`
+    : '';
+  return `
+    <div style="width:100%;flex-shrink:0;box-sizing:border-box;border-bottom:1.5px solid #1c1917;padding:3px 6px 5px 6px;margin-bottom:4px;background:#ffffff;color:#000000;font-family:'Segoe UI','Noto Sans Tamil',sans-serif;">
+      ${hdr.invocation ? `<div style="text-align:center;font-size:9px;font-weight:800;letter-spacing:1.3px;color:#292524;text-transform:uppercase;margin-bottom:2px;">${esc(hdr.invocation)}</div>` : ''}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div style="width:134px;flex-shrink:0;display:flex;align-items:center;justify-content:flex-start;">
+          <img src="${esc(leftLogoUrl)}" alt="AstroJit" style="max-height:44px;max-width:130px;width:auto;object-fit:contain;" onerror="this.style.display='none'" />
+        </div>
+        <div style="flex:1;text-align:center;min-width:0;overflow:hidden;">
+          <div style="font-size:15px;font-weight:900;color:#000;letter-spacing:0.4px;text-transform:uppercase;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(hdr.line1)}</div>
+          ${hdr.line2 ? `<div style="font-size:10.5px;font-weight:700;color:#292524;line-height:1.18;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(hdr.line2)}</div>` : ''}
+          ${hdr.address ? `<div style="font-size:9.5px;color:#44403c;line-height:1.18;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(hdr.address)}</div>` : ''}
+          ${hdr.phoneEmail ? `<div style="font-size:9.5px;font-weight:700;color:#000;line-height:1.18;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(hdr.phoneEmail)}</div>` : ''}
+        </div>
+        <div style="width:134px;flex-shrink:0;display:flex;align-items:center;justify-content:flex-end;">
+          ${rightLogoHtml}
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 export default function LetterheadBrandingModal({

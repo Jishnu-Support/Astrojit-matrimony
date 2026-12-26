@@ -254,24 +254,24 @@ export function GuidancePrintHeader({
             style={{ maxHeight: '42px', maxWidth: '122px' }}
           />
         </div>
-        <div className="flex-1 text-center space-y-0.5 min-w-0">
+        <div className="flex-1 text-center space-y-0.5 min-w-0 overflow-hidden px-1">
           {hdr.line1 && (
-            <div className="text-base font-black tracking-tight text-black leading-tight">
+            <div className="text-base font-black tracking-tight text-black leading-tight break-words">
               {hdr.line1}
             </div>
           )}
           {hdr.line2 && (
-            <div className="text-xs font-bold text-black leading-tight">
+            <div className="text-xs font-bold text-black leading-tight break-words">
               {hdr.line2}
             </div>
           )}
           {(hdr.address1 || hdr.address2) && (
-            <div className="text-[10px] text-stone-800 leading-tight">
+            <div className="text-[10px] text-stone-800 leading-tight break-words">
               {[hdr.address1, hdr.address2].filter(Boolean).join(' • ')}
             </div>
           )}
           {hdr.phoneEmail && (
-            <div className="text-[9.5px] font-mono font-semibold text-black">
+            <div className="text-[9.5px] font-mono font-semibold text-black break-words">
               {hdr.phoneEmail}
             </div>
           )}

@@ -3,9 +3,11 @@ import TabDisclaimer from './TabDisclaimer';
 import { NAK_TO_RASIS, filterRasiListByNakIndex, filterNakListByRasiIndex } from '../utils/nakshatraRasiMap';
 import { Sun, Moon, ShieldAlert, Award, ChevronLeft, ChevronRight, Sparkles, MessageCircle, MapPin, Search, X, Printer, Clock } from 'lucide-react';
 import { useLang } from '../i18n';
+import { useAuth } from '../context/AuthContext';
 import { API } from '../api';
 import { GEO_DATA, parseCoordinateToDec } from '../data/geoCoordinates';
 import { printElementById } from '../utils/printHelper';
+import { StandardPrintLetterhead } from './LetterheadBrandingModal';
 import CelestialDayBackdrop from './CelestialDayBackdrop';
 import AlertsSubscriptionModal from './AlertsSubscriptionModal';
 import AdBannerSlot from './AdBannerSlot';
@@ -413,6 +415,7 @@ function getMoonCycleMeta(rawIndex = 18, isTa = false) {
 
 export default function DailyPanchangam() {
   const { lang, t } = useLang();
+  const { user } = useAuth();
   const [selectedDate, setSelectedDate] = useState(() => getLocalIsoDate());
   const [location, setLocation] = useState(() => {
     try {
@@ -1693,6 +1696,12 @@ export default function DailyPanchangam() {
         </div>
       ) : panchang ? (
         <div id="printable-daily-panchangam" className="space-y-4 sm:space-y-6">
+          <StandardPrintLetterhead
+            user={user}
+            isTa={lang === 'ta'}
+            reportTitle={lang === 'ta' ? 'தினசரி பஞ்சாங்க அறிக்கை' : 'Daily Panchangam Report'}
+            reportSubtitle={`${selectedDate}${location?.city ? ` • ${location.city}` : ''}`}
+          />
           <div className="flex justify-end no-print">
             <button
               type="button"

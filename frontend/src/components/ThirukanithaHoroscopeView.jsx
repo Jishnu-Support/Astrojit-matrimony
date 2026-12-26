@@ -23,6 +23,7 @@ import NorthIndianChartGrid from './NorthIndianChartGrid';
 import VarshaPalanSection from './VarshaPalanSection';
 import PariharamSection from './PariharamSection';
 import { BHUKTI_PHALAM_MAP } from './HoroscopeMultiPagePrint';
+import { StandardPrintLetterhead } from './LetterheadBrandingModal';
 
 // South Indian Chart Fixed Sign Layout (4x4 Grid)
 // [Pisces(11), Aries(0),   Taurus(1),  Gemini(2) ]
@@ -177,7 +178,7 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
   }, [initialData?.chartStyle]);
 
   const [activeChartKey, setActiveChartKey] = useState('D1');
-  const { hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
+  const { user, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const isChartAllowed = (key) => !hasSubFeatureAccess || hasSubFeatureAccess(`horoscope.chart.${key}`);
   const activeChartAllowed = isChartAllowed(activeChartKey);
 
@@ -476,17 +477,17 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
       }}
     >
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* PRINT HEADER (Shown in Print Mode / Clean Official Header) */}
-        <div className="text-center pb-2 border-b-2 border-[#7A1A22] space-y-1 hidden print:block">
-          <div className="text-xs uppercase tracking-widest text-[#B8860B] dark:text-[#E5C158] font-black">
-            {T.omHeader}
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#7A1A22] dark:text-[#E8838B] tracking-tight">
-            {T.title}
-          </h1>
-          <p className="text-xs text-stone-600 dark:text-stone-300">
-            {form.name} • {formatDobDDMMYYYY(form.dob)} ({form.dobTime12 || form.dobTime}) • {form.city || form.placeName}, {form.state}, {form.country} ({form.lat}°N, {form.lon}°E, {form.utcOffset})
-          </p>
+        {/* PRINT HEADER (Shown in Print Mode / Referred Astrologer or Astrojit Default Letterhead) */}
+        <div className="hidden print:block space-y-1.5">
+          <StandardPrintLetterhead
+            user={user}
+            isTa={isTamil}
+            birthData={initialData}
+            reportTitle={T.title}
+            reportSubtitle={`${form.name} • ${formatDobDDMMYYYY(form.dob)} (${form.dobTime12 || form.dobTime}) • ${form.city || form.placeName}, ${form.state}, ${form.country}`}
+            borderClass="border-[#7A1A22]"
+            printOnly={false}
+          />
         </div>
 
         {/* ======================================================== */}
@@ -3364,7 +3365,7 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
             </div>
 
             {renderSectionBadge(9, (
-              <span className="px-2.5 py-1 rounded-lg bg-purple-100/70 dark:bg-purple-950/40 text-[11px] font-bold text-purple-800 dark:text-purple-300">{isTamil ? (horoscope.gocharam?.sadeSati?.titleTa?.slice(0, 15) || 'கோச்சாரம்') : (horoscope.gocharam?.sadeSati?.titleEn?.slice(0, 15) || 'Transit')}</span>
+              <span className="px-2.5 py-1 rounded-lg bg-purple-100/70 dark:bg-purple-950/40 text-[11px] font-bold text-purple-800 dark:text-purple-300">{isTamil ? (horoscope.gocharam?.sadeSati?.titleTa || 'கோச்சாரம்') : (horoscope.gocharam?.sadeSati?.titleEn || 'Transit')}</span>
             ))}
           </button>
 
@@ -3812,17 +3813,23 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                   <div>
                     <div className="text-stone-500 text-[10px]">{isTamil ? 'பகல் அளவு (தினமானம்)' : 'Daylight Span'}</div>
                     <div className="font-semibold text-stone-700 dark:text-stone-300">
-                      {horaViewTab === 'birth'
-                        ? (isTamil ? horoscope.orai.birthSunriseSunset.dinamanaFormatted : (horoscope.orai.birthSunriseSunset.dinamanaFormattedEn || horoscope.orai.birthSunriseSunset.dinamanaFormatted))
-                        : (isTamil ? horoscope.orai.todaySunriseSunset.dinamanaFormatted : (horoscope.orai.todaySunriseSunset.dinamanaFormattedEn || horoscope.orai.todaySunriseSunset.dinamanaFormatted))}
+                      {(() => {
+                        const srss = horaViewTab === 'birth' ? horoscope.orai.birthSunriseSunset : horoscope.orai.todaySunriseSunset;
+                        if (isTamil) return srss.dinamanaFormatted;
+                        if (srss.dinamanaFormattedEn) return srss.dinamanaFormattedEn;
+                        return String(srss.dinamanaFormatted || '').replace(/மணி/g, 'hrs').replace(/நிமிடம்/g, 'mins');
+                      })()}
                     </div>
                   </div>
                   <div>
                     <div className="text-stone-500 text-[10px]">{isTamil ? 'இரவு அளவு (ராத்திரிமானம்)' : 'Night Span'}</div>
                     <div className="font-semibold text-stone-700 dark:text-stone-300">
-                      {horaViewTab === 'birth'
-                        ? (isTamil ? horoscope.orai.birthSunriseSunset.ratrimanaFormatted : (horoscope.orai.birthSunriseSunset.ratrimanaFormattedEn || horoscope.orai.birthSunriseSunset.ratrimanaFormatted))
-                        : (isTamil ? horoscope.orai.todaySunriseSunset.ratrimanaFormatted : (horoscope.orai.todaySunriseSunset.ratrimanaFormattedEn || horoscope.orai.todaySunriseSunset.ratrimanaFormatted))}
+                      {(() => {
+                        const srss = horaViewTab === 'birth' ? horoscope.orai.birthSunriseSunset : horoscope.orai.todaySunriseSunset;
+                        if (isTamil) return srss.ratrimanaFormatted;
+                        if (srss.ratrimanaFormattedEn) return srss.ratrimanaFormattedEn;
+                        return String(srss.ratrimanaFormatted || '').replace(/மணி/g, 'hrs').replace(/நிமிடம்/g, 'mins');
+                      })()}
                     </div>
                   </div>
                 </div>

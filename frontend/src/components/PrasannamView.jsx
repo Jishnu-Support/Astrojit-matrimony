@@ -15,7 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 import { lookupCoordinates } from '../data/geoCoordinates';
 import LocationHierarchyInput from './LocationHierarchyInput';
-import { getInitialLetterhead } from './LetterheadBrandingModal';
+import { getInitialLetterhead, StandardPrintLetterhead } from './LetterheadBrandingModal';
 import { printElementById } from '../utils/printHelper';
 import { NAKSHATRA_LIST, computeTaraBalam } from '../utils/taraChandrabalam';
 
@@ -149,10 +149,12 @@ function computeJamakolData(dateStr, timeStr, udayaRasi, arudaRasi, kavippuRasi,
   const jkUdayaLon = (baseLon + frac * 360) % 360;
   const jkUdayaRasi = Math.floor(jkUdayaLon / 30) % 12;
 
-  // Arudam: standard 5-minute per Rasi rule (0..5m=Ari, 5..10m=Tau, ...); 6 deg/min + mm arcmin
+  // Arudam: honor explicit arudaRasi (from Aruda Number 1-108) when provided, else 5-minute per Rasi rule (#10)
   const minVal = Number.isFinite(mm) ? mm : 0;
-  const jkArudaLon = (minVal * 6 + minVal / 60) % 360;
-  const jkArudaRasi = Math.floor(minVal / 5) % 12;
+  const jkArudaRasi = Number.isInteger(arudaRasi) && arudaRasi >= 0 && arudaRasi < 12
+    ? arudaRasi
+    : Math.floor(minVal / 5) % 12;
+  const jkArudaLon = (jkArudaRasi * 30 + (minVal % 5) * 6 + minVal / 60) % 360;
 
   // Kavippu: Surya Veedhi distance reflection from Udayam & Arudam
   const veedhiRasi = getSuryaVeedhiRasi(sunRasi);
@@ -548,6 +550,28 @@ export default function PrasannamView() {
         if (tara.quality === 'avoid') score -= 12;
       }
 
+      // Query Category & Aruda Number specific house/significator evaluation (#10)
+      const catHouseMap = {
+        marriage: { house: 7, en: 'Marriage / Alliance (7th House)', ta: 'திருமணம் / வரன் (7-ம் பாவம்)' },
+        career: { house: 10, en: 'Job / Business / Finance (10th House)', ta: 'தொழில் / வேலை / பணம் (10-ம் பாவம்)' },
+        health: { house: 6, en: 'Health / Recovery (6th/1st House)', ta: 'ஆரோக்கியம் / நலம் (6/1-ம் பாவம்)' },
+        property: { house: 4, en: 'Property / Legal / Travel (4th House)', ta: 'சொத்து / வழக்கு / பயணம் (4-ம் பாவம்)' },
+        general: { house: 1, en: 'General Query (Udaya Lagna)', ta: 'பொதுவான கேள்வி (உதய லக்னம்)' },
+      };
+      const catInfo = catHouseMap[category] || catHouseMap.general;
+      const targetRasi = (udayaRasi + catInfo.house - 1) % 12;
+      const beneficsInTarget = planets.filter((p) => beneficIds.has(p.id) && p.rasi === targetRasi);
+      const arudaMatchesTarget = arudaRasi === targetRasi || ((arudaRasi - targetRasi + 12) % 12) === 4 || ((arudaRasi - targetRasi + 12) % 12) === 8;
+      if (beneficsInTarget.length > 0 || arudaMatchesTarget) {
+        score += 7;
+        reasonsEn.push(`${catInfo.en}: Aruda #${arudaNumber} (${RASHIS[arudaRasi]?.en}) forms a supportive trine/conjunction with the query house.`);
+        reasonsTa.push(`${catInfo.ta}: ஆரூட எண் #${arudaNumber} (${RASHIS[arudaRasi]?.ta}) கேள்வி பாவத்துடன் சுப தொடர்பில் உள்ளது.`);
+      } else {
+        score -= 3;
+        reasonsEn.push(`${catInfo.en}: Aruda #${arudaNumber} (${RASHIS[arudaRasi]?.en}) indicates gradual progress; patience advised.`);
+        reasonsTa.push(`${catInfo.ta}: ஆரூட எண் #${arudaNumber} (${RASHIS[arudaRasi]?.ta}) படிப்படியான முன்னேற்றத்தைக் காட்டுகிறது.`);
+      }
+
       score = Math.max(15, Math.min(98, score));
       const verdict =
         score >= 70
@@ -575,9 +599,9 @@ export default function PrasannamView() {
     } catch {
       return null;
     }
-  }, [clientName, date, time, lat, lon, utcOffset, arudaNumber, janmaNakIdx]);
+  }, [clientName, category, question, date, time, lat, lon, utcOffset, arudaNumber, janmaNakIdx]);
 
-  const lh = getInitialLetterhead();
+  const lh = getInitialLetterhead(user, isTa);
 
   const renderChart = (useNavamsa = false) => {
     if (!prasannaData) return null;
@@ -699,7 +723,25 @@ export default function PrasannamView() {
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 dark:text-stone-400 mb-1">{tr('Aruda Number (1–108)', 'ஆரூட எண் (1–108)')}</label>
-            <input type="number" min={1} max={108} value={arudaNumber} onChange={(e) => setArudaNumber(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-600 bg-slate-50 dark:bg-[#16110E] font-mono font-bold" />
+            <input
+              type="number"
+              min={1}
+              max={108}
+              value={arudaNumber}
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (raw === '') { setArudaNumber(''); return; }
+                const num = parseInt(raw, 10);
+                if (Number.isNaN(num)) return;
+                setArudaNumber(Math.max(1, Math.min(108, num)));
+              }}
+              onBlur={() => {
+                const num = parseInt(arudaNumber, 10);
+                if (Number.isNaN(num) || num < 1) setArudaNumber(1);
+                else if (num > 108) setArudaNumber(108);
+              }}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-600 bg-slate-50 dark:bg-[#16110E] font-mono font-bold"
+            />
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 dark:text-stone-400 mb-1">{tr('Client Janma Star (Optional)', 'ஜென்ம நட்சத்திரம் (விருப்பம்)')}</label>
@@ -730,20 +772,40 @@ export default function PrasannamView() {
           required={false}
           theme="amber"
         />
+
+        {/* Go / Calculate Prasannam CTA (#11) */}
+        <div className="flex justify-end pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              const clamped = Math.max(1, Math.min(108, parseInt(arudaNumber, 10) || 1));
+              setArudaNumber(clamped);
+              const el = document.getElementById('printable-prasannam-report');
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#9E242E] hover:from-[#5E1219] hover:to-[#7A1A22] text-amber-100 text-xs font-black flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{tr('Go / Calculate Prasannam', 'பிரசன்னம் கணிக்கவும்')}</span>
+          </button>
+        </div>
       </div>
 
       {/* Printable & Screen Prasannam Results */}
       {prasannaData && (
         <div id="printable-prasannam-report" className="space-y-4">
           {/* Print Letterhead */}
-          <div className="hidden print:block text-center border-b-2 border-[#7A1A22] pb-2 mb-2">
-            <div className="text-[10px] font-bold text-[#7A1A22]">|| ஸ்ரீ கணேசாய நமஹ ||</div>
-            <div className="text-base font-black uppercase text-[#7A1A22]">{lh.centerName || 'ASTROJIT PRASANNAM REPORT'}</div>
-            <div className="text-xs font-bold mt-0.5">
-              {tr('Prasannam (Horary) Consultation', 'பிரசன்ன ஜாதக அறிக்கை')} — {date} {time} ({city})
-            </div>
+          <div className="hidden print:block mb-2">
+            <StandardPrintLetterhead
+              user={user}
+              isTa={isTa}
+              reportTitle={tr('Prasannam (Horary) Consultation', 'பிரசன்ன ஜாதக அறிக்கை')}
+              reportSubtitle={`${date} ${time} (${city})`}
+              borderClass="border-[#7A1A22]"
+              printOnly={false}
+            />
             {(clientName || question) && (
-              <div className="text-[11px] mt-1">
+              <div className="text-[11px] text-center mt-1 pb-1 border-b border-stone-300">
                 {clientName ? <strong>{clientName}: </strong> : null}
                 {question}
               </div>

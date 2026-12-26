@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X, Check, Sparkles, User, Heart, Briefcase, GraduationCap,
   Users, MapPin, Phone, ShieldCheck, Camera, AlertCircle, Save
@@ -72,9 +72,20 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Form State initialized with profile data
-  const [formData, setFormData] = useState(() => {
-    const p = profile || {};
+  const buildInitialForm = (p = {}) => {
+    const rawProfVis = String(p.profileVisibility || p.account?.profileVisibility || 'Public').toLowerCase();
+    const resolvedProfVis = rawProfVis === 'private' || rawProfVis.includes('request') || rawProfVis === 'hidden'
+      ? 'Private'
+      : 'Public';
+    const rawContactPriv = String(p.contactPrivacy || p.contactVisibility || p.contact?.visibility || '').toLowerCase();
+    const resolvedContactPriv = rawContactPriv === 'public'
+      ? 'public'
+      : (rawContactPriv ? 'private' : (resolvedProfVis === 'Private' ? 'private' : 'public'));
+    const rawPhotoPriv = String(p.photoPrivacy || 'public').toLowerCase();
+    const resolvedPhotoPriv = rawPhotoPriv === 'private' || rawPhotoPriv.includes('blur') || rawPhotoPriv.includes('accepted')
+      ? 'private'
+      : 'public';
+
     return {
       name: p.name || '',
       profileType: p.profileType || (p.gender === 'female' ? 'Bride' : 'Groom'),
@@ -133,14 +144,17 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
       nativePlace: p.nativePlace || '',
       familyDescription: p.familyDescription || '',
 
-      // Location & Contact
+      // Location, Contact & Privacy (Unified Public / Private)
       city: p.city || '',
       state: p.state || '',
       currentResidence: p.currentResidence || '',
       mobile: p.contact?.mobile || p.mobile || '',
       whatsapp: p.contact?.whatsapp || p.whatsappNumber || p.mobile || '',
       email: p.contact?.email || p.email || '',
-      visibility: p.account?.profileVisibility || p.contact?.visibility || 'Members Only',
+      profileVisibility: resolvedProfVis,
+      contactPrivacy: resolvedContactPriv,
+      photoPrivacy: resolvedPhotoPriv,
+      visibility: resolvedProfVis,
 
       // Partner Expectations (Full Categorized Suite)
       partnerAgeMin: p.partnerPreferences?.minAge || p.partnerAgeMin || 21,
@@ -174,7 +188,16 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
       partnerPreferredStars: p.partnerPreferences?.preferredStars || p.partnerPreferredStars || '',
       specialExpectations: p.partnerPreferences?.specialExpectations || p.partnerExpectations || '',
     };
-  });
+  };
+
+  // Form State initialized & kept in sync when profile changes or modal re-opens
+  const [formData, setFormData] = useState(() => buildInitialForm(profile || {}));
+
+  useEffect(() => {
+    if (isOpen && profile) {
+      setFormData(buildInitialForm(profile));
+    }
+  }, [isOpen, profile]);
 
   if (!isOpen) return null;
 
@@ -200,13 +223,23 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
         return;
       }
 
-      // Prepare payload maintaining consistency across all photo & astro aliases
+      // Prepare payload maintaining consistency across all photo, privacy & astro aliases
       const syncedPhoto = isValidMatrimonyPhotoSrc(formData.photoUrl) ? formData.photoUrl.trim() : '';
+      const nextProfVis = formData.profileVisibility === 'Private' ? 'Private' : 'Public';
+      const nextContactPriv = formData.contactPrivacy === 'public' ? 'public' : 'private';
+      const nextContactVisLabel = nextContactPriv === 'public' ? 'Public' : 'Private';
+      const nextPhotoPriv = formData.photoPrivacy === 'private' ? 'private' : 'public';
+
       const payload = {
         ...formData,
         photoUrl: syncedPhoto,
         primaryPhotoUrl: syncedPhoto,
         primaryPhoto: syncedPhoto,
+        whatsappNumber: formData.whatsapp,
+        profileVisibility: nextProfVis,
+        contactPrivacy: nextContactPriv,
+        contactVisibility: nextContactVisLabel,
+        photoPrivacy: nextPhotoPriv,
         dobTime: formData.birthTime,
         dobPlace: formData.birthPlace,
         pob: formData.birthPlace,
@@ -220,7 +253,7 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
           mobile: formData.mobile,
           whatsapp: formData.whatsapp,
           email: formData.email,
-          visibility: formData.visibility,
+          visibility: nextContactVisLabel,
         },
         partnerExpectations: formData.specialExpectations,
         partnerPreferences: {
@@ -258,7 +291,7 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
         },
         account: {
           ...(profile.account || {}),
-          profileVisibility: formData.visibility,
+          profileVisibility: nextProfVis,
         }
       };
 
@@ -268,6 +301,7 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
       } else {
         onSaveSuccess({ ...profile, ...payload });
       }
+      window.dispatchEvent(new Event('astrojit-matrimony-updated'));
       onClose();
     } catch (err) {
       console.error('Failed to update matrimony profile:', err);
@@ -1099,19 +1133,56 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 />
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
-                  {tr('Profile Visibility Setting', 'சுயவிவரப் பார்வை நிலை', 'ಗೋಚರತೆ', 'दृश्यता')}
-                </label>
-                <select
-                  value={formData.visibility}
-                  onChange={(e) => handleChange('visibility', e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
-                >
-                  <option value="Members Only">{tr('Members Only (Recommended)', 'உறுப்பினர்கள் மட்டும்', 'ಸದಸ್ಯರಿಗೆ ಮಾತ್ರ', 'केवल सदस्यों के लिए')}</option>
-                  <option value="Public">{tr('Public', 'பொதுவானது', 'ಸಾರ್ವಜನಿಕ', 'सार्वजनिक')}</option>
-                  <option value="Request Only">{tr('Protected / Request Only', 'அனுமதி பெற்று மட்டும்', 'ವಿನಂತಿಯ ಮೇರೆಗೆ', 'केवल अनुरोध पर')}</option>
-                </select>
+              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-rose-50/60 dark:bg-stone-900/70 border border-rose-200/80 dark:border-stone-700">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                    {tr('Profile Visibility', 'சுயவிவரப் பார்வை நிலை', 'ಪ್ರೊಫೈಲ್ ಗೋಚರತೆ', 'प्रोफाइल दृश्यता')}
+                  </label>
+                  <select
+                    value={formData.profileVisibility}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFormData((prev) => ({
+                        ...prev,
+                        profileVisibility: val,
+                        visibility: val,
+                        ...(val === 'Private' ? { contactPrivacy: 'private' } : {}),
+                      }));
+                    }}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 font-bold focus:ring-2 focus:ring-rose-400"
+                  >
+                    <option value="Public">{tr('🌐 Public (Visible in Browse)', '🌐 பொது (வரன் தேடலில் தெரியும்)')}</option>
+                    <option value="Private">{tr('🔒 Private (Hidden from Public Browse)', '🔒 தனிப்பட்ட (பொதுத் தேடலில் மறைக்கப்படும்)')}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                    {tr('Contact Details Visibility', 'தொடர்பு விவரப் பார்வை', 'ಸಂಪರ್ಕ ಗೋಚರತೆ', 'संपर्क विवरण दृश्यता')}
+                  </label>
+                  <select
+                    value={formData.contactPrivacy}
+                    onChange={(e) => handleChange('contactPrivacy', e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 font-bold focus:ring-2 focus:ring-rose-400"
+                  >
+                    <option value="public">{tr('📞 Public (Visible to Members)', '📞 பொது (தொடர்பு எண் தெரியும்)')}</option>
+                    <option value="private">{tr('🔐 Private (Accepted / Unlocked Only)', '🔐 தனிப்பட்ட (ஏற்பு / திறப்பிற்குப் பின்)')}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                    {tr('Photo Privacy', 'புகைப்பட தனியுரிமை', 'ಫೋಟೋ ಗೌಪ್ಯತೆ', 'फोटो गोपनीयता')}
+                  </label>
+                  <select
+                    value={formData.photoPrivacy}
+                    onChange={(e) => handleChange('photoPrivacy', e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 font-bold focus:ring-2 focus:ring-rose-400"
+                  >
+                    <option value="public">{tr('📷 Public (Clear Photo)', '📷 பொது (தெளிவான படம்)')}</option>
+                    <option value="private">{tr('🔒 Private (Blur Until Accepted)', '🔒 தனிப்பட்ட (ஏற்பு வரை மங்கல்)')}</option>
+                  </select>
+                </div>
               </div>
             </div>
           )}

@@ -611,34 +611,55 @@ export default function MarriageBiodataBuilderModal({
                   </svg>
                 ))}
 
-                {/* Subtle Top Letterhead Bar */}
+                {/* Top Letterhead Bar (Left: Astrojit Logo | Center: Referred Astrologer or Astrojit Default | Right: Astrologer Logo) */}
                 {showLetterhead && (
                   <div
-                    className="flex items-center justify-between pb-2 border-b text-[9.5px]"
-                    style={{ borderColor: `${theme.innerBorder}70` }}
+                    className="px-3 pt-1.5 pb-1.5 border-b text-[9.5px] space-y-0.5"
+                    style={{ borderColor: `${theme.innerBorder}90` }}
                   >
-                    <div className="flex items-center gap-2">
-                      {letterhead?.logoUrl && (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="w-[23mm] shrink-0 flex items-center justify-start">
                         <img
-                          src={letterhead.logoUrl}
-                          alt="Logo"
-                          className="w-7 h-7 rounded-full object-contain border"
-                          style={{ borderColor: theme.innerBorder }}
+                          src="/astrojit-logo.webp"
+                          alt="AstroJit"
+                          className="h-8 max-w-[22mm] w-auto object-contain"
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
                         />
-                      )}
-                      <div>
-                        <span className="font-black tracking-wide" style={{ color: theme.secText }}>
-                          {letterhead?.studioName || 'Astrojit Vedic Astrology'}
-                        </span>
-                        {(letterhead?.astrologerName || letterhead?.phone) && (
-                          <span className="text-slate-500 ml-1.5">
-                            • {[letterhead?.astrologerName, letterhead?.phone].filter(Boolean).join(' | ')}
+                      </div>
+                      <div className="flex-1 text-center min-w-0 overflow-hidden">
+                        <div className="font-black text-[10.5px] uppercase tracking-wide leading-tight truncate" style={{ color: theme.secText }}>
+                          {letterhead?.line1 || letterhead?.studioName || 'ASTROJIT'}
+                        </div>
+                        {(letterhead?.line2 || letterhead?.tagline) && (
+                          <div className="text-[8.5px] font-bold text-slate-700 leading-tight truncate">
+                            {letterhead.line2 || letterhead.tagline}
+                          </div>
+                        )}
+                        {(letterhead?.address1 || letterhead?.address2) && (
+                          <div className="text-[8px] text-slate-500 leading-tight truncate">
+                            {[letterhead.address1, letterhead.address2].filter(Boolean).join(' • ')}
+                          </div>
+                        )}
+                        {(letterhead?.phoneEmail || letterhead?.phone) && (
+                          <div className="text-[8px] font-semibold text-slate-700 leading-tight truncate">
+                            {letterhead.phoneEmail || letterhead.phone}
+                          </div>
+                        )}
+                      </div>
+                      <div className="w-[23mm] shrink-0 flex items-center justify-end">
+                        {(letterhead?.astrologerLogo || letterhead?.logoUrl) ? (
+                          <img
+                            src={letterhead.astrologerLogo || letterhead.logoUrl}
+                            alt="Astrologer Logo"
+                            className="h-8 max-w-[22mm] w-auto object-contain bg-white"
+                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          />
+                        ) : (
+                          <span className="uppercase tracking-widest text-[7.5px] font-bold text-slate-500 text-right">
+                            {isTa ? 'சுத்த திருக்கணிதம்' : 'Thirukanitha'}
                           </span>
                         )}
                       </div>
-                    </div>
-                    <div className="uppercase tracking-widest text-[8.5px] font-bold text-slate-500">
-                      {isTa ? 'சுத்த திருக்கணிதம்' : 'Suddha Thirukanitha'}
                     </div>
                   </div>
                 )}

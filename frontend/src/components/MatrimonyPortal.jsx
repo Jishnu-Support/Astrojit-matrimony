@@ -171,6 +171,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
   const [selectedPersonId, setSelectedPersonId] = useState('client-self');
   const [interests, setInterests] = useState([]);
   const [shortlists, setShortlists] = useState([]);
+  const [interestBusyId, setInterestBusyId] = useState(null);
   const [unlockedIds, setUnlockedIds] = useState({});
   const [autofillSuccessMsg, setAutofillSuccessMsg] = useState('');
 
@@ -519,6 +520,9 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
   useEffect(() => {
     loadInitialData();
+    const onUpdated = () => loadInitialData();
+    window.addEventListener('astrojit-matrimony-updated', onUpdated);
+    return () => window.removeEventListener('astrojit-matrimony-updated', onUpdated);
   }, []);
 
   // Handle Person Selection & 1-Click Autofill from Astrojit profile
@@ -733,6 +737,34 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     }
   };
 
+  // Helper: check whether a profile belongs to the logged-in user
+  const isMyOwnMatrimonyProfile = (p) => {
+    if (!p) return false;
+    if (p.isOwner && user?.role !== 'company') return true;
+    const ownIds = new Set([myOwnProfile?.id, myOwnProfile?.matrimonyId].filter(Boolean));
+    if (ownIds.has(p.id) || ownIds.has(p.matrimonyId)) return true;
+    if (user?.id && (p.clientId === user.id || p.userId === user.id)) return true;
+    return false;
+  };
+
+  // Helper: determine if viewer can already view contact details (Public contact, Owner, Admin, Accepted Interest, or Unlocked)
+  const isContactDirectlyVisible = (p) => {
+    if (!p) return false;
+    const pid = p.matrimonyId || p.id;
+    const isOwner = isMyOwnMatrimonyProfile(p);
+    if (isOwner || user?.role === 'company') return true;
+    if (p.contactUnlocked === true || unlockedIds[pid] || unlockedIds[p.id]) return true;
+    const hasAccepted = interests.some(
+      (i) =>
+        i.status === 'accepted' &&
+        (i.toProfileId === pid || i.toProfileId === p.id || i.fromProfileId === pid || i.fromProfileId === p.id)
+    );
+    if (hasAccepted) return true;
+    const profVis = String(p.profileVisibility || p.account?.profileVisibility || 'Public').toLowerCase();
+    const contactPriv = String(p.contactPrivacy || p.contactVisibility || p.contact?.visibility || '').toLowerCase();
+    return profVis !== 'private' && contactPriv === 'public';
+  };
+
   // Send Interest
   const handleSendInterest = async (toProfileId) => {
     try {
@@ -742,24 +774,59 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
         setActiveTab('register');
         return;
       }
-      if (fromId === toProfileId) {
+      if (fromId === toProfileId || (myOwnProfile?.id && myOwnProfile.id === toProfileId)) {
         alert(tr('You cannot send an interest to your own profile.', 'உங்கள் சொந்த சுயவிவரத்திற்கு விருப்பம் அனுப்ப முடியாது.'));
         return;
       }
+      setInterestBusyId(toProfileId);
       await API.sendMatrimonyInterest({
         fromProfileId: fromId,
         toProfileId,
         message: 'Namaste! We came across your matrimony profile and found strong alignment. Would love to connect and share horoscopes.',
       });
       alert(tr('Interest sent successfully to candidate!', 'விருப்பக் கோரிக்கை வெற்றிகரமாக அனுப்பப்பட்டது!', 'ಆಸಕ್ತಿಯ ವಿನಂತಿ ಯಶಸ್ವಿಯಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ!', 'रुचि अनुरोध सफलतापूर्वक भेजा गया!'));
-      const updatedInts = await API.getMatrimonyInterests();
-      setInterests(updatedInts);
+      const [updatedInts, updatedShorts] = await Promise.all([
+        API.getMatrimonyInterests().catch(() => interests),
+        API.getMatrimonyShortlists().catch(() => shortlists),
+      ]);
+      setInterests(updatedInts || []);
+      setShortlists(updatedShorts || []);
     } catch (err) {
       alert('Failed to send interest: ' + err.message);
+    } finally {
+      setInterestBusyId(null);
     }
   };
 
-  // Toggle Shortlist Bookmark
+  // Accept / Reject / Withdraw Interest Request
+  const handleUpdateInterestStatus = async (interestId, nextStatus) => {
+    if (!interestId) return;
+    try {
+      setInterestBusyId(interestId);
+      const res = await API.updateMatrimonyInterestStatus(interestId, nextStatus);
+      if (res?.success) {
+        const [updatedInts, updatedShorts, updatedProfs] = await Promise.all([
+          API.getMatrimonyInterests().catch(() => []),
+          API.getMatrimonyShortlists().catch(() => []),
+          API.getMatrimonyProfiles().catch(() => null),
+        ]);
+        setInterests(updatedInts || []);
+        setShortlists(updatedShorts || []);
+        if (Array.isArray(updatedProfs)) {
+          const activeProfs = updatedProfs
+            .filter((p) => !p.status || p.status === 'active')
+            .sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
+          setProfiles(activeProfs);
+        }
+      }
+    } catch (err) {
+      alert(err?.message || tr('Failed to update interest status', 'விருப்ப நிலையை மாற்ற முடியவில்லை'));
+    } finally {
+      setInterestBusyId(null);
+    }
+  };
+
+  // Toggle Shortlist Bookmark (Add or Remove/Reject from Shortlist)
   const handleToggleShortlist = async (profileId) => {
     try {
       await API.toggleMatrimonyShortlist({
@@ -767,14 +834,33 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
         profileId,
       });
       const updatedShorts = await API.getMatrimonyShortlists();
-      setShortlists(updatedShorts);
+      setShortlists(updatedShorts || []);
     } catch (err) {
       alert('Error updating shortlist: ' + err.message);
     }
   };
 
+  // Open Contact Modal (directly if Public/Owner/Accepted/Unlocked; else unlock via backend)
   const handleUnlockContact = async (profile) => {
+    if (!profile) return;
     const pid = profile.matrimonyId || profile.id;
+    const rawMob = String(profile.mobile || profile.contact?.mobile || '');
+    const alreadyUnmasked = isContactDirectlyVisible(profile) && !rawMob.includes('*');
+
+    if (alreadyUnmasked) {
+      setContactModal({
+        isOpen: true,
+        profile: {
+          ...profile,
+          contactUnlocked: true,
+          mobile: profile.mobile || profile.contact?.mobile || '',
+          whatsappNumber: profile.whatsappNumber || profile.contact?.whatsapp || profile.mobile || '',
+          email: profile.email || profile.contact?.email || '',
+        },
+      });
+      return;
+    }
+
     try {
       const res = await API.unlockMatrimonyContact(pid);
       if (res?.success) {
@@ -793,6 +879,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
             return {
               ...item,
               contactUnlocked: true,
+              photoProtected: false,
               mobile: unmaskedMobile,
               whatsappNumber: unmaskedWhatsapp,
               email: unmaskedEmail,
@@ -810,6 +897,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
           profile: {
             ...profile,
             contactUnlocked: true,
+            photoProtected: false,
             mobile: unmaskedMobile,
             whatsappNumber: unmaskedWhatsapp,
             email: unmaskedEmail,
@@ -1432,12 +1520,23 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredProfiles.map((p) => {
                 const pid = p.matrimonyId || p.id;
-                const isShortlisted = shortlists.some(s => s.profileId === pid);
+                const pIds = new Set([p.id, p.matrimonyId].filter(Boolean));
+                const isShortlisted = shortlists.some((s) => pIds.has(s.profileId));
                 const isSelectedForMatch = selectedForMatch.some((item) => (item.matrimonyId || item.id) === pid);
                 const isBride = (p.profileType || p.gender || '').toLowerCase().includes('bride') || (p.gender || '').toLowerCase().includes('female');
-                const isAccepted = interests.some((i) => i.status === 'accepted' && (i.toProfileId === pid || i.fromProfileId === pid));
-                const isUnlocked = Boolean(unlockedIds[pid] || isAccepted || p.contactPrivacy === 'public' || user?.role === 'company');
-                const blurPhoto = /blur/i.test(String(p.photoPrivacy || '')) && !isUnlocked;
+                const isOwner = isMyOwnMatrimonyProfile(p);
+                const isPrivateProfile = /private|request|hidden/i.test(String(p.profileVisibility || p.account?.profileVisibility || 'Public'));
+                const isContactPublic = !isPrivateProfile && String(p.contactPrivacy || p.contactVisibility || p.contact?.visibility || '').toLowerCase() === 'public';
+                const relatedInterests = interests.filter((i) => pIds.has(i.toProfileId) || pIds.has(i.fromProfileId));
+                const receivedPendingInt = relatedInterests.find((i) => i.direction === 'received' && i.status === 'pending');
+                const acceptedInt = relatedInterests.find((i) => i.status === 'accepted');
+                const sentPendingInt = relatedInterests.find((i) => i.direction === 'sent' && i.status === 'pending');
+                const isUnlocked = isContactDirectlyVisible(p);
+                const blurPhoto = !isOwner && (
+                  p.photoProtected !== undefined
+                    ? Boolean(p.photoProtected)
+                    : (/blur|private|accepted/i.test(String(p.photoPrivacy || '')) && !isUnlocked)
+                );
 
                 return (
                   <div
@@ -1463,7 +1562,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
                         {/* Top Badges */}
                         <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-1.5">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full text-white backdrop-blur-md border ${
                               isBride ? 'bg-pink-600/90 border-pink-400' : 'bg-indigo-600/90 border-indigo-400'
                             }`}>
@@ -1474,9 +1573,18 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                                 ★ FEATURED
                               </span>
                             )}
+                            {isPrivateProfile ? (
+                              <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-900/85 text-amber-200 border border-amber-400/50">
+                                🔒 {tr('Private', 'தனிப்பட்ட')}
+                              </span>
+                            ) : (
+                              <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-900/75 text-emerald-200 border border-emerald-400/40">
+                                🌐 {tr('Public', 'பொது')}
+                              </span>
+                            )}
                             {blurPhoto && (
                               <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-slate-900/75 text-amber-200 border border-white/20">
-                                🔒 Protected Photo
+                                🔒 {tr('Protected Photo', 'பாதுகாக்கப்பட்ட படம்')}
                               </span>
                             )}
                           </div>
@@ -1601,29 +1709,87 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         </button>
                       </div>
 
+                      {/* If this candidate sent YOU a pending interest, show instant Accept / Reject bar */}
+                      {receivedPendingInt && (
+                        <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-700/60 flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-bold text-amber-900 dark:text-amber-200 truncate">
+                            💌 {tr('Sent you an Interest', 'விருப்பம் அனுப்பியுள்ளார்')}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={interestBusyId === receivedPendingInt.id}
+                              onClick={() => handleUpdateInterestStatus(receivedPendingInt.id, 'accepted')}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black cursor-pointer disabled:opacity-50"
+                            >
+                              ✓ {tr('Accept', 'ஏற்க')}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={interestBusyId === receivedPendingInt.id}
+                              onClick={() => handleUpdateInterestStatus(receivedPendingInt.id, 'rejected')}
+                              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black cursor-pointer disabled:opacity-50"
+                            >
+                              ✕ {tr('Reject', 'நிராகரி')}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Secondary Buttons Row */}
                       <div className="grid grid-cols-3 gap-1.5 text-xs">
+                        {acceptedInt ? (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('interests')}
+                            className="py-2 px-2 border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
+                            title={tr('Interest Accepted', 'விருப்பம் ஏற்கப்பட்டது')}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{tr('Accepted', 'ஏற்கப்பட்டது')}</span>
+                          </button>
+                        ) : sentPendingInt ? (
+                          <button
+                            type="button"
+                            disabled={interestBusyId === sentPendingInt.id}
+                            onClick={() => handleUpdateInterestStatus(sentPendingInt.id, 'withdrawn')}
+                            className="py-2 px-2 border border-amber-300 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                            title={tr('Click to withdraw pending interest', 'விருப்பத்தை ரத்து செய்ய கிளிக் செய்க')}
+                          >
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>{tr('Pending', 'நிலுவை')}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={interestBusyId === pid}
+                            onClick={() => handleSendInterest(pid)}
+                            className="py-2 px-2 border border-pink-200 bg-pink-50/70 dark:bg-pink-950/30 hover:bg-pink-100 text-pink-700 font-bold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                            title={tr('Send Interest', 'விருப்பம் அனுப்ப')}
+                          >
+                            <Heart className="w-3.5 h-3.5 fill-pink-500 text-pink-500" />
+                            <span>{tr('Interest', 'விருப்பம்', 'ಆಸಕ್ತಿ', 'रुचि')}</span>
+                          </button>
+                        )}
                         <button
-                          onClick={() => handleSendInterest(p.matrimonyId || p.id)}
-                          className="py-2 px-2 border border-pink-200 bg-pink-50/70 dark:bg-pink-950/30 hover:bg-pink-100 text-pink-700 font-bold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                          title={tr('Send Interest', 'விருப்பம் அனுப்ப')}
-                        >
-                          <Heart className="w-3.5 h-3.5 fill-pink-500 text-pink-500" />
-                          <span>{tr('Interest', 'விருப்பம்', 'ಆಸಕ್ತಿ', 'रुचि')}</span>
-                        </button>
-                        <button
+                          type="button"
                           onClick={() => handleUnlockContact(p)}
                           className={`py-2 px-2 border font-bold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                             isUnlocked
                               ? 'border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'
-                              : 'border-slate-200 dark:border-stone-700 hover:bg-slate-50 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-300'
+                              : 'border-rose-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 hover:bg-slate-100 text-slate-700 dark:text-stone-300'
                           }`}
-                          title={isUnlocked ? tr('View Unlocked Contact', 'தொடர்பு காண்க') : tr('Unlock Contact Number', 'தொடர்பு எண்ணைத் திறக்க')}
+                          title={
+                            isUnlocked
+                              ? (isContactPublic ? tr('Public Contact — Click to View', 'பொது தொடர்பு — காண்க') : tr('Unlocked Contact — Click to View', 'திறக்கப்பட்ட தொடர்பு — காண்க'))
+                              : tr('Private Contact — Unlock or Accept Interest', 'தனிப்பட்ட தொடர்பு — திறக்க')
+                          }
                         >
-                          <Phone className="w-3.5 h-3.5" />
+                          {isUnlocked ? <Phone className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5 text-rose-600" />}
                           <span>{isUnlocked ? tr('Contact', 'தொடர்பு', 'ಸಂಪರ್ಕ', 'संपर्क') : tr('Unlock', 'திறக்க', 'ಅನ್‌ಲಾಕ್', 'अनलॉक')}</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => setBiodataModalProfile(p)}
                           className="py-2 px-2 border border-amber-300 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 font-bold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer"
                           title={tr('View Traditional Vedic Bio-Data', 'ஜாதக பயோடேட்டா பார்க்க')}
@@ -1903,12 +2069,18 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         </label>
                         <select
                           value={formData.profileVisibility}
-                          onChange={(e) => setFormData({ ...formData, profileVisibility: e.target.value })}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFormData((prev) => ({
+                              ...prev,
+                              profileVisibility: val,
+                              ...(val === 'Private' ? { contactVisibility: 'Private' } : {}),
+                            }));
+                          }}
                           className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
                         >
-                          <option value="Public">{tr('Public', 'பொதுவானது', 'ಸಾರ್ವಜನಿಕ', 'सार्वजनिक')}</option>
-                          <option value="Members Only">{tr('Verified Members Only', 'உறுப்பினர்கள் மட்டும்', 'ಪರಿಶೀಲಿತ ಸದಸ್ಯರಿಗೆ ಮಾತ್ರ', 'केवल सत्यापित सदस्यों के लिए')}</option>
-                          <option value="Private">{tr('Request Only', 'அனுமதி பெற்று மட்டும்', 'ವಿನಂತಿಯ ಮೇರೆಗೆ ಮಾತ್ರ', 'केवल अनुरोध पर')}</option>
+                          <option value="Public">{tr('🌐 Public (Visible in Browse)', '🌐 பொது (வரன் தேடலில் தெரியும்)', 'ಸಾರ್ವಜನಿಕ', 'सार्वजनिक')}</option>
+                          <option value="Private">{tr('🔒 Private (Hidden from Public Browse)', '🔒 தனிப்பட்ட (மறைக்கப்படும்)', 'ಖಾಸಗಿ', 'निजी (अनुरोध पर)')}</option>
                         </select>
                       </div>
                     </div>
@@ -2987,9 +3159,8 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           onChange={(e) => setFormData({ ...formData, photoPrivacy: e.target.value })}
                           className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-bold text-rose-700 dark:text-rose-400 focus:ring-2 focus:ring-rose-400"
                         >
-                          <option value="Public">{tr('Visible to All', 'அனைவருக்கும் தெரியும்', 'ಎಲ್ಲರಿಗೂ ಗೋಚರ', 'सभी को दिखाई दे')}</option>
-                          <option value="AcceptedOnly">{tr('Only Accepted Matches', 'ஏற்றுக்கொண்ட வரன்களுக்கு மட்டும்', 'ಒಪ್ಪಿಕೊಂಡವರಿಗೆ ಮಾತ್ರ', 'केवल स्वीकृत प्रस्तावों को')}</option>
-                          <option value="BlurUntilApproved">{tr('Blur Until Request Approved', 'அனுமதி பெறும் வரை மங்கலாக', 'ಅನುಮೋದನೆವರೆಗೆ ಮಸುಕು', 'अनुमति तक धुंधला')}</option>
+                          <option value="Public">{tr('📷 Public (Visible to All)', '📷 பொது (அனைவருக்கும் தெரியும்)', 'ಎಲ್ಲರಿಗೂ ಗೋಚರ', 'सभी को दिखाई दे')}</option>
+                          <option value="Private">{tr('🔒 Private (Blur Until Accepted)', '🔒 தனிப்பட்ட (ஏற்பு வரை மங்கலாக)', 'ಒಪ್ಪಿಕೊಳ್ಳುವವರೆಗೆ ಮಸುಕು', 'स्वीकृति तक धुंधला')}</option>
                         </select>
                       </div>
 
@@ -3757,15 +3928,15 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Phone Number Visibility Setting', 'அலைபேசி எண் பார்வை நிலை', 'ದೂರವಾಣಿ ಸಂಖ್ಯೆ ಗೋಚರತೆ', 'फोन नंबर दृश्यता')}
+                          {tr('Contact Details Visibility', 'தொடர்பு எண் பார்வை நிலை', 'ದೂರವಾಣಿ ಸಂಖ್ಯೆ ಗೋಚರತೆ', 'फोन नंबर दृश्यता')}
                         </label>
                         <select
                           value={formData.contactVisibility}
                           onChange={(e) => setFormData({ ...formData, contactVisibility: e.target.value })}
                           className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-bold text-rose-700 dark:text-rose-400 focus:ring-2 focus:ring-rose-400"
                         >
-                          <option value="Public">{tr('Public', 'பொதுவானது', 'ಸಾರ್ವಜನಿಕ', 'सार्वजनिक')}</option>
-                          <option value="request_only">{tr('On Request Only', 'அனுமதி பெற்று மட்டும்', 'ವಿನಂತಿಯ ಮೇರೆಗೆ ಮಾತ್ರ', 'केवल अनुरोध पर')}</option>
+                          <option value="Public">{tr('📞 Public (Visible to Members)', '📞 பொது (தொடர்பு எண் தெரியும்)', 'ಸಾರ್ವಜನಿಕ', 'सार्वजनिक')}</option>
+                          <option value="Private">{tr('🔐 Private (Accepted / Unlocked Only)', '🔐 தனிப்பட்ட (ஏற்பிற்குப் பின்)', 'ಖಾಸಗಿ', 'निजी (स्वीकृति के बाद)')}</option>
                         </select>
                       </div>
                     </div>
@@ -4037,21 +4208,300 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 4: INTERESTS & SHORTLISTS */}
       {/* ========================================================================= */}
-      {activeTab === 'interests' && (
-        <div className="space-y-5">
-          <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-3xl p-5 sm:p-6 shadow-xs">
-            <h2 className="text-xl font-black text-slate-900 dark:text-stone-100">
-              {tr('My Matrimony Interests & Shortlists', 'விருப்பங்கள் & சேமிக்கப்பட்ட வரன்கள்', 'ನನ್ನ ಆಸಕ್ತಿಗಳು ಮತ್ತು ಉಳಿಸಿದ ಪ್ರೊಫೈಲ್‌ಗಳು', 'मेरी रुचियां एवं पसंदीदा प्रोफाइलें')}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-stone-400">
-              {tr('Manage profiles you have shortlisted and express interest to candidates.', 'நீங்கள் சேமித்த வரன்கள் மற்றும் அனுப்பிய விருப்பக் கோரிக்கைகளை நிர்வகியுங்கள்.', 'ನೀವು ಉಳಿಸಿದ ಪ್ರೊಫೈಲ್‌ಗಳು ಮತ್ತು ಆಸಕ್ತಿಯ ವಿನಂತಿಗಳನ್ನು ನಿರ್ವಹಿಸಿ.', 'पसंदीदा प्रोफाइल और भेजे गए अनुरोधों का प्रबंधन करें।')}
-            </p>
-          </div>
+      {/* TAB 4: INTERESTS (RECEIVED & SENT) & SHORTLISTS WITH ACCEPT / REJECT      */}
+      {/* ========================================================================= */}
+      {activeTab === 'interests' && (() => {
+        const ownIds = new Set([myOwnProfile?.id, myOwnProfile?.matrimonyId].filter(Boolean));
+        const receivedInterests = interests.filter((int) =>
+          int.direction === 'received' || int.isRecipient || (ownIds.size > 0 && ownIds.has(int.toProfileId) && !ownIds.has(int.fromProfileId))
+        );
+        const sentInterests = interests.filter((int) => !receivedInterests.some((r) => r.id === int.id));
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Shortlisted Candidates */}
+        const resolveProfileById = (pid, fallbackObj = null) =>
+          fallbackObj || profiles.find((p) => p.matrimonyId === pid || p.id === pid) || null;
+
+        const statusBadgeClass = (st) => {
+          if (st === 'accepted') return 'bg-emerald-100 text-emerald-900 border border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300';
+          if (st === 'rejected' || st === 'declined') return 'bg-rose-100 text-rose-900 border border-rose-300 dark:bg-rose-950/50 dark:text-rose-300';
+          if (st === 'withdrawn') return 'bg-slate-200 text-slate-700 border border-slate-300 dark:bg-stone-800 dark:text-stone-300';
+          return 'bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/50 dark:text-amber-300';
+        };
+
+        const statusLabel = (st) => {
+          if (st === 'accepted') return tr('Accepted ✓', 'ஏற்கப்பட்டது ✓');
+          if (st === 'rejected' || st === 'declined') return tr('Rejected', 'நிராகரிக்கப்பட்டது');
+          if (st === 'withdrawn') return tr('Withdrawn', 'ரத்து செய்யப்பட்டது');
+          return tr('Pending', 'நிலுவையில்');
+        };
+
+        return (
+          <div className="space-y-5">
+            <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-3xl p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-black text-slate-900 dark:text-stone-100">
+                  {tr('My Matrimony Interests & Shortlists', 'விருப்பங்கள் & சேமிக்கப்பட்ட வரன்கள்', 'ನನ್ನ ಆಸಕ್ತಿಗಳು ಮತ್ತು ಉಳಿಸಿದ ಪ್ರೊಫೈಲ್‌ಗಳು', 'मेरी रुचियां एवं पसंदीदा प्रोफाइलें')}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-stone-400">
+                  {tr('Accept or reject received interest requests, track sent requests, and manage your shortlisted profiles.', 'வந்த விருப்பக் கோரிக்கைகளை ஏற்கவோ நிராகரிக்கவோ, அனுப்பிய கோரிக்கைகளையும் சேமித்த வரன்களையும் நிர்வகியுங்கள்.')}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                  📥 {tr('Received', 'வந்தவை')}: {receivedInterests.length}
+                </span>
+                <span className="px-3 py-1 rounded-full bg-pink-100 text-pink-900 border border-pink-300">
+                  📤 {tr('Sent', 'அனுப்பியவை')}: {sentInterests.length}
+                </span>
+                <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300">
+                  🔖 {tr('Shortlisted', 'சேமித்தவை')}: {shortlists.length}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* PANEL 1: RECEIVED INTEREST REQUESTS (WITH ACCEPT & REJECT BUTTONS) */}
+              <div className="bg-white dark:bg-[#1E1815] border border-amber-200/90 dark:border-stone-700 rounded-3xl p-5 shadow-xs space-y-4">
+                <h3 className="text-sm font-black text-slate-900 dark:text-stone-100 flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-emerald-600 fill-emerald-600" />
+                  {tr('Received Interest Requests', 'வந்த விருப்பக் கோரிக்கைகள்')} ({receivedInterests.length})
+                </h3>
+
+                {receivedInterests.length === 0 ? (
+                  <div className="p-8 text-center bg-slate-50 dark:bg-stone-900/70 rounded-2xl text-slate-500 dark:text-stone-400 text-xs">
+                    {tr('No received interest requests yet.', 'இதுவரை விருப்பக் கோரிக்கைகள் எதுவும் வரவில்லை.')}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {receivedInterests.map((int) => {
+                      const senderProf = resolveProfileById(int.fromProfileId, int.fromProfile);
+                      const isBusy = interestBusyId === int.id;
+                      const st = int.status === 'declined' ? 'rejected' : (int.status || 'pending');
+                      const contactVisible = senderProf ? isContactDirectlyVisible(senderProf) : false;
+
+                      return (
+                        <div key={int.id} className="p-3.5 bg-amber-50/40 dark:bg-stone-900/70 border border-amber-200/80 dark:border-stone-700 rounded-2xl space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-3 min-w-0">
+                              {senderProf && (
+                                <img
+                                  src={getMatrimonyPhoto(senderProf)}
+                                  onError={handleMatrimonyPhotoError(senderProf)}
+                                  alt={senderProf.name}
+                                  className={`w-12 h-12 rounded-xl object-cover object-top shrink-0 ${senderProf.photoProtected && st !== 'accepted' ? 'blur-xs' : ''}`}
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs truncate">
+                                    {senderProf?.name || int.fromProfileId}
+                                  </h4>
+                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${statusBadgeClass(st)}`}>
+                                    {statusLabel(st)}
+                                  </span>
+                                </div>
+                                {senderProf && (
+                                  <p className="text-[10.5px] text-slate-500 dark:text-stone-400">
+                                    {senderProf.age} {tr('Yrs', 'வயது')} • {senderProf.starNakshatra || senderProf.nakshatra || '—'} • {senderProf.city || '—'}
+                                  </p>
+                                )}
+                                <p className="text-[10.5px] text-slate-600 dark:text-stone-400 mt-0.5 italic">"{int.message}"</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] text-slate-400 shrink-0">
+                              {new Date(int.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-amber-200/50 dark:border-stone-800">
+                            {st !== 'accepted' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdateInterestStatus(int.id, 'accepted')}
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-black cursor-pointer disabled:opacity-50"
+                              >
+                                ✓ {tr('Accept', 'ஏற்கவும்')}
+                              </button>
+                            )}
+                            {st !== 'rejected' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdateInterestStatus(int.id, 'rejected')}
+                                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-black cursor-pointer disabled:opacity-50"
+                              >
+                                ✕ {tr('Reject', 'நிராகரி')}
+                              </button>
+                            )}
+                            {senderProf && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCheckCompatibility(senderProf)}
+                                  className="px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-xl text-[10.5px] font-bold cursor-pointer"
+                                >
+                                  {tr('Match', 'பொருத்தம்')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setBiodataModalProfile(senderProf)}
+                                  className="px-2.5 py-1.5 bg-white dark:bg-stone-800 border border-slate-300 dark:border-stone-700 text-slate-800 dark:text-stone-200 rounded-xl text-[10.5px] font-bold cursor-pointer"
+                                >
+                                  {tr('Bio-Data', 'ஜாதகம்')}
+                                </button>
+                                {(st === 'accepted' || contactVisible) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUnlockContact(senderProf)}
+                                    className="px-2.5 py-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
+                                  >
+                                    <Phone className="w-3 h-3" /> {tr('Contact', 'தொடர்பு')}
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* PANEL 2: SENT INTEREST REQUESTS */}
+              <div className="bg-white dark:bg-[#1E1815] border border-pink-200/80 dark:border-stone-700 rounded-3xl p-5 shadow-xs space-y-4">
+                <h3 className="text-sm font-black text-slate-900 dark:text-stone-100 flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-pink-600 fill-pink-600" />
+                  {tr('Sent Interests', 'அனுப்பிய விருப்பங்கள்')} ({sentInterests.length})
+                </h3>
+
+                {sentInterests.length === 0 ? (
+                  <div className="p-8 text-center bg-slate-50 dark:bg-stone-900/70 rounded-2xl text-slate-500 dark:text-stone-400 text-xs">
+                    {tr('You have not sent any interest requests yet.', 'நீங்கள் இன்னும் விருப்பக் கோரிக்கை எதுவும் அனுப்பவில்லை.')}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {sentInterests.map((int) => {
+                      const targetProf = resolveProfileById(int.toProfileId, int.toProfile);
+                      const isBusy = interestBusyId === int.id;
+                      const st = int.status === 'declined' ? 'rejected' : (int.status || 'pending');
+                      const contactVisible = targetProf ? isContactDirectlyVisible(targetProf) : false;
+
+                      return (
+                        <div key={int.id} className="p-3.5 bg-pink-50/50 dark:bg-pink-950/25 border border-pink-200/80 dark:border-stone-700 rounded-2xl space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-3 min-w-0">
+                              {targetProf && (
+                                <img
+                                  src={getMatrimonyPhoto(targetProf)}
+                                  onError={handleMatrimonyPhotoError(targetProf)}
+                                  alt={targetProf.name}
+                                  className={`w-12 h-12 rounded-xl object-cover object-top shrink-0 ${targetProf.photoProtected && st !== 'accepted' ? 'blur-xs' : ''}`}
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs truncate">
+                                    {user?.role === 'company'
+                                      ? `${resolveProfileById(int.fromProfileId, int.fromProfile)?.name || int.fromProfileId} → ${targetProf?.name || int.toProfileId}`
+                                      : (targetProf?.name || int.toProfileId)}
+                                  </h4>
+                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${statusBadgeClass(st)}`}>
+                                    {statusLabel(st)}
+                                  </span>
+                                </div>
+                                {targetProf && (
+                                  <p className="text-[10.5px] text-slate-500 dark:text-stone-400">
+                                    {targetProf.age} {tr('Yrs', 'வயது')} • {targetProf.starNakshatra || targetProf.nakshatra || '—'} • {targetProf.city || '—'}
+                                  </p>
+                                )}
+                                <p className="text-[10.5px] text-slate-600 dark:text-stone-400 mt-0.5 italic">"{int.message}"</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] text-slate-400 shrink-0">
+                              {new Date(int.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-pink-200/50 dark:border-stone-800">
+                            {user?.role === 'company' && st !== 'accepted' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdateInterestStatus(int.id, 'accepted')}
+                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10.5px] font-black cursor-pointer disabled:opacity-50"
+                              >
+                                ✓ {tr('Accept', 'ஏற்க')}
+                              </button>
+                            )}
+                            {user?.role === 'company' && st !== 'rejected' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdateInterestStatus(int.id, 'rejected')}
+                                className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[10.5px] font-black cursor-pointer disabled:opacity-50"
+                              >
+                                ✕ {tr('Reject', 'நிராகரி')}
+                              </button>
+                            )}
+                            {st === 'pending' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdateInterestStatus(int.id, 'withdrawn')}
+                                className="px-2.5 py-1.5 bg-slate-200 hover:bg-rose-100 text-slate-800 hover:text-rose-800 rounded-xl text-[10.5px] font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                ✕ {tr('Cancel / Reject', 'ரத்து செய்க')}
+                              </button>
+                            )}
+                            {(st === 'rejected' || st === 'withdrawn') && targetProf && (
+                              <button
+                                type="button"
+                                disabled={interestBusyId === (targetProf.matrimonyId || targetProf.id)}
+                                onClick={() => handleSendInterest(targetProf.matrimonyId || targetProf.id)}
+                                className="px-2.5 py-1.5 bg-pink-600 hover:bg-pink-700 text-white rounded-xl text-[10.5px] font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                💗 {tr('Re-send Interest', 'மீண்டும் அனுப்பு')}
+                              </button>
+                            )}
+                            {targetProf && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCheckCompatibility(targetProf)}
+                                  className="px-2.5 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-900 rounded-xl text-[10.5px] font-bold cursor-pointer"
+                                >
+                                  {tr('Match', 'பொருத்தம்')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setBiodataModalProfile(targetProf)}
+                                  className="px-2.5 py-1.5 bg-white dark:bg-stone-800 border border-slate-300 dark:border-stone-700 text-slate-800 dark:text-stone-200 rounded-xl text-[10.5px] font-bold cursor-pointer"
+                                >
+                                  {tr('Bio-Data', 'ஜாதகம்')}
+                                </button>
+                                {(st === 'accepted' || contactVisible) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUnlockContact(targetProf)}
+                                    className="px-2.5 py-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
+                                  >
+                                    <Phone className="w-3 h-3" /> {tr('Contact', 'தொடர்பு')}
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* PANEL 3: SHORTLISTED PROFILES (WITH ACCEPT / REJECT / SEND INTEREST / REMOVE) */}
             <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-3xl p-5 shadow-xs space-y-4">
               <h3 className="text-sm font-black text-slate-900 dark:text-stone-100 flex items-center gap-2">
                 <Bookmark className="w-4 h-4 text-rose-600 fill-rose-600" />
@@ -4063,30 +4513,131 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                   {tr('No shortlisted profiles yet. Bookmark profiles while browsing!', 'சேமிக்கப்பட்ட வரன்கள் எதுவும் இல்லை. வரன்களைப் பார்வையிடும்போது புக்மார்க் செய்யலாம்!', 'ಯಾವುದೇ ಪ್ರೊಫೈಲ್ ಉಳಿಸಿಲ್ಲ!', 'अभी कोई पसंदीदा प्रोफाइल नहीं है।')}
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {shortlists.map((s) => {
-                    const prof = profiles.find(p => (p.matrimonyId || p.id) === s.profileId);
+                    const prof = resolveProfileById(s.profileId, s.profile);
                     if (!prof) return null;
+                    const pid = prof.matrimonyId || prof.id;
+                    const pIds = new Set([prof.id, prof.matrimonyId].filter(Boolean));
+                    const matchedInt =
+                      s.interest ||
+                      interests.find((i) => pIds.has(i.fromProfileId) || pIds.has(i.toProfileId)) ||
+                      null;
+                    const isReceivedPending =
+                      matchedInt &&
+                      (matchedInt.direction === 'received' || matchedInt.isRecipient) &&
+                      matchedInt.status === 'pending';
+                    const isAccepted = matchedInt?.status === 'accepted';
+                    const isSentPending =
+                      matchedInt &&
+                      !(matchedInt.direction === 'received' || matchedInt.isRecipient) &&
+                      matchedInt.status === 'pending';
+                    const contactVisible = isContactDirectlyVisible(prof);
+
                     return (
-                      <div key={s.id} className="p-3 bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 rounded-2xl flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={getMatrimonyPhoto(prof)}
-                            onError={handleMatrimonyPhotoError(prof)}
-                            alt={prof.name}
-                            className="w-12 h-12 rounded-xl object-cover object-top"
-                          />
-                          <div>
-                            <h4 className="font-bold text-slate-900 dark:text-stone-100 text-xs">{prof.name}</h4>
-                            <p className="text-[10px] text-slate-500 dark:text-stone-400">{prof.age} {tr('Yrs', 'வயது', 'ವರ್ಷ', 'वर्ष')} • {prof.starNakshatra} • {prof.city}</p>
+                      <div key={s.id} className="p-3.5 bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 rounded-2xl space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={getMatrimonyPhoto(prof)}
+                              onError={handleMatrimonyPhotoError(prof)}
+                              alt={prof.name}
+                              className={`w-12 h-12 rounded-xl object-cover object-top shrink-0 ${prof.photoProtected && !contactVisible ? 'blur-xs' : ''}`}
+                            />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <h4 className="font-bold text-slate-900 dark:text-stone-100 text-xs truncate">{prof.name}</h4>
+                                {matchedInt && (
+                                  <span className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full uppercase ${statusBadgeClass(matchedInt.status)}`}>
+                                    {statusLabel(matchedInt.status)}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[10px] text-slate-500 dark:text-stone-400">
+                                {prof.age} {tr('Yrs', 'வயது', 'ವರ್ಷ', 'वर्ष')} • {prof.starNakshatra || prof.nakshatra || '—'} • {prof.city || '—'}
+                              </p>
+                            </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
+
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-slate-200/70 dark:border-stone-800">
+                          {isReceivedPending ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={interestBusyId === matchedInt.id}
+                                onClick={() => handleUpdateInterestStatus(matchedInt.id, 'accepted')}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10.5px] font-black cursor-pointer disabled:opacity-50"
+                              >
+                                ✓ {tr('Accept', 'ஏற்க')}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={interestBusyId === matchedInt.id}
+                                onClick={() => handleUpdateInterestStatus(matchedInt.id, 'rejected')}
+                                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10.5px] font-black cursor-pointer disabled:opacity-50"
+                              >
+                                ✕ {tr('Reject', 'நிராகரி')}
+                              </button>
+                            </>
+                          ) : isAccepted ? (
+                            <button
+                              type="button"
+                              onClick={() => handleUnlockContact(prof)}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
+                            >
+                              <Phone className="w-3 h-3" /> {tr('Contact', 'தொடர்பு')}
+                            </button>
+                          ) : isSentPending ? (
+                            <button
+                              type="button"
+                              disabled={interestBusyId === matchedInt.id}
+                              onClick={() => handleUpdateInterestStatus(matchedInt.id, 'withdrawn')}
+                              className="px-2.5 py-1 bg-amber-100 hover:bg-rose-100 text-amber-900 hover:text-rose-800 rounded-lg text-[10.5px] font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              ✕ {tr('Cancel Interest', 'விருப்பம் ரத்து')}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={interestBusyId === pid}
+                              onClick={() => handleSendInterest(pid)}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10.5px] font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              ✓ {tr('Accept / Send Interest', 'விருப்பம் அனுப்பு')}
+                            </button>
+                          )}
+
                           <button
+                            type="button"
                             onClick={() => handleCheckCompatibility(prof)}
-                            className="px-2.5 py-1 bg-rose-600 text-white rounded-lg text-[10px] font-bold"
+                            className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10.5px] font-bold cursor-pointer"
                           >
-                            {tr('Compatibility', 'பொருத்தம்', 'ಹೊಂದಾಣಿಕೆ', 'मिलान')}
+                            {tr('Match', 'பொருத்தம்', 'ಹೊಂದಾಣಿಕೆ', 'मिलान')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBiodataModalProfile(prof)}
+                            className="px-2.5 py-1 bg-white dark:bg-stone-800 border border-slate-300 dark:border-stone-700 text-slate-800 dark:text-stone-200 rounded-lg text-[10.5px] font-bold cursor-pointer"
+                          >
+                            {tr('Bio-Data', 'ஜாதகம்')}
+                          </button>
+                          {!isAccepted && contactVisible && (
+                            <button
+                              type="button"
+                              onClick={() => handleUnlockContact(prof)}
+                              className="px-2.5 py-1 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-lg text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
+                            >
+                              <Phone className="w-3 h-3" /> {tr('Contact', 'தொடர்பு')}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleShortlist(pid)}
+                            className="px-2.5 py-1 bg-slate-200 hover:bg-rose-600 text-slate-700 hover:text-white rounded-lg text-[10.5px] font-bold cursor-pointer transition-colors"
+                            title={tr('Remove / Reject from Shortlist', 'சேமிப்பிலிருந்து நீக்கு')}
+                          >
+                            ✕ {tr('Remove', 'நீக்கு')}
                           </button>
                         </div>
                       </div>
@@ -4095,47 +4646,9 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                 </div>
               )}
             </div>
-
-            {/* Sent & Received Interests */}
-            <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-3xl p-5 shadow-xs space-y-4">
-              <h3 className="text-sm font-black text-slate-900 dark:text-stone-100 flex items-center gap-2">
-                <Heart className="w-4 h-4 text-pink-600 fill-pink-600" />
-                {tr('Sent & Received Interests', 'விருப்பக் கோரிக்கைகள்', 'ಆಸಕ್ತಿಯ ವಿನಂತಿಗಳು', 'भेजी गई रुचियां')} ({interests.length})
-              </h3>
-
-              {interests.length === 0 ? (
-                <div className="p-8 text-center bg-slate-50 dark:bg-stone-900/70 rounded-2xl text-slate-500 dark:text-stone-400 text-xs">
-                  {tr('No active interest requests at this time.', 'செயலில் உள்ள விருப்பக் கோரிக்கைகள் எதுவும் இல்லை.', 'ಯಾವುದೇ ವಿನಂತಿಗಳಿಲ್ಲ.', 'वर्तमान में कोई सक्रिय अनुरोध नहीं है।')}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {interests.map((int) => {
-                    const targetProf = profiles.find(p => (p.matrimonyId || p.id) === int.toProfileId);
-                    return (
-                      <div key={int.id} className="p-3 bg-pink-50/60 dark:bg-pink-950/30 border border-pink-200 rounded-2xl flex items-center justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold bg-pink-200 text-pink-900 px-2 py-0.2 rounded-full uppercase">
-                              {int.status}
-                            </span>
-                            <span className="text-xs font-bold text-slate-900 dark:text-stone-100">
-                              {targetProf?.name || int.toProfileId}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-slate-600 dark:text-stone-400 mt-1 italic">"{int.message}"</p>
-                        </div>
-                        <span className="text-[10px] text-slate-400">
-                          {new Date(int.createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* MODAL: LIVE VEDIC COMPATIBILITY MODAL (36 GUNAS & 10 PORUTHAMS) */}
@@ -4658,29 +5171,40 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/40 rounded-2xl flex items-center gap-3">
-                <img
-                  src={getMatrimonyPhoto(contactModal.profile)}
-                  onError={handleMatrimonyPhotoError(contactModal.profile)}
-                  alt={contactModal.profile.name}
-                  className="w-12 h-12 rounded-xl object-cover object-top"
-                />
-                <div>
-                  <h4 className="font-black text-slate-900 dark:text-stone-100 text-sm">{contactModal.profile.name}</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-stone-400">{tr('ID', 'எண்', 'ಐಡಿ', 'आईडी')}: {contactModal.profile.matrimonyId}</p>
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/40 rounded-2xl flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={getMatrimonyPhoto(contactModal.profile)}
+                    onError={handleMatrimonyPhotoError(contactModal.profile)}
+                    alt={contactModal.profile.name}
+                    className="w-12 h-12 rounded-xl object-cover object-top shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <h4 className="font-black text-slate-900 dark:text-stone-100 text-sm truncate">{contactModal.profile.name}</h4>
+                    <p className="text-[11px] text-slate-500 dark:text-stone-400">{tr('ID', 'எண்', 'ಐಡಿ', 'आईडी')}: {contactModal.profile.matrimonyId || contactModal.profile.id}</p>
+                  </div>
                 </div>
+                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                  String(contactModal.profile.contactPrivacy || contactModal.profile.contactVisibility || '').toLowerCase() === 'public'
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    : 'bg-amber-100 text-amber-900 border border-amber-300'
+                }`}>
+                  {String(contactModal.profile.contactPrivacy || contactModal.profile.contactVisibility || '').toLowerCase() === 'public'
+                    ? `🌐 ${tr('Public', 'பொது')}`
+                    : `🔓 ${tr('Private • Unlocked', 'தனிப்பட்ட • திறக்கப்பட்டது')}`}
+                </span>
               </div>
 
               <div className="space-y-2 text-slate-700 dark:text-stone-300">
                 <p><strong>{tr('Contact Person:', 'தொடர்பு கொள்ள வேண்டியவர்:', 'ಸಂಪರ್ಕ ವ್ಯಕ್ತಿ:', 'संपर्क सूत्र:')}</strong> {contactModal.profile.contactPerson || contactModal.profile.name}</p>
-                <p><strong>{tr('Mobile Number:', 'அலைபேசி எண்:', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ:', 'मोबाइल नंबर:')}</strong> <span className="font-mono font-bold text-rose-700 dark:text-rose-400">{contactModal.profile.mobile}</span></p>
-                {contactModal.profile.whatsappNumber && (
-                  <p><strong>{tr('WhatsApp:', 'வாட்ஸ்அப்:', 'ವಾಟ್ಸಾಪ್:', 'व्हाट्सएप:')}</strong> <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">{contactModal.profile.whatsappNumber}</span></p>
+                <p><strong>{tr('Mobile Number:', 'அலைபேசி எண்:', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ:', 'मोबाइल नंबर:')}</strong> <span className="font-mono font-bold text-rose-700 dark:text-rose-400">{contactModal.profile.mobile || contactModal.profile.contact?.mobile || '—'}</span></p>
+                {(contactModal.profile.whatsappNumber || contactModal.profile.contact?.whatsapp) && (
+                  <p><strong>{tr('WhatsApp:', 'வாட்ஸ்அப்:', 'ವಾಟ್ಸಾಪ್:', 'व्हाट्सएप:')}</strong> <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">{contactModal.profile.whatsappNumber || contactModal.profile.contact?.whatsapp}</span></p>
                 )}
-                {contactModal.profile.email && (
-                  <p><strong>{tr('Email:', 'மின்னஞ்சல்:', 'ಇಮೇಲ್:', 'ईमेल:')}</strong> {contactModal.profile.email}</p>
+                {(contactModal.profile.email || contactModal.profile.contact?.email) && (
+                  <p><strong>{tr('Email:', 'மின்னஞ்சல்:', 'ಇಮೇಲ್:', 'ईमेल:')}</strong> {contactModal.profile.email || contactModal.profile.contact?.email}</p>
                 )}
-                <p><strong>{tr('City / Residence:', 'வசிக்கும் ஊர்:', 'ನಗರ / ನಿವಾಸ:', 'शहर / निवास:')}</strong> {contactModal.profile.city}, {contactModal.profile.state}</p>
+                <p><strong>{tr('City / Residence:', 'வசிக்கும் ஊர்:', 'ನಗರ / ನಿವಾಸ:', 'शहर / निवास:')}</strong> {[contactModal.profile.city, contactModal.profile.state].filter(Boolean).join(', ') || '—'}</p>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 rounded-xl text-[11px] text-slate-500 dark:text-stone-400">

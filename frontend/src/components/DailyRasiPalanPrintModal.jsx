@@ -37,14 +37,17 @@ const PRINT_STYLES = `
     overflow: hidden;
   }
   .a4-sheet:last-child { page-break-after: auto; break-after: auto; margin-bottom: 0; }
-  .lh-wrap { border-bottom: 1.5px solid #7A1A22; padding-bottom: 4px; margin-bottom: 4px; }
-  .lh-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 0 46px; }
-  .lh-logo { height: 60px; width: auto; object-fit: contain; flex-shrink: 0; }
-  .lh-center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1px; }
-  .lh-inv { font-size: 8.5px; font-weight: 800; color: #92400E; letter-spacing: 1.4px; text-transform: uppercase; line-height: 1.2; }
-  .lh-title { font-size: 14px; font-weight: 900; color: #7A1A22; line-height: 1.15; letter-spacing: 0.4px; }
-  .lh-sub { font-size: 9px; color: #57534E; line-height: 1.25; }
-  .lh-page-num { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 8.5px; font-weight: 800; color: #7A1A22; }
+  .lh-wrap { border-bottom: 1.5px solid #7A1A22; padding-bottom: 3.5px; margin-bottom: 4px; flex-shrink: 0; }
+  .lh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; }
+  .lh-side-left { width: 108px; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-start; }
+  .lh-side-right { width: 108px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; }
+  .lh-logo { max-height: 46px; max-width: 104px; width: auto; height: auto; object-fit: contain; flex-shrink: 0; }
+  .lh-astro-logo { max-height: 36px; max-width: 100px; width: auto; height: auto; object-fit: contain; background: #fff; flex-shrink: 0; }
+  .lh-center { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1px; overflow: hidden; }
+  .lh-inv { font-size: 8px; font-weight: 800; color: #92400E; letter-spacing: 1.2px; text-transform: uppercase; line-height: 1.15; }
+  .lh-title { font-size: 13px; font-weight: 900; color: #7A1A22; line-height: 1.15; letter-spacing: 0.3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lh-sub { font-size: 8.5px; color: #57534E; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lh-page-num { font-size: 8px; font-weight: 800; color: #7A1A22; white-space: nowrap; }
   .banner { background: #7A1A22; color: #FEF3C7; padding: 4px 8px; border-radius: 3px; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 800; margin-bottom: 4px; }
   .banner-badge { background: #F59E0B; color: #1C1917; padding: 1px 6px; border-radius: 99px; font-size: 8.5px; font-weight: 900; }
   .gocharam-strip { background: #FFFBEB; border: 1px solid #F59E0B; border-radius: 4px; padding: 4px 7px; margin-bottom: 4px; font-size: 8.5px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
@@ -110,14 +113,16 @@ export default function DailyRasiPalanPrintModal({
         invocation: lh.invocation || `|| ${L.invocation} ||`,
         title: lh.line1 || 'ASTROJIT',
         subtitle: lh.line2 || L.brandTagline,
-        contact: [lh.address1, lh.address2, lh.phoneEmail].filter(Boolean).join(' • '),
+        address: [lh.address1, lh.address2].filter(Boolean).join(' • '),
+        contact: lh.phoneEmail || '',
         astrologerLogo: lh.astrologerLogo || '',
       }
     : {
         invocation: `|| ${L.invocation} ||`,
         title: 'ASTROJIT',
         subtitle: L.brandTagline,
-        contact: 'Powered by Jishnu Infotech Private Limited • +91 95668 23219 • https://astrojit.co.in/',
+        address: 'Powered by Jishnu Infotech Private Limited',
+        contact: '+91 95668 23219 • https://astrojit.co.in/',
         astrologerLogo: '',
       };
 
@@ -169,28 +174,33 @@ export default function DailyRasiPalanPrintModal({
   const renderLetterhead = (pageLabel) => (
     <div className="lh-wrap">
       <div className="lh-row">
-        <img
-          src={`${window.location.origin}/astrojit-logo.webp`}
-          alt="AstroJit"
-          className="lh-logo"
-          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-        />
+        <div className="lh-side-left">
+          <img
+            src={`${window.location.origin}/astrojit-logo.webp`}
+            alt="AstroJit"
+            className="lh-logo"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        </div>
         <div className="lh-center">
           <div className="lh-inv">{brand.invocation}</div>
           <div className="lh-title">{brand.title}</div>
           {brand.subtitle && <div className="lh-sub" style={{ fontWeight: 700, color: '#292524' }}>{brand.subtitle}</div>}
-          {brand.contact && <div className="lh-sub">{brand.contact}</div>}
+          {brand.address && <div className="lh-sub">{brand.address}</div>}
+          {brand.contact && <div className="lh-sub" style={{ fontWeight: 700, color: '#1c1917' }}>{brand.contact}</div>}
         </div>
-        {brand.astrologerLogo && (
-          <img
-            src={brand.astrologerLogo}
-            alt="Astrologer Logo"
-            className="lh-logo"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-          />
-        )}
-        <div className="lh-page-num">
-          {pageLabel}
+        <div className="lh-side-right">
+          {brand.astrologerLogo && (
+            <img
+              src={brand.astrologerLogo}
+              alt="Astrologer Logo"
+              className="lh-astro-logo"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            />
+          )}
+          <div className="lh-page-num">
+            {pageLabel}
+          </div>
         </div>
       </div>
     </div>

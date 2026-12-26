@@ -481,23 +481,27 @@ export default function HoroscopeMultiPagePrint({
           <div className="border-b-2 border-[#7A1A22] pb-1.5 text-center shrink-0">
             <div className="text-[11.8px] font-bold text-amber-800 tracking-widest uppercase">{invocationText}</div>
             <div className="flex items-center justify-between gap-2 mt-1">
-              <img src="/astrojit-logo.webp" alt="AstroJit" className="h-9 w-auto object-contain shrink-0" onError={e => { e.target.style.display = 'none'; }} />
-              <div className="flex-1 text-center">
-                <div className="text-[18px] font-black text-[#7A1A22] tracking-wide uppercase">
+              <div className="w-[24mm] shrink-0 flex items-center justify-start">
+                <img src="/astrojit-logo.webp" alt="AstroJit" className="h-9 max-w-[23mm] w-auto object-contain shrink-0" onError={e => { e.target.style.display = 'none'; }} />
+              </div>
+              <div className="flex-1 text-center min-w-0">
+                <div className="text-[18px] font-black text-[#7A1A22] tracking-wide uppercase leading-tight">
                   {isTa ? 'ஸ்ரீ திருக்கணித ஜாதகப் புத்தகம்' : 'VEDIC NATAL HOROSCOPE'}
                 </div>
-                <div className="text-[11.8px] font-semibold text-stone-600">
+                <div className="text-[11.5px] font-semibold text-stone-600 leading-tight">
                   {isTa ? 'பராசர திருக்கணித முறை • லஹிரி அயனாம்சம்' : 'Parashari Thirukanitha Ephemeris • Lahiri Ayanamsha'}
                 </div>
               </div>
-              {(letterhead?.astrologerLogo || (!isClientUser && user?.pagerHeader?.astrologerLogo)) && (
-                <img
-                  src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
-                  alt="Astrologer Logo"
-                  className="h-9 w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
-                  onError={e => { e.target.style.display = 'none'; }}
-                />
-              )}
+              <div className="w-[24mm] shrink-0 flex items-center justify-end">
+                {(letterhead?.astrologerLogo || (!isClientUser && user?.pagerHeader?.astrologerLogo)) && (
+                  <img
+                    src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
+                    alt="Astrologer Logo"
+                    className="h-9 max-w-[23mm] w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
+                    onError={e => { e.target.style.display = 'none'; }}
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -758,23 +762,25 @@ export default function HoroscopeMultiPagePrint({
                 {invocationText}
               </div>
               <div className="flex items-center justify-between gap-2 mt-0.5">
-                <img src="/astrojit-logo.webp" alt="AstroJit" className="h-8 w-auto object-contain shrink-0" onError={e => { e.target.style.display = 'none'; }} />
-                <div className="text-center flex-1 min-w-0">
-                  <div className="text-[13.5px] font-black text-[#7A1A22] leading-tight">{astrologerTitle}</div>
-                  {astrologerSubTitle && <div className="text-[11px] font-bold text-stone-800 leading-tight">{astrologerSubTitle}</div>}
-                  {astrologerAddress && <div className="text-[9.8px] text-stone-600 leading-tight truncate">{astrologerAddress}</div>}
-                  {astrologerContact && <div className="text-[9.8px] font-mono text-stone-700 leading-tight truncate">{astrologerContact}</div>}
+                <div className="w-[22mm] shrink-0 flex items-center justify-start">
+                  <img src="/astrojit-logo.webp" alt="AstroJit" className="h-7 max-w-[21mm] w-auto object-contain shrink-0" onError={e => { e.target.style.display = 'none'; }} />
                 </div>
-                {(letterhead?.astrologerLogo || (user?.role !== 'client' && user?.pagerHeader?.astrologerLogo)) ? (
-                  <img
-                    src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
-                    alt="Logo"
-                    className="h-8 w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
-                    onError={e => { e.target.style.display = 'none'; }}
-                  />
-                ) : (
-                  <div className="w-10 shrink-0" />
-                )}
+                <div className="text-center flex-1 min-w-0 overflow-hidden">
+                  <div className="text-[13px] font-black text-[#7A1A22] leading-tight truncate">{astrologerTitle}</div>
+                  {astrologerSubTitle && <div className="text-[10.5px] font-bold text-stone-800 leading-tight truncate">{astrologerSubTitle}</div>}
+                  {astrologerAddress && <div className="text-[9.5px] text-stone-600 leading-tight truncate">{astrologerAddress}</div>}
+                  {astrologerContact && <div className="text-[9.5px] font-mono text-stone-700 leading-tight truncate">{astrologerContact}</div>}
+                </div>
+                <div className="w-[22mm] shrink-0 flex items-center justify-end">
+                  {(letterhead?.astrologerLogo || (user?.role !== 'client' && user?.pagerHeader?.astrologerLogo)) && (
+                    <img
+                      src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
+                      alt="Logo"
+                      className="h-7 max-w-[21mm] w-auto object-contain rounded border border-amber-300 bg-white p-0.5 shrink-0"
+                      onError={e => { e.target.style.display = 'none'; }}
+                    />
+                  )}
+                </div>
               </div>
             </div>
 

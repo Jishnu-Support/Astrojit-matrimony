@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { printElementById } from '../utils/printHelper';
+import { StandardPrintLetterhead } from '../components/LetterheadBrandingModal';
 import DailyPanchangam from '../components/DailyPanchangam';
 import DailyRasiPalanView from '../components/DailyRasiPalanView';
 import KundliMatchmaking from '../components/KundliMatchmaking';
@@ -820,8 +822,17 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
                     return (
                       <div
                         key={apt.id}
+                        id={`printable-consultation-${apt.id}`}
                         className="border-2 border-amber-200/90 dark:border-amber-800/50 rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-amber-50/30 via-white to-orange-50/20 shadow-xs space-y-3.5"
                       >
+                        <StandardPrintLetterhead
+                          user={user}
+                          isTa={lang === 'ta'}
+                          reportTitle={lang === 'ta' ? 'ஜோதிட ஆலோசனை அறிக்கை' : 'Astrology Consultation Summary'}
+                          reportSubtitle={`${user?.name || ''} • ${apt.date} (${apt.slotTime})`}
+                          borderClass="border-[#7A1A22]"
+                          compact
+                        />
                         {/* Top Header */}
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-amber-100 dark:border-amber-900/40 pb-2.5">
                           <div>
@@ -887,8 +898,15 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
                         <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400">
                           <span>{lang === 'ta' ? 'ஆவண எண்' : lang === 'kn' ? 'ದಾಖಲೆ ಸಂಖ್ಯೆ' : lang === 'hi' ? 'दस्तावेज सं.' : 'Doc Ref'}: {apt.id}</span>
                           <button
-                            onClick={() => window.print()}
-                            className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer"
+                            type="button"
+                            onClick={() =>
+                              printElementById(
+                                `printable-consultation-${apt.id}`,
+                                `Consultation_Summary_${apt.id}`,
+                                { pageSize: 'A4 portrait', pageMargin: '10mm', skipQuota: true }
+                              )
+                            }
+                            className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer print:hidden"
                           >
                             <Printer className="w-3 h-3" /> {t('downloadConsultationSummary')}
                           </button>

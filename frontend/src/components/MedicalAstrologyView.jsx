@@ -735,24 +735,24 @@ export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en'
                     style={{ maxHeight: '42px', maxWidth: '122px' }}
                   />
                 </div>
-                <div className="flex-1 text-center space-y-0.5 min-w-0">
+                <div className="flex-1 text-center space-y-0.5 min-w-0 overflow-hidden px-1">
                   {medHdr.line1 && (
-                    <div className="text-base font-black tracking-tight text-black leading-tight">
+                    <div className="text-base font-black tracking-tight text-black leading-tight break-words">
                       {medHdr.line1}
                     </div>
                   )}
                   {medHdr.line2 && (
-                    <div className="text-xs font-bold text-black leading-tight">
+                    <div className="text-xs font-bold text-black leading-tight break-words">
                       {medHdr.line2}
                     </div>
                   )}
                   {(medHdr.address1 || medHdr.address2) && (
-                    <div className="text-[9.5px] text-stone-800 leading-tight">
+                    <div className="text-[9.5px] text-stone-800 leading-tight break-words">
                       {[medHdr.address1, medHdr.address2].filter(Boolean).join(' • ')}
                     </div>
                   )}
                   {medHdr.phoneEmail && (
-                    <div className="text-[9px] font-mono font-semibold text-black">
+                    <div className="text-[9px] font-mono font-semibold text-black break-words">
                       {medHdr.phoneEmail}
                     </div>
                   )}

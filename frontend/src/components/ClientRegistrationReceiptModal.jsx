@@ -22,12 +22,15 @@ import {
 } from 'lucide-react';
 import { printElementById } from '../utils/printHelper';
 import Logo from './Logo';
+import { useAuth } from '../context/AuthContext';
+import { buildLetterheadFromReferredAstrologer } from './LetterheadBrandingModal';
 
 export default function ClientRegistrationReceiptModal({
   receipt,
   data,
   onClose
 }) {
+  const { user } = useAuth();
   const [copied, setCopied] = useState(false);
   const [copiedPass, setCopiedPass] = useState(false);
 
@@ -176,6 +179,14 @@ Client Code: ${clientCode}`;
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const resolvedRefAstro =
+    (astrologer && (astrologer.name || astrologer.pagerHeader) ? astrologer : null) ||
+    client?.referredAstrologer ||
+    (user?.role === 'client' ? user?.referredAstrologer : null);
+  const receiptLetterhead = resolvedRefAstro
+    ? buildLetterheadFromReferredAstrologer(resolvedRefAstro, false)
+    : null;
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="bg-white dark:bg-[#1E1815] rounded-3xl shadow-2xl max-w-3xl w-full border border-slate-200 dark:border-stone-700 overflow-hidden my-auto flex flex-col max-h-[92vh]">
@@ -232,26 +243,51 @@ Client Code: ${clientCode}`;
           {/* Header Plaque */}
           <div className="border-2 border-slate-900 rounded-2xl p-4 sm:p-5 bg-white dark:bg-[#1E1815] shadow-xs space-y-3.5 print:p-3.5 print:space-y-2.5 print:border-slate-900 print:shadow-none print:break-inside-avoid">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-slate-900 pb-3 gap-3 print:flex-row print:items-center print:pb-2 print:gap-2">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 shrink-0">
                 <Logo size="sm" showTagline={true} />
               </div>
 
-              {/* Astrologer Association Header */}
-              <div className="text-left sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200 dark:border-stone-700 print:border-none print:pt-0">
-                <div className="flex items-center sm:justify-end gap-1.5 text-amber-800 dark:text-amber-300 text-xs font-bold">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <span>{astrologer.association || ''}</span>
+              {/* Referred Astrologer Letterhead (or Astrojit Default when unreferred) */}
+              <div className="flex items-center gap-2.5 text-left sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200 dark:border-stone-700 print:border-none print:pt-0">
+                <div>
+                  {receiptLetterhead ? (
+                    <>
+                      <div className="flex items-center sm:justify-end gap-1.5 text-amber-800 dark:text-amber-300 text-xs font-black uppercase">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>{receiptLetterhead.line1 || resolvedRefAstro?.association || ''}</span>
+                      </div>
+                      {receiptLetterhead.line2 && (
+                        <p className="text-xs font-bold text-slate-900 dark:text-stone-100">
+                          {receiptLetterhead.line2}
+                        </p>
+                      )}
+                      {(receiptLetterhead.address1 || receiptLetterhead.address2) && (
+                        <p className="text-[10.5px] text-slate-600 dark:text-stone-400">
+                          {[receiptLetterhead.address1, receiptLetterhead.address2].filter(Boolean).join(' • ')}
+                        </p>
+                      )}
+                      <p className="text-[10.5px] text-slate-700 dark:text-stone-300 print:text-[10px]">
+                        {resolvedRefAstro?.referralCode ? (
+                          <>Ref Code: <strong className="font-mono text-indigo-700 dark:text-indigo-400 font-bold">{resolvedRefAstro.referralCode}</strong> • </>
+                        ) : null}
+                        {receiptLetterhead.phoneEmail || (resolvedRefAstro?.mobile ? `Ph: ${resolvedRefAstro.mobile}` : '')}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs font-black text-slate-950 dark:text-stone-50">ASTROJIT</p>
+                      <p className="text-[10.5px] text-slate-600 dark:text-stone-400">Powered by Jishnu Infotech Private Limited</p>
+                      <p className="text-[10.5px] text-slate-700 dark:text-stone-300">+91 95668 23219 • https://astrojit.co.in/</p>
+                    </>
+                  )}
                 </div>
-                <p className="text-xs font-black text-slate-950 dark:text-stone-50">
-                  {astrologer.name || ''}
-                </p>
-                <p className="text-[11px] text-slate-600 dark:text-stone-400 print:text-[10px]">
-                  Ref Code: <strong className="font-mono text-indigo-700 dark:text-indigo-400 font-bold">{astrologer.referralCode || ''}</strong> {astrologer.mobile ? `• Ph: ${astrologer.mobile}` : ''}
-                </p>
-                {astrologer.officeAddress && (
-                  <p className="text-[10px] text-slate-500 dark:text-stone-400 max-w-xs sm:ml-auto print:hidden">
-                    {astrologer.officeAddress}
-                  </p>
+                {receiptLetterhead?.astrologerLogo && (
+                  <img
+                    src={receiptLetterhead.astrologerLogo}
+                    alt="Astrologer Logo"
+                    className="h-12 w-auto max-w-[90px] object-contain bg-white rounded border border-amber-300 p-0.5 shrink-0"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
                 )}
               </div>
             </div>

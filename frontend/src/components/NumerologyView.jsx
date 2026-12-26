@@ -10,6 +10,7 @@ import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
 import { API } from '../api';
 import { printElementById } from '../utils/printHelper';
+import { StandardPrintLetterhead } from './LetterheadBrandingModal';
 import {
   CHALDEAN_VALUES,
   PLANET_INFO,
@@ -385,7 +386,7 @@ function BreakdownChips({ breakdown = [] }) {
 
 export default function NumerologyView() {
   const { lang } = useLang();
-  const { role, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
+  const { user, role, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
   const [subTab, setSubTab] = useState('correction'); // 'correction' | 'child' | 'vehicle' | 'business'
   const activeSubAllowed = !hasSubFeatureAccess || hasSubFeatureAccess(`numerology.${subTab}`);
@@ -991,6 +992,11 @@ export default function NumerologyView() {
 
       {/* Printable Content Area */}
       <div id="printable-numerology" className="space-y-3.5">
+        <StandardPrintLetterhead
+          user={user}
+          isTa={isTa}
+          reportTitle={isTa ? 'வேத & சால்டியன் எண் கணித அறிக்கை' : 'Vedic & Chaldean Numerology Report'}
+        />
         {!activeSubAllowed ? (
           <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
             <Lock className="w-8 h-8 text-amber-600 mx-auto" />
