@@ -523,11 +523,48 @@ export default function KundliMatchmaking({ savedClients = null }) {
     }
   };
 
+  // Shared Thirukanitha enrichment so Star, Rasi, Pada (moonPada) & Lagna match Horoscope Details 100%
+  const enrichForMatch = (p) => {
+    if (!p?.dob) return p;
+    try {
+      const h = calculateThirukanithaHoroscope({
+        name: p.name || 'Native',
+        dob: p.dob,
+        dobTime: p.dobTime || p.time || '12:00',
+        city: p.dobPlace || p.city || 'Chennai',
+        placeName: p.dobPlace || p.city || 'Chennai',
+        lat: Number.isFinite(Number(p.lat)) ? Number(p.lat) : 13.0827,
+        lon: Number.isFinite(Number(p.lon)) ? Number(p.lon) : 80.2707,
+        utcOffset: Number.isFinite(Number(p.utcOffset)) ? Number(p.utcOffset) : 5.5,
+      });
+      const nakEn = h?.summary?.nakshatraEn || '';
+      const rasiEn = h?.summary?.moonSignEn || '';
+      const padaNum = Number(h?.summary?.moonPada || h?.summary?.pada) || 1;
+      if (nakEn) {
+        return {
+          ...p,
+          time: p.dobTime || p.time || '12:00',
+          star: nakEn,
+          nakshatra: nakEn,
+          starNakshatra: nakEn,
+          pada: padaNum,
+          padam: padaNum,
+          moonPada: padaNum,
+          rasi: rasiEn,
+          rashi: rasiEn,
+          moonSign: rasiEn,
+          lagna: h?.summary?.lagnaEn || p.lagna,
+        };
+      }
+    } catch {}
+    return p;
+  };
+
   const handleFindMatchingStars = async (role = 'female') => {
     setFindingStars(true);
     setActionMessage(null);
     try {
-      const targetPerson = role === 'female' ? girl : boy;
+      const targetPerson = enrichForMatch(role === 'female' ? girl : boy);
       const res = await API.findMatchingNakshatras(targetPerson, role);
       setStandaloneStars(res);
     } catch (err) {
@@ -565,40 +602,6 @@ export default function KundliMatchmaking({ savedClients = null }) {
     setCalculatingSelf(true);
     setActionMessage(null);
     try {
-      const enrichForMatch = (p) => {
-        if (!p?.dob) return p;
-        try {
-          const h = calculateThirukanithaHoroscope({
-            name: p.name || 'Native',
-            dob: p.dob,
-            dobTime: p.dobTime || p.time || '12:00',
-            city: p.dobPlace || p.city || 'Chennai',
-            placeName: p.dobPlace || p.city || 'Chennai',
-            lat: Number.isFinite(Number(p.lat)) ? Number(p.lat) : 13.0827,
-            lon: Number.isFinite(Number(p.lon)) ? Number(p.lon) : 80.2707,
-            utcOffset: Number.isFinite(Number(p.utcOffset)) ? Number(p.utcOffset) : 5.5,
-          });
-          const nakEn = h?.summary?.nakshatraEn || '';
-          const rasiEn = h?.summary?.moonSignEn || '';
-          const padaNum = Number(h?.summary?.pada) || 1;
-          if (nakEn) {
-            return {
-              ...p,
-              time: p.dobTime || p.time || '12:00',
-              star: nakEn,
-              nakshatra: nakEn,
-              starNakshatra: nakEn,
-              pada: padaNum,
-              padam: padaNum,
-              rasi: rasiEn,
-              rashi: rasiEn,
-              moonSign: rasiEn,
-              lagna: h?.summary?.lagnaEn || p.lagna,
-            };
-          }
-        } catch {}
-        return p;
-      };
       const res = await API.calculateMatchSelf(enrichForMatch(boy), enrichForMatch(girl));
       setSelfResult(res);
       API.trackActivity({
@@ -630,8 +633,8 @@ export default function KundliMatchmaking({ savedClients = null }) {
     setActionMessage(null);
     try {
       const payload = {
-        boy,
-        girl,
+        boy: enrichForMatch(boy),
+        girl: enrichForMatch(girl),
         astrologerId: selectedAstroId,
         clientQuery: clientQuery.trim() || 'Please examine the 36 Gunas compatibility and Manglik Dosha alignment.',
         source: selfResult ? 'self_check_review' : 'client_request',

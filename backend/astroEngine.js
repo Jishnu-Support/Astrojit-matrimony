@@ -188,8 +188,10 @@ function computeAstronomicalMoonIndices(input = {}) {
     const ayanamsha = normalizeDeg(23.857092 + (5029.0966 * T + 1.11161 * T * T) / 3600.0 + tilt.dpsi / 3600.0);
     const moonSid = normalizeDeg(Astronomy.EclipticGeoMoon(astroTime).lon - ayanamsha);
     const rashiIdx = Math.floor(moonSid / 30) % 12;
-    const nakIdx = Math.floor((moonSid * 3 + 1e-9) / 40) % 27;
-    return { rashiIdx, nakIdx };
+    const padaTotal = Math.floor((moonSid * 3 + 1e-9) / 10);
+    const nakIdx = Math.floor(padaTotal / 4) % 27;
+    const pada = (padaTotal % 4) + 1;
+    return { rashiIdx, nakIdx, pada };
   } catch {
     return null;
   }
@@ -580,9 +582,19 @@ function calculateTamilPoruthams(boyInput, girlInput) {
   const primary10 = poruthams.slice(0, 10);
   const totalScore = primary10.reduce((sum, p) => sum + p.points, 0);
 
-  // Extract pada from input or default to 1
-  const boyPada = boyInput.pada || boyInput.padam || boyInput.moonPada || 1;
-  const girlPada = girlInput.pada || girlInput.padam || girlInput.moonPada || 1;
+  // Resolve Pada: prefer astronomical Moon Pada when DOB matches the Nakshatra, else explicit pada, else 1
+  const resolvePadaForMatch = (input, starObj) => {
+    const astro = computeAstronomicalMoonIndices(input);
+    if (astro && astro.nakIdx === starObj.index && astro.pada >= 1 && astro.pada <= 4) {
+      return astro.pada;
+    }
+    const explicit = parseInt(input.moonPada || input.pada || input.padam || 0, 10);
+    if (explicit >= 1 && explicit <= 4) return explicit;
+    if (astro && astro.pada >= 1 && astro.pada <= 4) return astro.pada;
+    return 1;
+  };
+  const boyPada = resolvePadaForMatch(boyInput, boyNak);
+  const girlPada = resolvePadaForMatch(girlInput, girlNak);
 
   const boyDetails = {
     name: boyInput.name || 'Groom',
