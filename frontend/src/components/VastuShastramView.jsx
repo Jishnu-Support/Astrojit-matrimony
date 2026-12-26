@@ -85,7 +85,7 @@ const TITLE_I18N = {
 export default function VastuShastramView({ horoscope, birthData, lang = 'en', onNavigate }) {
   const { user } = useAuth();
   const isTa = lang === 'ta';
-  const letterhead = useMemo(() => getInitialLetterhead(user, isTa), [user, isTa]);
+  const letterhead = useMemo(() => getInitialLetterhead(user, isTa, birthData), [user, isTa, birthData?.referredAstrologer]);
 
   const shared = useMemo(() => readSharedPropertyDetails(), []);
   const useSavedLayout = shared?.vastuDefaultsVersion === 3;
@@ -2415,22 +2415,56 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
           }
         `}</style>
 
-        {/* Print-only Studio Letterhead */}
-        <div className="hidden print:flex items-center justify-between border-b-2 border-amber-900 pb-2 mb-3">
-          <div className="flex items-center gap-2.5">
-            {letterhead?.logoUrl && (
-              <img src={letterhead.logoUrl} alt="Logo" className="w-11 h-11 rounded-full object-contain border border-amber-400" />
-            )}
-            <div>
-              <div className="text-sm font-black text-amber-950">{letterhead?.studioName || 'Astrojit Vedic Astrology'}</div>
-              <div className="text-[10px] text-slate-600">
-                {[letterhead?.astrologerName, letterhead?.phone, letterhead?.website].filter(Boolean).join(' • ')}
+        {/* Print-only Studio Letterhead (Left: Astrojit Logo | Center: Referred Astrologer or Astrojit Default | Right: Astrologer Logo) */}
+        <div className="hidden print:block border-b-2 border-amber-900 pb-2 mb-3 space-y-1.5">
+          {letterhead?.invocation && (
+            <div className="text-center text-[9px] font-bold text-stone-800 tracking-[0.14em] uppercase">
+              {letterhead.invocation}
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-[34mm] shrink-0 flex items-center justify-start">
+              <img
+                src="/astrojit-logo.webp"
+                alt="AstroJit"
+                className="h-12 w-auto max-w-[33mm] object-contain"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            </div>
+            <div className="flex-1 text-center min-w-0 space-y-0.5">
+              <div className="text-sm font-black text-amber-950 uppercase tracking-wide leading-tight">
+                {letterhead?.line1 || letterhead?.studioName || 'ASTROJIT'}
               </div>
+              {letterhead?.line2 && (
+                <div className="text-[10px] font-bold text-stone-800 leading-tight">
+                  {letterhead.line2}
+                </div>
+              )}
+              {(letterhead?.address1 || letterhead?.address2) && (
+                <div className="text-[9px] text-slate-600 leading-tight">
+                  {[letterhead.address1, letterhead.address2].filter(Boolean).join(' • ')}
+                </div>
+              )}
+              {letterhead?.phoneEmail && (
+                <div className="text-[9px] font-semibold text-black leading-tight">
+                  {letterhead.phoneEmail}
+                </div>
+              )}
+            </div>
+            <div className="w-[34mm] shrink-0 flex items-center justify-end">
+              {(letterhead?.astrologerLogo || letterhead?.logoUrl) && (
+                <img
+                  src={letterhead.astrologerLogo || letterhead.logoUrl}
+                  alt="Astrologer Logo"
+                  className="h-12 w-auto max-w-[33mm] object-contain bg-white"
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                />
+              )}
             </div>
           </div>
-          <div className="text-right">
-            <div className="text-xs font-black text-amber-900">{TITLE_I18N[lang] || TITLE_I18N.en}</div>
-            <div className="text-[10px] text-slate-600">
+          <div className="flex items-center justify-between pt-1 border-t border-amber-300/80 text-[10px]">
+            <div className="font-black text-amber-900">{TITLE_I18N[lang] || TITLE_I18N.en}</div>
+            <div className="text-slate-600 font-semibold">
               {clientName || (isTa ? 'வாடிக்கையாளர்' : 'Client')} • {isTa ? dirObj(facingDir).ta : dirObj(facingDir).en}
             </div>
           </div>

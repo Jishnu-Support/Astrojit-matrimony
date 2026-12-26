@@ -72,10 +72,85 @@ export const OFFICIAL_ASTROJIT_LETTERHEAD_EN = {
   astrologerLogo: ''
 };
 
-export function getInitialLetterhead(user, isTa) {
-  // Client printouts always display the official Astrojit letterhead (never leaking a previously logged-in astrologer's letterhead)
+function withLetterheadAliases(lh, isTa = false) {
+  const base = { ...EMPTY_LETTERHEAD, ...(lh || {}) };
+  return {
+    ...base,
+    studioName: base.studioName || base.line1 || '',
+    centerName: base.centerName || base.line1 || '',
+    tagline: base.tagline || base.line2 || '',
+    astrologerName: base.astrologerName || base.line2 || '',
+    phone: base.phone || base.phoneEmail || '',
+    website: base.website || base.address2 || '',
+    logoUrl: base.logoUrl || base.astrologerLogo || '',
+    isOfficialDefault: Boolean(base.isOfficialDefault),
+    isReferredAstrologer: Boolean(base.isReferredAstrologer),
+    referredName: base.referredName || base.line1 || (isTa ? 'ASTROJIT' : 'ASTROJIT'),
+  };
+}
+
+export function buildLetterheadFromReferredAstrologer(ref, isTa = false) {
+  if (!ref || !(ref.name || ref.pagerHeader)) return null;
+  const ph = ref.pagerHeader || {};
+  const hasCustomPh = Boolean(
+    ph.line1 || ph.line2 || ph.address1 || ph.address2 || ph.phoneEmail || ph.invocation || ph.astrologerLogo
+  );
+  const cityState = [ref.city, ref.state].filter(Boolean).join(', ');
+  const fallbackAddress = ref.address
+    ? (cityState && !String(ref.address).toLowerCase().includes(String(ref.city || '').toLowerCase())
+        ? `${ref.address}, ${cityState}`
+        : ref.address)
+    : cityState;
+  const rawPhone = ref.phone || ref.mobile || '';
+  const formattedPhone = rawPhone
+    ? `+91 ${String(rawPhone).replace(/^\+?91\s*/, '')}`
+    : '';
+  const fallbackContact = [formattedPhone, ref.email || ''].filter(Boolean).join(' • ');
+  const defaultInvocation = isTa ? '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||' : '|| OM SRI GANESHAYA NAMAH ||';
+
+  if (hasCustomPh) {
+    return withLetterheadAliases({
+      line1: ph.line1 || ref.name || '',
+      line2: ph.line2 || ref.qualification || '',
+      address1: ph.address1 || fallbackAddress,
+      address2: ph.address2 || '',
+      phoneEmail: ph.phoneEmail || fallbackContact,
+      invocation: ph.invocation !== undefined && ph.invocation !== '' ? ph.invocation : defaultInvocation,
+      astrologerLogo: ph.astrologerLogo || '',
+      astrologerName: ref.name || ph.line2 || '',
+      isReferredAstrologer: true,
+      referredName: ref.name || ph.line1 || '',
+    }, isTa);
+  }
+
+  return withLetterheadAliases({
+    line1: ref.name || '',
+    line2: ref.qualification || (isTa ? 'பாரம்பரிய வேத ஜோதிட ஆலோசகர்' : 'Vedic Astrology Consultant'),
+    address1: fallbackAddress,
+    address2: '',
+    phoneEmail: fallbackContact,
+    invocation: defaultInvocation,
+    astrologerLogo: '',
+    astrologerName: ref.name || '',
+    isReferredAstrologer: true,
+    referredName: ref.name || '',
+  }, isTa);
+}
+
+export function getInitialLetterhead(user, isTa, birthData = null) {
+  // For logged-in clients:
+  // 1) If the client has a referred astrologer, ALWAYS show that referred astrologer's letterhead.
+  // 2) If there is no astrologer referral for the client, ALWAYS show the official Astrojit default letterhead
+  //    (never leaking a previously logged-in astrologer's localStorage letterhead).
   if (user?.role === 'client') {
-    return isTa ? { ...OFFICIAL_ASTROJIT_LETTERHEAD_TA } : { ...OFFICIAL_ASTROJIT_LETTERHEAD_EN };
+    const refAstro = user?.referredAstrologer || birthData?.referredAstrologer || null;
+    if (refAstro && (refAstro.name || refAstro.pagerHeader)) {
+      return buildLetterheadFromReferredAstrologer(refAstro, isTa);
+    }
+    return withLetterheadAliases(
+      { ...(isTa ? OFFICIAL_ASTROJIT_LETTERHEAD_TA : OFFICIAL_ASTROJIT_LETTERHEAD_EN), isOfficialDefault: true },
+      isTa
+    );
   }
 
   if (
@@ -88,15 +163,16 @@ export function getInitialLetterhead(user, isTa) {
       user.pagerHeader.astrologerLogo ||
       user.pagerHeader.invocation)
   ) {
-    return {
+    return withLetterheadAliases({
       line1: user.pagerHeader.line1 || '',
       line2: user.pagerHeader.line2 || '',
       address1: user.pagerHeader.address1 || '',
       address2: user.pagerHeader.address2 || '',
       phoneEmail: user.pagerHeader.phoneEmail || '',
       invocation: user.pagerHeader.invocation || '',
-      astrologerLogo: user.pagerHeader.astrologerLogo || ''
-    };
+      astrologerLogo: user.pagerHeader.astrologerLogo || '',
+      astrologerName: user.name || user.pagerHeader.line2 || '',
+    }, isTa);
   }
 
   try {
@@ -109,13 +185,13 @@ export function getInitialLetterhead(user, isTa) {
             .replace(/Thirukanitha\s+Parashara\s+/gi, '')
             .replace(/திருக்கணித\s+பராசர\s+முறைப்படி\s+அமைக்கப்பட்ட\s+/gi, '');
         }
-        return { ...EMPTY_LETTERHEAD, ...parsed };
+        return withLetterheadAliases({ ...EMPTY_LETTERHEAD, ...parsed }, isTa);
       }
     }
   } catch {}
 
   // Leave blank by default when astrologer has not entered any details
-  return { ...EMPTY_LETTERHEAD };
+  return withLetterheadAliases({ ...EMPTY_LETTERHEAD }, isTa);
 }
 
 export default function LetterheadBrandingModal({

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Star, Search, CheckCircle2, AlertTriangle, XCircle, Sparkles, ChevronDown, ChevronUp, Printer } from 'lucide-react';
 import { useLang } from '../i18n';
+import { useAuth } from '../context/AuthContext';
 import { printElementById } from '../utils/printHelper';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
 
@@ -88,6 +89,7 @@ function NakshatraResultTile({ item, isTa, isExpanded, onToggle }) {
 
 export default function MatchingNakshatrasCard({ matchReport, standaloneData = null }) {
   const { lang } = useLang();
+  const { user } = useAuth();
   const isTa = lang === 'ta';
 
   const pairAnalysis = matchReport?.matchingNakshatrasAnalysis;
@@ -293,7 +295,7 @@ export default function MatchingNakshatrasCard({ matchReport, standaloneData = n
 
       {/* 5. Dedicated A4 Printable Matching Nakshatras & Rasi Finder Sheet */}
       {(() => {
-        const lh = getInitialLetterhead();
+        const lh = getInitialLetterhead(user, isTa);
         const allSlots = activeData.allSlots || [];
         const uttamamList = allSlots.filter((x) => x.tier === 'uttamam');
         const madhyamamList = allSlots.filter((x) => x.tier === 'madhyamam');
@@ -301,12 +303,48 @@ export default function MatchingNakshatrasCard({ matchReport, standaloneData = n
 
         return (
           <div id="printable-matching-nakshatras-sheet" className="hidden print:block bg-white text-black p-4 space-y-3 text-[11px]">
-            {/* Letterhead Header */}
-            <div className="text-center border-b-2 border-[#7A1A22] pb-2">
-              <div className="text-[10px] font-bold text-[#7A1A22] tracking-widest">|| ஸ்ரீ கணேசாய நமஹ ||</div>
-              <div className="text-base font-black uppercase text-[#7A1A22]">{lh.centerName || 'ASTROJIT VEDIC MATCHMAKING'}</div>
-              {lh.tagline && <div className="text-[10px] text-stone-600">{lh.tagline}</div>}
-              <h1 className="text-sm font-black uppercase mt-1 text-black">
+            {/* Letterhead Header (Left: Astrojit Logo | Center: Referred Astrologer or Astrojit Default | Right: Astrologer Logo) */}
+            <div className="border-b-2 border-[#7A1A22] pb-2 space-y-1">
+              <div className="text-center text-[10px] font-bold text-[#7A1A22] tracking-widest">
+                {lh.invocation || (isTa ? '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||' : '|| OM SRI GANESHAYA NAMAH ||')}
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="w-[34mm] shrink-0 flex items-center justify-start">
+                  <img
+                    src="/astrojit-logo.webp"
+                    alt="AstroJit"
+                    className="h-12 w-auto max-w-[33mm] object-contain"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                </div>
+                <div className="flex-1 text-center min-w-0 space-y-0.5">
+                  <div className="text-base font-black uppercase text-[#7A1A22] leading-tight">
+                    {lh.line1 || lh.centerName || 'ASTROJIT'}
+                  </div>
+                  {(lh.line2 || lh.tagline) && (
+                    <div className="text-[10px] font-bold text-stone-700 leading-tight">{lh.line2 || lh.tagline}</div>
+                  )}
+                  {(lh.address1 || lh.address2) && (
+                    <div className="text-[9px] text-stone-600 leading-tight">
+                      {[lh.address1, lh.address2].filter(Boolean).join(' • ')}
+                    </div>
+                  )}
+                  {lh.phoneEmail && (
+                    <div className="text-[9px] font-semibold text-black leading-tight">{lh.phoneEmail}</div>
+                  )}
+                </div>
+                <div className="w-[34mm] shrink-0 flex items-center justify-end">
+                  {lh.astrologerLogo && (
+                    <img
+                      src={lh.astrologerLogo}
+                      alt="Astrologer Logo"
+                      className="h-12 w-auto max-w-[33mm] object-contain bg-white"
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    />
+                  )}
+                </div>
+              </div>
+              <h1 className="text-sm font-black uppercase mt-1 text-center text-black">
                 {isFindingGroomStars
                   ? (isTa ? 'மணமகளுக்குப் பொருந்தும் மணமகன் நட்சத்திரம் & ராசி பட்டியல்' : 'COMPATIBLE GROOM NAKSHATRA & RASI FINDER SHEET')
                   : (isTa ? 'மணமகனுக்குப் பொருந்தும் மணமகள் நட்சத்திரம் & ராசி பட்டியல்' : 'COMPATIBLE BRIDE NAKSHATRA & RASI FINDER SHEET')}

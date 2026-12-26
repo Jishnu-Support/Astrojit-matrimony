@@ -214,9 +214,11 @@ export function ClientBirthProvider({ children }) {
       chartStyle: clientData.chartStyle || 'south',
       clientId: clientData.selectedClient?.id || null,
       clientCode: clientData.selectedClient?.clientCode || null,
-      referredAstrologer: clientData.selectedClient?.referredAstrologer || null,
+      referredAstrologer:
+        clientData.selectedClient?.referredAstrologer ||
+        (user?.role === 'client' ? user?.referredAstrologer || null : null),
     };
-  }, [clientData, calcKey]);
+  }, [clientData, calcKey, user]);
 
   // Compute the live Thirukanitha Horoscope for this client so all modules can access results
   const calculatedHoroscope = useMemo(() => {

@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { X, Printer, FileText, Star, Sparkles } from 'lucide-react';
 import { useLang } from '../i18n';
+import { useAuth } from '../context/AuthContext';
+import { getInitialLetterhead } from './LetterheadBrandingModal';
 import {
   RASI_NAMES_6,
   RASI_LORDS_6,
@@ -89,6 +91,7 @@ export default function DailyRasiPalanPrintModal({
   initialTemplate = 'all12',
 }) {
   const { lang } = useLang();
+  const { user } = useAuth();
   const [template, setTemplate] = useState(initialTemplate);
   const printContentRef = useRef(null);
 
@@ -100,11 +103,23 @@ export default function DailyRasiPalanPrintModal({
   const nakName = (en, ta) => localizeNakshatraName(en, ta, lang);
   const taraName = (taraNum) => getLocalizedTaraName(taraNum, lang);
 
-  const brand = {
-    title: 'ASTROJIT',
-    subtitle: L.brandTagline,
-    contact: 'Powered by Jishnu Infotech Private Limited • +91 95668 23219 • https://astrojit.co.in/',
-  };
+  const lh = getInitialLetterhead(user, isTa);
+  const useCustomBrand = Boolean(lh && (lh.isReferredAstrologer || (user?.role !== 'client' && lh.line1)));
+  const brand = useCustomBrand
+    ? {
+        invocation: lh.invocation || `|| ${L.invocation} ||`,
+        title: lh.line1 || 'ASTROJIT',
+        subtitle: lh.line2 || L.brandTagline,
+        contact: [lh.address1, lh.address2, lh.phoneEmail].filter(Boolean).join(' • '),
+        astrologerLogo: lh.astrologerLogo || '',
+      }
+    : {
+        invocation: `|| ${L.invocation} ||`,
+        title: 'ASTROJIT',
+        subtitle: L.brandTagline,
+        contact: 'Powered by Jishnu Infotech Private Limited • +91 95668 23219 • https://astrojit.co.in/',
+        astrologerLogo: '',
+      };
 
   if (!isOpen || !dayData) return null;
 
@@ -161,11 +176,19 @@ export default function DailyRasiPalanPrintModal({
           onError={(e) => { e.currentTarget.style.display = 'none'; }}
         />
         <div className="lh-center">
-          <div className="lh-inv">|| {L.invocation} ||</div>
+          <div className="lh-inv">{brand.invocation}</div>
           <div className="lh-title">{brand.title}</div>
-          <div className="lh-sub" style={{ fontWeight: 700, color: '#292524' }}>{brand.subtitle}</div>
-          <div className="lh-sub">{brand.contact}</div>
+          {brand.subtitle && <div className="lh-sub" style={{ fontWeight: 700, color: '#292524' }}>{brand.subtitle}</div>}
+          {brand.contact && <div className="lh-sub">{brand.contact}</div>}
         </div>
+        {brand.astrologerLogo && (
+          <img
+            src={brand.astrologerLogo}
+            alt="Astrologer Logo"
+            className="lh-logo"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        )}
         <div className="lh-page-num">
           {pageLabel}
         </div>

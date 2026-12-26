@@ -182,17 +182,17 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
   if (!req) return null;
 
   const isTa = lang === 'ta';
-  const letterhead = getInitialLetterhead(user, isTa);
+  const isClientUser = user?.role === 'client';
+  const letterhead = getInitialLetterhead(user, isTa, req);
   const astrologerTitle =
     letterhead?.line1 ||
-    user?.astrologerName ||
-    user?.name ||
-    (isTa ? 'ஸ்ரீ ஜிஷ்ணு ஜோதிடம் & வாஸ்து ஆராய்ச்சி மையம்' : 'ASTROJIT VEDIC ASTROLOGY CENTRE');
+    (!isClientUser ? (user?.astrologerName || user?.name) : '') ||
+    (isClientUser ? 'ASTROJIT' : (isTa ? 'ஸ்ரீ ஜிஷ்ணு ஜோதிடம் & வாஸ்து ஆராய்ச்சி மையம்' : 'ASTROJIT VEDIC ASTROLOGY CENTRE'));
   const rawLine2 = letterhead?.line2 || '';
   const astrologerSubTitle =
     rawLine2 && rawLine2 !== 'Authentic Vedic Natal Horoscope Dossier'
       ? rawLine2
-      : user?.name
+      : !isClientUser && user?.name
       ? `${isTa ? 'ஜோதிடர்' : 'Astrologer'}: ${user.name}`
       : '';
   const cleanEnLetterhead = (s = '') =>
@@ -205,7 +205,9 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
           .replace(/தமிழ்நாடு/g, 'Tamil Nadu');
 
   const astrologerAddress = cleanEnLetterhead([letterhead?.address1, letterhead?.address2].filter(Boolean).join(' • '));
-  const astrologerContact = cleanEnLetterhead(letterhead?.phoneEmail || [user?.phone, user?.email].filter(Boolean).join(' | '));
+  const astrologerContact = cleanEnLetterhead(
+    letterhead?.phoneEmail || (!isClientUser ? [user?.phone, user?.email].filter(Boolean).join(' | ') : '')
+  );
   const cleanTitle = cleanEnLetterhead(astrologerTitle);
   const cleanSubTitle = cleanEnLetterhead(astrologerSubTitle);
   const invocationText =
@@ -431,7 +433,7 @@ export default function MatchmakingRequestA4Print({ req, user, lang = 'en', revi
             {astrologerAddress && <div className="text-[11px] text-stone-600">{astrologerAddress}</div>}
             {astrologerContact && <div className="text-[11px] font-mono text-stone-700">{astrologerContact}</div>}
           </div>
-          {(letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo) && (
+          {(letterhead?.astrologerLogo || (!isClientUser && user?.pagerHeader?.astrologerLogo)) && (
             <img
               src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
               alt="Astrologer"

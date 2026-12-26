@@ -221,6 +221,41 @@ function generateToken(user, role) {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
 }
 
+// Resolve a client's referred astrologer (for personalized letterhead branding).
+// Returns null if the client has no astrologer referral (or only generic/company codes),
+// so the frontend cleanly falls back to the official Astrojit default letterhead.
+function buildReferredAstrologerInfo(db, client) {
+  if (!client || !db) return null;
+  const rawCode = String(client.astrologerReferralCode || '').trim().toUpperCase();
+  const isGenericCode = !rawCode || rawCode === 'JIT' || rawCode === 'ASTROJIT' || rawCode === 'NONE';
+  const astroIdCandidates = [
+    client.referredByAstrologerId,
+    client.registeredByAstrologerId,
+    client.defaultAstrologerId,
+  ].filter((id) => id && id !== 'admin-jit');
+
+  const refAstro = (db.astrologers || []).find(
+    (a) =>
+      (astroIdCandidates.length > 0 && astroIdCandidates.includes(a.id)) ||
+      (!isGenericCode && a.referralCode && String(a.referralCode).trim().toUpperCase() === rawCode)
+  );
+  if (!refAstro) return null;
+
+  return {
+    id: refAstro.id,
+    name: refAstro.name || '',
+    mobile: refAstro.mobile || '',
+    phone: refAstro.phone || refAstro.mobile || '',
+    email: refAstro.email || '',
+    city: refAstro.city || '',
+    state: refAstro.state || '',
+    address: refAstro.officeAddress || refAstro.address || '',
+    qualification: refAstro.qualification || refAstro.specialization || '',
+    referralCode: refAstro.referralCode || '',
+    pagerHeader: refAstro.pagerHeader || null,
+  };
+}
+
 // Middleware to authenticate JWT
 function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -793,10 +828,16 @@ app.post('/api/auth/login-otp/verify', (req, res) => {
 
     const token = generateToken(acct, role);
     const { passwordHash: _, ...acctData } = acct;
+    const referredAstrologer = role === 'client' ? buildReferredAstrologerInfo(db, acct) : undefined;
     return res.json({
       message: `${role.charAt(0).toUpperCase() + role.slice(1)} login successful via OTP`,
       token,
-      user: { ...acctData, role, username: acct.username || acct.mobile },
+      user: {
+        ...acctData,
+        role,
+        username: acct.username || acct.mobile,
+        ...(role === 'client' ? { referredAstrologer } : {}),
+      },
     });
   } catch (error) {
     console.error('Verify login OTP error:', error);
@@ -862,6 +903,11 @@ app.post('/api/auth/register/client', (req, res) => {
     const salt = bcrypt.genSaltSync(8);
     const passwordHash = bcrypt.hashSync(password, salt);
 
+    const normalizedRefCode = (astrologerReferralCode || '').trim().toUpperCase();
+    const matchedRefAstro = normalizedRefCode && normalizedRefCode !== 'JIT' && normalizedRefCode !== 'ASTROJIT' && normalizedRefCode !== 'NONE'
+      ? (db.astrologers || []).find((a) => a.referralCode && String(a.referralCode).trim().toUpperCase() === normalizedRefCode)
+      : null;
+
     const newClient = {
       id: 'client-' + uuidv4().substring(0, 8),
       clientCode: 'CLI-' + Math.floor(100000 + Math.random() * 900000),
@@ -887,7 +933,14 @@ app.post('/api/auth/register/client', (req, res) => {
       gotra: (req.body.gotra || '').trim(),
       religion: (req.body.religion || 'Hindu').trim(),
       passwordHash,
-      astrologerReferralCode: (astrologerReferralCode || '').trim().toUpperCase(),
+      astrologerReferralCode: normalizedRefCode,
+      ...(matchedRefAstro
+        ? {
+            referredByAstrologerId: matchedRefAstro.id,
+            referredByAstrologerName: matchedRefAstro.name || '',
+            defaultAstrologerId: matchedRefAstro.id,
+          }
+        : {}),
       createdAt: new Date().toISOString(),
     };
 
@@ -911,7 +964,12 @@ app.post('/api/auth/register/client', (req, res) => {
     return res.status(201).json({
       message: 'Client registered successfully',
       token,
-      user: { ...clientData, role: 'client', username: newClient.username },
+      user: {
+        ...clientData,
+        role: 'client',
+        username: newClient.username,
+        referredAstrologer: buildReferredAstrologerInfo(db, newClient),
+      },
     });
   } catch (error) {
     console.error('Client registration error:', error);
@@ -1175,10 +1233,16 @@ app.post('/api/auth/login', (req, res) => {
         setImmediate(() => { try { writeDb(db); } catch {} });
         const token = generateToken(targetAccount, role);
         const { passwordHash: _, ...acctData } = targetAccount;
+        const referredAstrologer = role === 'client' ? buildReferredAstrologerInfo(db, targetAccount) : undefined;
         return res.json({
           message: `${role.charAt(0).toUpperCase() + role.slice(1)} login successful`,
           token,
-          user: { ...acctData, role, username: targetAccount.username || targetAccount.mobile },
+          user: {
+            ...acctData,
+            role,
+            username: targetAccount.username || targetAccount.mobile,
+            ...(role === 'client' ? { referredAstrologer } : {}),
+          },
         });
       }
 
@@ -1583,10 +1647,16 @@ app.get('/api/auth/me', authenticate, (req, res) => {
   }
 
   if (role === 'client') {
-    const client = db.clients.find((c) => c.mobile === mobile);
+    const client = db.clients.find((c) => c.id === req.user.id || c.mobile === mobile);
     if (!client) return res.status(404).json({ error: 'Client not found' });
     const { passwordHash, ...data } = client;
-    return res.json({ user: { ...data, role: 'client' } });
+    return res.json({
+      user: {
+        ...data,
+        role: 'client',
+        referredAstrologer: buildReferredAstrologerInfo(db, client),
+      },
+    });
   }
 
   if (role === 'astrologer') {
@@ -1626,7 +1696,14 @@ app.put('/api/user/profile', authenticate, (req, res) => {
       db.clients[idx].updatedAt = new Date().toISOString();
       writeDb(db);
       const { passwordHash, ...safeUser } = db.clients[idx];
-      return res.json({ message: 'Profile updated successfully', user: { ...safeUser, role: 'client' } });
+      return res.json({
+        message: 'Profile updated successfully',
+        user: {
+          ...safeUser,
+          role: 'client',
+          referredAstrologer: buildReferredAstrologerInfo(db, db.clients[idx]),
+        },
+      });
     }
 
     if (role === 'astrologer') {
@@ -3120,27 +3197,9 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
       })
       .map((c) => {
         const { passwordHash, ...safeData } = c;
-        const refAstro = (db.astrologers || []).find(
-          (a) =>
-            (c.referredByAstrologerId && a.id === c.referredByAstrologerId) ||
-            (c.registeredByAstrologerId && a.id === c.registeredByAstrologerId) ||
-            (c.defaultAstrologerId && a.id === c.defaultAstrologerId) ||
-            (c.astrologerReferralCode && a.referralCode && a.referralCode.toUpperCase() === String(c.astrologerReferralCode).toUpperCase())
-        );
         return {
           ...safeData,
-          referredAstrologer: refAstro
-            ? {
-                id: refAstro.id,
-                name: refAstro.name || '',
-                mobile: refAstro.mobile || '',
-                email: refAstro.email || '',
-                city: refAstro.city || '',
-                state: refAstro.state || '',
-                qualification: refAstro.qualification || refAstro.specialization || '',
-                pagerHeader: refAstro.pagerHeader || null,
-              }
-            : null,
+          referredAstrologer: buildReferredAstrologerInfo(db, c),
         };
       });
 
@@ -3246,10 +3305,13 @@ app.get('/api/astrologer/referred-clients', authenticate, (req, res) => {
             id: astro.id,
             name: astro.name || '',
             mobile: astro.mobile || '',
+            phone: astro.phone || astro.mobile || '',
             email: astro.email || '',
             city: astro.city || '',
             state: astro.state || '',
+            address: astro.officeAddress || astro.address || '',
             qualification: astro.qualification || astro.specialization || '',
+            referralCode: astro.referralCode || '',
             pagerHeader: astro.pagerHeader || null,
           },
         };
@@ -4440,6 +4502,11 @@ app.post('/api/company/clients', authenticate, (req, res) => {
     const salt = bcrypt.genSaltSync(8);
     const passwordHash = bcrypt.hashSync(rawPassword, salt);
 
+    const normalizedAdminRefCode = String(astrologerReferralCode || '').trim().toUpperCase();
+    const matchedAdminRefAstro = normalizedAdminRefCode && normalizedAdminRefCode !== 'JIT' && normalizedAdminRefCode !== 'ASTROJIT' && normalizedAdminRefCode !== 'NONE'
+      ? (db.astrologers || []).find((a) => a.referralCode && String(a.referralCode).trim().toUpperCase() === normalizedAdminRefCode)
+      : null;
+
     const newClient = {
       id: 'client-' + uuidv4().substring(0, 8),
       clientCode,
@@ -4462,7 +4529,14 @@ app.post('/api/company/clients', authenticate, (req, res) => {
       email: String(email || '').trim(),
       religion: 'Hindu',
       passwordHash,
-      astrologerReferralCode: String(astrologerReferralCode || '').trim().toUpperCase(),
+      astrologerReferralCode: normalizedAdminRefCode,
+      ...(matchedAdminRefAstro
+        ? {
+            referredByAstrologerId: matchedAdminRefAstro.id,
+            referredByAstrologerName: matchedAdminRefAstro.name || '',
+            defaultAstrologerId: matchedAdminRefAstro.id,
+          }
+        : {}),
       registeredBySuperAdmin: true,
       createdAt: new Date().toISOString(),
     };

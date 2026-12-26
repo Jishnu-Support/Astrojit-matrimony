@@ -31,6 +31,7 @@ import { COUNTRIES, GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { API } from '../api';
+import { getInitialLetterhead } from './LetterheadBrandingModal';
 
 function parseInitialTime(timeStr) {
   let raw = timeStr || '21:04:00';
@@ -105,11 +106,18 @@ const SIGN_LABELS_MAP = {
 
 export default function HoroscopePagerView({ initialBirthData, astrologerProfile, onClose }) {
   const { user, setUser } = useAuth();
-  const effectiveProfile = astrologerProfile || user?.pagerHeader || user;
   const [isSavingHeader, setIsSavingHeader] = useState(false);
   const [headerSavedMsg, setHeaderSavedMsg] = useState('');
   const [lang, setLang] = useState('ta'); // 'ta' or 'en'
   const isTa = lang === 'ta';
+  const effectiveProfile = useMemo(() => {
+    if (astrologerProfile) return astrologerProfile;
+    if (user?.role === 'client') {
+      const lh = getInitialLetterhead(user, isTa, initialBirthData);
+      return { pagerHeader: lh, astrologerLogo: lh.astrologerLogo || '' };
+    }
+    return user?.pagerHeader || user;
+  }, [astrologerProfile, user, isTa, initialBirthData]);
   const { theme, isDark } = useTheme();
 
   // Selected Country / State / City state for hierarchical picker
@@ -176,23 +184,23 @@ export default function HoroscopePagerView({ initialBirthData, astrologerProfile
   // Cascading place options
   // Sync profile header changes directly into 1-pager
   useEffect(() => {
-    const prof = astrologerProfile || user?.pagerHeader || user;
+    const prof = effectiveProfile;
     if (prof) {
       const h = prof.pagerHeader || prof;
       if (h.line1 || h.line2 || h.address1 || h.phoneEmail) {
         setData(prev => ({
           ...prev,
           header: {
-            line1: h.line1 || prev.header.line1,
-            line2: h.line2 || prev.header.line2,
-            address1: h.address1 || prev.header.address1,
-            address2: h.address2 !== undefined ? h.address2 : prev.header.address2,
-            phoneEmail: h.phoneEmail || prev.header.phoneEmail
+            line1: h.line1 || '',
+            line2: h.line2 || '',
+            address1: h.address1 || '',
+            address2: h.address2 !== undefined ? h.address2 : '',
+            phoneEmail: h.phoneEmail || ''
           }
         }));
       }
     }
-  }, [user, astrologerProfile]);
+  }, [effectiveProfile]);
 
   const handleSaveHeaderToProfile = async () => {
     try {

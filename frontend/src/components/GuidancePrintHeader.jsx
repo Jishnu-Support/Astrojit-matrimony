@@ -1,66 +1,33 @@
 import React from 'react';
-import { getInitialLetterhead } from './LetterheadBrandingModal';
+import { getInitialLetterhead, buildLetterheadFromReferredAstrologer } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 
 /**
  * Resolve the 1-Pager print header for a client printout:
- * 1. Priority 1: That specific client's referred astrologer (`birthData.referredAstrologer`)
+ * 1. Priority 1: That specific client's referred astrologer (`birthData.referredAstrologer` or logged-in client's `user.referredAstrologer`)
  *    — uses their saved 1-pager header (`pagerHeader`) if configured, else their name/qualification/address/contact.
- * 2. Priority 2: Logged-in astrologer / official letterhead (`getInitialLetterhead(user, isTa)`).
+ * 2. Priority 2: Logged-in astrologer / official Astrojit default letterhead (`getInitialLetterhead(user, isTa, birthData)`).
  */
 export function resolveReferredAstrologerHeader(birthData, user, isTa) {
-  const ref = birthData?.referredAstrologer;
+  const ref =
+    birthData?.referredAstrologer ||
+    (user?.role === 'client' ? user?.referredAstrologer : null);
   if (ref && (ref.name || ref.pagerHeader)) {
-    const ph = ref.pagerHeader || {};
-    const hasCustomPh = Boolean(
-      ph.line1 || ph.line2 || ph.address1 || ph.address2 || ph.phoneEmail || ph.astrologerLogo
-    );
-    if (hasCustomPh) {
-      return {
-        line1: ph.line1 || ref.name || '',
-        line2: ph.line2 || ref.qualification || '',
-        address1: ph.address1 || [ref.city, ref.state].filter(Boolean).join(', '),
-        address2: ph.address2 || '',
-        phoneEmail:
-          ph.phoneEmail ||
-          [ref.mobile ? `+91 ${String(ref.mobile).replace(/^\+?91\s*/, '')}` : '', ref.email]
-            .filter(Boolean)
-            .join(' • '),
-        invocation: ph.invocation || '',
-        astrologerLogo: ph.astrologerLogo || '',
-        referredName: ref.name || ph.line1 || '',
-      };
-    }
-    return {
-      line1: ref.name || '',
-      line2:
-        ref.qualification ||
-        (isTa ? 'பாரம்பரிய வேத ஜோதிட ஆலோசகர்' : 'Vedic Astrology Consultant'),
-      address1: [ref.city, ref.state].filter(Boolean).join(', '),
-      address2: '',
-      phoneEmail: [
-        ref.mobile ? `+91 ${String(ref.mobile).replace(/^\+?91\s*/, '')}` : '',
-        ref.email || '',
-      ]
-        .filter(Boolean)
-        .join(' • '),
-      invocation: '',
-      astrologerLogo: '',
-      referredName: ref.name || '',
-    };
+    return buildLetterheadFromReferredAstrologer(ref, isTa);
   }
 
-  const fallback = getInitialLetterhead(user, isTa) || {};
+  const fallback = getInitialLetterhead(user, isTa, birthData) || {};
+  const isClient = user?.role === 'client';
   return {
-    line1: fallback.line1 || user?.name || 'ASTROJIT VEDIC ASTROLOGY CENTRE',
+    line1: fallback.line1 || (isClient ? 'ASTROJIT' : (user?.name || 'ASTROJIT VEDIC ASTROLOGY CENTRE')),
     line2: fallback.line2 || '',
     address1: fallback.address1 || '',
     address2: fallback.address2 || '',
     phoneEmail: fallback.phoneEmail || '',
     invocation: fallback.invocation || '',
     astrologerLogo: fallback.astrologerLogo || '',
-    referredName: user?.name || fallback.line1 || '',
+    referredName: isClient ? (fallback.line1 || 'ASTROJIT') : (user?.name || fallback.line1 || ''),
   };
 }
 

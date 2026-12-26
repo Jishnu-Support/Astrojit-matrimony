@@ -163,17 +163,17 @@ export default function HoroscopeA4PatrikaPrint({
   const { user } = useAuth();
   const isTa = lang === 'ta';
 
-  const [letterhead, setLetterhead] = useState(() => getInitialLetterhead(user, isTa));
+  const [letterhead, setLetterhead] = useState(() => getInitialLetterhead(user, isTa, birthData));
   const [showLetterheadModal, setShowLetterheadModal] = useState(false);
   const [chartStyle, setChartStyle] = useState(() => birthData?.chartStyle || 'south');
   const canEditLetterhead = user?.role === 'company' || user?.role === 'astrologer';
 
   useEffect(() => {
-    setLetterhead(getInitialLetterhead(user, isTa));
-    const onUpdated = () => setLetterhead(getInitialLetterhead(user, isTa));
+    setLetterhead(getInitialLetterhead(user, isTa, birthData));
+    const onUpdated = () => setLetterhead(getInitialLetterhead(user, isTa, birthData));
     window.addEventListener('astrojit-letterhead-updated', onUpdated);
     return () => window.removeEventListener('astrojit-letterhead-updated', onUpdated);
-  }, [user, isTa]);
+  }, [user, isTa, birthData?.referredAstrologer]);
 
   useEffect(() => {
     if (birthData?.chartStyle) setChartStyle(birthData.chartStyle);
@@ -194,18 +194,18 @@ export default function HoroscopeA4PatrikaPrint({
   const activeYogas = (horoscope?.jathagaYogasSection19Data?.yogas || []).filter(y => y.isPresent).slice(0, 4);
 
   // Header Centre & Astrologer Details
+  const isClientUser = user?.role === 'client';
   const astrologerTitle =
     letterhead?.line1 ||
-    user?.astrologerName ||
-    user?.name ||
-    (isTa ? 'ஸ்ரீ ஜிஷ்ணு ஜோதிடம் & வாஸ்து ஆராய்ச்சி மையம்' : 'Jishnu Astro & Vasthu Research Centre');
+    (!isClientUser ? (user?.astrologerName || user?.name) : '') ||
+    (isClientUser ? 'ASTROJIT' : (isTa ? 'ஸ்ரீ ஜிஷ்ணு ஜோதிடம் & வாஸ்து ஆராய்ச்சி மையம்' : 'Jishnu Astro & Vasthu Research Centre'));
   const rawLine2 = letterhead?.line2 || '';
   const isGenericSubtitle = rawLine2 === 'Authentic Vedic Natal Horoscope Dossier';
   const astrologerSubTitle = (!isGenericSubtitle && rawLine2)
     ? rawLine2
-    : (user?.name ? `${isTa ? 'ஜோதிடர்' : 'Astrologer'}: ${user.name}` : rawLine2);
+    : (!isClientUser && user?.name ? `${isTa ? 'ஜோதிடர்' : 'Astrologer'}: ${user.name}` : '');
   const astrologerAddress = [letterhead?.address1, letterhead?.address2].filter(Boolean).join(' • ');
-  const astrologerContact = letterhead?.phoneEmail || [user?.phone, user?.email].filter(Boolean).join(' | ');
+  const astrologerContact = letterhead?.phoneEmail || (!isClientUser ? [user?.phone, user?.email].filter(Boolean).join(' | ') : '');
   const invocationText = letterhead?.invocation !== undefined
     ? letterhead.invocation
     : (isTa ? 'ஸ்ரீ கணேசாய நமஹ • சுபம்' : 'Sri Ganeshaya Namah');

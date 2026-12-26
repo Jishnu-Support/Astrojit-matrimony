@@ -336,7 +336,7 @@ export default function HoroscopeMultiPagePrint({
   const isTa = lang === 'ta';
   const { user } = useAuth();
 
-  const [letterhead, setLetterhead] = useState(() => getInitialLetterhead(user, isTa));
+  const [letterhead, setLetterhead] = useState(() => getInitialLetterhead(user, isTa, birthData));
   const [companyBranding, setCompanyBranding] = useState({
     companyName: 'AstroJit',
     tagline: 'Authentic Vedic Astrology, Matchmaking & Panchangam Platform',
@@ -354,11 +354,11 @@ export default function HoroscopeMultiPagePrint({
   const [includeDividerSlides, setIncludeDividerSlides] = useState(true);
 
   useEffect(() => {
-    setLetterhead(getInitialLetterhead(user, isTa));
-    const onUpdated = () => setLetterhead(getInitialLetterhead(user, isTa));
+    setLetterhead(getInitialLetterhead(user, isTa, birthData));
+    const onUpdated = () => setLetterhead(getInitialLetterhead(user, isTa, birthData));
     window.addEventListener('astrojit-letterhead-updated', onUpdated);
     return () => window.removeEventListener('astrojit-letterhead-updated', onUpdated);
-  }, [user, isTa]);
+  }, [user, isTa, birthData?.referredAstrologer]);
 
   useEffect(() => {
     let active = true;
@@ -386,18 +386,18 @@ export default function HoroscopeMultiPagePrint({
   }, [horoscopeData, birthData]);
 
   // Letterhead Branding
+  const isClientUser = user?.role === 'client';
   const astrologerTitle =
     letterhead?.line1 ||
-    user?.astrologerName ||
-    user?.name ||
-    (isTa ? 'ஸ்ரீ ஜிஷ்ணு ஜோதிடம் & வாஸ்து ஆராய்ச்சி மையம்' : 'ASTROJIT VEDIC ASTROLOGY CENTRE');
+    (!isClientUser ? (user?.astrologerName || user?.name) : '') ||
+    (isClientUser ? 'ASTROJIT' : (isTa ? 'ஸ்ரீ ஜிஷ்ணு ஜோதிடம் & வாஸ்து ஆராய்ச்சி மையம்' : 'ASTROJIT VEDIC ASTROLOGY CENTRE'));
   const rawLine2 = letterhead?.line2 || '';
   const isGenericSubtitle = rawLine2 === 'Authentic Vedic Natal Horoscope Dossier';
   const astrologerSubTitle = (!isGenericSubtitle && rawLine2)
     ? rawLine2
-    : (user?.name ? `${isTa ? 'ஜோதிடர்' : 'Astrologer'}: ${user.name}` : '');
+    : (!isClientUser && user?.name ? `${isTa ? 'ஜோதிடர்' : 'Astrologer'}: ${user.name}` : '');
   const astrologerAddress = [letterhead?.address1, letterhead?.address2].filter(Boolean).join(' • ');
-  const astrologerContact = letterhead?.phoneEmail || [user?.phone, user?.email].filter(Boolean).join(' | ');
+  const astrologerContact = letterhead?.phoneEmail || (!isClientUser ? [user?.phone, user?.email].filter(Boolean).join(' | ') : '');
   const invocationText = letterhead?.invocation !== undefined
     ? letterhead.invocation
     : (isTa ? '|| ஸ்ரீ கணேசாய நமஹ ||' : '|| OM SRI GANESHAYA NAMAHA ||');
@@ -490,7 +490,7 @@ export default function HoroscopeMultiPagePrint({
                   {isTa ? 'பராசர திருக்கணித முறை • லஹிரி அயனாம்சம்' : 'Parashari Thirukanitha Ephemeris • Lahiri Ayanamsha'}
                 </div>
               </div>
-              {(letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo) && (
+              {(letterhead?.astrologerLogo || (!isClientUser && user?.pagerHeader?.astrologerLogo)) && (
                 <img
                   src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
                   alt="Astrologer Logo"
@@ -644,7 +644,7 @@ export default function HoroscopeMultiPagePrint({
             <div className="border border-[#7A1A22]/60 rounded-sm bg-[#FDFBF7] flex flex-col overflow-hidden">
               <div className="bg-[#7A1A22] text-amber-100 px-2.5 py-1 text-[12.5px] font-black uppercase tracking-wide flex items-center justify-between">
                 <span>{isTa ? 'ஜோதிடர் விவரங்கள்' : 'Astrologer Details'}</span>
-                {(letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo) && (
+                {(letterhead?.astrologerLogo || (!isClientUser && user?.pagerHeader?.astrologerLogo)) && (
                   <img
                     src={letterhead?.astrologerLogo || user?.pagerHeader?.astrologerLogo}
                     alt="Astrologer"

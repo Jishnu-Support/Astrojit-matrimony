@@ -284,7 +284,7 @@ function parseDmyStr(str) {
 export default function MedicalAstrologyView({ horoscope, birthData, lang = 'en' }) {
   const { user } = useAuth();
   const isTa = lang === 'ta';
-  const letterhead = useMemo(() => getInitialLetterhead(user, isTa), [user, isTa]);
+  const letterhead = useMemo(() => getInitialLetterhead(user, isTa, birthData), [user, isTa, birthData?.referredAstrologer]);
   const [systemFilter, setSystemFilter] = useState('all');
   const [isCalculated, setIsCalculated] = useState(false);
 
