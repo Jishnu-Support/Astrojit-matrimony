@@ -5174,12 +5174,40 @@ app.get('/api/company/backup', authenticate, (req, res) => {
   });
 });
 
+// Shared photo normalizer across all Matrimony endpoints so primaryPhotoUrl, photoUrl, and primaryPhoto always stay in sync
+function isValidMatrimonyPhotoStr(val) {
+  if (typeof val !== 'string') return false;
+  return /^(data:image\/|https?:\/\/|\/)/i.test(val.trim());
+}
+
+function resolveCanonicalMatrimonyPhoto(obj = {}) {
+  const candidates = [
+    obj.primaryPhotoUrl,
+    obj.photoUrl,
+    obj.primaryPhoto,
+    ...(Array.isArray(obj.photoGallery) ? obj.photoGallery : []),
+  ];
+  const hit = candidates.find(isValidMatrimonyPhotoStr);
+  return hit ? hit.trim() : '';
+}
+
+function normalizeMatrimonyPhotoFields(profile) {
+  if (!profile || typeof profile !== 'object') return profile;
+  const canonical = resolveCanonicalMatrimonyPhoto(profile);
+  return {
+    ...profile,
+    primaryPhotoUrl: canonical,
+    photoUrl: canonical,
+    primaryPhoto: canonical,
+  };
+}
+
 // Company Admin & Super Admin: Matrimony Profiles Management
 app.get('/api/company/matrimony', authenticate, (req, res) => {
   const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;
   const { db } = authCtx;
-  res.json(db.matrimonyProfiles || []);
+  res.json((db.matrimonyProfiles || []).map(normalizeMatrimonyPhotoFields));
 });
 
 // Company Admin & Super Admin: Toggle Matrimony Profile Verification (Blue Tick)
@@ -5375,7 +5403,7 @@ function sanitizeMatrimonyProfileForViewer(p, db, viewerUser) {
   const matrimonyId = p.matrimonyId || p.id;
   const starNakshatra = p.starNakshatra || p.nakshatra || '';
   const rasiMoonSign = p.rasiMoonSign || p.rasi || '';
-  const primaryPhotoUrl = p.primaryPhotoUrl || p.photoUrl || '';
+  const primaryPhotoUrl = resolveCanonicalMatrimonyPhoto(p);
   const completeness = p.completenessScore || (p.account && p.account.completenessPercentage) || calculateMatrimonyCompleteness(p);
 
   const safeContact = p.contact
@@ -5393,6 +5421,8 @@ function sanitizeMatrimonyProfileForViewer(p, db, viewerUser) {
     starNakshatra,
     rasiMoonSign,
     primaryPhotoUrl,
+    photoUrl: primaryPhotoUrl,
+    primaryPhoto: primaryPhotoUrl,
     completenessScore: completeness,
     contactUnlocked: canSeeContact,
     mobile: canSeeContact ? rawMobile : maskPhoneStr(rawMobile),
@@ -5429,7 +5459,7 @@ app.get('/api/matrimony/my-profile', authenticate, (req, res) => {
     }
 
     if (myProfile) {
-      return res.json({ hasProfile: true, profile: myProfile });
+      return res.json({ hasProfile: true, profile: normalizeMatrimonyPhotoFields(myProfile) });
     }
     return res.json({ hasProfile: false, profile: null });
   } catch (error) {
@@ -5931,7 +5961,9 @@ app.post('/api/matrimony/register-profile', authenticate, (req, res) => {
       contactVisibility: body.contactVisibility || 'Public',
 
       // 11. Profile Photos & Documents
-      primaryPhotoUrl: body.primaryPhotoUrl || `https://images.unsplash.com/photo-${body.gender === 'Bride' || body.gender === 'Female' ? '1534528741775-53994a69daeb' : '1507003211169-0a1dd7228f2d'}?w=400&fit=crop`,
+      primaryPhotoUrl: resolveCanonicalMatrimonyPhoto(body),
+      photoUrl: resolveCanonicalMatrimonyPhoto(body),
+      primaryPhoto: resolveCanonicalMatrimonyPhoto(body),
       photoPrivacy: body.photoPrivacy || 'Public',
       photoGallery: body.photoGallery || [],
       educationCertificateUrl: body.educationCertificateUrl || '',
@@ -5998,6 +6030,25 @@ app.put('/api/matrimony/profiles/:id', authenticate, (req, res) => {
       ...safeBody,
       updatedAt: new Date().toISOString(),
     };
+    const photoFieldProvided =
+      safeBody.photoUrl !== undefined ||
+      safeBody.primaryPhotoUrl !== undefined ||
+      safeBody.primaryPhoto !== undefined;
+    if (photoFieldProvided) {
+      const nextPhoto = resolveCanonicalMatrimonyPhoto({
+        primaryPhotoUrl: safeBody.primaryPhotoUrl ?? safeBody.photoUrl ?? safeBody.primaryPhoto,
+        photoUrl: safeBody.photoUrl ?? safeBody.primaryPhotoUrl ?? safeBody.primaryPhoto,
+        primaryPhoto: safeBody.primaryPhoto ?? safeBody.photoUrl ?? safeBody.primaryPhotoUrl,
+      });
+      updated.primaryPhotoUrl = nextPhoto;
+      updated.photoUrl = nextPhoto;
+      updated.primaryPhoto = nextPhoto;
+    } else {
+      const canonical = resolveCanonicalMatrimonyPhoto(updated);
+      updated.primaryPhotoUrl = canonical;
+      updated.photoUrl = canonical;
+      updated.primaryPhoto = canonical;
+    }
     if (updated.dob) {
       updated.age = calculateMatrimonyAge(updated.dob);
     }
@@ -6444,8 +6495,9 @@ app.post('/api/company/matrimony/direct-register', authenticate, (req, res) => {
       aboutMe: body.aboutMe || '',
       mobile,
       contact: { mobile, whatsapp: body.whatsapp || mobile },
-      photoUrl: body.photoUrl || '',
-      primaryPhoto: body.photoUrl || '',
+      primaryPhotoUrl: resolveCanonicalMatrimonyPhoto(body),
+      photoUrl: resolveCanonicalMatrimonyPhoto(body),
+      primaryPhoto: resolveCanonicalMatrimonyPhoto(body),
       photoPrivacy: body.photoPrivacy || 'public', // 'public' | 'blur_until_accepted'
       contactPrivacy: body.contactPrivacy || 'accepted_or_unlocked', // 'public' | 'accepted_or_unlocked'
       status: 'active', // 'active' | 'paused' | 'married' | 'suspended'

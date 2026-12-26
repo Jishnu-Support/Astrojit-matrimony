@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Heart, ShieldCheck, Sparkles, Users, Eye, Lock, Unlock, Plus, X,
   CheckCircle2, AlertTriangle, ExternalLink, Copy, Send, Star, Settings2,
-  BarChart3, Flag, RefreshCw
+  BarChart3, Flag, RefreshCw, Camera
 } from 'lucide-react';
 import { API } from '../api';
 import GlobalCitySearchInput from './GlobalCitySearchInput';
@@ -606,6 +606,66 @@ export default function MatrimonySuperAdminSuite({
                       <option value="public">Visible to Verified Members</option>
                     </select>
                   </label>
+                </div>
+
+                <div className="p-3 rounded-xl border border-dashed border-rose-200 dark:border-stone-700 bg-rose-50/40 dark:bg-stone-900/40 flex flex-wrap items-center gap-3">
+                  {form.photoUrl ? (
+                    <img
+                      src={form.photoUrl}
+                      alt="Preview"
+                      className="w-14 h-14 rounded-xl object-cover object-top border border-rose-300 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-xl bg-white dark:bg-stone-900 border border-slate-200 dark:border-stone-700 flex items-center justify-center text-slate-400 shrink-0">
+                      <Camera className="w-5 h-5 text-rose-400" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-[180px] flex flex-wrap items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>{form.photoUrl ? 'Change Profile Photo' : 'Upload Profile Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const img = new Image();
+                            img.onload = () => {
+                              const maxDim = 640;
+                              let w = img.width;
+                              let h = img.height;
+                              if (w > maxDim || h > maxDim) {
+                                const ratio = Math.min(maxDim / w, maxDim / h);
+                                w = Math.round(w * ratio);
+                                h = Math.round(h * ratio);
+                              }
+                              const canvas = document.createElement('canvas');
+                              canvas.width = w;
+                              canvas.height = h;
+                              canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                              setForm((prev) => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.82) }));
+                            };
+                            img.src = reader.result;
+                          };
+                          reader.readAsDataURL(file);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {form.photoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, photoUrl: '' }))}
+                        className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-stone-700 text-xs font-bold text-slate-600 dark:text-stone-300 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4 pt-1">

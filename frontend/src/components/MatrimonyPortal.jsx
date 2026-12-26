@@ -16,6 +16,7 @@ import MarriageBiodataModal from './MarriageBiodataModal';
 import AdBannerSlot from './AdBannerSlot';
 import AstrologerConsultationModal from './AstrologerConsultationModal';
 import GlobalCitySearchInput from './GlobalCitySearchInput';
+import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
 
 const NAKSHATRA_OPTIONS = [
   'Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra',
@@ -1382,9 +1383,10 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                     <div>
                       <div className="relative h-56 sm:h-64 bg-slate-100 dark:bg-stone-800/80 overflow-hidden">
                         <img
-                          src={p.primaryPhotoUrl || p.photoUrl || (isBride ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&fit=crop' : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500&fit=crop')}
+                          src={getMatrimonyPhoto(p)}
+                          onError={handleMatrimonyPhotoError(p)}
                           alt={p.name}
-                          className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${blurPhoto ? 'blur-md scale-110' : ''}`}
+                          className={`w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 ${blurPhoto ? 'blur-md scale-110' : ''}`}
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/20" />
 
@@ -3998,9 +4000,10 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                       <div key={s.id} className="p-3 bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 rounded-2xl flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <img
-                            src={prof.primaryPhotoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fit=crop'}
+                            src={getMatrimonyPhoto(prof)}
+                            onError={handleMatrimonyPhotoError(prof)}
                             alt={prof.name}
-                            className="w-12 h-12 rounded-xl object-cover"
+                            className="w-12 h-12 rounded-xl object-cover object-top"
                           />
                           <div>
                             <h4 className="font-bold text-slate-900 dark:text-stone-100 text-xs">{prof.name}</h4>
@@ -4579,9 +4582,10 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
             <div className="space-y-3 text-xs">
               <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/40 rounded-2xl flex items-center gap-3">
                 <img
-                  src={contactModal.profile.primaryPhotoUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&fit=crop'}
+                  src={getMatrimonyPhoto(contactModal.profile)}
+                  onError={handleMatrimonyPhotoError(contactModal.profile)}
                   alt={contactModal.profile.name}
-                  className="w-12 h-12 rounded-xl object-cover"
+                  className="w-12 h-12 rounded-xl object-cover object-top"
                 />
                 <div>
                   <h4 className="font-black text-slate-900 dark:text-stone-100 text-sm">{contactModal.profile.name}</h4>

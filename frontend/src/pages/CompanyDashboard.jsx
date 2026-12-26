@@ -32,6 +32,7 @@ import MarriageGuidanceView from '../components/MarriageGuidanceView';
 import VastuShastramView from '../components/VastuShastramView';
 import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
 import MatrimonySuperAdminSuite from '../components/MatrimonySuperAdminSuite';
+import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
 import AdminPlanAssignModal from '../components/AdminPlanAssignModal';
 import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import AstrologyLibrary from '../components/AstrologyLibrary';
@@ -2265,7 +2266,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           const isVerified = Boolean(p.isVerified || p.account?.isVerified);
                           const isGroom = (p.profileType || p.gender || '').toLowerCase().includes('groom') || p.gender === 'male';
                           const displayName = p.fullName || p.name || 'Candidate';
-                          const photo = p.photoUrl || p.primaryPhoto || (isGroom ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150' : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150');
+                          const photo = getMatrimonyPhoto(p);
 
                           return (
                             <tr key={p.id} className="hover:bg-rose-50/30 transition-colors">
@@ -2273,8 +2274,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                 <div className="flex items-center gap-2.5">
                                   <img
                                     src={photo}
+                                    onError={handleMatrimonyPhotoError(p)}
                                     alt={displayName}
-                                    className="w-10 h-10 rounded-full object-cover border border-rose-200 dark:border-rose-800/50 shrink-0"
+                                    className="w-10 h-10 rounded-full object-cover object-top border border-rose-200 dark:border-rose-800/50 shrink-0"
                                   />
                                   <div>
                                     <div className="flex items-center gap-1.5">
@@ -2446,9 +2448,10 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     <div className="bg-gradient-to-r from-rose-600 to-rose-700 text-white p-4 sm:p-5 flex justify-between items-start">
                       <div className="flex items-center gap-3">
                         <img
-                          src={selectedMatrimonyProfile.photoUrl || selectedMatrimonyProfile.primaryPhoto || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150'}
+                          src={getMatrimonyPhoto(selectedMatrimonyProfile)}
+                          onError={handleMatrimonyPhotoError(selectedMatrimonyProfile)}
                           alt={selectedMatrimonyProfile.fullName || selectedMatrimonyProfile.name}
-                          className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-md shrink-0"
+                          className="w-14 h-14 rounded-full object-cover object-top border-2 border-white shadow-md shrink-0"
                         />
                         <div>
                           <div className="flex items-center gap-2">

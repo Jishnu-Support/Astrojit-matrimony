@@ -16,6 +16,7 @@ import MarriageBiodataModal from '../components/MarriageBiodataModal';
 import { formatNakshatra, formatRasi, formatDosha, formatMaritalStatus } from '../matrimonyLocalization';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 import { lookupCoordinates } from '../data/geoCoordinates';
+import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
 
 export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPublicEnabled = false }) {
   const { lang, setLanguage, t } = useLang();
@@ -503,9 +504,10 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
                     {/* Candidate Photo */}
                     <div className="relative w-36 h-48 sm:w-44 sm:h-56 rounded-2xl overflow-hidden shrink-0 shadow-lg border border-slate-200 dark:border-stone-700 group mx-auto sm:mx-0">
                       <img
-                        src={myProfileData.photoUrl || myProfileData.primaryPhotoUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&fit=crop'}
+                        src={getMatrimonyPhoto(myProfileData)}
+                        onError={handleMatrimonyPhotoError(myProfileData)}
                         alt={myProfileData.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
                       />
                       <div className="absolute top-2 left-2 bg-rose-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full shadow-xs">
                         {myProfileData.profileType === 'Bride' ? tr('Bride', 'மணமகள்', 'ವಧು', 'वधू') : tr('Groom', 'மணமகன்', 'ವರ', 'वर')}

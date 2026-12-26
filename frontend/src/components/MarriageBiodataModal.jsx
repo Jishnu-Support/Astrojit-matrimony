@@ -6,6 +6,7 @@ import { printElementById } from '../utils/printHelper';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 import { lookupCoordinates } from '../data/geoCoordinates';
+import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
 
 const SOUTH_INDIAN_GRID = [
   { row: 0, col: 0, rasi: 11, ta: 'மீனம்', en: 'Pis' },
@@ -157,8 +158,8 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
   };
 
   const displayName = profile.fullName || profile.name || 'Candidate';
-  const isGroom = (profile.profileType || profile.gender || '').toLowerCase().includes('groom') || profile.gender === 'male';
-  const photo = profile.photoUrl || profile.primaryPhoto || (isGroom ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400' : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400');
+  const isGroom = (profile.profileType || profile.gender || '').toLowerCase().includes('groom') || String(profile.gender || '').toLowerCase() === 'male';
+  const photo = getMatrimonyPhoto(profile);
 
   const liveSummary = horoscopeData?.summary || null;
   const liveStarEn = liveSummary && typeof liveSummary.moonNak === 'number' ? NAKSHATRAS[liveSummary.moonNak]?.en : null;
@@ -286,7 +287,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
           {/* Top Profile Summary Card with Photo */}
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 bg-white p-4 rounded-xl border border-amber-200 shadow-2xs">
             <div className="w-32 h-40 sm:w-36 sm:h-44 rounded-xl overflow-hidden border-2 border-amber-400 shadow-md shrink-0 bg-slate-100">
-              <img src={photo} alt={displayName} className={`w-full h-full object-cover ${shouldBlurPhoto ? 'blur-md scale-110' : ''}`} />
+              <img src={photo} onError={handleMatrimonyPhotoError(profile)} alt={displayName} className={`w-full h-full object-cover object-top ${shouldBlurPhoto ? 'blur-md scale-110' : ''}`} />
             </div>
 
             <div className="flex-1 space-y-1.5 text-center sm:text-left">

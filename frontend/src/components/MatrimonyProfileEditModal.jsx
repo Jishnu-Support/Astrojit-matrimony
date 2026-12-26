@@ -16,6 +16,7 @@ import {
 } from '../matrimonyLocalization';
 import { NAK_TO_RASIS } from '../utils/nakshatraRasiMap';
 import GlobalCitySearchInput from './GlobalCitySearchInput';
+import { getMatrimonyPhoto, handleMatrimonyPhotoError, isValidMatrimonyPhotoSrc } from '../utils/matrimonyPhoto';
 
 const NAKSHATRA_KEYS = Object.keys(NAKSHATRA_MAP);
 const CANONICAL_RASIS = [
@@ -87,7 +88,7 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
       physicalStatus: p.physicalStatus || 'Normal',
       bloodGroup: p.bloodGroup || '',
       aboutMe: p.aboutMe || '',
-      photoUrl: p.photoUrl || p.primaryPhotoUrl || '',
+      photoUrl: [p.primaryPhotoUrl, p.photoUrl, p.primaryPhoto].find(isValidMatrimonyPhotoSrc) || '',
 
       // Horoscope
       starNakshatra: p.nakshatra || p.starNakshatra || '',
@@ -199,9 +200,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
         return;
       }
 
-      // Prepare payload maintaining consistency
+      // Prepare payload maintaining consistency across all photo & astro aliases
+      const syncedPhoto = isValidMatrimonyPhotoSrc(formData.photoUrl) ? formData.photoUrl.trim() : '';
       const payload = {
         ...formData,
+        photoUrl: syncedPhoto,
+        primaryPhotoUrl: syncedPhoto,
+        primaryPhoto: syncedPhoto,
         dobTime: formData.birthTime,
         dobPlace: formData.birthPlace,
         pob: formData.birthPlace,
@@ -356,17 +361,68 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                   <div className="relative w-20 h-24 sm:w-24 sm:h-28 rounded-2xl overflow-hidden shrink-0 border-2 border-rose-400 shadow-md">
                     <img
-                      src={formData.photoUrl}
+                      src={getMatrimonyPhoto({ ...profile, primaryPhotoUrl: formData.photoUrl, photoUrl: formData.photoUrl })}
+                      onError={handleMatrimonyPhotoError(profile)}
                       alt={formData.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-top"
                     />
                   </div>
                   <div className="flex-1 space-y-2 w-full">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-bold cursor-pointer shadow-xs transition">
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>{tr('Upload / Change Photo', 'புகைப்படம் பதிவேற்று / மாற்று', 'ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ', 'फोटो अपलोड / बदलें')}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              const img = new Image();
+                              img.onload = () => {
+                                const maxDim = 640;
+                                let w = img.width;
+                                let h = img.height;
+                                if (w > maxDim || h > maxDim) {
+                                  const ratio = Math.min(maxDim / w, maxDim / h);
+                                  w = Math.round(w * ratio);
+                                  h = Math.round(h * ratio);
+                                }
+                                const canvas = document.createElement('canvas');
+                                canvas.width = w;
+                                canvas.height = h;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(img, 0, 0, w, h);
+                                handleChange('photoUrl', canvas.toDataURL('image/jpeg', 0.82));
+                              };
+                              img.src = reader.result;
+                            };
+                            reader.readAsDataURL(file);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      {formData.photoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => handleChange('photoUrl', '')}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-rose-50 text-slate-600 dark:text-stone-300 text-xs font-bold cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>{tr('Remove', 'நீக்கு')}</span>
+                        </button>
+                      )}
+                    </div>
                     <input
-                      type="url"
-                      value={formData.photoUrl}
+                      type="text"
+                      value={formData.photoUrl.startsWith('data:image/') ? '' : formData.photoUrl}
                       onChange={(e) => handleChange('photoUrl', e.target.value)}
-                      placeholder="https://..."
+                      placeholder={formData.photoUrl.startsWith('data:image/')
+                        ? tr('Uploaded photo ready (or paste image URL to replace)', 'பதிவேற்றிய புகைப்படம் தயார் (அல்லது URL ஒட்டவும்)')
+                        : 'https://... (optional image URL)'}
                       className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:outline-hidden focus:ring-2 focus:ring-rose-400"
                     />
                     <div className="flex flex-wrap items-center gap-2">
@@ -381,7 +437,7 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                           className="w-7 h-7 rounded-full overflow-hidden border border-slate-300 dark:border-stone-600 hover:scale-110 transition-transform cursor-pointer"
                           title={av.label}
                         >
-                          <img src={av.url} alt={av.label} className="w-full h-full object-cover" />
+                          <img src={av.url} alt={av.label} className="w-full h-full object-cover object-top" />
                         </button>
                       ))}
                     </div>
