@@ -5289,73 +5289,174 @@ function calculateMatrimonyCompleteness(profile) {
   return Math.min(100, Math.round((filled / fields.length) * 100));
 }
 
+// Optional JWT decoder for public-or-authenticated read routes (e.g., masked vs unlocked contacts)
+function tryDecodeBearerUser(req) {
+  const authHeader = req.headers?.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  try {
+    return jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
+  } catch {
+    return null;
+  }
+}
+
+function isMatrimonyProfileOwner(profile, user) {
+  if (!profile || !user) return false;
+  if (user.role === 'company') return true;
+  if (user.id && (
+    profile.clientId === user.id ||
+    profile.userId === user.id ||
+    profile.account?.createdById === user.id
+  )) {
+    return true;
+  }
+  const userMob = String(user.mobile || '').replace(/\D/g, '').slice(-10);
+  if (!userMob) return false;
+  const candidateMobs = [
+    profile.mobile,
+    profile.loginMobile,
+    profile.createdByMobile,
+    profile.contact?.mobile,
+  ].map((m) => String(m || '').replace(/\D/g, '').slice(-10)).filter(Boolean);
+  return candidateMobs.includes(userMob);
+}
+
+function canViewerSeeMatrimonyContact(profile, db, viewerUser) {
+  if (!profile) return false;
+  if (viewerUser && isMatrimonyProfileOwner(profile, viewerUser)) return true;
+
+  const vis = String(profile.contactPrivacy || profile.contactVisibility || profile.contact?.visibility || 'accepted_or_unlocked').toLowerCase();
+  if (vis === 'public') return true;
+
+  if (!viewerUser?.id) return false;
+  const pIds = new Set([profile.id, profile.matrimonyId].filter(Boolean));
+
+  const hasUnlock = (db.matrimonyUnlocks || []).some(
+    (u) => u.viewerId === viewerUser.id && pIds.has(u.profileId)
+  );
+  if (hasUnlock) return true;
+
+  // Check if viewer owns a profile that has an accepted mutual interest with this profile
+  const viewerProfileIds = new Set(
+    (db.matrimonyProfiles || [])
+      .filter((p) => isMatrimonyProfileOwner(p, viewerUser))
+      .flatMap((p) => [p.id, p.matrimonyId])
+      .filter(Boolean)
+  );
+  const hasAcceptedInterest = (db.matrimonyInterests || []).some((i) => {
+    if (i.status !== 'accepted') return false;
+    const touchesTarget = pIds.has(i.fromProfileId) || pIds.has(i.toProfileId);
+    if (!touchesTarget) return false;
+    return viewerProfileIds.has(i.fromProfileId) || viewerProfileIds.has(i.toProfileId) || i.fromUserId === viewerUser.id;
+  });
+  return hasAcceptedInterest;
+}
+
+function maskPhoneStr(num) {
+  const s = String(num || '').trim();
+  if (!s) return '';
+  if (s.length >= 10) return s.replace(/(\d{3})\d{4}(\d{3})/, '$1****$2');
+  return '******';
+}
+
+function maskEmailStr(email) {
+  const s = String(email || '').trim();
+  const at = s.indexOf('@');
+  if (at <= 1) return s ? '***' : '';
+  return `${s[0]}***${s.slice(at)}`;
+}
+
+function sanitizeMatrimonyProfileForViewer(p, db, viewerUser) {
+  const canSeeContact = canViewerSeeMatrimonyContact(p, db, viewerUser);
+  const rawMobile = p.mobile || (p.contact && p.contact.mobile) || '';
+  const rawAltMobile = p.altMobile || '';
+  const rawWa = p.whatsappNumber || (p.contact && p.contact.whatsapp) || rawMobile;
+  const rawEmail = p.email || (p.contact && p.contact.email) || '';
+  const matrimonyId = p.matrimonyId || p.id;
+  const starNakshatra = p.starNakshatra || p.nakshatra || '';
+  const rasiMoonSign = p.rasiMoonSign || p.rasi || '';
+  const primaryPhotoUrl = p.primaryPhotoUrl || p.photoUrl || '';
+  const completeness = p.completenessScore || (p.account && p.account.completenessPercentage) || calculateMatrimonyCompleteness(p);
+
+  const safeContact = p.contact
+    ? {
+        ...p.contact,
+        mobile: canSeeContact ? (p.contact.mobile || rawMobile) : maskPhoneStr(p.contact.mobile || rawMobile),
+        whatsapp: canSeeContact ? (p.contact.whatsapp || rawWa) : maskPhoneStr(p.contact.whatsapp || rawWa),
+        email: canSeeContact ? (p.contact.email || rawEmail) : maskEmailStr(p.contact.email || rawEmail),
+      }
+    : undefined;
+
+  return {
+    ...p,
+    matrimonyId,
+    starNakshatra,
+    rasiMoonSign,
+    primaryPhotoUrl,
+    completenessScore: completeness,
+    contactUnlocked: canSeeContact,
+    mobile: canSeeContact ? rawMobile : maskPhoneStr(rawMobile),
+    altMobile: canSeeContact ? rawAltMobile : maskPhoneStr(rawAltMobile),
+    whatsappNumber: canSeeContact ? rawWa : maskPhoneStr(rawWa),
+    email: canSeeContact ? rawEmail : maskEmailStr(rawEmail),
+    loginMobile: canSeeContact ? (p.loginMobile || rawMobile) : maskPhoneStr(p.loginMobile || rawMobile),
+    ...(safeContact ? { contact: safeContact } : {}),
+  };
+}
+
 // Check if user has an existing registered matrimony profile
-app.get('/api/matrimony/my-profile', (req, res) => {
+app.get('/api/matrimony/my-profile', authenticate, (req, res) => {
   try {
     const db = readDb();
     const profiles = db.matrimonyProfiles || [];
-    let queryMobile = req.query.mobile;
-    let queryClientId = req.query.clientId;
-
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      try {
-        const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
-        queryMobile = queryMobile || decoded.mobile;
-        queryClientId = queryClientId || decoded.id;
-      } catch (e) {}
-    }
+    const isCompany = req.user?.role === 'company';
+    const queryMobile = isCompany && req.query.mobile ? String(req.query.mobile).trim() : (req.user?.mobile || '');
+    const queryClientId = isCompany && req.query.clientId ? String(req.query.clientId).trim() : (req.user?.id || '');
+    const cleanQueryMob = String(queryMobile || '').replace(/\D/g, '').slice(-10);
 
     let myProfile = null;
-    if (queryClientId || queryMobile) {
-      myProfile = profiles.find(p => 
-        (queryClientId && (p.clientId === queryClientId || p.id === queryClientId)) ||
-        (queryMobile && (p.mobile === queryMobile || p.loginMobile === queryMobile || p.createdByMobile === queryMobile))
-      );
+    if (queryClientId || cleanQueryMob) {
+      myProfile = profiles.find((p) => {
+        if (queryClientId && (p.clientId === queryClientId || p.userId === queryClientId || p.id === queryClientId)) return true;
+        if (cleanQueryMob) {
+          const pMobs = [p.mobile, p.loginMobile, p.createdByMobile, p.contact?.mobile]
+            .map((m) => String(m || '').replace(/\D/g, '').slice(-10))
+            .filter(Boolean);
+          if (pMobs.includes(cleanQueryMob)) return true;
+        }
+        return false;
+      });
     }
 
     if (myProfile) {
       return res.json({ hasProfile: true, profile: myProfile });
-    } else {
-      return res.json({ hasProfile: false, profile: null });
     }
+    return res.json({ hasProfile: false, profile: null });
   } catch (error) {
     res.status(500).json({ error: 'Failed to check matrimony profile status' });
   }
 });
 
-// Matrimony Autofill Sources: Provides logged-in client + saved family members with live horoscope computation
-app.get('/api/matrimony/autofill-sources', (req, res) => {
+// Matrimony Autofill Sources: Provides logged-in client + own saved family members
+app.get('/api/matrimony/autofill-sources', authenticate, (req, res) => {
   try {
     const db = readDb();
+    const userRole = req.user?.role || '';
+    const isCompany = userRole === 'company';
+    const isAstrologer = userRole === 'astrologer';
+
     let client = null;
-
-    // 1. Try JWT
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      try {
-        const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
-        client = db.clients.find(c => c.id === decoded.id || c.mobile === decoded.mobile);
-        if (!client && decoded.role === 'company') {
-          const admin = resolveCompanyActor(db, decoded);
-          if (admin) client = sanitizeCompanyAdmin(admin);
-        }
-      } catch (e) {
-        // ignore token error
-      }
+    if (isCompany && req.query.clientId) {
+      client = (db.clients || []).find((c) => c.id === req.query.clientId);
+    } else if (isCompany && req.query.mobile) {
+      client = (db.clients || []).find((c) => c.mobile === String(req.query.mobile).trim());
     }
-
-    // 2. Query param fallback or default seed client
-    if (!client && req.query.clientId) {
-      client = db.clients.find(c => c.id === req.query.clientId);
+    if (!client) {
+      client = (db.clients || []).find((c) => c.id === req.user.id || (req.user.mobile && c.mobile === req.user.mobile));
     }
-    if (!client && req.query.mobile) {
-      client = db.clients.find(c => c.mobile === req.query.mobile.trim());
-    }
-
-    // 3. Fallback to existing client in db if available
-    if (!client && db.clients && db.clients.length > 0) {
-      client = db.clients[0];
+    if (!client && isCompany) {
+      const admin = resolveCompanyActor(db, req.user);
+      if (admin) client = sanitizeCompanyAdmin(admin);
     }
 
     let clientData = null;
@@ -5373,8 +5474,9 @@ app.get('/api/matrimony/autofill-sources', (req, res) => {
         city: client.city || (client.dobPlace ? client.dobPlace.split(',')[0].trim() : ''),
         nativePlace: client.nativePlace || client.city || client.dobPlace || '',
         currentResidence: client.currentResidence || client.city || client.dobPlace || '',
-        lat: client.lat || client.latitude,
-        lon: client.lon || client.longitude,
+        lat: client.lat ?? client.latitude,
+        lon: client.lon ?? client.longitude,
+        utcOffset: client.utcOffset,
         fatherName: client.fatherName || '',
         motherName: client.motherName || '',
         mobile: client.mobile || '',
@@ -5392,15 +5494,33 @@ app.get('/api/matrimony/autofill-sources', (req, res) => {
       };
     }
 
-    // Process Family Members
-    const familyMembers = (db.familyMembers || []).map(fm => ({
-      ...fm,
-      age: fm.age || calculateMatrimonyAge(fm.dob),
-      horoscope: fm.horoscope || null,
-    }));
+    // Scope family members to caller's account (company sees all)
+    const familyMembers = (db.familyMembers || [])
+      .filter((fm) => isCompany || fm.clientId === req.user.id || fm.ownerId === req.user.id)
+      .map((fm) => ({
+        ...fm,
+        age: fm.age || calculateMatrimonyAge(fm.dob),
+        horoscope: fm.horoscope || null,
+      }));
 
-    // Registered clients list for quick selection
-    const clientsList = (db.clients || []).map(c => ({
+    // Only expose client directory to Company Admins or Astrologers (scoped to astrologer's own clients)
+    let visibleClients = [];
+    if (isCompany) {
+      visibleClients = db.clients || [];
+    } else if (isAstrologer) {
+      const currentAstro = (db.astrologers || []).find((a) => a.id === req.user.id || a.mobile === req.user.mobile);
+      if (currentAstro) {
+        visibleClients = (db.clients || []).filter((c) => (
+          c.registeredByAstrologerId === currentAstro.id ||
+          c.referredByAstrologerId === currentAstro.id ||
+          c.defaultAstrologerId === currentAstro.id ||
+          (currentAstro.referralCode && c.astrologerReferralCode &&
+            c.astrologerReferralCode.toUpperCase() === currentAstro.referralCode.toUpperCase())
+        ));
+      }
+    }
+
+    const clientsList = visibleClients.map((c) => ({
       id: c.id,
       name: c.name,
       mobile: c.mobile,
@@ -5408,6 +5528,11 @@ app.get('/api/matrimony/autofill-sources', (req, res) => {
       dob: c.dob,
       dobTime: c.dobTime,
       dobPlace: c.dobPlace || c.city,
+      lat: c.lat ?? c.latitude,
+      lon: c.lon ?? c.longitude,
+      utcOffset: c.utcOffset,
+      state: c.state || '',
+      country: c.country || '',
       fatherName: c.fatherName,
       motherName: c.motherName,
       caste: c.caste,
@@ -5426,17 +5551,21 @@ app.get('/api/matrimony/autofill-sources', (req, res) => {
   }
 });
 
-// Family Members CRUD
-app.get('/api/matrimony/family-members', (req, res) => {
+// Family Members CRUD (authenticated & scoped to caller)
+app.get('/api/matrimony/family-members', authenticate, (req, res) => {
   try {
     const db = readDb();
-    res.json(db.familyMembers || []);
+    const isCompany = req.user?.role === 'company';
+    const list = (db.familyMembers || []).filter(
+      (fm) => isCompany || fm.clientId === req.user.id || fm.ownerId === req.user.id
+    );
+    res.json(list);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch family members' });
   }
 });
 
-app.post('/api/matrimony/family-members', (req, res) => {
+app.post('/api/matrimony/family-members', authenticate, (req, res) => {
   try {
     const db = readDb();
     if (!db.familyMembers) db.familyMembers = [];
@@ -5448,6 +5577,9 @@ app.post('/api/matrimony/family-members', (req, res) => {
       dob,
       dobTime,
       dobPlace,
+      lat,
+      lon,
+      utcOffset,
       fatherName,
       motherName,
       mobile,
@@ -5464,7 +5596,8 @@ app.post('/api/matrimony/family-members', (req, res) => {
 
     const newFm = {
       id: 'fm-' + uuidv4().substring(0, 8),
-      clientId: req.body.clientId || (db.clients[0] ? db.clients[0].id : ''),
+      clientId: req.user?.role === 'company' && req.body.clientId ? req.body.clientId : req.user.id,
+      ownerId: req.user.id,
       relation,
       name,
       gender: gender || (relation === 'Sister' || relation === 'Daughter' || relation === 'Mother' ? 'Bride' : 'Groom'),
@@ -5472,6 +5605,9 @@ app.post('/api/matrimony/family-members', (req, res) => {
       age: calculateMatrimonyAge(dob),
       dobTime: dobTime || '06:00',
       dobPlace: dobPlace || 'Chennai, India',
+      ...(Number.isFinite(Number(lat)) ? { lat: Number(lat) } : {}),
+      ...(Number.isFinite(Number(lon)) ? { lon: Number(lon) } : {}),
+      ...(Number.isFinite(Number(utcOffset)) ? { utcOffset: Number(utcOffset) } : {}),
       fatherName: fatherName || '',
       motherName: motherName || '',
       mobile: mobile || '',
@@ -5555,28 +5691,9 @@ app.get('/api/matrimony/profiles', (req, res) => {
       );
     }
 
-    // Mask phone numbers if contactVisibility is not 'Public'
-    const safeProfiles = profiles.map(p => {
-      const isMasked = p.contactVisibility === 'request_only' || p.contactVisibility === 'private' || (p.contact && p.contact.visibility === 'request_only');
-      const rawMobile = p.mobile || (p.contact && p.contact.mobile) || '';
-      const rawWa = p.whatsappNumber || (p.contact && p.contact.whatsapp) || rawMobile;
-      const matrimonyId = p.matrimonyId || p.id;
-      const starNakshatra = p.starNakshatra || p.nakshatra || '';
-      const rasiMoonSign = p.rasiMoonSign || p.rasi || '';
-      const primaryPhotoUrl = p.primaryPhotoUrl || p.photoUrl || '';
-      const completeness = p.completenessScore || (p.account && p.account.completenessPercentage) || calculateMatrimonyCompleteness(p);
-
-      return {
-        ...p,
-        matrimonyId,
-        starNakshatra,
-        rasiMoonSign,
-        primaryPhotoUrl,
-        completenessScore: completeness,
-        mobile: isMasked && rawMobile ? rawMobile.replace(/(\d{3})\d{4}(\d{3})/, '$1****$2') : rawMobile,
-        whatsappNumber: isMasked && rawWa ? rawWa.replace(/(\d{3})\d{4}(\d{3})/, '$1****$2') : rawWa,
-      };
-    });
+    // Mask sensitive contact info consistently based on viewer auth, ownership, unlocks & accepted interests
+    const viewerUser = tryDecodeBearerUser(req);
+    const safeProfiles = profiles.map((p) => sanitizeMatrimonyProfileForViewer(p, db, viewerUser));
 
     res.json(safeProfiles);
   } catch (error) {
@@ -5585,7 +5702,7 @@ app.get('/api/matrimony/profiles', (req, res) => {
   }
 });
 
-// Single Profile Detail
+// Single Profile Detail (enforces identical contact masking as profile listing)
 app.get('/api/matrimony/profiles/:id', (req, res) => {
   try {
     const db = readDb();
@@ -5593,14 +5710,15 @@ app.get('/api/matrimony/profiles/:id', (req, res) => {
     if (!profile) {
       return res.status(404).json({ error: 'Matrimony profile not found' });
     }
-    res.json(profile);
+    const viewerUser = tryDecodeBearerUser(req);
+    res.json(sanitizeMatrimonyProfileForViewer(profile, db, viewerUser));
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch profile' });
   }
 });
 
-// Register Complete Matrimony Profile (All 12 Sections)
-app.post('/api/matrimony/register-profile', (req, res) => {
+// Register Complete Matrimony Profile (All 12 Sections — Authenticated)
+app.post('/api/matrimony/register-profile', authenticate, (req, res) => {
   try {
     const db = readDb();
     if (!db.matrimonyProfiles) db.matrimonyProfiles = [];
@@ -5667,6 +5785,14 @@ app.post('/api/matrimony/register-profile', (req, res) => {
       doshamDetails: body.doshamDetails || manglik || 'None',
       birthTime: body.birthTime || '06:00',
       birthPlace: body.birthPlace || 'Chennai, India',
+      birthState: body.birthState || body.state || '',
+      birthCountry: body.birthCountry || body.country || '',
+      ...(Number.isFinite(Number(body.lat)) ? { lat: Number(body.lat) } : {}),
+      ...(Number.isFinite(Number(body.lon)) ? { lon: Number(body.lon) } : {}),
+      ...(Number.isFinite(Number(body.utcOffset)) ? { utcOffset: Number(body.utcOffset) } : {}),
+      clientId: req.user?.id || body.clientId || '',
+      userId: req.user?.id || body.userId || '',
+      createdByMobile: req.user?.mobile || body.mobile || '',
       horoscopeDocUrl: body.horoscopeDocUrl || '',
       horoscopeDocName: body.horoscopeDocName || '',
       horoscopeMatchingPreference: body.horoscopeMatchingPreference || 'Must Match (பொருத்தம் அவசியம்)',
@@ -5794,8 +5920,8 @@ app.post('/api/matrimony/register-profile', (req, res) => {
   }
 });
 
-// Update Matrimony Profile
-app.put('/api/matrimony/profiles/:id', (req, res) => {
+// Update Matrimony Profile (Authenticated Owner or Company Admin only)
+app.put('/api/matrimony/profiles/:id', authenticate, (req, res) => {
   try {
     const db = readDb();
     const index = (db.matrimonyProfiles || []).findIndex(p => p.id === req.params.id || p.matrimonyId === req.params.id);
@@ -5803,9 +5929,26 @@ app.put('/api/matrimony/profiles/:id', (req, res) => {
       return res.status(404).json({ error: 'Profile not found' });
     }
 
+    const existing = db.matrimonyProfiles[index];
+    if (!isMatrimonyProfileOwner(existing, req.user)) {
+      return res.status(403).json({ error: 'You are not authorized to edit this matrimony profile.' });
+    }
+
+    // Prevent non-company users from escalating privileged moderation flags
+    const safeBody = { ...(req.body || {}) };
+    if (req.user?.role !== 'company') {
+      delete safeBody.isVerified;
+      delete safeBody.isFeatured;
+      delete safeBody.accountStatus;
+      delete safeBody.clientId;
+      delete safeBody.userId;
+      delete safeBody.id;
+      delete safeBody.matrimonyId;
+    }
+
     const updated = {
-      ...db.matrimonyProfiles[index],
-      ...req.body,
+      ...existing,
+      ...safeBody,
       updatedAt: new Date().toISOString(),
     };
     if (updated.dob) {
@@ -5845,7 +5988,7 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
     if (!boy && req.body.profile1 && req.body.profile2) {
       const p1 = req.body.profile1;
       const p2 = req.body.profile2;
-      if ((p1.profileType || p1.gender || '').toLowerCase().includes('bride')) {
+      if ((p1.profileType || p1.gender || '').toLowerCase().includes('bride') || (p1.gender || '').toLowerCase() === 'female') {
         girl = p1;
         boy = p2;
       } else {
@@ -5858,19 +6001,27 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
       return res.status(400).json({ error: 'Both Groom (Boy) and Bride (Girl) details are required for compatibility calculation.' });
     }
 
-    const boyBirth = {
-      name: boy.name || 'Groom',
-      dob: boy.dob || '1996-08-15',
-      dobTime: boy.birthTime || boy.dobTime || '06:30',
-      dobPlace: boy.birthPlace || boy.dobPlace || 'Chennai, India',
+    const buildBirthPayload = (p, fallbackName, fallbackDob, fallbackTime) => {
+      const latRaw = p.lat ?? p.latitude;
+      const lonRaw = p.lon ?? p.longitude;
+      const tzRaw = p.utcOffset ?? p.tz;
+      const payload = {
+        name: p.name || p.fullName || fallbackName,
+        dob: p.dob || fallbackDob,
+        dobTime: p.birthTime || p.tob || p.dobTime || fallbackTime,
+        dobPlace: p.birthPlace || p.pob || p.dobPlace || p.city || 'Chennai, India',
+      };
+      if (latRaw !== '' && latRaw != null && Number.isFinite(Number(latRaw))) payload.lat = Number(latRaw);
+      if (lonRaw !== '' && lonRaw != null && Number.isFinite(Number(lonRaw))) payload.lon = Number(lonRaw);
+      if (tzRaw !== '' && tzRaw != null && Number.isFinite(Number(tzRaw))) payload.utcOffset = Number(tzRaw);
+      if (p.starNakshatra || p.nakshatra) payload.starNakshatra = p.starNakshatra || p.nakshatra;
+      if (p.rasiMoonSign || p.rasi) payload.rasiMoonSign = p.rasiMoonSign || p.rasi;
+      if (p.padam || p.pada) payload.pada = Number(p.padam || p.pada) || 1;
+      return payload;
     };
 
-    const girlBirth = {
-      name: girl.name || 'Bride',
-      dob: girl.dob || '1998-11-20',
-      dobTime: girl.birthTime || girl.dobTime || '09:15',
-      dobPlace: girl.birthPlace || girl.dobPlace || 'Chennai, India',
-    };
+    const boyBirth = buildBirthPayload(boy, 'Groom', '1996-08-15', '06:30');
+    const girlBirth = buildBirthPayload(girl, 'Bride', '1998-11-20', '09:15');
 
     // 1. Complete Vedic Matchmaking (36 Gunas Ashtakoota + 10 Tamil Poruthams + Chevvai + Rahu-Ketu + Dasa Sandhi)
     const kundliMatch = calculateKundliMatch(boyBirth, girlBirth);
@@ -5981,17 +6132,32 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
   }
 });
 
-// Interests Management
-app.get('/api/matrimony/interests', (req, res) => {
+// Interests Management (Authenticated & scoped to caller unless Company Admin)
+app.get('/api/matrimony/interests', authenticate, (req, res) => {
   try {
     const db = readDb();
-    res.json(db.matrimonyInterests || []);
+    const all = db.matrimonyInterests || [];
+    if (req.user?.role === 'company') {
+      return res.json(all);
+    }
+    const myProfileIds = new Set(
+      (db.matrimonyProfiles || [])
+        .filter((p) => isMatrimonyProfileOwner(p, req.user))
+        .flatMap((p) => [p.id, p.matrimonyId])
+        .filter(Boolean)
+    );
+    const mine = all.filter((i) => (
+      i.fromUserId === req.user?.id ||
+      myProfileIds.has(i.fromProfileId) ||
+      myProfileIds.has(i.toProfileId)
+    ));
+    res.json(mine);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch interests' });
   }
 });
 
-app.post('/api/matrimony/interests', (req, res) => {
+app.post('/api/matrimony/interests', authenticate, (req, res) => {
   try {
     const db = readDb();
     if (!db.matrimonyInterests) db.matrimonyInterests = [];
@@ -6008,6 +6174,7 @@ app.post('/api/matrimony/interests', (req, res) => {
 
     const newInterest = {
       id: 'int-' + uuidv4().substring(0, 8),
+      fromUserId: req.user?.id || '',
       fromProfileId,
       toProfileId,
       message: message || 'I am interested in your matrimony profile. Please connect with us.',
@@ -6024,7 +6191,7 @@ app.post('/api/matrimony/interests', (req, res) => {
   }
 });
 
-app.post('/api/matrimony/interests/:id/status', (req, res) => {
+app.post('/api/matrimony/interests/:id/status', authenticate, (req, res) => {
   try {
     const db = readDb();
     const index = (db.matrimonyInterests || []).findIndex(i => i.id === req.params.id);
@@ -6032,7 +6199,22 @@ app.post('/api/matrimony/interests/:id/status', (req, res) => {
       return res.status(404).json({ error: 'Interest request not found' });
     }
 
-    db.matrimonyInterests[index].status = req.body.status || 'accepted';
+    const target = db.matrimonyInterests[index];
+    if (req.user?.role !== 'company') {
+      const myProfileIds = new Set(
+        (db.matrimonyProfiles || [])
+          .filter((p) => isMatrimonyProfileOwner(p, req.user))
+          .flatMap((p) => [p.id, p.matrimonyId])
+          .filter(Boolean)
+      );
+      const isParticipant = target.fromUserId === req.user?.id || myProfileIds.has(target.fromProfileId) || myProfileIds.has(target.toProfileId);
+      if (!isParticipant) {
+        return res.status(403).json({ error: 'You are not authorized to update this interest request.' });
+      }
+    }
+
+    const nextStatus = ['pending', 'accepted', 'declined', 'rejected'].includes(req.body.status) ? req.body.status : 'accepted';
+    db.matrimonyInterests[index].status = nextStatus;
     db.matrimonyInterests[index].updatedAt = new Date().toISOString();
     writeDb(db);
 
@@ -6042,27 +6224,31 @@ app.post('/api/matrimony/interests/:id/status', (req, res) => {
   }
 });
 
-// Shortlist / Bookmarks
-app.get('/api/matrimony/shortlists', (req, res) => {
+// Shortlist / Bookmarks (Authenticated & scoped to caller)
+app.get('/api/matrimony/shortlists', authenticate, (req, res) => {
   try {
     const db = readDb();
-    res.json(db.matrimonyShortlists || []);
+    const all = db.matrimonyShortlists || [];
+    if (req.user?.role === 'company') {
+      return res.json(all);
+    }
+    res.json(all.filter((s) => s.userId === req.user?.id));
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch shortlists' });
   }
 });
 
-app.post('/api/matrimony/shortlists/toggle', (req, res) => {
+app.post('/api/matrimony/shortlists/toggle', authenticate, (req, res) => {
   try {
     const db = readDb();
     if (!db.matrimonyShortlists) db.matrimonyShortlists = [];
 
-    const { userId, profileId } = req.body;
+    const { profileId } = req.body;
     if (!profileId) {
       return res.status(400).json({ error: 'Profile ID required' });
     }
 
-    const effectiveUserId = userId || 'user-default';
+    const effectiveUserId = req.user.id;
     const index = db.matrimonyShortlists.findIndex(s => s.userId === effectiveUserId && s.profileId === profileId);
 
     let isShortlisted = false;
@@ -6177,7 +6363,12 @@ app.post('/api/company/matrimony/direct-register', authenticate, (req, res) => {
       profileType: gender === 'male' ? 'Groom' : 'Bride',
       dob,
       tob: body.tob || '09:00',
+      birthTime: body.tob || body.birthTime || '09:00',
       pob: body.pob || body.city || 'Chennai, Tamil Nadu',
+      birthPlace: body.pob || body.birthPlace || body.city || 'Chennai, Tamil Nadu',
+      ...(Number.isFinite(Number(body.lat)) ? { lat: Number(body.lat) } : {}),
+      ...(Number.isFinite(Number(body.lon)) ? { lon: Number(body.lon) } : {}),
+      ...(Number.isFinite(Number(body.utcOffset)) ? { utcOffset: Number(body.utcOffset) } : {}),
       age,
       height: body.height || "5'5\"",
       maritalStatus: body.maritalStatus || 'Never Married',
@@ -6318,10 +6509,16 @@ app.delete('/api/matrimony/profiles/:id', authenticate, (req, res) => {
 app.put('/api/matrimony/profiles/:id/privacy', authenticate, (req, res) => {
   try {
     const db = readDb();
-    const profile = (db.matrimonyProfiles || []).find((p) => p.id === req.params.id);
+    const profile = (db.matrimonyProfiles || []).find((p) => p.id === req.params.id || p.matrimonyId === req.params.id);
     if (!profile) return res.status(404).json({ error: 'Matrimony profile not found' });
+    if (!isMatrimonyProfileOwner(profile, req.user)) {
+      return res.status(403).json({ error: 'You are not authorized to update privacy settings for this profile.' });
+    }
     if (req.body.photoPrivacy) profile.photoPrivacy = req.body.photoPrivacy;
-    if (req.body.contactPrivacy) profile.contactPrivacy = req.body.contactPrivacy;
+    if (req.body.contactPrivacy) {
+      profile.contactPrivacy = req.body.contactPrivacy;
+      profile.contactVisibility = req.body.contactPrivacy === 'public' ? 'Public' : 'request_only';
+    }
     if (req.body.status && ['active', 'paused', 'married'].includes(req.body.status)) {
       profile.status = req.body.status;
     }
@@ -6337,7 +6534,7 @@ app.put('/api/matrimony/profiles/:id/privacy', authenticate, (req, res) => {
 app.get('/api/matrimony/unlocks', authenticate, (req, res) => {
   try {
     const db = readDb();
-    const viewerId = req.query.userId || req.user?.id || 'default';
+    const viewerId = req.user?.role === 'company' && req.query.userId ? req.query.userId : (req.user?.id || 'default');
     const list = (db.matrimonyUnlocks || []).filter((u) => u.viewerId === viewerId);
     res.json({ unlocks: list });
   } catch (error) {
@@ -6349,14 +6546,17 @@ app.post('/api/matrimony/unlocks', authenticate, (req, res) => {
   try {
     const db = readDb();
     if (!db.matrimonyUnlocks) db.matrimonyUnlocks = [];
-    const viewerId = req.user?.id || req.body.viewerId || 'default';
+    const viewerId = req.user?.id || 'default';
     const { profileId } = req.body;
     if (!profileId) return res.status(400).json({ error: 'profileId is required' });
 
-    const profile = (db.matrimonyProfiles || []).find((p) => p.id === profileId);
+    const profile = (db.matrimonyProfiles || []).find((p) => p.id === profileId || p.matrimonyId === profileId);
     if (!profile) return res.status(404).json({ error: 'Candidate profile not found' });
 
-    const existing = db.matrimonyUnlocks.find((u) => u.viewerId === viewerId && u.profileId === profileId);
+    const targetIds = new Set([profile.id, profile.matrimonyId].filter(Boolean));
+    const canonicalProfileId = profile.matrimonyId || profile.id;
+
+    const existing = db.matrimonyUnlocks.find((u) => u.viewerId === viewerId && targetIds.has(u.profileId));
     if (existing) {
       return res.json({
         success: true,
@@ -6364,7 +6564,8 @@ app.post('/api/matrimony/unlocks', authenticate, (req, res) => {
         unlock: existing,
         contact: {
           mobile: profile.mobile || profile.contact?.mobile || '',
-          whatsapp: profile.contact?.whatsapp || profile.mobile || '',
+          whatsapp: profile.whatsappNumber || profile.contact?.whatsapp || profile.mobile || '',
+          email: profile.email || profile.contact?.email || '',
         },
       });
     }
@@ -6373,10 +6574,19 @@ app.post('/api/matrimony/unlocks', authenticate, (req, res) => {
     const settings = getMatrimonySettingsFromDb(db);
     const usedCount = db.matrimonyUnlocks.filter((u) => u.viewerId === viewerId).length;
     if (!isSuperAdmin && settings.freeContactUnlocks > 0 && usedCount >= settings.freeContactUnlocks) {
-      // Allow if mutual interest is accepted
-      const acceptedInterest = (db.matrimonyInterests || []).find(
-        (i) => i.status === 'accepted' && (i.fromProfileId === profileId || i.toProfileId === profileId)
+      // Allow if mutual interest with THIS viewer is accepted
+      const viewerProfileIds = new Set(
+        (db.matrimonyProfiles || [])
+          .filter((p) => isMatrimonyProfileOwner(p, req.user))
+          .flatMap((p) => [p.id, p.matrimonyId])
+          .filter(Boolean)
       );
+      const acceptedInterest = (db.matrimonyInterests || []).find((i) => {
+        if (i.status !== 'accepted') return false;
+        const touchesTarget = targetIds.has(i.fromProfileId) || targetIds.has(i.toProfileId);
+        const touchesViewer = viewerProfileIds.has(i.fromProfileId) || viewerProfileIds.has(i.toProfileId) || i.fromUserId === viewerId;
+        return touchesTarget && touchesViewer;
+      });
       if (!acceptedInterest) {
         return res.status(403).json({
           error: `Contact unlock limit (${settings.freeContactUnlocks}) reached. Upgrade your Matrimony plan or wait for mutual interest acceptance.`,
@@ -6388,7 +6598,8 @@ app.post('/api/matrimony/unlocks', authenticate, (req, res) => {
       id: 'unl-' + uuidv4().substring(0, 8),
       viewerId,
       viewerRole: req.user?.role || 'client',
-      profileId,
+      profileId: canonicalProfileId,
+      internalProfileId: profile.id,
       createdAt: new Date().toISOString(),
     };
     db.matrimonyUnlocks.push(newUnlock);
@@ -6398,7 +6609,8 @@ app.post('/api/matrimony/unlocks', authenticate, (req, res) => {
       unlock: newUnlock,
       contact: {
         mobile: profile.mobile || profile.contact?.mobile || '',
-        whatsapp: profile.contact?.whatsapp || profile.mobile || '',
+        whatsapp: profile.whatsappNumber || profile.contact?.whatsapp || profile.mobile || '',
+        email: profile.email || profile.contact?.email || '',
       },
     });
   } catch (error) {

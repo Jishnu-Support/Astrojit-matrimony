@@ -15,6 +15,7 @@ import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateU
 import MarriageBiodataModal from './MarriageBiodataModal';
 import AdBannerSlot from './AdBannerSlot';
 import AstrologerConsultationModal from './AstrologerConsultationModal';
+import GlobalCitySearchInput from './GlobalCitySearchInput';
 
 const NAKSHATRA_OPTIONS = [
   'Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra',
@@ -54,14 +55,18 @@ export function getHoroscopeDetailsFromProfile(p) {
   }
 
   try {
+    const latVal = p.lat ?? p.latitude;
+    const lonVal = p.lon ?? p.longitude;
+    const tzVal = p.utcOffset ?? p.tz;
     const horo = calculateThirukanithaHoroscope({
       name: p.name || 'Native',
       dob: p.dob,
       dobTime: p.dobTime,
-      placeName: p.dobPlace || p.city || 'Salem',
-      city: p.city || p.dobPlace || 'Salem',
-      lat: p.lat || 11.6643,
-      lon: p.lon || 78.1460,
+      placeName: p.dobPlace || p.birthPlace || p.city || 'Salem',
+      city: p.city || p.dobPlace || p.birthPlace || 'Salem',
+      lat: latVal !== '' && latVal != null && Number.isFinite(Number(latVal)) ? Number(latVal) : 11.6643,
+      lon: lonVal !== '' && lonVal != null && Number.isFinite(Number(lonVal)) ? Number(lonVal) : 78.1460,
+      utcOffset: tzVal !== '' && tzVal != null && Number.isFinite(Number(tzVal)) ? Number(tzVal) : 5.5,
     });
 
     if (horo && horo.summary) {
@@ -158,6 +163,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
   
   // Data states
   const [profiles, setProfiles] = useState([]);
+  const [myOwnProfile, setMyOwnProfile] = useState(null);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [autofillSources, setAutofillSources] = useState(null);
   const [selectedPersonId, setSelectedPersonId] = useState('client-self');
@@ -267,6 +273,12 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     doshamDetails: '',
     birthTime: user?.dobTime || '',
     birthPlace: user?.dobPlace || '',
+    birthState: user?.state || '',
+    birthCountry: user?.country || '',
+    lat: Number.isFinite(Number(user?.lat)) ? Number(user.lat) : '',
+    lon: Number.isFinite(Number(user?.lon)) ? Number(user.lon) : '',
+    utcOffset: Number.isFinite(Number(user?.utcOffset)) ? Number(user.utcOffset) : 5.5,
+    coordLocked: Boolean(user?.dobPlace && Number.isFinite(Number(user?.lat))),
     horoscopeMatchingPreference: 'Must Match',
     horoscopeDocUrl: '',
     horoscopeDocName: '',
@@ -386,18 +398,22 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
   }, [formData.dob]);
 
   // Auto-calculate Thirukanitha horoscope from provided birth details
-  const handleAutoComputeHoroscope = (birthDate, birthTime, birthPlace) => {
+  const handleAutoComputeHoroscope = (birthDate, birthTime, birthPlace, coordsOverride = null) => {
     const d = birthDate || formData.dob;
     const t = birthTime || formData.birthTime;
     const p = birthPlace || formData.birthPlace || formData.city;
     if (!d || !t) return;
+    const latVal = coordsOverride?.lat ?? (formData.lat !== '' ? formData.lat : user?.lat);
+    const lonVal = coordsOverride?.lon ?? (formData.lon !== '' ? formData.lon : user?.lon);
+    const tzVal = coordsOverride?.utcOffset ?? (formData.utcOffset !== '' ? formData.utcOffset : user?.utcOffset);
     const computed = getHoroscopeDetailsFromProfile({
       dob: d,
       dobTime: t,
       dobPlace: p,
       city: p,
-      lat: user?.lat,
-      lon: user?.lon
+      lat: latVal,
+      lon: lonVal,
+      utcOffset: tzVal,
     });
     if (computed.starNakshatra) {
       setFormData(prev => ({
@@ -449,13 +465,14 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     }));
   }, [user]);
 
-  // Load Initial Data (Profiles, Autofill Sources, Shortlists, Interests)
+  // Load Initial Data (Profiles, Own Profile, Autofill Sources, Shortlists, Interests, Unlocks)
   const loadInitialData = async () => {
     try {
       setLoadingProfiles(true);
-      const [profs, sources, ints, shorts, unlocksRes] = await Promise.all([
+      const [profs, myProfRes, sources, ints, shorts, unlocksRes] = await Promise.all([
         API.getMatrimonyProfiles(),
-        API.getMatrimonyAutofillSources(user?.id),
+        API.getMyMatrimonyProfile().catch(() => ({ hasProfile: false, profile: null })),
+        API.getMatrimonyAutofillSources(user?.id).catch(() => null),
         API.getMatrimonyInterests().catch(() => []),
         API.getMatrimonyShortlists().catch(() => []),
         API.getMatrimonyUnlocks(user?.id).catch(() => ({ unlocks: [] })),
@@ -465,12 +482,14 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
         .filter((p) => !p.status || p.status === 'active')
         .sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
       setProfiles(activeProfs);
+      setMyOwnProfile(myProfRes?.hasProfile ? myProfRes.profile : null);
       setAutofillSources(sources);
       setInterests(ints || []);
       setShortlists(shorts || []);
       const uMap = {};
       (unlocksRes?.unlocks || []).forEach((u) => {
         if (u.profileId) uMap[u.profileId] = true;
+        if (u.internalProfileId) uMap[u.internalProfileId] = true;
       });
       setUnlockedIds(uMap);
     } catch (err) {
@@ -533,6 +552,12 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
         manglikDosha: horoDetails.manglikDosha || c.horoscope?.chevvaiDosha || prev.manglikDosha || 'No Chevvai Dosha',
         birthTime: birthTimeVal || prev.birthTime || '',
         birthPlace: birthPlaceStr || prev.birthPlace || '',
+        birthState: stateStr || prev.birthState || '',
+        birthCountry: countryStr || prev.birthCountry || '',
+        lat: Number.isFinite(Number(c.lat ?? c.latitude)) ? Number(c.lat ?? c.latitude) : prev.lat,
+        lon: Number.isFinite(Number(c.lon ?? c.longitude)) ? Number(c.lon ?? c.longitude) : prev.lon,
+        utcOffset: Number.isFinite(Number(c.utcOffset)) ? Number(c.utcOffset) : (prev.utcOffset ?? 5.5),
+        coordLocked: Boolean(Number.isFinite(Number(c.lat ?? c.latitude)) && Number.isFinite(Number(c.lon ?? c.longitude))),
         horoscopeMatchingPreference: 'Must Match',
 
         // 4. Education & Career
@@ -679,6 +704,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
       const res = await API.registerMatrimonyProfile(formData);
       if (res.success) {
         setRegisteredProfileResult(res.profile);
+        setMyOwnProfile(res.profile);
         await loadInitialData();
       }
     } catch (err) {
@@ -691,8 +717,17 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
   // Send Interest
   const handleSendInterest = async (toProfileId) => {
     try {
-      const fromId = profiles[0]?.id || 'AJ-MAT-2026-1001';
-      const res = await API.sendMatrimonyInterest({
+      const fromId = myOwnProfile?.matrimonyId || myOwnProfile?.id || user?.id;
+      if (!fromId) {
+        alert(tr('Please register your Matrimony profile first before sending an interest.', 'விருப்பம் அனுப்புவதற்கு முன் முதலில் உங்கள் வரன் சுயவிவரத்தைப் பதிவு செய்யவும்.', 'ಆಸಕ್ತಿ ಕಳುಹಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ನೋಂದಾಯಿಸಿ.', 'रुचि भेजने से पहले कृपया अपनी मैट्रिमोनी प्रोफाइल पंजीकृत करें।'));
+        setActiveTab('register');
+        return;
+      }
+      if (fromId === toProfileId) {
+        alert(tr('You cannot send an interest to your own profile.', 'உங்கள் சொந்த சுயவிவரத்திற்கு விருப்பம் அனுப்ப முடியாது.'));
+        return;
+      }
+      await API.sendMatrimonyInterest({
         fromProfileId: fromId,
         toProfileId,
         message: 'Namaste! We came across your matrimony profile and found strong alignment. Would love to connect and share horoscopes.',
@@ -708,8 +743,8 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
   // Toggle Shortlist Bookmark
   const handleToggleShortlist = async (profileId) => {
     try {
-      const res = await API.toggleMatrimonyShortlist({
-        userId: user?.id || 'client-1',
+      await API.toggleMatrimonyShortlist({
+        userId: user?.id,
         profileId,
       });
       const updatedShorts = await API.getMatrimonyShortlists();
@@ -724,12 +759,18 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     try {
       const res = await API.unlockMatrimonyContact(pid);
       if (res?.success) {
-        setUnlockedIds((prev) => ({ ...prev, [pid]: true }));
+        setUnlockedIds((prev) => ({
+          ...prev,
+          [pid]: true,
+          ...(profile.id ? { [profile.id]: true } : {}),
+        }));
         setContactModal({
           isOpen: true,
           profile: {
             ...profile,
             mobile: res.contact?.mobile || profile.mobile || profile.contact?.mobile,
+            whatsappNumber: res.contact?.whatsapp || profile.whatsappNumber || profile.contact?.whatsapp,
+            email: res.contact?.email || profile.email || profile.contact?.email,
           },
         });
       }
@@ -886,8 +927,66 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     }
   };
 
-  // Compatibility Check
+  // Compatibility Check (matches candidate strictly against logged-in user's own profile / birth data)
   const handleCheckCompatibility = async (candidate) => {
+    const candId = candidate?.matrimonyId || candidate?.id;
+    const ownId = myOwnProfile?.matrimonyId || myOwnProfile?.id;
+    const isCandidateBride =
+      (candidate.profileType || '').toLowerCase().includes('bride') ||
+      (candidate.gender || '').toLowerCase() === 'female';
+
+    let myProfile = null;
+    if (myOwnProfile && ownId !== candId) {
+      myProfile = myOwnProfile;
+    } else if (autofillSources?.client?.dob) {
+      const c = autofillSources.client;
+      myProfile = {
+        id: c.id,
+        name: c.name || user?.name || 'You',
+        gender: c.gender === 'Bride' ? 'Female' : 'Male',
+        profileType: c.gender || (isCandidateBride ? 'Groom' : 'Bride'),
+        dob: c.dob,
+        birthTime: c.dobTime || '06:30',
+        birthPlace: c.dobPlace || c.city || 'Chennai, India',
+        lat: c.lat,
+        lon: c.lon,
+        utcOffset: c.utcOffset,
+      };
+    } else if (user?.dob) {
+      myProfile = {
+        id: user.id,
+        name: user.name || 'You',
+        gender: user.gender || (isCandidateBride ? 'Male' : 'Female'),
+        profileType: user.gender === 'female' ? 'Bride' : 'Groom',
+        dob: user.dob,
+        birthTime: user.dobTime || '06:30',
+        birthPlace: user.dobPlace || user.city || 'Chennai, India',
+        lat: user.lat,
+        lon: user.lon,
+        utcOffset: user.utcOffset,
+      };
+    } else if (user?.role === 'company') {
+      // For Super Admin previewing without a personal profile, match against an opposite-gender profile
+      myProfile = profiles.find((p) => {
+        const pid = p.matrimonyId || p.id;
+        if (pid === candId) return false;
+        const pIsBride = (p.profileType || '').toLowerCase().includes('bride') || (p.gender || '').toLowerCase() === 'female';
+        return pIsBride !== isCandidateBride;
+      }) || null;
+    }
+
+    if (!myProfile) {
+      alert(
+        tr(
+          'Please register your Matrimony profile first, or select any 2 profiles using "Select to Match" to compare Poruthams & Dosha.',
+          'பொருத்தம் பார்க்க முதலில் உங்கள் வரன் சுயவிவரத்தைப் பதிவு செய்யவும் அல்லது "பொருத்தத்திற்கு தேர்ந்தெடு" மூலம் 2 வரன்களைத் தேர்ந்தெடுக்கவும்.',
+          'ಹೊಂದಾಣಿಕೆ ಪರಿಶೀಲಿಸಲು ಮೊದಲು ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ನೋಂದಾಯಿಸಿ ಅಥವಾ 2 ಪ್ರೊಫೈಲ್‌ಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
+          'मिलान देखने के लिए पहले अपनी प्रोफाइल पंजीकृत करें या 2 प्रोफाइल चुनें।'
+        )
+      );
+      return;
+    }
+
     setCompatibilityModal({
       isOpen: true,
       loading: true,
@@ -896,9 +995,6 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     });
 
     try {
-      const myProfile = profiles.find(p => p.matrimonyId === 'AJ-MAT-2026-1001' || p.gender !== candidate.gender) || profiles[0];
-      const isCandidateBride = (candidate.profileType || candidate.gender || '').toLowerCase().includes('bride');
-
       const boy = isCandidateBride ? myProfile : candidate;
       const girl = isCandidateBride ? candidate : myProfile;
 
@@ -2163,13 +2259,44 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Birth Place', 'பிறந்த இடம்', 'ಜನನ ಸ್ಥಳ', 'जन्म स्थान')}
+                          {tr('Birth Place (Worldwide)', 'பிறந்த இடம் (உலகளாவிய நகரம்)', 'ಜನನ ಸ್ಥಳ (ವಿಶ್ವಾದ್ಯಂತ)', 'जन्म स्थान (विश्वव्यापी)')}
                         </label>
-                        <input
-                          type="text"
+                        <GlobalCitySearchInput
                           value={formData.birthPlace}
-                          onChange={(e) => setFormData({ ...formData, birthPlace: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          lat={formData.lat}
+                          lon={formData.lon}
+                          utcOffset={formData.utcOffset}
+                          state={formData.birthState}
+                          country={formData.birthCountry}
+                          coordLocked={formData.coordLocked}
+                          accent="rose"
+                          lang={lang}
+                          placeholder={tr('Search any city worldwide (Hosur, Dubai, London)...', 'உலகில் எந்த ஊரையும் தேடுங்கள் (Hosur, Dubai, London)...')}
+                          inputClassName="w-full px-3 py-2 pr-8 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815] text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-rose-400"
+                          onChangeText={(val) => {
+                            setFormData((prev) => ({
+                              ...prev,
+                              birthPlace: val,
+                              coordLocked: false,
+                            }));
+                          }}
+                          onSelectCity={(city) => {
+                            setFormData((prev) => ({
+                              ...prev,
+                              birthPlace: city.name,
+                              birthState: city.state || '',
+                              birthCountry: city.country || '',
+                              lat: city.lat,
+                              lon: city.lon,
+                              utcOffset: city.utcOffset,
+                              coordLocked: true,
+                            }));
+                            handleAutoComputeHoroscope(formData.dob, formData.birthTime, city.name, {
+                              lat: city.lat,
+                              lon: city.lon,
+                              utcOffset: city.utcOffset,
+                            });
+                          }}
                         />
                       </div>
 

@@ -5,6 +5,7 @@ import {
   BarChart3, Flag, RefreshCw
 } from 'lucide-react';
 import { API } from '../api';
+import GlobalCitySearchInput from './GlobalCitySearchInput';
 
 const EMPTY_FORM = {
   fullName: '',
@@ -12,7 +13,11 @@ const EMPTY_FORM = {
   mobile: '',
   dob: '',
   tob: '09:00',
-  pob: 'Chennai, Tamil Nadu',
+  pob: '',
+  lat: '',
+  lon: '',
+  utcOffset: 5.5,
+  coordLocked: false,
   height: "5'5\"",
   maritalStatus: 'Never Married',
   religion: 'Hindu',
@@ -456,6 +461,34 @@ export default function MatrimonySuperAdminSuite({
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900"
                     />
                   </label>
+                </div>
+
+                <div>
+                  <span className="font-bold text-slate-700 dark:text-stone-300 block mb-1">Birth Place (Worldwide)</span>
+                  <GlobalCitySearchInput
+                    value={form.pob}
+                    lat={form.lat}
+                    lon={form.lon}
+                    utcOffset={form.utcOffset}
+                    state={form.state}
+                    country={form.country}
+                    coordLocked={form.coordLocked}
+                    accent="rose"
+                    placeholder="Search any city worldwide (Hosur, Dubai, London)..."
+                    inputClassName="w-full px-3 py-2 pr-8 rounded-xl border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs"
+                    onChangeText={(val) => setForm((prev) => ({ ...prev, pob: val, coordLocked: false }))}
+                    onSelectCity={(city) => setForm((prev) => ({
+                      ...prev,
+                      pob: city.name,
+                      city: prev.city || city.name,
+                      state: city.state || prev.state,
+                      country: city.country || prev.country || 'India',
+                      lat: city.lat,
+                      lon: city.lon,
+                      utcOffset: city.utcOffset,
+                      coordLocked: true,
+                    }))}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -15,6 +15,7 @@ import {
   formatMaritalStatus
 } from '../matrimonyLocalization';
 import { NAK_TO_RASIS } from '../utils/nakshatraRasiMap';
+import GlobalCitySearchInput from './GlobalCitySearchInput';
 
 const NAKSHATRA_KEYS = Object.keys(NAKSHATRA_MAP);
 const CANONICAL_RASIS = [
@@ -95,7 +96,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
       padam: p.pada || p.padam || '',
       manglikDosha: p.manglikStatus || p.manglikDosha || 'No Dosha',
       birthTime: p.dobTime || p.birthTime || '',
-      birthPlace: p.dobPlace || p.birthPlace || '',
+      birthPlace: p.dobPlace || p.birthPlace || p.pob || '',
+      birthState: p.birthState || p.state || '',
+      birthCountry: p.birthCountry || p.country || '',
+      lat: Number.isFinite(Number(p.lat ?? p.latitude)) ? Number(p.lat ?? p.latitude) : '',
+      lon: Number.isFinite(Number(p.lon ?? p.longitude)) ? Number(p.lon ?? p.longitude) : '',
+      utcOffset: Number.isFinite(Number(p.utcOffset)) ? Number(p.utcOffset) : 5.5,
+      coordLocked: Boolean(Number.isFinite(Number(p.lat ?? p.latitude)) && Number.isFinite(Number(p.lon ?? p.longitude))),
       gotra: p.gotra || '',
       caste: p.caste || '',
       subCaste: p.subCaste || '',
@@ -159,11 +166,19 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
 
     try {
       setSaving(true);
-      const targetId = profile.id || profile.matrimonyId || 'AJ-MAT-2026-1001';
+      const targetId = profile.id || profile.matrimonyId;
+      if (!targetId) {
+        setErrorMsg(tr('Profile ID is missing.', 'சுயவிவர எண் இல்லை.'));
+        setSaving(false);
+        return;
+      }
 
       // Prepare payload maintaining consistency
       const payload = {
         ...formData,
+        dobTime: formData.birthTime,
+        dobPlace: formData.birthPlace,
+        pob: formData.birthPlace,
         nakshatra: formData.starNakshatra,
         rasi: formData.rasiMoonSign,
         lagna: formData.lagnamAscendant,
@@ -222,7 +237,7 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   {tr('Edit Matrimony Profile', 'சுயவிவரத்தைத் திருத்து', 'ಪ್ರೊಫೈಲ್ ಸಂಪಾದಿಸಿ', 'प्रोफाइल संपादित करें')}
                 </h3>
                 <span className="text-[10px] font-bold bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300 px-2 py-0.5 rounded-full font-mono">
-                  {profile?.id || profile?.matrimonyId || 'AJ-MAT-2026-1001'}
+                  {profile?.id || profile?.matrimonyId || '—'}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-stone-400">
@@ -604,13 +619,39 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
-                    {tr('Birth Place', 'பிறந்த இடம்', 'ಹುಟ್ಟಿದ ಸ್ಥಳ', 'जन्म स्थान')}
+                    {tr('Birth Place (Worldwide)', 'பிறந்த இடம் (உலகளாவிய நகரம்)', 'ಹುಟ್ಟಿದ ಸ್ಥಳ (ವಿಶ್ವಾದ್ಯಂತ)', 'जन्म स्थान (विश्वव्यापी)')}
                   </label>
-                  <input
-                    type="text"
+                  <GlobalCitySearchInput
                     value={formData.birthPlace}
-                    onChange={(e) => handleChange('birthPlace', e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                    lat={formData.lat}
+                    lon={formData.lon}
+                    utcOffset={formData.utcOffset}
+                    state={formData.birthState}
+                    country={formData.birthCountry}
+                    coordLocked={formData.coordLocked}
+                    accent="rose"
+                    lang={lang}
+                    placeholder={tr('Search any city worldwide (Hosur, Dubai, London)...', 'உலகில் எந்த ஊரையும் தேடுங்கள் (Hosur, Dubai, London)...')}
+                    inputClassName="w-full px-3 py-2 pr-8 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-rose-400"
+                    onChangeText={(val) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        birthPlace: val,
+                        coordLocked: false,
+                      }));
+                    }}
+                    onSelectCity={(city) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        birthPlace: city.name,
+                        birthState: city.state || '',
+                        birthCountry: city.country || '',
+                        lat: city.lat,
+                        lon: city.lon,
+                        utcOffset: city.utcOffset,
+                        coordLocked: true,
+                      }));
+                    }}
                   />
                 </div>
 
