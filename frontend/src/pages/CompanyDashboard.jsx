@@ -2160,9 +2160,10 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                 </div>
               </div>
 
-              {/* Super Admin Matrimony Command Suite: Rollout Gate, Analytics, Direct Register & Moderation Queue */}
+              {/* Admin & Super Admin Matrimony Command Suite: Rollout Gate, Analytics, Direct Register & Moderation Queue */}
               <MatrimonySuperAdminSuite
                 isTa={lang === 'ta'}
+                isSuperAdmin={isSuperAdmin}
                 onProfileCreated={(created) => setMatrimonyProfiles((prev) => [created, ...prev])}
                 onOpenMatrimonyPortal={() => { window.location.hash = '#/matrimony'; }}
               />

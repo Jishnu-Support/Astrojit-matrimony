@@ -45,7 +45,7 @@ export default function Sidebar({
           { id: 'vendors', label: tr('Certified Vendors', 'வணிகர்கள்'), icon: Store },
           { id: 'products', label: tr('Marketplace Inventory', 'சந்தை இருப்பு'), icon: ShoppingBag },
           { id: 'orders', label: tr('Orders & Refunds', 'ஆர்டர்கள் & பணம் திரும்ப'), icon: ShoppingBag, badge: 'New' },
-          ...(isSuperAdmin ? [{ id: 'matrimony', label: tr('Matrimony Hub', 'திருமண மையம்'), icon: HeartHandshake, isMatrimonyTab: true }] : []),
+          { id: 'matrimony', label: tr('Matrimony Hub', 'திருமண மையம்'), icon: HeartHandshake, isMatrimonyTab: true },
           { id: 'broadcasts', label: tr('Broadcast Alerts', 'அறிவிப்புகள்'), icon: Megaphone, badge: 'Alert' },
           { id: 'festival_greetings', label: tr('Festival Greetings', 'பண்டிகை வாழ்த்துக்கள்'), icon: Sparkles, badge: 'Fest' },
           ...(isSuperAdmin ? [{ id: 'whatsapp_format', label: tr('WhatsApp Format', 'வாட்ஸ்அப் வடிவம்'), icon: MessageCircle, badge: 'Edit' }] : []),

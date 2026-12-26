@@ -45,6 +45,7 @@ const EMPTY_FORM = {
 
 export default function MatrimonySuperAdminSuite({
   isTa = false,
+  isSuperAdmin = true,
   onProfileCreated,
   onOpenMatrimonyPortal,
 }) {
@@ -176,7 +177,7 @@ export default function MatrimonySuperAdminSuite({
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black uppercase tracking-wider">
-                <Lock className="w-3 h-3" /> SUPER ADMIN ONLY (TESTING MODE)
+                <Lock className="w-3 h-3" /> ADMIN &amp; SUPER ADMIN PREVIEW
               </span>
             )}
             <span className="text-xs font-black text-slate-900 dark:text-stone-100">
@@ -186,7 +187,7 @@ export default function MatrimonySuperAdminSuite({
           <p className="text-[11px] text-slate-600 dark:text-stone-300 leading-relaxed">
             {settings.publicEnabled
               ? 'Astrojit Matrimony is currently visible to all Astrologers & Clients on astrojit.co.in.'
-              : 'Hidden from live Astrologers & Clients. Only Super Admin can preview, register profiles, and test all features until you turn Public Launch ON.'}
+              : 'Hidden from live Astrologers & Clients. Only Admins & Super Admins can preview, register profiles, and test all features until Public Launch is turned ON.'}
           </p>
           {statusMsg && (
             <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
@@ -220,19 +221,21 @@ export default function MatrimonySuperAdminSuite({
             <span>{isTa ? 'புதிய மணமகன்/மணமகள் பதிவு' : 'Register Bride / Groom'}</span>
           </button>
 
-          <button
-            type="button"
-            disabled={savingSettings}
-            onClick={() => handleSaveSettings({ publicEnabled: !settings.publicEnabled })}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black shadow-xs cursor-pointer transition-all ${
-              settings.publicEnabled
-                ? 'bg-slate-800 hover:bg-slate-900 text-amber-200'
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-            }`}
-          >
-            {settings.publicEnabled ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-            <span>{settings.publicEnabled ? 'Switch to Admin-Only' : 'Go Live for Everyone'}</span>
-          </button>
+          {isSuperAdmin && (
+            <button
+              type="button"
+              disabled={savingSettings}
+              onClick={() => handleSaveSettings({ publicEnabled: !settings.publicEnabled })}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black shadow-xs cursor-pointer transition-all ${
+                settings.publicEnabled
+                  ? 'bg-slate-800 hover:bg-slate-900 text-amber-200'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+              }`}
+            >
+              {settings.publicEnabled ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+              <span>{settings.publicEnabled ? 'Switch to Admin-Only' : 'Go Live for Everyone'}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -265,9 +268,10 @@ export default function MatrimonySuperAdminSuite({
           <input
             type="number"
             min="0"
+            disabled={!isSuperAdmin}
             value={settings.freeMonthlyInterests}
             onChange={(e) => setSettings((s) => ({ ...s, freeMonthlyInterests: Number(e.target.value) }))}
-            className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
+            className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed"
           />
         </label>
         <label className="flex flex-col gap-0.5">
@@ -275,9 +279,10 @@ export default function MatrimonySuperAdminSuite({
           <input
             type="number"
             min="0"
+            disabled={!isSuperAdmin}
             value={settings.freeContactUnlocks}
             onChange={(e) => setSettings((s) => ({ ...s, freeContactUnlocks: Number(e.target.value) }))}
-            className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
+            className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed"
           />
         </label>
         <label className="flex flex-col gap-0.5">
@@ -285,9 +290,10 @@ export default function MatrimonySuperAdminSuite({
           <input
             type="number"
             min="0"
+            disabled={!isSuperAdmin}
             value={settings.contactUnlockPrice}
             onChange={(e) => setSettings((s) => ({ ...s, contactUnlockPrice: Number(e.target.value) }))}
-            className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
+            className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed"
           />
         </label>
         <label className="flex flex-col gap-0.5">
@@ -296,27 +302,35 @@ export default function MatrimonySuperAdminSuite({
             type="number"
             min="0"
             max="50"
+            disabled={!isSuperAdmin}
             value={settings.astrologerCommissionPct}
             onChange={(e) => setSettings((s) => ({ ...s, astrologerCommissionPct: Number(e.target.value) }))}
-            className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
+            className="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed"
           />
         </label>
-        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-stone-300 self-center cursor-pointer">
+        <label className={`inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-stone-300 self-center ${isSuperAdmin ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`}>
           <input
             type="checkbox"
+            disabled={!isSuperAdmin}
             checked={Boolean(settings.requireAdminApproval)}
             onChange={(e) => setSettings((s) => ({ ...s, requireAdminApproval: e.target.checked }))}
           />
           <span>Require Admin Approval</span>
         </label>
-        <button
-          type="button"
-          disabled={savingSettings}
-          onClick={() => handleSaveSettings(settings)}
-          className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer ml-auto"
-        >
-          {savingSettings ? 'Saving...' : 'Save Rules'}
-        </button>
+        {isSuperAdmin ? (
+          <button
+            type="button"
+            disabled={savingSettings}
+            onClick={() => handleSaveSettings(settings)}
+            className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer ml-auto"
+          >
+            {savingSettings ? 'Saving...' : 'Save Rules'}
+          </button>
+        ) : (
+          <span className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200/80 dark:bg-stone-800 text-slate-600 dark:text-stone-400 text-[10px] font-bold self-center">
+            <Lock className="w-3 h-3" /> Super Admin Controls Launch &amp; Rules
+          </span>
+        )}
       </div>
 
       {/* 4. OPEN MODERATION REPORTS QUEUE (Only shown when reports exist) */}

@@ -377,10 +377,15 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
             <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-bold">
               <Lock className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
-                {tr(
-                  'Super Admin Preview Mode — Matrimony is hidden from live Astrologers & Clients until you enable Public Launch in Super Admin → Matrimony Hub.',
-                  'சூப்பர் அட்மின் முன்னோட்ட முறை — பொது வெளியீட்டை இயக்கும் வரை மேட்ரிமோனி பிற பயனர்களுக்குத் தெரியாது.'
-                )}
+                {user?.adminLevel === 'admin'
+                  ? tr(
+                      'Admin Preview Mode — Matrimony is currently hidden from live Astrologers & Clients until Super Admin enables Public Launch.',
+                      'அட்மின் முன்னோட்ட முறை — சூப்பர் அட்மின் பொது வெளியீட்டை இயக்கும் வரை மேட்ரிமோனி பிற பயனர்களுக்குத் தெரியாது.'
+                    )
+                  : tr(
+                      'Super Admin Preview Mode — Matrimony is hidden from live Astrologers & Clients until you enable Public Launch in Super Admin → Matrimony Hub.',
+                      'சூப்பர் அட்மின் முன்னோட்ட முறை — பொது வெளியீட்டை இயக்கும் வரை மேட்ரிமோனி பிற பயனர்களுக்குத் தெரியாது.'
+                    )}
               </span>
             </div>
             <button
@@ -388,7 +393,9 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
               onClick={onBackToAstrology}
               className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black text-[11px] cursor-pointer"
             >
-              {tr('Back to Super Admin', 'அட்மின் பகுதிக்குத் திரும்பு')}
+              {user?.adminLevel === 'admin'
+                ? tr('Back to Admin Portal', 'அட்மின் பகுதிக்குத் திரும்பு')
+                : tr('Back to Super Admin', 'அட்மின் பகுதிக்குத் திரும்பு')}
             </button>
           </div>
         )}

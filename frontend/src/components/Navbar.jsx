@@ -60,8 +60,8 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
           </div>
         </div>
 
-        {/* Center / Matrimony Spotlight Badge — Super Admin always; all users once Public Rollout is enabled */}
-        {((role === 'company' && user?.adminLevel !== 'admin') || matrimonyPublicEnabled) && (
+        {/* Center / Matrimony Spotlight Badge — Admins & Super Admins always; all users once Public Rollout is enabled */}
+        {(role === 'company' || matrimonyPublicEnabled) && (
         <button
           onClick={() => {
             if (onOpenMatrimony) {

@@ -246,10 +246,10 @@ function AppContent() {
     );
   }
 
-  const isSuperAdmin = role === 'company' && user?.adminLevel !== 'admin';
-  const canAccessMatrimony = isSuperAdmin || matrimonyPublicEnabled;
+  const isCompanyStaff = role === 'company';
+  const canAccessMatrimony = isCompanyStaff || matrimonyPublicEnabled;
 
-  // If Matrimony view is selected, render full-page AstroJit Matrimony portal (Super Admin always, others only when Public Rollout is ON)
+  // If Matrimony view is selected, render full-page AstroJit Matrimony portal (Admins & Super Admins always, others only when Public Rollout is ON)
   if (currentView === 'matrimony' && canAccessMatrimony) {
     return (
       <div className="relative min-h-screen">
