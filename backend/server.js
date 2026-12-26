@@ -6073,14 +6073,17 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
     const { boyProfileId, girlProfileId, boyData, girlData } = req.body;
 
     if (boyProfileId) {
-      boy = (db.matrimonyProfiles || []).find(p => p.id === boyProfileId || p.matrimonyId === boyProfileId);
+      const dbBoy = (db.matrimonyProfiles || []).find(p => p.id === boyProfileId || p.matrimonyId === boyProfileId);
+      boy = dbBoy ? { ...dbBoy, ...(boyData || {}) } : (boyData || null);
+    } else if (boyData) {
+      boy = boyData;
     }
     if (girlProfileId) {
-      girl = (db.matrimonyProfiles || []).find(p => p.id === girlProfileId || p.matrimonyId === girlProfileId);
+      const dbGirl = (db.matrimonyProfiles || []).find(p => p.id === girlProfileId || p.matrimonyId === girlProfileId);
+      girl = dbGirl ? { ...dbGirl, ...(girlData || {}) } : (girlData || null);
+    } else if (girlData) {
+      girl = girlData;
     }
-
-    if (!boy && boyData) boy = boyData;
-    if (!girl && girlData) girl = girlData;
 
     // Fallbacks if only profile1 and profile2 were provided
     if (!boy && req.body.profile1 && req.body.profile2) {
@@ -6103,17 +6106,29 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
       const latRaw = p.lat ?? p.latitude;
       const lonRaw = p.lon ?? p.longitude;
       const tzRaw = p.utcOffset ?? p.tz;
+      const timeVal = p.dobTime || p.birthTime || p.tob || p.time || fallbackTime;
       const payload = {
         name: p.name || p.fullName || fallbackName,
         dob: p.dob || fallbackDob,
-        dobTime: p.birthTime || p.tob || p.dobTime || fallbackTime,
+        dobTime: timeVal,
+        time: timeVal,
         dobPlace: p.birthPlace || p.pob || p.dobPlace || p.city || 'Chennai, India',
       };
       if (latRaw !== '' && latRaw != null && Number.isFinite(Number(latRaw))) payload.lat = Number(latRaw);
       if (lonRaw !== '' && lonRaw != null && Number.isFinite(Number(lonRaw))) payload.lon = Number(lonRaw);
       if (tzRaw !== '' && tzRaw != null && Number.isFinite(Number(tzRaw))) payload.utcOffset = Number(tzRaw);
-      if (p.starNakshatra || p.nakshatra) payload.starNakshatra = p.starNakshatra || p.nakshatra;
-      if (p.rasiMoonSign || p.rasi) payload.rasiMoonSign = p.rasiMoonSign || p.rasi;
+      if (p.starNakshatra || p.nakshatra || p.star) {
+        const starVal = p.starNakshatra || p.nakshatra || p.star;
+        payload.starNakshatra = starVal;
+        payload.nakshatra = starVal;
+        payload.star = starVal;
+      }
+      if (p.rasiMoonSign || p.rasi || p.rashi || p.moonSign) {
+        const rasiVal = p.rasiMoonSign || p.rasi || p.rashi || p.moonSign;
+        payload.rasiMoonSign = rasiVal;
+        payload.rasi = rasiVal;
+        payload.moonSign = rasiVal;
+      }
       if (p.padam || p.pada) payload.pada = Number(p.padam || p.pada) || 1;
       return payload;
     };
@@ -6171,14 +6186,66 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
       overallColor = 'text-amber-700 bg-amber-50 border-amber-300';
     }
 
+    const PORUTHAM_SIGNIFICANCE = {
+      dina: { en: 'Health, longevity & daily prosperity', ta: 'ஆயுள், ஆரோக்கியம் & அன்றாட நல்வாழ்வு' },
+      gana: { en: 'Temperament, nature & mental harmony', ta: 'குணநலன், மன ஒற்றுமை & இணக்கம்' },
+      mahendra: { en: 'Wealth, progeny & long-term protection', ta: 'செல்வம், சந்ததி & குடும்ப வளர்ச்சி' },
+      stree: { en: 'Overall marital prosperity & wellbeing', ta: 'சகல சௌபாக்கியம் & இல்லற வளம்' },
+      yoni: { en: 'Physical compatibility & mutual affection', ta: 'தாம்பத்ய இணக்கம் & பரஸ்பர அன்பு' },
+      rasiadhipathi: { en: 'Planetary friendship & life harmony', ta: 'கிரக நட்பு & வாழ்க்கை ஒற்றுமை' },
+      rasi: { en: 'Lineage growth & emotional bonding', ta: 'வம்ச விருத்தி & மனப் பொருத்தம்' },
+      vashya: { en: 'Mutual attraction, devotion & bond', ta: 'பரஸ்பர ஈர்ப்பு & ஆழமான நேசம்' },
+      rajju: { en: 'Mangalya strength & marital longevity (Critical)', ta: 'தீர்க்க மாங்கல்ய பலம் (மிக முக்கியம்)' },
+      vedha: { en: 'Freedom from hidden afflictions (Critical)', ta: 'இடையூறு இன்மை & நிம்மதி (மிக முக்கியம்)' },
+      nadi: { en: 'Health, vitality & genetic balance', ta: 'உடல் நலம் & மரபியல் சமநிலை' },
+      vriksha: { en: 'Progeny strength & family tree growth', ta: 'குழந்தை பாக்கியம் & வம்ச வளம்' },
+    };
+    const getPoruthamSig = (name = '') => {
+      const n = String(name).toLowerCase();
+      if (n.includes('dina')) return PORUTHAM_SIGNIFICANCE.dina;
+      if (n.includes('gana')) return PORUTHAM_SIGNIFICANCE.gana;
+      if (n.includes('mahendra')) return PORUTHAM_SIGNIFICANCE.mahendra;
+      if (n.includes('stree')) return PORUTHAM_SIGNIFICANCE.stree;
+      if (n.includes('yoni')) return PORUTHAM_SIGNIFICANCE.yoni;
+      if (n.includes('adhipathi')) return PORUTHAM_SIGNIFICANCE.rasiadhipathi;
+      if (n.includes('rasi') || n.includes('rashi')) return PORUTHAM_SIGNIFICANCE.rasi;
+      if (n.includes('vashya')) return PORUTHAM_SIGNIFICANCE.vashya;
+      if (n.includes('rajju')) return PORUTHAM_SIGNIFICANCE.rajju;
+      if (n.includes('vedha')) return PORUTHAM_SIGNIFICANCE.vedha;
+      if (n.includes('nadi')) return PORUTHAM_SIGNIFICANCE.nadi;
+      if (n.includes('vriksha')) return PORUTHAM_SIGNIFICANCE.vriksha;
+      return { en: 'Classical Vedic marital alignment', ta: 'வேத திருமணப் பொருத்தம்' };
+    };
+
+    const normalizedKootas = (kundliMatch.kootas || kundliMatch.categories || []).map((k) => ({
+      ...k,
+      obtained: k.obtained ?? k.score ?? k.points ?? 0,
+      score: k.obtained ?? k.score ?? k.points ?? 0,
+      total: k.total ?? k.maxScore ?? k.max ?? 0,
+      maxScore: k.total ?? k.maxScore ?? k.max ?? 0,
+      desc: k.desc || k.description || k.area || k.significance || '',
+      description: k.desc || k.description || k.area || k.significance || '',
+    }));
+
+    const normalizedPoruthams = (tamilMatch.poruthams || []).map((pt) => {
+      const sig = getPoruthamSig(pt.name);
+      return {
+        ...pt,
+        tamilName: pt.nameTamil || pt.tamilName || pt.name,
+        nameTamil: pt.nameTamil || pt.tamilName || pt.name,
+        significance: pt.significance || sig.en,
+        significanceTamil: pt.significanceTamil || sig.ta,
+      };
+    });
+
     res.json({
       success: true,
       boy: {
         name: boy.name || 'Groom',
         matrimonyId: boy.matrimonyId || boy.id,
         dob: boy.dob || boyBirth.dob,
-        nakshatra: boy.starNakshatra || boy.nakshatra || chevvaiAnalysis?.boy?.star || tamilMatch?.boyDetails?.nakshatra || '—',
-        rasi: boy.rasiMoonSign || boy.rasi || chevvaiAnalysis?.boy?.moonRasi || tamilMatch?.boyDetails?.rasi || '—',
+        nakshatra: tamilMatch?.boyDetails?.nakshatra || boy.starNakshatra || boy.nakshatra || chevvaiAnalysis?.boy?.star || '—',
+        rasi: tamilMatch?.boyDetails?.rasi || boy.rasiMoonSign || boy.rasi || chevvaiAnalysis?.boy?.moonRasi || '—',
         lagna: boy.lagnamAscendant || boy.lagna || chevvaiAnalysis?.boy?.lagnaRasi || '—',
         chevvaiDosha: boyDosha,
       },
@@ -6186,8 +6253,8 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
         name: girl.name || 'Bride',
         matrimonyId: girl.matrimonyId || girl.id,
         dob: girl.dob || girlBirth.dob,
-        nakshatra: girl.starNakshatra || girl.nakshatra || chevvaiAnalysis?.girl?.star || tamilMatch?.girlDetails?.nakshatra || '—',
-        rasi: girl.rasiMoonSign || girl.rasi || chevvaiAnalysis?.girl?.moonRasi || tamilMatch?.girlDetails?.rasi || '—',
+        nakshatra: tamilMatch?.girlDetails?.nakshatra || girl.starNakshatra || girl.nakshatra || chevvaiAnalysis?.girl?.star || '—',
+        rasi: tamilMatch?.girlDetails?.rasi || girl.rasiMoonSign || girl.rasi || chevvaiAnalysis?.girl?.moonRasi || '—',
         lagna: girl.lagnamAscendant || girl.lagna || chevvaiAnalysis?.girl?.lagnaRasi || '—',
         chevvaiDosha: girlDosha,
       },
@@ -6196,15 +6263,15 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
         maxScore: kundliMatch.maxScore || 36,
         percentage: kundliMatch.percentage ?? Math.round((kundliMatch.totalScore / 36) * 100),
         verdict: kundliMatch.verdict || kundliMatch.compatibility,
-        kootas: kundliMatch.kootas || kundliMatch.categories || [],
-        categories: kundliMatch.kootas || kundliMatch.categories || [],
+        kootas: normalizedKootas,
+        categories: normalizedKootas,
       },
       tamilPoruthams: {
         totalPoints: poruthamPoints,
         maxPossible: tamilMatch.maxScore || tamilMatch.maxPoints || 10,
         verdict: tamilMatch.verdict || tamilMatch.overallVerdict,
         verdictTamil: tamilMatch.verdictTamil || tamilMatch.overallVerdictTamil,
-        poruthams: tamilMatch.poruthams || [],
+        poruthams: normalizedPoruthams,
         rajjuAnalysis: tamilMatch.rajjuAnalysis || null,
         vedhaAnalysis: tamilMatch.vedhaAnalysis || null,
       },

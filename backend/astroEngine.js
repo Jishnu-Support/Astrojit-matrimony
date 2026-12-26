@@ -126,51 +126,146 @@ const VASHYA_MAP = {
   Capricorn: ['Aries', 'Aquarius'], Aquarius: ['Pisces'], Pisces: ['Capricorn']
 };
 
+const RASHI_ALIASES = [
+  ['aries', 'mesha', 'mesham', 'மேஷம்'],
+  ['taurus', 'vrishabha', 'vrishabham', 'rishabha', 'rishabam', 'ரிஷபம்'],
+  ['gemini', 'mithuna', 'mithunam', 'மிதுனம்'],
+  ['cancer', 'karkata', 'karkataka', 'kataka', 'kadagam', 'கடகம்'],
+  ['leo', 'simha', 'simham', 'சிம்மம்'],
+  ['virgo', 'kanya', 'kanni', 'கன்னி'],
+  ['libra', 'tula', 'tulam', 'thula', 'thulam', 'துலாம்'],
+  ['scorpio', 'vrishchika', 'vrishchikam', 'vrischika', 'viruchigam', 'விருச்சிகம்'],
+  ['sagittarius', 'dhanus', 'dhanusu', 'dhanu', 'dhanush', 'தனுசு'],
+  ['capricorn', 'makara', 'makaram', 'magaram', 'மகரம்'],
+  ['aquarius', 'kumbha', 'kumbham', 'kumbam', 'கும்பம்'],
+  ['pisces', 'meena', 'meenam', 'மீனம்'],
+];
+
+const STAR_ALIASES = [
+  ['ashwini', 'aswini', 'ashvini', 'அசுவினி', 'அஸ்வினி'],
+  ['bharani', 'barani', 'பரணி'],
+  ['krittika', 'krithika', 'karthigai', 'kartika', 'கார்த்திகை'],
+  ['rohini', 'ரோகிணி'],
+  ['mrigashira', 'mrigashirsha', 'mrigasira', 'mirugasiridam', 'mrigaseersham', 'மிருகசீரிடம்', 'மிருகசீரிஷம்'],
+  ['ardra', 'ardhra', 'thiruvathirai', 'tiruvadirai', 'திருவாதிரை'],
+  ['punarvasu', 'punarpoosam', 'புனர்பூசம்'],
+  ['pushya', 'poosam', 'pushyami', 'பூசம்'],
+  ['ashlesha', 'aslesha', 'ayilyam', 'ஆயில்யம்'],
+  ['magha', 'magam', 'makha', 'மகம்'],
+  ['purva phalguni', 'pooram', 'purvaphalguni', 'pubba', 'பூரம்'],
+  ['uttara phalguni', 'uthiram', 'uttaraphalguni', 'uttara', 'உத்திரம்'],
+  ['hasta', 'hastham', 'astham', 'அஸ்தம்', 'ஹஸ்தம்'],
+  ['chitra', 'chithirai', 'chitta', 'சித்திரை'],
+  ['swati', 'swathi', 'சுவாதி', 'ஸ்வாதி'],
+  ['vishakha', 'vishaka', 'visakam', 'visakham', 'விசாகம்'],
+  ['anuradha', 'anusham', 'anizham', 'அனுஷம்'],
+  ['jyeshtha', 'jyeshta', 'kettai', 'கேட்டை'],
+  ['mula', 'moola', 'moolam', 'மூலம்'],
+  ['purva ashadha', 'pooradam', 'purvashadha', 'பூராடம்'],
+  ['uttara ashadha', 'uthiradam', 'uttarashadha', 'உத்திராடம்'],
+  ['shravana', 'sravana', 'thiruvonam', 'திருவோணம்'],
+  ['dhanishta', 'dhanista', 'avittam', 'அவிட்டம்'],
+  ['shatabhisha', 'shatabisha', 'sathayam', 'sadayam', 'சதயம்'],
+  ['purva bhadrapada', 'poorattathi', 'purvabhadra', 'பூரட்டாதி'],
+  ['uttara bhadrapada', 'uthirattathi', 'uttarabhadra', 'உத்திரட்டாதி'],
+  ['revati', 'revathi', 'ரேவதி'],
+];
+
+function computeAstronomicalMoonIndices(input = {}) {
+  if (!input || typeof input !== 'object') return null;
+  const rawDob = input.dob || input.birthDate || input.dateOfBirth;
+  if (!rawDob) return null;
+  try {
+    const { year, month, day } = parseDobParts(rawDob);
+    const { hour, minute, second } = parseTimeParts(input.dobTime || input.birthTime || input.tob || input.time || input.timeOfBirth || '06:00');
+    const utcOffset = parseBackendUtcOffset(input.utcOffset ?? input.tz ?? 5.5);
+    const utHours = (hour + minute / 60 + (second || 0) / 3600) - utcOffset;
+    const utcDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0) + utHours * 3600000);
+    if (year >= 0 && year < 100) utcDate.setUTCFullYear(year);
+    const astroTime = Astronomy.MakeTime(utcDate);
+    const T = astroTime.tt / 36525.0;
+    const tilt = Astronomy.e_tilt(astroTime);
+    const ayanamsha = normalizeDeg(23.857092 + (5029.0966 * T + 1.11161 * T * T) / 3600.0 + tilt.dpsi / 3600.0);
+    const moonSid = normalizeDeg(Astronomy.EclipticGeoMoon(astroTime).lon - ayanamsha);
+    const rashiIdx = Math.floor(moonSid / 30) % 12;
+    const nakIdx = Math.floor((moonSid * 3 + 1e-9) / 40) % 27;
+    return { rashiIdx, nakIdx };
+  } catch {
+    return null;
+  }
+}
+
+function matchStarTextToIndex(rawStr) {
+  if (!rawStr) return -1;
+  const rawLower = String(rawStr).trim().toLowerCase();
+  const stripped = rawLower.replace(/\(.*?\)/g, ' ').replace(/[-/,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const combined = `${rawLower} ${stripped}`;
+  // 1. Exact alias match on stripped/raw
+  for (let i = 0; i < STAR_ALIASES.length; i++) {
+    if (STAR_ALIASES[i].some(a => a === stripped || a === rawLower)) return i;
+  }
+  // 2. Substring match (prefer longer aliases first so 'uttara phalguni' beats 'uttara')
+  let bestIdx = -1;
+  let bestLen = 0;
+  for (let i = 0; i < STAR_ALIASES.length; i++) {
+    for (const a of STAR_ALIASES[i]) {
+      if (a.length >= 3 && combined.includes(a) && a.length > bestLen) {
+        bestLen = a.length;
+        bestIdx = i;
+      }
+    }
+  }
+  return bestIdx;
+}
+
 function findStarObj(nameOrObj) {
   if (!nameOrObj) return TAMIL_STARS[0];
   if (typeof nameOrObj === 'object') {
     const candidate = nameOrObj.starNakshatra || nameOrObj.nakshatra || nameOrObj.star || nameOrObj.astrologicalDetails?.nakshatra;
     if (candidate) {
-      const cleanCandidate = String(candidate).replace(/\(.*?\)/g, '').trim().toLowerCase();
-      const found = TAMIL_STARS.find(s =>
-        s.name.toLowerCase() === cleanCandidate ||
-        s.tamil === cleanCandidate ||
-        cleanCandidate.includes(s.name.toLowerCase()) ||
-        s.name.toLowerCase().includes(cleanCandidate)
-      );
-      if (found) return found;
+      const idx = matchStarTextToIndex(candidate);
+      if (idx >= 0) return TAMIL_STARS[idx];
+    }
+    const astroFallback = computeAstronomicalMoonIndices(nameOrObj);
+    if (astroFallback && TAMIL_STARS[astroFallback.nakIdx]) {
+      return TAMIL_STARS[astroFallback.nakIdx];
     }
     if (nameOrObj.name) {
-      const cleanName = String(nameOrObj.name).replace(/\(.*?\)/g, '').trim().toLowerCase();
-      const found = TAMIL_STARS.find(s => s.name.toLowerCase() === cleanName || s.tamil === cleanName);
-      if (found) return found;
+      const idx = matchStarTextToIndex(nameOrObj.name);
+      if (idx >= 0) return TAMIL_STARS[idx];
     }
+    return TAMIL_STARS[0];
   }
-  const str = String(nameOrObj).replace(/\(.*?\)/g, '').trim().toLowerCase();
-  return TAMIL_STARS.find(s =>
-    s.name.toLowerCase() === str ||
-    s.tamil.includes(str) ||
-    str.includes(s.name.toLowerCase()) ||
-    s.name.toLowerCase().includes(str)
-  ) || TAMIL_STARS[0];
+  const idx = matchStarTextToIndex(nameOrObj);
+  return idx >= 0 ? TAMIL_STARS[idx] : TAMIL_STARS[0];
+}
+
+function matchRashiTextToIndex(rawStr) {
+  if (!rawStr) return -1;
+  const rawLower = String(rawStr).trim().toLowerCase();
+  const tokens = rawLower.replace(/[(),-/]+/g, ' ').split(/\s+/).filter(Boolean);
+  // 1. Exact token match (handles "Vrishchika (Scorpio)", "Tula (Libra)", "Scorpio", "துலாம்", etc.)
+  for (let i = 0; i < RASHI_ALIASES.length; i++) {
+    if (RASHI_ALIASES[i].some(a => tokens.includes(a) || rawLower === a)) return i;
+  }
+  // 2. Substring match across full raw string (preserving parenthesized English names!)
+  for (let i = 0; i < RASHI_ALIASES.length; i++) {
+    if (RASHI_ALIASES[i].some(a => a.length >= 3 && rawLower.includes(a))) return i;
+  }
+  return -1;
 }
 
 function findRashiIdx(nameOrObj) {
   if (!nameOrObj) return 0;
-  let str = '';
   if (typeof nameOrObj === 'object') {
-    str = nameOrObj.rasiMoonSign || nameOrObj.moonSign || nameOrObj.rasi || nameOrObj.rashi || nameOrObj.astrologicalDetails?.moonSign || '';
-  } else {
-    str = nameOrObj.toString();
+    const str = nameOrObj.rasiMoonSign || nameOrObj.moonSign || nameOrObj.rasi || nameOrObj.rashi || nameOrObj.astrologicalDetails?.moonSign || '';
+    const idx = matchRashiTextToIndex(str);
+    if (idx >= 0) return idx;
+    const astroFallback = computeAstronomicalMoonIndices(nameOrObj);
+    if (astroFallback) return astroFallback.rashiIdx;
+    return 0;
   }
-  str = String(str).replace(/\(.*?\)/g, '').trim().toLowerCase();
-  const idx = RASHIS.findIndex(r =>
-    r.name.toLowerCase() === str ||
-    r.name.toLowerCase().includes(str) ||
-    str.includes(r.name.toLowerCase()) ||
-    r.tamil === str ||
-    r.tamil.includes(str)
-  );
+  const idx = matchRashiTextToIndex(nameOrObj.toString());
   return idx >= 0 ? idx : 0;
 }
 
@@ -669,7 +764,7 @@ function parseBackendUtcOffset(tzVal) {
 
 function computePersonGrahas(input = {}) {
   const { year, month, day } = parseDobParts(input.dob || input.birthDate || input.dateOfBirth);
-  const { hour, minute, second } = parseTimeParts(input.dobTime || input.birthTime || input.timeOfBirth || '06:00');
+  const { hour, minute, second } = parseTimeParts(input.dobTime || input.birthTime || input.tob || input.time || input.timeOfBirth || '06:00');
   const lat = parseBackendCoord(input.lat ?? input.latitude, 11.65);
   const lon = parseBackendCoord(input.lon ?? input.longitude, 78.20);
   const utcOffset = parseBackendUtcOffset(input.utcOffset ?? input.tz ?? 5.5);

@@ -2436,37 +2436,75 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
               })()}
 
               {/* Matrimony Profile Detail Modal */}
-              {selectedMatrimonyProfile && (
+              {selectedMatrimonyProfile && (() => {
+                const mp = selectedMatrimonyProfile;
+                const mpIsGroom = (mp.profileType || mp.gender || '').toLowerCase().includes('groom') || String(mp.gender || '').toLowerCase() === 'male';
+                const mpWeight = mp.weight
+                  ? (/^\d+(\.\d+)?$/.test(String(mp.weight).trim()) ? `${String(mp.weight).trim()} kg` : String(mp.weight).trim())
+                  : '—';
+                const mpBirthTime = mp.dobTime || mp.birthTime || mp.tob || '';
+                const mpBirthPlace = [mp.dobPlace || mp.birthPlace || mp.pob, mp.birthState, mp.birthCountry]
+                  .filter(Boolean)
+                  .filter((v, i, arr) => arr.indexOf(v) === i)
+                  .join(', ');
+                const mpPrefs = mp.partnerPreferences || {};
+                const mpMinAge = mpPrefs.minAge || mp.partnerAgeMin;
+                const mpMaxAge = mpPrefs.maxAge || mp.partnerAgeMax;
+                const mpMinH = mpPrefs.minHeight || mp.partnerHeightMin;
+                const mpMaxH = mpPrefs.maxHeight || mp.partnerHeightMax;
+                const hasPrefs = Boolean(
+                  mpMinAge || mpMaxAge || mpPrefs.caste || mpPrefs.education || mpPrefs.occupation ||
+                  mpPrefs.income || mpPrefs.location || mpPrefs.stateCity || mpPrefs.specialExpectations || mp.partnerExpectations
+                );
+
+                return (
                 <div
                   onClick={(e) => {
                     if (e.target === e.currentTarget) setSelectedMatrimonyProfile(null);
                   }}
                   className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
                 >
-                  <div className="bg-white dark:bg-[#1E1815] rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-rose-200 dark:border-rose-800/50 shadow-2xl overflow-hidden">
+                  <div className="bg-white dark:bg-[#1E1815] rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-rose-200 dark:border-rose-800/50 shadow-2xl overflow-hidden">
                     {/* Header */}
-                    <div className="bg-gradient-to-r from-rose-600 to-rose-700 text-white p-4 sm:p-5 flex justify-between items-start">
+                    <div className="shrink-0 bg-gradient-to-r from-rose-600 to-rose-700 text-white p-4 sm:p-5 flex justify-between items-start gap-3">
                       <div className="flex items-center gap-3">
                         <img
-                          src={getMatrimonyPhoto(selectedMatrimonyProfile)}
-                          onError={handleMatrimonyPhotoError(selectedMatrimonyProfile)}
-                          alt={selectedMatrimonyProfile.fullName || selectedMatrimonyProfile.name}
-                          className="w-14 h-14 rounded-full object-cover object-top border-2 border-white shadow-md shrink-0"
+                          src={getMatrimonyPhoto(mp)}
+                          onError={handleMatrimonyPhotoError(mp)}
+                          alt={mp.fullName || mp.name}
+                          className="w-16 h-16 rounded-full object-cover object-top border-2 border-white shadow-md shrink-0"
                         />
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-base sm:text-lg font-black text-white">
-                              {selectedMatrimonyProfile.fullName || selectedMatrimonyProfile.name}
+                              {mp.fullName || mp.name}
                             </h3>
-                            {(selectedMatrimonyProfile.isVerified || selectedMatrimonyProfile.account?.isVerified) && (
+                            <span className="bg-white/20 text-white text-[10px] font-bold px-2 py-0.5 rounded-full border border-white/30">
+                              {mpIsGroom ? tr('Groom', 'மணமகன்') : tr('Bride', 'மணமகள்')}
+                            </span>
+                            {(mp.isVerified || mp.account?.isVerified) && (
                               <span className="bg-white dark:bg-[#1E1815] text-blue-700 dark:text-blue-400 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
                                 <ShieldCheck className="w-3 h-3 text-blue-600" /> Verified
                               </span>
                             )}
+                            {mp.status && (
+                              <span className="bg-black/20 text-rose-100 text-[10px] font-bold px-2 py-0.5 rounded-full capitalize">
+                                {mp.status}
+                              </span>
+                            )}
                           </div>
                           <p className="text-xs text-rose-100 mt-0.5">
-                            ID: <span className="font-mono font-bold text-white">{selectedMatrimonyProfile.id}</span> • {selectedMatrimonyProfile.age} yrs • {selectedMatrimonyProfile.height}
+                            ID: <span className="font-mono font-bold text-white">{mp.id || mp.matrimonyId}</span>
+                            {mp.age ? ` • ${mp.age} yrs` : ''}
+                            {mp.height ? ` • ${mp.height}` : ''}
+                            {mp.maritalStatus ? ` • ${mp.maritalStatus}` : ''}
                           </p>
+                          {mp.dob && (
+                            <p className="text-[11px] text-rose-100/90 mt-0.5">
+                              {tr('D.O.B', 'பிறந்த தேதி')}: <strong className="text-white">{formatDobDDMMYYYY(mp.dob)}</strong>
+                              {mp.bloodGroup ? <> • {tr('Blood Group', 'இரத்த வகை')}: <strong className="text-white">{mp.bloodGroup}</strong></> : null}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -2479,102 +2517,360 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     </div>
 
                     {/* Body */}
-                    <div className="p-4 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto text-xs">
-                      {/* Astrological Coordinates */}
+                    <div className="flex-1 p-4 sm:p-6 space-y-4 overflow-y-auto text-xs">
+                      {/* 1. Personal, Community & Lifestyle Details */}
+                      <div className="bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 p-3.5 rounded-xl space-y-2.5">
+                        <h4 className="font-bold text-slate-900 dark:text-stone-100 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                          <UserCheck className="w-3.5 h-3.5 text-rose-600" />
+                          {tr('Personal, Community & Lifestyle Details', 'தனிப்பட்ட, சமூகம் & வாழ்க்கை முறை விவரங்கள்')}
+                        </h4>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-slate-700 dark:text-stone-300">
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Date of Birth', 'பிறந்த தேதி')}</span>
+                            <strong className="text-slate-900 dark:text-stone-100">{mp.dob ? formatDobDDMMYYYY(mp.dob) : '—'}</strong>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Birth Time', 'பிறந்த நேரம்')}</span>
+                            <strong className="text-slate-900 dark:text-stone-100">{mpBirthTime ? formatTime12Hour(mpBirthTime) : '—'}</strong>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Birth Place', 'பிறந்த இடம்')}</span>
+                            <strong className="text-slate-900 dark:text-stone-100">{mpBirthPlace || '—'}</strong>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Blood Group', 'இரத்த வகை')}</span>
+                            <strong className="text-rose-700 dark:text-rose-400">{mp.bloodGroup || '—'}</strong>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Height & Weight', 'உயரம் & எடை')}</span>
+                            <strong className="text-slate-900 dark:text-stone-100">{mp.height || '—'} • {mpWeight}</strong>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Marital Status', 'திருமண நிலை')}</span>
+                            <strong className="text-slate-900 dark:text-stone-100">{mp.maritalStatus || 'Never Married'}</strong>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Physical Status', 'உடல் நிலை')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.physicalStatus || 'Normal'}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Mother Tongue', 'தாய்மொழி')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.motherTongue || '—'}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Religion & Caste', 'மதம் & சாதி')}</span>
+                            <strong className="text-slate-900 dark:text-stone-100">{[mp.religion || 'Hindu', mp.caste].filter(Boolean).join(' • ')}</strong>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Sub-Caste', 'உட்பிரிவு')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.subCaste || mp.sect || '—'}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Gotra', 'கோத்திரம்')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.gotra || '—'}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Kulam / Kootam', 'குலம் / கூட்டம்')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.kulam || '—'}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Kuladeivam', 'குலதெய்வம்')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.kuladeivam || '—'}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Eating Habits', 'உணவுப் பழக்கம்')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.eatingHabits || '—'}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Drinking / Smoking', 'மது / புகை')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">
+                              {[mp.drinkingHabits, mp.smokingHabits && mp.smokingHabits !== mp.drinkingHabits ? mp.smokingHabits : null].filter(Boolean).join(' / ') || 'No'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Profile Created By', 'பதிவு செய்தவர்')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.profileCreatedBy || 'Self'}</span>
+                          </div>
+                          {mp.languagesKnown && (
+                            <div className="col-span-2">
+                              <span className="text-[10px] text-slate-400 block">{tr('Languages Known', 'தெரிந்த மொழிகள்')}</span>
+                              <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.languagesKnown}</span>
+                            </div>
+                          )}
+                          {mp.hobbies && (
+                            <div className="col-span-2">
+                              <span className="text-[10px] text-slate-400 block">{tr('Hobbies & Interests', 'விருப்பங்கள் & பொழுதுபோக்கு')}</span>
+                              <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.hobbies}</span>
+                            </div>
+                          )}
+                        </div>
+                        {mp.aboutMe && (
+                          <div className="pt-2 border-t border-slate-200/80 dark:border-stone-800">
+                            <span className="text-[10px] text-slate-400 block uppercase font-bold">{tr('About Candidate', 'சுய அறிமுகம்')}</span>
+                            <p className="text-slate-700 dark:text-stone-300 italic mt-0.5 leading-relaxed">{mp.aboutMe}</p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 2. Astrological Coordinates */}
                       <div className="bg-rose-50/50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 p-3.5 rounded-xl space-y-2">
                         <h4 className="font-bold text-rose-950 dark:text-rose-200 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                           <Compass className="w-3.5 h-3.5 text-rose-600" />
                           {tr('Vedic Astrology & Horoscope Data', 'வேத ஜோதிடக் குறிப்புகள்')}
                         </h4>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-slate-700 dark:text-stone-300">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-slate-700 dark:text-stone-300">
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr('Star / Nakshatra', 'நட்சத்திரம்')}</span>
-                            <strong className="text-slate-900 dark:text-stone-100">{selectedMatrimonyProfile.nakshatra || selectedMatrimonyProfile.starNakshatra || '—'}</strong>
+                            <strong className="text-slate-900 dark:text-stone-100">
+                              {mp.nakshatra || mp.starNakshatra || '—'}{(mp.padam || mp.pada) ? ` (Pada ${mp.padam || mp.pada})` : ''}
+                            </strong>
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr('Rasi / Moon Sign', 'ராசி')}</span>
-                            <strong className="text-slate-900 dark:text-stone-100">{selectedMatrimonyProfile.rasi || selectedMatrimonyProfile.rasiMoonSign || '—'}</strong>
+                            <strong className="text-slate-900 dark:text-stone-100">{mp.rasi || mp.rasiMoonSign || '—'}</strong>
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr('Lagnam', 'லக்னம்')}</span>
-                            <strong className="text-slate-900 dark:text-stone-100">{selectedMatrimonyProfile.lagna || selectedMatrimonyProfile.lagnamAscendant || '—'}</strong>
+                            <strong className="text-slate-900 dark:text-stone-100">{mp.lagna || mp.lagnamAscendant || '—'}</strong>
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr('Chevvai / Manglik', 'செவ்வாய் தோஷம்')}</span>
-                            <strong className="text-slate-900 dark:text-stone-100">{selectedMatrimonyProfile.manglikStatus || selectedMatrimonyProfile.manglikDosha || 'No'}</strong>
+                            <strong className="text-slate-900 dark:text-stone-100">{mp.manglikStatus || mp.manglikDosha || mp.chevvaiDosham || 'No'}</strong>
                           </div>
+                          {mp.rahuKetuDosham && (
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">{tr('Rahu-Ketu Dosham', 'ராகு-கேது தோஷம்')}</span>
+                              <strong className="text-slate-900 dark:text-stone-100">{mp.rahuKetuDosham}</strong>
+                            </div>
+                          )}
+                          {mp.dashaBalanceAtBirth && (
+                            <div className="col-span-2">
+                              <span className="text-[10px] text-slate-400 block">{tr('Dasha Balance at Birth', 'பிறப்பு தசா இருப்பு')}</span>
+                              <strong className="text-slate-900 dark:text-stone-100">{mp.dashaBalanceAtBirth}</strong>
+                            </div>
+                          )}
+                          {mp.doshamDetails && mp.doshamDetails !== (mp.manglikStatus || mp.manglikDosha) && (
+                            <div className="col-span-2">
+                              <span className="text-[10px] text-slate-400 block">{tr('Additional Dosham Notes', 'கூடுதல் தோஷ விவரம்')}</span>
+                              <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.doshamDetails}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
 
-                      {/* Education & Career */}
+                      {/* 3. Education & Career */}
                       <div className="bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 p-3.5 rounded-xl space-y-2">
                         <h4 className="font-bold text-slate-900 dark:text-stone-100 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                           <Briefcase className="w-3.5 h-3.5 text-slate-600 dark:text-stone-400" />
                           {tr('Education & Profession', 'கல்வி மற்றும் பணி விவரங்கள்')}
                         </h4>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-slate-700 dark:text-stone-300">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-slate-700 dark:text-stone-300">
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr('Education', 'கல்வி')}</span>
-                            <strong className="text-slate-900 dark:text-stone-100">{selectedMatrimonyProfile.highestEducation || selectedMatrimonyProfile.degree || '—'}</strong>
+                            <strong className="text-slate-900 dark:text-stone-100">
+                              {mp.highestEducation || mp.education || mp.degree || '—'}
+                              {mp.specialization ? ` (${mp.specialization})` : ''}
+                            </strong>
+                            {mp.college && <span className="text-[10px] text-slate-400 block">{mp.college}</span>}
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr('Occupation', 'பணி')}</span>
-                            <strong className="text-slate-900 dark:text-stone-100">{selectedMatrimonyProfile.occupation || selectedMatrimonyProfile.jobTitle || '—'}</strong>
+                            <strong className="text-slate-900 dark:text-stone-100">{mp.occupation || mp.jobTitle || '—'}</strong>
+                            {mp.employmentType && <span className="text-[10px] text-slate-400 block">{mp.employmentType}</span>}
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr('Annual Income', 'ஆண்டு வருமானம்')}</span>
-                            <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{selectedMatrimonyProfile.annualIncome || '—'}</strong>
+                            <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{mp.annualIncome || '—'}</strong>
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr('Company', 'நிறுவனம்')}</span>
-                            <span className="text-slate-800 dark:text-stone-200">{selectedMatrimonyProfile.company || selectedMatrimonyProfile.companyName || '—'}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.company || mp.companyName || '—'}</span>
                           </div>
                           <div>
-                            <span className="text-[10px] text-slate-400 block">{tr('Location', 'இருப்பிடம்')}</span>
-                            <span className="text-slate-800 dark:text-stone-200">{selectedMatrimonyProfile.city || selectedMatrimonyProfile.workLocation || '—'}</span>
+                            <span className="text-[10px] text-slate-400 block">{tr('Work Location', 'பணிபுரியும் இடம்')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">
+                              {[mp.city || mp.workLocation, mp.state, mp.country].filter(Boolean).join(', ') || '—'}
+                            </span>
                           </div>
+                          {(mp.residentialStatus || mp.willingToRelocate) && (
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">{tr('Visa & Relocation', 'விசா & இடமாற்றம்')}</span>
+                              <span className="text-slate-800 dark:text-stone-200 font-semibold">
+                                {[mp.residentialStatus, mp.willingToRelocate].filter(Boolean).join(' • ')}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
 
-                      {/* Family Background */}
+                      {/* 4. Family Background */}
                       <div className="bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 p-3.5 rounded-xl space-y-2">
                         <h4 className="font-bold text-slate-900 dark:text-stone-100 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                           <Users className="w-3.5 h-3.5 text-slate-600 dark:text-stone-400" />
-                          {tr('Family Background', 'குடும்பப் பின்னணி')}
+                          {tr('Family Background & Ancestry', 'குடும்பப் பின்னணி & பூர்வீகம்')}
                         </h4>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-slate-700 dark:text-stone-300">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-slate-700 dark:text-stone-300">
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr("Father's Name", 'தந்தை பெயர்')}</span>
-                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{selectedMatrimonyProfile.fatherName || '—'}</span>
-                            <span className="text-[10px] text-slate-400 block">{selectedMatrimonyProfile.fatherOccupation}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.fatherName || '—'}</span>
+                            <span className="text-[10px] text-slate-400 block">{mp.fatherOccupation}</span>
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr("Mother's Name", 'தாய் பெயர்')}</span>
-                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{selectedMatrimonyProfile.motherName || '—'}</span>
-                            <span className="text-[10px] text-slate-400 block">{selectedMatrimonyProfile.motherOccupation}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.motherName || '—'}</span>
+                            <span className="text-[10px] text-slate-400 block">{mp.motherOccupation}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Siblings', 'உடன்பிறப்புகள்')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">
+                              {mp.brothersCount || 0} {tr('Bro', 'சகோ')}{mp.brothersMarried ? ` (${mp.brothersMarried} M)` : ''}, {mp.sistersCount || 0} {tr('Sis', 'சகோதரி')}{mp.sistersMarried ? ` (${mp.sistersMarried} M)` : ''}
+                            </span>
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{tr('Family Type & Values', 'குடும்ப வகை')}</span>
-                            <span className="text-slate-800 dark:text-stone-200">{selectedMatrimonyProfile.familyType || 'Nuclear'} • {selectedMatrimonyProfile.familyValues || 'Moderate'}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">
+                              {[mp.familyType || 'Nuclear', mp.familyStatus, mp.familyValues || 'Moderate'].filter(Boolean).join(' • ')}
+                            </span>
                           </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{tr('Native Place', 'பூர்வீகம் / சொந்த ஊர்')}</span>
+                            <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.nativePlace || mp.familyOrigin || '—'}</span>
+                          </div>
+                          {mp.maternalUncle && (
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">{tr('Maternal Uncle (Thaimaman)', 'தாய்மாமன்')}</span>
+                              <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.maternalUncle}</span>
+                            </div>
+                          )}
+                          {mp.familyAssets && (
+                            <div className="col-span-2 sm:col-span-3">
+                              <span className="text-[10px] text-slate-400 block">{tr('Family Property / Assets', 'குடும்ப சொத்து விவரம்')}</span>
+                              <span className="text-slate-800 dark:text-stone-200 font-semibold">{mp.familyAssets}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
 
-                      {/* Contact & Governance Actions */}
+                      {/* 5. Partner Preferences */}
+                      {hasPrefs && (
+                        <div className="bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/50 p-3.5 rounded-xl space-y-2">
+                          <h4 className="font-bold text-indigo-950 dark:text-indigo-200 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                            <Heart className="w-3.5 h-3.5 text-rose-500" />
+                            {tr('Partner Preferences', 'வாழ்க்கைத் துணை எதிர்பார்ப்புகள்')}
+                          </h4>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-slate-700 dark:text-stone-300">
+                            {(mpMinAge || mpMaxAge) && (
+                              <div>
+                                <span className="text-[10px] text-slate-400 block">{tr('Age Range', 'வயது')}</span>
+                                <strong className="text-slate-900 dark:text-stone-100">{mpMinAge || '—'} – {mpMaxAge || '—'} yrs</strong>
+                              </div>
+                            )}
+                            {(mpMinH || mpMaxH) && (
+                              <div>
+                                <span className="text-[10px] text-slate-400 block">{tr('Height Range', 'உயரம்')}</span>
+                                <strong className="text-slate-900 dark:text-stone-100">{mpMinH || '—'} – {mpMaxH || '—'}</strong>
+                              </div>
+                            )}
+                            {mpPrefs.maritalStatus && (
+                              <div>
+                                <span className="text-[10px] text-slate-400 block">{tr('Marital Status', 'திருமண நிலை')}</span>
+                                <span className="font-semibold text-slate-800 dark:text-stone-200">{mpPrefs.maritalStatus}</span>
+                              </div>
+                            )}
+                            {(mpPrefs.caste || mpPrefs.religion) && (
+                              <div>
+                                <span className="text-[10px] text-slate-400 block">{tr('Community / Caste', 'சமூகம் / சாதி')}</span>
+                                <span className="font-semibold text-slate-800 dark:text-stone-200">{[mpPrefs.religion, mpPrefs.caste].filter(Boolean).join(' • ')}</span>
+                              </div>
+                            )}
+                            {mpPrefs.education && (
+                              <div>
+                                <span className="text-[10px] text-slate-400 block">{tr('Education', 'கல்வி')}</span>
+                                <span className="font-semibold text-slate-800 dark:text-stone-200">{mpPrefs.education}</span>
+                              </div>
+                            )}
+                            {(mpPrefs.occupation || mpPrefs.employmentType) && (
+                              <div>
+                                <span className="text-[10px] text-slate-400 block">{tr('Profession', 'பணி')}</span>
+                                <span className="font-semibold text-slate-800 dark:text-stone-200">{[mpPrefs.employmentType, mpPrefs.occupation].filter(Boolean).join(' • ')}</span>
+                              </div>
+                            )}
+                            {mpPrefs.income && (
+                              <div>
+                                <span className="text-[10px] text-slate-400 block">{tr('Min Income', 'வருமானம்')}</span>
+                                <span className="font-semibold text-emerald-700 dark:text-emerald-400">{mpPrefs.income}</span>
+                              </div>
+                            )}
+                            {(mpPrefs.stateCity || mpPrefs.location || mpPrefs.country) && (
+                              <div>
+                                <span className="text-[10px] text-slate-400 block">{tr('Preferred Location', 'விருப்ப இடம்')}</span>
+                                <span className="font-semibold text-slate-800 dark:text-stone-200">{mpPrefs.stateCity || mpPrefs.location || mpPrefs.country}</span>
+                              </div>
+                            )}
+                            {(mpPrefs.diet || mpPrefs.horoscopeMatch) && (
+                              <div className="col-span-2">
+                                <span className="text-[10px] text-slate-400 block">{tr('Diet & Horoscope Pref', 'உணவு & ஜாதக பொருத்தம்')}</span>
+                                <span className="font-semibold text-slate-800 dark:text-stone-200">
+                                  {[mpPrefs.diet, mpPrefs.horoscopeMatch, mpPrefs.minPorutham].filter(Boolean).join(' • ')}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          {(mpPrefs.specialExpectations || mp.partnerExpectations) && (
+                            <p className="text-[11px] text-slate-700 dark:text-stone-300 pt-1.5 border-t border-indigo-100 dark:border-indigo-900/40">
+                              <strong className="text-indigo-900 dark:text-indigo-300">{tr('Expectations', 'எதிர்பார்ப்பு')}:</strong> {mpPrefs.specialExpectations || mp.partnerExpectations}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {/* 6. Uploaded Photo Gallery (if multiple photos) */}
+                      {Array.isArray(mp.photoGallery) && mp.photoGallery.length > 0 && (
+                        <div className="bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 p-3.5 rounded-xl space-y-2">
+                          <h4 className="font-bold text-slate-900 dark:text-stone-100 uppercase tracking-wider text-[11px]">
+                            {tr('Uploaded Photo Gallery', 'பதிவேற்றிய புகைப்படங்கள்')} ({mp.photoGallery.length})
+                          </h4>
+                          <div className="flex flex-wrap gap-2">
+                            {mp.photoGallery.map((gUrl, idx) => (
+                              <img
+                                key={idx}
+                                src={gUrl}
+                                alt={`Gallery ${idx + 1}`}
+                                className="w-16 h-16 rounded-xl object-cover object-top border border-rose-200 dark:border-stone-700"
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 7. Contact & Governance Actions */}
                       <div className="bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 p-3.5 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                        <div>
+                        <div className="space-y-0.5">
                           <span className="text-[10px] text-amber-800 dark:text-amber-300 uppercase font-bold block">{tr('Registered Contact Info', 'பதிவு செய்யப்பட்ட தொடர்பு')}</span>
-                          <span className="font-mono text-sm font-bold text-slate-900 dark:text-stone-100">{selectedMatrimonyProfile.mobile || selectedMatrimonyProfile.contact?.mobile}</span>
-                          <span className="text-xs text-slate-500 dark:text-stone-400 block">{selectedMatrimonyProfile.email || selectedMatrimonyProfile.contact?.email}</span>
+                          <span className="font-mono text-sm font-bold text-slate-900 dark:text-stone-100">
+                            {mp.mobile || mp.contact?.mobile || '—'}
+                            {(mp.whatsappNumber || mp.contact?.whatsapp) && (mp.whatsappNumber || mp.contact?.whatsapp) !== (mp.mobile || mp.contact?.mobile)
+                              ? ` • WA: ${mp.whatsappNumber || mp.contact?.whatsapp}`
+                              : ''}
+                          </span>
+                          <span className="text-xs text-slate-600 dark:text-stone-300 block">
+                            {mp.email || mp.contact?.email || '—'}
+                            {mp.contactPerson ? ` • ${tr('Contact', 'தொடர்பு')}: ${mp.contactPerson}${mp.contactPersonRelation ? ` (${mp.contactPersonRelation})` : ''}` : ''}
+                          </span>
+                          {(mp.currentResidence || mp.altMobile) && (
+                            <span className="text-[11px] text-slate-500 dark:text-stone-400 block">
+                              {[mp.currentResidence, mp.altMobile ? `Alt: ${mp.altMobile}` : null].filter(Boolean).join(' • ')}
+                            </span>
+                          )}
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                           <button
-                            onClick={() => handleToggleVerify(selectedMatrimonyProfile.id, Boolean(selectedMatrimonyProfile.isVerified || selectedMatrimonyProfile.account?.isVerified))}
+                            onClick={() => handleToggleVerify(mp.id, Boolean(mp.isVerified || mp.account?.isVerified))}
                             className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer text-xs flex items-center gap-1.5 shadow-xs"
                           >
                             <ShieldCheck className="w-3.5 h-3.5" />
-                            {Boolean(selectedMatrimonyProfile.isVerified || selectedMatrimonyProfile.account?.isVerified)
+                            {Boolean(mp.isVerified || mp.account?.isVerified)
                               ? tr('Revoke Blue Tick', 'சரிபார்ப்பை ரத்து செய்')
                               : tr('Grant Blue Tick Verification', 'அதிகாரப்பூர்வ சரிபார்ப்பு வழங்கு')}
                           </button>
@@ -2583,7 +2879,8 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     </div>
                   </div>
                 </div>
-              )}
+                );
+              })()}
             </div>
           )}
           {/* TAB 1B: SUPER ADMINS & COMPANY ADMINS MANAGEMENT (SUPER ADMIN ONLY) */}

@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { API } from '../api';
 import { formatNakshatra, formatRasi, formatDosha, formatMaritalStatus } from '../matrimonyLocalization';
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
+import { lookupCoordinates } from '../data/geoCoordinates';
 import { NAK_TO_RASIS } from '../utils/nakshatraRasiMap';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import MarriageBiodataModal from './MarriageBiodataModal';
@@ -924,6 +925,72 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     });
   };
 
+  // Enrich any Matrimony profile with exact Thirukanitha Star, Rasi, Pada, Lagna & Coordinates
+  // (Identical to Marriage Matchmaking Portal so 10 Poruthams & 36 Gunas match 100%)
+  const enrichProfileForMatch = (p) => {
+    if (!p?.dob) return p;
+    try {
+      let dobIso = String(p.dob).trim();
+      const dmy = dobIso.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      if (dmy) dobIso = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+      const rawTime = String(p.dobTime || p.birthTime || p.tob || p.time || '12:00').trim();
+      let dobTime = '12:00';
+      const ampm = rawTime.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+      if (ampm) {
+        let hr = parseInt(ampm[1], 10);
+        if (ampm[3].toUpperCase() === 'PM' && hr < 12) hr += 12;
+        if (ampm[3].toUpperCase() === 'AM' && hr === 12) hr = 0;
+        dobTime = `${String(hr).padStart(2, '0')}:${ampm[2]}`;
+      } else if (/^\d{1,2}:\d{2}/.test(rawTime)) {
+        const parts = rawTime.match(/^(\d{1,2}):(\d{2})/);
+        dobTime = `${parts[1].padStart(2, '0')}:${parts[2]}`;
+      }
+      const place = p.dobPlace || p.birthPlace || p.pob || p.city || 'Chennai';
+      const coords = lookupCoordinates(place, p.birthState || p.state || 'Tamil Nadu', p.birthCountry || p.country || 'India');
+      const lat = Number.isFinite(Number(p.lat ?? p.latitude)) ? Number(p.lat ?? p.latitude) : (coords?.latDec || 13.0827);
+      const lon = Number.isFinite(Number(p.lon ?? p.longitude)) ? Number(p.lon ?? p.longitude) : (coords?.lonDec || 80.2707);
+      const utcOffset = Number.isFinite(Number(p.utcOffset ?? p.tz)) ? Number(p.utcOffset ?? p.tz) : (coords?.tz || 5.5);
+      const h = calculateThirukanithaHoroscope({
+        name: p.fullName || p.name || 'Native',
+        dob: dobIso,
+        dobTime,
+        city: place,
+        placeName: place,
+        lat,
+        lon,
+        utcOffset,
+      });
+      const nakEn = h?.summary?.nakshatraEn || (typeof h?.summary?.moonNak === 'number' ? NAKSHATRAS[h.summary.moonNak]?.en : '');
+      const rasiEn = h?.summary?.moonSignEn || (typeof h?.summary?.moonRasi === 'number' ? RASHIS[h.summary.moonRasi]?.en : '');
+      const lagnaEn = h?.summary?.lagnaEn || (typeof h?.summary?.lagnaRasi === 'number' ? RASHIS[h.summary.lagnaRasi]?.en : '');
+      const padaNum = Number(h?.summary?.pada || h?.summary?.moonPada) || 1;
+      if (nakEn) {
+        return {
+          ...p,
+          dob: dobIso,
+          dobTime,
+          birthTime: dobTime,
+          time: dobTime,
+          lat,
+          lon,
+          utcOffset,
+          star: nakEn,
+          nakshatra: nakEn,
+          starNakshatra: nakEn,
+          pada: padaNum,
+          padam: padaNum,
+          rasi: rasiEn || p.rasi,
+          rashi: rasiEn || p.rasi,
+          moonSign: rasiEn || p.rasiMoonSign,
+          rasiMoonSign: rasiEn || p.rasiMoonSign,
+          lagna: lagnaEn || p.lagna,
+          lagnamAscendant: lagnaEn || p.lagnamAscendant,
+        };
+      }
+    } catch {}
+    return p;
+  };
+
   // Run full Poruthams & Dosha Analysis for two explicitly selected profiles
   const handleMatchTwoProfiles = async (profileA, profileB) => {
     if (!profileA || !profileB) return;
@@ -948,11 +1015,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     });
 
     try {
+      const enrichedBoy = enrichProfileForMatch(boy);
+      const enrichedGirl = enrichProfileForMatch(girl);
       const data = await API.checkMatrimonyCompatibility({
         boyProfileId: boy?.matrimonyId || boy?.id,
         girlProfileId: girl?.matrimonyId || girl?.id,
-        boyData: boy,
-        girlData: girl,
+        boyData: enrichedBoy,
+        girlData: enrichedGirl,
       });
 
       setCompatibilityModal({
@@ -1038,12 +1107,14 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     try {
       const boy = isCandidateBride ? myProfile : candidate;
       const girl = isCandidateBride ? candidate : myProfile;
+      const enrichedBoy = enrichProfileForMatch(boy);
+      const enrichedGirl = enrichProfileForMatch(girl);
 
       const data = await API.checkMatrimonyCompatibility({
         boyProfileId: boy?.matrimonyId || boy?.id,
         girlProfileId: girl?.matrimonyId || girl?.id,
-        boyData: boy,
-        girlData: girl,
+        boyData: enrichedBoy,
+        girlData: enrichedGirl,
       });
 
       setCompatibilityModal({
@@ -4303,25 +4374,32 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                          {(compatibilityModal.result.tamilPoruthams?.poruthams || []).slice(0, 10).map((pt, idx) => (
-                            <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-stone-800">
-                              <td className="p-2 font-bold text-slate-800 dark:text-stone-200">
-                                {lang === 'ta' ? pt.tamilName : pt.name}
-                              </td>
-                              <td className="p-2 text-slate-600 dark:text-stone-400 text-[10px]">
-                                {pt.significance}
-                              </td>
-                              <td className="p-2 text-right">
-                                <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                                  pt.points > 0
-                                    ? 'bg-emerald-100 dark:bg-emerald-900/45 text-emerald-800 dark:text-emerald-300'
-                                    : 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300'
-                                }`}>
-                                  {lang === 'ta' ? pt.statusTamil : pt.status}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
+                          {(compatibilityModal.result.tamilPoruthams?.poruthams || []).slice(0, 10).map((pt, idx) => {
+                            const statusStyle =
+                              pt.status === 'Uttamam'
+                                ? 'bg-emerald-100 dark:bg-emerald-900/45 text-emerald-800 dark:text-emerald-300'
+                                : pt.status === 'Madhyamam'
+                                ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300'
+                                : 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300';
+                            const sigText = lang === 'ta'
+                              ? (pt.significanceTamil || pt.rule || pt.significance || '—')
+                              : (pt.significance || '—');
+                            return (
+                              <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-stone-800">
+                                <td className="p-2 font-bold text-slate-800 dark:text-stone-200 whitespace-nowrap">
+                                  {lang === 'ta' ? (pt.nameTamil || pt.tamilName || pt.name) : pt.name}
+                                </td>
+                                <td className="p-2 text-slate-600 dark:text-stone-400 text-[10px]">
+                                  {sigText}
+                                </td>
+                                <td className="p-2 text-right whitespace-nowrap">
+                                  <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${statusStyle}`}>
+                                    {lang === 'ta' ? (pt.statusTamil || pt.status) : pt.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                         </table>
                       </div>
@@ -4348,9 +4426,9 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                               {(compatibilityModal.result.ashtakoota?.kootas || compatibilityModal.result.ashtakoota?.categories || []).map((k, idx) => (
                                 <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-stone-800">
                                   <td className="p-2 font-bold text-slate-800 dark:text-stone-200">{k.name || k.koota}</td>
-                                  <td className="p-2 text-slate-600 dark:text-stone-400 text-[10px]">{k.description || k.area || k.significance || '—'}</td>
-                                  <td className="p-2 text-right font-black text-indigo-700 dark:text-indigo-300">
-                                    {k.score ?? k.points ?? 0} / {k.maxScore ?? k.max ?? 0}
+                                  <td className="p-2 text-slate-600 dark:text-stone-400 text-[10px]">{k.desc || k.description || k.area || k.significance || '—'}</td>
+                                  <td className="p-2 text-right font-black text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
+                                    {k.obtained ?? k.score ?? k.points ?? 0} / {k.total ?? k.maxScore ?? k.max ?? 0}
                                   </td>
                                 </tr>
                               ))}
