@@ -39,6 +39,7 @@ import { computeMepMaterialBOQ } from '../utils/vastuMepEngine';
 import {
   DEFAULT_WALL_SPECS,
   normalizeWallSpecs,
+  createCompoundGate,
   computeCompoundWallSummary,
   computeOuterWallDesignDims,
 } from '../utils/vastuWallEngine';
@@ -1853,6 +1854,34 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                         />
                       </div>
                     </div>
+                    <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-amber-100 dark:border-stone-800">
+                      <span className="text-[9px] font-bold text-amber-900 dark:text-amber-300">
+                        {cwSummary.gateCount > 0
+                          ? `${cwSummary.gateCount} ${isTa ? 'கேட்' : 'Gate(s)'} • 💡${cwSummary.totalGateLights} (${cwSummary.totalGateLightWatts}W)`
+                          : (isTa ? 'சுற்றுச்சுவர் கேட் & விளக்கு' : 'Compound Gate & Pillar Lights')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newGate = createCompoundGate(facing || 'E', plotNorth, plotSouth, plotEast, plotWest, {
+                            widthFt: Math.max(4, Number(wallSpecs.compoundGateWidthFt) || 12),
+                            label: (wallSpecs.compoundGates?.length || 0) === 0 ? 'Main Gate' : `Gate ${(wallSpecs.compoundGates?.length || 0) + 1}`,
+                          });
+                          setWallSpecs((p) => {
+                            const base = normalizeWallSpecs(p);
+                            const nextGates = [...(base.compoundGates || []), newGate];
+                            return {
+                              ...base,
+                              compoundGates: nextGates,
+                              compoundGateWidthFt: nextGates.reduce((sum, g) => sum + (Number(g.widthFt) || 0), 0),
+                            };
+                          });
+                        }}
+                        className="text-[9px] font-black px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
+                      >
+                        {isTa ? '+ கேட் + விளக்கு' : '+ Add Gate & Lights'}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -3115,6 +3144,16 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                   <div className="flex justify-between"><span>16A Power Sockets:</span><strong className="text-rose-700 dark:text-rose-300">{mepBoq.hardware.pow16A} nos</strong></div>
                   <div className="flex justify-between"><span>Junction Boxes (JB):</span><strong className="text-slate-900 dark:text-stone-100">{mepBoq.hardware.jb} nos</strong></div>
                   <div className="flex justify-between"><span>Switch Boards (SB):</span><strong className="text-slate-900 dark:text-stone-100">{mepBoq.hardware.sb} nos</strong></div>
+                  {(() => {
+                    const cwBoq = computeCompoundWallSummary(plotNorth, plotSouth, plotEast, plotWest, wallSpecs);
+                    if (!cwBoq.totalGateLights) return null;
+                    return (
+                      <div className="col-span-2 flex justify-between text-amber-900 dark:text-amber-300 font-bold pt-0.5 border-t border-indigo-200/50">
+                        <span>{isTa ? 'கேட் தூண் விளக்குகள் (Gate Lights):' : 'Compound Gate Lights:'}</span>
+                        <strong>{cwBoq.totalGateLights} nos ({cwBoq.totalGateLightWatts}W)</strong>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="pt-1 border-t border-indigo-200/70 text-[9.5px] font-bold text-indigo-900 dark:text-indigo-200">
                   {`SB Mix: ${Object.entries(mepBoq.hardware.sbBreakdown).filter(([, v]) => v > 0).map(([k, v]) => `${v}×${k}`).join(', ') || '—'} • ${mepBoq.hardware.mcbs} MCBs + 1 DB + 1 RCCB (30mA)`}

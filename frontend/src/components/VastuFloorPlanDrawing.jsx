@@ -51,7 +51,14 @@ import {
 import { generateElectricalMep, generatePlumbingMep } from '../utils/vastuMepEngine';
 import {
   DEFAULT_WALL_SPECS,
+  GATE_TYPES,
+  GATE_LIGHT_TYPES,
+  GATE_LIGHT_PLACEMENTS,
+  GATE_LIGHT_COLORS,
   normalizeWallSpecs,
+  createCompoundGate,
+  evaluateCompoundGateVastu,
+  getCompoundGateLights,
   getRoomFourSideWallsIn,
   detectSharedRoomWalls,
   getEdgeWallThicknessIn,
@@ -500,6 +507,90 @@ export default function VastuFloorPlanDrawing({
   const selectedSubLineId = selection?.kind === 'subline' ? selection.id : null;
   const selectedShapeId = selection?.kind === 'shape' ? selection.id : null;
   const selectedColumnId = selection?.kind === 'column' ? selection.id : null;
+  const selectedCompoundGateId = selection?.kind === 'compound_gate' ? selection.id : null;
+  const normalizedWallSpecs = normalizeWallSpecs(wallSpecs);
+  const compoundGates = normalizedWallSpecs.compoundGates || [];
+  const selectedCompoundGateObj = selectedCompoundGateId
+    ? compoundGates.find((g) => g.id === selectedCompoundGateId) || null
+    : null;
+
+  const getCompoundSideLen = (sKey) => {
+    const s = String(sKey || 'E').toUpperCase();
+    if (s === 'N') return nFt;
+    if (s === 'S') return sFt;
+    if (s === 'W') return wFt;
+    return eFt;
+  };
+
+  const addCompoundGate = (overrides = {}) => {
+    if (!onUpdateWallSpecs) return null;
+    onBeforeCommit?.();
+    const targetSide = overrides.side || side || 'E';
+    const nextGate = createCompoundGate(targetSide, nFt, sFt, eFt, wFt, overrides);
+    onUpdateWallSpecs((prev) => {
+      const base = normalizeWallSpecs(prev);
+      const nextGates = [...(base.compoundGates || []), nextGate];
+      return {
+        ...base,
+        compoundGates: nextGates,
+        compoundGateWidthFt: nextGates.reduce((sum, g) => sum + (Number(g.widthFt) || 0), 0),
+      };
+    });
+    setSelection({ kind: 'compound_gate', id: nextGate.id });
+    return nextGate.id;
+  };
+
+  const updateCompoundGate = (gateId, patch, commitHistory = false) => {
+    if (!onUpdateWallSpecs) return;
+    if (commitHistory) onBeforeCommit?.();
+    onUpdateWallSpecs((prev) => {
+      const base = normalizeWallSpecs(prev);
+      const nextGates = (base.compoundGates || []).map((g) => {
+        if (g.id !== gateId) return g;
+        const merged = { ...g, ...patch };
+        const sLen = getCompoundSideLen(merged.side);
+        const w = Math.max(2.5, Math.min(Math.max(2.5, sLen - 1), Number(merged.widthFt) || 10));
+        const off = Math.max(0.5, Math.min(Math.max(0.5, sLen - w - 0.5), Number(merged.offsetFt) || 1));
+        return { ...merged, widthFt: w, offsetFt: Number(off.toFixed(1)) };
+      });
+      return {
+        ...base,
+        compoundGates: nextGates,
+        compoundGateWidthFt: nextGates.length > 0
+          ? nextGates.reduce((sum, g) => sum + (Number(g.widthFt) || 0), 0)
+          : base.compoundGateWidthFt,
+      };
+    });
+  };
+
+  const deleteCompoundGate = (gateId) => {
+    if (!onUpdateWallSpecs) return;
+    onBeforeCommit?.();
+    onUpdateWallSpecs((prev) => {
+      const base = normalizeWallSpecs(prev);
+      const nextGates = (base.compoundGates || []).filter((g) => g.id !== gateId);
+      return {
+        ...base,
+        compoundGates: nextGates,
+        compoundGateWidthFt: nextGates.length > 0
+          ? nextGates.reduce((sum, g) => sum + (Number(g.widthFt) || 0), 0)
+          : 10,
+      };
+    });
+    if (selection?.kind === 'compound_gate' && selection.id === gateId) setSelection(null);
+  };
+
+  const duplicateCompoundGate = (gate) => {
+    if (!gate) return;
+    const sLen = getCompoundSideLen(gate.side);
+    const nextOff = Math.min(Math.max(0.5, sLen - gate.widthFt - 0.5), (Number(gate.offsetFt) || 2) + gate.widthFt + 2);
+    addCompoundGate({
+      ...gate,
+      id: undefined,
+      label: `${gate.label || 'Gate'} 2`,
+      offsetFt: Number(nextOff.toFixed(1)),
+    });
+  };
 
   const selectedRoomObjs = resolvedRooms.filter((r) => selectedRoomIds.includes(r.id));
   const multiGroupBounds = isMultiSelected && selectedRoomObjs.length > 0
@@ -1655,6 +1746,21 @@ export default function VastuFloorPlanDrawing({
       if (onDeleteRooms) onDeleteRooms(selectedRoomIds);
       else if (onDeleteRoom) selectedRoomIds.forEach((id) => onDeleteRoom(id));
     }
+    const selectedGateIds = selectedItems.filter((s) => s.kind === 'compound_gate').map((s) => s.id);
+    if (selectedGateIds.length > 0 && onUpdateWallSpecs) {
+      const gateSet = new Set(selectedGateIds);
+      onUpdateWallSpecs((prev) => {
+        const base = normalizeWallSpecs(prev);
+        const nextGates = (base.compoundGates || []).filter((g) => !gateSet.has(g.id));
+        return {
+          ...base,
+          compoundGates: nextGates,
+          compoundGateWidthFt: nextGates.length > 0
+            ? nextGates.reduce((sum, g) => sum + (Number(g.widthFt) || 0), 0)
+            : 10,
+        };
+      });
+    }
     if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0 || selectedShapeIds.length > 0) {
       const colSet = new Set(selectedColumnIds);
       const opSet = new Set(selectedOpeningIds);
@@ -2144,6 +2250,17 @@ export default function VastuFloorPlanDrawing({
     }
     if (dragState.type === 'build-north' && onUpdateBuildSize) {
       onUpdateBuildSize(dragState.startBuildW, Math.max(12, Math.min(dragState.startPlotH - 2, dragState.startBuildH - Math.round(rawBuildDyFt))));
+      return;
+    }
+
+    // 1b. Compound Gate sliding smoothly along its plot boundary wall
+    if (dragState.type === 'compound-gate-drag') {
+      const isHoriz = dragState.gateSide === 'N' || dragState.gateSide === 'S';
+      const deltaFt = isHoriz ? dxFt : dyFt;
+      const sideLen = getCompoundSideLen(dragState.gateSide);
+      const maxOff = Math.max(0.5, sideLen - (Number(dragState.gateWidthFt) || 10) - 0.5);
+      const nextOff = Math.max(0.5, Math.min(maxOff, Math.round((dragState.startOffsetFt + deltaFt) * 2) / 2));
+      updateCompoundGate(dragState.gateId, { offsetFt: nextOff }, false);
       return;
     }
 
@@ -3493,6 +3610,14 @@ export default function VastuFloorPlanDrawing({
                       className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-stone-100 border border-slate-500 flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-900 dark:text-stone-200 cursor-pointer transition shadow-2xs">
                       <Square className="w-3.5 h-3.5 text-slate-900 fill-slate-700" /><span>{isTa ? '+ தூண் 9"' : '+ Pillar 9"'}</span>
                     </button>
+                    <button type="button" onClick={() => addCompoundGate({ gateType: 'double_swing', label: isTa ? 'மெயின் கேட்' : 'Main Gate' })}
+                      className="p-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100 border border-amber-500 flex flex-col items-center gap-0.5 text-[9px] font-black text-amber-950 dark:text-amber-200 cursor-pointer transition shadow-2xs">
+                      <DoorOpen className="w-3.5 h-3.5 text-amber-700" /><span>{isTa ? '+ சுற்றுச்சுவர் கேட்' : '+ Comp. Gate'}</span>
+                    </button>
+                    <button type="button" onClick={() => addCompoundGate({ gateType: 'wicket', widthFt: 4, label: isTa ? 'சிறிய கேட்' : 'Wicket Gate' })}
+                      className="p-1.5 rounded-xl bg-yellow-50/70 dark:bg-yellow-950/30 hover:bg-yellow-100 border border-yellow-500 flex flex-col items-center gap-0.5 text-[9px] font-bold text-yellow-950 dark:text-yellow-200 cursor-pointer transition shadow-2xs">
+                      <Lightbulb className="w-3.5 h-3.5 text-amber-600" /><span>{isTa ? '+ நடை கேட்' : '+ Wicket Gate'}</span>
+                    </button>
                     <button type="button" onClick={() => addProp('label')}
                       className="p-1.5 rounded-xl bg-white dark:bg-stone-950 hover:bg-emerald-50 border border-emerald-300/80 flex flex-col items-center gap-0.5 text-[9px] font-bold text-emerald-900 dark:text-emerald-200 cursor-pointer transition shadow-2xs col-span-2">
                       <Tag className="w-3.5 h-3.5 text-emerald-600" /><span>{isTa ? '+ குறிப்பு (Label)' : '+ Custom Label'}</span>
@@ -3712,6 +3837,83 @@ export default function VastuFloorPlanDrawing({
                           />
                         </div>
                       ))}
+                    </div>
+
+                    {/* Compound Gates & Gate Pillar Lights Manager */}
+                    <div className="pt-1.5 mt-1 border-t border-stone-200 dark:border-stone-800 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-black text-amber-900 dark:text-amber-300 text-[9px] inline-flex items-center gap-1">
+                          <Lightbulb className="w-3 h-3 text-amber-500" />
+                          <span>{isTa ? 'கேட் & தூண் விளக்குகள்' : 'Compound Gates & Lights'}</span>
+                        </span>
+                        {cw.totalGateLights > 0 && (
+                          <span className="text-[8px] font-black px-1 py-0.5 rounded bg-amber-100 text-amber-900">
+                            💡{cw.totalGateLights} ({cw.totalGateLightWatts}W)
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1">
+                        <button type="button"
+                          onClick={() => addCompoundGate({ gateType: 'double_swing', label: isTa ? 'மெயின் கேட்' : 'Main Gate' })}
+                          className="py-1 px-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[8.5px] font-black cursor-pointer shadow-2xs">
+                          {isTa ? '+ மெயின் கேட்' : '+ Main Gate'}
+                        </button>
+                        <button type="button"
+                          onClick={() => addCompoundGate({ gateType: 'wicket', widthFt: 4, label: isTa ? 'நடை கேட்' : 'Wicket Gate' })}
+                          className="py-1 px-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-400 text-amber-900 text-[8.5px] font-black cursor-pointer">
+                          {isTa ? '+ நடை கேட்' : '+ Wicket 4\''}
+                        </button>
+                      </div>
+                      {compoundGates.length > 0 ? (
+                        <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+                          {compoundGates.map((g) => {
+                            const isSelG = selection?.kind === 'compound_gate' && selection.id === g.id;
+                            const lCnt = g.lightsEnabled
+                              ? (GATE_LIGHT_PLACEMENTS.find((p) => p.id === g.lightPlacement)?.count || 2)
+                              : 0;
+                            return (
+                              <div
+                                key={g.id}
+                                onClick={() => setSelection({ kind: 'compound_gate', id: g.id })}
+                                className={`p-1 rounded-lg border cursor-pointer transition flex items-center justify-between gap-1 ${
+                                  isSelG
+                                    ? 'bg-amber-50 border-amber-500 ring-1 ring-amber-400'
+                                    : 'bg-stone-50 dark:bg-stone-900 border-stone-200 dark:border-stone-700 hover:border-amber-300'
+                                }`}
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-[8.5px] font-black text-slate-800 dark:text-stone-100 truncate">
+                                    {g.label} ({g.side})
+                                  </div>
+                                  <div className="text-[7.5px] font-bold text-slate-500">
+                                    {g.widthFt}'×{g.heightFt}' • {lCnt > 0 ? `💡${lCnt}×${g.lightWatts}W` : 'Lights Off'}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  title={g.lightsEnabled ? 'Turn Gate Lights Off' : 'Turn Gate Lights On'}
+                                  onClick={(e) => { e.stopPropagation(); updateCompoundGate(g.id, { lightsEnabled: !g.lightsEnabled }, true); }}
+                                  className={`p-0.5 rounded border cursor-pointer ${g.lightsEnabled ? 'bg-amber-400 border-amber-500 text-white' : 'bg-white border-stone-300 text-slate-400'}`}
+                                >
+                                  <Lightbulb className="w-2.5 h-2.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Delete Gate"
+                                  onClick={(e) => { e.stopPropagation(); deleteCompoundGate(g.id); }}
+                                  className="px-1 py-0.5 rounded text-[9px] font-black text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="text-[8px] text-slate-500 leading-tight">
+                          {isTa ? 'கேட் சேர்க்க கிளிக் செய்யவும் (தூண் விளக்குகளுடன்).' : 'Add a compound gate with customizable pillar lights on N/S/E/W wall.'}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -3998,7 +4200,7 @@ export default function VastuFloorPlanDrawing({
                       { k: 'wifi_router',     en: 'Wi-Fi',       ta: 'வைஃபை',         col: 'border-cyan-400 text-cyan-950 bg-cyan-50/50' },
                       { k: 'door_bell',       en: 'Door Bell',   ta: 'அழைப்பு மணி',   col: 'border-violet-300 text-violet-900 bg-violet-50/50' },
                     ].map((item) => (
-                      <button key={item.k} type="button" onClick={() => addProp(item.k)}
+                      <button key={item.k} type="button" onClick={() => (item.k === 'gate' ? addCompoundGate({ gateType: 'double_swing', label: isTa ? 'மெயின் கேட்' : 'Main Gate' }) : addProp(item.k))}
                         className={`p-1.5 rounded-xl border text-[9px] font-bold hover:brightness-95 cursor-pointer transition text-center ${item.col}`}>
                         + {isTa ? item.ta : item.en}
                       </button>
@@ -4031,7 +4233,7 @@ export default function VastuFloorPlanDrawing({
                       { k: 'gate', en: 'Main Gate', ta: 'மெயின் கேட்', col: 'border-slate-400 text-slate-900 bg-slate-100/60' },
                       { k: 'tree', en: 'Tree (S/W)', ta: 'மரம்', col: 'border-green-400 text-green-900 bg-green-50/50' },
                     ].map((item) => (
-                      <button key={item.k} type="button" onClick={() => addProp(item.k)}
+                      <button key={item.k} type="button" onClick={() => (item.k === 'gate' ? addCompoundGate({ gateType: 'double_swing', label: isTa ? 'மெயின் கேட்' : 'Main Gate' }) : addProp(item.k))}
                         className={`p-1.5 rounded-xl border text-[9px] font-bold hover:brightness-95 cursor-pointer transition text-center ${item.col}`}>
                         + {isTa ? item.ta : item.en}
                       </button>
@@ -4214,6 +4416,263 @@ export default function VastuFloorPlanDrawing({
 
           {/* 4-Side Plot Boundary */}
           <polygon points={plotPolygonPoints} fill="url(#vastuCadGrid)" stroke="#0F2340" strokeWidth="2.2" strokeDasharray="8 4" />
+
+          {/* User-Defined Compound Gates & Gate Pillar Lights (Interactive — Click to Define / Drag along Compound Wall) */}
+          {compoundGates.map((g) => {
+            const gSide = String(g.side || 'E').toUpperCase();
+            const isHoriz = gSide === 'N' || gSide === 'S';
+            const sideLen = getCompoundSideLen(gSide);
+            const gW = Math.min(Math.max(2.5, Number(g.widthFt) || 10), Math.max(2.5, sideLen - 1));
+            const gOff = Math.max(0.5, Math.min(Math.max(0.5, sideLen - gW - 0.5), Number(g.offsetFt) || 2));
+            const gLenPx = gW * pxPerFt;
+            const pSizePx = Math.max(6, Math.min(13, ((Number(g.pillarSizeIn) || 15) / 12) * pxPerFt));
+            const isSelG = selection?.kind === 'compound_gate' && selection.id === g.id;
+            const vastuEval = evaluateCompoundGateVastu(g, sideLen);
+            const lightColorDef = GATE_LIGHT_COLORS.find((c) => c.id === g.lightColor) || GATE_LIGHT_COLORS[0];
+            const gateLights = getCompoundGateLights(g, Math.max(nFt, sFt), Math.max(eFt, wFt));
+
+            // Compute start/end pixel coordinates along the exact plot boundary wall
+            let x1, y1, x2, y2, inSign;
+            if (gSide === 'N') {
+              x1 = plotX + gOff * pxPerFt;
+              y1 = plotY;
+              x2 = x1 + gLenPx;
+              y2 = plotY;
+              inSign = 1; // inward is +Y (South)
+            } else if (gSide === 'S') {
+              x1 = plotX + gOff * pxPerFt;
+              y1 = plotY + plotRectH;
+              x2 = x1 + gLenPx;
+              y2 = y1;
+              inSign = -1; // inward is -Y (North)
+            } else if (gSide === 'E') {
+              x1 = plotX + plotRectW;
+              y1 = plotY + gOff * pxPerFt;
+              x2 = x1;
+              y2 = y1 + gLenPx;
+              inSign = -1; // inward is -X (West)
+            } else {
+              x1 = plotX;
+              y1 = plotY + gOff * pxPerFt;
+              x2 = x1;
+              y2 = y1 + gLenPx;
+              inSign = 1; // inward is +X (East)
+            }
+            const midX = (x1 + x2) / 2;
+            const midY = (y1 + y2) / 2;
+            const swingR = Math.min(gLenPx / (g.gateType === 'single_swing' || g.gateType === 'wicket' ? 1.15 : 2.05), 34);
+            const lightBadgeTxt = gateLights.length > 0 ? ` • 💡${gateLights.length}×${g.lightWatts}W` : '';
+
+            return (
+              <g
+                key={g.id}
+                style={{ cursor: isHoriz ? 'ew-resize' : 'ns-resize' }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setSelection({ kind: 'compound_gate', id: g.id });
+                  startDrag(e, {
+                    type: 'compound-gate-drag',
+                    gateId: g.id,
+                    gateSide: gSide,
+                    gateWidthFt: gW,
+                    startOffsetFt: gOff,
+                  });
+                }}
+              >
+                {/* Underground Armoured Supply Cable to Gate Lights (shown on Electrical / MEP sheet) */}
+                {showElectrical && gateLights.length > 0 && (
+                  <path
+                    d={`M ${(bX + dbFt.x * pxPerFt).toFixed(1)} ${(bY + dbFt.y * pxPerFt).toFixed(1)} L ${midX.toFixed(1)} ${(bY + dbFt.y * pxPerFt).toFixed(1)} L ${midX.toFixed(1)} ${midY.toFixed(1)}`}
+                    fill="none"
+                    stroke="#D97706"
+                    strokeWidth="1.3"
+                    strokeDasharray="4 2.5"
+                    opacity="0.78"
+                    pointerEvents="none"
+                  />
+                )}
+
+                {/* Clear architectural opening cutting the dashed compound wall */}
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#FFFDF7" strokeWidth="6" />
+
+                {/* Selection Glow Halo */}
+                {isSelG && (
+                  <rect
+                    x={isHoriz ? x1 - pSizePx - 3 : x1 - 12}
+                    y={isHoriz ? y1 - 12 : y1 - pSizePx - 3}
+                    width={isHoriz ? gLenPx + pSizePx * 2 + 6 : 24}
+                    height={isHoriz ? 24 : gLenPx + pSizePx * 2 + 6}
+                    rx="5"
+                    fill="#F59E0B"
+                    fillOpacity="0.14"
+                    stroke="#D97706"
+                    strokeWidth="1.8"
+                    strokeDasharray="4 2"
+                    className="no-print"
+                  />
+                )}
+
+                {/* Gate Leaf Architectural Symbol by Type */}
+                {g.gateType === 'sliding' ? (
+                  <g>
+                    {/* Track rail */}
+                    <line
+                      x1={isHoriz ? x1 - 4 : x1 + inSign * 2}
+                      y1={isHoriz ? y1 + inSign * 2 : y1 - 4}
+                      x2={isHoriz ? x2 + gLenPx * 0.25 : x2 + inSign * 2}
+                      y2={isHoriz ? y2 + inSign * 2 : y2 + gLenPx * 0.25}
+                      stroke="#475569"
+                      strokeWidth="1.2"
+                      strokeDasharray="3 2"
+                    />
+                    {/* Sliding Iron Leaf */}
+                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#1E293B" strokeWidth="4.2" strokeLinecap="round" />
+                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#F59E0B" strokeWidth="1.2" strokeDasharray="4 3" />
+                  </g>
+                ) : (g.gateType === 'single_swing' || g.gateType === 'wicket') ? (
+                  <g>
+                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#1E293B" strokeWidth={g.gateType === 'wicket' ? 2.6 : 3.6} strokeLinecap="round" />
+                    {isHoriz ? (
+                      <>
+                        <line x1={x1} y1={y1} x2={x1} y2={y1 + inSign * swingR} stroke="#334155" strokeWidth="1.5" />
+                        <path d={`M ${x1} ${y1 + inSign * swingR} A ${swingR} ${swingR} 0 0 ${inSign > 0 ? 0 : 1} ${x1 + swingR} ${y1}`} fill="none" stroke="#92400E" strokeWidth="1.1" strokeDasharray="2.5 2" />
+                      </>
+                    ) : (
+                      <>
+                        <line x1={x1} y1={y1} x2={x1 + inSign * swingR} y2={y1} stroke="#334155" strokeWidth="1.5" />
+                        <path d={`M ${x1 + inSign * swingR} ${y1} A ${swingR} ${swingR} 0 0 ${inSign > 0 ? 1 : 0} ${x1} ${y1 + swingR}`} fill="none" stroke="#92400E" strokeWidth="1.1" strokeDasharray="2.5 2" />
+                      </>
+                    )}
+                  </g>
+                ) : (
+                  /* Double Swing & Arch + Double */
+                  <g>
+                    {/* Dual Gate Leaves with center seam */}
+                    <line x1={x1} y1={y1} x2={isHoriz ? midX - 1.5 : midX} y2={isHoriz ? midY : midY - 1.5} stroke="#1E293B" strokeWidth="3.8" strokeLinecap="round" />
+                    <line x1={isHoriz ? midX + 1.5 : midX} y1={isHoriz ? midY : midY + 1.5} x2={x2} y2={y2} stroke="#1E293B" strokeWidth="3.8" strokeLinecap="round" />
+                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#D97706" strokeWidth="1" strokeDasharray="3 3" opacity="0.85" />
+                    {/* Dual Inward Swing Arcs */}
+                    {isHoriz ? (
+                      <>
+                        <path d={`M ${x1} ${y1 + inSign * swingR} A ${swingR} ${swingR} 0 0 ${inSign > 0 ? 0 : 1} ${x1 + swingR} ${y1}`} fill="none" stroke="#92400E" strokeWidth="1" strokeDasharray="2.2 2" />
+                        <path d={`M ${x2} ${y2 + inSign * swingR} A ${swingR} ${swingR} 0 0 ${inSign > 0 ? 1 : 0} ${x2 - swingR} ${y2}`} fill="none" stroke="#92400E" strokeWidth="1" strokeDasharray="2.2 2" />
+                      </>
+                    ) : (
+                      <>
+                        <path d={`M ${x1 + inSign * swingR} ${y1} A ${swingR} ${swingR} 0 0 ${inSign > 0 ? 1 : 0} ${x1} ${y1 + swingR}`} fill="none" stroke="#92400E" strokeWidth="1" strokeDasharray="2.2 2" />
+                        <path d={`M ${x2 + inSign * swingR} ${y2} A ${swingR} ${swingR} 0 0 ${inSign > 0 ? 0 : 1} ${x2} ${y2 - swingR}`} fill="none" stroke="#92400E" strokeWidth="1" strokeDasharray="2.2 2" />
+                      </>
+                    )}
+                    {/* Overhead Decorative Arch indicator for arch_double */}
+                    {g.gateType === 'arch_double' && (
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke="#B45309"
+                        strokeWidth="6.5"
+                        opacity="0.22"
+                      />
+                    )}
+                  </g>
+                )}
+
+                {/* Solid RCC Gate Pillars (Left & Right) */}
+                {g.hasPillars && (
+                  <>
+                    <rect
+                      x={x1 - pSizePx / 2}
+                      y={y1 - pSizePx / 2}
+                      width={pSizePx}
+                      height={pSizePx}
+                      rx="1.5"
+                      fill="#0F2340"
+                      stroke="#F59E0B"
+                      strokeWidth="1.1"
+                    />
+                    <rect
+                      x={x2 - pSizePx / 2}
+                      y={y2 - pSizePx / 2}
+                      width={pSizePx}
+                      height={pSizePx}
+                      rx="1.5"
+                      fill="#0F2340"
+                      stroke="#F59E0B"
+                      strokeWidth="1.1"
+                    />
+                  </>
+                )}
+
+                {/* Glowing Lights Mounted on Gate Pillars / Center Arch */}
+                {gateLights.map((lt, li) => {
+                  const lx = plotX + lt.xFt * pxPerFt;
+                  const ly = plotY + lt.yFt * pxPerFt;
+                  return (
+                    <g key={`${g.id}-lt-${li}`} pointerEvents="none">
+                      {/* Soft Outer Warm/Daylight/Cool Glow Halo */}
+                      <circle cx={lx} cy={ly} r={lt.slot === 'arch' ? 9.5 : 8.5} fill={lightColorDef.glow} fillOpacity="0.58" />
+                      <circle cx={lx} cy={ly} r={lt.slot === 'arch' ? 6 : 5.2} fill={lightColorDef.hex} fillOpacity="0.55" />
+                      {/* Fixture Shape by Light Type */}
+                      {g.lightType === 'lantern' ? (
+                        <polygon
+                          points={`${lx},${ly - 4} ${lx + 3.6},${ly} ${lx},${ly + 4} ${lx - 3.6},${ly}`}
+                          fill="#FFFFFF"
+                          stroke="#B45309"
+                          strokeWidth="1.1"
+                        />
+                      ) : g.lightType === 'bollard' || g.lightType === 'solar_led' ? (
+                        <rect
+                          x={lx - 3.2}
+                          y={ly - 3.2}
+                          width="6.4"
+                          height="6.4"
+                          rx="1.2"
+                          fill="#FFFFFF"
+                          stroke={g.lightType === 'solar_led' ? '#0284C7' : '#B45309'}
+                          strokeWidth="1.1"
+                        />
+                      ) : (
+                        <circle cx={lx} cy={ly} r="3.4" fill="#FFFFFF" stroke="#B45309" strokeWidth="1.1" />
+                      )}
+                      {/* Radiant rays for Flood / Spot */}
+                      {g.lightType === 'flood' && (
+                        <circle cx={lx} cy={ly} r="6.5" fill="none" stroke="#D97706" strokeWidth="0.9" strokeDasharray="2 2" />
+                      )}
+                    </g>
+                  );
+                })}
+
+                {/* Gate Specification & Vastu Zone Label Badge */}
+                {(() => {
+                  const lblW = Math.max(66, Math.min(130, ((g.label || 'GATE').length + lightBadgeTxt.length + 8) * 4.4));
+                  const lblX = isHoriz ? midX : (gSide === 'E' ? midX - 28 : midX + 28);
+                  const lblY = isHoriz ? (gSide === 'N' ? midY + 17 : midY - 17) : midY;
+                  return (
+                    <g transform={`translate(${lblX}, ${lblY})`}>
+                      <rect
+                        x={-lblW / 2}
+                        y="-9"
+                        width={lblW}
+                        height="18"
+                        rx="4"
+                        fill={isSelG ? '#78350F' : '#0F2340'}
+                        fillOpacity="0.92"
+                        stroke={vastuEval.good ? '#10B981' : '#F59E0B'}
+                        strokeWidth={isSelG ? 1.5 : 1}
+                      />
+                      <text x="0" y="-1" textAnchor="middle" fontSize="6.4" fontWeight="900" fill="#FEF3C7">
+                        {`${(g.label || 'GATE').toUpperCase()} ${gW}'×${g.heightFt}'`}
+                      </text>
+                      <text x="0" y="6.2" textAnchor="middle" fontSize="5.5" fontWeight="800" fill={vastuEval.good ? '#6EE7B7' : '#FCD34D'}>
+                        {`${vastuEval.good ? '✓' : '!'} ${vastuEval.zone}${lightBadgeTxt}`}
+                      </text>
+                    </g>
+                  );
+                })()}
+              </g>
+            );
+          })}
 
           {/* Optional Uploaded Client Blueprint / Site Plan Tracing Background */}
           {cadExtras?.traceBg && (
@@ -7243,6 +7702,274 @@ export default function VastuFloorPlanDrawing({
               </div>
             )}
 
+            {/* Selected COMPOUND GATE & GATE PILLAR LIGHTS Live Inspector */}
+            {!isMultiSelected && selectedCompoundGateObj && (() => {
+              const g = selectedCompoundGateObj;
+              const sideLen = getCompoundSideLen(g.side);
+              const maxOff = Math.max(0.5, Number((sideLen - g.widthFt - 0.5).toFixed(1)));
+              const vastuEval = evaluateCompoundGateVastu(g, sideLen);
+              const lightCnt = g.lightsEnabled
+                ? (GATE_LIGHT_PLACEMENTS.find((p) => p.id === g.lightPlacement)?.count || 2)
+                : 0;
+              return (
+                <div className="space-y-2.5">
+                  <div className={`p-2 rounded-lg border space-y-0.5 ${vastuEval.good ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800' : 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800'}`}>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-black text-slate-900 dark:text-stone-100 inline-flex items-center gap-1">
+                        <DoorOpen className="w-3.5 h-3.5 text-amber-600" />
+                        <span>{isTa ? 'சுற்றுச்சுவர் கேட்' : 'Compound Gate'}</span>
+                      </span>
+                      <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full ${vastuEval.good ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'}`}>
+                        {vastuEval.good ? '✓' : '!'} {vastuEval.zone}
+                      </span>
+                    </div>
+                    <div className={`text-[9px] font-bold ${vastuEval.good ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-900 dark:text-amber-300'}`}>
+                      {isTa ? vastuEval.labelTa : vastuEval.labelEn}
+                    </div>
+                  </div>
+
+                  {/* Label */}
+                  <div>
+                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'கேட் பெயர்' : 'Gate Name'}</label>
+                    <input
+                      type="text"
+                      value={g.label}
+                      onChange={(e) => updateCompoundGate(g.id, { label: e.target.value })}
+                      className="w-full px-2 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs font-bold"
+                    />
+                  </div>
+
+                  {/* Compound Wall Side */}
+                  <div>
+                    <label className="block text-[9.5px] font-bold text-slate-500 mb-1">{isTa ? 'சுற்றுச்சுவர் பக்கம்' : 'Compound Side (Wall)'}</label>
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { k: 'N', lbl: 'North' },
+                        { k: 'S', lbl: 'South' },
+                        { k: 'E', lbl: 'East' },
+                        { k: 'W', lbl: 'West' },
+                      ].map((sd) => (
+                        <button
+                          key={sd.k}
+                          type="button"
+                          onClick={() => updateCompoundGate(g.id, { side: sd.k }, true)}
+                          className={`py-1 rounded-lg border text-[9.5px] font-black cursor-pointer ${g.side === sd.k ? 'bg-amber-600 border-amber-600 text-white shadow-2xs' : 'bg-white dark:bg-stone-950 border-stone-300 dark:border-stone-700 text-slate-700 dark:text-stone-200 hover:bg-amber-50'}`}
+                        >
+                          {sd.lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Gate Type */}
+                  <div>
+                    <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">{isTa ? 'கேட் வகை' : 'Gate Type'}</label>
+                    <select
+                      value={g.gateType}
+                      onChange={(e) => {
+                        const nt = e.target.value;
+                        const def = GATE_TYPES.find((t) => t.id === nt);
+                        const patch = { gateType: nt };
+                        if (nt === 'wicket' && g.widthFt > 6) patch.widthFt = 4;
+                        else if (nt !== 'wicket' && g.widthFt < 6 && def) patch.widthFt = def.defaultW;
+                        if (nt === 'arch_double' && g.lightsEnabled) patch.lightPlacement = 'pillars_and_arch';
+                        updateCompoundGate(g.id, patch, true);
+                      }}
+                      className="w-full px-2 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs font-bold"
+                    >
+                      {GATE_TYPES.map((t) => (
+                        <option key={t.id} value={t.id}>{isTa ? t.ta : t.en}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Width & Height + Quick Width Presets */}
+                  <div className="space-y-1">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <label className="block text-[9px] font-bold text-slate-500">{isTa ? 'அகலம் (ft)' : 'Width (ft)'}</label>
+                        <input
+                          type="number" min="2.5" max={Math.max(3, sideLen - 1)} step="0.5"
+                          value={g.widthFt}
+                          onChange={(e) => updateCompoundGate(g.id, { widthFt: Math.max(2.5, Number(e.target.value) || 4) })}
+                          className="w-full px-1.5 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs font-black text-center"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold text-slate-500">{isTa ? 'உயரம் (ft)' : 'Height (ft)'}</label>
+                        <input
+                          type="number" min="3" max="12" step="0.5"
+                          value={g.heightFt}
+                          onChange={(e) => updateCompoundGate(g.id, { heightFt: Math.max(3, Math.min(12, Number(e.target.value) || 6.5)) })}
+                          className="w-full px-1.5 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs font-black text-center"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1">
+                      {[4, 10, 12, 14, 16].map((pw) => (
+                        <button
+                          key={pw}
+                          type="button"
+                          onClick={() => updateCompoundGate(g.id, { widthFt: pw }, true)}
+                          className={`py-0.5 rounded border text-[8.5px] font-black cursor-pointer ${Number(g.widthFt) === pw ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-stone-300 text-slate-700 hover:bg-amber-50'}`}
+                        >
+                          {pw}'
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Position Offset along Compound Wall */}
+                  <div>
+                    <div className="flex items-center justify-between text-[9px] font-bold text-slate-500 mb-0.5">
+                      <span>{g.side === 'N' || g.side === 'S' ? (isTa ? 'மேற்கிலிருந்து தூரம்' : 'Offset from West') : (isTa ? 'வடக்கிலிருந்து தூரம்' : 'Offset from North')}</span>
+                      <span className="font-black text-amber-800">{g.offsetFt}' / {sideLen}'</span>
+                    </div>
+                    <input
+                      type="range" min="0.5" max={maxOff} step="0.5"
+                      value={Math.min(maxOff, g.offsetFt)}
+                      onChange={(e) => updateCompoundGate(g.id, { offsetFt: Number(e.target.value) })}
+                      className="w-full accent-amber-600"
+                    />
+                  </div>
+
+                  {/* Gate Pillars Definition */}
+                  <div className="p-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[9.5px] font-black text-slate-800 dark:text-stone-100">{isTa ? 'கேட் தூண்கள் (Pillars)' : 'RCC Gate Pillars'}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateCompoundGate(g.id, { hasPillars: !g.hasPillars }, true)}
+                        className={`px-1.5 py-0.5 rounded text-[8.5px] font-black cursor-pointer ${g.hasPillars ? 'bg-emerald-600 text-white' : 'bg-stone-200 text-slate-600'}`}
+                      >
+                        {g.hasPillars ? 'ON ✓' : 'OFF'}
+                      </button>
+                    </div>
+                    {g.hasPillars && (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <div>
+                          <label className="block text-[8px] font-bold text-slate-500">{isTa ? 'தூண் அளவு' : 'Pillar Size'}</label>
+                          <select
+                            value={g.pillarSizeIn}
+                            onChange={(e) => updateCompoundGate(g.id, { pillarSizeIn: Number(e.target.value) }, true)}
+                            className="w-full px-1 py-0.5 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[10px] font-black"
+                          >
+                            <option value={12}>12" × 12"</option>
+                            <option value={15}>15" × 15"</option>
+                            <option value={18}>18" × 18"</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[8px] font-bold text-slate-500">{isTa ? 'தூண் உயரம் (ft)' : 'Pillar Ht (ft)'}</label>
+                          <input
+                            type="number" min="4" max="14" step="0.5"
+                            value={g.pillarHeightFt}
+                            onChange={(e) => updateCompoundGate(g.id, { pillarHeightFt: Math.max(4, Math.min(14, Number(e.target.value) || 7.5)) })}
+                            className="w-full px-1 py-0.5 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-[10px] font-black text-center"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* LIGHTS ON GATE Definition Card */}
+                  <div className="p-2 rounded-lg bg-amber-50/90 dark:bg-amber-950/25 border border-amber-300 dark:border-amber-800 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[9.5px] font-black text-amber-950 dark:text-amber-200 inline-flex items-center gap-1">
+                        <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
+                        <span>{isTa ? 'கேட் விளக்குகள்' : 'Lights on Gate'}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateCompoundGate(g.id, { lightsEnabled: !g.lightsEnabled }, true)}
+                        className={`px-1.5 py-0.5 rounded text-[8.5px] font-black cursor-pointer ${g.lightsEnabled ? 'bg-amber-500 text-white shadow-2xs' : 'bg-stone-200 text-slate-600'}`}
+                      >
+                        {g.lightsEnabled ? `ON (${lightCnt}×${g.lightWatts}W)` : 'OFF'}
+                      </button>
+                    </div>
+
+                    {g.lightsEnabled && (
+                      <div className="space-y-1.5 pt-0.5">
+                        <div>
+                          <label className="block text-[8px] font-bold text-amber-900/80 dark:text-amber-300">{isTa ? 'விளக்கு இடம்' : 'Light Placement'}</label>
+                          <select
+                            value={g.lightPlacement}
+                            onChange={(e) => updateCompoundGate(g.id, { lightPlacement: e.target.value }, true)}
+                            className="w-full px-1.5 py-1 rounded border border-amber-300 dark:border-amber-800 bg-white dark:bg-stone-950 text-[10px] font-bold"
+                          >
+                            {GATE_LIGHT_PLACEMENTS.map((pl) => (
+                              <option key={pl.id} value={pl.id}>{isTa ? pl.ta : pl.en}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[8px] font-bold text-amber-900/80 dark:text-amber-300">{isTa ? 'விளக்கு வகை' : 'Fixture Style'}</label>
+                          <select
+                            value={g.lightType}
+                            onChange={(e) => {
+                              const lt = GATE_LIGHT_TYPES.find((t) => t.id === e.target.value);
+                              updateCompoundGate(g.id, { lightType: e.target.value, ...(lt ? { lightWatts: lt.defaultW } : {}) }, true);
+                            }}
+                            className="w-full px-1.5 py-1 rounded border border-amber-300 dark:border-amber-800 bg-white dark:bg-stone-950 text-[10px] font-bold"
+                          >
+                            {GATE_LIGHT_TYPES.map((lt) => (
+                              <option key={lt.id} value={lt.id}>{isTa ? lt.ta : lt.en}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[8px] font-bold text-amber-900/80 dark:text-amber-300 mb-0.5">{isTa ? 'ஒளி நிறம் (Color)' : 'Light Color'}</label>
+                          <div className="grid grid-cols-3 gap-1">
+                            {GATE_LIGHT_COLORS.map((col) => (
+                              <button
+                                key={col.id}
+                                type="button"
+                                onClick={() => updateCompoundGate(g.id, { lightColor: col.id }, true)}
+                                className={`py-0.5 px-1 rounded border text-[8px] font-black cursor-pointer flex items-center justify-center gap-1 ${g.lightColor === col.id ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-amber-200 text-slate-700'}`}
+                              >
+                                <span className="w-2 h-2 rounded-full border border-slate-400 shrink-0" style={{ backgroundColor: col.hex }} />
+                                <span className="truncate">{col.id === 'warm' ? 'Warm' : col.id === 'daylight' ? 'Day' : 'Cool'}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[8px] font-bold text-amber-900/80 dark:text-amber-300 mb-0.5">{isTa ? 'வாட்ஸ் (Watts / Lamp)' : 'Wattage (per Lamp)'}</label>
+                          <div className="grid grid-cols-5 gap-1">
+                            {[9, 12, 15, 18, 24].map((wt) => (
+                              <button
+                                key={wt}
+                                type="button"
+                                onClick={() => updateCompoundGate(g.id, { lightWatts: wt }, true)}
+                                className={`py-0.5 rounded border text-[8.5px] font-black cursor-pointer ${Number(g.lightWatts) === wt ? 'bg-amber-600 border-amber-600 text-white' : 'bg-white border-amber-200 text-amber-900'}`}
+                              >
+                                {wt}W
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Actions: Duplicate & Delete */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button type="button" onClick={() => duplicateCompoundGate(g)}
+                      className="py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[10px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+                      <Copy className="w-3 h-3" /><span>{isTa ? 'நகல்' : 'Duplicate'}</span>
+                    </button>
+                    <button type="button" onClick={() => deleteCompoundGate(g.id)}
+                      className="py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 text-[10px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+                      <Trash2 className="w-3 h-3" /><span>{isTa ? 'நீக்கு' : 'Delete'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Default Floor Properties + Whole Design Move & Rotate Panel (When no single/multi item is selected) */}
             {!selection && !isMultiSelected && (
               <div className="space-y-2.5">
@@ -7477,6 +8204,17 @@ export default function VastuFloorPlanDrawing({
             <div className="px-2 py-1 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800"><strong>D2 (Baths):</strong> 2'6" × 7'0" ({Math.max(1, resolvedRooms.filter((r) => /bath|toilet/i.test(`${r.id} ${r.en}`)).length)} nos)</div>
             <div className="px-2 py-1 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800"><strong>W1 (Win):</strong> 4'0" × 4'0" ({Math.max(4, windowCount)} nos)</div>
             <div className="px-2 py-1 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800"><strong>V (Vent):</strong> 2'0" × 1'6" ({Math.max(1, resolvedRooms.filter((r) => /bath|toilet|kitchen/i.test(`${r.id} ${r.en}`)).length)} nos)</div>
+            {compoundGates.map((cg) => {
+              const lCnt = cg.lightsEnabled ? (GATE_LIGHT_PLACEMENTS.find((p) => p.id === cg.lightPlacement)?.count || 2) : 0;
+              const ltLbl = GATE_LIGHT_TYPES.find((t) => t.id === cg.lightType)?.en || 'Lamp';
+              return (
+                <div key={cg.id} className="px-2 py-1 rounded-lg bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 sm:col-span-2">
+                  <strong>{cg.label} ({cg.side}):</strong> {cg.widthFt}' × {cg.heightFt}' ({GATE_TYPES.find((t) => t.id === cg.gateType)?.en || cg.gateType})
+                  {cg.hasPillars ? ` • Pillars ${cg.pillarSizeIn}"×${cg.pillarSizeIn}" (${cg.pillarHeightFt}'H)` : ''}
+                  {lCnt > 0 ? ` • 💡 ${lCnt}× ${ltLbl} (${lCnt * cg.lightWatts}W)` : ' • No Gate Lights'}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

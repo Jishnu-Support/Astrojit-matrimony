@@ -28,7 +28,9 @@ import {
 import { generateElectricalMep, generatePlumbingMep } from '../utils/vastuMepEngine';
 import {
   DEFAULT_WALL_SPECS,
+  GATE_LIGHT_COLORS,
   getCompoundWallHeights,
+  getCompoundGateLights,
   getEdgeWallThicknessIn,
   normalizeWallSpecs,
   computeOuterWallDesignDims,
@@ -759,22 +761,291 @@ export default function Vastu3DViewer({
     plotMesh.receiveShadow = true;
     scene.add(plotMesh);
 
-    // Compound Boundary Wall (Synced to user Compound Wall Thickness & 4-Side Heights!)
+    // Compound Boundary Wall (Synced to user Compound Wall Thickness, 4-Side Heights & Compound Gates!)
     const ws = normalizeWallSpecs(wallSpecs);
     const cwH = getCompoundWallHeights(ws);
     const cwT = Math.max(0.32, (Number(ws.compoundThicknessIn) || 9) / 12);
+    const compGates = Array.isArray(ws.compoundGates) ? ws.compoundGates : [];
     const wallMatExt = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.85 });
+    const wallCapMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 });
     const addCompWall = (w, h, d, x, y, z) => {
+      if (w <= 0.05 || d <= 0.05 || h <= 0.05) return;
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMatExt);
       m.position.set(x, y, z);
       m.castShadow = true;
       m.receiveShadow = true;
       scene.add(m);
     };
-    addCompWall(plotW, cwH.north, cwT, 0, cwH.north / 2, -plotH / 2); // North
-    addCompWall(plotW, cwH.south, cwT, 0, cwH.south / 2, plotH / 2);  // South
-    addCompWall(cwT, cwH.east, plotH, plotW / 2, cwH.east / 2, 0);    // East
-    addCompWall(cwT, cwH.west, plotH, -plotW / 2, cwH.west / 2, 0);   // West
+
+    // Split each compound wall cleanly around any user-defined Compound Gate openings
+    const buildSplitCompoundSide = (sideKey, sideLen, wallH) => {
+      const isHoriz = sideKey === 'N' || sideKey === 'S';
+      const sideGates = compGates
+        .filter((g) => String(g.side || 'E').toUpperCase() === sideKey)
+        .map((g) => {
+          const w = Math.min(Math.max(2.5, Number(g.widthFt) || 10), Math.max(2.5, sideLen - 1));
+          const off = Math.max(0.5, Math.min(Math.max(0.5, sideLen - w - 0.5), Number(g.offsetFt) || 2));
+          return { start: off, end: off + w };
+        })
+        .sort((a, b) => a.start - b.start);
+
+      const segs = [];
+      let cursor = 0;
+      sideGates.forEach((sg) => {
+        if (sg.start > cursor + 0.05) segs.push([cursor, sg.start]);
+        cursor = Math.max(cursor, sg.end);
+      });
+      if (cursor < sideLen - 0.05) segs.push([cursor, sideLen]);
+
+      segs.forEach(([a, b]) => {
+        const segLen = b - a;
+        const midAlong = (a + b) / 2;
+        if (isHoriz) {
+          const z = sideKey === 'N' ? -plotH / 2 : plotH / 2;
+          addCompWall(segLen, wallH, cwT, toWX(midAlong), wallH / 2, z);
+        } else {
+          const x = sideKey === 'E' ? plotW / 2 : -plotW / 2;
+          addCompWall(cwT, wallH, segLen, x, wallH / 2, toWZ(midAlong));
+        }
+      });
+    };
+
+    buildSplitCompoundSide('N', plotW, cwH.north);
+    buildSplitCompoundSide('S', plotW, cwH.south);
+    buildSplitCompoundSide('E', plotH, cwH.east);
+    buildSplitCompoundSide('W', plotH, cwH.west);
+
+    // 1b. Realistic 3D Compound Gates, Masonry Gate Pillars, Archways & Glowing Gate Pillar Lights
+    if (compGates.length > 0) {
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.8 });
+      const gateFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 });
+      const gatePanelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.55 });
+      const gateGoldMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.8 });
+      const lampMetalMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.7 });
+      const isNightLike = lightingMode === 'night';
+      const isSunsetLike = lightingMode === 'sunset';
+
+      compGates.forEach((g) => {
+        const gSide = String(g.side || 'E').toUpperCase();
+        const isHoriz = gSide === 'N' || gSide === 'S';
+        const sideLen = isHoriz ? plotW : plotH;
+        const gW = Math.min(Math.max(2.5, Number(g.widthFt) || 10), Math.max(2.5, sideLen - 1));
+        const gH = Math.max(3, Math.min(12, Number(g.heightFt) || 6.5));
+        const gOff = Math.max(0.5, Math.min(Math.max(0.5, sideLen - gW - 0.5), Number(g.offsetFt) || 2));
+        const pSizeFt = Math.max(0.9, (Number(g.pillarSizeIn) || 15) / 12);
+        const pH = Math.max(gH + 0.3, Number(g.pillarHeightFt) || 7.5);
+        const midAlong = gOff + gW / 2;
+
+        // Gate group centered on the opening along the boundary wall, rotated so local +X runs along the gate width
+        const gateGrp = new THREE.Group();
+        if (gSide === 'N') {
+          gateGrp.position.set(toWX(midAlong), 0, -plotH / 2);
+        } else if (gSide === 'S') {
+          gateGrp.position.set(toWX(midAlong), 0, plotH / 2);
+        } else if (gSide === 'E') {
+          gateGrp.position.set(plotW / 2, 0, toWZ(midAlong));
+          gateGrp.rotation.y = -Math.PI / 2;
+        } else {
+          gateGrp.position.set(-plotW / 2, 0, toWZ(midAlong));
+          gateGrp.rotation.y = -Math.PI / 2;
+        }
+
+        // Left & Right Masonry Gate Pillars with decorative stepped coping caps
+        if (g.hasPillars !== false) {
+          [-1, 1].forEach((dirSign) => {
+            const px = dirSign * (gW / 2 + pSizeFt / 2);
+            const pil = new THREE.Mesh(new THREE.BoxGeometry(pSizeFt, pH, pSizeFt), pillarMat);
+            pil.position.set(px, pH / 2, 0);
+            pil.castShadow = true;
+            pil.receiveShadow = true;
+            gateGrp.add(pil);
+
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(pSizeFt + 0.25, 0.28, pSizeFt + 0.25), wallCapMat);
+            cap.position.set(px, pH + 0.14, 0);
+            cap.castShadow = true;
+            gateGrp.add(cap);
+
+            // Subtle plinth band at pillar base
+            const baseBand = new THREE.Mesh(new THREE.BoxGeometry(pSizeFt + 0.16, 0.6, pSizeFt + 0.16), wallCapMat);
+            baseBand.position.set(px, 0.3, 0);
+            gateGrp.add(baseBand);
+          });
+        }
+
+        // Overhead Decorative Arch Beam for 'arch_double'
+        const archTopY = pH + 1.25;
+        if (g.gateType === 'arch_double') {
+          const beamW = gW + pSizeFt * 2 + 0.4;
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(beamW, 0.85, pSizeFt * 0.9), pillarMat);
+          beam.position.set(0, archTopY - 0.42, 0);
+          beam.castShadow = true;
+          gateGrp.add(beam);
+          const archCap = new THREE.Mesh(new THREE.BoxGeometry(beamW + 0.3, 0.22, pSizeFt + 0.2), wallCapMat);
+          archCap.position.set(0, archTopY + 0.11, 0);
+          gateGrp.add(archCap);
+        }
+
+        // Metallic Gate Leaves (vertical pickets, solid kick-plate, top/bottom rails & brass accents)
+        const buildLeaf = (leafW, centerX) => {
+          const leafGrp = new THREE.Group();
+          leafGrp.position.set(centerX, 0, 0);
+          const leafT = 0.14;
+          const botClear = 0.25;
+          const usableH = Math.max(2, gH - botClear);
+
+          // Top, middle, bottom horizontal rails
+          [botClear + 0.12, botClear + usableH * 0.42, gH - 0.12].forEach((ry) => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.16, leafT), gateFrameMat);
+            rail.position.set(0, ry, 0);
+            rail.castShadow = true;
+            leafGrp.add(rail);
+          });
+          // Left & right stiles
+          [-leafW / 2 + 0.08, leafW / 2 - 0.08].forEach((sx) => {
+            const stile = new THREE.Mesh(new THREE.BoxGeometry(0.16, usableH, leafT), gateFrameMat);
+            stile.position.set(sx, botClear + usableH / 2, 0);
+            stile.castShadow = true;
+            leafGrp.add(stile);
+          });
+          // Lower privacy steel sheet panel
+          const panelH = usableH * 0.38;
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.4, leafW - 0.24), panelH, 0.06), gatePanelMat);
+          panel.position.set(0, botClear + 0.14 + panelH / 2, 0);
+          panel.castShadow = true;
+          leafGrp.add(panel);
+          // Upper vertical iron picket bars
+          const barCount = Math.max(3, Math.floor(leafW / 0.65));
+          const upperH = usableH * 0.54;
+          const upperY = botClear + usableH * 0.44 + upperH / 2;
+          for (let bi = 1; bi < barCount; bi++) {
+            const bx = -leafW / 2 + (leafW * bi) / barCount;
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, upperH, 6), gateFrameMat);
+            bar.position.set(bx, upperY, 0);
+            bar.castShadow = true;
+            leafGrp.add(bar);
+            // Gold spear finial on top of alternate bars
+            if (bi % 2 === 1) {
+              const finial = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 6), gateGoldMat);
+              finial.position.set(bx, gH + 0.08, 0);
+              leafGrp.add(finial);
+            }
+          }
+          gateGrp.add(leafGrp);
+        };
+
+        if (g.gateType === 'sliding') {
+          buildLeaf(gW - 0.12, 0);
+          // Steel floor guide rail
+          const track = new THREE.Mesh(new THREE.BoxGeometry(gW * 1.45, 0.08, 0.22), wallCapMat);
+          track.position.set(gW * 0.18, 0.04, 0);
+          gateGrp.add(track);
+        } else if (g.gateType === 'single_swing' || g.gateType === 'wicket') {
+          buildLeaf(gW - 0.14, 0);
+        } else {
+          // Double Swing / Arch + Double
+          const halfW = gW / 2 - 0.12;
+          buildLeaf(halfW, -gW / 4);
+          buildLeaf(halfW, gW / 4);
+          // Center gold handle bar
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.22), gateGoldMat);
+          handle.position.set(0, Math.min(gH - 0.8, 3.6), 0);
+          gateGrp.add(handle);
+        }
+
+        // Glowing 3D Gate Pillar Lights & Optional Center Arch Light
+        const gateLights = getCompoundGateLights(g, plotW, plotH);
+        const colDef = GATE_LIGHT_COLORS.find((c) => c.id === g.lightColor) || GATE_LIGHT_COLORS[0];
+        const emissiveInt = isNightLike ? 2.6 : isSunsetLike ? 1.85 : 1.15;
+        const glowMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: colDef.threeHex,
+          emissiveIntensity: emissiveInt,
+          roughness: 0.2,
+        });
+
+        gateLights.forEach((lt) => {
+          const lx = lt.slot === 'left'
+            ? -(gW / 2 + pSizeFt / 2)
+            : lt.slot === 'right'
+            ? (gW / 2 + pSizeFt / 2)
+            : 0;
+          const baseY = lt.slot === 'arch'
+            ? (g.gateType === 'arch_double' ? archTopY + 0.22 : pH + 0.5)
+            : (g.hasPillars !== false ? pH + 0.28 : gH + 0.25);
+
+          const lampGrp = new THREE.Group();
+          lampGrp.position.set(lx, baseY, 0);
+
+          // Pedestal base
+          const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.22, 12), lampMetalMat);
+          ped.position.y = 0.11;
+          lampGrp.add(ped);
+
+          if (g.lightType === 'lantern') {
+            const glass = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.42), glowMat);
+            glass.position.y = 0.52;
+            lampGrp.add(glass);
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.3, 4), lampMetalMat);
+            roof.position.y = 0.96;
+            roof.rotation.y = Math.PI / 4;
+            lampGrp.add(roof);
+          } else if (g.lightType === 'solar_led') {
+            const diff = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.45, 16), glowMat);
+            diff.position.y = 0.44;
+            lampGrp.add(diff);
+            const solarCap = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.75), lampMetalMat);
+            solarCap.position.y = 0.7;
+            lampGrp.add(solarCap);
+          } else if (g.lightType === 'bollard') {
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.85, 14), lampMetalMat);
+            body.position.y = 0.54;
+            lampGrp.add(body);
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.32, 14), glowMat);
+            band.position.y = 0.78;
+            lampGrp.add(band);
+          } else if (g.lightType === 'flood') {
+            const hood = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.34, 0.35), lampMetalMat);
+            hood.position.y = 0.36;
+            lampGrp.add(hood);
+            const lens = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.06), glowMat);
+            lens.position.set(0, 0.36, 0.18);
+            lampGrp.add(lens);
+          } else {
+            // Classic Globe Pillar Lamp
+            const globe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), glowMat);
+            globe.position.y = 0.56;
+            lampGrp.add(globe);
+          }
+
+          // Real Three.js PointLight illuminating the pillars & entrance driveway
+          const pLight = new THREE.PointLight(
+            colDef.threeHex,
+            isNightLike ? 2.4 : isSunsetLike ? 1.45 : 0.65,
+            16,
+            1.6
+          );
+          pLight.position.set(0, 0.75, 0);
+          lampGrp.add(pLight);
+
+          gateGrp.add(lampGrp);
+        });
+
+        // Floating 3D Gate Label Sprite
+        if (showLabels) {
+          const lTxt = gateLights.length > 0 ? ` • ${gateLights.length}x${g.lightWatts}W Lights` : '';
+          const sp = createLabelSprite(
+            `${g.label || 'Main Gate'} (${gW}'×${gH}')`,
+            `${gSide} Compound${lTxt}`,
+            'rgba(15, 35, 64, 0.88)'
+          );
+          sp.scale.set(5.4, 1.5, 1);
+          sp.position.set(0, Math.max(pH, g.gateType === 'arch_double' ? archTopY : pH) + 2.2, 0);
+          gateGrp.add(sp);
+        }
+
+        scene.add(gateGrp);
+      });
+    }
 
     // Access Road outside Facing Side
     const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.9 });

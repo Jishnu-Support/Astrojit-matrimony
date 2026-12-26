@@ -12,6 +12,35 @@ export const WALL_THICKNESS_PRESETS = [
   { val: 0, label: '0" (Open / Merged)', short: '0"' },
 ];
 
+export const GATE_TYPES = [
+  { id: 'double_swing', en: 'Double Swing', ta: 'இரட்டை கதவு கேட்', defaultW: 12 },
+  { id: 'sliding',      en: 'Sliding Gate', ta: 'ஸ்லைடிங் கேட்',     defaultW: 12 },
+  { id: 'single_swing', en: 'Single Swing', ta: 'ஒற்றை கேட்',       defaultW: 8 },
+  { id: 'arch_double',  en: 'Arch + Double', ta: 'ஆர்ச் + கேட்',     defaultW: 12 },
+  { id: 'wicket',       en: 'Wicket (Walk)', ta: 'சிறிய நடை கேட்',   defaultW: 4 },
+];
+
+export const GATE_LIGHT_TYPES = [
+  { id: 'globe',     en: 'Globe Lamp',      ta: 'உருண்டை விளக்கு',  defaultW: 12 },
+  { id: 'lantern',   en: 'Heritage Lantern', ta: 'லாந்தர் விளக்கு', defaultW: 15 },
+  { id: 'solar_led', en: 'Solar Pillar LED', ta: 'சோலார் விளக்கு',  defaultW: 10 },
+  { id: 'bollard',   en: 'Modern Bollard',   ta: 'நவீன தூண் விளக்கு', defaultW: 12 },
+  { id: 'flood',     en: 'Warm Spot/Flood',  ta: 'ஃப்ளட் லைட்',     defaultW: 24 },
+];
+
+export const GATE_LIGHT_PLACEMENTS = [
+  { id: 'both_pillars',     en: 'Both Pillars (2)',  ta: 'இரு தூண்கள் (2)', count: 2 },
+  { id: 'pillars_and_arch', en: '2 Pillars + Arch (3)', ta: '2 தூண் + ஆர்ச் (3)', count: 3 },
+  { id: 'left_pillar',      en: 'Left Pillar (1)',   ta: 'இடது தூண் (1)',   count: 1 },
+  { id: 'right_pillar',     en: 'Right Pillar (1)',  ta: 'வலது தூண் (1)',   count: 1 },
+];
+
+export const GATE_LIGHT_COLORS = [
+  { id: 'warm',     en: 'Warm 3000K',     ta: 'மஞ்சள் (3000K)', hex: '#F59E0B', glow: '#FDE68A', threeHex: 0xffd27d },
+  { id: 'daylight', en: 'Daylight 4000K', ta: 'இயற்கை (4000K)', hex: '#FEF3C7', glow: '#FEF9C3', threeHex: 0xfff5d6 },
+  { id: 'cool',     en: 'Cool 6500K',     ta: 'வெள்ளை (6500K)', hex: '#BAE6FD', glow: '#E0F2FE', threeHex: 0xdbeafe },
+];
+
 export const DEFAULT_WALL_SPECS = {
   outerUniform: true,
   outerIn: 9,
@@ -32,12 +61,144 @@ export const DEFAULT_WALL_SPECS = {
   compoundEastH: 5,
   compoundWestH: 7,
   compoundGateWidthFt: 10,
+  compoundGates: [], // Array of user-defined Compound Gate objects with Pillar Lights
   sharedWalls: {}, // { "roomA__roomB": 9 | 4.5 | 0 }
 };
+
+export function normalizeCompoundGate(raw, idx = 0) {
+  const g = raw || {};
+  const side = ['N', 'S', 'E', 'W'].includes(String(g.side || '').toUpperCase())
+    ? String(g.side).toUpperCase()
+    : 'E';
+  const gateType = GATE_TYPES.some((t) => t.id === g.gateType) ? g.gateType : 'double_swing';
+  const lightType = GATE_LIGHT_TYPES.some((t) => t.id === g.lightType) ? g.lightType : 'globe';
+  const lightPlacement = GATE_LIGHT_PLACEMENTS.some((p) => p.id === g.lightPlacement) ? g.lightPlacement : 'both_pillars';
+  const lightColor = GATE_LIGHT_COLORS.some((c) => c.id === g.lightColor) ? g.lightColor : 'warm';
+  return {
+    id: g.id || `cgate-${Date.now()}-${idx}`,
+    label: g.label || (gateType === 'wicket' ? 'Wicket Gate' : 'Main Gate'),
+    side, // 'N' | 'S' | 'E' | 'W'
+    gateType, // 'double_swing' | 'sliding' | 'single_swing' | 'arch_double' | 'wicket'
+    widthFt: Math.max(2.5, Math.min(30, Number(g.widthFt) || (gateType === 'wicket' ? 4 : 12))),
+    heightFt: Math.max(3, Math.min(12, Number(g.heightFt) || 6.5)),
+    offsetFt: Math.max(0.5, Number(g.offsetFt) || 3), // Distance from West (for N/S) or North (for E/W) corner
+    hasPillars: g.hasPillars !== false,
+    pillarSizeIn: [12, 15, 18].includes(Number(g.pillarSizeIn)) ? Number(g.pillarSizeIn) : 15,
+    pillarHeightFt: Math.max(4, Math.min(14, Number(g.pillarHeightFt) || 7.5)),
+    lightsEnabled: g.lightsEnabled !== false,
+    lightPlacement, // 'both_pillars' | 'pillars_and_arch' | 'left_pillar' | 'right_pillar'
+    lightType, // 'globe' | 'lantern' | 'solar_led' | 'bollard' | 'flood'
+    lightColor, // 'warm' | 'daylight' | 'cool'
+    lightWatts: Math.max(3, Math.min(100, Number(g.lightWatts) || 12)),
+  };
+}
+
+export function createCompoundGate(side = 'E', plotN = 40, plotS = 40, plotE = 30, plotW = 30, overrides = {}) {
+  const s = ['N', 'S', 'E', 'W'].includes(String(side || '').toUpperCase()) ? String(side).toUpperCase() : 'E';
+  const sideLen = s === 'N' ? Number(plotN) || 40 : s === 'S' ? Number(plotS) || 40 : s === 'E' ? Number(plotE) || 30 : Number(plotW) || 30;
+  const gateType = overrides.gateType || 'double_swing';
+  const defaultW = gateType === 'wicket' ? 4 : Math.min(12, Math.max(6, Math.round(sideLen * 0.32)));
+  const widthFt = Math.min(Math.max(2.5, sideLen - 2), Number(overrides.widthFt) || defaultW);
+  // Default auspicious Vastu offset:
+  // E/W wall -> towards North-East / North-West (near top = small offset from North)
+  // N wall -> towards North-East (near right = larger offset from West)
+  // S wall -> towards South-East (near right = larger offset from West)
+  let defaultOffset = 3;
+  if (s === 'N' || s === 'S') {
+    defaultOffset = Math.max(1.5, Number((sideLen - widthFt - 2.5).toFixed(1)));
+  } else {
+    defaultOffset = Math.max(1.5, Math.min(Number((sideLen - widthFt - 1.5).toFixed(1)), 3.5));
+  }
+  return normalizeCompoundGate({
+    id: `cgate-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    label: gateType === 'wicket' ? 'Wicket Gate' : 'Main Gate',
+    side: s,
+    gateType,
+    widthFt,
+    heightFt: gateType === 'wicket' ? 6 : 6.5,
+    offsetFt: defaultOffset,
+    hasPillars: true,
+    pillarSizeIn: gateType === 'wicket' ? 12 : 15,
+    pillarHeightFt: gateType === 'wicket' ? 6.5 : 7.5,
+    lightsEnabled: true,
+    lightPlacement: gateType === 'arch_double' ? 'pillars_and_arch' : 'both_pillars',
+    lightType: 'globe',
+    lightColor: 'warm',
+    lightWatts: 12,
+    ...overrides,
+  });
+}
+
+/**
+ * Evaluate Vastu Zone & Auspiciousness of a Compound Gate along its plot boundary side.
+ */
+export function evaluateCompoundGateVastu(gate, sideLenFt) {
+  const len = Math.max(1, Number(sideLenFt) || 30);
+  const centerFt = (Number(gate.offsetFt) || 0) + (Number(gate.widthFt) || 10) / 2;
+  const ratio = Math.max(0, Math.min(1, centerFt / len));
+  const side = String(gate.side || 'E').toUpperCase();
+
+  if (side === 'E') {
+    if (ratio <= 0.45) return { zone: 'NE-E', good: true, labelEn: 'Auspicious NE/E Gate', labelTa: 'உத்தம வடகிழக்கு கேட்' };
+    if (ratio <= 0.65) return { zone: 'E', good: true, labelEn: 'Good East Center', labelTa: 'நல்ல கிழக்கு மையம்' };
+    return { zone: 'SE', good: false, labelEn: 'SE Caution (Shift North)', labelTa: 'தென்கிழக்கு (வடக்கே நகர்த்துக)' };
+  }
+  if (side === 'N') {
+    if (ratio >= 0.52) return { zone: 'NE-N', good: true, labelEn: 'Auspicious NE/N Gate', labelTa: 'உத்தம வடகிழக்கு கேட்' };
+    if (ratio >= 0.35) return { zone: 'N', good: true, labelEn: 'Good North Center', labelTa: 'நல்ல வடக்கு மையம்' };
+    return { zone: 'NW', good: false, labelEn: 'NW Caution (Shift East)', labelTa: 'வடமேற்கு (கிழக்கே நகர்த்துக)' };
+  }
+  if (side === 'S') {
+    if (ratio >= 0.55) return { zone: 'SE-S', good: true, labelEn: 'Auspicious SE Gate', labelTa: 'உத்தம தென்கிழக்கு கேட்' };
+    return { zone: 'SW', good: false, labelEn: 'SW Avoid (Shift East)', labelTa: 'தென்மேற்கு தவிர்க்க (கிழக்கே நகர்த்துக)' };
+  }
+  // West wall
+  if (ratio <= 0.48) return { zone: 'NW-W', good: true, labelEn: 'Auspicious NW Gate', labelTa: 'உத்தம வடமேற்கு கேட்' };
+  return { zone: 'SW', good: false, labelEn: 'SW Avoid (Shift North)', labelTa: 'தென்மேற்கு தவிர்க்க (வடக்கே நகர்த்துக)' };
+}
+
+/**
+ * Compute exact light count & 2D/3D plot coordinates (in feet from plot NW corner) for a gate's lights.
+ */
+export function getCompoundGateLights(gate, plotW, plotH) {
+  if (!gate || !gate.lightsEnabled) return [];
+  const side = String(gate.side || 'E').toUpperCase();
+  const sideLen = (side === 'N' || side === 'S') ? (Number(plotW) || 40) : (Number(plotH) || 30);
+  const wFt = Math.min(Math.max(2.5, Number(gate.widthFt) || 10), Math.max(2.5, sideLen - 1));
+  const offFt = Math.max(0.5, Math.min(sideLen - wFt - 0.5, Number(gate.offsetFt) || 2));
+  const pHalf = ((Number(gate.pillarSizeIn) || 15) / 12) / 2;
+
+  const startCoord = Math.max(0.3, offFt - pHalf);
+  const endCoord = Math.min(sideLen - 0.3, offFt + wFt + pHalf);
+  const midCoord = offFt + wFt / 2;
+
+  const toPt = (alongFt, slot) => {
+    if (side === 'N') return { xFt: alongFt, yFt: 0, slot, gateId: gate.id };
+    if (side === 'S') return { xFt: alongFt, yFt: Number(plotH) || 30, slot, gateId: gate.id };
+    if (side === 'E') return { xFt: Number(plotW) || 40, yFt: alongFt, slot, gateId: gate.id };
+    return { xFt: 0, yFt: alongFt, slot, gateId: gate.id };
+  };
+
+  const pl = gate.lightPlacement || 'both_pillars';
+  const pts = [];
+  if (pl === 'both_pillars' || pl === 'left_pillar' || pl === 'pillars_and_arch') {
+    pts.push(toPt(startCoord, 'left'));
+  }
+  if (pl === 'both_pillars' || pl === 'right_pillar' || pl === 'pillars_and_arch') {
+    pts.push(toPt(endCoord, 'right'));
+  }
+  if (pl === 'pillars_and_arch') {
+    pts.push(toPt(midCoord, 'arch'));
+  }
+  return pts;
+}
 
 export function normalizeWallSpecs(raw) {
   const s = { ...DEFAULT_WALL_SPECS, ...(raw || {}) };
   s.sharedWalls = { ...(raw?.sharedWalls || {}) };
+  s.compoundGates = Array.isArray(raw?.compoundGates)
+    ? raw.compoundGates.map((g, i) => normalizeCompoundGate(g, i))
+    : [];
   return s;
 }
 
@@ -617,19 +778,52 @@ export function computeCompoundWallSummary(plotN, plotS, plotE, plotW, wallSpecs
   const s = Math.max(0, Number(plotS) || 0);
   const e = Math.max(0, Number(plotE) || 0);
   const w = Math.max(0, Number(plotW) || 0);
-  const gate = Math.max(0, Number(ws.compoundGateWidthFt) || 10);
-  const totalPerimeterFt = Math.max(0, Number((n + s + e + w - gate).toFixed(1)));
-  const areaSqFt = Math.max(
-    0,
-    Math.round(n * heights.north + s * heights.south + e * heights.east + w * heights.west - gate * Math.min(heights.north, heights.east))
-  );
+  const gates = ws.compoundGates || [];
+
+  const gateWBySide = { N: 0, S: 0, E: 0, W: 0 };
+  let totalGateLights = 0;
+  let totalGateLightWatts = 0;
+  gates.forEach((g) => {
+    const gw = Math.max(0, Number(g.widthFt) || 0);
+    if (gateWBySide[g.side] !== undefined) gateWBySide[g.side] += gw;
+    if (g.lightsEnabled) {
+      const plObj = GATE_LIGHT_PLACEMENTS.find((p) => p.id === g.lightPlacement);
+      const cnt = plObj ? plObj.count : 2;
+      totalGateLights += cnt;
+      totalGateLightWatts += cnt * (Number(g.lightWatts) || 12);
+    }
+  });
+
+  const sumGateWidth = gates.length > 0
+    ? gateWBySide.N + gateWBySide.S + gateWBySide.E + gateWBySide.W
+    : Math.max(0, Number(ws.compoundGateWidthFt) || 10);
+
+  const totalPerimeterFt = Math.max(0, Number((n + s + e + w - sumGateWidth).toFixed(1)));
+  const areaSqFt = gates.length > 0
+    ? Math.max(
+        0,
+        Math.round(
+          Math.max(0, n - gateWBySide.N) * heights.north +
+          Math.max(0, s - gateWBySide.S) * heights.south +
+          Math.max(0, e - gateWBySide.E) * heights.east +
+          Math.max(0, w - gateWBySide.W) * heights.west
+        )
+      )
+    : Math.max(
+        0,
+        Math.round(n * heights.north + s * heights.south + e * heights.east + w * heights.west - sumGateWidth * Math.min(heights.north, heights.east))
+      );
+
   const swHigherGood = heights.south >= heights.north && heights.west >= heights.east;
   return {
     northLen: n,
     southLen: s,
     eastLen: e,
     westLen: w,
-    gateWidthFt: gate,
+    gateWidthFt: Number(sumGateWidth.toFixed(1)),
+    gateCount: gates.length,
+    totalGateLights,
+    totalGateLightWatts,
     totalPerimeterFt,
     areaSqFt,
     thicknessIn: Number(ws.compoundThicknessIn) || 9,

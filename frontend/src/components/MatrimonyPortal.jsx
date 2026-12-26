@@ -342,22 +342,36 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     primaryPhotoUrl: '',
     photoPrivacy: 'Public',
 
-    // 9. Partner Preferences
+    // 9. Partner Preferences (Full Categorized Suite)
     partnerAgeMin: '',
     partnerAgeMax: '',
     partnerHeightMin: '',
     partnerHeightMax: '',
     partnerMaritalStatus: 'Never Married',
+    partnerPhysicalStatus: 'Normal',
+    partnerBodyType: "Doesn't Matter",
     partnerReligion: 'Hindu',
     partnerCaste: '',
+    partnerSubCaste: '',
+    partnerGothramPreference: 'Exclude Same Gothram',
     partnerMotherTongue: '',
     partnerEducation: '',
+    partnerEmploymentType: "Doesn't Matter",
     partnerOccupation: '',
-    partnerIncome: '',
+    partnerIncome: 'Any / Open',
     partnerLocationCountry: 'India',
-    partnerDiet: '',
+    partnerLocationStateCity: '',
+    partnerRelocationPreference: 'Open to Relocate',
+    partnerDiet: "Doesn't Matter",
+    partnerSmoking: 'Strictly Non-Smoker',
+    partnerDrinking: 'Strictly Non-Drinker',
+    partnerFamilyType: "Doesn't Matter",
+    partnerFamilyValues: "Doesn't Matter",
     partnerHoroscopeMatch: 'Must Match',
-    partnerDoshaPreference: '',
+    partnerMinPorutham: 'Min 7/10 Poruthams',
+    partnerDoshaPreference: 'No Dosha / Matching Dosha',
+    partnerRahuKetuPreference: 'No Dosha / Matching Dosha',
+    partnerPreferredStars: '',
     partnerExpectations: '',
 
     // 10. Contact Information
@@ -3026,126 +3040,521 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                   </div>
                 )}
 
-                {/* STEP 8: Partner Preferences */}
+                {/* STEP 8: Partner Preferences (Full 5-Category Vedic & Lifestyle Preferences) */}
                 {wizardStep === 8 && (
-                  <div className="space-y-4">
+                  <div className="space-y-5">
                     <div className="border-b border-slate-100 dark:border-stone-800 pb-3">
                       <h3 className="text-base font-bold text-slate-900 dark:text-stone-100 flex items-center gap-2">
                         <Heart className="w-5 h-5 text-rose-500" />
                         {tr('Step 8: Partner Preferences', 'நிலை 8: வாழ்க்கைத்துணை எதிர்பார்ப்புகள்', 'ಹಂತ 8: ಸಂಗಾತಿಯ ನಿರೀಕ್ಷೆಗಳು', 'चरण 8: जीवनसाथी की प्राथमिकताएं')}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-stone-400">
-                        {tr('Expected age, height, education, caste preference, and horoscope requirements.', 'எதிர்பார்க்கும் வயது, உயரம், கல்வி, சாதி விருப்பம் மற்றும் ஜாதகப் பொருத்தம்.', 'ನಿರೀಕ್ಷಿತ ವಯಸ್ಸು, ಎತ್ತರ, ಶಿಕ್ಷಣ, ಜಾತಿ ಮತ್ತು ಜಾತಕ ಅಗತ್ಯತೆಗಳು.', 'वांछित आयु, शिक्षा, जाति एवं कुंडली आवश्यकताएं।')}
+                        {tr(
+                          'Specify detailed preferences across Basic, Community, Career, Location, Lifestyle, Family, and Vedic Horoscope.',
+                          'வயது, உயரம், சமூகம், கல்வி, தொழில், வருமானம், இருப்பிடம், பழக்கவழக்கங்கள், குடும்பம் மற்றும் ஜாதகப் பொருத்த எதிர்பார்ப்புகளைக் குறிப்பிடவும்.',
+                          'ವಯಸ್ಸು, ಎತ್ತರ, ಸಮುದಾಯ, ಶಿಕ್ಷಣ, ವೃತ್ತಿ, ಸ್ಥಳ, ಜೀವನಶೈಲಿ ಮತ್ತು ಜಾತಕ ಆದ್ಯತೆಗಳನ್ನು ನಮೂದಿಸಿ.',
+                          'आयु, ऊंचाई, समुदाय, शिक्षा, करियर, स्थान, जीवनशैली, परिवार और कुंडली प्राथमिकताएं दर्ज करें।'
+                        )}
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Preferred Age Range*', 'வயது வரம்பு*', 'ವಯಸ್ಸಿನ ಮಿತಿ*', 'आयु सीमा*')}
-                        </label>
-                        <div className="flex items-center gap-2">
+                    {/* 8A. Basic & Physical Preferences */}
+                    <div className="p-3.5 rounded-2xl bg-rose-50/40 dark:bg-stone-900/50 border border-rose-200/70 dark:border-stone-800 space-y-3">
+                      <div className="text-[11px] font-black uppercase tracking-wide text-rose-800 dark:text-rose-300">
+                        {tr('1. Basic & Physical Preferences', '1. அடிப்படை & தோற்ற விருப்பங்கள்', '1. ಮೂಲ ಮತ್ತು ದೈಹಿಕ ಆದ್ಯತೆಗಳು', '1. मूल एवं शारीरिक प्राथमिकताएं')}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Age Range*', 'வயது வரம்பு*', 'ವಯಸ್ಸಿನ ಮಿತಿ*', 'आयु सीमा*')}
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number" min={18} max={70}
+                              placeholder="Min"
+                              value={formData.partnerAgeMin}
+                              onChange={(e) => setFormData({ ...formData, partnerAgeMin: parseInt(e.target.value) || '' })}
+                              className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-bold text-center bg-white dark:bg-[#1E1815]"
+                            />
+                            <span className="text-xs text-slate-400">{tr('to', 'முதல்', 'ಇಂದ', 'से')}</span>
+                            <input
+                              type="number" min={18} max={70}
+                              placeholder="Max"
+                              value={formData.partnerAgeMax}
+                              onChange={(e) => setFormData({ ...formData, partnerAgeMax: parseInt(e.target.value) || '' })}
+                              className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-bold text-center bg-white dark:bg-[#1E1815]"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Height Range', 'உயர வரம்பு (Height)', 'ಎತ್ತರದ ಮಿತಿ', 'ऊंचाई सीमा')}
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              value={formData.partnerHeightMin}
+                              onChange={(e) => setFormData({ ...formData, partnerHeightMin: e.target.value })}
+                              className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                            >
+                              <option value="">{tr('Min', 'குறைந்தது')}</option>
+                              {HEIGHT_OPTIONS.map((h) => <option key={`hmin-${h}`} value={h}>{h}</option>)}
+                            </select>
+                            <span className="text-xs text-slate-400">–</span>
+                            <select
+                              value={formData.partnerHeightMax}
+                              onChange={(e) => setFormData({ ...formData, partnerHeightMax: e.target.value })}
+                              className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                            >
+                              <option value="">{tr('Max', 'அதிகம்')}</option>
+                              {HEIGHT_OPTIONS.map((h) => <option key={`hmax-${h}`} value={h}>{h}</option>)}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Marital Status', 'திருமண நிலை விருப்பம்', 'ವೈವಾಹಿಕ ಸ್ಥಿತಿ ಆದ್ಯತೆ', 'वैवाहिक स्थिति प्राथमिकता')}
+                          </label>
+                          <select
+                            value={formData.partnerMaritalStatus}
+                            onChange={(e) => setFormData({ ...formData, partnerMaritalStatus: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
+                          >
+                            <option value="Never Married">{tr('Never Married', 'முதல் மணம்', 'ಅವಿವಾಹಿತ', 'अविवाहित')}</option>
+                            <option value="Divorced">{tr('Divorced', 'விவாகரத்து', 'ವಿಚ್ಛೇದಿತ', 'तलाकशुदा')}</option>
+                            <option value="Widowed">{tr('Widowed', 'துணை இழந்தவர்', 'ವಿಧವೆ/ವಿಧುರ', 'विधवा/विधुर')}</option>
+                            <option value="Divorced / Widowed">{tr('Divorced / Widowed', 'விவாகரத்து / துணை இழந்தவர்', 'ವಿಚ್ಛೇದಿತ / ವಿಧವೆ', 'तलाकशुदा / विधवा')}</option>
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல', 'ಅಡ್ಡಿಯಿಲ್ಲ', 'कोई भी')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Physical Status', 'உடல் நிலை', 'ದೈಹಿಕ ಸ್ಥಿತಿ', 'शारीरिक स्थिति')}
+                          </label>
+                          <select
+                            value={formData.partnerPhysicalStatus}
+                            onChange={(e) => setFormData({ ...formData, partnerPhysicalStatus: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Normal">{tr('Normal', 'சாதாரணம்', 'ಸಾಮಾನ್ಯ', 'सामान्य')}</option>
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல', 'ಅಡ್ಡಿಯಿಲ್ಲ', 'कोई भी')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Body Type / Build', 'உடல் அமைப்பு', 'ದೇಹದ ಪ್ರಕಾರ', 'शारीरिक बनावट')}
+                          </label>
+                          <select
+                            value={formData.partnerBodyType}
+                            onChange={(e) => setFormData({ ...formData, partnerBodyType: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                            <option value="Slim">{tr('Slim', 'மெலிந்த')}</option>
+                            <option value="Athletic / Fit">{tr('Athletic / Fit', 'ஆரோக்கியமான')}</option>
+                            <option value="Average">{tr('Average', 'சராசரி')}</option>
+                            <option value="Slim / Average">{tr('Slim / Average', 'மெலிந்த / சராசரி')}</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 8B. Religion, Community & Mother Tongue */}
+                    <div className="p-3.5 rounded-2xl bg-amber-50/40 dark:bg-stone-900/50 border border-amber-200/70 dark:border-stone-800 space-y-3">
+                      <div className="text-[11px] font-black uppercase tracking-wide text-amber-900 dark:text-amber-300">
+                        {tr('2. Religion, Community & Mother Tongue', '2. மதம், சமூகம் & தாய்மொழி', '2. ಧರ್ಮ, ಸಮುದಾಯ ಮತ್ತು ಮಾತೃಭಾಷೆ', '2. धर्म, समुदाय एवं मातृभाषा')}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Religion', 'மதம் விருப்பம்', 'ಧರ್ಮ ಆದ್ಯತೆ', 'धर्म प्राथमिकता')}
+                          </label>
+                          <select
+                            value={formData.partnerReligion}
+                            onChange={(e) => setFormData({ ...formData, partnerReligion: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Hindu">{tr('Hindu', 'இந்து')}</option>
+                            <option value="Jain">{tr('Jain', 'ஜைனம்')}</option>
+                            <option value="Sikh">{tr('Sikh', 'சீக்கியம்')}</option>
+                            <option value="Christian">{tr('Christian', 'கிறிஸ்தவம்')}</option>
+                            <option value="Muslim">{tr('Muslim', 'இஸ்லாம்')}</option>
+                            <option value="Any / No Bar">{tr('Any / Religion No Bar', 'எந்த மதமும் சம்மதம்')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Caste / Community', 'சாதி / சமூகம் விருப்பம்', 'ಜಾತಿ / ಸಮುದಾಯ ಆದ್ಯತೆ', 'जाति / समुदाय प्राथमिकता')}
+                          </label>
                           <input
-                            type="number"
-                            min={18}
-                            max={60}
-                            value={formData.partnerAgeMin}
-                            onChange={(e) => setFormData({ ...formData, partnerAgeMin: parseInt(e.target.value) || 20 })}
-                            className="w-1/2 px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-bold text-center"
+                            type="text"
+                            placeholder={tr('e.g. Same Caste / Caste No Bar / Iyer', 'உதா: அதே சாதி / சாதி தடையில்லை')}
+                            value={formData.partnerCaste}
+                            onChange={(e) => setFormData({ ...formData, partnerCaste: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815] focus:ring-2 focus:ring-rose-400"
                           />
-                          <span className="text-xs text-slate-400">{tr('to', 'முதல்', 'ಇಂದ', 'से')}</span>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Sub-Caste / Sect Preference', 'உட்பிரிவு விருப்பம்', 'ಉಪಜಾತಿ ಆದ್ಯತೆ', 'उपजाति प्राथमिकता')}
+                          </label>
                           <input
-                            type="number"
-                            min={18}
-                            max={60}
-                            value={formData.partnerAgeMax}
-                            onChange={(e) => setFormData({ ...formData, partnerAgeMax: parseInt(e.target.value) || 35 })}
-                            className="w-1/2 px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-bold text-center"
+                            type="text"
+                            placeholder={tr('e.g. Any Sub-Caste / Same Sect', 'உதா: எந்த உட்பிரிவும் / அதே பிரிவு')}
+                            value={formData.partnerSubCaste}
+                            onChange={(e) => setFormData({ ...formData, partnerSubCaste: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Gothram Preference', 'கோத்திரம் விதிமுறை', 'ಗೋತ್ರ ಆದ್ಯತೆ', 'गोत्र प्राथमिकता')}
+                          </label>
+                          <select
+                            value={formData.partnerGothramPreference}
+                            onChange={(e) => setFormData({ ...formData, partnerGothramPreference: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Exclude Same Gothram">{tr('Exclude Same Gothram (Standard)', 'அதே கோத்திரம் தவிர்க்க')}</option>
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Mother Tongue', 'தாய்மொழி விருப்பம்', 'ಮಾತೃಭಾಷೆ ಆದ್ಯತೆ', 'मातृभाषा प्राथमिकता')}
+                          </label>
+                          <select
+                            value={formData.partnerMotherTongue}
+                            onChange={(e) => setFormData({ ...formData, partnerMotherTongue: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="">{tr("Any / Doesn't Matter", 'எதுவும் / பொருட்டல்ல')}</option>
+                            <option value="Tamil">{tr('Tamil', 'தமிழ்')}</option>
+                            <option value="Telugu">{tr('Telugu', 'தெலுங்கு')}</option>
+                            <option value="Kannada">{tr('Kannada', 'கன்னடம்')}</option>
+                            <option value="Malayalam">{tr('Malayalam', 'மலையாளம்')}</option>
+                            <option value="Hindi">{tr('Hindi', 'இந்தி')}</option>
+                            <option value="English">{tr('English', 'ஆங்கிலம்')}</option>
+                            <option value="Marathi">{tr('Marathi', 'மராத்தி')}</option>
+                            <option value="Bengali">{tr('Bengali', 'வங்காளம்')}</option>
+                            <option value="Gujarati">{tr('Gujarati', 'குஜராத்தி')}</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 8C. Education, Career & Annual Income */}
+                    <div className="p-3.5 rounded-2xl bg-indigo-50/40 dark:bg-stone-900/50 border border-indigo-200/70 dark:border-stone-800 space-y-3">
+                      <div className="text-[11px] font-black uppercase tracking-wide text-indigo-900 dark:text-indigo-300">
+                        {tr('3. Education, Career & Income', '3. கல்வி, தொழில் & வருமானம்', '3. ಶಿಕ್ಷಣ, ವೃತ್ತಿ ಮತ್ತು ಆದಾಯ', '3. शिक्षा, करियर एवं आय')}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Education', 'கல்வித் தகுதி விருப்பம்', 'ಶಿಕ್ಷಣ ಆದ್ಯತೆ', 'शिक्षा प्राथमिकता')}
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={tr('e.g. Engineering / MBBS / MBA / Graduate', 'உதா: B.E / MBBS / MBA / பட்டதாரி')}
+                            value={formData.partnerEducation}
+                            onChange={(e) => setFormData({ ...formData, partnerEducation: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Employment Sector', 'பணித் துறை', 'ಉದ್ಯೋಗ ಕ್ಷೇತ್ರ', 'रोजगार क्षेत्र')}
+                          </label>
+                          <select
+                            value={formData.partnerEmploymentType}
+                            onChange={(e) => setFormData({ ...formData, partnerEmploymentType: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                            <option value="Private / IT / MNC">{tr('Private / IT / MNC', 'தனியார் / IT / MNC')}</option>
+                            <option value="Government / PSU">{tr('Government / PSU', 'அரசுப் பணி / PSU')}</option>
+                            <option value="Business / Entrepreneur">{tr('Business / Entrepreneur', 'தொழில் / வியாபாரம்')}</option>
+                            <option value="Doctor / CA / Self-Employed">{tr('Doctor / CA / Self-Employed', 'மருத்துவர் / CA / சுயதொழில்')}</option>
+                            <option value="Homemaker / Working Both OK">{tr('Working or Homemaker OK', 'வேலை / இல்லத்தரசி இருவரும் சம்மதம்')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Occupation', 'தொழில் விருப்பம்', 'ಉದ್ಯೋಗ ಆದ್ಯತೆ', 'व्यवसाय प्राथमिकता')}
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={tr('e.g. Software Engineer, Doctor, Teacher', 'உதா: மென்பொருள் பொறியாளர், மருத்துவர்')}
+                            value={formData.partnerOccupation}
+                            onChange={(e) => setFormData({ ...formData, partnerOccupation: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Annual Income', 'ஆண்டு வருமான விருப்பம்', 'ವಾರ್ಷಿಕ ಆದಾಯ ಆದ್ಯತೆ', 'वार्षिक आय प्राथमिकता')}
+                          </label>
+                          <select
+                            value={formData.partnerIncome}
+                            onChange={(e) => setFormData({ ...formData, partnerIncome: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Any / Open">{tr('Any / Open', 'எதுவும் / தடையில்லை')}</option>
+                            <option value="₹3 LPA & Above">₹3 LPA &amp; Above</option>
+                            <option value="₹6 LPA & Above">₹6 LPA &amp; Above</option>
+                            <option value="₹10 LPA & Above">₹10 LPA &amp; Above</option>
+                            <option value="₹15 LPA & Above">₹15 LPA &amp; Above</option>
+                            <option value="₹25 LPA & Above">₹25 LPA &amp; Above</option>
+                            <option value="₹50 LPA & Above">₹50 LPA &amp; Above</option>
+                            <option value="Abroad Salary (USD / AED / GBP / SGD)">Abroad (USD / AED / GBP / SGD)</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 8D. Location, Lifestyle & Family Preferences */}
+                    <div className="p-3.5 rounded-2xl bg-emerald-50/40 dark:bg-stone-900/50 border border-emerald-200/70 dark:border-stone-800 space-y-3">
+                      <div className="text-[11px] font-black uppercase tracking-wide text-emerald-900 dark:text-emerald-300">
+                        {tr('4. Location, Lifestyle & Family Values', '4. இருப்பிடம், பழக்கவழக்கம் & குடும்பம்', '4. ಸ್ಥಳ, ಜೀವನಶೈಲಿ ಮತ್ತು ಕುಟುಂಬ', '4. स्थान, जीवनशैली एवं परिवार')}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Country', 'விரும்பும் நாடு', 'ದೇಶ ಆದ್ಯತೆ', 'पसंदीदा देश')}
+                          </label>
+                          <select
+                            value={formData.partnerLocationCountry}
+                            onChange={(e) => setFormData({ ...formData, partnerLocationCountry: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="India">{tr('India Only', 'இந்தியா மட்டும்')}</option>
+                            <option value="India or Abroad (NRI)">{tr('India or Abroad (NRI)', 'இந்தியா / வெளிநாடு (NRI)')}</option>
+                            <option value="USA / Canada">{tr('USA / Canada', 'அமெரிக்கா / கனடா')}</option>
+                            <option value="UK / Europe">{tr('UK / Europe', 'இங்கிலாந்து / ஐரோப்பா')}</option>
+                            <option value="UAE / Gulf / Middle East">{tr('UAE / Gulf / Middle East', 'துபாய் / வளைகுடா')}</option>
+                            <option value="Singapore / Malaysia">{tr('Singapore / Malaysia', 'சிங்கப்பூர் / மலேசியா')}</option>
+                            <option value="Australia / New Zealand">{tr('Australia / New Zealand', 'ஆஸ்திரேலியா / நியூசிலாந்து')}</option>
+                            <option value="Any Worldwide">{tr('Any Worldwide', 'உலகில் எங்கும்')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred State / Cities', 'விரும்பும் மாநிலம் / நகரம்', 'ರಾಜ್ಯ / ನಗರಗಳು', 'पसंदीदा राज्य / शहर')}
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={tr('e.g. Tamil Nadu, Chennai, Bengaluru, Hosur', 'உதா: தமிழ்நாடு, சென்னை, பெங்களூர்')}
+                            value={formData.partnerLocationStateCity}
+                            onChange={(e) => setFormData({ ...formData, partnerLocationStateCity: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Relocation / Settlement', 'இடமாற்ற விருப்பம்', 'ಸ್ಥಳಾಂತರ ಆದ್ಯತೆ', 'स्थानांतरण प्राथमिकता')}
+                          </label>
+                          <select
+                            value={formData.partnerRelocationPreference}
+                            onChange={(e) => setFormData({ ...formData, partnerRelocationPreference: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Open to Relocate">{tr('Open to Relocate', 'இடம் மாறத் தயார்')}</option>
+                            <option value="Same City / State Preferred">{tr('Same City / State Preferred', 'அதே நகரம் / மாநிலம்')}</option>
+                            <option value="Abroad / NRI Preferred">{tr('Abroad / NRI Settled', 'வெளிநாடு / NRI')}</option>
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Diet Preference', 'உணவு விருப்பம்', 'ಆಹಾರ ಆದ್ಯತೆ', 'खान-पान प्राथमिकता')}
+                          </label>
+                          <select
+                            value={formData.partnerDiet}
+                            onChange={(e) => setFormData({ ...formData, partnerDiet: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                            <option value="Vegetarian">{tr('Vegetarian Only', 'சைவம் மட்டும்')}</option>
+                            <option value="Vegetarian / Eggetarian">{tr('Veg / Eggetarian', 'சைவம் / முட்டை')}</option>
+                            <option value="Non-Vegetarian">{tr('Non-Vegetarian OK', 'அசைவம் சம்மதம்')}</option>
+                            <option value="Pure Veg / Sattvic / Jain">{tr('Pure Veg / Sattvic / Jain', 'சுத்த சைவம் / ஜைன உணவு')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Smoking Preference', 'புகைபிடித்தல்', 'ಧೂಮಪಾನ', 'धूम्रपान')}
+                          </label>
+                          <select
+                            value={formData.partnerSmoking}
+                            onChange={(e) => setFormData({ ...formData, partnerSmoking: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Strictly Non-Smoker">{tr('Strictly Non-Smoker', 'புகைபிடிக்காதவர் மட்டும்')}</option>
+                            <option value="Occasionally OK">{tr('Occasionally OK', 'எப்போதாவது சம்மதம்')}</option>
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Drinking Preference', 'மதுபானம்', 'ಮದ್ಯಪಾನ', 'मद्यपान')}
+                          </label>
+                          <select
+                            value={formData.partnerDrinking}
+                            onChange={(e) => setFormData({ ...formData, partnerDrinking: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Strictly Non-Drinker">{tr('Strictly Non-Drinker', 'மது அருந்தாதவர் மட்டும்')}</option>
+                            <option value="Social / Occasionally OK">{tr('Social / Occasionally OK', 'எப்போதாவது சம்மதம்')}</option>
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Family Type', 'குடும்ப அமைப்பு', 'ಕುಟುಂಬ ಪ್ರಕಾರ', 'परिवार प्रकार')}
+                          </label>
+                          <select
+                            value={formData.partnerFamilyType}
+                            onChange={(e) => setFormData({ ...formData, partnerFamilyType: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                            <option value="Nuclear Family">{tr('Nuclear Family', 'தனிக்குடும்பம்')}</option>
+                            <option value="Joint Family">{tr('Joint Family', 'கூட்டுக்குடும்பம்')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Family Values', 'குடும்ப பண்பாடு', 'ಕುಟುಂಬ ಮೌಲ್ಯಗಳು', 'पारिवारिक मूल्य')}
+                          </label>
+                          <select
+                            value={formData.partnerFamilyValues}
+                            onChange={(e) => setFormData({ ...formData, partnerFamilyValues: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                            <option value="Traditional">{tr('Traditional', 'பாரம்பரியம்')}</option>
+                            <option value="Moderate">{tr('Moderate', 'நடுத்தரமான')}</option>
+                            <option value="Traditional / Moderate">{tr('Traditional / Moderate', 'பாரம்பரியம் / நடுத்தர')}</option>
+                            <option value="Liberal / Modern">{tr('Liberal / Modern', 'நவீன சிந்தனை')}</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 8E. Vedic Horoscope, Porutham & Dosha Preferences */}
+                    <div className="p-3.5 rounded-2xl bg-violet-50/40 dark:bg-stone-900/50 border border-violet-200/70 dark:border-stone-800 space-y-3">
+                      <div className="text-[11px] font-black uppercase tracking-wide text-violet-900 dark:text-violet-300">
+                        {tr('5. Vedic Horoscope, Porutham & Dosha Preferences', '5. ஜாதகப் பொருத்தம் & தோஷ விருப்பங்கள்', '5. ಜಾತಕ ಹೊಂದಾಣಿಕೆ ಮತ್ತು ದೋಷ ಆದ್ಯತೆಗಳು', '5. वैदिक कुंडली, पोरुथम एवं दोष प्राथमिकताएं')}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Horoscope Matching', 'ஜாதகப் பொருத்தம்', 'ಜಾತಕ ಹೊಂದಾಣಿಕೆ', 'कुंडली मिलान')}
+                          </label>
+                          <select
+                            value={formData.partnerHoroscopeMatch}
+                            onChange={(e) => setFormData({ ...formData, partnerHoroscopeMatch: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Must Match">{tr('Must Match (Mandatory)', 'பொருத்தம் அவசியம்')}</option>
+                            <option value="Flexible / Moderate">{tr('Flexible / Moderate', 'நெகிழ்வான பொருத்தம்')}</option>
+                            <option value="Not Mandatory">{tr('Not Mandatory', 'கட்டாயமில்லை')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Min Porutham / Guna Score', 'குறைந்தபட்ச பொருத்தம் / குணம்', 'ಕನಿಷ್ಠ ಹೊಂದಾಣಿಕೆ', 'न्यूनतम गुण / पोरुथम')}
+                          </label>
+                          <select
+                            value={formData.partnerMinPorutham}
+                            onChange={(e) => setFormData({ ...formData, partnerMinPorutham: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="Any">{tr('Any Score', 'எந்த மதிப்பெண்ணும்')}</option>
+                            <option value="Min 6/10 Poruthams">{tr('Min 6/10 Tamil Poruthams', 'குறைந்தது 6/10 பொருத்தம்')}</option>
+                            <option value="Min 7/10 Poruthams">{tr('Min 7/10 Tamil Poruthams', 'குறைந்தது 7/10 பொருத்தம்')}</option>
+                            <option value="Min 8/10 Poruthams">{tr('Min 8/10 Tamil Poruthams', 'குறைந்தது 8/10 பொருத்தம்')}</option>
+                            <option value="Min 18/36 Gunas">{tr('Min 18/36 Ashtakoota Gunas', 'குறைந்தது 18/36 குணங்கள்')}</option>
+                            <option value="Min 24/36 Gunas">{tr('Min 24/36 Ashtakoota Gunas', 'குறைந்தது 24/36 குணங்கள்')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Chevvai / Manglik Dosha', 'செவ்வாய் தோஷ விருப்பம்', 'ಕುಜ ದೋಷ ಆದ್ಯತೆ', 'मंगल दोष प्राथमिकता')}
+                          </label>
+                          <select
+                            value={formData.partnerDoshaPreference}
+                            onChange={(e) => setFormData({ ...formData, partnerDoshaPreference: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="No Dosha / Matching Dosha">{tr('No Dosha / Matching Dosha', 'தோஷமில்லை / சம தோஷம்', 'ದೋಷವಿಲ್ಲ / ಸಮ ದೋಷ', 'दोष मुक्त / सम दोष')}</option>
+                            <option value="No Chevvai Dosha Only">{tr('Shuddha Jathagam (No Dosha)', 'சுத்த ஜாதகம் மட்டும்')}</option>
+                            <option value="Must have Chevvai Dosha">{tr('Must have Chevvai Dosha', 'செவ்வாய் தோஷம் அவசியம்', 'ಕುಜ ದೋಷ ಇರಬೇಕು', 'मंगल दोष आवश्यक')}</option>
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல', 'ಅಡ್ಡಿಯಿಲ್ಲ', 'कोई भी')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Rahu-Ketu / Naga Dosha', 'ராகு-கேது / நாக தோஷம்', 'ರಾಹು-ಕೇತು ದೋಷ', 'राहु-केतु / नाग दोष')}
+                          </label>
+                          <select
+                            value={formData.partnerRahuKetuPreference}
+                            onChange={(e) => setFormData({ ...formData, partnerRahuKetuPreference: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
+                          >
+                            <option value="No Dosha / Matching Dosha">{tr('No Dosha / Matching Dosha', 'தோஷமில்லை / சம தோஷம்')}</option>
+                            <option value="No Rahu-Ketu Dosha">{tr('No Rahu-Ketu Dosha Only', 'ராகு-கேது தோஷமற்றது')}</option>
+                            <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
+                          </select>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {tr('Preferred Nakshatras / Stars (Optional)', 'விரும்பும் நட்சத்திரங்கள் (விருப்பம்)', 'ಆದ್ಯತೆಯ ನಕ್ಷತ್ರಗಳು', 'पसंदीदा नक्षत्र (वैकल्पिक)')}
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={tr('e.g. Rohini, Hastham, Swathi, Revathi (or Leave blank for Auto-Match)', 'உதா: ரோகிணி, ஹஸ்தம், ரேவதி (அல்லது காலியாக விடலாம்)')}
+                            value={formData.partnerPreferredStars}
+                            onChange={(e) => setFormData({ ...formData, partnerPreferredStars: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
                           />
                         </div>
                       </div>
+                    </div>
 
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Preferred Marital Status', 'திருமண நிலை விருப்பம்', 'ವೈವಾಹಿಕ ಸ್ಥಿತಿ ಆದ್ಯತೆ', 'वैवाहिक स्थिति प्राथमिकता')}
-                        </label>
-                        <select
-                          value={formData.partnerMaritalStatus}
-                          onChange={(e) => setFormData({ ...formData, partnerMaritalStatus: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
-                        >
-                          <option value="Never Married">{tr('Never Married', 'முதல் மணம்', 'ಅವಿವಾಹಿತ', 'अविवाहित')}</option>
-                          <option value="Divorced / Widowed">{tr('Divorced / Widowed', 'விவாகரத்து / துணை இழந்தவர்', 'ವಿಚ್ಛೇದಿತ / ವಿಧವೆ', 'तलाकशुदा / विधवा')}</option>
-                          <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல', 'ಅಡ್ಡಿಯಿಲ್ಲ', 'कोई भी')}</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Preferred Caste / Community', 'சாதி / சமூகம் விருப்பம்', 'ಜಾತಿ / ಸಮುದಾಯ ಆದ್ಯತೆ', 'जाति / समुदाय प्राथमिकता')}
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Same Caste / Any Brahmin / Open"
-                          value={formData.partnerCaste}
-                          onChange={(e) => setFormData({ ...formData, partnerCaste: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Preferred Education', 'கல்வித் தகுதி விருப்பம்', 'ಶಿಕ್ಷಣ ಆದ್ಯತೆ', 'शिक्षा प्राथमिकता')}
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Engineering / Masters / Any Graduate"
-                          value={formData.partnerEducation}
-                          onChange={(e) => setFormData({ ...formData, partnerEducation: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Preferred Occupation & Income', 'தொழில் & வருமானம் விருப்பம்', 'ಉದ್ಯೋಗ ಮತ್ತು ಆದಾಯ ಆದ್ಯತೆ', 'व्यवसाय एवं आय प्राथमिकता')}
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. IT Professional, Open"
-                          value={formData.partnerOccupation}
-                          onChange={(e) => setFormData({ ...formData, partnerOccupation: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Dosha / Chevvai Preference', 'செவ்வாய் தோஷ விருப்பம்', 'ದೋಷ ಆದ್ಯತೆ', 'दोष प्राथमिकता')}
-                        </label>
-                        <select
-                          value={formData.partnerDoshaPreference}
-                          onChange={(e) => setFormData({ ...formData, partnerDoshaPreference: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
-                        >
-                          <option value="No Dosha / Matching Dosha">{tr('No Dosha / Matching Dosha', 'தோஷமில்லை / சம தோஷம்', 'ದೋಷವಿಲ್ಲ / ಸಮ ದೋಷ', 'दोष मुक्त / सम दोष')}</option>
-                          <option value="Must have Chevvai Dosha">{tr('Must have Chevvai Dosha', 'செவ்வாய் தோஷம் அவசியம்', 'ಕುಜ ದೋಷ ಇರಬೇಕು', 'मंगल दोष आवश्यक')}</option>
-                          <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல', 'ಅಡ್ಡಿಯಿಲ್ಲ', 'कोई भी')}</option>
-                        </select>
-                      </div>
-
-                      <div className="sm:col-span-2 md:col-span-3">
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Other Expectations / Special Notes', 'கூடுதல் எதிர்பார்ப்புகள்', 'ಇತರ ನಿರೀಕ್ಷೆಗಳು', 'अन्य विशेष अपेक्षाएं')}
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={formData.partnerExpectations}
-                          onChange={(e) => setFormData({ ...formData, partnerExpectations: e.target.value })}
-                          placeholder={tr('Looking for a well-educated, respectful partner...', 'நல்ல குணமும் பண்பும் உள்ள துணையை எதிர்பார்க்கிறோம்...', 'ಉತ್ತಮ ಸಂಸ್ಕಾರಯುತ ಜೀವನ ಸಂಗಾತಿಗಾಗಿ ಹುಡುಕಾಟ...', 'सुसंस्कृत और समझदार जीवनसाथी की तलाश...')}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs focus:ring-2 focus:ring-rose-400"
-                        />
-                      </div>
+                    {/* Special Notes */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                        {tr('Other Expectations / Special Notes', 'கூடுதல் எதிர்பார்ப்புகள்', 'ಇತರ ನಿರೀಕ್ಷೆಗಳು', 'अन्य विशेष अपेक्षाएं')}
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={formData.partnerExpectations}
+                        onChange={(e) => setFormData({ ...formData, partnerExpectations: e.target.value })}
+                        placeholder={tr('Looking for a well-educated, caring, respectful partner with strong family values...', 'நல்ல குணமும் பண்பும் உள்ள, குடும்ப மதிப்புள்ள துணையை எதிர்பார்க்கிறோம்...', 'ಉತ್ತಮ ಸಂಸ್ಕಾರಯುತ ಜೀವನ ಸಂಗಾತಿಗಾಗಿ ಹುಡುಕಾಟ...', 'सुसंस्कृत और समझदार जीवनसाथी की तलाश...')}
+                        className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] focus:ring-2 focus:ring-rose-400"
+                      />
                     </div>
                   </div>
                 )}
