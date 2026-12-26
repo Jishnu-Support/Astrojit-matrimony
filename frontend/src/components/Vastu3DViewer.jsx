@@ -449,7 +449,7 @@ export default function Vastu3DViewer({
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 500);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 2500);
     const maxDim = Math.max(plotW, plotH, 36);
     camera.position.set(maxDim * 0.92, maxDim * 0.78, maxDim * 0.92);
     cameraRef.current = camera;
@@ -705,10 +705,14 @@ export default function Vastu3DViewer({
     roomMeshesRef.current = [];
     fanRefs.current = [];
 
-    // Sky & Atmospheric Fog by Time of Day
+    // Sky & Atmospheric Fog by Time of Day (scales cleanly for large Parks, Zoos, Malls & Campuses)
+    const maxPlotSpan = Math.max(plotW, plotH, 40);
     const skyColors = { day: 0xdbeafe, sunset: 0xfde68a, night: 0x0f172a };
     scene.background = new THREE.Color(skyColors[lightMode] || 0xdbeafe);
-    scene.fog = new THREE.Fog(skyColors[lightMode] || 0xdbeafe, 110, 260);
+    scene.fog = new THREE.Fog(skyColors[lightMode] || 0xdbeafe, Math.max(110, maxPlotSpan * 2.5), Math.max(260, maxPlotSpan * 5.8));
+    if (controlsRef.current) {
+      controlsRef.current.maxDistance = Math.max(160, maxPlotSpan * 3.8);
+    }
 
     // Realistic 3-Point Architectural Lighting + Soft Shadows
     const hemi = new THREE.HemisphereLight(
@@ -727,7 +731,7 @@ export default function Vastu3DViewer({
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
     sunLight.shadow.camera.near = 5;
-    sunLight.shadow.camera.far = 160;
+    sunLight.shadow.camera.far = Math.max(160, maxPlotSpan * 3.5);
     const dShadow = Math.max(plotW, plotH) * 0.85;
     sunLight.shadow.camera.left = -dShadow;
     sunLight.shadow.camera.right = dShadow;

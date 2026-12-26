@@ -621,8 +621,30 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
     setPropertyType(nextType);
     if (!nextType) return;
     const wasBlank = planRooms.length === 0;
-    const nextBhk = nextType === 'individual_plot' ? 1 : (Number(bhk) || 2);
+    const nextProf = getPropertyTypeProfile(nextType);
+    const largeMultiZoneTypes = ['temple', 'ashram', 'park', 'zoo', 'theme_park', 'stadium', 'mall', 'resort', 'college', 'auditorium', 'library', 'dairy_farm'];
+    const nextBhk = nextType === 'individual_plot'
+      ? 1
+      : largeMultiZoneTypes.includes(nextType)
+      ? Math.max(3, Number(bhk) || 3)
+      : (Number(bhk) || 2);
     const nextBaths = Number(numBathrooms) || 2;
+    if (nextProf?.suggestedPlot) {
+      const sp = nextProf.suggestedPlot;
+      setPlotNorth(sp.w);
+      setPlotSouth(sp.w);
+      setPlotEast(sp.h);
+      setPlotWest(sp.h);
+      setBuildLength(sp.bw);
+      setBuildBreadth(sp.bh);
+    } else if (nextProf?.isResidential && (Number(plotNorth) >= 80 || !plotNorth)) {
+      setPlotNorth(40);
+      setPlotSouth(40);
+      setPlotEast(30);
+      setPlotWest(30);
+      setBuildLength(30);
+      setBuildBreadth(22);
+    }
     setBhk(nextBhk);
     setNumBathrooms(nextBaths);
     setPlanRooms(buildDefaultRoomsForPropertyType(nextType, nextBhk, nextBaths));
@@ -1481,17 +1503,24 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
 
           <div className="sm:col-span-1 lg:col-span-2">
             <label className="block text-[11px] font-bold text-slate-700 dark:text-stone-300 mb-1">
-              {isTa ? 'கட்டிட / சொத்து வகை (வீடு, வில்லா, கடை, தொழிற்சாலை, கிடங்கு...)' : 'Construction / Property Type (House, Villa, Plot, Apartment, Factory, Shed, Godown, Office, Shop...)'}
+              {isTa ? 'கட்டிட / சொத்து வகை (வீடு, கோவில், பூங்கா, மால், விலங்கியல் பூங்கா, ரிசார்ட்...)' : 'Construction / Property Template (House, Temple, Park, Mall, Zoo, Stadium, Resort, Factory...)'}
             </label>
             <select
               value={propertyType}
               onChange={(e) => handlePropertyTypeChange(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-slate-900 dark:text-stone-100"
             >
-              <option value="">{isTa ? '-- சொத்து வகை தேர்ந்தெடு --' : '-- Select Property Type --'}</option>
-              {['Residential', 'Commercial', 'Industrial', 'Institutional'].map((grp) => (
-                <optgroup key={grp} label={grp}>
-                  {VASTU_PROPERTY_TYPES.filter((pt) => pt.group === grp).map((pt) => (
+              <option value="">{isTa ? '-- சொத்து வகை தேர்ந்தெடு --' : '-- Select Property Type / Template --'}</option>
+              {[
+                { key: 'Residential', ta: 'குடியிருப்பு (Residential)' },
+                { key: 'Sacred & Spiritual', ta: 'ஆலயம் & ஆன்மீகம் (Sacred & Spiritual)' },
+                { key: 'Parks, Recreation & Public', ta: 'பூங்கா, விலங்கியல் & பொழுதுபோக்கு (Parks & Public)' },
+                { key: 'Commercial', ta: 'வணிகம் & மால் (Commercial)' },
+                { key: 'Institutional', ta: 'கல்வி, மருத்துவம் & அரங்கம் (Institutional)' },
+                { key: 'Industrial', ta: 'தொழில்துறை & பண்ணை (Industrial)' },
+              ].map((grp) => (
+                <optgroup key={grp.key} label={isTa ? grp.ta : grp.key}>
+                  {VASTU_PROPERTY_TYPES.filter((pt) => pt.group === grp.key).map((pt) => (
                     <option key={pt.id} value={pt.id}>
                       {isTa ? pt.ta : pt.en}
                     </option>
@@ -1499,6 +1528,36 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 </optgroup>
               ))}
             </select>
+            <div className="flex flex-wrap items-center gap-1 mt-1.5">
+              <span className="text-[10px] font-bold text-slate-400 mr-0.5">{isTa ? 'விரைவு:' : 'Quick:'}</span>
+              {[
+                { id: 'house', en: 'House', ta: 'வீடு' },
+                { id: 'temple', en: 'Temple', ta: 'கோவில்' },
+                { id: 'park', en: 'Park', ta: 'பூங்கா' },
+                { id: 'mall', en: 'Mall', ta: 'மால்' },
+                { id: 'zoo', en: 'Zoo', ta: 'Zoo' },
+                { id: 'theme_park', en: 'Theme Park', ta: 'தீம் பார்க்' },
+                { id: 'stadium', en: 'Stadium', ta: 'அரங்கம்' },
+                { id: 'resort', en: 'Resort', ta: 'ரிசார்ட்' },
+                { id: 'hospital', en: 'Hospital', ta: 'மருத்துவமனை' },
+                { id: 'college', en: 'College', ta: 'கல்லூரி' },
+                { id: 'mandapam', en: 'Mandapam', ta: 'மண்டபம்' },
+                { id: 'factory', en: 'Factory', ta: 'தொழிற்சாலை' },
+              ].map((q) => (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => handlePropertyTypeChange(q.id)}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${
+                    propertyType === q.id
+                      ? 'bg-[#7A1A22] text-amber-100 border-[#7A1A22]'
+                      : 'bg-amber-50/70 dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-amber-200/80 dark:border-stone-700 hover:bg-amber-100'
+                  }`}
+                >
+                  {isTa ? q.ta : q.en}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -1515,7 +1574,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'வடக்கு (N) அடி' : 'North Side (ft)'}
               </label>
               <input
-                type="number" min="10" max="300" placeholder="ft" value={plotNorth}
+                type="number" min="10" max="2000" placeholder="ft" value={plotNorth}
                 onChange={(e) => setPlotNorth(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
@@ -1525,7 +1584,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'தெற்கு (S) அடி' : 'South Side (ft)'}
               </label>
               <input
-                type="number" min="10" max="300" placeholder="ft" value={plotSouth}
+                type="number" min="10" max="2000" placeholder="ft" value={plotSouth}
                 onChange={(e) => setPlotSouth(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
@@ -1535,7 +1594,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'கிழக்கு (E) அடி' : 'East Side (ft)'}
               </label>
               <input
-                type="number" min="10" max="300" placeholder="ft" value={plotEast}
+                type="number" min="10" max="2000" placeholder="ft" value={plotEast}
                 onChange={(e) => setPlotEast(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
@@ -1545,7 +1604,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'மேற்கு (W) அடி' : 'West Side (ft)'}
               </label>
               <input
-                type="number" min="10" max="300" placeholder="ft" value={plotWest}
+                type="number" min="10" max="2000" placeholder="ft" value={plotWest}
                 onChange={(e) => setPlotWest(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
@@ -1555,7 +1614,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'கட்டிட நீளம்' : 'Build Length'}
               </label>
               <input
-                type="number" min="10" max="280" placeholder="ft" value={buildLength}
+                type="number" min="10" max="1950" placeholder="ft" value={buildLength}
                 onChange={(e) => setBuildLength(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
@@ -1565,7 +1624,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                 {isTa ? 'கட்டிட அகலம்' : 'Build Breadth'}
               </label>
               <input
-                type="number" min="10" max="280" placeholder="ft" value={buildBreadth}
+                type="number" min="10" max="1950" placeholder="ft" value={buildBreadth}
                 onChange={(e) => setBuildBreadth(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-stone-900 text-xs font-black text-slate-900 dark:text-stone-100"
               />
