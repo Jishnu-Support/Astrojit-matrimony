@@ -104,6 +104,8 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
       utcOffset: Number.isFinite(Number(p.utcOffset)) ? Number(p.utcOffset) : 5.5,
       coordLocked: Boolean(Number.isFinite(Number(p.lat ?? p.latitude)) && Number.isFinite(Number(p.lon ?? p.longitude))),
       gotra: p.gotra || '',
+      kulam: p.kulam || '',
+      kuladeivam: p.kuladeivam || '',
       caste: p.caste || '',
       subCaste: p.subCaste || '',
       religion: p.religion || 'Hindu',
@@ -726,17 +728,43 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   </div>
                 </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
-                    {tr('Gotra', 'கோத்திரம்', 'ಗೋತ್ರ', 'गोत्र')}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.gotra}
-                    onChange={(e) => handleChange('gotra', e.target.value)}
-                    placeholder="e.g. Kashyapa, Bharadwaja"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                      {tr('Gotra', 'கோத்திரம்', 'ಗೋತ್ರ', 'गोत्र')}
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.gotra}
+                      onChange={(e) => handleChange('gotra', e.target.value)}
+                      placeholder="e.g. Kashyapa, Bharadwaja"
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                      {tr('Kulam / Kootam', 'குலம் / கூட்டம்', 'ಕುಲ / ಕೂಟ', 'कुल')}
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.kulam}
+                      onChange={(e) => handleChange('kulam', e.target.value)}
+                      placeholder={tr('e.g. Kannan, Sellan, Villai', 'உதா: கண்ணன், செல்லன்', 'ಉದಾ: ಕಣ್ಣನ್', 'उदा: कुल')}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                      {tr('Kuladeivam', 'குலதெய்வம்', 'ಕುಲದೇವತೆ', 'कुलदेवता')}
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.kuladeivam}
+                      onChange={(e) => handleChange('kuladeivam', e.target.value)}
+                      placeholder={tr('e.g. Murugan, Mariamman', 'உதா: முருகன், மாரியம்மன்')}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                    />
+                  </div>
                 </div>
               </div>
             </div>

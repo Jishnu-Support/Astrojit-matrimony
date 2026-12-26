@@ -255,6 +255,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     community: '',
     sect: '',
     gotra: '',
+    kulam: '',
     kuladeivam: '',
     manglikDosha: 'No',
     eatingHabits: 'Vegetarian',
@@ -469,6 +470,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
       email: user.email || prev.email || '',
       caste: user.caste || prev.caste || '',
       gotra: user.gotra || prev.gotra || '',
+      kulam: user.kulam || prev.kulam || '',
       religion: user.religion || prev.religion || 'Hindu',
       contactPerson: user.name || prev.contactPerson || '',
       starNakshatra: computedHoro.starNakshatra || prev.starNakshatra || '',
@@ -557,6 +559,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
         caste: c.caste || user?.caste || prev.caste || '',
         subCaste: c.subCaste || user?.subCaste || prev.subCaste || '',
         gotra: c.gotra || user?.gotra || prev.gotra || '',
+        kulam: c.kulam || user?.kulam || prev.kulam || '',
 
         // 3. Religious & Horoscope
         starNakshatra: horoDetails.starNakshatra || c.horoscope?.nakshatra || prev.starNakshatra || '',
@@ -778,13 +781,36 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
           [pid]: true,
           ...(profile.id ? { [profile.id]: true } : {}),
         }));
+        const unmaskedMobile = res.contact?.mobile || profile.mobile || profile.contact?.mobile;
+        const unmaskedWhatsapp = res.contact?.whatsapp || profile.whatsappNumber || profile.contact?.whatsapp;
+        const unmaskedEmail = res.contact?.email || profile.email || profile.contact?.email;
+        setProfiles((prev) =>
+          prev.map((item) => {
+            const itemPid = item.matrimonyId || item.id;
+            if (itemPid !== pid && item.id !== profile.id) return item;
+            return {
+              ...item,
+              contactUnlocked: true,
+              mobile: unmaskedMobile,
+              whatsappNumber: unmaskedWhatsapp,
+              email: unmaskedEmail,
+              contact: {
+                ...(item.contact || {}),
+                mobile: unmaskedMobile,
+                whatsapp: unmaskedWhatsapp,
+                email: unmaskedEmail,
+              },
+            };
+          })
+        );
         setContactModal({
           isOpen: true,
           profile: {
             ...profile,
-            mobile: res.contact?.mobile || profile.mobile || profile.contact?.mobile,
-            whatsappNumber: res.contact?.whatsapp || profile.whatsappNumber || profile.contact?.whatsapp,
-            email: res.contact?.email || profile.email || profile.contact?.email,
+            contactUnlocked: true,
+            mobile: unmaskedMobile,
+            whatsappNumber: unmaskedWhatsapp,
+            email: unmaskedEmail,
           },
         });
       }
@@ -1339,7 +1365,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                 const isBride = (p.profileType || p.gender || '').toLowerCase().includes('bride') || (p.gender || '').toLowerCase().includes('female');
                 const isAccepted = interests.some((i) => i.status === 'accepted' && (i.toProfileId === pid || i.fromProfileId === pid));
                 const isUnlocked = Boolean(unlockedIds[pid] || isAccepted || p.contactPrivacy === 'public' || user?.role === 'company');
-                const blurPhoto = p.photoPrivacy === 'blur_until_accepted' && !isUnlocked;
+                const blurPhoto = /blur/i.test(String(p.photoPrivacy || '')) && !isUnlocked;
 
                 return (
                   <div
@@ -1457,7 +1483,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           </div>
                           <div className="flex items-center gap-2">
                             <Users className="w-4 h-4 text-slate-400 shrink-0" />
-                            <span className="truncate">{p.caste || 'Caste'}, {p.subCaste || p.gotra || 'Gotra'}</span>
+                            <span className="truncate">{[p.caste || 'Caste', p.subCaste, p.kulam || p.gotra].filter(Boolean).join(', ')}</span>
                           </div>
                         </div>
 
@@ -1987,7 +2013,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         {tr('Step 3: Personal, Community & Lifestyle Details', 'நிலை 3: வாழ்க்கை முறை & சமூகம்', 'ಹಂತ 3: ವೈಯಕ್ತಿಕ ಮತ್ತು ಜೀವನಶೈಲಿ', 'चरण 3: व्यक्तिगत एवं जीवनशैली विवरण')}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-stone-400">
-                        {tr('Religion, caste, gotra, food habits, lifestyle choices, and hobbies.', 'மதம், சாதி, கோத்திரம், உணவுப் பழக்கம், வாழ்க்கை முறை மற்றும் பொழுதுபோக்குகள்.', 'ಧರ್ಮ, ಜಾತಿ, ಗೋತ್ರ, ಆಹಾರ ಪದ್ಧತಿ ಹಾಗೂ ಹವ್ಯಾಸಗಳು.', 'धर्म, जाति, गोत्र, खान-पान एवं जीवनशैली।')}
+                        {tr('Religion, caste, gotra, kulam, food habits, lifestyle choices, and hobbies.', 'மதம், சாதி, கோத்திரம், குலம், உணவுப் பழக்கம், வாழ்க்கை முறை மற்றும் பொழுதுபோக்குகள்.', 'ಧರ್ಮ, ಜಾತಿ, ಗೋತ್ರ, ಕುಲ, ಆಹಾರ ಪದ್ಧತಿ ಹಾಗೂ ಹವ್ಯಾಸಗಳು.', 'धर्म, जाति, गोत्र, कुल, खान-पान एवं जीवनशैली।')}
                       </p>
                     </div>
 
@@ -2040,6 +2066,19 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           placeholder="e.g. Kaundinya, Harita, Bharadwaja"
                           value={formData.gotra}
                           onChange={(e) => setFormData({ ...formData, gotra: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
+                          {tr('Kulam / Kootam', 'குலம் / கூட்டம்', 'ಕುಲ / ಕೂಟ', 'कुल')}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={tr('e.g. Kannan, Sellan, Porulthantha, Villai', 'உதா: கண்ணன், செல்லன், பொருள்தந்த, வில்லை', 'ಉದಾ: ಕಣ್ಣನ್, ಸೆಲ್ಲನ್', 'उदा: कुल का नाम')}
+                          value={formData.kulam}
+                          onChange={(e) => setFormData({ ...formData, kulam: e.target.value })}
                           className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
                         />
                       </div>
@@ -2100,7 +2139,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         />
                       </div>
 
-                      <div className="sm:col-span-2">
+                      <div className="sm:col-span-2 md:col-span-3">
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Hobbies & Interests', 'விருப்பங்கள் & பொழுதுபோக்கு', 'ಹವ್ಯಾಸಗಳು', 'शौक एवं रुचियां')}
                         </label>
@@ -3214,14 +3253,14 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
                         <div>
                           <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                            {tr('Gothram Preference', 'கோத்திரம் விதிமுறை', 'ಗೋತ್ರ ಆದ್ಯತೆ', 'गोत्र प्राथमिकता')}
+                            {tr('Gothram / Kulam Preference', 'கோத்திரம் / குலம் விதிமுறை', 'ಗೋತ್ರ / ಕುಲ ಆದ್ಯತೆ', 'गोत्र / कुल प्राथमिकता')}
                           </label>
                           <select
                             value={formData.partnerGothramPreference}
                             onChange={(e) => setFormData({ ...formData, partnerGothramPreference: e.target.value })}
                             className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium"
                           >
-                            <option value="Exclude Same Gothram">{tr('Exclude Same Gothram (Standard)', 'அதே கோத்திரம் தவிர்க்க')}</option>
+                            <option value="Exclude Same Gothram">{tr('Exclude Same Gothram / Kulam (Standard)', 'அதே கோத்திரம் / குலம் தவிர்க்க')}</option>
                             <option value="Doesn't Matter">{tr("Doesn't Matter", 'பொருட்டல்ல')}</option>
                           </select>
                         </div>
@@ -3731,7 +3770,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-700 dark:text-stone-300">
                           <p><strong>{tr('Education', 'கல்வி', 'ಶಿಕ್ಷಣ', 'शिक्षा')}:</strong> {formData.highestEducation}</p>
                           <p><strong>{tr('Profession', 'தொழில்', 'ವೃತ್ತಿ', 'व्यवसाय')}:</strong> {formData.occupation} ({formData.annualIncome})</p>
-                          <p><strong>{tr('Caste / Gotra', 'சாதி / கோத்திரம்', 'ಜಾತಿ / ಗೋತ್ರ', 'जाति / गोत्र')}:</strong> {formData.caste}, {formData.gotra}</p>
+                          <p><strong>{tr('Caste / Gotra / Kulam', 'சாதி / கோத்திரம் / குலம்', 'ಜಾತಿ / ಗೋತ್ರ / ಕುಲ', 'जाति / गोत्र / कुल')}:</strong> {[formData.caste, formData.gotra, formData.kulam].filter(Boolean).join(', ') || '—'}</p>
                           <p><strong>{tr('Father', 'தந்தை', 'ತಂದೆ', 'पिता')}:</strong> {formData.fatherName} ({formData.fatherOccupation})</p>
                         </div>
                       </div>

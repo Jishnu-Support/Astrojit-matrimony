@@ -24,6 +24,7 @@ const EMPTY_FORM = {
   caste: '',
   subCaste: '',
   gotra: '',
+  kulam: '',
   rasi: '',
   nakshatra: '',
   chevvaiDosham: 'No',
@@ -540,7 +541,7 @@ export default function MatrimonySuperAdminSuite({
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <label className="space-y-1">
                     <span className="font-bold text-slate-700 dark:text-stone-300">Caste / Community</span>
                     <input
@@ -548,6 +549,16 @@ export default function MatrimonySuperAdminSuite({
                       value={form.caste}
                       onChange={(e) => setForm({ ...form, caste: e.target.value })}
                       placeholder="e.g. Mudaliar / Iyer / Gounder"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold text-slate-700 dark:text-stone-300">Kulam / Kootam</span>
+                    <input
+                      type="text"
+                      value={form.kulam}
+                      onChange={(e) => setForm({ ...form, kulam: e.target.value })}
+                      placeholder="e.g. Kannan / Sellan / Villai"
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900"
                     />
                   </label>

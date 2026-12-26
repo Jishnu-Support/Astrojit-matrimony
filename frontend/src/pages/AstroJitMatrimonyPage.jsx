@@ -630,14 +630,17 @@ export default function AstroJitMatrimonyPage({ onBackToAstrology, matrimonyPubl
 
                         <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">
                           <span className="text-[10px] text-slate-400 font-bold uppercase block">
-                            {tr('Caste & Gotra', 'சாதி & கோத்திரம்', 'ಜಾತಿ ಮತ್ತು ಗೋತ್ರ', 'जाति एवं गोत्र')}
+                            {tr('Caste, Gotra & Kulam', 'சாதி, கோத்திரம் & குலம்', 'ಜಾತಿ, ಗೋತ್ರ ಮತ್ತು ಕುಲ', 'जाति, गोत्र एवं कुल')}
                           </span>
                           <strong className="text-slate-900 dark:text-stone-100">
                             {myProfileData.caste
                               ? `${myProfileData.caste}${myProfileData.subCaste ? ` (${myProfileData.subCaste})` : ''}`
                               : tr('Not specified', 'குறிப்பிடப்படவில்லை', 'ತಿಳಿಸಿಲ್ಲ', 'उल्लेख नहीं')}
                           </strong>
-                          <p className="text-[11px] text-slate-500 dark:text-stone-400">{tr('Gotra', 'கோத்திரம்', 'ಗೋತ್ರ', 'गोत्र')}: {myProfileData.gotra || tr('Not specified', 'குறிப்பிடப்படவில்லை', 'ತಿಳಿಸಿಲ್ಲ', 'उल्लेख नहीं')}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-stone-400">
+                            {tr('Gotra', 'கோத்திரம்', 'ಗೋತ್ರ', 'गोत्र')}: {myProfileData.gotra || tr('Not specified', 'குறிப்பிடப்படவில்லை', 'ತಿಳಿಸಿಲ್ಲ', 'उल्लेख नहीं')}
+                            {myProfileData.kulam ? ` • ${tr('Kulam', 'குலம்', 'ಕುಲ', 'कुल')}: ${myProfileData.kulam}` : ''}
+                          </p>
                         </div>
 
                         <div className="p-3 bg-slate-50 dark:bg-stone-900/70 rounded-xl border border-slate-100 dark:border-stone-800">

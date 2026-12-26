@@ -2176,7 +2176,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     type="text"
                     value={matrimonySearch}
                     onChange={(e) => setMatrimonySearch(e.target.value)}
-                    placeholder={tr('Search by name, ID, phone, gotra, star or city...', 'பெயர், எண், கோத்திரம், நட்சத்திரம் மூலம் தேடவும்...')}
+                    placeholder={tr('Search by name, ID, phone, gotra, kulam, star or city...', 'பெயர், எண், கோத்திரம், குலம், நட்சத்திரம் மூலம் தேடவும்...')}
                     className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 dark:text-stone-200 placeholder-slate-400 focus:outline-none focus:border-rose-400"
                   />
                   {matrimonySearch && (
@@ -2228,8 +2228,10 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     const mobile = (p.mobile || p.contact?.mobile || '').toLowerCase();
                     const star = (p.nakshatra || p.starNakshatra || '').toLowerCase();
                     const caste = (p.caste || '').toLowerCase();
+                    const kulam = (p.kulam || '').toLowerCase();
+                    const gotra = (p.gotra || '').toLowerCase();
                     const city = (p.city || p.workLocation || '').toLowerCase();
-                    return name.includes(q) || id.includes(q) || mobile.includes(q) || star.includes(q) || caste.includes(q) || city.includes(q);
+                    return name.includes(q) || id.includes(q) || mobile.includes(q) || star.includes(q) || caste.includes(q) || kulam.includes(q) || gotra.includes(q) || city.includes(q);
                   }
                   return true;
                 });
@@ -2315,7 +2317,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                   {p.religion || 'Hindu'} • {p.caste || 'Brahmin'}
                                 </div>
                                 <div className="text-[10px] text-slate-500 dark:text-stone-400">
-                                  {p.subCaste || p.sect || '—'} {p.gotra ? `(Gotra: ${p.gotra})` : ''}
+                                  {p.subCaste || p.sect || '—'} {p.gotra ? `(Gotra: ${p.gotra})` : ''}{p.kulam ? ` • Kulam: ${p.kulam}` : ''}
                                 </div>
                               </td>
 
@@ -2433,8 +2435,13 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
               {/* Matrimony Profile Detail Modal */}
               {selectedMatrimonyProfile && (
-                <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-                  <div className="bg-white dark:bg-[#1E1815] rounded-2xl max-w-2xl w-full border border-rose-200 dark:border-rose-800/50 shadow-2xl overflow-hidden my-6">
+                <div
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) setSelectedMatrimonyProfile(null);
+                  }}
+                  className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+                >
+                  <div className="bg-white dark:bg-[#1E1815] rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-rose-200 dark:border-rose-800/50 shadow-2xl overflow-hidden">
                     {/* Header */}
                     <div className="bg-gradient-to-r from-rose-600 to-rose-700 text-white p-4 sm:p-5 flex justify-between items-start">
                       <div className="flex items-center gap-3">

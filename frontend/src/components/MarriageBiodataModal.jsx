@@ -1,5 +1,5 @@
-import React, { useRef, useState, useMemo } from 'react';
-import { Printer, Download, Share2, X, Sparkles, MapPin, Phone, Mail, Award, CheckCircle2, Heart, BookOpen } from 'lucide-react';
+import React, { useRef, useState, useMemo, useEffect } from 'react';
+import { Printer, Download, Share2, X, Sparkles, MapPin, Phone, Mail, Award, CheckCircle2, Heart, BookOpen, Lock } from 'lucide-react';
 import { useLang } from '../i18n';
 import { formatNakshatra, formatRasi, formatDosha } from '../matrimonyLocalization';
 import { printElementById } from '../utils/printHelper';
@@ -54,8 +54,8 @@ function MiniKundliBox({ titleTa, titleEn, centerTa, centerEn, planets = [], use
   const byRasi = Array.from({ length: 12 }, () => []);
   planets.forEach((p) => {
     if (p.isMandi) return;
-    const r = useNavamsa ? p.navamsaRasi : p.rasi;
-    if (r >= 0 && r < 12) byRasi[r].push(p);
+    const r = useNavamsa ? (p.navamsa ?? p.div?.D9 ?? p.navamsaRasi) : p.rasi;
+    if (typeof r === 'number' && r >= 0 && r < 12) byRasi[r].push(p);
   });
 
   return (
@@ -111,6 +111,20 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
   const printRef = useRef(null);
   const [includeHoroscope, setIncludeHoroscope] = useState(true);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && onClose) onClose();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   const horoscopeData = useMemo(() => {
     if (!profile) return null;
     const dob = normalizeDobForEngine(profile.dob);
@@ -158,29 +172,45 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
   const padam = livePadam || profile.padam || profile.pada || 1;
   const dosha = profile.manglikStatus || profile.manglikDosha || profile.doshaDetails || 'No Dosham (Normal)';
   const gotra = profile.gotra || '—';
+  const kulam = profile.kulam || '';
   const religion = profile.religion || 'Hindu';
   const caste = profile.caste || '—';
   const subCaste = profile.subCaste || profile.sect || '';
   const rawContactPhone = String(profile.mobile || profile.contact?.mobile || '').trim();
-  const displayContactPhone = /\d{7,}/.test(rawContactPhone) ? rawContactPhone : '—';
+  const isContactLocked = profile.contactUnlocked === false || rawContactPhone.includes('*');
+  const displayContactPhone = isContactLocked
+    ? (rawContactPhone || '**********')
+    : (/\d{7,}/.test(rawContactPhone) ? rawContactPhone : '—');
   const rawWhatsappPhone = String(profile.contact?.whatsapp || '').trim();
-  const displayWhatsappPhone = /\d{7,}/.test(rawWhatsappPhone) && rawWhatsappPhone !== displayContactPhone ? rawWhatsappPhone : '';
+  const displayWhatsappPhone = !isContactLocked && /\d{7,}/.test(rawWhatsappPhone) && rawWhatsappPhone !== displayContactPhone ? rawWhatsappPhone : '';
+  const shouldBlurPhoto = /blur/i.test(String(profile.photoPrivacy || '')) && isContactLocked;
+  const formattedWeight = profile.weight
+    ? (/^\d+(\.\d+)?$/.test(String(profile.weight).trim()) ? `${String(profile.weight).trim()} kg` : String(profile.weight).trim())
+    : '';
 
   const handlePrint = () => {
     printElementById('printable-marriage-biodata-slip', `Biodata_${displayName || 'Matrimony'}`);
   };
 
   const handleWhatsAppShare = () => {
-    const text = `*AstroJit Vedic Marriage Bio-Data*\n\n*Name:* ${displayName}\n*Profile ID:* ${profile.id || profile.matrimonyId}\n*DOB:* ${formatDobDDMMYYYY(profile.dob)}\n*Star / Rasi:* ${star} / ${rasi}\n*Gotram:* ${gotra}\n*Education:* ${profile.highestEducation || profile.degree || '—'}\n*Occupation:* ${profile.occupation || profile.jobTitle || '—'}\n*Location:* ${profile.city || profile.workLocation || '—'}\n*Contact:* ${profile.mobile || profile.contact?.mobile || '—'}\n\n_Verified through AstroJit Vedic Matrimony_`;
+    const contactLine = isContactLocked
+      ? tr('Protected (Unlock on AstroJit Matrimony)', 'பாதுகாக்கப்பட்டது (அஸ்ட்ரோஜித்தில் திறக்கவும்)')
+      : displayContactPhone;
+    const text = `*AstroJit Vedic Marriage Bio-Data*\n\n*Name:* ${displayName}\n*Profile ID:* ${profile.id || profile.matrimonyId}\n*DOB:* ${formatDobDDMMYYYY(profile.dob)}\n*Star / Rasi:* ${star} / ${rasi}\n*Gotram:* ${gotra}${kulam ? `\n*Kulam:* ${kulam}` : ''}\n*Education:* ${profile.highestEducation || profile.degree || '—'}\n*Occupation:* ${profile.occupation || profile.jobTitle || '—'}\n*Location:* ${profile.city || profile.workLocation || '—'}\n*Contact:* ${contactLine}\n\n_Verified through AstroJit Vedic Matrimony_`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:p-0 print:bg-white print:static print:inset-auto">
-      <div className="bg-white dark:bg-[#1E1815] rounded-3xl max-w-3xl w-full border border-amber-300 dark:border-amber-700/60 shadow-2xl overflow-hidden my-4 print:border-none print:shadow-none print:rounded-none print:max-w-none print:my-0">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && onClose) onClose();
+      }}
+      className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 print:p-0 print:bg-white print:static print:inset-auto"
+    >
+      <div className="bg-white dark:bg-[#1E1815] rounded-2xl sm:rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-amber-300 dark:border-amber-700/60 shadow-2xl overflow-hidden print:max-h-none print:block print:border-none print:shadow-none print:rounded-none print:max-w-none print:overflow-visible">
         
-        {/* Top Control Bar (Hidden on Print) */}
-        <div className="bg-gradient-to-r from-amber-700 via-rose-700 to-amber-800 text-white p-3.5 sm:p-4 flex items-center justify-between print:hidden">
+        {/* Top Control Bar (Always Sticky & Visible, Hidden on Print) */}
+        <div className="shrink-0 bg-gradient-to-r from-amber-700 via-rose-700 to-amber-800 text-white p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
           <div className="flex items-center gap-2">
             <span className="text-xl">📜</span>
             <div>
@@ -224,13 +254,16 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
             </button>
             <button
               onClick={onClose}
-              className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer ml-1"
+              aria-label="Close Bio-Data"
+              className="text-white/90 hover:text-white p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors cursor-pointer ml-1"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
+        {/* Scrollable Body Wrapper (Full Height on Print) */}
+        <div className="flex-1 overflow-y-auto print:overflow-visible">
         {/* Printable Bio-Data Canvas */}
         <div id="printable-marriage-biodata-slip" ref={printRef} className="p-4 sm:p-8 bg-[#FFFDF9] space-y-5 print:p-6 text-slate-900 border-8 border-double border-amber-300/80 m-2 sm:m-4 rounded-2xl print:border-amber-700 print:m-0 print:rounded-none">
           
@@ -253,7 +286,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
           {/* Top Profile Summary Card with Photo */}
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 bg-white p-4 rounded-xl border border-amber-200 shadow-2xs">
             <div className="w-32 h-40 sm:w-36 sm:h-44 rounded-xl overflow-hidden border-2 border-amber-400 shadow-md shrink-0 bg-slate-100">
-              <img src={photo} alt={displayName} className="w-full h-full object-cover" />
+              <img src={photo} alt={displayName} className={`w-full h-full object-cover ${shouldBlurPhoto ? 'blur-md scale-110' : ''}`} />
             </div>
 
             <div className="flex-1 space-y-1.5 text-center sm:text-left">
@@ -272,7 +305,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
               </div>
 
               <p className="text-xs text-slate-600 font-medium">
-                {religion} • {caste} {subCaste ? `• ${subCaste}` : ''} • <strong className="text-slate-900">Gotra: {gotra}</strong>
+                {religion} • {caste} {subCaste ? `• ${subCaste}` : ''} • <strong className="text-slate-900">Gotra: {gotra}</strong>{kulam ? <> • <strong className="text-slate-900">{tr('Kulam', 'குலம்')}: {kulam}</strong></> : null}
               </p>
 
               <p className="text-xs text-slate-700 font-semibold">
@@ -452,6 +485,12 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
                 <span className="text-[10px] text-slate-400 block font-semibold">{tr('Native Place / Origin', 'பூர்வீகம் / சொந்த ஊர்')}</span>
                 <strong className="text-slate-900">{profile.nativePlace || profile.familyOrigin || 'Tamil Nadu'}</strong>
               </div>
+              {kulam && (
+                <div>
+                  <span className="text-[10px] text-slate-400 block font-semibold">{tr('Kulam / Kootam', 'குலம் / கூட்டம்')}</span>
+                  <strong className="text-slate-900">{kulam}</strong>
+                </div>
+              )}
               {profile.kuladeivam && (
                 <div>
                   <span className="text-[10px] text-slate-400 block font-semibold">{tr('Kuladeivam', 'குலதெய்வம்')}</span>
@@ -480,10 +519,10 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
 
             {(profile.weight || profile.bloodGroup || profile.residentialStatus || profile.willingToRelocate || profile.dashaBalanceAtBirth || profile.horoscopeDocUrl) && (
               <div className="pt-2 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                {(profile.weight || profile.bloodGroup) && (
+                {(formattedWeight || profile.bloodGroup) && (
                   <div>
                     <span className="text-[10px] text-slate-400 block font-semibold">{tr('Weight & Blood Group', 'எடை & இரத்த வகை')}</span>
-                    <strong className="text-slate-900">{[profile.weight, profile.bloodGroup].filter(Boolean).join(' • ')}</strong>
+                    <strong className="text-slate-900">{[formattedWeight, profile.bloodGroup].filter(Boolean).join(' • ')}</strong>
                   </div>
                 )}
                 {(profile.residentialStatus || profile.willingToRelocate) && (
@@ -522,7 +561,7 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
                     key={idx}
                     src={gUrl}
                     alt={`Photo ${idx + 1}`}
-                    className={`w-16 h-16 rounded-lg object-cover border border-amber-200 ${profile.photoPrivacy === 'BlurUntilApproved' ? 'blur-[2px]' : ''}`}
+                    className={`w-16 h-16 rounded-lg object-cover border border-amber-200 ${shouldBlurPhoto ? 'blur-sm' : ''}`}
                   />
                 ))}
               </div>
@@ -533,8 +572,13 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
           <div className="bg-amber-50/40 border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs">
             <div>
               <span className="text-[10px] text-amber-900/80 block font-bold uppercase">{tr('Direct Contact Details for Alliance Discussion', 'தொடர்பு முகவரி மற்றும் எண்கள்')}</span>
-              <p className="font-mono text-sm font-bold text-slate-900">
-                📞 {displayContactPhone} {displayWhatsappPhone ? `(WhatsApp: ${displayWhatsappPhone})` : ''}
+              <p className="font-mono text-sm font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
+                <span>📞 {displayContactPhone} {displayWhatsappPhone ? `(WhatsApp: ${displayWhatsappPhone})` : ''}</span>
+                {isContactLocked && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-sans font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
+                    <Lock className="w-2.5 h-2.5" /> {tr('Protected — Accept Interest or Unlock', 'பாதுகாக்கப்பட்டது — விருப்பம் ஏற்கப்பட்டதும் தெரியும்')}
+                  </span>
+                )}
               </p>
               <p className="text-[11px] text-slate-600">
                 ✉️ {profile.email || profile.contact?.email || '—'} • 🏠 {profile.currentResidence || profile.city || 'India'}
@@ -555,6 +599,11 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
           {/* PAGE 2: COMBINED HOROSCOPE SUMMARY (PRINT-READY A4 PAGE) */}
           {includeHoroscope && horoscopeData && (
             <div className="pt-6 mt-6 border-t-4 border-double border-amber-400 space-y-4 print:break-before-page print:pt-2 print:mt-0 print:border-t-0">
+              <div className="flex justify-center print:hidden">
+                <span className="text-[10px] font-black uppercase tracking-wider px-3 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                  {tr('Page 2 (Prints on Separate Sheet) • Complete Horoscope Summary', 'பக்கம் 2 (தனிப் பக்கமாக அச்சாகும்) • முழு ஜாதக சுருக்கம்')}
+                </span>
+              </div>
               <div className="text-center border-b-2 border-amber-300 pb-2">
                 <div className="text-xs font-serif font-bold text-rose-800">
                   || ஸ்ரீ மஹா கணபதியே நம: ||
@@ -636,30 +685,52 @@ export default function MarriageBiodataModal({ profile, isOpen, onClose }) {
               </div>
 
               {/* Dasha Balance & Mahadasha Timeline */}
-              {horoscopeData.dashaTimeline?.length > 0 && (
-                <div className="bg-amber-50/50 border border-amber-300 rounded-xl p-2.5 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-1">
-                    <span className="text-[11px] font-black text-amber-950 uppercase">
-                      {tr('Vimshottari Mahadasha Periods', 'விம்சோத்தரி மகா தசை விவரம்')}
-                    </span>
-                    {horoscopeData.dashaBalance && (
-                      <span className="text-[10px] font-bold text-rose-800">
-                        {tr('Birth Dasha Balance', 'ஜனன தசை இருப்பு')}: {lang === 'ta' ? horoscopeData.dashaBalance.lordTa : horoscopeData.dashaBalance.lordEn} ({horoscopeData.dashaBalance.years}y {horoscopeData.dashaBalance.months}m {horoscopeData.dashaBalance.days}d)
+              {(() => {
+                const dashaList = horoscopeData.dashaTable || horoscopeData.dashaTimeline || [];
+                const dBal = horoscopeData.summary?.dashaBalance || horoscopeData.dashaBalance;
+                if (!dashaList.length) return null;
+                return (
+                  <div className="bg-amber-50/50 border border-amber-300 rounded-xl p-2.5 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-1">
+                      <span className="text-[11px] font-black text-amber-950 uppercase">
+                        {tr('Vimshottari Mahadasha Periods', 'விம்சோத்தரி மகா தசை விவரம்')}
                       </span>
-                    )}
+                      {dBal && (
+                        <span className="text-[10px] font-bold text-rose-800">
+                          {tr('Birth Dasha Balance', 'ஜனன தசை இருப்பு')}: {lang === 'ta'
+                            ? (dBal.textTa || `${dBal.lord?.nameTa || dBal.lordTa || ''} (${dBal.years}ஆ ${dBal.months}மா ${dBal.days}நா)`)
+                            : (dBal.textEn || `${dBal.lord?.nameEn || dBal.lordEn || ''} (${dBal.years}y ${dBal.months}m ${dBal.days}d)`)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10px]">
+                      {dashaList.slice(0, 9).map((d, idx) => {
+                        const lordLabel = lang === 'ta'
+                          ? (d.lord?.nameTa || d.lordTa || (typeof d.lord === 'string' ? d.lord : ''))
+                          : (d.lord?.nameEn || d.lordEn || (typeof d.lord === 'string' ? d.lord : ''));
+                        return (
+                          <div
+                            key={idx}
+                            className={`border rounded px-2 py-1 flex items-center justify-between gap-1 ${
+                              d.isOngoingToday
+                                ? 'bg-amber-100/80 border-amber-500 ring-1 ring-amber-400/50'
+                                : 'bg-white border-amber-200'
+                            }`}
+                          >
+                            <span className="font-bold text-slate-900">
+                              {lordLabel}{d.isOngoingToday ? (lang === 'ta' ? ' ★' : ' ★') : ''}
+                            </span>
+                            <span className="font-mono text-[9.5px] text-slate-600">{d.startDate} – {d.endDate}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                    {horoscopeData.dashaTimeline.slice(0, 9).map((d, idx) => (
-                      <div key={idx} className="bg-white border border-amber-200 rounded px-2 py-1 flex items-center justify-between">
-                        <span className="font-bold text-slate-900">{lang === 'ta' ? (d.lordTa || d.lord) : (d.lordEn || d.lord)}</span>
-                        <span className="font-mono text-[9.5px] text-slate-600">{d.startDate} – {d.endDate}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           )}
+        </div>
         </div>
       </div>
     </div>
