@@ -1012,7 +1012,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           )}
 
           {/* TAB: MARRIAGE MATCH MAKING */}
-          {activeTab === 'matchmaking' && <KundliMatchmaking />}
+          {activeTab === 'matchmaking' && <KundliMatchmaking savedClients={clients} />}
 
           {/* TAB: PANCHANGAM - MUHURTHAM */}
           {activeTab === 'muhurtham' && <PanchangamMuhurthamSheet />}

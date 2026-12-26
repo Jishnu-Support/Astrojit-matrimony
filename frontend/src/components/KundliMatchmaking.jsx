@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import TabDisclaimer from './TabDisclaimer';
-import { getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
+import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
+import { parse12HourTime } from '../context/ClientBirthContext';
 import {
   Heart,
   Sparkles,
@@ -27,6 +28,8 @@ import {
   MapPin,
   Printer,
   Baby,
+  Search,
+  X,
 } from 'lucide-react';
 import { API } from '../api';
 import { calculateThirukanithaHoroscope } from '../utils/thirukanithaEngine';
@@ -67,7 +70,7 @@ function convertTo24Hour(hour, minute, second, period) {
  * Astrojit Vedic Kundli Matchmaking (10 Poruthams & Ashtakoota 36 Gunas)
  * Supports full single-language selection without language mixing.
  */
-export default function KundliMatchmaking() {
+export default function KundliMatchmaking({ savedClients = null }) {
   const { user, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const { lang, t } = useLang();
 
@@ -184,33 +187,37 @@ export default function KundliMatchmaking() {
   };
 
   // Bride (Female - Left Side) & Groom (Male - Right Side) Form State
+  // Only prefill the logged-in user's own details for Client accounts (never for Super Admin / Company staff)
+  const prefillSelf = user?.role === 'client';
   const isUserFemale = user?.gender === 'female';
+  const prefillGirl = prefillSelf && isUserFemale;
+  const prefillBoy = prefillSelf && !isUserFemale;
   const [girl, setGirl] = useState({
-    name: isUserFemale ? (user?.name || '') : '',
+    name: prefillGirl ? (user?.name || '') : '',
     gender: 'female',
-    dob: isUserFemale ? (user?.dob || '') : '',
-    dobTime: isUserFemale ? (user?.dobTime || '10:30') : '10:30',
-    dobPlace: isUserFemale ? (user?.dobPlace || '') : '',
-    state: isUserFemale ? (user?.state || '') : '',
-    country: isUserFemale ? (user?.country || '') : '',
-    lat: isUserFemale && Number.isFinite(Number(user?.lat)) ? Number(user.lat) : 11.6643,
-    lon: isUserFemale && Number.isFinite(Number(user?.lon)) ? Number(user.lon) : 78.1460,
-    utcOffset: isUserFemale && Number.isFinite(Number(user?.utcOffset)) ? Number(user.utcOffset) : 5.5,
-    coordLocked: Boolean(isUserFemale && user?.dobPlace && Number.isFinite(Number(user?.lat))),
+    dob: prefillGirl ? (user?.dob || '') : '',
+    dobTime: prefillGirl ? (user?.dobTime || '10:30') : '10:30',
+    dobPlace: prefillGirl ? (user?.dobPlace || '') : '',
+    state: prefillGirl ? (user?.state || '') : '',
+    country: prefillGirl ? (user?.country || '') : '',
+    lat: prefillGirl && Number.isFinite(Number(user?.lat)) ? Number(user.lat) : 11.6643,
+    lon: prefillGirl && Number.isFinite(Number(user?.lon)) ? Number(user.lon) : 78.1460,
+    utcOffset: prefillGirl && Number.isFinite(Number(user?.utcOffset)) ? Number(user.utcOffset) : 5.5,
+    coordLocked: Boolean(prefillGirl && user?.dobPlace && Number.isFinite(Number(user?.lat))),
   });
 
   const [boy, setBoy] = useState({
-    name: !isUserFemale ? (user?.name || '') : '',
+    name: prefillBoy ? (user?.name || '') : '',
     gender: 'male',
-    dob: !isUserFemale ? (user?.dob || '') : '',
-    dobTime: !isUserFemale ? (user?.dobTime || '09:15') : '09:15',
-    dobPlace: !isUserFemale ? (user?.dobPlace || '') : '',
-    state: !isUserFemale ? (user?.state || '') : '',
-    country: !isUserFemale ? (user?.country || '') : '',
-    lat: !isUserFemale && Number.isFinite(Number(user?.lat)) ? Number(user.lat) : 13.0827,
-    lon: !isUserFemale && Number.isFinite(Number(user?.lon)) ? Number(user.lon) : 80.2707,
-    utcOffset: !isUserFemale && Number.isFinite(Number(user?.utcOffset)) ? Number(user.utcOffset) : 5.5,
-    coordLocked: Boolean(!isUserFemale && user?.dobPlace && Number.isFinite(Number(user?.lat))),
+    dob: prefillBoy ? (user?.dob || '') : '',
+    dobTime: prefillBoy ? (user?.dobTime || '09:15') : '09:15',
+    dobPlace: prefillBoy ? (user?.dobPlace || '') : '',
+    state: prefillBoy ? (user?.state || '') : '',
+    country: prefillBoy ? (user?.country || '') : '',
+    lat: prefillBoy && Number.isFinite(Number(user?.lat)) ? Number(user.lat) : 13.0827,
+    lon: prefillBoy && Number.isFinite(Number(user?.lon)) ? Number(user.lon) : 80.2707,
+    utcOffset: prefillBoy && Number.isFinite(Number(user?.utcOffset)) ? Number(user.utcOffset) : 5.5,
+    coordLocked: Boolean(prefillBoy && user?.dobPlace && Number.isFinite(Number(user?.lat))),
   });
 
   // 12-Hour Time States for Matchmaking (same as in Horoscope)
@@ -218,8 +225,8 @@ export default function KundliMatchmaking() {
   const [boyTimeState, setBoyTimeState] = useState({ hour: '09', minute: '15', second: '00', period: 'AM' });
 
   // Worldwide Birth City / Place inputs for Matchmaking
-  const [girlCityInput, setGirlCityInput] = useState(isUserFemale ? (user?.dobPlace || '') : '');
-  const [boyCityInput, setBoyCityInput] = useState(!isUserFemale ? (user?.dobPlace || '') : '');
+  const [girlCityInput, setGirlCityInput] = useState(prefillGirl ? (user?.dobPlace || '') : '');
+  const [boyCityInput, setBoyCityInput] = useState(prefillBoy ? (user?.dobPlace || '') : '');
 
   const updateGirlTimePart = (field, val) => {
     const next = { ...girlTimeState, [field]: val };
@@ -273,9 +280,149 @@ export default function KundliMatchmaking() {
   const [clientQuery, setClientQuery] = useState('');
 
   // Subscription & Requests State (Only Super Admin bypasses subscription; Astrologers & Clients are subscription-based)
-  const isSuperAdmin = user?.role === 'company' && user?.adminLevel !== 'admin';
+  const isCompanyStaff = user?.role === 'company';
+  const isSuperAdmin = isCompanyStaff && user?.adminLevel !== 'admin';
   const [isSubscribed, setIsSubscribed] = useState(isSuperAdmin);
   const hasFullAccess = isSuperAdmin || isSubscribed;
+
+  // Saved Client Search (Super Admin / Company Admin) for Bride & Groom quick autofill
+  const [directoryClients, setDirectoryClients] = useState(() => (Array.isArray(savedClients) ? savedClients : []));
+  const [brideClientQuery, setBrideClientQuery] = useState('');
+  const [showBrideClientDropdown, setShowBrideClientDropdown] = useState(false);
+  const brideClientBoxRef = useRef(null);
+
+  const [groomClientQuery, setGroomClientQuery] = useState('');
+  const [showGroomClientDropdown, setShowGroomClientDropdown] = useState(false);
+  const groomClientBoxRef = useRef(null);
+
+  useEffect(() => {
+    if (Array.isArray(savedClients)) {
+      setDirectoryClients(savedClients);
+    }
+  }, [savedClients]);
+
+  useEffect(() => {
+    function handleClientOutsideClick(e) {
+      if (brideClientBoxRef.current && !brideClientBoxRef.current.contains(e.target)) {
+        setShowBrideClientDropdown(false);
+      }
+      if (groomClientBoxRef.current && !groomClientBoxRef.current.contains(e.target)) {
+        setShowGroomClientDropdown(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClientOutsideClick);
+    return () => document.removeEventListener('mousedown', handleClientOutsideClick);
+  }, []);
+
+  const getFilteredClientsForSide = (query, expectedGender) => {
+    const all = Array.isArray(directoryClients) ? directoryClients : [];
+    const target = (expectedGender || '').toLowerCase();
+    const matchesGender = (cl) => {
+      const g = (cl.gender || '').trim().toLowerCase();
+      if (!target) return true;
+      if (target === 'female') return g === 'female' || g === 'f' || g === 'girl' || g === 'bride';
+      if (target === 'male') return g === 'male' || g === 'm' || g === 'boy' || g === 'groom';
+      return g === target;
+    };
+    const byGender = all.filter(matchesGender);
+    const q = (query || '').trim().toLowerCase();
+    if (!q) return byGender.slice(0, 15);
+    const matched = byGender.filter((c) => (
+      (c.name || '').toLowerCase().includes(q)
+      || String(c.mobile || c.phone || '').toLowerCase().includes(q)
+      || String(c.clientCode || c.id || '').toLowerCase().includes(q)
+      || String(c.dobPlace || c.placeName || c.city || '').toLowerCase().includes(q)
+      || String(c.dob || '').toLowerCase().includes(q)
+    ));
+    return matched.slice(0, 20);
+  };
+
+  const applySavedClientToSide = async (cl, side) => {
+    if (!cl) return;
+    const rawDob = cl.dob ? String(cl.dob).slice(0, 10) : '';
+    const parsedTime = parse12HourTime(cl.dobTime12 || cl.dobTime || (side === 'bride' ? '10:30:00 AM' : '09:15:00 AM'));
+    const t24 = convertTo24Hour(parsedTime.hour, parsedTime.minute, parsedTime.second, parsedTime.period);
+    const t12 = `${parsedTime.hour}:${parsedTime.minute}:${parsedTime.second} ${parsedTime.period}`;
+    const place = cl.placeName || cl.dobPlace || cl.city || '';
+    const rawLat = cl.lat ?? cl.latitude;
+    const rawLon = cl.lon ?? cl.longitude;
+    const hasSavedCoords = rawLat !== '' && rawLat != null && rawLon !== '' && rawLon != null
+      && Number.isFinite(Number(rawLat)) && Number.isFinite(Number(rawLon));
+    const latVal = hasSavedCoords ? Number(rawLat) : (side === 'bride' ? 11.6643 : 13.0827);
+    const lonVal = hasSavedCoords ? Number(rawLon) : (side === 'bride' ? 78.1460 : 80.2707);
+    const tzVal = cl.utcOffset !== '' && cl.utcOffset != null && Number.isFinite(Number(cl.utcOffset))
+      ? Number(cl.utcOffset)
+      : 5.5;
+    const stateVal = typeof cl.state === 'object' && cl.state !== null ? (cl.state.name || '') : (cl.state || '');
+    const countryVal = typeof cl.country === 'object' && cl.country !== null ? (cl.country.name || '') : (cl.country || '');
+
+    if (side === 'bride') {
+      setGirlTimeState(parsedTime);
+      setGirlCityInput(place);
+      setGirl((prev) => ({
+        ...prev,
+        name: cl.name || '',
+        gender: 'female',
+        dob: rawDob,
+        dobTime: t24,
+        dobTime12: t12,
+        dobPlace: place,
+        state: stateVal,
+        country: countryVal,
+        lat: latVal,
+        lon: lonVal,
+        utcOffset: tzVal,
+        coordLocked: hasSavedCoords,
+      }));
+      setBrideClientQuery(cl.name || '');
+      setShowBrideClientDropdown(false);
+    } else {
+      setBoyTimeState(parsedTime);
+      setBoyCityInput(place);
+      setBoy((prev) => ({
+        ...prev,
+        name: cl.name || '',
+        gender: 'male',
+        dob: rawDob,
+        dobTime: t24,
+        dobTime12: t12,
+        dobPlace: place,
+        state: stateVal,
+        country: countryVal,
+        lat: latVal,
+        lon: lonVal,
+        utcOffset: tzVal,
+        coordLocked: hasSavedCoords,
+      }));
+      setGroomClientQuery(cl.name || '');
+      setShowGroomClientDropdown(false);
+    }
+
+    // If the saved client record had a place name without stored coordinates, auto-resolve worldwide
+    if (!hasSavedCoords && place) {
+      try {
+        const res = await API.searchGlobalCities(place, 1);
+        const hit = res?.cities?.[0];
+        if (hit && Number.isFinite(Number(hit.lat)) && Number.isFinite(Number(hit.lon))) {
+          const patch = {
+            state: hit.state || stateVal,
+            country: hit.country || countryVal,
+            lat: Number(hit.lat),
+            lon: Number(hit.lon),
+            utcOffset: Number.isFinite(Number(hit.utcOffset)) ? Number(hit.utcOffset) : tzVal,
+            coordLocked: true,
+          };
+          if (side === 'bride') {
+            setGirl((prev) => (prev.dobPlace === place ? { ...prev, ...patch } : prev));
+          } else {
+            setBoy((prev) => (prev.dobPlace === place ? { ...prev, ...patch } : prev));
+          }
+        }
+      } catch {
+        // non-fatal
+      }
+    }
+  };
   const [requests, setRequests] = useState([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [submittingRequest, setSubmittingRequest] = useState(false);
@@ -349,6 +496,18 @@ export default function KundliMatchmaking() {
       const myReqData = await API.getMyMatchmakingRequests();
       setIsSubscribed(isSuperAdmin || Boolean(myReqData?.isSubscribed));
       setRequests(myReqData?.requests || []);
+
+      // 3. For Super Admin / Company Admin: fetch all registered clients for Bride & Groom quick search
+      if (isCompanyStaff && (!Array.isArray(savedClients) || savedClients.length === 0)) {
+        try {
+          const allClients = await API.getCompanyClients();
+          if (Array.isArray(allClients)) {
+            setDirectoryClients(allClients);
+          }
+        } catch {
+          // non-fatal
+        }
+      }
 
       // Default selected astrologer (prefer client's referral code if any)
       if (astros && astros.length > 0) {
@@ -616,9 +775,78 @@ export default function KundliMatchmaking() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Bride Form (Female - Left Side Default) */}
         <div className="bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/50 p-4 sm:p-5 rounded-2xl shadow-xs space-y-3 text-xs">
-          <h3 className="font-bold text-rose-900 dark:text-rose-300 text-sm flex items-center gap-1.5 pb-2 border-b border-rose-50">
-            <User className="w-4 h-4 text-rose-600" /> {MATCH_I18N.brideHeading[lang] || MATCH_I18N.brideHeading.en}
-          </h3>
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-rose-50 dark:border-rose-900/30">
+            <h3 className="font-bold text-rose-900 dark:text-rose-300 text-sm flex items-center gap-1.5">
+              <User className="w-4 h-4 text-rose-600" /> {MATCH_I18N.brideHeading[lang] || MATCH_I18N.brideHeading.en}
+            </h3>
+            {isCompanyStaff && (
+              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/50">
+                {lang === 'ta' ? 'பெண்' : 'female'}
+              </span>
+            )}
+          </div>
+
+          {isCompanyStaff && (
+            <div className="relative" ref={brideClientBoxRef}>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-rose-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={brideClientQuery}
+                  onChange={(e) => { setBrideClientQuery(e.target.value); setShowBrideClientDropdown(true); }}
+                  onFocus={() => setShowBrideClientDropdown(true)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') setShowBrideClientDropdown(false); }}
+                  placeholder={lang === 'ta' ? 'சேமித்த மணமகள் விவரத்தைத் தேடு (பெயர் / மொபைல் / ID)...' : 'Search saved Bride client (name / mobile / ID)...'}
+                  autoComplete="off"
+                  className="w-full bg-rose-50/40 dark:bg-stone-900/70 border border-rose-200 dark:border-rose-800/50 rounded-xl pl-8 pr-8 py-2 text-xs font-medium text-slate-900 dark:text-stone-100 placeholder:text-slate-400 focus:outline-none focus:border-rose-500"
+                />
+                {brideClientQuery && (
+                  <button
+                    type="button"
+                    onClick={() => { setBrideClientQuery(''); setShowBrideClientDropdown(false); }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 cursor-pointer"
+                    title={lang === 'ta' ? 'அழி' : 'Clear'}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              {showBrideClientDropdown && (
+                <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border border-rose-200 dark:border-rose-800/50 rounded-xl shadow-xl z-40 max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800">
+                  {(() => {
+                    const list = getFilteredClientsForSide(brideClientQuery, 'female');
+                    if (list.length === 0) {
+                      return (
+                        <div className="px-3 py-2.5 text-[11px] text-slate-400 text-center">
+                          {lang === 'ta' ? 'மணமகள் (பெண்) வாடிக்கையாளர் இல்லை' : 'No saved Bride (female) client found'}
+                        </div>
+                      );
+                    }
+                    return list.map((cl) => (
+                      <button
+                        key={cl.id || `${cl.name}-${cl.mobile}`}
+                        type="button"
+                        onMouseDown={(e) => { e.preventDefault(); applySavedClientToSide(cl, 'bride'); }}
+                        className="w-full text-left px-3 py-2 text-[11px] flex items-center justify-between gap-2 hover:bg-rose-50 dark:hover:bg-stone-800 cursor-pointer"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-slate-900 dark:text-stone-100 truncate">
+                            {cl.name} {cl.mobile ? `(${cl.mobile})` : ''}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-stone-400 truncate">
+                            {[cl.clientCode, cl.placeName || cl.dobPlace || cl.city].filter(Boolean).join(' • ') || '—'}
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-medium text-slate-500 dark:text-stone-400 shrink-0">
+                          {cl.dob ? formatDobDDMMYYYY(cl.dob) : ''}
+                        </span>
+                      </button>
+                    ));
+                  })()}
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="text-slate-600 dark:text-stone-400 font-semibold block mb-1">
@@ -749,9 +977,78 @@ export default function KundliMatchmaking() {
 
         {/* Groom Form (Male - Right Side Default) */}
         <div className="bg-white dark:bg-[#1E1815] border border-indigo-200/80 dark:border-indigo-800/50 p-4 sm:p-5 rounded-2xl shadow-xs space-y-3 text-xs">
-          <h3 className="font-bold text-indigo-900 dark:text-indigo-300 text-sm flex items-center gap-1.5 pb-2 border-b border-indigo-50">
-            <User className="w-4 h-4 text-indigo-600" /> {MATCH_I18N.groomHeading[lang] || MATCH_I18N.groomHeading.en}
-          </h3>
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-indigo-50 dark:border-indigo-900/30">
+            <h3 className="font-bold text-indigo-900 dark:text-indigo-300 text-sm flex items-center gap-1.5">
+              <User className="w-4 h-4 text-indigo-600" /> {MATCH_I18N.groomHeading[lang] || MATCH_I18N.groomHeading.en}
+            </h3>
+            {isCompanyStaff && (
+              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/50">
+                {lang === 'ta' ? 'ஆண்' : 'male'}
+              </span>
+            )}
+          </div>
+
+          {isCompanyStaff && (
+            <div className="relative" ref={groomClientBoxRef}>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={groomClientQuery}
+                  onChange={(e) => { setGroomClientQuery(e.target.value); setShowGroomClientDropdown(true); }}
+                  onFocus={() => setShowGroomClientDropdown(true)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') setShowGroomClientDropdown(false); }}
+                  placeholder={lang === 'ta' ? 'சேமித்த மணமகன் விவரத்தைத் தேடு (பெயர் / மொபைல் / ID)...' : 'Search saved Groom client (name / mobile / ID)...'}
+                  autoComplete="off"
+                  className="w-full bg-indigo-50/40 dark:bg-stone-900/70 border border-indigo-200 dark:border-indigo-800/50 rounded-xl pl-8 pr-8 py-2 text-xs font-medium text-slate-900 dark:text-stone-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                />
+                {groomClientQuery && (
+                  <button
+                    type="button"
+                    onClick={() => { setGroomClientQuery(''); setShowGroomClientDropdown(false); }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 cursor-pointer"
+                    title={lang === 'ta' ? 'அழி' : 'Clear'}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              {showGroomClientDropdown && (
+                <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border border-indigo-200 dark:border-indigo-800/50 rounded-xl shadow-xl z-40 max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800">
+                  {(() => {
+                    const list = getFilteredClientsForSide(groomClientQuery, 'male');
+                    if (list.length === 0) {
+                      return (
+                        <div className="px-3 py-2.5 text-[11px] text-slate-400 text-center">
+                          {lang === 'ta' ? 'மணமகன் (ஆண்) வாடிக்கையாளர் இல்லை' : 'No saved Groom (male) client found'}
+                        </div>
+                      );
+                    }
+                    return list.map((cl) => (
+                      <button
+                        key={cl.id || `${cl.name}-${cl.mobile}`}
+                        type="button"
+                        onMouseDown={(e) => { e.preventDefault(); applySavedClientToSide(cl, 'groom'); }}
+                        className="w-full text-left px-3 py-2 text-[11px] flex items-center justify-between gap-2 hover:bg-indigo-50 dark:hover:bg-stone-800 cursor-pointer"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-slate-900 dark:text-stone-100 truncate">
+                            {cl.name} {cl.mobile ? `(${cl.mobile})` : ''}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-stone-400 truncate">
+                            {[cl.clientCode, cl.placeName || cl.dobPlace || cl.city].filter(Boolean).join(' • ') || '—'}
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-medium text-slate-500 dark:text-stone-400 shrink-0">
+                          {cl.dob ? formatDobDDMMYYYY(cl.dob) : ''}
+                        </span>
+                      </button>
+                    ));
+                  })()}
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="text-slate-600 dark:text-stone-400 font-semibold block mb-1">
