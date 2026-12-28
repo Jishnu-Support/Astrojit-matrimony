@@ -85,10 +85,42 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
           break-inside: avoid !important;
           page-break-inside: avoid !important;
         }
-        #${printId} [class*="bg-gradient-to"]:not(.guidance-bar-fill) {
+        #${printId} [class*="bg-gradient-to"]:not(.guidance-bar-fill):not(.mg-chart-center) {
           background: #FFFFFF !important;
           color: #000000 !important;
           border: 1.5px solid #000000 !important;
+        }
+        /* Crisp, uniform, B&W-friendly D1/D9 South Indian Chart matrices in print */
+        #${printId} .mg-chart-grid {
+          border: 1.5px solid #1F2937 !important;
+          border-radius: 3px !important;
+          background: #FFFFFF !important;
+          width: 100% !important;
+          max-width: 212px !important;
+          grid-template-rows: repeat(4, minmax(51px, 1fr)) !important;
+          box-sizing: border-box !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        #${printId} .mg-chart-cell {
+          border: 0.75px solid #4B5563 !important;
+          background: #FFFFFF !important;
+          padding: 2px 3px !important;
+          min-height: 51px !important;
+          box-sizing: border-box !important;
+        }
+        #${printId} .mg-chart-center {
+          border: 0.75px solid #4B5563 !important;
+          background: #F9FAFB !important;
+          color: #111827 !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        #${printId} .mg-chart-cell.mg-chart-7h {
+          background: #E5E7EB !important;
+          box-shadow: inset 0 0 0 1.5px #111827 !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
         }
         /* High-contrast progress bars that print cleanly in BOTH Color and Black & White (even with Background Graphics OFF) */
         #${printId} .guidance-bar-track {

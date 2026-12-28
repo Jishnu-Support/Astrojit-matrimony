@@ -10,7 +10,7 @@
  * 7. Personalized Remedies & Pariharam
  */
 import * as Astronomy from 'astronomy-engine';
-import { RASHIS, NAKSHATRAS } from './thirukanithaEngine.js';
+import { RASHIS, NAKSHATRAS, getPlanetDignityBilingual } from './thirukanithaEngine.js';
 
 export function formatOrdinal(n) {
   const num = Number(n);
@@ -415,16 +415,20 @@ export function getDirectionLabel(rasiIdx, lang = 'en') {
   return d?.[lang] || d?.en || 'East';
 }
 
-function dignityScore(p) {
-  if (!p) return 56;
-  const k = String(p.dignityKey || '').toLowerCase();
-  if (k === 'utcha' || k === 'exalted') return 95;
+function dignityScoreFromKey(rawKey) {
+  const k = String(rawKey || '').toLowerCase();
+  if (k === 'utcha' || k === 'utcha_aatchi' || k === 'exalted') return 95;
   if (k === 'moolatrikona' || k === 'aatchi' || k === 'own') return 86;
   if (k === 'natpu' || k === 'friend') return 74;
   if (k === 'samam' || k === 'neutral') return 58;
   if (k === 'pagai' || k === 'enemy') return 42;
   if (k === 'neecha' || k === 'neecham' || k === 'debilitated') return 28;
   return 60;
+}
+
+function dignityScore(p) {
+  if (!p) return 56;
+  return dignityScoreFromKey(p.dignityKey);
 }
 
 function isBenefic(id) {
@@ -577,19 +581,40 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
     .map((o) => (typeof o === 'string' ? o : o.id))
     .filter((id) => id && id !== 'lagna' && id !== 'mandi');
 
-  const is7thLordVargottama = byId[h7.lordId] && d9PlanetRasi[h7.lordId] === byId[h7.lordId].rasi;
-  const isKarakaVargottama = byId[karakaId] && d9PlanetRasi[karakaId] === byId[karakaId].rasi;
+  const is7thLordVargottama = Boolean(byId[h7.lordId] && d9PlanetRasi[h7.lordId] === byId[h7.lordId].rasi);
+  const isKarakaVargottama = Boolean(byId[karakaId] && d9PlanetRasi[karakaId] === byId[karakaId].rasi);
+  const isMoonOrLagnaVargottama =
+    d9LagnaRasi === lagnaRasi || Boolean(byId.moon && d9PlanetRasi.moon === byId.moon.rasi);
   const karakaScore = dignityScore(byId[karakaId]);
+
+  // Evaluate actual D9 Navamsa sign dignities (not D1) for the 3 classical Navamsa marriage pillars
+  const d9DignityScore = (pid) => {
+    const r = d9PlanetRasi[pid];
+    if (typeof r !== 'number') return dignityScore(byId[pid]);
+    return dignityScoreFromKey(getPlanetDignityBilingual(pid, r)?.key);
+  };
+  const d1H7LordInD9Score = d9DignityScore(h7.lordId);
+  const d9H7LordInD9Score = d9DignityScore(d9SeventhLord);
+  const karakaInD9Score = d9DignityScore(karakaId);
+
+  const d9HasBenefic = d9SeventhOccupants.some(isBenefic);
+  const d9MaleficCount = d9SeventhOccupants.filter((id) => ['saturn', 'mars', 'rahu', 'ketu'].includes(id)).length;
+  const d9OccAdj = (d9HasBenefic ? 8 : d9MaleficCount === 0 ? 3 : 0) - d9MaleficCount * 8;
+  const d9VargottamaBonus =
+    (is7thLordVargottama ? 12 : 0) +
+    (isKarakaVargottama ? 10 : 0) +
+    (isMoonOrLagnaVargottama ? 4 : 0);
+
   const d9Strength = Math.min(
     98,
     Math.max(
-      36,
+      25,
       Math.round(
-        dignityScore(byId[d9SeventhLord]) * 0.55 +
-        (is7thLordVargottama ? 16 : 0) +
-        (isKarakaVargottama ? 12 : 0) +
-        (d9SeventhOccupants.some(isBenefic) ? 14 : 6) +
-        14
+        d1H7LordInD9Score * 0.40 +
+        d9H7LordInD9Score * 0.35 +
+        karakaInD9Score * 0.25 +
+        d9OccAdj +
+        d9VargottamaBonus
       )
     )
   );

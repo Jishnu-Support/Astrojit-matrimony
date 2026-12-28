@@ -222,12 +222,12 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
   });
 
   return (
-    <div className="bg-white dark:bg-[#1A1512] border border-rose-200/80 dark:border-rose-800/40 rounded-xl p-2.5 print:p-1.5">
+    <div className="h-full flex flex-col justify-between bg-white dark:bg-[#1A1512] border border-rose-200/80 dark:border-rose-800/40 rounded-xl p-2.5 print:p-1.5">
       <div className="text-center mb-1.5 print:mb-1">
         <div className="text-[11px] font-black text-rose-900 dark:text-rose-200">{title}</div>
         {subtitle && <div className="text-[9.5px] text-slate-500 dark:text-stone-400">{subtitle}</div>}
       </div>
-      <div className="grid grid-cols-4 auto-rows-fr gap-0 border-2 border-rose-700/70 dark:border-rose-600/60 bg-amber-50/40 dark:bg-stone-900/50 rounded-md w-full max-w-[238px] print:max-w-[218px] mx-auto">
+      <div className="mg-chart-grid grid grid-cols-4 auto-rows-[minmax(54px,1fr)] gap-0 border-2 border-rose-700/70 dark:border-rose-600/60 bg-amber-50/40 dark:bg-stone-900/50 rounded-md w-full max-w-[238px] print:max-w-[212px] mx-auto">
         {Array.from({ length: 16 }).map((_, idx) => {
           const row = Math.floor(idx / 4);
           const col = idx % 4;
@@ -237,7 +237,7 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
               return (
                 <div
                   key="center"
-                  className="col-span-2 row-span-2 flex flex-col items-center justify-center p-1 text-center bg-gradient-to-br from-rose-50/90 to-amber-50/80 dark:from-rose-950/40 dark:to-stone-900/70 border border-rose-200/70 dark:border-rose-900/40"
+                  className="mg-chart-center col-span-2 row-span-2 flex flex-col items-center justify-center p-1 text-center bg-gradient-to-br from-rose-50/90 to-amber-50/80 dark:from-rose-950/40 dark:to-stone-900/70 border border-rose-200/70 dark:border-rose-900/40"
                 >
                   <Heart className="w-4 h-4 text-rose-600 dark:text-rose-400 mb-0.5" />
                   <span className="text-[10px] font-black text-rose-900 dark:text-rose-200 leading-tight">{title}</span>
@@ -254,14 +254,14 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
           return (
             <div
               key={idx}
-              className={`border border-rose-300/60 dark:border-rose-900/50 p-1 print:p-[3px] flex flex-col justify-start gap-0.5 min-h-[48px] print:min-h-[42px] min-w-0 ${
-                isHighlight ? 'bg-rose-100/80 dark:bg-rose-900/40 ring-1 ring-inset ring-rose-400' : 'bg-white/90 dark:bg-stone-950/40'
+              className={`mg-chart-cell border border-rose-300/60 dark:border-rose-900/50 p-1 print:p-[2px] flex flex-col justify-start gap-0.5 min-h-[54px] print:min-h-[51px] min-w-0 ${
+                isHighlight ? 'mg-chart-7h bg-rose-100/80 dark:bg-rose-900/40 ring-1 ring-inset ring-rose-400' : 'bg-white/90 dark:bg-stone-950/40'
               }`}
             >
               <span className="text-[7.5px] print:text-[7px] font-bold text-slate-400 dark:text-stone-500 leading-tight truncate">
                 {isTa ? SHORT_RASI_TA[cell.rasi] : SHORT_RASI_EN[cell.rasi]}
               </span>
-              <div className="flex flex-wrap gap-x-0.5 gap-y-[1px] leading-tight">
+              <div className="flex flex-wrap gap-x-1 gap-y-[1px] leading-[1.15]">
                 {occs.map((o, oi) => {
                   const pid = typeof o === 'string' ? o : o.id;
                   if (!pid || pid === 'mandi') return null;
@@ -269,9 +269,9 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
                   return (
                     <span
                       key={oi}
-                      className={`text-[8.5px] print:text-[8px] font-extrabold px-0.5 rounded leading-tight ${
+                      className={`text-[8px] print:text-[7.5px] font-extrabold rounded leading-[1.15] ${
                         isAsc
-                          ? 'bg-rose-700 text-white'
+                          ? 'bg-rose-700 text-white px-0.5'
                           : pid === 'venus' || pid === 'jupiter'
                           ? 'text-amber-800 dark:text-amber-300'
                           : 'text-slate-800 dark:text-stone-200'

@@ -2601,7 +2601,7 @@ export const NIRAYANA_DIGNITY_TABLE = [
   // 4: சிம்மம் (Simmam – Leo)
   { sun: 'aatchi', moon: 'natpu', mars: 'natpu', mercury: 'natpu', jupiter: 'natpu', venus: 'pagai', saturn: 'pagai', rahu: 'pagai', ketu: 'pagai' },
   // 5: கன்னி (Kanni – Virgo)
-  { sun: 'samam', moon: 'natpu', mars: 'pagai', mercury: 'utcha_aatchi', jupiter: 'natpu', venus: 'neecha', saturn: 'natpu', rahu: 'natpu', ketu: 'natpu' },
+  { sun: 'samam', moon: 'natpu', mars: 'pagai', mercury: 'utcha_aatchi', jupiter: 'pagai', venus: 'neecha', saturn: 'natpu', rahu: 'natpu', ketu: 'natpu' },
   // 6: துலாம் (Thulam – Libra)
   { sun: 'neecha', moon: 'samam', mars: 'samam', mercury: 'natpu', jupiter: 'pagai', venus: 'aatchi', saturn: 'utcha', rahu: 'natpu', ketu: 'natpu' },
   // 7: விருச்சிகம் (Viruchigam – Scorpio)
