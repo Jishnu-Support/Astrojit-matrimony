@@ -10,7 +10,8 @@ import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
 import { API } from '../api';
 import { printElementById } from '../utils/printHelper';
-import { StandardPrintLetterhead } from './LetterheadBrandingModal';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
 import {
   CHALDEAN_VALUES,
   PLANET_INFO,
@@ -75,7 +76,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
   return (
     <div className="space-y-3">
       {/* Core Natal Numbers Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+      <div className="num-kpi-5 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         <div className="p-3 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-[#241B17] dark:to-[#1E1714] border border-amber-900/15 dark:border-amber-500/20">
           <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
             {isTa ? 'பிறப்பு எண் (Psychic)' : 'Birth / Psychic'}
@@ -101,7 +102,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
               {personalYear.num} / {monthDay?.personalMonth || '-'} / {monthDay?.personalDay || '-'}
             </div>
             {monthDay?.dayPlanet && (
-              <div className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+              <div className="text-[10px] text-stone-500 dark:text-stone-400 truncate print:whitespace-normal print:overflow-visible print:text-clip">
                 {isTa ? `இன்று: ${monthDay.dayPlanet.ta}` : `Today: ${monthDay.dayPlanet.en}`}
               </div>
             )}
@@ -125,45 +126,45 @@ function DobAndLoShuPanel({ dob, isTa }) {
           <div className="text-xs font-bold text-stone-800 dark:text-stone-200 mt-1">
             {isTa ? dobInfo.lifePlanet?.gemTa : dobInfo.lifePlanet?.gemEn}
           </div>
-          <div className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+          <div className="text-[10px] text-stone-500 dark:text-stone-400 truncate print:whitespace-normal print:overflow-visible print:text-clip">
             {isTa ? dobInfo.lifePlanet?.colorTa : dobInfo.lifePlanet?.colorEn}
           </div>
         </div>
       </div>
 
       {/* Lo Shu Grid Toggle & Panel */}
-      <div className="rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden">
+      <div className={`rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showLoShu ? 'print:hidden' : 'num-allow-split'}`}>
         <button
           type="button"
           onClick={() => setShowLoShu((v) => !v)}
-          className="w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+          className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
         >
           <span className="flex items-center gap-1.5">
             <Grid3X3 className="w-4 h-4" />
             <span>{isTa ? 'லொ ஷு சக்கரம் (Lo Shu Grid), யோகங்கள் & பரிகாரம்' : 'Lo Shu Grid (3×3 Vedic Square), Yoga Planes & Missing Number Remedies'}</span>
           </span>
-          <span>{showLoShu ? '▲' : '▼'}</span>
+          <span className="print:hidden">{showLoShu ? '▲' : '▼'}</span>
         </button>
 
         {showLoShu && loShu.valid && (
-          <div className="p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start print:p-2 print:gap-2.5">
             {/* 3x3 Lo Shu Grid */}
             <div className="lg:col-span-3 flex flex-col items-center">
-              <div className="grid grid-cols-3 gap-1.5 w-48">
+              <div className="num-loshu-grid grid grid-cols-3 gap-1.5 w-48">
                 {gridOrder.map((num) => {
                   const count = loShu.counts[num] || 0;
                   const display = count > 0 ? String(num).repeat(Math.min(count, 4)) + (count > 4 ? `×${count}` : '') : '—';
                   return (
                     <div
                       key={num}
-                      className={`h-14 rounded-lg border flex flex-col items-center justify-center ${
+                      className={`num-loshu-cell h-14 rounded-lg border flex flex-col items-center justify-center ${
                         count > 0
-                          ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600 text-[#7A1A22] dark:text-amber-300'
+                          ? 'num-loshu-present bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600 text-[#7A1A22] dark:text-amber-300'
                           : 'bg-stone-100/70 dark:bg-stone-900/50 border-stone-200 dark:border-stone-800 text-stone-400'
                       }`}
                     >
                       <span className="text-sm font-black tracking-wider">{display}</span>
-                      <span className="text-[9px] font-semibold opacity-70">{isTa ? PLANET_INFO[num].ta : PLANET_INFO[num].en}</span>
+                      <span className="num-loshu-planet text-[9px] font-semibold opacity-70 text-center leading-tight px-0.5">{isTa ? PLANET_INFO[num].ta : PLANET_INFO[num].en}</span>
                     </div>
                   );
                 })}
@@ -171,7 +172,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
             </div>
 
             {/* 8 Planes / Rajayogas */}
-            <div className="lg:col-span-4 space-y-1.5">
+            <div className="lg:col-span-4 space-y-1.5 break-inside-avoid">
               <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
                 {isTa ? '8 யோகத் தளங்கள் (Arrows of Strength)' : '8 Planes & Rajayogas'}
               </div>
@@ -191,7 +192,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
             </div>
 
             {/* Missing Numbers & Remedies */}
-            <div className="lg:col-span-5 space-y-1.5">
+            <div className="lg:col-span-5 space-y-1.5 break-inside-avoid">
               <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
                 {isTa ? 'விடுபட்ட எண்கள் & எளிய பரிகாரங்கள்' : 'Missing Numbers & Remedies'}
               </div>
@@ -200,7 +201,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
                   {isTa ? 'அனைத்து 9 எண்களும் முழுமையாக உள்ளன (பூரண யோகம்)!' : 'All 9 numbers are present in your chart!'}
                 </div>
               ) : (
-                <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
+                <div className="space-y-1 max-h-48 overflow-y-auto pr-1 print:max-h-none print:overflow-visible print:pr-0">
                   {loShu.missing.map((m) => (
                     <div key={m.num} className="text-[11px] p-1.5 rounded bg-white dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800">
                       <span className="font-black text-[#7A1A22] dark:text-amber-400">
@@ -217,20 +218,20 @@ function DobAndLoShuPanel({ dob, isTa }) {
       </div>
 
       {/* 9-Year Personal Forecast Toggle & Table */}
-      <div className="rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden">
+      <div className={`rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showForecast ? 'print:hidden' : ''}`}>
         <button
           type="button"
           onClick={() => setShowForecast((v) => !v)}
-          className="w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+          className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
         >
           <span className="flex items-center gap-1.5">
             <CalendarRange className="w-4 h-4" />
             <span>{isTa ? '9-ஆண்டு தனிநபர் பலன் அட்டவணை (Personal Year Cycle)' : '9-Year Personal Forecast Table'}</span>
           </span>
-          <span>{showForecast ? '▲' : '▼'}</span>
+          <span className="print:hidden">{showForecast ? '▲' : '▼'}</span>
         </button>
         {showForecast && nineYear.length > 0 && (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto print:overflow-visible">
             <table className="w-full text-[11px] border-collapse">
               <thead>
                 <tr className="bg-stone-50 dark:bg-stone-900/60 border-b border-stone-200 dark:border-stone-800 text-left text-[#7A1A22] dark:text-amber-300 font-bold">
@@ -263,25 +264,28 @@ function DobAndLoShuPanel({ dob, isTa }) {
 
       {/* Kua / Gua Number & Lucky Directions */}
       {kuaInfo && (
-        <div className="rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden">
+        <div className={`rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showKua ? 'print:hidden' : ''}`}>
           <button
             type="button"
             onClick={() => setShowKua((v) => !v)}
-            className="w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+            className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
               <Compass className="w-4 h-4" />
               <span>{isTa ? `குவா எண் (Kua ${kuaInfo.kua}) & அதிர்ஷ்ட திசைகள்` : `Kua Number (${kuaInfo.kua}) & Lucky Directions`}</span>
             </span>
-            <span>{showKua ? '▲' : '▼'}</span>
+            <span className="print:hidden">{showKua ? '▲' : '▼'}</span>
           </button>
           {showKua && (
             <div className="p-3 space-y-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-bold text-[#7A1A22] dark:text-amber-300">
                   {isTa ? `குவா எண்: ${kuaInfo.kua} (${kuaInfo.groupTa})` : `Kua ${kuaInfo.kua} (${kuaInfo.groupEn})`}
+                  <span className="hidden print:inline ml-2 text-[10px] font-semibold text-stone-700">
+                    ({kuaGender === 'male' ? (isTa ? 'ஆண்' : 'Male') : (isTa ? 'பெண்' : 'Female')})
+                  </span>
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex gap-1.5 print:hidden">
                   {['male', 'female'].map((g) => (
                     <button
                       key={g}
@@ -323,20 +327,20 @@ function DobAndLoShuPanel({ dob, isTa }) {
 
       {/* 4 Pinnacle Cycles & 4 Challenge Numbers */}
       {pinnacles.length > 0 && (
-        <div className="rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden">
+        <div className={`rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showPinnacles ? 'print:hidden' : ''}`}>
           <button
             type="button"
             onClick={() => setShowPinnacles((v) => !v)}
-            className="w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+            className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
               <Award className="w-4 h-4" />
               <span>{isTa ? '4 பருவ சிகரங்கள் (Pinnacles) & சவால் எண்கள்' : '4 Pinnacle Cycles & Challenge Numbers (Age-Wise)'}</span>
             </span>
-            <span>{showPinnacles ? '▲' : '▼'}</span>
+            <span className="print:hidden">{showPinnacles ? '▲' : '▼'}</span>
           </button>
           {showPinnacles && (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto print:overflow-visible">
               <table className="w-full text-[11px] border-collapse">
                 <thead>
                   <tr className="bg-stone-50 dark:bg-stone-900/60 border-b border-stone-200 dark:border-stone-800 text-left text-[#7A1A22] dark:text-amber-300 font-bold">
@@ -718,6 +722,187 @@ export default function NumerologyView() {
   ];
   const activeMatrix = numSystem === 'pythagorean' ? pythagoreanMatrix : chaldeanMatrix;
 
+  const numerologyPrintMeta = useMemo(() => {
+    const sysLabel = numSystem === 'pythagorean'
+      ? (isTa ? 'பைதாகரஸ் (1–9)' : 'Pythagorean (1–9)')
+      : (isTa ? 'சால்டியன் (1–8)' : 'Chaldean (1–8)');
+    const fmtDob = (raw) => {
+      if (!raw) return '—';
+      const base = formatDobDDMMYYYY(raw, raw);
+      const parts = String(raw).trim().split(/[-/.]/);
+      let y, m, d;
+      if (parts.length === 3 && parts[0].length === 4) { [y, m, d] = parts.map(Number); }
+      else if (parts.length === 3 && parts[2].length === 4) { [d, m, y] = parts.map(Number); }
+      if (y && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+        const daysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const daysTa = ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'];
+        return `${base} / ${isTa ? daysTa[dow] : daysEn[dow]}`;
+      }
+      return base;
+    };
+    const fmtBirthLife = (rawDob) => {
+      const info = computeDobNumbers(rawDob);
+      if (!info?.valid) return { birth: '—', life: '—' };
+      return {
+        birth: `${info.birthNum} (${isTa ? info.birthPlanet?.ta : info.birthPlanet?.en})`,
+        life: `${info.lifePathNum} (${isTa ? info.lifePlanet?.ta : info.lifePlanet?.en})`,
+      };
+    };
+
+    if (subTab === 'child') {
+      const bl = fmtBirthLife(childDob);
+      return {
+        titleEn: 'CHILD NAMING NUMEROLOGY REPORT',
+        titleTa: 'குழந்தை பெயர் எண் கணித அறிக்கை',
+        customDetails: {
+          subjectName: childName.trim() || selectedClient?.name || (isTa ? 'குழந்தை பெயர் ஆய்வு' : 'Child Naming Analysis'),
+          clientCode: selectedClient?.clientCode,
+          leftRows: [
+            { label: isTa ? 'நட்சத்திரம்' : 'Nakshatra', value: isTa ? selectedNak.ta : selectedNak.en, highlight: true },
+            { label: isTa ? 'நாம எழுத்துக்கள்' : 'Syllables', value: isTa ? selectedNak.syllablesTa : selectedNak.syllablesEn },
+            { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+          ],
+          rightRows: [
+            { label: isTa ? 'பிறந்த தேதி' : 'Date of Birth', value: fmtDob(childDob) },
+            { label: isTa ? 'பிறப்பு எண்' : 'Birth / Psychic', value: bl.birth },
+            { label: isTa ? 'விதி எண்' : 'Life Path', value: bl.life },
+          ],
+        },
+      };
+    }
+
+    if (subTab === 'vehicle') {
+      const bl = fmtBirthLife(ownerDob);
+      return {
+        titleEn: 'VEHICLE NUMEROLOGY & COLOUR REPORT',
+        titleTa: 'வாகன எண் & நிறக் கணித அறிக்கை',
+        customDetails: {
+          subjectName: selectedClient?.name || vehiclePlate.trim() || (isTa ? 'வாகன எண் ஆய்வு' : 'Vehicle Numerology'),
+          clientCode: selectedClient?.clientCode,
+          leftRows: [
+            { label: isTa ? 'வாகன எண்' : 'Vehicle No.', value: vehiclePlate.trim() || '—', highlight: true },
+            { label: isTa ? 'வாகன நிறம்' : 'Vehicle Colour', value: isTa ? vehicleAnalysis.colorObj?.ta : vehicleAnalysis.colorObj?.en },
+            { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+          ],
+          rightRows: [
+            { label: isTa ? 'பிறந்த தேதி' : 'Owner DOB', value: fmtDob(ownerDob) },
+            { label: isTa ? 'பிறப்பு எண்' : 'Birth / Psychic', value: bl.birth },
+            { label: isTa ? 'விதி எண்' : 'Life Path', value: bl.life },
+          ],
+        },
+      };
+    }
+
+    if (subTab === 'business') {
+      const bl = fmtBirthLife(bizDob);
+      return {
+        titleEn: 'BUSINESS TITLE NUMEROLOGY REPORT',
+        titleTa: 'வணிகப் பெயர் எண் கணித அறிக்கை',
+        customDetails: {
+          subjectName: fullBizTitle || selectedClient?.name || (isTa ? 'வணிகப் பெயர் ஆய்வு' : 'Business Title Analysis'),
+          clientCode: selectedClient?.clientCode,
+          leftRows: [
+            { label: isTa ? 'வணிகப் பெயர்' : 'Business Title', value: fullBizTitle || '—', highlight: true },
+            { label: isTa ? 'வணிகத் துறை' : 'Industry', value: isTa ? activeCategory?.ta : activeCategory?.en },
+            { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+          ],
+          rightRows: [
+            { label: isTa ? 'உரிமையாளர் DOB' : 'Founder DOB', value: fmtDob(bizDob) },
+            { label: isTa ? 'கூட்டாளர் DOB' : 'Partner DOB', value: partnerDob ? fmtDob(partnerDob) : '—' },
+            { label: isTa ? 'பிறப்பு / விதி' : 'Birth / Destiny', value: `${bl.birth} • ${bl.life}` },
+          ],
+        },
+      };
+    }
+
+    if (subTab === 'mobile_house') {
+      const bl = fmtBirthLife(mhDob);
+      return {
+        titleEn: 'MOBILE & HOUSE NUMEROLOGY REPORT',
+        titleTa: 'மொபைல் & வீட்டு எண் கணித அறிக்கை',
+        customDetails: {
+          subjectName: selectedClient?.name || [mobileInput.trim(), houseInput.trim()].filter(Boolean).join(' / ') || (isTa ? 'மொபைல் & வீடு ஆய்வு' : 'Mobile & House Numerology'),
+          clientCode: selectedClient?.clientCode,
+          leftRows: [
+            { label: isTa ? 'மொபைல் எண்' : 'Mobile No.', value: mobileInput.trim() || '—', highlight: true },
+            { label: isTa ? 'வீட்டு எண்' : 'House / Door', value: houseInput.trim() || '—' },
+            { label: isTa ? 'வாசல் திசை' : 'Facing', value: isTa ? houseAnalysis.dirObj?.ta : houseAnalysis.dirObj?.en },
+          ],
+          rightRows: [
+            { label: isTa ? 'பிறந்த தேதி' : 'Owner DOB', value: fmtDob(mhDob) },
+            { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+            { label: isTa ? 'பிறப்பு / விதி' : 'Birth / Destiny', value: `${bl.birth} • ${bl.life}` },
+          ],
+        },
+      };
+    }
+
+    if (subTab === 'partner') {
+      return {
+        titleEn: 'PARTNER NUMEROLOGY COMPATIBILITY REPORT',
+        titleTa: 'கூட்டாளர் & திருமண எண் கணிதப் பொருத்த அறிக்கை',
+        customDetails: {
+          subjectName: `${partnerAName.trim() || (isTa ? 'நபர் A' : 'Partner A')} & ${partnerBName.trim() || (isTa ? 'நபர் B' : 'Partner B')}`,
+          clientCode: selectedClient?.clientCode,
+          leftRows: [
+            { label: isTa ? 'நபர் A' : 'Partner A', value: partnerAName.trim() || '—', highlight: true },
+            { label: isTa ? 'நபர் A DOB' : 'Partner A DOB', value: fmtDob(partnerADob) },
+            { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+          ],
+          rightRows: [
+            { label: isTa ? 'நபர் B' : 'Partner B', value: partnerBName.trim() || '—', highlight: true },
+            { label: isTa ? 'நபர் B DOB' : 'Partner B DOB', value: fmtDob(partnerBDob) },
+            {
+              label: isTa ? 'மொத்தப் பொருத்தம்' : 'Overall Match',
+              value: partnerAnalysis.aDob.valid && partnerAnalysis.bDob.valid
+                ? `${partnerAnalysis.overallScore}% (${isTa ? partnerAnalysis.overallTa : partnerAnalysis.overallEn})`
+                : '—',
+            },
+          ],
+        },
+      };
+    }
+
+    // Default: 'correction' (Personal / Baby / Business Name Checker)
+    const bl = fmtBirthLife(corrDob);
+    const modeLabel = corrMode === 'baby'
+      ? (isTa ? 'குழந்தை பெயர் சரிபார்ப்பு' : 'Baby Name Checker')
+      : corrMode === 'business'
+        ? (isTa ? 'வணிகப் பெயர் சரிபார்ப்பு' : 'Business Name Checker')
+        : (isTa ? 'தனிநபர் பெயர் திருத்தம்' : 'Personal Name Correction');
+    const nameDisplay = corrOriginal.trim()
+      ? (corrEdited.trim() && corrEdited.trim() !== corrOriginal.trim() ? `${corrOriginal.trim()} → ${corrEdited.trim()}` : corrOriginal.trim())
+      : (corrEdited.trim() || '—');
+
+    return {
+      titleEn: numSystem === 'pythagorean' ? 'VEDIC & PYTHAGOREAN NUMEROLOGY REPORT' : 'VEDIC & CHALDEAN NUMEROLOGY REPORT',
+      titleTa: numSystem === 'pythagorean' ? 'வேத & பைதாகரஸ் எண் கணித அறிக்கை' : 'வேத & சால்டியன் எண் கணித அறிக்கை',
+      customDetails: {
+        subjectName: corrEditText.trim() || corrOriginal.trim() || selectedClient?.name || (isTa ? 'எண் கணித அறிக்கை' : 'Numerology Report'),
+        clientCode: selectedClient?.clientCode,
+        leftRows: [
+          { label: isTa ? 'பகுப்பாய்வு வகை' : 'Analysis Type', value: modeLabel, highlight: true },
+          { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+          { label: isTa ? 'பெயர்' : 'Tested Name', value: nameDisplay },
+        ],
+        rightRows: [
+          { label: isTa ? 'பிறந்த தேதி' : 'Date of Birth', value: fmtDob(corrDob) },
+          { label: isTa ? 'பிறப்பு எண்' : 'Birth / Psychic', value: bl.birth },
+          { label: isTa ? 'விதி எண்' : 'Life Path', value: bl.life },
+        ],
+      },
+    };
+  }, [
+    subTab, numSystem, isTa, selectedClient,
+    corrMode, corrDob, corrOriginal, corrEdited, corrEditText,
+    childDob, childName, selectedNak,
+    ownerDob, vehiclePlate, vehicleAnalysis,
+    bizDob, partnerDob, fullBizTitle, activeCategory,
+    mhDob, mobileInput, houseInput, houseAnalysis,
+    partnerAName, partnerADob, partnerBName, partnerBDob, partnerAnalysis,
+  ]);
+
   return (
     <div className="space-y-3.5">
       {/* Header Banner */}
@@ -778,7 +963,7 @@ export default function NumerologyView() {
           </button>
           <button
             type="button"
-            onClick={() => printElementById('printable-numerology', `AstroJit_Numerology_${subTab}`)}
+            onClick={() => printElementById('printable-numerology', `AstroJit_Numerology_${subTab}`, { pageSize: 'A4 portrait', pageMargin: '12mm 10mm', printType: 'numerology' })}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#7A1A22] hover:bg-[#5E1218] text-amber-100 text-xs font-bold shadow-sm transition-colors cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -992,10 +1177,94 @@ export default function NumerologyView() {
 
       {/* Printable Content Area */}
       <div id="printable-numerology" className="space-y-3.5">
-        <StandardPrintLetterhead
+        <GuidancePrintStyle printId="printable-numerology" isTa={isTa} />
+        <style>{`
+          @media print {
+            #printable-numerology .num-print-flow {
+              border: none !important;
+              padding: 0 !important;
+              margin-bottom: 0 !important;
+              background: transparent !important;
+              break-inside: auto !important;
+              page-break-inside: auto !important;
+            }
+            #printable-numerology .num-allow-split {
+              break-inside: auto !important;
+              page-break-inside: auto !important;
+            }
+            #printable-numerology .num-kpi-5 {
+              display: grid !important;
+              grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+              gap: 5px !important;
+            }
+            #printable-numerology .num-kpi-5 > div {
+              padding: 5px 6px !important;
+              margin-bottom: 0 !important;
+            }
+            #printable-numerology .num-compare-grid {
+              display: grid !important;
+              grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) !important;
+              gap: 6px !important;
+              align-items: stretch !important;
+            }
+            #printable-numerology .num-compare-grid > div {
+              grid-column: auto !important;
+              margin-bottom: 0 !important;
+            }
+            #printable-numerology .num-grid-3 {
+              display: grid !important;
+              grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+              gap: 6px !important;
+            }
+            #printable-numerology .num-grid-4 {
+              display: grid !important;
+              grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+              gap: 0 !important;
+            }
+            #printable-numerology .num-section-bar {
+              background: #F3F4F6 !important;
+              color: #7A1A22 !important;
+              border-bottom: 1px solid #000000 !important;
+              padding: 5px 8px !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            #printable-numerology .num-loshu-grid {
+              display: grid !important;
+              grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+              gap: 4px !important;
+              width: 196px !important;
+            }
+            #printable-numerology .num-loshu-cell {
+              border: 1px solid #6B7280 !important;
+              border-radius: 3px !important;
+              background: #FFFFFF !important;
+              color: #111827 !important;
+              height: 52px !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            #printable-numerology .num-loshu-cell.num-loshu-present {
+              border: 1.5px solid #111827 !important;
+              background: #E5E7EB !important;
+              color: #000000 !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            #printable-numerology .num-loshu-planet {
+              color: #1F2937 !important;
+              opacity: 1 !important;
+              font-weight: 700 !important;
+            }
+          }
+        `}</style>
+        <GuidancePrintHeader
+          birthData={selectedClient || null}
           user={user}
           isTa={isTa}
-          reportTitle={isTa ? 'வேத & சால்டியன் எண் கணித அறிக்கை' : 'Vedic & Chaldean Numerology Report'}
+          titleEn={numerologyPrintMeta.titleEn}
+          titleTa={numerologyPrintMeta.titleTa}
+          customDetails={numerologyPrintMeta.customDetails}
         />
         {!activeSubAllowed ? (
           <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
@@ -1023,9 +1292,9 @@ export default function NumerologyView() {
         {/* ================================================================= */}
         {subTab === 'correction' && (
           <div className="space-y-3">
-            <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
+            <div className="num-print-flow rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
               {/* Checker Mode Selector */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-200/60 dark:border-amber-800/40">
+              <div className="print:hidden flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-200/60 dark:border-amber-800/40">
                 <div className="flex flex-wrap gap-1.5">
                   {[
                     { id: 'personal', en: 'Personal Name Correction', ta: 'தனிநபர் பெயர் திருத்தம்' },
@@ -1073,7 +1342,7 @@ export default function NumerologyView() {
               </div>
 
               {/* Inputs */}
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="print:hidden grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-3">
                   <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
                     {isTa ? 'பிறந்த தேதி (DOB)' : 'Date of Birth'}
@@ -1163,12 +1432,25 @@ export default function NumerologyView() {
                 )}
               </div>
 
+              {corrMode === 'baby' && (
+                <div className="hidden print:flex items-center justify-between px-2.5 py-1.5 rounded border border-stone-400 text-[10.5px]">
+                  <span><strong>{isTa ? 'ஜென்ம நட்சத்திரம்:' : 'Baby Nakshatra:'}</strong> {isTa ? corrNak.ta : corrNak.en}</span>
+                  <span><strong>{isTa ? 'நாம எழுத்துக்கள்:' : 'Recommended Syllables:'}</strong> {isTa ? corrNak.syllablesTa : corrNak.syllablesEn}</span>
+                </div>
+              )}
+              {corrMode === 'business' && (
+                <div className="hidden print:flex items-center justify-between px-2.5 py-1.5 rounded border border-stone-400 text-[10.5px]">
+                  <span><strong>{isTa ? 'வணிகத் துறை:' : 'Industry:'}</strong> {isTa ? corrBizCategoryObj.ta : corrBizCategoryObj.en}</span>
+                  <span><strong>{isTa ? 'துறை உகந்த எண்கள்:' : 'Ideal Industry Numbers:'}</strong> {corrBizCategoryObj.idealNumbers.join(', ')}</span>
+                </div>
+              )}
+
               <DobAndLoShuPanel dob={corrDob} isTa={isTa} />
 
               {/* Before vs After Comparison */}
               {(corrOriginal.trim() || corrEdited.trim()) ? (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-1 md:grid-cols-11 gap-3 items-stretch">
+                  <div className="num-compare-grid grid grid-cols-1 md:grid-cols-11 gap-3 items-stretch">
                     {/* Original Card */}
                     <div className="md:col-span-5 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/80 dark:bg-stone-900/50 p-4 space-y-2">
                       <div className="text-[11px] font-black uppercase text-stone-500">{isTa ? 'அசல் பெயர் (Before)' : 'Original Name (Before)'}</div>
@@ -1183,7 +1465,7 @@ export default function NumerologyView() {
                     </div>
 
                     <div className="md:col-span-1 flex items-center justify-center text-[#7A1A22] dark:text-amber-400">
-                      <ArrowRight className="w-6 h-6 rotate-90 md:rotate-0" />
+                      <ArrowRight className="w-6 h-6 rotate-90 md:rotate-0 print:rotate-0" />
                     </div>
 
                     {/* Corrected Card */}
@@ -1221,9 +1503,10 @@ export default function NumerologyView() {
                   <div className="rounded-xl border border-amber-200 dark:border-amber-800/50 bg-[#FFFDF7] dark:bg-[#1E1714] p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
-                        {isTa ? 'எழுத்து மதிப்புகள் & விரைவு சேர்க்கை (+1 முதல் +8)' : 'Letter Breakdown & Quick Value Adjusters (+1 to +8)'}
+                        <span className="print:hidden">{isTa ? 'எழுத்து மதிப்புகள் & விரைவு சேர்க்கை (+1 முதல் +8)' : 'Letter Breakdown & Quick Value Adjusters (+1 to +8)'}</span>
+                        <span className="hidden print:inline">{isTa ? 'எழுத்து மதிப்பு பகுப்பாய்வு' : 'Letter Value Breakdown'}</span>
                       </span>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1 print:hidden">
                         {[
                           { ch: 'A', val: 1 }, { ch: 'I', val: 1 }, { ch: 'K', val: 2 }, { ch: 'S', val: 3 },
                           { ch: 'T', val: 4 }, { ch: 'E', val: 5 }, { ch: 'H', val: 5 }, { ch: 'N', val: 5 },
@@ -1267,12 +1550,15 @@ export default function NumerologyView() {
 
                   {/* Auto-Suggested Corrected Spellings */}
                   {corrSuggestions.length > 0 && (
-                    <div className="rounded-xl border border-emerald-300/80 dark:border-emerald-700/60 bg-emerald-50/40 dark:bg-emerald-950/20 p-3.5 space-y-2">
+                    <div className="num-allow-split rounded-xl border border-emerald-300/80 dark:border-emerald-700/60 bg-emerald-50/40 dark:bg-emerald-950/20 p-3.5 space-y-2">
                       <div className="text-xs font-black text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
                         <Sparkles className="w-4 h-4" />
-                        <span>{isTa ? 'பரிந்துரைக்கப்பட்ட திருத்தப் பெயர்கள் (கிளிக் செய்து சோதிக்கவும்)' : 'Auto-Suggested Name Corrections (Click to Apply)'}</span>
+                        <span>
+                          <span className="print:hidden">{isTa ? 'பரிந்துரைக்கப்பட்ட திருத்தப் பெயர்கள் (கிளிக் செய்து சோதிக்கவும்)' : 'Auto-Suggested Name Corrections (Click to Apply)'}</span>
+                          <span className="hidden print:inline">{isTa ? 'பரிந்துரைக்கப்பட்ட திருத்தப் பெயர்கள்' : 'Recommended Name Corrections'}</span>
+                        </span>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                         {corrSuggestions.map((s) => (
                           <button
                             key={s.name}
@@ -1286,7 +1572,7 @@ export default function NumerologyView() {
                                 {s.compound}/{s.single} • {s.compat.score}%
                               </span>
                             </div>
-                            <div className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5 truncate">
+                            <div className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5 truncate print:whitespace-normal print:overflow-visible print:text-clip">
                               {isTa ? s.compoundMeta.taDesc : s.compoundMeta.en}
                             </div>
                           </button>
@@ -1296,7 +1582,7 @@ export default function NumerologyView() {
                   )}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
+                <div className="print:hidden rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
                   {isTa ? 'பிறந்த தேதி மற்றும் பெயரை உள்ளிட்டு சால்டியன் பெயர் திருத்தத்தைச் சோதிக்கவும்.' : 'Enter Date of Birth and a Name (Personal, Baby, or Business) above to test spelling corrections and target compound numbers.'}
                 </div>
               )}
@@ -1307,9 +1593,12 @@ export default function NumerologyView() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4" />
-                      <span>{isTa ? 'பிறந்த தேதிக்கேற்ற அதிர்ஷ்ட குழந்தைப் பெயர்கள்' : 'Auspicious Baby Name Suggestions (Click to Test)'}</span>
+                      <span>
+                        <span className="print:hidden">{isTa ? 'பிறந்த தேதிக்கேற்ற அதிர்ஷ்ட குழந்தைப் பெயர்கள்' : 'Auspicious Baby Name Suggestions (Click to Test)'}</span>
+                        <span className="hidden print:inline">{isTa ? 'பிறந்த தேதிக்கேற்ற அதிர்ஷ்ட குழந்தைப் பெயர்கள்' : 'Auspicious Baby Name Suggestions'}</span>
+                      </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 print:hidden">
                       <select
                         value={childGender}
                         onChange={(e) => setChildGender(e.target.value)}
@@ -1329,7 +1618,7 @@ export default function NumerologyView() {
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {childSuggestions.slice(0, 9).map((s) => (
                       <button
                         key={s.name}
@@ -1363,8 +1652,8 @@ export default function NumerologyView() {
         {/* ================================================================= */}
         {subTab === 'child' && (
           <div className="space-y-3">
-            <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="num-print-flow rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
+              <div className="print:hidden grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-3">
                   <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
                     {isTa ? 'குழந்தை பிறந்த தேதி (DOB)' : 'Child Date of Birth'}
@@ -1512,24 +1801,24 @@ export default function NumerologyView() {
                   )}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
+                <div className="print:hidden rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
                   {isTa ? 'குழந்தையின் பெயர் மற்றும் பிறந்த தேதியை உள்ளிடவும் அல்லது கீழே உள்ள பெயரைத் தேர்ந்தெடுக்கவும்.' : 'Enter the child’s DOB and name above (or click any suggestion below) to view full Chaldean & Lo Shu analysis.'}
                 </div>
               )}
             </div>
 
             {/* Curated Baby Name Suggestions */}
-            <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
+            <div className="num-allow-split rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-2">
                   <Sparkles className="w-4 h-4" />
                   <span>{isTa ? 'பிறந்த தேதிக்கேற்ற அதிர்ஷ்ட குழந்தைப் பெயர்கள்' : 'Auspicious Child Name Suggestions'}</span>
                 </h2>
-                <span className="text-[11px] font-semibold text-stone-500">
+                <span className="print:hidden text-[11px] font-semibold text-stone-500">
                   {isTa ? 'தேர்ந்தெடுக்க கிளிக் செய்யவும்' : 'Click to test'}
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {childSuggestions.map((s) => (
                   <button
                     key={s.name}
@@ -1558,8 +1847,8 @@ export default function NumerologyView() {
         {/* ================================================================= */}
         {subTab === 'vehicle' && (
           <div className="space-y-3">
-            <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-800/40">
+            <div className="num-print-flow rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
+              <div className="print:hidden flex items-center justify-between gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-800/40">
                 <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
                   {isTa ? 'வாகன எண் & நிறப் பரிசோதனை' : 'Vehicle Plate & Colour Check'}
                 </span>
@@ -1578,7 +1867,7 @@ export default function NumerologyView() {
                   <span>{isTa ? 'புதியது (Clear)' : 'New'}</span>
                 </button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="print:hidden grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
                     {isTa ? 'உரிமையாளர் பிறந்த தேதி (DOB)' : 'Owner Date of Birth'}
@@ -1622,7 +1911,7 @@ export default function NumerologyView() {
 
               {vehiclePlate.trim() ? (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="num-grid-3 grid grid-cols-1 md:grid-cols-3 gap-3">
                     {/* Layer 1: Last 4 Digits */}
                     <div className="rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-4 space-y-2">
                       <div className="text-[11px] font-black uppercase text-stone-500">
@@ -1671,7 +1960,7 @@ export default function NumerologyView() {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
+                <div className="print:hidden rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
                   {isTa ? 'உரிமையாளரின் பிறந்த தேதி மற்றும் வாகன எண்ணை உள்ளிடவும் (எ.கா: TN 09 AB 1905).' : 'Enter Owner DOB and Vehicle Number (e.g. TN 09 AB 1905) to view 3-layer plate & colour numerology.'}
                 </div>
               )}
@@ -1679,12 +1968,12 @@ export default function NumerologyView() {
 
             {/* Recommended Auspicious 4-Digit Numbers (only when Owner DOB is entered) */}
             {vehicleAnalysis.dobInfo?.valid && (
-              <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
+              <div className="num-allow-split rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
                 <h2 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-2">
                   <Sparkles className="w-4 h-4" />
                   <span>{isTa ? 'பிறந்த தேதிக்கேற்ற அதிர்ஷ்ட வாகன எண்கள்' : 'Recommended Lucky 4-Digit Vehicle Endings'}</span>
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="num-grid-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 print:gap-2">
                   {vehicleAnalysis.sampleEndings.map((grp) => (
                     <div key={grp.single} className="p-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-[#FFFDF7] dark:bg-stone-900/60">
                       <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
@@ -1715,8 +2004,8 @@ export default function NumerologyView() {
         {/* ================================================================= */}
         {subTab === 'business' && (
           <div className="space-y-3">
-            <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-800/40">
+            <div className="num-print-flow rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
+              <div className="print:hidden flex items-center justify-between gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-800/40">
                 <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
                   {isTa ? 'வணிகப் பெயர் & துறைப் பொருத்தம்' : 'Business Title & Industry Check'}
                 </span>
@@ -1737,7 +2026,7 @@ export default function NumerologyView() {
                   <span>{isTa ? 'புதியது (Clear)' : 'New'}</span>
                 </button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="print:hidden grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-3">
                   <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
                     {isTa ? 'உரிமையாளர் பிறந்த தேதி' : 'Founder Date of Birth'}
@@ -1868,18 +2157,18 @@ export default function NumerologyView() {
                   )}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
+                <div className="print:hidden rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
                   {isTa ? 'உரிமையாளரின் பிறந்த தேதி மற்றும் வணிகப் பெயரை உள்ளிடவும்.' : 'Enter Founder DOB and Business Title above to analyze Compound Vibration, Industry Fit, and Spelling Variations.'}
                 </div>
               )}
             </div>
 
             {bizComparison.length > 0 && (
-              <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden shadow-sm">
-                <div className="px-4 py-3 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200 dark:border-amber-800/40 font-black text-sm text-[#7A1A22] dark:text-amber-300">
+              <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm">
+                <div className="num-section-bar px-4 py-3 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200 dark:border-amber-800/40 font-black text-sm text-[#7A1A22] dark:text-amber-300">
                   {isTa ? 'வணிகப் பெயர் ஒப்பீட்டு அட்டவணை' : 'Business Title Spelling Comparison'}
                 </div>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto print:overflow-visible">
                   <table className="w-full text-xs border-collapse">
                     <thead>
                       <tr className="bg-stone-50 dark:bg-stone-900/60 border-b border-stone-200 dark:border-stone-700 text-left text-[#7A1A22] dark:text-amber-300 font-bold">
@@ -1888,7 +2177,7 @@ export default function NumerologyView() {
                         <th className="py-2.5 px-3">{isTa ? 'கிரகம்' : 'Planet'}</th>
                         <th className="py-2.5 px-3">{isTa ? 'உரிமையாளர் பொருத்தம்' : 'Founder Harmony'}</th>
                         <th className="py-2.5 px-3">{isTa ? 'துறைப் பொருத்தம்' : 'Industry Fit'}</th>
-                        <th className="py-2.5 px-3 text-right"></th>
+                        <th className="py-2.5 px-3 text-right print:hidden"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-200 dark:divide-stone-800">
@@ -1909,7 +2198,7 @@ export default function NumerologyView() {
                               ? <span className="text-emerald-700 dark:text-emerald-400">{isTa ? 'பொருத்தம் ✓' : 'Aligned ✓'}</span>
                               : <span className="text-stone-500">{isTa ? 'மிதம்' : 'Moderate'}</span>}
                           </td>
-                          <td className="py-2.5 px-3 text-right">
+                          <td className="py-2.5 px-3 text-right print:hidden">
                             <button
                               type="button"
                               onClick={() => setSavedTitles((prev) => prev.filter((t) => t !== row.title))}
@@ -1934,8 +2223,8 @@ export default function NumerologyView() {
         {/* ================================================================= */}
         {subTab === 'mobile_house' && (
           <div className="space-y-3">
-            <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-800/40">
+            <div className="num-print-flow rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
+              <div className="print:hidden flex items-center justify-between gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-800/40">
                 <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
                   {isTa ? 'மொபைல் எண் & வீடு / கதவு எண் கணிதம்' : 'Mobile Number & House / Door Number Check'}
                 </span>
@@ -1956,7 +2245,7 @@ export default function NumerologyView() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="print:hidden grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-3">
                   <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
                     {isTa ? 'உரிமையாளர் பிறந்த தேதி' : 'Owner Date of Birth'}
@@ -2098,8 +2387,8 @@ export default function NumerologyView() {
         {/* ================================================================= */}
         {subTab === 'partner' && (
           <div className="space-y-3">
-            <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-800/40">
+            <div className="num-print-flow rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
+              <div className="print:hidden flex items-center justify-between gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-800/40">
                 <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
                   <HeartHandshake className="w-4 h-4" />
                   <span>{isTa ? 'திருமணம் & கூட்டாளர் எண் கணிதப் பொருத்தம்' : 'Partner / Marriage Numerology Compatibility'}</span>
@@ -2121,7 +2410,7 @@ export default function NumerologyView() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="print:hidden grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-[#FFFDF7] dark:bg-stone-900/40 space-y-2">
                   <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300">{isTa ? 'நபர் A (மணமகன் / முதல் நபர்)' : 'Partner A'}</div>
                   <input
@@ -2170,7 +2459,7 @@ export default function NumerologyView() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div className="p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900/50 space-y-1">
                       <div className="text-[11px] font-bold text-stone-500">{isTa ? 'பிறப்பு எண் பொருத்தம்' : 'Birth Number Match'}</div>
                       <div className="text-sm font-black text-[#7A1A22] dark:text-amber-300">
@@ -2201,7 +2490,7 @@ export default function NumerologyView() {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
+                <div className="print:hidden rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
                   {isTa ? 'இருவரின் பிறந்த தேதி மற்றும் பெயரை உள்ளிடவும்.' : 'Enter both partners’ Dates of Birth and Names above to calculate Numerology Compatibility.'}
                 </div>
               )}
@@ -2210,13 +2499,13 @@ export default function NumerologyView() {
         )}
 
         {/* Chaldean / Pythagorean Reference Matrix */}
-        <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden shadow-sm">
-          <div className="px-4 py-2.5 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200 dark:border-amber-800/40 text-xs font-black text-[#7A1A22] dark:text-amber-300">
+        <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm">
+          <div className="num-section-bar px-4 py-2.5 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200 dark:border-amber-800/40 text-xs font-black text-[#7A1A22] dark:text-amber-300">
             {numSystem === 'pythagorean'
               ? (isTa ? 'பைதாகரஸ் எண் – எழுத்து அட்டவணை (1–9)' : 'Pythagorean Alphabet Matrix Reference (1–9)')
               : (isTa ? 'சால்டியன் எண் – எழுத்து அட்டவணை (1–8)' : 'Chaldean Alphabet Matrix Reference (1–8)')}
           </div>
-          <div className={`grid grid-cols-2 ${numSystem === 'pythagorean' ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} divide-x divide-y divide-stone-200 dark:divide-stone-800 text-xs`}>
+          <div className={`grid grid-cols-2 ${numSystem === 'pythagorean' ? 'sm:grid-cols-3 num-grid-3' : 'sm:grid-cols-4 num-grid-4'} divide-x divide-y divide-stone-200 dark:divide-stone-800 text-xs`}>
             {activeMatrix.map(([num, letters]) => (
               <div key={num} className="p-2.5 text-center">
                 <span className="font-black text-[#7A1A22] dark:text-amber-300">{num}:</span>{' '}
@@ -2225,6 +2514,14 @@ export default function NumerologyView() {
             ))}
           </div>
         </div>
+        <GuidancePrintFooter
+          isTa={isTa}
+          leftNote={
+            numSystem === 'pythagorean'
+              ? (isTa ? 'வேத & பைதாகரஸ் எண் கணித அறிக்கை' : 'Vedic & Pythagorean Numerology Analysis')
+              : (isTa ? 'வேத & சால்டியன் எண் கணித அறிக்கை' : 'Vedic & Chaldean Numerology Analysis')
+          }
+        />
         </>
         )}
       </div>

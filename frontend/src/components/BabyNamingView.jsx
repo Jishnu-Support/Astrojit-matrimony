@@ -8,7 +8,8 @@ import { NAKSHATRA_LIST } from '../utils/taraChandrabalam';
 import { lookupCoordinates } from '../data/geoCoordinates';
 import LocationHierarchyInput from './LocationHierarchyInput';
 import { printElementById } from '../utils/printHelper';
-import { StandardPrintLetterhead } from './LetterheadBrandingModal';
+import { formatDobDDMMYYYY } from '../utils/dateUtils';
+import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
 
 // Complete 27 Nakshatras x 4 Padas (108 Padas) Tamil & English syllables + Shanti & Sample Names
 const NAKSHATRA_NAMING_DATA = [
@@ -369,6 +370,79 @@ export default function BabyNamingView() {
 
   const suggestedNames = gender === 'boy' ? nakData.boys : nakData.girls;
 
+  const babyPrintDetails = useMemo(() => {
+    const genderLabel = gender === 'boy'
+      ? (isTa ? 'ஆண் குழந்தை' : 'Baby Boy')
+      : (isTa ? 'பெண் குழந்தை' : 'Baby Girl');
+    const rasiObj = RASHIS[birthResult ? birthResult.rasiIdx : nakData.rasiIdx];
+    const rasiName = (isTa ? rasiObj?.ta : rasiObj?.en) || '—';
+    const lagnaObj = birthResult ? RASHIS[birthResult.lagnaIdx] : null;
+    const lagnaName = lagnaObj ? (isTa ? lagnaObj.ta : lagnaObj.en) : '—';
+    const nakWithPada = isTa
+      ? `${nakData.ta} - பாதம் ${activePada}`
+      : `${nakData.en} - Pada ${activePada}`;
+    const sylDisplay = isTa
+      ? `${activeSyllableTa} (${activeSyllableEn})`
+      : `${activeSyllableEn} (${activeSyllableTa})`;
+
+    if (mode === 'birth') {
+      const dobFmt = (() => {
+        if (!dob) return '—';
+        const base = formatDobDDMMYYYY(dob, dob);
+        const parts = String(dob).trim().split(/[-/.]/);
+        let y, m, d;
+        if (parts.length === 3 && parts[0].length === 4) { [y, m, d] = parts.map(Number); }
+        else if (parts.length === 3 && parts[2].length === 4) { [d, m, y] = parts.map(Number); }
+        if (y && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+          const daysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+          const daysTa = ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'];
+          return `${base} / ${isTa ? daysTa[dow] : daysEn[dow]}`;
+        }
+        return base;
+      })();
+      const placeStr = city
+        ? (country && !city.toLowerCase().includes(country.toLowerCase()) ? `${city} / ${country}` : city)
+        : (country || '—');
+
+      return {
+        subjectName: isTa ? `${genderLabel} — நாமகரண அறிக்கை` : `${genderLabel} — Namakaranam Profile`,
+        leftRows: [
+          { label: isTa ? 'லக்னம்' : 'Lagna', value: lagnaName, highlight: true },
+          { label: isTa ? 'ராசி' : 'Rasi (Moon)', value: rasiName },
+          { label: isTa ? 'நட்சத்திரம்' : 'Nakshatra', value: nakWithPada },
+        ],
+        rightRows: [
+          { label: isTa ? 'பிறந்த தேதி' : 'Date of Birth', value: dobFmt },
+          { label: isTa ? 'பிறந்த நேரம்' : 'Time of Birth', value: dobTime || '—' },
+          { label: isTa ? 'பிறந்த ஊர்' : 'Place of Birth', value: placeStr },
+        ],
+      };
+    }
+
+    return {
+      subjectName: `${genderLabel} (${isTa ? nakData.ta : nakData.en})`,
+      leftRows: [
+        { label: isTa ? 'நட்சத்திரம்' : 'Nakshatra', value: nakWithPada, highlight: true },
+        { label: isTa ? 'ராசி' : 'Janma Rasi', value: rasiName },
+        { label: isTa ? 'பெயர் எழுத்து' : 'Starting Syllable', value: sylDisplay },
+      ],
+      rightRows: [
+        { label: isTa ? 'குழந்தை பாலினம்' : 'Child Gender', value: genderLabel },
+        { label: isTa ? 'தேர்வு முறை' : 'Mode', value: isTa ? 'நட்சத்திரம் & பாதம்' : 'By Nakshatra & Pada' },
+        {
+          label: isTa ? 'தோஷ நிலை' : 'Dosha Check',
+          value: shantiCheck.hasDosha
+            ? (isTa ? 'சாந்தி பரிந்துரைக்கப்படுகிறது' : 'Shanti Recommended')
+            : (isTa ? 'தோஷம் இல்லை (சுபம்)' : 'No Dosha (Auspicious)'),
+        },
+      ],
+    };
+  }, [
+    mode, gender, isTa, dob, dobTime, city, country,
+    birthResult, nakData, activePada, activeSyllableEn, activeSyllableTa, shantiCheck,
+  ]);
+
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Header & Input Card */}
@@ -389,7 +463,7 @@ export default function BabyNamingView() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => printElementById('printable-baby-naming', 'Kuzhandhai_Baby_Naming', { pageSize: 'A4 portrait', pageMargin: '10mm' })}
+              onClick={() => printElementById('printable-baby-naming', 'Kuzhandhai_Baby_Naming', { pageSize: 'A4 portrait', pageMargin: '12mm 10mm', printType: 'babyNaming' })}
               className="px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/40 hover:bg-amber-200 text-[#7A1A22] dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -537,15 +611,46 @@ export default function BabyNamingView() {
         </div>
       ) : (
       <div id="printable-baby-naming" className="space-y-4">
-        <StandardPrintLetterhead
+        <GuidancePrintStyle printId="printable-baby-naming" isTa={isTa} />
+        <style>{`
+          @media print {
+            #printable-baby-naming .bn-grid-4 {
+              display: grid !important;
+              grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+              gap: 6px !important;
+            }
+            #printable-baby-naming .bn-grid-3 {
+              display: grid !important;
+              grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+              gap: 6px !important;
+            }
+            #printable-baby-naming .bn-grid-4 > div,
+            #printable-baby-naming .bn-grid-3 > div {
+              margin-bottom: 0 !important;
+            }
+            #printable-baby-naming .bn-grid-4 > div.bn-pada-active {
+              background: #E5E7EB !important;
+              color: #000000 !important;
+              border: 2px solid #000000 !important;
+              font-weight: 900 !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            #printable-baby-naming .bn-grid-4 > div.bn-pada-active span {
+              color: #000000 !important;
+            }
+          }
+        `}</style>
+        <GuidancePrintHeader
           user={user}
           isTa={isTa}
-          reportTitle={tr('Kuzhandhai Jathagam & Baby Naming Report', 'குழந்தை ஜாதகம் & நாமகரண அறிக்கை')}
-          reportSubtitle={`${isTa ? nakData.ta : nakData.en} (${isTa ? `${activePada}-ம் பாதம்` : `Pada ${activePada}`})`}
+          titleEn="KUZHANDHAI JATHAGAM & BABY NAMING (NAMAKARANAM) REPORT"
+          titleTa="குழந்தை ஜாதகம் & நாமகரண (பெயர் சூட்டல்) அறிக்கை"
+          customDetails={babyPrintDetails}
         />
         {/* 1. Primary Nakshatra, Pada & Starting Syllable Highlight */}
         <div className="bg-gradient-to-br from-amber-50 via-[#FFFDF8] to-amber-50 dark:from-[#231B16] dark:via-[#1E1815] dark:to-[#231B16] border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="bn-grid-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="bg-white/90 dark:bg-stone-900/70 rounded-xl p-3 border border-amber-200/80 dark:border-stone-700">
               <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400">{tr('Janma Nakshatra', 'ஜென்ம நட்சத்திரம்')}</div>
               <div className="text-sm sm:text-base font-black text-[#7A1A22] dark:text-amber-200 mt-0.5">
@@ -579,20 +684,20 @@ export default function BabyNamingView() {
             <div className="text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
               {tr(`All 4 Padas of ${nakData.en}`, `${nakData.ta} — 4 பாதங்களின் பெயர் எழுத்துக்கள்`)}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div className="bn-grid-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               {[1, 2, 3, 4].map((p) => {
                 const isSel = p === activePada;
                 return (
                   <div
                     key={p}
-                    className={`rounded-xl px-3 py-2 border flex items-center justify-between ${
+                    className={`rounded-xl px-3 py-2 border flex items-center justify-between gap-1.5 ${
                       isSel
-                        ? 'bg-[#7A1A22] text-white border-[#7A1A22] font-black shadow-2xs'
+                        ? 'bn-pada-active bg-[#7A1A22] text-white border-[#7A1A22] font-black shadow-2xs'
                         : 'bg-white/80 dark:bg-stone-900/60 border-amber-200 dark:border-stone-700 text-stone-800 dark:text-stone-200 font-semibold'
                     }`}
                   >
-                    <span>{isTa ? `பாதம் ${p}` : `Pada ${p}`}</span>
-                    <span className="font-black">
+                    <span className="shrink-0 whitespace-nowrap">{isTa ? `பாதம் ${p}` : `Pada ${p}`}</span>
+                    <span className="font-black text-right leading-tight">
                       {isTa ? `${nakData.padasTa[p - 1]} (${nakData.padasEn[p - 1]})` : `${nakData.padasEn[p - 1]} (${nakData.padasTa[p - 1]})`}
                     </span>
                   </div>
@@ -676,7 +781,7 @@ export default function BabyNamingView() {
           </h3>
 
           {namakaranamDates.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            <div className="bn-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
               {namakaranamDates.map((item) => (
                 <div key={item.day} className="bg-amber-50/60 dark:bg-stone-900/60 border border-amber-200/80 dark:border-stone-700 rounded-xl p-3 flex items-center justify-between gap-2">
                   <span className="font-semibold text-stone-700 dark:text-stone-300">{isTa ? item.labelTa : item.labelEn}</span>
@@ -686,7 +791,7 @@ export default function BabyNamingView() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
+          <div className="bn-grid-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
             <div className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 rounded-xl p-3 space-y-1">
               <div className="font-bold text-emerald-900 dark:text-emerald-200">{tr('Auspicious Weekdays', 'உகந்த கிழமைகள்')}</div>
               <p className="text-stone-700 dark:text-stone-300">
@@ -707,6 +812,7 @@ export default function BabyNamingView() {
             </div>
           </div>
         </div>
+        <GuidancePrintFooter isTa={isTa} />
       </div>
       )}
       <TabDisclaimer variant="babyNaming" />

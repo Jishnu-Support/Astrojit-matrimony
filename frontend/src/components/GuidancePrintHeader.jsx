@@ -1,5 +1,10 @@
 import React from 'react';
-import { getInitialLetterhead, buildLetterheadFromReferredAstrologer } from './LetterheadBrandingModal';
+import {
+  getInitialLetterhead,
+  buildLetterheadFromReferredAstrologer,
+  resolvePrintLetterheadFields,
+  sanitizePublicLetterheadValue,
+} from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 
@@ -18,16 +23,35 @@ export function resolveReferredAstrologerHeader(birthData, user, isTa) {
   }
 
   const fallback = getInitialLetterhead(user, isTa, birthData) || {};
-  const isClient = user?.role === 'client';
+  const hasSaved = Boolean(
+    fallback.line1 || fallback.line2 || fallback.address1 || fallback.address2 || fallback.phoneEmail || fallback.astrologerLogo
+  );
+  if (hasSaved) {
+    const isClient = user?.role === 'client';
+    const isCompany = user?.role === 'company' || user?.role === 'admin' || user?.role === 'super_admin';
+    const cleanName = sanitizePublicLetterheadValue(user?.name);
+    return {
+      line1: sanitizePublicLetterheadValue(fallback.line1) || (isClient || isCompany ? 'ASTROJIT' : (cleanName || 'ASTROJIT VEDIC ASTROLOGY CENTRE')),
+      line2: sanitizePublicLetterheadValue(fallback.line2) || '',
+      address1: sanitizePublicLetterheadValue(fallback.address1) || '',
+      address2: sanitizePublicLetterheadValue(fallback.address2) || '',
+      phoneEmail: sanitizePublicLetterheadValue(fallback.phoneEmail) || '',
+      invocation: fallback.invocation || '',
+      astrologerLogo: fallback.astrologerLogo || '',
+      referredName: isClient || isCompany ? (sanitizePublicLetterheadValue(fallback.line1) || 'ASTROJIT') : (cleanName || sanitizePublicLetterheadValue(fallback.line1) || ''),
+    };
+  }
+
+  const resolved = resolvePrintLetterheadFields(user, isTa, birthData);
   return {
-    line1: fallback.line1 || (isClient ? 'ASTROJIT' : (user?.name || 'ASTROJIT VEDIC ASTROLOGY CENTRE')),
-    line2: fallback.line2 || '',
-    address1: fallback.address1 || '',
-    address2: fallback.address2 || '',
-    phoneEmail: fallback.phoneEmail || '',
-    invocation: fallback.invocation || '',
-    astrologerLogo: fallback.astrologerLogo || '',
-    referredName: isClient ? (fallback.line1 || 'ASTROJIT') : (user?.name || fallback.line1 || ''),
+    line1: resolved.line1 || 'ASTROJIT',
+    line2: resolved.line2 || '',
+    address1: resolved.address || '',
+    address2: '',
+    phoneEmail: resolved.phoneEmail || '',
+    invocation: resolved.invocation || '',
+    astrologerLogo: resolved.astrologerLogo || '',
+    referredName: resolved.line1 || 'ASTROJIT',
   };
 }
 
@@ -227,10 +251,12 @@ export function GuidancePrintHeader({
   isTa = false,
   titleEn,
   titleTa,
+  customDetails = null,
 }) {
   const hdr = resolveReferredAstrologerHeader(birthData, user, isTa);
   const summary = horoscope?.summary || {};
-  const nativeName = birthData?.name || summary.name || (isTa ? 'வாடிக்கையாளர்' : 'Native');
+  const nativeName = customDetails?.subjectName || birthData?.name || summary.name || (isTa ? 'வாடிக்கையாளர்' : 'Native');
+  const displayClientCode = customDetails?.clientCode ?? birthData?.clientCode;
   const rawDob = String(birthData?.dob || '').trim();
   const dobFmt = (() => {
     if (!rawDob) return '—';
@@ -363,8 +389,8 @@ export function GuidancePrintHeader({
       <div className="flex items-baseline justify-between px-1">
         <div className="text-sm font-black tracking-tight text-black">
           {nativeName}
-          {birthData?.clientCode ? (
-            <span className="ml-2 text-[9px] font-mono font-semibold text-stone-700">({birthData.clientCode})</span>
+          {displayClientCode ? (
+            <span className="ml-2 text-[9px] font-mono font-semibold text-stone-700">({displayClientCode})</span>
           ) : null}
         </div>
         <div className="text-[9.5px] font-mono text-stone-700">
@@ -372,18 +398,41 @@ export function GuidancePrintHeader({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[9.5px] px-1 border-t border-b border-black py-1.5 leading-snug">
-        <div className="space-y-0.5">
-          <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'லக்னம்' : 'Lagna'}</span><span className="mr-1">:</span><span className="font-bold text-[#7A1A22]">{lagnaName}</span></div>
-          <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'ராசி' : 'Rasi (Moon)'}</span><span className="mr-1">:</span><span className="font-bold">{rasiName}</span></div>
-          <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</span><span className="mr-1">:</span><span className="font-bold">{`${nakName}${padaStr}`}</span></div>
+      {customDetails && (Array.isArray(customDetails.leftRows) || Array.isArray(customDetails.rightRows)) ? (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[9.5px] px-1 border-t border-b border-black py-1.5 leading-snug">
+          <div className="space-y-0.5">
+            {(customDetails.leftRows || []).map((row, idx) => (
+              <div key={idx} className="flex">
+                <span className="w-28 font-bold shrink-0">{row.label}</span>
+                <span className="mr-1">:</span>
+                <span className={row.highlight ? 'font-bold text-[#7A1A22]' : 'font-bold'}>{row.value || '—'}</span>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-0.5">
+            {(customDetails.rightRows || []).map((row, idx) => (
+              <div key={idx} className="flex">
+                <span className="w-28 font-bold shrink-0">{row.label}</span>
+                <span className="mr-1">:</span>
+                <span className={row.highlight ? 'font-bold text-[#7A1A22]' : 'font-bold'}>{row.value || '—'}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="space-y-0.5">
-          <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த தேதி' : 'Date of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{dobFmt}</span></div>
-          <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த நேரம்' : 'Time of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{tobStr}</span></div>
-          <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த ஊர்' : 'Place of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{placeStr}</span></div>
+      ) : (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[9.5px] px-1 border-t border-b border-black py-1.5 leading-snug">
+          <div className="space-y-0.5">
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'லக்னம்' : 'Lagna'}</span><span className="mr-1">:</span><span className="font-bold text-[#7A1A22]">{lagnaName}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'ராசி' : 'Rasi (Moon)'}</span><span className="mr-1">:</span><span className="font-bold">{rasiName}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</span><span className="mr-1">:</span><span className="font-bold">{`${nakName}${padaStr}`}</span></div>
+          </div>
+          <div className="space-y-0.5">
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த தேதி' : 'Date of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{dobFmt}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த நேரம்' : 'Time of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{tobStr}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த ஊர்' : 'Place of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{placeStr}</span></div>
+          </div>
         </div>
-      </div>
+      )}
       </div>
     </>
   );
@@ -392,10 +441,11 @@ export function GuidancePrintHeader({
 /**
  * Standard Clean Print Footer (No signature line).
  */
-export function GuidancePrintFooter({ isTa = false }) {
+export function GuidancePrintFooter({ isTa = false, leftNote = '' }) {
+  const defaultNote = isTa ? 'திருக்கணித பஞ்சாங்கம் (லஹிரி அயனாம்சம்)' : 'Thirukanitha Panchangam (Lahiri Ayanamsa)';
   return (
     <div className="hidden print:flex items-center justify-between border-t border-black pt-1.5 mt-3 mb-2 text-[8.5px] text-stone-800 break-inside-avoid">
-      <span>{isTa ? 'திருக்கணித பஞ்சாங்கம் (லஹிரி அயனாம்சம்)' : 'Thirukanitha Panchangam (Lahiri Ayanamsa)'}</span>
+      <span>{leftNote || defaultNote}</span>
       <span className="font-bold text-black">Powered by Jishnu Infotech Pvt Ltd</span>
     </div>
   );

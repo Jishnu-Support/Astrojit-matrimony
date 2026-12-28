@@ -196,6 +196,15 @@ export function getInitialLetterhead(user, isTa, birthData = null) {
   return withLetterheadAliases({ ...EMPTY_LETTERHEAD }, isTa);
 }
 
+const INTERNAL_ADMIN_HANDLES = new Set(['jit_admin', 'admin', 'super_admin', 'company_admin', 'astrojit_admin']);
+
+export function sanitizePublicLetterheadValue(value) {
+  const s = String(value || '').trim();
+  if (!s) return '';
+  if (INTERNAL_ADMIN_HANDLES.has(s.toLowerCase())) return '';
+  return s;
+}
+
 /**
  * Resolve display-ready letterhead fields for any print view.
  * - For clients: referred astrologer letterhead if available, else official Astrojit default.
@@ -204,33 +213,39 @@ export function getInitialLetterhead(user, isTa, birthData = null) {
 export function resolvePrintLetterheadFields(user, isTa = false, birthData = null) {
   const lh = getInitialLetterhead(user, isTa, birthData) || {};
   const isClient = user?.role === 'client';
+  const isCompany = user?.role === 'company' || user?.role === 'admin' || user?.role === 'super_admin';
+  const def = isTa ? OFFICIAL_ASTROJIT_LETTERHEAD_TA : OFFICIAL_ASTROJIT_LETTERHEAD_EN;
+  const cleanUserName = sanitizePublicLetterheadValue(user?.name);
+  const cleanUserPhone = sanitizePublicLetterheadValue(user?.phone || user?.mobile);
+  const cleanUserEmail = sanitizePublicLetterheadValue(user?.email);
+  const cleanUserContact = [cleanUserPhone, cleanUserEmail].filter(Boolean).join(' • ');
   const hasContent = Boolean(
     lh.line1 || lh.line2 || lh.address1 || lh.address2 || lh.phoneEmail || lh.astrologerLogo
   );
 
   if (hasContent) {
+    const cleanPhoneEmail = sanitizePublicLetterheadValue(lh.phoneEmail);
     return {
       invocation: lh.invocation || (isTa ? '|| ஓம் ஸ்ரீ கணேசாய நமஹ ||' : '|| OM SRI GANESHAYA NAMAH ||'),
-      line1: lh.line1 || (isClient ? 'ASTROJIT' : (user?.name || 'ASTROJIT')),
-      line2: lh.line2 || '',
-      address: [lh.address1, lh.address2].filter(Boolean).join(' • '),
-      phoneEmail: lh.phoneEmail || (!isClient ? [user?.phone || user?.mobile, user?.email].filter(Boolean).join(' • ') : ''),
+      line1: sanitizePublicLetterheadValue(lh.line1) || (isClient || isCompany ? def.line1 : (cleanUserName || def.line1)),
+      line2: sanitizePublicLetterheadValue(lh.line2) || '',
+      address: [lh.address1, lh.address2].map(sanitizePublicLetterheadValue).filter(Boolean).join(' • '),
+      phoneEmail: cleanPhoneEmail || (!isClient && !isCompany ? cleanUserContact : ''),
       astrologerLogo: lh.astrologerLogo || '',
       isReferredAstrologer: Boolean(lh.isReferredAstrologer),
       isOfficialDefault: Boolean(lh.isOfficialDefault),
     };
   }
 
-  const def = isTa ? OFFICIAL_ASTROJIT_LETTERHEAD_TA : OFFICIAL_ASTROJIT_LETTERHEAD_EN;
   return {
     invocation: def.invocation,
-    line1: isClient ? def.line1 : (user?.name || def.line1),
-    line2: isClient ? def.line2 : (user?.qualification || def.line2),
-    address: isClient ? def.address1 : ([user?.city, user?.state].filter(Boolean).join(', ') || def.address1),
-    phoneEmail: isClient ? def.phoneEmail : ([user?.phone || user?.mobile, user?.email].filter(Boolean).join(' • ') || def.phoneEmail),
+    line1: isClient || isCompany ? def.line1 : (cleanUserName || def.line1),
+    line2: isClient || isCompany ? def.line2 : (sanitizePublicLetterheadValue(user?.qualification) || def.line2),
+    address: isClient || isCompany ? def.address1 : ([user?.city, user?.state].map(sanitizePublicLetterheadValue).filter(Boolean).join(', ') || def.address1),
+    phoneEmail: isClient || isCompany ? def.phoneEmail : (cleanUserContact || def.phoneEmail),
     astrologerLogo: '',
     isReferredAstrologer: false,
-    isOfficialDefault: isClient,
+    isOfficialDefault: isClient || isCompany,
   };
 }
 
@@ -271,7 +286,8 @@ export function StandardPrintLetterhead({
           <div className={`${compact ? 'text-[12px]' : 'text-[13.5px]'} font-black text-black uppercase tracking-wide leading-tight break-words`}>
             {hdr.line1}
           </div>
-          {hdr.line2 && (
+          {hdr.line2 &&
+            String(hdr.line2).trim().toLowerCase() !== String(hdr.line1 || '').trim().toLowerCase() && (
             <div className="text-[9.5px] font-bold text-stone-800 leading-tight break-words">
               {hdr.line2}
             </div>
