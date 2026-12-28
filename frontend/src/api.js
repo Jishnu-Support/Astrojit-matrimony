@@ -64,7 +64,7 @@ export const API = {
   changePassword: (data) => apiRequest('/user/change-password', 'POST', data),
   updateUserSettings: (settings) => apiRequest('/user/settings', 'PUT', { settings }),
 
-  // Global World City Search (Tier 2: 250 countries, 148,000+ cities)
+  // Global World City Search & 250-Country Cascading Hierarchy (Tier 2: 250 countries, 148,000+ cities)
   searchGlobalCities: async (query = '', limit = 25, signal = undefined) => {
     const qs = new URLSearchParams();
     if (query) qs.set('q', query);
@@ -76,6 +76,59 @@ export const API = {
     if (!res.ok) throw new Error(`Global city search failed (${res.status})`);
     return res.json();
   },
+  getWorldCountries: (() => {
+    let cachedPromise = null;
+    return async () => {
+      if (!cachedPromise) {
+        cachedPromise = fetch(`${API_BASE}/geo/countries`, { method: 'GET' })
+          .then((res) => {
+            if (!res.ok) throw new Error(`Failed to load countries (${res.status})`);
+            return res.json();
+          })
+          .then((data) => (Array.isArray(data?.countries) ? data.countries : []))
+          .catch((err) => {
+            cachedPromise = null;
+            throw err;
+          });
+      }
+      return cachedPromise;
+    };
+  })(),
+  getWorldStates: (() => {
+    const cache = new Map();
+    return async (country) => {
+      const key = String(country || '').trim();
+      if (!key) return [];
+      if (cache.has(key)) return cache.get(key);
+      const res = await fetch(`${API_BASE}/geo/states?country=${encodeURIComponent(key)}`, { method: 'GET' });
+      if (!res.ok) throw new Error(`Failed to load states (${res.status})`);
+      const data = await res.json();
+      const states = Array.isArray(data?.states) ? data.states : [];
+      cache.set(key, states);
+      return states;
+    };
+  })(),
+  getWorldCities: (() => {
+    const cache = new Map();
+    return async (country, state = '', query = '', limit = 80, signal = undefined) => {
+      const c = String(country || '').trim();
+      if (!c) return [];
+      const s = String(state || '').trim();
+      const q = String(query || '').trim();
+      const cacheKey = `${c}|${s}|${q.toLowerCase()}|${limit}`;
+      if (!signal && cache.has(cacheKey)) return cache.get(cacheKey);
+      const qs = new URLSearchParams({ country: c, limit: String(limit) });
+      if (s) qs.set('state', s);
+      if (q) qs.set('q', q);
+      const res = await fetch(`${API_BASE}/geo/cities?${qs.toString()}`, { method: 'GET', signal });
+      if (!res.ok) throw new Error(`Failed to load cities (${res.status})`);
+      const data = await res.json();
+      const cities = Array.isArray(data?.cities) ? data.cities : [];
+      if (cache.size > 300) cache.clear();
+      cache.set(cacheKey, cities);
+      return cities;
+    };
+  })(),
 
   // Daily Panchangam
   getPanchangam: (date, params = {}) => {

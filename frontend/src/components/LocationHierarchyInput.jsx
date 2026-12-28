@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Globe, MapPin, Building, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { COUNTRIES, GEO_DATA, resolveExactCity } from '../data/geoCoordinates';
+import { API } from '../api';
 
 export default function LocationHierarchyInput({
   labelCountry = 'Country *',
   labelState = 'State / Province *',
   labelCity = 'City / Town *',
   placeholderState = 'State or Province',
-  cityPlaceholder = 'Type city name (e.g. S, C, M...)',
+  cityPlaceholder = 'Search any city worldwide (e.g. Hosur, Doha, London, São Paulo)...',
   matchingCitiesLabel = 'Matching Cities',
   clickToSelectLabel = 'Click to select',
   country = 'India',
@@ -18,10 +19,16 @@ export default function LocationHierarchyInput({
   setCity,
   onLocationChange,
   required = true,
-  theme = 'amber' // 'amber' | 'indigo' | 'emerald'
+  theme = 'amber', // 'amber' | 'indigo' | 'emerald'
 }) {
   const [cityInput, setCityInput] = useState(city);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [worldCountries, setWorldCountries] = useState(COUNTRIES);
+  const [remoteStates, setRemoteStates] = useState([]);
+  const [loadingStates, setLoadingStates] = useState(false);
+  const [remoteStateCities, setRemoteStateCities] = useState([]);
+  const [worldSearchCities, setWorldSearchCities] = useState([]);
+  const [lockedRemoteCity, setLockedRemoteCity] = useState(null);
   const wrapperRef = useRef(null);
 
   // Sync internal city input when parent changes externally
@@ -29,24 +36,125 @@ export default function LocationHierarchyInput({
     setCityInput(city);
   }, [city]);
 
-  // Available states for the selected country
-  const availableStates = useMemo(() => {
-    const states = Object.keys(GEO_DATA[country] || {});
-    return states;
+  // Hydrate all 250 countries from cached backend geo endpoint
+  useEffect(() => {
+    let active = true;
+    API.getWorldCountries()
+      .then((list) => {
+        if (active && Array.isArray(list) && list.length > 0) setWorldCountries(list);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  // Load states for non-local countries (all other 237 countries worldwide)
+  useEffect(() => {
+    const localStates = Object.keys(GEO_DATA[country] || {});
+    if (!country || localStates.length > 0) {
+      setRemoteStates([]);
+      setLoadingStates(false);
+      return;
+    }
+    let active = true;
+    setLoadingStates(true);
+    API.getWorldStates(country)
+      .then((st) => {
+        if (active) setRemoteStates(Array.isArray(st) ? st : []);
+      })
+      .catch(() => {
+        if (active) setRemoteStates([]);
+      })
+      .finally(() => {
+        if (active) setLoadingStates(false);
+      });
+    return () => { active = false; };
   }, [country]);
 
-  // When country changes, ensure state is valid
-  const handleCountryChange = (e) => {
+  // Available states for the selected country
+  const availableStates = useMemo(() => {
+    const local = Object.keys(GEO_DATA[country] || {});
+    const base = local.length > 0 ? local : remoteStates;
+    if (state && !base.includes(state) && base.length > 0) {
+      return [state, ...base];
+    }
+    return base;
+  }, [country, remoteStates, state]);
+
+  // Fetch cities for non-local countries/states on demand
+  useEffect(() => {
+    const localCities = GEO_DATA[country]?.[state] || [];
+    const q = (cityInput || '').trim();
+    const needsRemote = country && (localCities.length === 0 || (showSuggestions && q.length >= 2 && !localCities.some(c => (c.name || '').toLowerCase().includes(q.toLowerCase()))));
+    if (!needsRemote) {
+      setRemoteStateCities([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      API.getWorldCities(country, state, q, 60, controller.signal)
+        .then((cities) => {
+          if (!controller.signal.aborted) setRemoteStateCities(Array.isArray(cities) ? cities : []);
+        })
+        .catch(() => {});
+    }, q ? 140 : 20);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [country, state, cityInput, showSuggestions]);
+
+  // When country changes, ensure state is valid (instant for 13 local countries, API-backed for other 237 countries)
+  const handleCountryChange = async (e) => {
     const newCountry = e.target.value;
     setCountry(newCountry);
+    setLockedRemoteCity(null);
     const countryObj = COUNTRIES.find(c => c.name === newCountry);
-    const nextStates = Object.keys(GEO_DATA[newCountry] || {});
-    const nextState = countryObj?.defaultState || nextStates[0] || '';
-    setState(nextState);
+    const localStates = Object.keys(GEO_DATA[newCountry] || {});
+    if (localStates.length > 0) {
+      const nextState = (countryObj?.defaultState && localStates.includes(countryObj.defaultState))
+        ? countryObj.defaultState
+        : localStates[0];
+      setState(nextState);
+      setCity('');
+      setCityInput('');
+      if (onLocationChange) {
+        onLocationChange({ country: newCountry, state: nextState, city: '', lat: null, lon: null });
+      }
+      return;
+    }
+
+    setState('');
     setCity('');
     setCityInput('');
+    const meta = worldCountries.find(c => c.name === newCountry);
     if (onLocationChange) {
-      onLocationChange({ country: newCountry, state: nextState, city: '', lat: null, lon: null });
+      onLocationChange({ country: newCountry, state: '', city: '', lat: meta?.lat ?? null, lon: meta?.lon ?? null, tz: meta?.tz || '+00:00' });
+    }
+    try {
+      const states = await API.getWorldStates(newCountry);
+      setRemoteStates(states);
+      const nextState = states[0] || '';
+      if (nextState) setState(nextState);
+      const cities = await API.getWorldCities(newCountry, nextState, '', 40);
+      setRemoteStateCities(cities);
+      const firstCity = cities[0] || null;
+      if (firstCity) {
+        setCity(firstCity.name);
+        setCityInput(firstCity.name);
+        setLockedRemoteCity(firstCity);
+        if (onLocationChange) {
+          onLocationChange({
+            country: newCountry,
+            state: nextState || firstCity.state || '',
+            city: firstCity.name,
+            lat: firstCity.latDec ?? firstCity.lat,
+            lon: firstCity.lonDec ?? firstCity.lon,
+            tz: firstCity.tz || meta?.tz || '+00:00',
+          });
+        }
+      }
+    } catch {
+      // ignore
     }
   };
 
@@ -56,56 +164,134 @@ export default function LocationHierarchyInput({
     setState(newState);
     setCity('');
     setCityInput('');
+    setLockedRemoteCity(null);
     if (onLocationChange) {
       onLocationChange({ country, state: newState, city: '', lat: null, lon: null });
     }
   };
 
-  // Filter city suggestions based on user input (starting from 1 letter!)
-  // Includes smart cross-state fallback if no match is found in the currently selected state
+  // Worldwide city search directly wired into the City / Town box (all 250 countries, 148,000+ cities)
+  useEffect(() => {
+    const q = (cityInput || '').trim();
+    if (!showSuggestions || q.length < 2) {
+      setWorldSearchCities([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      API.searchGlobalCities(q, 20, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted && Array.isArray(res?.cities)) {
+            setWorldSearchCities(res.cities);
+          }
+        })
+        .catch(() => {});
+    }, 160);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [cityInput, showSuggestions]);
+
+  // 3-Tier City Suggestions inside City / Town:
+  // 1) Current Country + State -> 2) Other States in Same Country -> 3) Worldwide Matches (250 Countries)
   const suggestions = useMemo(() => {
     const query = (cityInput || '').trim().toLowerCase();
-    if (query.length < 1) return [];
-
     const stateCities = GEO_DATA[country]?.[state] || [];
-    const startsInState = stateCities.filter(c => c.name.toLowerCase().startsWith(query));
-    const containsInState = stateCities.filter(c => !c.name.toLowerCase().startsWith(query) && c.name.toLowerCase().includes(query));
-    const inState = [...startsInState, ...containsInState];
-    if (inState.length > 0) return inState.slice(0, 30);
 
-    // Cross-state smart fallback within the selected country
-    const otherHits = [];
+    if (query.length < 1) {
+      return stateCities.length === 0 ? remoteStateCities.slice(0, 40) : [];
+    }
+
+    const merged = [];
+    const seen = new Set();
+    const pushUnique = (item) => {
+      const key = `${String(item.name || '').toLowerCase()}|${String(item.otherState || item.state || state || '').toLowerCase()}|${String(item.country || country || '').toLowerCase()}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      merged.push(item);
+    };
+
+    if (stateCities.length > 0) {
+      const startsInState = stateCities.filter(c => c.name.toLowerCase().startsWith(query));
+      const containsInState = stateCities.filter(c => !c.name.toLowerCase().startsWith(query) && c.name.toLowerCase().includes(query));
+      [...startsInState, ...containsInState].slice(0, 25).forEach(pushUnique);
+    } else {
+      remoteStateCities.slice(0, 25).forEach(pushUnique);
+    }
+
+    // Cross-state matches within the selected country
     const allStates = GEO_DATA[country] || {};
+    let crossCount = 0;
     for (const [stName, cities] of Object.entries(allStates)) {
       if (stName === state) continue;
       for (const c of cities) {
         const low = (c.name || '').toLowerCase();
         if (low.startsWith(query) || low.includes(query)) {
-          otherHits.push({ ...c, otherState: stName });
-          if (otherHits.length >= 25) break;
+          pushUnique({ ...c, otherState: stName, country });
+          crossCount++;
+          if (crossCount >= 15) break;
         }
       }
-      if (otherHits.length >= 25) break;
+      if (crossCount >= 15) break;
     }
-    return otherHits;
-  }, [country, state, cityInput]);
+
+    // Worldwide matches across all 250 countries (auto-fills Country, State, Lat/Lon & UTC)
+    for (const wc of worldSearchCities) {
+      const isDifferentCountry = wc.country && wc.country.toLowerCase() !== (country || '').toLowerCase();
+      const isDifferentState = wc.state && wc.state.toLowerCase() !== (state || '').toLowerCase();
+      pushUnique({
+        ...wc,
+        otherState: isDifferentState ? wc.state : undefined,
+        isWorldwide: Boolean(isDifferentCountry),
+      });
+      if (merged.length >= 45) break;
+    }
+
+    return merged;
+  }, [country, state, cityInput, remoteStateCities, worldSearchCities]);
 
   // Live coordinate verification status for the currently typed city
   const matchedCityObj = useMemo(() => {
-    if (!cityInput || !cityInput.trim()) return null;
-    return resolveExactCity(cityInput, country, state);
-  }, [cityInput, country, state]);
+    const q = (cityInput || '').trim();
+    if (!q) return null;
+    const low = q.toLowerCase();
+    const localExact = resolveExactCity(q, country, state);
+    if (localExact) return localExact;
+    if (lockedRemoteCity && (lockedRemoteCity.name || '').toLowerCase() === low) {
+      return {
+        ...lockedRemoteCity,
+        latDec: lockedRemoteCity.latDec !== undefined ? lockedRemoteCity.latDec : Number(lockedRemoteCity.lat),
+        lonDec: lockedRemoteCity.lonDec !== undefined ? lockedRemoteCity.lonDec : Number(lockedRemoteCity.lon),
+      };
+    }
+    const remoteExact =
+      remoteStateCities.find((c) => (c.name || '').toLowerCase() === low) ||
+      worldSearchCities.find((c) => (c.name || '').toLowerCase() === low);
+    if (remoteExact) {
+      return {
+        ...remoteExact,
+        latDec: remoteExact.latDec !== undefined ? remoteExact.latDec : Number(remoteExact.lat),
+        lonDec: remoteExact.lonDec !== undefined ? remoteExact.lonDec : Number(remoteExact.lon),
+      };
+    }
+    return null;
+  }, [cityInput, country, state, lockedRemoteCity, remoteStateCities, worldSearchCities]);
 
-  // Handle selecting a city from suggestions
+  // Handle selecting a city from suggestions or global search
   const handleSelectSuggestion = (item) => {
     const selectedCity = item.name;
     const nextState = item.otherState || item.state || state;
     const nextCountry = item.country || country;
+    const latNum = item.latDec !== undefined ? Number(item.latDec) : Number(item.lat);
+    const lonNum = item.lonDec !== undefined ? Number(item.lonDec) : Number(item.lon);
+    const tzVal = item.tz || (item.tzLabel ? String(item.tzLabel).replace(/^UTC/i, '') : '+05:30');
 
-    if (nextCountry !== country && setCountry) setCountry(nextCountry);
-    if (nextState !== state && setState) setState(nextState);
+    if (nextCountry && nextCountry !== country && setCountry) setCountry(nextCountry);
+    if (nextState !== undefined && nextState !== state && setState) setState(nextState);
     setCity(selectedCity);
     setCityInput(selectedCity);
+    setLockedRemoteCity({ ...item, latDec: latNum, lonDec: lonNum, tz: tzVal });
     setShowSuggestions(false);
 
     if (onLocationChange) {
@@ -113,9 +299,9 @@ export default function LocationHierarchyInput({
         country: nextCountry,
         state: nextState,
         city: selectedCity,
-        lat: item.latDec !== undefined ? item.latDec : item.lat,
-        lon: item.lonDec !== undefined ? item.lonDec : item.lon,
-        tz: item.tz || '+05:30'
+        lat: Number.isFinite(latNum) ? latNum : item.lat,
+        lon: Number.isFinite(lonNum) ? lonNum : item.lon,
+        tz: tzVal
       });
     }
   };
@@ -124,7 +310,11 @@ export default function LocationHierarchyInput({
   const tryAutoLockCity = () => {
     const q = (cityInput || '').trim();
     if (!q) return;
-    const exact = resolveExactCity(q, country, state);
+    const low = q.toLowerCase();
+    const exact =
+      resolveExactCity(q, country, state) ||
+      remoteStateCities.find((c) => (c.name || '').toLowerCase() === low) ||
+      worldSearchCities.find((c) => (c.name || '').toLowerCase() === low);
     if (exact) {
       handleSelectSuggestion(exact);
     }
@@ -140,7 +330,7 @@ export default function LocationHierarchyInput({
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [cityInput, country, state]);
+  }, [cityInput, country, state, remoteStateCities, worldSearchCities]);
 
   const borderFocusClass =
     theme === 'indigo'
@@ -159,10 +349,11 @@ export default function LocationHierarchyInput({
   return (
     <div ref={wrapperRef} className="space-y-2.5">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        {/* 1. Country Selection */}
+        {/* 1. Country Selection (All 250 Countries) */}
         <div>
           <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1 flex items-center gap-1">
             <Globe className={`w-3.5 h-3.5 ${accentColorClass}`} /> {labelCountry}
+            <span className="text-[10px] font-semibold text-slate-400">({worldCountries.length})</span>
           </label>
           <select
             value={country}
@@ -170,11 +361,29 @@ export default function LocationHierarchyInput({
             required={required}
             className={`w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-2.5 py-2 text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${borderFocusClass}`}
           >
-            {COUNTRIES.map(c => (
-              <option key={c.code} value={c.name}>
-                {c.name}
-              </option>
-            ))}
+            {country && !worldCountries.some(c => c.name === country) && (
+              <option value={country}>{country}</option>
+            )}
+            {worldCountries.some(c => c.isPinned) ? (
+              <>
+                <optgroup label="Popular Countries">
+                  {worldCountries.filter(c => c.isPinned).map(c => (
+                    <option key={`pin-${c.code}`} value={c.name}>{c.name}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="All Countries Worldwide (A–Z)">
+                  {worldCountries.filter(c => !c.isPinned).map(c => (
+                    <option key={c.code} value={c.name}>{c.name}</option>
+                  ))}
+                </optgroup>
+              </>
+            ) : (
+              worldCountries.map(c => (
+                <option key={c.code} value={c.name}>
+                  {c.name}
+                </option>
+              ))
+            )}
           </select>
         </div>
 
@@ -182,6 +391,7 @@ export default function LocationHierarchyInput({
         <div>
           <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1 flex items-center gap-1">
             <Building className={`w-3.5 h-3.5 ${accentColorClass}`} /> {labelState}
+            {loadingStates && <span className="text-[10px] text-amber-600">Loading...</span>}
           </label>
           {availableStates.length > 0 ? (
             <select
@@ -202,7 +412,7 @@ export default function LocationHierarchyInput({
               value={state}
               onChange={handleStateChange}
               placeholder={placeholderState}
-              required={required}
+              required={false}
               className={`w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${borderFocusClass}`}
             />
           )}
@@ -221,14 +431,19 @@ export default function LocationHierarchyInput({
               setCityInput(val);
               setCity(val);
               setShowSuggestions(true);
-              const exact = resolveExactCity(val, country, state);
+              const lowVal = val.trim().toLowerCase();
+              const exact =
+                resolveExactCity(val, country, state) ||
+                remoteStateCities.find((c) => (c.name || '').toLowerCase() === lowVal) ||
+                worldSearchCities.find((c) => (c.name || '').toLowerCase() === lowVal);
               if (exact && onLocationChange) {
+                setLockedRemoteCity(exact);
                 onLocationChange({
                   country: exact.country || country,
                   state: exact.state || state,
                   city: exact.name,
-                  lat: exact.latDec,
-                  lon: exact.lonDec,
+                  lat: exact.latDec !== undefined ? exact.latDec : exact.lat,
+                  lon: exact.lonDec !== undefined ? exact.lonDec : exact.lon,
                   tz: exact.tz || '+05:30'
                 });
               }
@@ -240,13 +455,17 @@ export default function LocationHierarchyInput({
             }}
             onKeyDown={(e) => {
               if ((e.key === 'Enter' || e.key === 'Tab') && showSuggestions && suggestions.length > 0) {
-                const exact = resolveExactCity(cityInput, country, state);
+                const lowVal = cityInput.trim().toLowerCase();
+                const exact =
+                  resolveExactCity(cityInput, country, state) ||
+                  remoteStateCities.find((c) => (c.name || '').toLowerCase() === lowVal) ||
+                  worldSearchCities.find((c) => (c.name || '').toLowerCase() === lowVal);
                 handleSelectSuggestion(exact || suggestions[0]);
                 if (e.key === 'Enter') e.preventDefault();
               }
             }}
             onFocus={() => {
-              if (cityInput.trim().length >= 1) setShowSuggestions(true);
+              if (cityInput.trim().length >= 1 || (GEO_DATA[country]?.[state] || []).length === 0) setShowSuggestions(true);
             }}
             placeholder={cityPlaceholder}
             required={required}
@@ -283,28 +502,36 @@ export default function LocationHierarchyInput({
                 <span className="text-[9px] text-slate-400">{clickToSelectLabel}</span>
               </div>
               {suggestions.map((item, idx) => {
-                const isSelected = city.toLowerCase() === item.name.toLowerCase();
+                const isSelected = city.toLowerCase() === item.name.toLowerCase() && (!item.country || item.country === country);
+                const latNum = item.latDec !== undefined ? Number(item.latDec) : Number(item.lat);
+                const subRegion = item.isWorldwide
+                  ? [item.state, item.country].filter(Boolean).join(', ')
+                  : (item.otherState || '');
                 return (
                   <button
-                    key={`${item.name}-${idx}`}
+                    key={`${item.name}-${item.state || ''}-${item.country || ''}-${idx}`}
                     type="button"
                     onClick={() => handleSelectSuggestion(item)}
-                    className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-slate-100 dark:hover:bg-stone-800 transition-colors cursor-pointer ${
+                    className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-100 dark:hover:bg-stone-800 transition-colors cursor-pointer ${
                       isSelected ? 'bg-amber-50/70 dark:bg-amber-950/30 text-slate-950 dark:text-stone-50 font-bold' : 'text-slate-800 dark:text-stone-200'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5">
-                      <MapPin className={`w-3.5 h-3.5 ${accentColorClass} shrink-0`} />
-                      <span className="font-semibold">{item.name}</span>
-                      {item.otherState && (
-                        <span className="text-[10px] text-slate-400 font-normal">
-                          ({item.otherState})
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {item.isWorldwide ? (
+                        <Globe className={`w-3.5 h-3.5 ${accentColorClass} shrink-0`} />
+                      ) : (
+                        <MapPin className={`w-3.5 h-3.5 ${accentColorClass} shrink-0`} />
+                      )}
+                      <span className="font-semibold truncate">{item.name}</span>
+                      {subRegion && (
+                        <span className={`text-[10px] truncate ${item.isWorldwide ? 'text-indigo-700 dark:text-amber-300 font-semibold' : 'text-slate-400 font-normal'}`}>
+                          ({subRegion})
                         </span>
                       )}
                     </div>
-                    {item.lat && item.lon && (
-                      <span className="text-[10px] font-mono text-slate-400">
-                        {typeof item.lat === 'number' ? `${item.lat.toFixed(2)}°N` : item.lat}
+                    {Number.isFinite(latNum) && (
+                      <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                        {Math.abs(latNum).toFixed(2)}°{latNum >= 0 ? 'N' : 'S'}
                       </span>
                     )}
                   </button>

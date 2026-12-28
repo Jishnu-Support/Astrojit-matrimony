@@ -333,7 +333,20 @@ export default function HoroscopeA4PatrikaPrint({
     },
   ];
 
-  // 13 RIGHT COLUMN FIELDS (Balanced against 14 Left Column fields; includes Mudakku & Thiri Soolam)
+  // 14 RIGHT COLUMN FIELDS (Balanced 14x14 against Left Column; includes Tamil Date, Mudakku & Tithi Shunyam)
+  const tamilDateDisplay = useMemo(() => {
+    const td = summary?.tamilDate;
+    if (!td) return '---';
+    if (typeof td === 'object') {
+      const m = isTa ? (td.monthTa || td.monthEn) : (td.monthEn || td.monthTa);
+      const y = isTa ? (td.yearTa || td.yearEn) : (td.yearEn || td.yearTa);
+      const d = td.day;
+      if (m && d != null) return y ? `${m} ${d} (${y})` : `${m} ${d}`;
+      return (isTa ? (td.ta || td.textTa) : (td.en || td.textEn)) || '---';
+    }
+    return String(td).trim() || '---';
+  }, [summary?.tamilDate, isTa]);
+
   const tithiRaw = (isTa ? summary.tithiNameTa : summary.tithiNameEn) || '---';
   const tithiDisplay = tithiRaw === '---'
     ? '---'
@@ -354,6 +367,7 @@ export default function HoroscopeA4PatrikaPrint({
     { label: isTa ? 'லக்னாதிபதி' : 'Lagna Lord', value: (isTa ? lagnaRoles.lordTa : lagnaRoles.lordEn) || '---' },
     { label: isTa ? 'ஜனன ராசி' : 'Janma Rasi', value: (isTa ? summary.rasiTa : summary.rasiEn) || '---' },
     { label: isTa ? 'ஜனன நட்சத்திரம்' : 'Janma Nakshatra', value: (isTa ? summary.nakshatraWithPadaTa : summary.nakshatraWithPadaEn) || '---' },
+    { label: isTa ? 'தமிழ் தேதி' : 'Tamil Date', value: tamilDateDisplay },
     { label: isTa ? 'திதி' : 'Tithi', value: tithiDisplay },
     { label: isTa ? 'யோகம் - கரணம்' : 'Yoga - Karana', value: (isTa ? summary.yogaKarana?.textTa : summary.yogaKarana?.textEn) || '---' },
     { label: isTa ? 'சுபர்கள்' : 'Benefics', value: (isTa ? lagnaRoles.subharTa : lagnaRoles.subharEn) || '---' },

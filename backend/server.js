@@ -15,7 +15,12 @@ const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const { readDb, writeDb, getPgStatus, initDb } = require('./db');
 const { getDailyPanchangam, calculateKundliMatch, calculateTamilPoruthams, evaluateChevvaiDosha, findMatchingNakshatrasForHoroscope } = require('./astroEngine');
-const { searchWorldCities } = require('./worldGeoSearch');
+const {
+  searchWorldCities,
+  getAllWorldCountries,
+  getWorldStatesForCountry,
+  getWorldCitiesForState,
+} = require('./worldGeoSearch');
 const { generatePanchangamMuhurthamSheet } = require('./services/panchangamSheetService');
 const { getHdfcConfig, createHdfcSession, getHdfcOrderStatus, verifyHdfcSignature } = require('./hdfcGateway');
 const {
@@ -1913,6 +1918,46 @@ app.get('/api/geo/search', (req, res) => {
   } catch (error) {
     console.error('Global geo search error:', error);
     return res.status(500).json({ error: 'Failed to search global cities' });
+  }
+});
+
+app.get('/api/geo/countries', (req, res) => {
+  try {
+    const countries = getAllWorldCountries();
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.json({ count: countries.length, countries });
+  } catch (error) {
+    console.error('Global geo countries error:', error);
+    return res.status(500).json({ error: 'Failed to load world countries' });
+  }
+});
+
+app.get('/api/geo/states', (req, res) => {
+  try {
+    const country = String(req.query.country || '').trim();
+    if (!country) return res.json({ country: '', countryCode: '', count: 0, states: [] });
+    const data = getWorldStatesForCountry(country);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.json({ ...data, count: data.states.length });
+  } catch (error) {
+    console.error('Global geo states error:', error);
+    return res.status(500).json({ error: 'Failed to load states for country' });
+  }
+});
+
+app.get('/api/geo/cities', (req, res) => {
+  try {
+    const country = String(req.query.country || '').trim();
+    const state = String(req.query.state || '').trim();
+    const q = String(req.query.q || '').trim();
+    const limit = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 80));
+    if (!country) return res.json({ country: '', state: '', count: 0, cities: [] });
+    const cities = getWorldCitiesForState(country, state, q, limit);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.json({ country, state, query: q, count: cities.length, cities });
+  } catch (error) {
+    console.error('Global geo cities error:', error);
+    return res.status(500).json({ error: 'Failed to load cities' });
   }
 });
 

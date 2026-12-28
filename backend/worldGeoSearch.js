@@ -33,6 +33,9 @@ const QUERY_ALIASES = {
   us: 'united states',
   uk: 'united kingdom',
   uae: 'united arab emirates',
+  'mexico city': 'ciudad de mexico',
+  'sao paulo': 'sao paulo',
+  'rio de janeiro': 'rio de janeiro',
 };
 
 // Standard (non-DST) UTC offsets for multi-timezone countries by state/province code
@@ -190,6 +193,9 @@ const MAJOR_WORLD_CITIES = new Set([
 
 let indexedCities = null;
 let popularCitiesCache = null;
+let countriesCatalogCache = null;
+let statesByCountryIdx = null;
+let countryMetaByIdx = [];
 let countryNameList = [];
 let countryLowerList = [];
 let countryCodeList = [];
@@ -198,14 +204,21 @@ let countryPriorityList = [];
 let stateNameList = [];
 let stateLowerList = [];
 
-function formatUtcOffsetLabel(offsetHours) {
+const PINNED_COUNTRY_ORDER = ['IN', 'US', 'GB', 'CA', 'AU', 'SG', 'MY', 'AE', 'LK', 'DE', 'FR', 'CH', 'JP'];
+const PINNED_COUNTRY_RANK = Object.fromEntries(PINNED_COUNTRY_ORDER.map((c, i) => [c, i]));
+
+function formatUtcTzSigned(offsetHours) {
   const num = Number(offsetHours);
-  if (!Number.isFinite(num)) return 'UTC+05:30';
+  if (!Number.isFinite(num)) return '+05:30';
   const sign = num >= 0 ? '+' : '-';
   const abs = Math.abs(num);
   const hrs = Math.floor(abs);
   const mins = Math.round((abs - hrs) * 60);
-  return `UTC${sign}${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+  return `${sign}${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+}
+
+function formatUtcOffsetLabel(offsetHours) {
+  return `UTC${formatUtcTzSigned(offsetHours)}`;
 }
 
 function resolveUtcOffset(countryCode, stateCode, lon, countryOffsets) {
@@ -259,6 +272,7 @@ function buildWorldCityIndex() {
   const countries = Country.getAllCountries();
   const countryIdxMap = new Map();
   const countryOffsetsByIdx = [];
+  countryMetaByIdx = [null];
   countryNameList = [''];
   countryLowerList = [''];
   countryCodeList = [''];
@@ -277,6 +291,14 @@ function buildWorldCityIndex() {
       }
     }
     const idx = countryNameList.length;
+    const cLat = parseFloat(c.latitude);
+    const cLon = parseFloat(c.longitude);
+    const defaultUtc = resolveUtcOffset(
+      c.isoCode,
+      '',
+      Number.isFinite(cLon) ? cLon : 0,
+      uniqueOffsets
+    );
     countryIdxMap.set(c.isoCode, idx);
     countryNameList.push(c.name);
     countryLowerList.push(normalizeText(c.name));
@@ -284,10 +306,19 @@ function buildWorldCityIndex() {
     countryCodeLowerList.push((c.isoCode || '').toLowerCase());
     countryPriorityList.push(PRIORITY_COUNTRY_RANK[c.isoCode] || 9);
     countryOffsetsByIdx.push(uniqueOffsets);
+    countryMetaByIdx.push({
+      code: c.isoCode,
+      name: c.name,
+      lat: Number.isFinite(cLat) ? Number(cLat.toFixed(5)) : 0,
+      lon: Number.isFinite(cLon) ? Number(cLon.toFixed(5)) : 0,
+      utcOffset: defaultUtc,
+      tz: formatUtcTzSigned(defaultUtc),
+    });
   }
 
   const states = State.getAllStates();
   const stateIdxMap = new Map();
+  statesByCountryIdx = new Map();
   stateNameList = [''];
   stateLowerList = [''];
   for (const s of states) {
@@ -295,7 +326,32 @@ function buildWorldCityIndex() {
     stateIdxMap.set(`${s.countryCode}_${s.isoCode}`, idx);
     stateNameList.push(s.name);
     stateLowerList.push(normalizeText(s.name));
+    const cIdx = countryIdxMap.get(s.countryCode) || 0;
+    if (cIdx > 0) {
+      if (!statesByCountryIdx.has(cIdx)) statesByCountryIdx.set(cIdx, []);
+      statesByCountryIdx.get(cIdx).push({ idx, name: s.name, code: s.isoCode });
+    }
   }
+  for (const [, stArr] of statesByCountryIdx.entries()) {
+    stArr.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  // Build full 250-country catalog (13 familiar top countries pinned first, then all remaining countries A-Z)
+  countriesCatalogCache = countryMetaByIdx
+    .slice(1)
+    .map((meta, i) => {
+      const cIdx = i + 1;
+      const stList = statesByCountryIdx.get(cIdx) || [];
+      const pinnedIdx = PINNED_COUNTRY_RANK[meta.code];
+      return {
+        ...meta,
+        isPinned: pinnedIdx !== undefined,
+        stateCount: stList.length,
+        _rank: pinnedIdx !== undefined ? pinnedIdx : 999,
+      };
+    })
+    .sort((a, b) => (a._rank !== b._rank ? a._rank - b._rank : a.name.localeCompare(b.name)))
+    .map(({ _rank, ...clean }) => clean);
 
   const rawCities = City.getAllCities();
   const list = new Array(rawCities.length);
@@ -384,6 +440,7 @@ function toPublicCity(item) {
   const lat = item[4];
   const lon = item[5];
   const utcOffset = item[6];
+  const tz = formatUtcTzSigned(utcOffset);
   const parts = [name, state, country].filter(Boolean);
   return {
     name,
@@ -392,10 +449,153 @@ function toPublicCity(item) {
     countryCode,
     lat,
     lon,
+    latDec: lat,
+    lonDec: lon,
     utcOffset,
-    tzLabel: formatUtcOffsetLabel(utcOffset),
+    tz,
+    tzLabel: `UTC${tz}`,
     displayName: parts.join(', '),
   };
+}
+
+function findCountryIdx(countryQuery) {
+  buildWorldCityIndex();
+  const raw = normalizeText(countryQuery);
+  if (!raw) return -1;
+  const aliased = QUERY_ALIASES[raw] || raw;
+  for (let i = 1; i < countryNameList.length; i++) {
+    if (countryLowerList[i] === aliased || countryLowerList[i] === raw || countryCodeLowerList[i] === raw) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function getAllWorldCountries() {
+  buildWorldCityIndex();
+  return countriesCatalogCache || [];
+}
+
+function getWorldStatesForCountry(countryQuery) {
+  const cIdx = findCountryIdx(countryQuery);
+  if (cIdx <= 0) return { country: countryQuery || '', countryCode: '', states: [] };
+  const stArr = statesByCountryIdx?.get(cIdx) || [];
+  // Deduplicate by state name
+  const seen = new Set();
+  const states = [];
+  for (const s of stArr) {
+    if (!seen.has(s.name)) {
+      seen.add(s.name);
+      states.push(s.name);
+    }
+  }
+  return {
+    country: countryNameList[cIdx],
+    countryCode: countryCodeList[cIdx],
+    states,
+  };
+}
+
+function getWorldCitiesForState(countryQuery, stateQuery = '', rawQuery = '', rawLimit = 80) {
+  const cities = buildWorldCityIndex();
+  const cIdx = findCountryIdx(countryQuery);
+  if (cIdx <= 0) return [];
+
+  const limit = Math.max(1, Math.min(200, parseInt(rawLimit, 10) || 80));
+  const targetStateNorm = normalizeText(stateQuery);
+  const q = normalizeText(rawQuery);
+  const aliasedQ = QUERY_ALIASES[q] || q;
+
+  // Match all state indices for this country whose normalized name equals targetStateNorm
+  const matchingStateIdxs = new Set();
+  if (targetStateNorm) {
+    const stArr = statesByCountryIdx?.get(cIdx) || [];
+    for (const s of stArr) {
+      if (normalizeText(s.name) === targetStateNorm) matchingStateIdxs.add(s.idx);
+    }
+  }
+
+  const inStateExact = [];
+  const inStatePrefix = [];
+  const inStateSub = [];
+  const otherStateHits = [];
+
+  for (let i = 0; i < cities.length; i++) {
+    const c = cities[i];
+    if (c[3] !== cIdx) continue;
+    const inTargetState = !targetStateNorm || matchingStateIdxs.size === 0 || matchingStateIdxs.has(c[2]);
+    const nl = c[1];
+
+    if (!q) {
+      if (inTargetState) {
+        inStatePrefix.push(c);
+      }
+      continue;
+    }
+
+    const isExact = nl === aliasedQ || nl === q;
+    const isPrefix = nl.startsWith(aliasedQ) || nl.startsWith(q);
+    const isSub = nl.includes(aliasedQ) || nl.includes(q);
+    if (!isExact && !isPrefix && !isSub) continue;
+
+    if (inTargetState) {
+      if (isExact) inStateExact.push(c);
+      else if (isPrefix) inStatePrefix.push(c);
+      else inStateSub.push(c);
+    } else if (otherStateHits.length < 40) {
+      otherStateHits.push(c);
+    }
+  }
+
+  const sortByImportance = (arr) => arr.sort((a, b) => {
+    if (a[7] !== b[7]) return a[7] - b[7];
+    return a[0].localeCompare(b[0]);
+  });
+
+  sortByImportance(inStateExact);
+  sortByImportance(inStatePrefix);
+  sortByImportance(inStateSub);
+  sortByImportance(otherStateHits);
+
+  const primary = [...inStateExact, ...inStatePrefix, ...inStateSub];
+  const combined = primary.length > 0 ? primary : otherStateHits;
+
+  const deduped = [];
+  const seen = new Set();
+  for (let i = 0; i < combined.length && deduped.length < limit; i++) {
+    const c = combined[i];
+    const key = `${c[1]}|${c[2]}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const pub = toPublicCity(c);
+    if (primary.length === 0 && targetStateNorm && pub.state && normalizeText(pub.state) !== targetStateNorm) {
+      pub.otherState = pub.state;
+    }
+    deduped.push(pub);
+  }
+
+  // Fallback to country centroid for tiny island nations / territories with 0 listed cities
+  if (deduped.length === 0 && !q) {
+    const meta = countryMetaByIdx[cIdx];
+    if (meta) {
+      deduped.push({
+        name: meta.name,
+        state: stateQuery || meta.name,
+        country: meta.name,
+        countryCode: meta.code,
+        lat: meta.lat,
+        lon: meta.lon,
+        latDec: meta.lat,
+        lonDec: meta.lon,
+        utcOffset: meta.utcOffset,
+        tz: meta.tz,
+        tzLabel: `UTC${meta.tz}`,
+        displayName: meta.name,
+      });
+    }
+  }
+
+  return deduped;
 }
 
 function searchWorldCities(rawQuery, rawLimit = 25) {
@@ -485,5 +685,9 @@ function searchWorldCities(rawQuery, rawLimit = 25) {
 
 module.exports = {
   searchWorldCities,
+  getAllWorldCountries,
+  getWorldStatesForCountry,
+  getWorldCitiesForState,
   formatUtcOffsetLabel,
+  formatUtcTzSigned,
 };

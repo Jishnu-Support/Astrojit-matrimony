@@ -66,10 +66,29 @@ export default function BirthDetailsIntakeCard({
   const [showDropdown, setShowDropdown] = useState(false);
   const searchBoxRef = useRef(null);
 
-  // City search autocomplete state
+  // City search autocomplete state + Worldwide 250-country cascading geo state
   const [cityInput, setCityInput] = useState(clientData.city || 'Hosur');
   const [showCityDropdown, setShowCityDropdown] = useState(false);
+  const [worldCountries, setWorldCountries] = useState(COUNTRIES);
+  const [remoteStates, setRemoteStates] = useState([]);
+  const [loadingStates, setLoadingStates] = useState(false);
+  const [remoteStateCities, setRemoteStateCities] = useState([]);
+  const [worldSearchCities, setWorldSearchCities] = useState([]);
+  const [loadingCities, setLoadingCities] = useState(false);
   const cityBoxRef = useRef(null);
+
+  // Hydrate full 250-country list from backend (cached globally across app)
+  useEffect(() => {
+    let active = true;
+    API.getWorldCountries()
+      .then((list) => {
+        if (active && Array.isArray(list) && list.length > 0) {
+          setWorldCountries(list);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   // Sync internal city input when clientData.city changes externally
   useEffect(() => {
@@ -199,48 +218,180 @@ export default function BirthDetailsIntakeCard({
     ? clientData.state.name || 'Tamil Nadu'
     : (clientData.state || 'Tamil Nadu');
 
-  // Country, State, City cascading lists
-  const availableStates = useMemo(() => {
-    return Object.keys(GEO_DATA[currentCountry] || {});
+  const formatTzForIntake = (tzStr, utcOffsetNum) => {
+    if (tzStr && typeof tzStr === 'string') {
+      const cleaned = tzStr.replace(/^UTC/i, '').trim();
+      return `${cleaned.startsWith('+') ? cleaned.slice(1) : cleaned} UTC`;
+    }
+    if (Number.isFinite(Number(utcOffsetNum))) {
+      const num = Number(utcOffsetNum);
+      const sign = num < 0 ? '-' : '';
+      const abs = Math.abs(num);
+      const hrs = Math.floor(abs);
+      const mins = Math.round((abs - hrs) * 60);
+      return `${sign}${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')} UTC`;
+    }
+    return '05:30 UTC';
+  };
+
+  // Load states for any of the 250 countries when not present in local 13-country GEO_DATA
+  useEffect(() => {
+    const localStates = Object.keys(GEO_DATA[currentCountry] || {});
+    if (!currentCountry || localStates.length > 0) {
+      setRemoteStates([]);
+      setLoadingStates(false);
+      return;
+    }
+    let active = true;
+    setLoadingStates(true);
+    API.getWorldStates(currentCountry)
+      .then((states) => {
+        if (active) setRemoteStates(Array.isArray(states) ? states : []);
+      })
+      .catch(() => {
+        if (active) setRemoteStates([]);
+      })
+      .finally(() => {
+        if (active) setLoadingStates(false);
+      });
+    return () => { active = false; };
   }, [currentCountry]);
 
-  const availableCities = useMemo(() => {
-    return GEO_DATA[currentCountry]?.[currentState] || [];
-  }, [currentCountry, currentState]);
+  // Country, State, City cascading lists (local 13 countries instant + 237 more countries via backend)
+  const availableStates = useMemo(() => {
+    const local = Object.keys(GEO_DATA[currentCountry] || {});
+    const base = local.length > 0 ? local : remoteStates;
+    if (currentState && !base.includes(currentState)) {
+      return [currentState, ...base];
+    }
+    return base;
+  }, [currentCountry, remoteStates, currentState]);
 
-  // Instant Letter-by-Letter city matching with smart cross-state fallback
+  // Fetch cities from backend for non-local countries (or when local state has no match for typed query)
+  useEffect(() => {
+    if (!currentCountry) {
+      setRemoteStateCities([]);
+      return;
+    }
+    const localStateCities = GEO_DATA[currentCountry]?.[currentState] || [];
+    const q = (cityInput || '').trim();
+    const needsRemote = localStateCities.length === 0 || (showCityDropdown && q.length >= 2 && !localStateCities.some(c => (c.name || '').toLowerCase().includes(q.toLowerCase())));
+    if (!needsRemote) {
+      setRemoteStateCities([]);
+      setLoadingCities(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setLoadingCities(true);
+      API.getWorldCities(currentCountry, currentState, q, 80, controller.signal)
+        .then((cities) => {
+          if (!controller.signal.aborted) {
+            setRemoteStateCities(Array.isArray(cities) ? cities : []);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingCities(false);
+        });
+    }, q ? 140 : 20);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [currentCountry, currentState, cityInput, showCityDropdown]);
+
+  // Worldwide city search directly wired into the City / Place box (all 250 countries, 148,000+ cities)
+  useEffect(() => {
+    const q = (cityInput || '').trim();
+    if (!showCityDropdown || q.length < 2) {
+      setWorldSearchCities([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setLoadingCities(true);
+      API.searchGlobalCities(q, 25, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted && Array.isArray(res?.cities)) {
+            setWorldSearchCities(res.cities);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingCities(false);
+        });
+    }, 160);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [cityInput, showCityDropdown]);
+
+  const availableCities = useMemo(() => {
+    const local = GEO_DATA[currentCountry]?.[currentState] || [];
+    return local.length > 0 ? local : remoteStateCities;
+  }, [currentCountry, currentState, remoteStateCities]);
+
+  // 3-Tier City Suggestions inside City / Place:
+  // 1) Current Country + State -> 2) Other States in Same Country -> 3) Worldwide Matches (250 Countries)
   const citySuggestions = useMemo(() => {
     const q = (cityInput || '').trim().toLowerCase();
     const stateCities = GEO_DATA[currentCountry]?.[currentState] || [];
 
-    // If query is empty, show top 30 cities for current state
+    // Empty query: show cities in the currently selected Country & State
     if (!q) {
-      return stateCities.slice(0, 30);
+      return (stateCities.length > 0 ? stateCities : remoteStateCities).slice(0, 40);
     }
 
-    // 1. Cities in current state starting with query letter(s)
-    const startsInState = stateCities.filter(c => (c.name || '').toLowerCase().startsWith(q));
-    // 2. Cities in current state containing query letter(s)
-    const containsInState = stateCities.filter(c => !(c.name || '').toLowerCase().startsWith(q) && (c.name || '').toLowerCase().includes(q));
-    const inState = [...startsInState, ...containsInState];
-    if (inState.length > 0) return inState.slice(0, 100);
+    const merged = [];
+    const seen = new Set();
+    const pushUnique = (item) => {
+      const key = `${String(item.name || '').toLowerCase()}|${String(item.otherState || item.state || currentState || '').toLowerCase()}|${String(item.country || currentCountry || '').toLowerCase()}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      merged.push(item);
+    };
 
-    // 3. Smart cross-state fallback if user forgot to change State dropdown
-    const otherHits = [];
+    // Tier 1: Matching cities in selected Country + State
+    if (stateCities.length > 0) {
+      const startsInState = stateCities.filter(c => (c.name || '').toLowerCase().startsWith(q));
+      const containsInState = stateCities.filter(c => !(c.name || '').toLowerCase().startsWith(q) && (c.name || '').toLowerCase().includes(q));
+      [...startsInState, ...containsInState].slice(0, 30).forEach(pushUnique);
+    } else {
+      remoteStateCities.slice(0, 30).forEach(pushUnique);
+    }
+
+    // Tier 2: Cross-state matches in selected Country (if user typed a city from another state)
     const allStates = GEO_DATA[currentCountry] || {};
+    let crossCount = 0;
     for (const [stName, cities] of Object.entries(allStates)) {
       if (stName === currentState) continue;
       for (const c of cities) {
         const low = (c.name || '').toLowerCase();
         if (low.startsWith(q) || low.includes(q)) {
-          otherHits.push({ ...c, otherState: stName });
-          if (otherHits.length >= 30) break;
+          pushUnique({ ...c, otherState: stName, country: currentCountry });
+          crossCount++;
+          if (crossCount >= 15) break;
         }
       }
-      if (otherHits.length >= 30) break;
+      if (crossCount >= 15) break;
     }
-    return otherHits;
-  }, [cityInput, currentCountry, currentState]);
+
+    // Tier 3: Worldwide matches across ALL 250 countries (auto-fills Country, State, Lat/Lon & UTC)
+    for (const wc of worldSearchCities) {
+      const isDifferentCountry = wc.country && wc.country.toLowerCase() !== (currentCountry || '').toLowerCase();
+      const isDifferentState = wc.state && wc.state.toLowerCase() !== (currentState || '').toLowerCase();
+      pushUnique({
+        ...wc,
+        otherState: isDifferentState ? wc.state : undefined,
+        isWorldwide: Boolean(isDifferentCountry),
+      });
+      if (merged.length >= 60) break;
+    }
+
+    return merged;
+  }, [cityInput, currentCountry, currentState, remoteStateCities, worldSearchCities]);
 
   const hasValidCoords = Boolean(
     clientData.lat !== '' &&
@@ -361,7 +512,7 @@ export default function BirthDetailsIntakeCard({
     setTimeout(() => setActionFeedback(null), 4000);
   };
 
-  const handleCountryChange = (cName) => {
+  const handleCountryChange = async (cName) => {
     if (!cName) {
       updateFields({
         country: '',
@@ -374,23 +525,62 @@ export default function BirthDetailsIntakeCard({
       setCityInput('');
       return;
     }
-    const states = Object.keys(GEO_DATA[cName] || {});
-    const firstState = states[0] || '';
-    const cities = GEO_DATA[cName]?.[firstState] || [];
-    const firstCity = cities[0];
+    const localStates = Object.keys(GEO_DATA[cName] || {});
+    if (localStates.length > 0) {
+      const countryMeta = COUNTRIES.find(c => c.name === cName);
+      const firstState = (countryMeta?.defaultState && localStates.includes(countryMeta.defaultState))
+        ? countryMeta.defaultState
+        : localStates[0];
+      const cities = GEO_DATA[cName]?.[firstState] || [];
+      const firstCity = (countryMeta?.defaultCity && cities.find(c => c.name === countryMeta.defaultCity)) || cities[0];
 
-    setCityInput(firstCity ? firstCity.name : '');
+      setCityInput(firstCity ? firstCity.name : '');
+      updateFields({
+        country: cName,
+        state: firstState,
+        city: firstCity ? firstCity.name : '',
+        lat: firstCity ? firstCity.latDec : '',
+        lon: firstCity ? firstCity.lonDec : '',
+        utcOffset: firstCity ? formatTzForIntake(firstCity.tz, firstCity.utcOffset) : '05:30 UTC'
+      });
+      return;
+    }
+
+    // Worldwide 250-country path via backend API
+    const meta = worldCountries.find(c => c.name === cName);
+    setCityInput('');
     updateFields({
       country: cName,
-      state: firstState,
-      city: firstCity ? firstCity.name : '',
-      lat: firstCity ? firstCity.latDec : '',
-      lon: firstCity ? firstCity.lonDec : '',
-      utcOffset: firstCity && firstCity.tz ? `${firstCity.tz.startsWith('+') ? firstCity.tz.slice(1) : firstCity.tz} UTC` : '05:30 UTC'
+      state: '',
+      city: '',
+      lat: meta?.lat ?? '',
+      lon: meta?.lon ?? '',
+      utcOffset: meta ? formatTzForIntake(meta.tz, meta.utcOffset) : '00:00 UTC'
     });
+    try {
+      const states = await API.getWorldStates(cName);
+      const firstState = states[0] || '';
+      const cities = await API.getWorldCities(cName, firstState, '', 40);
+      const firstCity = cities[0] || null;
+      setRemoteStates(states);
+      setRemoteStateCities(cities);
+      setCityInput(firstCity ? firstCity.name : '');
+      updateFields({
+        country: cName,
+        state: firstState || firstCity?.state || '',
+        city: firstCity ? firstCity.name : '',
+        lat: firstCity ? firstCity.latDec : (meta?.lat ?? ''),
+        lon: firstCity ? firstCity.lonDec : (meta?.lon ?? ''),
+        utcOffset: firstCity
+          ? formatTzForIntake(firstCity.tz, firstCity.utcOffset)
+          : (meta ? formatTzForIntake(meta.tz, meta.utcOffset) : '00:00 UTC')
+      });
+    } catch {
+      // keep country centroid fallback
+    }
   };
 
-  const handleStateChange = (sName) => {
+  const handleStateChange = async (sName) => {
     if (!sName) {
       updateFields({
         state: '',
@@ -402,17 +592,37 @@ export default function BirthDetailsIntakeCard({
       setCityInput('');
       return;
     }
-    const cities = GEO_DATA[clientData.country]?.[sName] || [];
-    const firstCity = cities[0];
+    const localCities = GEO_DATA[currentCountry]?.[sName] || [];
+    if (localCities.length > 0) {
+      const firstCity = localCities[0];
+      setCityInput(firstCity ? firstCity.name : '');
+      updateFields({
+        state: sName,
+        city: firstCity ? firstCity.name : '',
+        lat: firstCity ? firstCity.latDec : clientData.lat,
+        lon: firstCity ? firstCity.lonDec : clientData.lon,
+        utcOffset: firstCity ? formatTzForIntake(firstCity.tz, firstCity.utcOffset) : clientData.utcOffset
+      });
+      return;
+    }
 
-    setCityInput(firstCity ? firstCity.name : '');
-    updateFields({
-      state: sName,
-      city: firstCity ? firstCity.name : '',
-      lat: firstCity ? firstCity.latDec : clientData.lat,
-      lon: firstCity ? firstCity.lonDec : clientData.lon,
-      utcOffset: firstCity && firstCity.tz ? `${firstCity.tz.startsWith('+') ? firstCity.tz.slice(1) : firstCity.tz} UTC` : clientData.utcOffset
-    });
+    setCityInput('');
+    updateFields({ state: sName, city: '' });
+    try {
+      const cities = await API.getWorldCities(currentCountry, sName, '', 40);
+      setRemoteStateCities(cities);
+      const firstCity = cities[0] || null;
+      setCityInput(firstCity ? firstCity.name : '');
+      updateFields({
+        state: sName,
+        city: firstCity ? firstCity.name : '',
+        lat: firstCity ? firstCity.latDec : clientData.lat,
+        lon: firstCity ? firstCity.lonDec : clientData.lon,
+        utcOffset: firstCity ? formatTzForIntake(firstCity.tz, firstCity.utcOffset) : clientData.utcOffset
+      });
+    } catch {
+      // ignore
+    }
   };
 
   const handleSelectCitySuggestion = (c) => {
@@ -422,7 +632,7 @@ export default function BirthDetailsIntakeCard({
 
     const latVal = c.latDec !== undefined ? c.latDec : c.lat;
     const lonVal = c.lonDec !== undefined ? c.lonDec : c.lon;
-    const tzVal = c.tz ? `${c.tz.startsWith('+') ? c.tz.slice(1) : c.tz} UTC` : '05:30 UTC';
+    const tzVal = formatTzForIntake(c.tz || c.tzLabel, c.utcOffset);
 
     setCityInput(cityName);
     setShowCityDropdown(false);
@@ -441,7 +651,11 @@ export default function BirthDetailsIntakeCard({
   const tryAutoLockCity = () => {
     const q = (cityInput || '').trim();
     if (!q) return null;
-    const exact = resolveExactCity(q, currentCountry, currentState);
+    const low = q.toLowerCase();
+    const exact =
+      resolveExactCity(q, currentCountry, currentState) ||
+      remoteStateCities.find((c) => (c.name || '').toLowerCase() === low) ||
+      worldSearchCities.find((c) => (c.name || '').toLowerCase() === low);
     if (exact) {
       handleSelectCitySuggestion(exact);
       return exact;
@@ -1283,13 +1497,16 @@ Shubham Bhavatu! 🙏`;
           </div>
         </div>
 
-        {/* ROW 2: Country, State, City/Place */}
+        {/* ROW 2: Country (All 250 Countries), State, City/Place (with integrated Worldwide Search) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Country */}
           <div>
             <label className="block font-bold mb-1 opacity-90 text-stone-800 dark:text-stone-200">
               <Globe className="w-3.5 h-3.5 inline mr-1 text-[#7A1A22] dark:text-amber-400" />
               {isTa ? 'நாடு' : 'Country'}
+              <span className="ml-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                ({worldCountries.length})
+              </span>
             </label>
             <select
               value={currentCountry}
@@ -1297,15 +1514,33 @@ Shubham Bhavatu! 🙏`;
               className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none"
             >
               <option value="">{isTa ? '-- நாடு தேர்ந்தெடுக்கவும் --' : '-- Select Country --'}</option>
-              {COUNTRIES.map(c => {
-                const cName = typeof c === 'object' && c !== null ? c.name : c;
-                const cCode = typeof c === 'object' && c !== null ? c.code : c;
-                return (
-                  <option key={cCode || cName} value={cName}>
-                    {cName}
-                  </option>
-                );
-              })}
+              {currentCountry && !worldCountries.some(c => (c.name || c) === currentCountry) && (
+                <option value={currentCountry}>{currentCountry}</option>
+              )}
+              {worldCountries.some(c => c.isPinned) ? (
+                <>
+                  <optgroup label={isTa ? 'முக்கிய நாடுகள்' : 'Popular Countries'}>
+                    {worldCountries.filter(c => c.isPinned).map(c => (
+                      <option key={`pin-${c.code || c.name}`} value={c.name}>{c.name}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={isTa ? 'அனைத்து நாடுகள் (A–Z)' : 'All Countries Worldwide (A–Z)'}>
+                    {worldCountries.filter(c => !c.isPinned).map(c => (
+                      <option key={c.code || c.name} value={c.name}>{c.name}</option>
+                    ))}
+                  </optgroup>
+                </>
+              ) : (
+                worldCountries.map(c => {
+                  const cName = typeof c === 'object' && c !== null ? c.name : c;
+                  const cCode = typeof c === 'object' && c !== null ? c.code : c;
+                  return (
+                    <option key={cCode || cName} value={cName}>
+                      {cName}
+                    </option>
+                  );
+                })
+              )}
             </select>
           </div>
 
@@ -1313,14 +1548,23 @@ Shubham Bhavatu! 🙏`;
           <div>
             <label className="block font-bold mb-1 opacity-90 text-stone-800 dark:text-stone-200">
               <Building className="w-3.5 h-3.5 inline mr-1 text-[#7A1A22] dark:text-amber-400" />
-              {isTa ? 'மாநிலம்' : 'State'}
+              {isTa ? 'மாநிலம்' : 'State / Province'}
+              {loadingStates && (
+                <span className="ml-1.5 text-[10px] text-amber-600 font-semibold">
+                  {isTa ? 'ஏற்றுகிறது...' : 'Loading...'}
+                </span>
+              )}
             </label>
             <select
               value={currentState}
               onChange={e => handleStateChange(e.target.value)}
               className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none"
             >
-              <option value="">{isTa ? '-- மாநிலம் தேர்ந்தெடுக்கவும் --' : '-- Select State --'}</option>
+              <option value="">
+                {availableStates.length === 0 && !loadingStates
+                  ? (isTa ? '-- மாநிலம் இல்லை (அனைத்து ஊர்கள்) --' : '-- All Regions / Cities --')
+                  : (isTa ? '-- மாநிலம் தேர்ந்தெடுக்கவும் --' : '-- Select State --')}
+              </option>
               {availableStates.map(s => {
                 const sName = typeof s === 'object' && s !== null ? s.name || String(s) : s;
                 return (
@@ -1340,9 +1584,9 @@ Shubham Bhavatu! 🙏`;
                 {isTa ? 'பிறந்த இடம்' : 'City / Place'}
                 <span className="text-rose-600 dark:text-rose-400 ml-0.5">*</span>
               </label>
-              {showCityDropdown && citySuggestions.length > 0 && (
+              {showCityDropdown && (citySuggestions.length > 0 || loadingCities) && (
                 <span className="text-[10px] text-amber-700 dark:text-amber-400 font-bold">
-                  {citySuggestions.length} {isTa ? 'ஊர்கள்' : 'cities'}
+                  {loadingCities ? (isTa ? 'தேடுகிறது...' : 'Searching...') : `${citySuggestions.length} ${isTa ? 'ஊர்கள்' : 'cities'}`}
                 </span>
               )}
             </div>
@@ -1357,16 +1601,20 @@ Shubham Bhavatu! 🙏`;
                   setCityInput(val);
                   setShowCityDropdown(true);
 
-                  // Check exact match across current state & all states in country
-                  const exact = resolveExactCity(val, currentCountry, currentState);
+                  // Check exact match across local GEO_DATA, current state cities, or worldwide matches
+                  const lowVal = val.trim().toLowerCase();
+                  const exact =
+                    resolveExactCity(val, currentCountry, currentState) ||
+                    remoteStateCities.find((c) => (c.name || '').toLowerCase() === lowVal) ||
+                    worldSearchCities.find((c) => (c.name || '').toLowerCase() === lowVal);
                   if (exact) {
-                    const tzVal = exact.tz ? `${exact.tz.startsWith('+') ? exact.tz.slice(1) : exact.tz} UTC` : (clientData.utcOffset || '05:30 UTC');
+                    const tzVal = formatTzForIntake(exact.tz || exact.tzLabel, exact.utcOffset);
                     updateFields({
                       country: exact.country || currentCountry,
                       state: exact.state || currentState,
                       city: exact.name,
-                      lat: exact.latDec,
-                      lon: exact.lonDec,
+                      lat: exact.latDec !== undefined ? exact.latDec : exact.lat,
+                      lon: exact.lonDec !== undefined ? exact.lonDec : exact.lon,
                       utcOffset: tzVal
                     });
                   } else {
@@ -1381,13 +1629,17 @@ Shubham Bhavatu! 🙏`;
                 }}
                 onKeyDown={e => {
                   if ((e.key === 'Enter' || e.key === 'Tab') && showCityDropdown && citySuggestions.length > 0) {
-                    const exact = resolveExactCity(cityInput, currentCountry, currentState);
+                    const lowVal = cityInput.trim().toLowerCase();
+                    const exact =
+                      resolveExactCity(cityInput, currentCountry, currentState) ||
+                      remoteStateCities.find((c) => (c.name || '').toLowerCase() === lowVal) ||
+                      worldSearchCities.find((c) => (c.name || '').toLowerCase() === lowVal);
                     handleSelectCitySuggestion(exact || citySuggestions[0]);
                     if (e.key === 'Enter') e.preventDefault();
                   }
                 }}
                 onFocus={() => setShowCityDropdown(true)}
-                placeholder={isTa ? 'ஊர் பெயர் தட்டச்சு செய்க (எ.கா. S, M, C, H...)' : 'Type city name (e.g. S, M, C, H...)'}
+                placeholder={isTa ? 'உலகின் எந்த ஊரையும் தேடுங்கள் (எ.கா. Hosur, Doha, London, São Paulo)...' : 'Search any city worldwide (e.g. Hosur, Doha, London, São Paulo)...'}
                 className={`w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border rounded-xl px-3 py-2 pr-8 text-xs font-semibold focus:outline-none shadow-2xs ${
                   cityInput.trim() && !hasValidCoords
                     ? 'border-amber-500 dark:border-amber-500 focus:border-amber-600'
@@ -1418,8 +1670,11 @@ Shubham Bhavatu! 🙏`;
                 <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
                   <CheckCircle className="w-3 h-3 shrink-0" />
                   <span className="truncate">
-                    {isTa ? 'அட்சாம்சம் உறுதி:' : 'Coordinates locked:'}{' '}
-                    {parseCoordinateToDec(clientData.lat, 0).toFixed(4)}°N, {parseCoordinateToDec(clientData.lon, 0).toFixed(4)}°E
+                    {(() => {
+                      const latD = parseCoordinateToDec(clientData.lat, 0);
+                      const lonD = parseCoordinateToDec(clientData.lon, 0);
+                      return `${isTa ? 'அட்சாம்சம் உறுதி:' : 'Coordinates locked:'} ${Math.abs(latD).toFixed(4)}°${latD >= 0 ? 'N' : 'S'}, ${Math.abs(lonD).toFixed(4)}°${lonD >= 0 ? 'E' : 'W'}`;
+                    })()}
                   </span>
                 </div>
               ) : (
@@ -1448,29 +1703,40 @@ Shubham Bhavatu! 🙏`;
                   </span>
                 </div>
                 {citySuggestions.map((item, idx) => {
-                  const isSelected = (clientData.city || '').toLowerCase() === item.name.toLowerCase();
+                  const isSelected = (clientData.city || '').toLowerCase() === item.name.toLowerCase() && (!item.country || item.country === currentCountry);
+                  const latNum = item.latDec !== undefined ? Number(item.latDec) : Number(item.lat);
+                  const lonNum = item.lonDec !== undefined ? Number(item.lonDec) : Number(item.lon);
+                  const subRegion = item.isWorldwide
+                    ? [item.state, item.country].filter(Boolean).join(', ')
+                    : (item.otherState || '');
                   return (
                     <button
-                      key={`${item.name}-${idx}`}
+                      key={`${item.name}-${item.state || ''}-${item.country || ''}-${idx}`}
                       type="button"
                       onClick={() => handleSelectCitySuggestion(item)}
-                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-amber-50/80 dark:hover:bg-stone-800 transition-colors cursor-pointer ${
+                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-amber-50/80 dark:hover:bg-stone-800 transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-amber-100/70 dark:bg-amber-900/30 font-bold text-stone-950 dark:text-stone-100'
                           : 'text-stone-800 dark:text-stone-200'
                       }`}
                     >
-                      <div className="flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-[#7A1A22] dark:text-amber-400 shrink-0" />
-                        <span className="font-semibold">{item.name}</span>
-                        {item.otherState && (
-                          <span className="text-[10px] text-amber-700 dark:text-amber-400 font-normal">
-                            ({item.otherState})
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {item.isWorldwide ? (
+                          <Globe className="w-3.5 h-3.5 text-indigo-600 dark:text-amber-400 shrink-0" />
+                        ) : (
+                          <MapPin className="w-3.5 h-3.5 text-[#7A1A22] dark:text-amber-400 shrink-0" />
+                        )}
+                        <span className="font-semibold truncate">{item.name}</span>
+                        {subRegion && (
+                          <span className={`text-[10px] truncate font-normal ${item.isWorldwide ? 'text-indigo-700 dark:text-amber-300 font-semibold' : 'text-amber-700 dark:text-amber-400'}`}>
+                            ({subRegion})
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] font-mono text-stone-500 dark:text-stone-400">
-                        ({typeof item.latDec === 'number' ? item.latDec.toFixed(4) : item.lat}°, {typeof item.lonDec === 'number' ? item.lonDec.toFixed(4) : item.lon}°)
+                      <span className="text-[10px] font-mono text-stone-500 dark:text-stone-400 shrink-0">
+                        {Number.isFinite(latNum) && Number.isFinite(lonNum)
+                          ? `${Math.abs(latNum).toFixed(2)}°${latNum >= 0 ? 'N' : 'S'}, ${Math.abs(lonNum).toFixed(2)}°${lonNum >= 0 ? 'E' : 'W'}`
+                          : ''}
                       </span>
                     </button>
                   );
