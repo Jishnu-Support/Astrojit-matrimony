@@ -76,6 +76,16 @@ export default function BirthDetailsIntakeCard({
   const [worldSearchCities, setWorldSearchCities] = useState([]);
   const [loadingCities, setLoadingCities] = useState(false);
   const cityBoxRef = useRef(null);
+  const cityBlurTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (cityBlurTimerRef.current) {
+        clearTimeout(cityBlurTimerRef.current);
+        cityBlurTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Hydrate full 250-country list from backend (cached globally across app)
   useEffect(() => {
@@ -1623,7 +1633,9 @@ Shubham Bhavatu! 🙏`;
                   }
                 }}
                 onBlur={() => {
-                  setTimeout(() => {
+                  if (cityBlurTimerRef.current) clearTimeout(cityBlurTimerRef.current);
+                  cityBlurTimerRef.current = setTimeout(() => {
+                    cityBlurTimerRef.current = null;
                     tryAutoLockCity();
                   }, 150);
                 }}

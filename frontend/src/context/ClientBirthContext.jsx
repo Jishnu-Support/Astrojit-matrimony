@@ -75,13 +75,20 @@ function clearAllBirthSessionStorage() {
   }
 }
 
-export function ClientBirthProvider({ children }) {
-  const { user, role } = useAuth();
-  const authIdentity = user && role
+export function getAuthIdentity(user, role) {
+  return user && role
     ? `${role}:${user.id || user.mobile || user.email || user.username || 'user'}`
     : null;
+}
+
+export function ClientBirthProvider({ children }) {
+  const { user, role, loading: authLoading } = useAuth();
+  const authIdentity = getAuthIdentity(user, role);
   const storageKey = authIdentity ? `${STORAGE_KEY_PREFIX}_${authIdentity}` : null;
   const prevIdentityRef = useRef(authIdentity);
+  // Tracks which authIdentity owns the current clientData state so Effect #2 can never
+  // write stale data from a previous account into a new account's sessionStorage key.
+  const committedIdentityRef = useRef(authIdentity);
 
   // Load initial state from account-scoped sessionStorage ONLY if authenticated
   const [clientData, setClientData] = useState(() => {
@@ -118,7 +125,10 @@ export function ClientBirthProvider({ children }) {
     if (prevIdentityRef.current !== authIdentity) {
       prevIdentityRef.current = authIdentity;
       if (!authIdentity) {
-        clearAllBirthSessionStorage();
+        committedIdentityRef.current = null;
+        if (!authLoading) {
+          clearAllBirthSessionStorage();
+        }
         setClientData(DEFAULT_CLIENT_DATA);
         setCalcKey((k) => k + 1);
       } else {
@@ -135,17 +145,24 @@ export function ClientBirthProvider({ children }) {
         } catch (e) {
           restored = DEFAULT_CLIENT_DATA;
         }
+        committedIdentityRef.current = null;
         setClientData(restored);
         setCalcKey((k) => k + 1);
       }
     }
-  }, [authIdentity, storageKey]);
+  }, [authIdentity, storageKey, authLoading]);
 
-  // Synchronize clientData into account-scoped sessionStorage only while authenticated
+  // Mark clientData as owned by the active authIdentity after the reset render commits
   useEffect(() => {
+    if (authIdentity && committedIdentityRef.current !== authIdentity) {
+      committedIdentityRef.current = authIdentity;
+      return;
+    }
     try {
       if (!storageKey) {
-        clearAllBirthSessionStorage();
+        if (!authLoading) {
+          clearAllBirthSessionStorage();
+        }
         return;
       }
       if (clientData.name || clientData.dob) {
@@ -156,7 +173,7 @@ export function ClientBirthProvider({ children }) {
     } catch (e) {
       // ignore
     }
-  }, [clientData, storageKey]);
+  }, [clientData, storageKey, authIdentity, authLoading]);
 
   // Compute activeBirthData for Thirukanitha Engine whenever clientData or calcKey updates
   const activeBirthData = useMemo(() => {

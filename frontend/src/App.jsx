@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { ClientBirthProvider } from './context/ClientBirthContext';
+import { ClientBirthProvider, getAuthIdentity } from './context/ClientBirthContext';
 import { LanguageProvider, useLang } from './i18n';
 import Navbar from './components/Navbar';
 import Logo from './components/Logo';
@@ -415,15 +415,25 @@ class ErrorBoundary extends React.Component {
   }
 }
 
+function ScopedClientBirthProvider({ children }) {
+  const { user, role } = useAuth();
+  const authKey = getAuthIdentity(user, role) || 'guest';
+  return (
+    <ClientBirthProvider key={authKey}>
+      {children}
+    </ClientBirthProvider>
+  );
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
         <LanguageProvider>
           <AuthProvider>
-            <ClientBirthProvider>
+            <ScopedClientBirthProvider>
               <AppContent />
-            </ClientBirthProvider>
+            </ScopedClientBirthProvider>
           </AuthProvider>
         </LanguageProvider>
       </ThemeProvider>

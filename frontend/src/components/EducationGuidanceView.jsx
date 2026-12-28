@@ -281,10 +281,15 @@ export default function EducationGuidanceView({ horoscope, birthData, lang = 'en
     const houseLord = (h) => SIGN_LORDS[houseRasi(h)];
     const houseOfRasi = (r) => ((r - lagnaRasi + 12) % 12) + 1;
 
-    const savArray = horoscope.ashtakavarga?.sav || horoscope.ashtakavarga?.sarvashtakavarga || [];
+    const savArray =
+      horoscope.ashtakavarga?.savPoints ||
+      horoscope.ashtakavarga?.sav ||
+      horoscope.ashtakavarga?.sarvashtakavarga ||
+      horoscope.ashtakavarga?.totals ||
+      [];
     const getSavBindus = (rasiIdx) => {
-      const val = savArray[rasiIdx];
-      return typeof val === 'number' ? val : 28;
+      const num = Number(savArray[rasiIdx]);
+      return Number.isFinite(num) && num > 0 ? num : 28;
     };
 
     const dignityScore = (p) => {
