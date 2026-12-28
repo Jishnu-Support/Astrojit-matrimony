@@ -17,6 +17,40 @@ import MarriageBiodataModal from './MarriageBiodataModal';
 import AdBannerSlot from './AdBannerSlot';
 import AstrologerConsultationModal from './AstrologerConsultationModal';
 import GlobalCitySearchInput from './GlobalCitySearchInput';
+import LocationHierarchyInput from './LocationHierarchyInput';
+import { SelectOrOther, MultiSelectChips } from './MatrimonySelectControls';
+import {
+  HEIGHT_OPTIONS,
+  WEIGHT_OPTIONS,
+  AGE_OPTIONS,
+  SIBLING_COUNT_OPTIONS,
+  BLOOD_GROUP_OPTIONS,
+  MOTHER_TONGUE_OPTIONS,
+  RELIGION_OPTIONS,
+  CASTE_GROUPS,
+  SUB_CASTE_BY_CASTE,
+  GENERIC_SUB_CASTE_OPTIONS,
+  GOTRA_OPTIONS,
+  KULAM_OPTIONS,
+  KULADEIVAM_OPTIONS,
+  QUALIFICATION_GROUPS,
+  DEGREE_SPECIALIZATION_OPTIONS,
+  OCCUPATION_GROUPS,
+  ANNUAL_INCOME_OPTIONS,
+  WORK_EXPERIENCE_OPTIONS,
+  PARENT_OCCUPATION_OPTIONS,
+  CITIZENSHIP_OPTIONS,
+  LANGUAGES_KNOWN_OPTIONS,
+  HOBBIES_OPTIONS,
+  FAMILY_ASSETS_OPTIONS,
+  PARTNER_CASTE_PREF_OPTIONS,
+  PARTNER_SUBCASTE_PREF_OPTIONS,
+  PARTNER_EDUCATION_PREF_OPTIONS,
+  PARTNER_OCCUPATION_PREF_OPTIONS,
+  PARTNER_STATE_CITY_OPTIONS,
+  getOptionLabel,
+  getOptionValue,
+} from '../utils/matrimonyOptions';
 import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
 
 const NAKSHATRA_OPTIONS = [
@@ -31,14 +65,6 @@ const RASI_OPTIONS = [
   'Mesha (Aries)', 'Vrishabha (Taurus)', 'Mithuna (Gemini)', 'Karkata (Cancer)',
   'Simha (Leo)', 'Kanya (Virgo)', 'Tula (Libra)', 'Vrishchika (Scorpio)',
   'Dhanus (Sagittarius)', 'Makara (Capricorn)', 'Kumbha (Aquarius)', 'Meena (Pisces)'
-];
-
-const HEIGHT_OPTIONS = [
-  "4'10\" (147 cm)", "4'11\" (150 cm)", "5'0\" (152 cm)", "5'1\" (155 cm)",
-  "5'2\" (157 cm)", "5'3\" (160 cm)", "5'4\" (162 cm)", "5'5\" (165 cm)",
-  "5'6\" (168 cm)", "5'7\" (170 cm)", "5'8\" (173 cm)", "5'9\" (175 cm)",
-  "5'10\" (178 cm)", "5'11\" (180 cm)", "6'0\" (183 cm)", "6'1\" (185 cm)",
-  "6'2\" (188 cm)", "6'3\" (190 cm)", "6'4\" (193 cm)"
 ];
 
 /**
@@ -1225,8 +1251,11 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
       if (genderFilter === 'Brides' && !type.includes('bride') && !type.includes('female')) return false;
       if (genderFilter === 'Grooms' && !type.includes('groom') && !type.includes('male')) return false;
     }
-    if (casteFilter !== 'All' && !(p.caste || '').toLowerCase().includes(casteFilter.toLowerCase())) {
-      return false;
+    if (casteFilter !== 'All') {
+      const pCaste = (p.caste || '').toLowerCase();
+      const filterTokens = casteFilter.toLowerCase().split(/[/-]/).map((s) => s.trim()).filter((s) => s.length >= 3);
+      const matched = pCaste.includes(casteFilter.toLowerCase()) || filterTokens.some((tok) => pCaste.includes(tok));
+      if (!matched) return false;
     }
     if (nakshatraFilter !== 'All' && !(p.starNakshatra || p.nakshatra || '').toLowerCase().includes(nakshatraFilter.toLowerCase())) {
       return false;
@@ -1442,14 +1471,21 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                 <select
                   value={casteFilter}
                   onChange={(e) => setCasteFilter(e.target.value)}
-                  className="px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-700 dark:text-stone-300 font-medium focus:outline-hidden"
+                  className="px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-700 dark:text-stone-300 font-medium focus:outline-hidden max-w-[195px]"
                 >
                   <option value="All">{tr('All Castes', 'அனைத்து சாதி / சமூகம்', 'ಎಲ್ಲಾ ಜಾತಿಗಳು', 'सभी जातियां')}</option>
-                  <option value="Brahmin">{tr('Brahmin', 'பிராமணர்', 'ಬ್ರಾಹ್ಮಣ', 'ब्राह्मण')}</option>
-                  <option value="Pillai">{tr('Pillai / Mudaliar', 'பிள்ளை / முதலியார்', 'ಪಿಳ್ಳೈ / ಮೊದಲಿಯಾರ್', 'पिल्लई / मुदलियार')}</option>
-                  <option value="Chettiar">{tr('Chettiar', 'செட்டியார்', 'ಚೆಟ್ಟಿಯಾರ್', 'செட்டியார்')}</option>
-                  <option value="Nadar">{tr('Nadar', 'நாடார்', 'ನಾಡಾರ್', 'नाडार')}</option>
-                  <option value="Naidu">{tr('Naidu / Reddy', 'நாயுடு / ரெட்டி', 'ನಾಯ್ಡು / ರೆಡ್ಡಿ', 'नायडू / रेड्डी')}</option>
+                  {CASTE_GROUPS.map((grp, gi) => (
+                    <optgroup key={gi} label={lang === 'ta' ? grp.groupTa : grp.groupEn}>
+                      {grp.items.map((opt) => {
+                        const val = getOptionValue(opt);
+                        return (
+                          <option key={val} value={val}>
+                            {getOptionLabel(opt, lang)}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  ))}
                 </select>
 
                 {/* Star Filter */}
@@ -2161,12 +2197,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Weight (Optional)', 'எடை (விருப்பத்தேர்வு)', 'ತೂಕ (ಐಚ್ಛಿಕ)', 'वजन (वैकल्पिक)')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 68 kg"
+                        <SelectOrOther
                           value={formData.weight}
-                          onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, weight: val })}
+                          options={WEIGHT_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Weight', 'எடையைத் தேர்ந்தெடுக்கவும்', 'ತೂಕ ಆಯ್ಕೆಮಾಡಿ', 'वजन चुनें')}
+                          otherPlaceholder={tr('e.g. 68 kg', 'உதா: 68 கிலோ')}
                         />
                       </div>
 
@@ -2190,11 +2227,14 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Mother Tongue*', 'தாய்மொழி*', 'ಮಾತೃಭಾಷೆ*', 'मातृभाषा*')}
                         </label>
-                        <input
-                          type="text"
+                        <SelectOrOther
                           value={formData.motherTongue}
-                          onChange={(e) => setFormData({ ...formData, motherTongue: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, motherTongue: val })}
+                          options={MOTHER_TONGUE_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Mother Tongue', 'தாய்மொழியைத் தேர்ந்தெடுக்கவும்', 'ಮಾತೃಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ', 'मातृभाषा चुनें')}
+                          otherPlaceholder={tr('Specify mother tongue', 'தாய்மொழியை எழுதுக')}
+                          required
                         />
                       </div>
 
@@ -2267,11 +2307,14 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Religion*', 'மதம்*', 'ಧರ್ಮ*', 'धर्म*')}
                         </label>
-                        <input
-                          type="text"
+                        <SelectOrOther
                           value={formData.religion}
-                          onChange={(e) => setFormData({ ...formData, religion: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, religion: val })}
+                          options={RELIGION_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Religion', 'மதத்தைத் தேர்ந்தெடுக்கவும்', 'ಧರ್ಮ ಆಯ್ಕೆಮಾಡಿ', 'धर्म चुनें')}
+                          otherPlaceholder={tr('Specify religion', 'மதத்தைக் குறிப்பிடுக')}
+                          required
                         />
                       </div>
 
@@ -2279,12 +2322,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Caste*', 'சாதி*', 'ಜಾತಿ*', 'जाति*')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Brahmin - Iyer, Mudaliar, Chettiar"
+                        <SelectOrOther
                           value={formData.caste}
-                          onChange={(e) => setFormData({ ...formData, caste: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, caste: val })}
+                          options={CASTE_GROUPS}
+                          lang={lang}
+                          placeholder={tr('Select Caste / Community', 'சாதி / சமூகத்தைத் தேர்ந்தெடுக்கவும்', 'ಜಾತಿ ಆಯ್ಕೆಮಾಡಿ', 'जाति चुनें')}
+                          otherPlaceholder={tr('e.g. Specify caste / community', 'உதா: சாதியைக் குறிப்பிடுக')}
                           required
                         />
                       </div>
@@ -2293,12 +2337,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Sub-Caste', 'உட்பிரிவு', 'ಉಪಜಾತಿ', 'उपजाति')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Vadama, Brahacharanam"
+                        <SelectOrOther
                           value={formData.subCaste}
-                          onChange={(e) => setFormData({ ...formData, subCaste: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, subCaste: val })}
+                          options={[...(SUB_CASTE_BY_CASTE[formData.caste] || []), ...GENERIC_SUB_CASTE_OPTIONS]}
+                          lang={lang}
+                          placeholder={tr('Select Sub-Caste', 'உட்பிரிவைத் தேர்ந்தெடுக்கவும்', 'ಉಪಜಾತಿ ಆಯ್ಕೆಮಾಡಿ', 'उपजाति चुनें')}
+                          otherPlaceholder={tr('e.g. Vadama, Brahacharanam', 'உட்பிரிவைக் குறிப்பிடுக')}
                         />
                       </div>
 
@@ -2306,12 +2351,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Gotra', 'கோத்திரம்', 'ಗೋತ್ರ', 'गोत्र')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Kaundinya, Harita, Bharadwaja"
+                        <SelectOrOther
                           value={formData.gotra}
-                          onChange={(e) => setFormData({ ...formData, gotra: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, gotra: val })}
+                          options={GOTRA_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Gotra', 'கோத்திரத்தைத் தேர்ந்தெடுக்கவும்', 'ಗೋತ್ರ ಆಯ್ಕೆಮಾಡಿ', 'गोत्र चुनें')}
+                          otherPlaceholder={tr('Specify Gotra', 'கோத்திரத்தைக் குறிப்பிடுக')}
                         />
                       </div>
 
@@ -2319,12 +2365,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Kulam / Kootam', 'குலம் / கூட்டம்', 'ಕುಲ / ಕೂಟ', 'कुल')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder={tr('e.g. Kannan, Sellan, Porulthantha, Villai', 'உதா: கண்ணன், செல்லன், பொருள்தந்த, வில்லை', 'ಉದಾ: ಕಣ್ಣನ್, ಸೆಲ್ಲನ್', 'उदा: कुल का नाम')}
+                        <SelectOrOther
                           value={formData.kulam}
-                          onChange={(e) => setFormData({ ...formData, kulam: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, kulam: val })}
+                          options={KULAM_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Kulam / Kootam', 'குலம் / கூட்டத்தைத் தேர்ந்தெடுக்கவும்', 'ಕುಲ ಆಯ್ಕೆಮಾಡಿ', 'कुल चुनें')}
+                          otherPlaceholder={tr('e.g. Kannan, Sellan, Villai', 'குலத்தைக் குறிப்பிடுக')}
                         />
                       </div>
 
@@ -2332,12 +2379,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Kuladeivam (Family Deity)', 'குலதெய்வம்', 'ಕುಲದೇವತೆ', 'कुलदेवता')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder={tr('e.g. Murugan, Ayyanar, Mariamman', 'உதா: முருகன், அய்யனார், மாரியம்மன்', 'ಉದಾ: ಮುರುಗನ್, ವೆಂಕಟೇಶ್ವರ', 'उदा: कुलदेवता का नाम')}
+                        <SelectOrOther
                           value={formData.kuladeivam}
-                          onChange={(e) => setFormData({ ...formData, kuladeivam: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, kuladeivam: val })}
+                          options={KULADEIVAM_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Kuladeivam', 'குலதெய்வத்தைத் தேர்ந்தெடுக்கவும்', 'ಕುಲದೇವತೆ ಆಯ್ಕೆಮಾಡಿ', 'कुलदेवता चुनें')}
+                          otherPlaceholder={tr('Specify family deity & temple', 'குலதெய்வம் & ஊர்')}
                         />
                       </div>
 
@@ -2372,28 +2420,31 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         </select>
                       </div>
 
-                      <div>
+                      <div className="sm:col-span-2 md:col-span-3">
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Languages Known', 'தெரிந்த மொழிகள்', 'ತಿಳಿದಿರುವ ಭಾಷೆಗಳು', 'ज्ञात भाषाएं')}
+                          {tr('Languages Known (Select from list)', 'தெரிந்த மொழிகள் (பட்டியலில் தேர்ந்தெடுக்கவும்)', 'ತಿಳಿದಿರುವ ಭಾಷೆಗಳು', 'ज्ञात भाषाएं')}
                         </label>
-                        <input
-                          type="text"
+                        <MultiSelectChips
                           value={formData.languagesKnown}
-                          onChange={(e) => setFormData({ ...formData, languagesKnown: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, languagesKnown: val })}
+                          options={LANGUAGES_KNOWN_OPTIONS}
+                          lang={lang}
+                          accent="amber"
+                          customPlaceholder={tr('Add another language...', 'மற்ற மொழியைச் சேர்...')}
                         />
                       </div>
 
                       <div className="sm:col-span-2 md:col-span-3">
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Hobbies & Interests', 'விருப்பங்கள் & பொழுதுபோக்கு', 'ಹವ್ಯಾಸಗಳು', 'शौक एवं रुचियां')}
+                          {tr('Hobbies & Interests (Select from list)', 'விருப்பங்கள் & பொழுதுபோக்கு (பட்டியலில் தேர்ந்தெடுக்கவும்)', 'ಹವ್ಯಾಸಗಳು', 'शौक एवं रुचियां')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Carnatic music, reading, yoga, traveling"
+                        <MultiSelectChips
                           value={formData.hobbies}
-                          onChange={(e) => setFormData({ ...formData, hobbies: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, hobbies: val })}
+                          options={HOBBIES_OPTIONS}
+                          lang={lang}
+                          accent="rose"
+                          customPlaceholder={tr('Add another hobby...', 'மற்ற விருப்பத்தைச் சேர்...')}
                         />
                       </div>
                     </div>
@@ -2699,12 +2750,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Highest Qualification*', 'உயர் கல்வி*', 'ಗರಿಷ್ಠ ವಿದ್ಯಾರ್ಹತೆ*', 'उच्चतम शिक्षा*')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. B.Tech, M.S, MBA, MBBS, CA"
+                        <SelectOrOther
                           value={formData.highestEducation}
-                          onChange={(e) => setFormData({ ...formData, highestEducation: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, highestEducation: val })}
+                          options={QUALIFICATION_GROUPS}
+                          lang={lang}
+                          placeholder={tr('Select Qualification', 'கல்வித் தகுதியைத் தேர்ந்தெடுக்கவும்', 'ವಿದ್ಯಾರ್ಹತೆ ಆಯ್ಕೆಮಾಡಿ', 'शिक्षा चुनें')}
+                          otherPlaceholder={tr('e.g. Specify qualification', 'கல்வித் தகுதியைக் குறிப்பிடுக')}
                           required
                         />
                       </div>
@@ -2713,12 +2765,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Degree & Major', 'பட்டம் & துறை', 'ಪದವಿ & ವಿಭಾಗ', 'डिग्री एवं विषय')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Computer Science, Finance"
+                        <SelectOrOther
                           value={formData.degree}
-                          onChange={(e) => setFormData({ ...formData, degree: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, degree: val })}
+                          options={DEGREE_SPECIALIZATION_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Specialization', 'துறையைத் தேர்ந்தெடுக்கவும்', 'ವಿಭಾಗ ಆಯ್ಕೆಮಾಡಿ', 'विषय चुनें')}
+                          otherPlaceholder={tr('e.g. Computer Science, Finance', 'பட்டம் / துறையை எழுதுக')}
                         />
                       </div>
 
@@ -2756,12 +2809,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Occupation / Job Title*', 'தொழில் / பதவி*', 'ಹುದ್ದೆ / ಉದ್ಯೋಗ*', 'पद / व्यवसाय*')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Senior Software Engineer"
+                        <SelectOrOther
                           value={formData.occupation}
-                          onChange={(e) => setFormData({ ...formData, occupation: e.target.value, jobTitle: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, occupation: val, jobTitle: val })}
+                          options={OCCUPATION_GROUPS}
+                          lang={lang}
+                          placeholder={tr('Select Occupation / Role', 'தொழில் / பதவியைத் தேர்ந்தெடுக்கவும்', 'ಉದ್ಯೋಗ ಆಯ್ಕೆಮಾಡಿ', 'व्यवसाय चुनें')}
+                          otherPlaceholder={tr('e.g. Specify job title', 'தொழில் / பதவியை எழுதுக')}
                           required
                         />
                       </div>
@@ -2783,13 +2837,15 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Annual Income*', 'ஆண்டு வருமானம்*', 'ವಾರ್ಷಿಕ ಆದಾಯ*', 'वार्षिक आय*')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. ₹ 25,00,000 / annum (25 LPA)"
+                        <SelectOrOther
                           value={formData.annualIncome}
-                          onChange={(e) => setFormData({ ...formData, annualIncome: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold text-emerald-700 dark:text-emerald-400 focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, annualIncome: val })}
+                          options={ANNUAL_INCOME_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Annual Income', 'ஆண்டு வருமானத்தைத் தேர்ந்தெடுக்கவும்', 'ಆದಾಯ ಆಯ್ಕೆಮಾಡಿ', 'वार्षिक आय चुनें')}
+                          otherPlaceholder={tr('e.g. ₹ 25 LPA / $120K', 'வருமானத்தைக் குறிப்பிடுக')}
                           required
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-semibold text-emerald-700 dark:text-emerald-400 focus:ring-2 focus:ring-rose-400"
                         />
                       </div>
 
@@ -2797,12 +2853,19 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Work Location', 'பணிபுரியும் இடம்', 'ಕೆಲಸದ ಸ್ಥಳ', 'कार्य स्थल')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Chennai, Bangalore, USA"
+                        <GlobalCitySearchInput
                           value={formData.workLocationCity}
-                          onChange={(e) => setFormData({ ...formData, workLocationCity: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          showCoordBadge={false}
+                          lang={lang}
+                          accent="indigo"
+                          placeholder={tr('Search work city (Chennai, Bengaluru, Dubai...)', 'பணிபுரியும் நகரத்தைத் தேடு...')}
+                          onChangeText={(val) => setFormData({ ...formData, workLocationCity: val })}
+                          onSelectCity={(c) =>
+                            setFormData({
+                              ...formData,
+                              workLocationCity: c.country && c.country !== 'India' ? `${c.name}, ${c.country}` : c.state ? `${c.name}, ${c.state}` : c.name,
+                            })
+                          }
                         />
                       </div>
 
@@ -2810,12 +2873,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Work Experience', 'அனுபவம்', 'ಕಾರ್ಯಾನುಭವ', 'कार्य अनुभव')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 6+ Years"
+                        <SelectOrOther
                           value={formData.workExperience}
-                          onChange={(e) => setFormData({ ...formData, workExperience: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, workExperience: val })}
+                          options={WORK_EXPERIENCE_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Experience', 'அனுபவத்தைத் தேர்ந்தெடுக்கவும்', 'ಅನುಭವ ಆಯ್ಕೆಮಾಡಿ', 'अनुभव चुनें')}
+                          otherPlaceholder={tr('e.g. 6+ Years', 'உதா: 6+ ஆண்டுகள்')}
                         />
                       </div>
                     </div>
@@ -2853,12 +2917,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr("Father's Occupation", 'தந்தை பணி', 'ತಂದೆಯ ಉದ್ಯೋಗ', 'पिता का व्यवसाय')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Retired Govt Officer, Business"
+                        <SelectOrOther
                           value={formData.fatherOccupation}
-                          onChange={(e) => setFormData({ ...formData, fatherOccupation: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, fatherOccupation: val })}
+                          options={PARENT_OCCUPATION_OPTIONS}
+                          lang={lang}
+                          placeholder={tr("Select Father's Occupation", 'தந்தை பணியைத் தேர்ந்தெடுக்கவும்')}
+                          otherPlaceholder={tr('Specify occupation', 'பணியைக் குறிப்பிடுக')}
                         />
                       </div>
 
@@ -2879,12 +2944,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr("Mother's Occupation", 'தாய் பணி', 'ತಾಯಿಯ ಉದ್ಯೋಗ', 'माता का व्यवसाय')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Homemaker, Teacher, Bank Officer"
+                        <SelectOrOther
                           value={formData.motherOccupation}
-                          onChange={(e) => setFormData({ ...formData, motherOccupation: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, motherOccupation: val })}
+                          options={PARENT_OCCUPATION_OPTIONS}
+                          lang={lang}
+                          placeholder={tr("Select Mother's Occupation", 'தாய் பணியைத் தேர்ந்தெடுக்கவும்')}
+                          otherPlaceholder={tr('Specify occupation', 'பணியைக் குறிப்பிடுக')}
                         />
                       </div>
 
@@ -2893,22 +2959,36 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           {tr('Brothers (Total / Married)', 'சகோதரர்கள் (மொத்தம் / திருமணமானவர்)', 'ಸಹೋದರರು (ಒಟ್ಟು / ವಿವಾಹಿತ)', 'भाई (कुल / विवाहित)')}
                         </label>
                         <div className="flex gap-2">
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="Total"
+                          <select
                             value={formData.brothersCount}
-                            onChange={(e) => setFormData({ ...formData, brothersCount: parseInt(e.target.value) || 0 })}
-                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                          />
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="Married"
-                            value={formData.brothersMarried}
-                            onChange={(e) => setFormData({ ...formData, brothersMarried: parseInt(e.target.value) || 0 })}
-                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                          />
+                            onChange={(e) => {
+                              const tot = parseInt(e.target.value, 10) || 0;
+                              setFormData({
+                                ...formData,
+                                brothersCount: tot,
+                                brothersMarried: Math.min(formData.brothersMarried || 0, tot),
+                              });
+                            }}
+                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
+                          >
+                            {SIBLING_COUNT_OPTIONS.map((n) => (
+                              <option key={`bt-${n}`} value={n}>
+                                {n === 0 ? tr('0 Total', '0 மொத்தம்') : `${n}${n === 6 ? '+' : ''} ${tr('Total', 'மொத்தம்')}`}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={Math.min(formData.brothersMarried || 0, formData.brothersCount || 0)}
+                            onChange={(e) => setFormData({ ...formData, brothersMarried: parseInt(e.target.value, 10) || 0 })}
+                            disabled={(formData.brothersCount || 0) === 0}
+                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400 disabled:opacity-50"
+                          >
+                            {SIBLING_COUNT_OPTIONS.filter((n) => n <= (formData.brothersCount || 0)).map((n) => (
+                              <option key={`bm-${n}`} value={n}>
+                                {`${n} ${tr('Married', 'திருமணம்')}`}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       </div>
 
@@ -2917,22 +2997,36 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           {tr('Sisters (Total / Married)', 'சகோதரிகள் (மொத்தம் / திருமணமானவர்)', 'ಸಹೋದರಿಯರು (ಒಟ್ಟು / ವಿವಾಹಿತ)', 'बहनें (कुल / विवाहित)')}
                         </label>
                         <div className="flex gap-2">
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="Total"
+                          <select
                             value={formData.sistersCount}
-                            onChange={(e) => setFormData({ ...formData, sistersCount: parseInt(e.target.value) || 0 })}
-                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                          />
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="Married"
-                            value={formData.sistersMarried}
-                            onChange={(e) => setFormData({ ...formData, sistersMarried: parseInt(e.target.value) || 0 })}
-                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
-                          />
+                            onChange={(e) => {
+                              const tot = parseInt(e.target.value, 10) || 0;
+                              setFormData({
+                                ...formData,
+                                sistersCount: tot,
+                                sistersMarried: Math.min(formData.sistersMarried || 0, tot),
+                              });
+                            }}
+                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400"
+                          >
+                            {SIBLING_COUNT_OPTIONS.map((n) => (
+                              <option key={`st-${n}`} value={n}>
+                                {n === 0 ? tr('0 Total', '0 மொத்தம்') : `${n}${n === 6 ? '+' : ''} ${tr('Total', 'மொத்தம்')}`}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={Math.min(formData.sistersMarried || 0, formData.sistersCount || 0)}
+                            onChange={(e) => setFormData({ ...formData, sistersMarried: parseInt(e.target.value, 10) || 0 })}
+                            disabled={(formData.sistersCount || 0) === 0}
+                            className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs bg-white dark:bg-[#1E1815] font-medium focus:ring-2 focus:ring-rose-400 disabled:opacity-50"
+                          >
+                            {SIBLING_COUNT_OPTIONS.filter((n) => n <= (formData.sistersCount || 0)).map((n) => (
+                              <option key={`sm-${n}`} value={n}>
+                                {`${n} ${tr('Married', 'திருமணம்')}`}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       </div>
 
@@ -2984,13 +3078,15 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Native Place*', 'சொந்த ஊர்*', 'ಮೂಲ ಸ್ಥಳ*', 'मूल स्थान*')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Thanjavur, Madurai, Tirunelveli"
+                        <GlobalCitySearchInput
                           value={formData.nativePlace}
-                          onChange={(e) => setFormData({ ...formData, nativePlace: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          showCoordBadge={false}
+                          lang={lang}
+                          accent="amber"
                           required
+                          placeholder={tr('Search native town / city...', 'சொந்த ஊரைத் தேடு...')}
+                          onChangeText={(val) => setFormData({ ...formData, nativePlace: val })}
+                          onSelectCity={(c) => setFormData({ ...formData, nativePlace: c.name })}
                         />
                       </div>
 
@@ -3007,16 +3103,17 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         />
                       </div>
 
-                      <div className="sm:col-span-2">
+                      <div className="sm:col-span-2 md:col-span-3">
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Ancestral / Family Property (Optional)', 'குடும்ப சொத்து விபரம் (விருப்பம்)', 'ಕುಟುಂಬದ ಆಸ್ತಿ ವಿವರ (ಐಚ್ಛಿಕ)', 'पैतृक / पारिवारिक संपत्ति (वैकल्पिक)')}
+                          {tr('Ancestral / Family Property (Select from list — Optional)', 'குடும்ப சொத்து விபரம் (பட்டியலில் தேர்ந்தெடுக்கவும்)', 'ಕುಟುಂಬದ ಆಸ್ತಿ ವಿವರ', 'पैतृक / पारिवारिक संपत्ति')}
                         </label>
-                        <input
-                          type="text"
-                          placeholder={tr('e.g. Own House in Chennai, Agricultural Land in Native', 'உதா: சொந்த வீடு, விவசாய நிலம்', 'ಉದಾ: ಸ್ವಂತ ಮನೆ, ಕೃಷಿ ಭೂಮಿ', 'उदा: स्वयं का घर, कृषि भूमि')}
+                        <MultiSelectChips
                           value={formData.familyAssets}
-                          onChange={(e) => setFormData({ ...formData, familyAssets: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, familyAssets: val })}
+                          options={FAMILY_ASSETS_OPTIONS}
+                          lang={lang}
+                          accent="emerald"
+                          customPlaceholder={tr('Add other property detail...', 'மற்ற சொத்து விவரம் சேர்...')}
                         />
                       </div>
                     </div>
@@ -3037,40 +3134,29 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Current City*', 'வசிக்கும் நகரம்*', 'ಪ್ರಸ್ತುತ ನಗರ*', 'वर्तमान शहर*')}
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.city}
-                          onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                      <div className="sm:col-span-2 md:col-span-3">
+                        <LocationHierarchyInput
+                          labelCountry={tr('Country*', 'நாடு*', 'ದೇಶ*', 'देश*')}
+                          labelState={tr('State / Province*', 'மாநிலம்*', 'ರಾಜ್ಯ*', 'राज्य*')}
+                          labelCity={tr('Current City / Town*', 'வசிக்கும் நகரம்*', 'ಪ್ರಸ್ತುತ ನಗರ*', 'वर्तमान शहर*')}
+                          cityPlaceholder={tr('Select or search current city...', 'வசிக்கும் நகரத்தைத் தேர்ந்தெடுக்கவும்...')}
+                          country={formData.country || 'India'}
+                          setCountry={(val) => setFormData((prev) => ({ ...prev, country: val }))}
+                          state={formData.state || 'Tamil Nadu'}
+                          setState={(val) => setFormData((prev) => ({ ...prev, state: val }))}
+                          city={formData.city || ''}
+                          setCity={(val) => setFormData((prev) => ({ ...prev, city: val }))}
+                          onLocationChange={(loc) => {
+                            if (!loc) return;
+                            setFormData((prev) => ({
+                              ...prev,
+                              ...(loc.country ? { country: loc.country } : {}),
+                              ...(loc.state ? { state: loc.state } : {}),
+                              ...(loc.city ? { city: loc.city } : {}),
+                            }));
+                          }}
                           required
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('State*', 'மாநிலம்*', 'ರಾಜ್ಯ*', 'राज्य*')}
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.state}
-                          onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                          {tr('Country*', 'நாடு*', 'ದೇಶ*', 'देश*')}
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.country}
-                          onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-rose-400"
+                          theme="amber"
                         />
                       </div>
 
@@ -3110,11 +3196,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                           {tr('Citizenship', 'குடியுரிமை', 'ಪೌರತ್ವ', 'नागरिकता')}
                         </label>
-                        <input
-                          type="text"
+                        <SelectOrOther
                           value={formData.citizenship}
-                          onChange={(e) => setFormData({ ...formData, citizenship: e.target.value })}
-                          className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-400"
+                          onChange={(val) => setFormData({ ...formData, citizenship: val })}
+                          options={CITIZENSHIP_OPTIONS}
+                          lang={lang}
+                          placeholder={tr('Select Citizenship', 'குடியுரிமையைத் தேர்ந்தெடுக்கவும்')}
+                          otherPlaceholder={tr('Specify citizenship', 'குடியுரிமையைக் குறிப்பிடுக')}
                         />
                       </div>
 
@@ -3352,21 +3440,34 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                             {tr('Preferred Age Range*', 'வயது வரம்பு*', 'ವಯಸ್ಸಿನ ಮಿತಿ*', 'आयु सीमा*')}
                           </label>
                           <div className="flex items-center gap-2">
-                            <input
-                              type="number" min={18} max={70}
-                              placeholder="Min"
-                              value={formData.partnerAgeMin}
-                              onChange={(e) => setFormData({ ...formData, partnerAgeMin: parseInt(e.target.value) || '' })}
-                              className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-bold text-center bg-white dark:bg-[#1E1815]"
-                            />
+                            <select
+                              value={formData.partnerAgeMin || ''}
+                              onChange={(e) => {
+                                const minAge = parseInt(e.target.value, 10) || '';
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  partnerAgeMin: minAge,
+                                  partnerAgeMax: minAge && prev.partnerAgeMax && Number(prev.partnerAgeMax) < minAge ? minAge : prev.partnerAgeMax,
+                                }));
+                              }}
+                              className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-bold bg-white dark:bg-[#1E1815]"
+                            >
+                              <option value="">{tr('Min', 'குறைந்தது')}</option>
+                              {AGE_OPTIONS.map((a) => (
+                                <option key={`amin-${a}`} value={a}>{a} {tr('Yrs', 'வயது')}</option>
+                              ))}
+                            </select>
                             <span className="text-xs text-slate-400">{tr('to', 'முதல்', 'ಇಂದ', 'से')}</span>
-                            <input
-                              type="number" min={18} max={70}
-                              placeholder="Max"
-                              value={formData.partnerAgeMax}
-                              onChange={(e) => setFormData({ ...formData, partnerAgeMax: parseInt(e.target.value) || '' })}
-                              className="w-1/2 px-2.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-bold text-center bg-white dark:bg-[#1E1815]"
-                            />
+                            <select
+                              value={formData.partnerAgeMax || ''}
+                              onChange={(e) => setFormData({ ...formData, partnerAgeMax: parseInt(e.target.value, 10) || '' })}
+                              className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-bold bg-white dark:bg-[#1E1815]"
+                            >
+                              <option value="">{tr('Max', 'அதிகம்')}</option>
+                              {AGE_OPTIONS.filter((a) => !formData.partnerAgeMin || a >= Number(formData.partnerAgeMin)).map((a) => (
+                                <option key={`amax-${a}`} value={a}>{a} {tr('Yrs', 'வயது')}</option>
+                              ))}
+                            </select>
                           </div>
                         </div>
 
@@ -3473,12 +3574,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                             {tr('Preferred Caste / Community', 'சாதி / சமூகம் விருப்பம்', 'ಜಾತಿ / ಸಮುದಾಯ ಆದ್ಯತೆ', 'जाति / समुदाय प्राथमिकता')}
                           </label>
-                          <input
-                            type="text"
-                            placeholder={tr('e.g. Same Caste / Caste No Bar / Iyer', 'உதா: அதே சாதி / சாதி தடையில்லை')}
+                          <SelectOrOther
                             value={formData.partnerCaste}
-                            onChange={(e) => setFormData({ ...formData, partnerCaste: e.target.value })}
-                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815] focus:ring-2 focus:ring-rose-400"
+                            onChange={(val) => setFormData({ ...formData, partnerCaste: val })}
+                            options={PARTNER_CASTE_PREF_OPTIONS}
+                            lang={lang}
+                            placeholder={tr('Select Preferred Caste', 'விரும்பும் சாதியைத் தேர்ந்தெடுக்கவும்')}
+                            otherPlaceholder={tr('Specify caste preference', 'சாதி விருப்பத்தை எழுதுக')}
                           />
                         </div>
 
@@ -3486,12 +3588,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                             {tr('Sub-Caste / Sect Preference', 'உட்பிரிவு விருப்பம்', 'ಉಪಜಾತಿ ಆದ್ಯತೆ', 'उपजाति प्राथमिकता')}
                           </label>
-                          <input
-                            type="text"
-                            placeholder={tr('e.g. Any Sub-Caste / Same Sect', 'உதா: எந்த உட்பிரிவும் / அதே பிரிவு')}
+                          <SelectOrOther
                             value={formData.partnerSubCaste}
-                            onChange={(e) => setFormData({ ...formData, partnerSubCaste: e.target.value })}
-                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
+                            onChange={(val) => setFormData({ ...formData, partnerSubCaste: val })}
+                            options={PARTNER_SUBCASTE_PREF_OPTIONS}
+                            lang={lang}
+                            placeholder={tr('Select Sub-Caste Preference', 'உட்பிரிவு விருப்பத்தைத் தேர்ந்தெடுக்கவும்')}
+                            otherPlaceholder={tr('Specify sub-caste', 'உட்பிரிவைக் குறிப்பிடுக')}
                           />
                         </div>
 
@@ -3543,12 +3646,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                             {tr('Preferred Education', 'கல்வித் தகுதி விருப்பம்', 'ಶಿಕ್ಷಣ ಆದ್ಯತೆ', 'शिक्षा प्राथमिकता')}
                           </label>
-                          <input
-                            type="text"
-                            placeholder={tr('e.g. Engineering / MBBS / MBA / Graduate', 'உதா: B.E / MBBS / MBA / பட்டதாரி')}
+                          <SelectOrOther
                             value={formData.partnerEducation}
-                            onChange={(e) => setFormData({ ...formData, partnerEducation: e.target.value })}
-                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
+                            onChange={(val) => setFormData({ ...formData, partnerEducation: val })}
+                            options={PARTNER_EDUCATION_PREF_OPTIONS}
+                            lang={lang}
+                            placeholder={tr('Select Preferred Education', 'கல்வி விருப்பத்தைத் தேர்ந்தெடுக்கவும்')}
+                            otherPlaceholder={tr('Specify education preference', 'கல்வி விருப்பத்தை எழுதுக')}
                           />
                         </div>
 
@@ -3574,12 +3678,13 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
                             {tr('Preferred Occupation', 'தொழில் விருப்பம்', 'ಉದ್ಯೋಗ ಆದ್ಯತೆ', 'व्यवसाय प्राथमिकता')}
                           </label>
-                          <input
-                            type="text"
-                            placeholder={tr('e.g. Software Engineer, Doctor, Teacher', 'உதா: மென்பொருள் பொறியாளர், மருத்துவர்')}
+                          <SelectOrOther
                             value={formData.partnerOccupation}
-                            onChange={(e) => setFormData({ ...formData, partnerOccupation: e.target.value })}
-                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
+                            onChange={(val) => setFormData({ ...formData, partnerOccupation: val })}
+                            options={PARTNER_OCCUPATION_PREF_OPTIONS}
+                            lang={lang}
+                            placeholder={tr('Select Preferred Occupation', 'தொழில் விருப்பத்தைத் தேர்ந்தெடுக்கவும்')}
+                            otherPlaceholder={tr('Specify occupation preference', 'தொழில் விருப்பத்தை எழுதுக')}
                           />
                         </div>
 
@@ -3631,16 +3736,18 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           </select>
                         </div>
 
-                        <div>
+                        <div className="sm:col-span-2 md:col-span-3">
                           <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                            {tr('Preferred State / Cities', 'விரும்பும் மாநிலம் / நகரம்', 'ರಾಜ್ಯ / ನಗರಗಳು', 'पसंदीदा राज्य / शहर')}
+                            {tr('Preferred State / Cities (Select from list)', 'விரும்பும் மாநிலம் / நகரங்கள் (பட்டியலில் தேர்ந்தெடுக்கவும்)', 'ರಾಜ್ಯ / ನಗರಗಳು', 'पसंदीदा राज्य / शहर')}
                           </label>
-                          <input
-                            type="text"
-                            placeholder={tr('e.g. Tamil Nadu, Chennai, Bengaluru, Hosur', 'உதா: தமிழ்நாடு, சென்னை, பெங்களூர்')}
+                          <MultiSelectChips
                             value={formData.partnerLocationStateCity}
-                            onChange={(e) => setFormData({ ...formData, partnerLocationStateCity: e.target.value })}
-                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
+                            onChange={(val) => setFormData({ ...formData, partnerLocationStateCity: val })}
+                            options={PARTNER_STATE_CITY_OPTIONS}
+                            lang={lang}
+                            accent="emerald"
+                            compact
+                            customPlaceholder={tr('Add another city / state...', 'மற்ற ஊர் / மாநிலம் சேர்...')}
                           />
                         </div>
 
@@ -3811,16 +3918,19 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                           </select>
                         </div>
 
-                        <div className="sm:col-span-2">
+                        <div className="sm:col-span-2 md:col-span-3">
                           <label className="block text-xs font-bold text-slate-700 dark:text-stone-300 mb-1">
-                            {tr('Preferred Nakshatras / Stars (Optional)', 'விரும்பும் நட்சத்திரங்கள் (விருப்பம்)', 'ಆದ್ಯತೆಯ ನಕ್ಷತ್ರಗಳು', 'पसंदीदा नक्षत्र (वैकल्पिक)')}
+                            {tr('Preferred Nakshatras / Stars (Select from list — Optional)', 'விரும்பும் நட்சத்திரங்கள் (பட்டியலில் தேர்ந்தெடுக்கவும் — விருப்பம்)', 'ಆದ್ಯತೆಯ ನಕ್ಷತ್ರಗಳು', 'पसंदीदा नक्षत्र (वैकल्पिक)')}
                           </label>
-                          <input
-                            type="text"
-                            placeholder={tr('e.g. Rohini, Hastham, Swathi, Revathi (or Leave blank for Auto-Match)', 'உதா: ரோகிணி, ஹஸ்தம், ரேவதி (அல்லது காலியாக விடலாம்)')}
+                          <MultiSelectChips
                             value={formData.partnerPreferredStars}
-                            onChange={(e) => setFormData({ ...formData, partnerPreferredStars: e.target.value })}
-                            className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl text-xs font-medium bg-white dark:bg-[#1E1815]"
+                            onChange={(val) => setFormData({ ...formData, partnerPreferredStars: val })}
+                            options={NAKSHATRA_OPTIONS}
+                            formatLabel={(n) => formatNakshatra(n, lang)}
+                            lang={lang}
+                            accent="violet"
+                            compact
+                            allowCustom={false}
                           />
                         </div>
                       </div>

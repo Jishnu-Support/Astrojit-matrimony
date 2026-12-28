@@ -16,6 +16,30 @@ import {
 } from '../matrimonyLocalization';
 import { NAK_TO_RASIS } from '../utils/nakshatraRasiMap';
 import GlobalCitySearchInput from './GlobalCitySearchInput';
+import LocationHierarchyInput from './LocationHierarchyInput';
+import { SelectOrOther, MultiSelectChips } from './MatrimonySelectControls';
+import {
+  HEIGHT_OPTIONS,
+  WEIGHT_OPTIONS,
+  AGE_OPTIONS,
+  SIBLING_COUNT_OPTIONS,
+  BLOOD_GROUP_OPTIONS,
+  MOTHER_TONGUE_OPTIONS,
+  CASTE_GROUPS,
+  SUB_CASTE_BY_CASTE,
+  GENERIC_SUB_CASTE_OPTIONS,
+  GOTRA_OPTIONS,
+  KULAM_OPTIONS,
+  KULADEIVAM_OPTIONS,
+  QUALIFICATION_GROUPS,
+  DEGREE_SPECIALIZATION_OPTIONS,
+  OCCUPATION_GROUPS,
+  ANNUAL_INCOME_OPTIONS,
+  PARENT_OCCUPATION_OPTIONS,
+  PARTNER_CASTE_PREF_OPTIONS,
+  PARTNER_EDUCATION_PREF_OPTIONS,
+  PARTNER_STATE_CITY_OPTIONS,
+} from '../utils/matrimonyOptions';
 import { getMatrimonyPhoto, handleMatrimonyPhotoError, isValidMatrimonyPhotoSrc } from '../utils/matrimonyPhoto';
 
 const NAKSHATRA_KEYS = Object.keys(NAKSHATRA_MAP);
@@ -50,13 +74,14 @@ const AVATAR_PRESETS = [
   { label: 'Bride 3', url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=600&auto=format&fit=crop&q=80', gender: 'Bride' },
 ];
 
-const HEIGHT_LIST = [
-  "4'10\" (147 cm)", "4'11\" (150 cm)", "5'0\" (152 cm)", "5'1\" (155 cm)",
-  "5'2\" (157 cm)", "5'3\" (160 cm)", "5'4\" (162 cm)", "5'5\" (165 cm)",
-  "5'6\" (168 cm)", "5'7\" (170 cm)", "5'8\" (173 cm)", "5'9\" (175 cm)",
-  "5'10\" (178 cm)", "5'11\" (180 cm)", "6'0\" (183 cm)", "6'1\" (185 cm)",
-  "6'2\" (188 cm)", "6'3\" (190 cm)", "6'4\" (193 cm)"
-];
+const HEIGHT_LIST = HEIGHT_OPTIONS;
+const normalizeHeightVal = (raw, fallback = '') => {
+  const s = String(raw || '').trim();
+  if (!s) return fallback;
+  if (HEIGHT_LIST.includes(s)) return s;
+  const byPrefix = HEIGHT_LIST.find((h) => h.startsWith(s));
+  return byPrefix || fallback;
+};
 
 export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, onSaveSuccess }) {
   const { lang } = useLang();
@@ -145,6 +170,7 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
       familyDescription: p.familyDescription || '',
 
       // Location, Contact & Privacy (Unified Public / Private)
+      country: p.country || 'India',
       city: p.city || '',
       state: p.state || '',
       currentResidence: p.currentResidence || '',
@@ -159,8 +185,8 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
       // Partner Expectations (Full Categorized Suite)
       partnerAgeMin: p.partnerPreferences?.minAge || p.partnerAgeMin || 21,
       partnerAgeMax: p.partnerPreferences?.maxAge || p.partnerAgeMax || 35,
-      partnerHeightMin: p.partnerPreferences?.minHeight || p.partnerHeightMin || "5'0\"",
-      partnerHeightMax: p.partnerPreferences?.maxHeight || p.partnerHeightMax || "6'0\"",
+      partnerHeightMin: normalizeHeightVal(p.partnerPreferences?.minHeight || p.partnerHeightMin, "5'0\" (152 cm)"),
+      partnerHeightMax: normalizeHeightVal(p.partnerPreferences?.maxHeight || p.partnerHeightMax, "6'0\" (183 cm)"),
       partnerMaritalStatus: p.partnerPreferences?.maritalStatus || p.partnerMaritalStatus || 'Never Married',
       partnerPhysicalStatus: p.partnerPreferences?.physicalStatus || p.partnerPhysicalStatus || 'Normal',
       partnerBodyType: p.partnerPreferences?.bodyType || p.partnerBodyType || "Doesn't Matter",
@@ -544,12 +570,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                     {tr('Weight', 'எடை', 'ತೂಕ', 'वजन')}
                   </label>
-                  <input
-                    type="text"
+                  <SelectOrOther
                     value={formData.weight}
-                    onChange={(e) => handleChange('weight', e.target.value)}
-                    placeholder="e.g. 76 kg"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                    onChange={(val) => handleChange('weight', val)}
+                    options={WEIGHT_OPTIONS}
+                    lang={lang}
+                    placeholder={tr('Select Weight', 'எடையைத் தேர்ந்தெடுக்கவும்', 'ತೂಕ ಆಯ್ಕೆಮಾಡಿ', 'वजन चुनें')}
+                    otherPlaceholder="e.g. 76 kg"
                   />
                 </div>
 
@@ -573,11 +600,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                     {tr('Mother Tongue', 'தாய்மொழி', 'ತಾಯ್ನುಡಿ', 'मातृभाषा')}
                   </label>
-                  <input
-                    type="text"
+                  <SelectOrOther
                     value={formData.motherTongue}
-                    onChange={(e) => handleChange('motherTongue', e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                    onChange={(val) => handleChange('motherTongue', val)}
+                    options={MOTHER_TONGUE_OPTIONS}
+                    lang={lang}
+                    placeholder={tr('Select Mother Tongue', 'தாய்மொழியைத் தேர்ந்தெடுக்கவும்', 'ಮಾತೃಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ', 'मातृभाषा चुनें')}
+                    otherPlaceholder={tr('Specify mother tongue', 'தாய்மொழியை எழுதுக')}
                   />
                 </div>
 
@@ -599,12 +628,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                     {tr('Blood Group', 'இரத்த வகை', 'ರಕ್ತದ ಗುಂಪು', 'रक्त समूह')}
                   </label>
-                  <input
-                    type="text"
+                  <SelectOrOther
                     value={formData.bloodGroup}
-                    onChange={(e) => handleChange('bloodGroup', e.target.value)}
-                    placeholder="e.g. O+, A+, B+"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                    onChange={(val) => handleChange('bloodGroup', val)}
+                    options={BLOOD_GROUP_OPTIONS}
+                    lang={lang}
+                    allowOther={false}
+                    placeholder={tr('Select Blood Group', 'இரத்த வகையைத் தேர்ந்தெடுக்கவும்', 'ರಕ್ತದ ಗುಂಪು', 'रक्त समूह चुनें')}
                   />
                 </div>
               </div>
@@ -800,20 +830,22 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                     {tr('Caste & Sub-caste', 'சாதி & உட்பிரிவு', 'ಜಾತಿ & ಉಪಜಾತಿ', 'जाति एवं उपजाति')}
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <SelectOrOther
                       value={formData.caste}
-                      onChange={(e) => handleChange('caste', e.target.value)}
-                      placeholder={tr('Caste', 'சாதி', 'ಜಾತಿ', 'जाति')}
-                      className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                      onChange={(val) => handleChange('caste', val)}
+                      options={CASTE_GROUPS}
+                      lang={lang}
+                      placeholder={tr('Select Caste', 'சாதியைத் தேர்ந்தெடுக்கவும்', 'ಜಾತಿ ಆಯ್ಕೆಮಾಡಿ', 'जाति चुनें')}
+                      otherPlaceholder={tr('Specify caste', 'சாதியைக் குறிப்பிடுக')}
                     />
-                    <input
-                      type="text"
+                    <SelectOrOther
                       value={formData.subCaste}
-                      onChange={(e) => handleChange('subCaste', e.target.value)}
-                      placeholder={tr('Sub-caste', 'உட்பிரிவு', 'ಉಪಜಾತಿ', 'उपजाति')}
-                      className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                      onChange={(val) => handleChange('subCaste', val)}
+                      options={[...(SUB_CASTE_BY_CASTE[formData.caste] || []), ...GENERIC_SUB_CASTE_OPTIONS]}
+                      lang={lang}
+                      placeholder={tr('Select Sub-caste', 'உட்பிரிவைத் தேர்ந்தெடுக்கவும்', 'ಉಪಜಾತಿ ಆಯ್ಕೆಮಾಡಿ', 'उपजाति चुनें')}
+                      otherPlaceholder={tr('Specify sub-caste', 'உட்பிரிவைக் குறிப்பிடுக')}
                     />
                   </div>
                 </div>
@@ -823,36 +855,39 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                     <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                       {tr('Gotra', 'கோத்திரம்', 'ಗೋತ್ರ', 'गोत्र')}
                     </label>
-                    <input
-                      type="text"
+                    <SelectOrOther
                       value={formData.gotra}
-                      onChange={(e) => handleChange('gotra', e.target.value)}
-                      placeholder="e.g. Kashyapa, Bharadwaja"
-                      className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                      onChange={(val) => handleChange('gotra', val)}
+                      options={GOTRA_OPTIONS}
+                      lang={lang}
+                      placeholder={tr('Select Gotra', 'கோத்திரம்', 'ಗೋತ್ರ', 'गोत्र')}
+                      otherPlaceholder="e.g. Kashyapa, Bharadwaja"
                     />
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                       {tr('Kulam / Kootam', 'குலம் / கூட்டம்', 'ಕುಲ / ಕೂಟ', 'कुल')}
                     </label>
-                    <input
-                      type="text"
+                    <SelectOrOther
                       value={formData.kulam}
-                      onChange={(e) => handleChange('kulam', e.target.value)}
-                      placeholder={tr('e.g. Kannan, Sellan, Villai', 'உதா: கண்ணன், செல்லன்', 'ಉದಾ: ಕಣ್ಣನ್', 'उदा: कुल')}
-                      className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                      onChange={(val) => handleChange('kulam', val)}
+                      options={KULAM_OPTIONS}
+                      lang={lang}
+                      placeholder={tr('Select Kulam', 'குலம்', 'ಕುಲ', 'कुल')}
+                      otherPlaceholder={tr('e.g. Kannan, Sellan', 'குலத்தைக் குறிப்பிடுக')}
                     />
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                       {tr('Kuladeivam', 'குலதெய்வம்', 'ಕುಲದೇವತೆ', 'कुलदेवता')}
                     </label>
-                    <input
-                      type="text"
+                    <SelectOrOther
                       value={formData.kuladeivam}
-                      onChange={(e) => handleChange('kuladeivam', e.target.value)}
-                      placeholder={tr('e.g. Murugan, Mariamman', 'உதா: முருகன், மாரியம்மன்')}
-                      className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                      onChange={(val) => handleChange('kuladeivam', val)}
+                      options={KULADEIVAM_OPTIONS}
+                      lang={lang}
+                      placeholder={tr('Select Kuladeivam', 'குலதெய்வம்', 'ಕುಲದೇವತೆ', 'कुलदेवता')}
+                      otherPlaceholder={tr('e.g. Murugan, Mariamman', 'குலதெய்வம்')}
                     />
                   </div>
                 </div>
@@ -867,12 +902,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr('Highest Education Qualification*', 'உயர்கல்வித் தகுதி*', 'ಉನ್ನತ ಶಿಕ್ಷಣ*', 'उच्चतम शिक्षा*')}
                 </label>
-                <input
-                  type="text"
+                <SelectOrOther
                   value={formData.highestEducation}
-                  onChange={(e) => handleChange('highestEducation', e.target.value)}
-                  placeholder="e.g. B.Tech & M.S. in Computer Science"
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                  onChange={(val) => handleChange('highestEducation', val)}
+                  options={QUALIFICATION_GROUPS}
+                  lang={lang}
+                  placeholder={tr('Select Qualification', 'கல்வித் தகுதியைத் தேர்ந்தெடுக்கவும்')}
+                  otherPlaceholder="e.g. B.Tech, M.S, MBA, MBBS"
                   required
                 />
               </div>
@@ -881,12 +917,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr('Degree / Field of Study', 'பட்டம் / துறை', 'ಪದವಿ', 'डिग्री')}
                 </label>
-                <input
-                  type="text"
+                <SelectOrOther
                   value={formData.degree}
-                  onChange={(e) => handleChange('degree', e.target.value)}
-                  placeholder="e.g. M.S. in Computer Science"
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                  onChange={(val) => handleChange('degree', val)}
+                  options={DEGREE_SPECIALIZATION_OPTIONS}
+                  lang={lang}
+                  placeholder={tr('Select Specialization', 'துறையைத் தேர்ந்தெடுக்கவும்')}
+                  otherPlaceholder="e.g. Computer Science, Finance"
                 />
               </div>
 
@@ -898,7 +935,7 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   type="text"
                   value={formData.college}
                   onChange={(e) => handleChange('college', e.target.value)}
-                  placeholder="e.g. IIT Delhi / CMU"
+                  placeholder="e.g. IIT Madras / Anna University"
                   className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
                 />
               </div>
@@ -907,12 +944,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr('Occupation / Designation*', 'பணி / பதவி*', 'ಹುದ್ದೆ*', 'व्यवसाय / पद*')}
                 </label>
-                <input
-                  type="text"
+                <SelectOrOther
                   value={formData.occupation}
-                  onChange={(e) => handleChange('occupation', e.target.value)}
-                  placeholder="e.g. Software Engineering Lead"
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                  onChange={(val) => handleChange('occupation', val)}
+                  options={OCCUPATION_GROUPS}
+                  lang={lang}
+                  placeholder={tr('Select Occupation / Role', 'பணி / பதவியைத் தேர்ந்தெடுக்கவும்')}
+                  otherPlaceholder="e.g. Software Engineering Lead"
                   required
                 />
               </div>
@@ -925,7 +963,7 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   type="text"
                   value={formData.company}
                   onChange={(e) => handleChange('company', e.target.value)}
-                  placeholder="e.g. Top Tier Tech Firm"
+                  placeholder="e.g. TCS, Infosys, Microsoft"
                   className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
                 />
               </div>
@@ -934,13 +972,15 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr('Annual Income*', 'ஆண்டு வருமானம்*', 'ವಾರ್ಷಿಕ ಆದಾಯ*', 'वार्षिक आय*')}
                 </label>
-                <input
-                  type="text"
+                <SelectOrOther
                   value={formData.annualIncome}
-                  onChange={(e) => handleChange('annualIncome', e.target.value)}
-                  placeholder="e.g. ₹38,00,000 - ₹45,00,000"
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold text-emerald-700 dark:text-emerald-400 focus:ring-2 focus:ring-rose-400"
+                  onChange={(val) => handleChange('annualIncome', val)}
+                  options={ANNUAL_INCOME_OPTIONS}
+                  lang={lang}
+                  placeholder={tr('Select Annual Income', 'ஆண்டு வருமானத்தைத் தேர்ந்தெடுக்கவும்')}
+                  otherPlaceholder="e.g. ₹25 – 35 LPA"
                   required
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold text-emerald-700 dark:text-emerald-400 focus:ring-2 focus:ring-rose-400"
                 />
               </div>
 
@@ -948,12 +988,19 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr('Work Location City & State', 'பணிபுரியும் நகரம் & மாநிலம்', 'ಕೆಲಸದ ಸ್ಥಳ', 'कार्य स्थल')}
                 </label>
-                <input
-                  type="text"
+                <GlobalCitySearchInput
                   value={formData.workLocation}
-                  onChange={(e) => handleChange('workLocation', e.target.value)}
-                  placeholder="e.g. Bengaluru, Karnataka"
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                  showCoordBadge={false}
+                  lang={lang}
+                  accent="indigo"
+                  placeholder={tr('Search work city (Bengaluru, Chennai, Dubai...)', 'பணிபுரியும் நகரத்தைத் தேடு...')}
+                  onChangeText={(val) => handleChange('workLocation', val)}
+                  onSelectCity={(c) =>
+                    handleChange(
+                      'workLocation',
+                      c.country && c.country !== 'India' ? `${c.name}, ${c.country}` : c.state ? `${c.name}, ${c.state}` : c.name
+                    )
+                  }
                 />
               </div>
             </div>
@@ -979,11 +1026,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr("Father's Occupation", 'தந்தையின் தொழில்', 'ತಂದೆಯ ಉದ್ಯೋಗ', 'पिता का व्यवसाय')}
                 </label>
-                <input
-                  type="text"
+                <SelectOrOther
                   value={formData.fatherOccupation}
-                  onChange={(e) => handleChange('fatherOccupation', e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                  onChange={(val) => handleChange('fatherOccupation', val)}
+                  options={PARENT_OCCUPATION_OPTIONS}
+                  lang={lang}
+                  placeholder={tr("Select Father's Occupation", 'தந்தையின் தொழிலைத் தேர்ந்தெடுக்கவும்')}
+                  otherPlaceholder={tr('Specify occupation', 'தொழிலைக் குறிப்பிடுக')}
                 />
               </div>
 
@@ -1004,11 +1053,13 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr("Mother's Occupation", 'தாயின் தொழில்', 'ತಾಯಿಯ ಉದ್ಯೋಗ', 'माता का व्यवसाय')}
                 </label>
-                <input
-                  type="text"
+                <SelectOrOther
                   value={formData.motherOccupation}
-                  onChange={(e) => handleChange('motherOccupation', e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                  onChange={(val) => handleChange('motherOccupation', val)}
+                  options={PARENT_OCCUPATION_OPTIONS}
+                  lang={lang}
+                  placeholder={tr("Select Mother's Occupation", 'தாயின் தொழிலைத் தேர்ந்தெடுக்கவும்')}
+                  otherPlaceholder={tr('Specify occupation', 'தொழிலைக் குறிப்பிடுக')}
                 />
               </div>
 
@@ -1016,26 +1067,34 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr('Brothers Count', 'சகோதரர்கள் எண்ணிக்கை', 'ಸಹೋದರರ ಸಂಖ್ಯೆ', 'भाई')}
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={formData.brothersCount}
+                <select
+                  value={formData.brothersCount ?? 0}
                   onChange={(e) => handleChange('brothersCount', Number(e.target.value))}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
-                />
+                >
+                  {SIBLING_COUNT_OPTIONS.map((n) => (
+                    <option key={`eb-${n}`} value={n}>
+                      {n === 0 ? tr('None (0)', 'இல்லை (0)') : `${n}${n === 6 ? '+' : ''}`}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr('Sisters Count', 'சகோதரிகள் எண்ணிக்கை', 'ಸಹೋದರಿಯರ ಸಂಖ್ಯೆ', 'बहन')}
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={formData.sistersCount}
+                <select
+                  value={formData.sistersCount ?? 0}
                   onChange={(e) => handleChange('sistersCount', Number(e.target.value))}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
-                />
+                >
+                  {SIBLING_COUNT_OPTIONS.map((n) => (
+                    <option key={`es-${n}`} value={n}>
+                      {n === 0 ? tr('None (0)', 'இல்லை (0)') : `${n}${n === 6 ? '+' : ''}`}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -1056,12 +1115,14 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr('Native Place', 'சொந்த ஊர்', 'ಮೂಲ ಊರು', 'मूल निवास')}
                 </label>
-                <input
-                  type="text"
+                <GlobalCitySearchInput
                   value={formData.nativePlace}
-                  onChange={(e) => handleChange('nativePlace', e.target.value)}
-                  placeholder="e.g. Chennai / Varanasi"
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+                  showCoordBadge={false}
+                  lang={lang}
+                  accent="amber"
+                  placeholder={tr('Search native town / city...', 'சொந்த ஊரைத் தேடு...')}
+                  onChangeText={(val) => handleChange('nativePlace', val)}
+                  onSelectCity={(c) => handleChange('nativePlace', c.name)}
                 />
               </div>
             </div>
@@ -1070,29 +1131,29 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
           {/* TAB 5: LOCATION & CONTACT */}
           {activeTab === 'contact' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
-                  {tr('City / Town*', 'வசிக்கும் நகரம்*', 'ನಗರ*', 'शहर*')}
-                </label>
-                <input
-                  type="text"
-                  value={formData.city}
-                  onChange={(e) => handleChange('city', e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
+              <div className="sm:col-span-2">
+                <LocationHierarchyInput
+                  labelCountry={tr('Country*', 'நாடு*', 'ದೇಶ*', 'देश*')}
+                  labelState={tr('State / Province*', 'மாநிலம்*', 'ರಾಜ್ಯ*', 'राज्य*')}
+                  labelCity={tr('City / Town*', 'வசிக்கும் நகரம்*', 'ನಗರ*', 'शहर*')}
+                  cityPlaceholder={tr('Select or search current city...', 'வசிக்கும் நகரத்தைத் தேர்ந்தெடுக்கவும்...')}
+                  country={formData.country || 'India'}
+                  setCountry={(val) => handleChange('country', val)}
+                  state={formData.state || 'Tamil Nadu'}
+                  setState={(val) => handleChange('state', val)}
+                  city={formData.city || ''}
+                  setCity={(val) => handleChange('city', val)}
+                  onLocationChange={(loc) => {
+                    if (!loc) return;
+                    setFormData((prev) => ({
+                      ...prev,
+                      ...(loc.country ? { country: loc.country } : {}),
+                      ...(loc.state ? { state: loc.state } : {}),
+                      ...(loc.city ? { city: loc.city } : {}),
+                    }));
+                  }}
                   required
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
-                  {tr('State*', 'மாநிலம்*', 'ರಾಜ್ಯ*', 'राज्य*')}
-                </label>
-                <input
-                  type="text"
-                  value={formData.state}
-                  onChange={(e) => handleChange('state', e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold text-slate-800 dark:text-stone-200 focus:ring-2 focus:ring-rose-400"
-                  required
+                  theme="amber"
                 />
               </div>
 
@@ -1197,11 +1258,30 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                     {tr('Preferred Age Range', 'வயது வரம்பு', 'ವಯಸ್ಸಿನ ಶ್ರೇಣಿ', 'आयु सीमा')}
                   </label>
                   <div className="flex items-center gap-1.5">
-                    <input type="number" min={18} max={70} value={formData.partnerAgeMin} onChange={(e) => handleChange('partnerAgeMin', e.target.value)}
-                      className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-center font-bold" />
+                    <select
+                      value={formData.partnerAgeMin || ''}
+                      onChange={(e) => {
+                        const minAge = parseInt(e.target.value, 10) || '';
+                        setFormData((prev) => ({
+                          ...prev,
+                          partnerAgeMin: minAge,
+                          partnerAgeMax: minAge && prev.partnerAgeMax && Number(prev.partnerAgeMax) < minAge ? minAge : prev.partnerAgeMax,
+                        }));
+                      }}
+                      className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold"
+                    >
+                      <option value="">{tr('Min', 'குறைந்தது')}</option>
+                      {AGE_OPTIONS.map((a) => <option key={`eamin-${a}`} value={a}>{a}</option>)}
+                    </select>
                     <span>–</span>
-                    <input type="number" min={18} max={70} value={formData.partnerAgeMax} onChange={(e) => handleChange('partnerAgeMax', e.target.value)}
-                      className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-center font-bold" />
+                    <select
+                      value={formData.partnerAgeMax || ''}
+                      onChange={(e) => handleChange('partnerAgeMax', parseInt(e.target.value, 10) || '')}
+                      className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] font-bold"
+                    >
+                      <option value="">{tr('Max', 'அதிகம்')}</option>
+                      {AGE_OPTIONS.filter((a) => !formData.partnerAgeMin || a >= Number(formData.partnerAgeMin)).map((a) => <option key={`eamax-${a}`} value={a}>{a}</option>)}
+                    </select>
                   </div>
                 </div>
 
@@ -1210,11 +1290,23 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                     {tr('Height Range (Min – Max)', 'உயர வரம்பு', 'ಎತ್ತರ ಶ್ರೇಣಿ', 'ऊंचाई सीमा')}
                   </label>
                   <div className="flex items-center gap-1.5">
-                    <input type="text" placeholder="5'2&quot;" value={formData.partnerHeightMin} onChange={(e) => handleChange('partnerHeightMin', e.target.value)}
-                      className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-center" />
+                    <select
+                      value={formData.partnerHeightMin || ''}
+                      onChange={(e) => handleChange('partnerHeightMin', e.target.value)}
+                      className="w-1/2 px-1.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-[11px]"
+                    >
+                      <option value="">{tr('Min', 'குறைந்தது')}</option>
+                      {HEIGHT_LIST.map((h) => <option key={`ehmin-${h}`} value={h}>{h}</option>)}
+                    </select>
                     <span>–</span>
-                    <input type="text" placeholder="5'10&quot;" value={formData.partnerHeightMax} onChange={(e) => handleChange('partnerHeightMax', e.target.value)}
-                      className="w-1/2 px-2 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-center" />
+                    <select
+                      value={formData.partnerHeightMax || ''}
+                      onChange={(e) => handleChange('partnerHeightMax', e.target.value)}
+                      className="w-1/2 px-1.5 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815] text-[11px]"
+                    >
+                      <option value="">{tr('Max', 'அதிகம்')}</option>
+                      {HEIGHT_LIST.map((h) => <option key={`ehmax-${h}`} value={h}>{h}</option>)}
+                    </select>
                   </div>
                 </div>
 
@@ -1247,23 +1339,38 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">{tr('Caste / Community', 'சாதி / சமூகம்')}</label>
-                  <input type="text" value={formData.partnerCaste} onChange={(e) => handleChange('partnerCaste', e.target.value)}
-                    placeholder="Same Caste / Open"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815]" />
+                  <SelectOrOther
+                    value={formData.partnerCaste}
+                    onChange={(val) => handleChange('partnerCaste', val)}
+                    options={PARTNER_CASTE_PREF_OPTIONS}
+                    lang={lang}
+                    placeholder={tr('Select Preferred Caste', 'விரும்பும் சாதி')}
+                    otherPlaceholder="Same Caste / Open"
+                  />
                 </div>
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">{tr('Mother Tongue', 'தாய்மொழி')}</label>
-                  <input type="text" value={formData.partnerMotherTongue} onChange={(e) => handleChange('partnerMotherTongue', e.target.value)}
-                    placeholder="Tamil / Telugu / Any"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815]" />
+                  <SelectOrOther
+                    value={formData.partnerMotherTongue}
+                    onChange={(val) => handleChange('partnerMotherTongue', val)}
+                    options={MOTHER_TONGUE_OPTIONS}
+                    lang={lang}
+                    placeholder={tr("Any / Doesn't Matter", 'எதுவும் / பொருட்டல்ல')}
+                    otherPlaceholder={tr('Specify mother tongue', 'தாய்மொழி')}
+                  />
                 </div>
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">{tr('Education', 'கல்வித் தகுதி')}</label>
-                  <input type="text" value={formData.partnerEducation} onChange={(e) => handleChange('partnerEducation', e.target.value)}
-                    placeholder="Graduate / Engineering / MBA"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815]" />
+                  <SelectOrOther
+                    value={formData.partnerEducation}
+                    onChange={(val) => handleChange('partnerEducation', val)}
+                    options={PARTNER_EDUCATION_PREF_OPTIONS}
+                    lang={lang}
+                    placeholder={tr('Select Education', 'கல்வித் தகுதி')}
+                    otherPlaceholder="Graduate / Engineering / MBA"
+                  />
                 </div>
 
                 <div>
@@ -1309,11 +1416,17 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   </select>
                 </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">{tr('Preferred State / Cities', 'மாநிலம் / நகரம்')}</label>
-                  <input type="text" value={formData.partnerLocationStateCity} onChange={(e) => handleChange('partnerLocationStateCity', e.target.value)}
-                    placeholder="Tamil Nadu, Bengaluru, Chennai"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815]" />
+                <div className="sm:col-span-3">
+                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">{tr('Preferred State / Cities (Select from list)', 'விரும்பும் மாநிலம் / நகரங்கள்')}</label>
+                  <MultiSelectChips
+                    value={formData.partnerLocationStateCity}
+                    onChange={(val) => handleChange('partnerLocationStateCity', val)}
+                    options={PARTNER_STATE_CITY_OPTIONS}
+                    lang={lang}
+                    accent="emerald"
+                    compact
+                    customPlaceholder={tr('Add city / state...', 'ஊர் / மாநிலம் சேர்...')}
+                  />
                 </div>
 
                 <div>
@@ -1399,11 +1512,18 @@ export default function MatrimonyProfileEditModal({ profile, isOpen, onClose, on
                   </select>
                 </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">{tr('Preferred Stars', 'விரும்பும் நட்சத்திரங்கள்')}</label>
-                  <input type="text" value={formData.partnerPreferredStars} onChange={(e) => handleChange('partnerPreferredStars', e.target.value)}
-                    placeholder="e.g. Rohini, Hastham, Revathi"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl bg-white dark:bg-[#1E1815]" />
+                <div className="sm:col-span-3">
+                  <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">{tr('Preferred Stars (Select from list)', 'விரும்பும் நட்சத்திரங்கள் (பட்டியலில் தேர்ந்தெடுக்கவும்)')}</label>
+                  <MultiSelectChips
+                    value={formData.partnerPreferredStars}
+                    onChange={(val) => handleChange('partnerPreferredStars', val)}
+                    options={NAKSHATRA_KEYS}
+                    formatLabel={(n) => formatNakshatra(n, lang)}
+                    lang={lang}
+                    accent="violet"
+                    compact
+                    allowCustom={false}
+                  />
                 </div>
               </div>
 
