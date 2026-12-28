@@ -10,8 +10,12 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+            if (id.includes('react-dom') || id.includes('/react/') || id.includes('\\react\\')) return 'vendor-react';
             if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('framer-motion') || id.includes('motion-dom') || id.includes('motion-utils')) return 'vendor-motion';
+            if (id.includes('gsap') || id.includes('lenis')) return 'vendor-scroll';
+            if (id.includes('/three/') || id.includes('\\three\\')) return 'vendor-three';
+            if (id.includes('astronomy-engine')) return 'vendor-astro';
             if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('pdfjs')) return 'vendor-pdf';
             return 'vendor-misc';
           }

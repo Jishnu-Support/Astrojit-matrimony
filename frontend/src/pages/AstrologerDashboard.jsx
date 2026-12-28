@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import {
   User,
@@ -42,52 +42,58 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
-import ClientRegistrationReceiptModal from '../components/ClientRegistrationReceiptModal';
-import TamilPoruthamCard from '../components/TamilPoruthamCard';
-import GujaDashaChart from '../components/GujaDashaChart';
-import RahuKetuChart from '../components/RahuKetuChart';
-import PuthrasthanamChart from '../components/PuthrasthanamChart';
-import PakshaMatchCard from '../components/PakshaMatchCard';
-import MarsVenusMatchCard from '../components/MarsVenusMatchCard';
-import ShashtashtagamMatchCard from '../components/ShashtashtagamMatchCard';
-import ChandranMatchCard from '../components/ChandranMatchCard';
-import PaavasamyamMatchCard from '../components/PaavasamyamMatchCard';
-import VainasigamMatchCard from '../components/VainasigamMatchCard';
-import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
-import DailyPanchangam from '../components/DailyPanchangam';
-import DailyRasiPalanView from '../components/DailyRasiPalanView';
-import AstrologyLibrary from '../components/AstrologyLibrary';
-import FeedbackDesk from '../components/FeedbackDesk';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
 import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
-import PrasannamView from '../components/PrasannamView';
-import BabyNamingView from '../components/BabyNamingView';
-import NumerologyView from '../components/NumerologyView';
-import MatchmakingRequestA4Print from '../components/MatchmakingRequestA4Print';
 import { printElementById } from '../utils/printHelper';
-import ConsultationRoomModal from '../components/ConsultationRoomModal';
-import GuruMatchCard from '../components/GuruMatchCard';
-import DasaSandhiMatchCard from '../components/DasaSandhiMatchCard';
-import MatchingNakshatrasCard from '../components/MatchingNakshatrasCard';
-import HoroscopeHub from '../components/HoroscopeHub';
-import MedicalAstrologyView from '../components/MedicalAstrologyView';
-import CareerGuidanceView from '../components/CareerGuidanceView';
-import BusinessGuidanceView from '../components/BusinessGuidanceView';
-import EducationGuidanceView from '../components/EducationGuidanceView';
-import MarriageGuidanceView from '../components/MarriageGuidanceView';
-import VastuShastramView from '../components/VastuShastramView';
-import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
-import PujaShopPanel from '../components/PujaShopPanel';
-import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
-import HoroscopePagerView from '../components/HoroscopePagerView';
 import { MATCH_I18N, ASHTAKOOTA_I18N } from '../matchmakingI18n';
 import { useClientBirth, to24HourTime, parse12HourTime } from '../context/ClientBirthContext';
-import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 import { DEFAULT_LETTERHEAD_TA, DEFAULT_LETTERHEAD_EN, EMPTY_LETTERHEAD, getInitialLetterhead, hasLetterheadDetails } from '../components/LetterheadBrandingModal';
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
 import { clean10DigitMobile } from '../utils/phoneUtils';
-import { GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
-import GlobalCitySearchInput from '../components/GlobalCitySearchInput';
+
+const ClientRegistrationReceiptModal = lazyWithRetry(() => import('../components/ClientRegistrationReceiptModal'));
+const TamilPoruthamCard = lazyWithRetry(() => import('../components/TamilPoruthamCard'));
+const GujaDashaChart = lazyWithRetry(() => import('../components/GujaDashaChart'));
+const RahuKetuChart = lazyWithRetry(() => import('../components/RahuKetuChart'));
+const PuthrasthanamChart = lazyWithRetry(() => import('../components/PuthrasthanamChart'));
+const PakshaMatchCard = lazyWithRetry(() => import('../components/PakshaMatchCard'));
+const MarsVenusMatchCard = lazyWithRetry(() => import('../components/MarsVenusMatchCard'));
+const ShashtashtagamMatchCard = lazyWithRetry(() => import('../components/ShashtashtagamMatchCard'));
+const ChandranMatchCard = lazyWithRetry(() => import('../components/ChandranMatchCard'));
+const PaavasamyamMatchCard = lazyWithRetry(() => import('../components/PaavasamyamMatchCard'));
+const VainasigamMatchCard = lazyWithRetry(() => import('../components/VainasigamMatchCard'));
+const PanchangamMuhurthamSheet = lazyWithRetry(() => import('../components/PanchangamMuhurthamSheet'));
+const DailyPanchangam = lazyWithRetry(() => import('../components/DailyPanchangam'));
+const DailyRasiPalanView = lazyWithRetry(() => import('../components/DailyRasiPalanView'));
+const AstrologyLibrary = lazyWithRetry(() => import('../components/AstrologyLibrary'));
+const FeedbackDesk = lazyWithRetry(() => import('../components/FeedbackDesk'));
+const PrasannamView = lazyWithRetry(() => import('../components/PrasannamView'));
+const BabyNamingView = lazyWithRetry(() => import('../components/BabyNamingView'));
+const NumerologyView = lazyWithRetry(() => import('../components/NumerologyView'));
+const MatchmakingRequestA4Print = lazyWithRetry(() => import('../components/MatchmakingRequestA4Print'));
+const ConsultationRoomModal = lazyWithRetry(() => import('../components/ConsultationRoomModal'));
+const GuruMatchCard = lazyWithRetry(() => import('../components/GuruMatchCard'));
+const DasaSandhiMatchCard = lazyWithRetry(() => import('../components/DasaSandhiMatchCard'));
+const MatchingNakshatrasCard = lazyWithRetry(() => import('../components/MatchingNakshatrasCard'));
+const HoroscopeHub = lazyWithRetry(() => import('../components/HoroscopeHub'));
+const MedicalAstrologyView = lazyWithRetry(() => import('../components/MedicalAstrologyView'));
+const CareerGuidanceView = lazyWithRetry(() => import('../components/CareerGuidanceView'));
+const BusinessGuidanceView = lazyWithRetry(() => import('../components/BusinessGuidanceView'));
+const EducationGuidanceView = lazyWithRetry(() => import('../components/EducationGuidanceView'));
+const MarriageGuidanceView = lazyWithRetry(() => import('../components/MarriageGuidanceView'));
+const VastuShastramView = lazyWithRetry(() => import('../components/VastuShastramView'));
+const ManaiyadiShastramView = lazyWithRetry(() => import('../components/ManaiyadiShastramView'));
+const PujaShopPanel = lazyWithRetry(() => import('../components/PujaShopPanel'));
+const HoroscopePagerView = lazyWithRetry(() => import('../components/HoroscopePagerView'));
+const BirthDetailsIntakeCard = lazyWithRetry(() => import('../components/BirthDetailsIntakeCard'));
+const GlobalCitySearchInput = lazyWithRetry(() => import('../components/GlobalCitySearchInput'));
+
+const TabLoader = () => (
+  <div className="py-12 flex items-center justify-center text-xs font-bold text-indigo-700 dark:text-amber-400">
+    Loading module...
+  </div>
+);
 
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -1520,7 +1526,7 @@ Shubham Bhavatu! 🙏`;
 
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-stone-100 flex items-center gap-2">
               {user?.type === 'company' ? <Building2 className="w-5 h-5 text-purple-600" /> : <UserCheck className="w-5 h-5 text-indigo-600" />}
-              {user?.name}
+              <span data-no-translate="true">{user?.name}</span>
             </h1>
 
             {user?.contactPerson && (
@@ -1698,7 +1704,7 @@ Shubham Bhavatu! 🙏`;
       {hasModuleAccess && !hasModuleAccess(activeTab) ? (
         <SubscriptionGateCard moduleName={activeTab} onOpenPlans={() => setActiveTab('subscriptions')} />
       ) : (
-        <>
+        <Suspense fallback={<TabLoader />}>
       {/* TAB 0: Consultations & Client Appointments */}
       {activeTab === 'appointments' && (
         <div className="space-y-4 sm:space-y-6">
@@ -4671,7 +4677,7 @@ Shubham Bhavatu! 🙏`;
 
       {/* TAB: Puja & Spiritual Shop */}
       {(activeTab === 'shop' || activeTab === 'marketplace') && <PujaShopPanel />}
-        </>
+        </Suspense>
       )}
 
       {/* TAB 4: Astrologer Profile & 1-Pager Letterhead Branding Settings */}
@@ -5460,20 +5466,22 @@ Shubham Bhavatu! 🙏`;
       )}
 
       {/* Official Client Registration Acknowledgement Receipt Modal */}
-      {selectedReceiptForModal && (
-        <ClientRegistrationReceiptModal
-          receipt={selectedReceiptForModal}
-          onClose={() => setSelectedReceiptForModal(null)}
-        />
-      )}
-      {activeConsultationRoom && (
-        <ConsultationRoomModal
-          appointment={activeConsultationRoom}
-          currentUser={user}
-          lang={lang}
-          onClose={() => setActiveConsultationRoom(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {selectedReceiptForModal && (
+          <ClientRegistrationReceiptModal
+            receipt={selectedReceiptForModal}
+            onClose={() => setSelectedReceiptForModal(null)}
+          />
+        )}
+        {activeConsultationRoom && (
+          <ConsultationRoomModal
+            appointment={activeConsultationRoom}
+            currentUser={user}
+            lang={lang}
+            onClose={() => setActiveConsultationRoom(null)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

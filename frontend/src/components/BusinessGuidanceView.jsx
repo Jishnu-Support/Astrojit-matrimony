@@ -13,6 +13,8 @@ import NorthIndianChartGrid from './NorthIndianChartGrid';
 import GuidanceExtrasPanel from './GuidanceExtrasPanel';
 import { DetailedYogasSection, DetailedObstaclesCard } from './GuidanceYogasObstacles';
 import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
+import { useLang } from '../i18n';
+import { SHORT_PLANET_KN, SHORT_RASI_KN } from '../utils/kannadaVedicLabels';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -173,6 +175,8 @@ const PLANET_BUSINESS_PROFILES = {
 };
 
 function BusinessSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, house7Rasi, house11Rasi, isTa }) {
+  const { lang } = useLang() || {};
+  const isKn = !isTa && lang === 'kn';
   const byRasi = useMemo(() => {
     const map = {};
     (chartBoxes || []).forEach((b) => {
@@ -199,10 +203,10 @@ function BusinessSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hous
                     )}
                     <div className="mt-1.5 flex flex-wrap justify-center gap-1 text-[8.5px] font-bold">
                       <span className="px-1.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300">
-                        {isTa ? '7H வியாபாரம்' : '7H Business'}
+                        {isTa ? '7H வியாபாரம்' : isKn ? '7H ವ್ಯಾಪಾರ' : '7H Business'}
                       </span>
                       <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-                        {isTa ? '11H லாபம்' : '11H Profit'}
+                        {isTa ? '11H லாபம்' : isKn ? '11H ಲಾಭ' : '11H Profit'}
                       </span>
                     </div>
                   </div>
@@ -232,7 +236,7 @@ function BusinessSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hous
                 <div className="flex flex-wrap gap-0.5">
                   {occ.map((p, idx) => {
                     const pid = typeof p === 'string' ? p : p.id;
-                    const label = isTa ? (SHORT_PLANET_TA[pid] || pid) : (SHORT_PLANET_EN[pid] || pid);
+                    const label = isTa ? (SHORT_PLANET_TA[pid] || pid) : isKn ? (SHORT_PLANET_KN[pid] || pid) : (SHORT_PLANET_EN[pid] || pid);
                     const isLagna = pid === 'lagna';
                     return (
                       <span
@@ -250,7 +254,7 @@ function BusinessSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hous
                 </div>
                 <div className="flex items-center justify-between text-[8px] font-bold text-stone-500 dark:text-stone-400">
                   <span>{is11 ? '11H' : is7 ? '7H' : isAsc ? '1H' : ''}</span>
-                  <span>{isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : RASHIS[cell.rasi]?.en?.slice(0, 3)}</span>
+                  <span data-no-translate="true">{isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : isKn ? SHORT_RASI_KN[cell.rasi] : RASHIS[cell.rasi]?.en?.slice(0, 3)}</span>
                 </div>
               </div>
             );

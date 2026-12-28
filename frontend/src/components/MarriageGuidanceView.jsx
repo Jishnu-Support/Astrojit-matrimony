@@ -19,6 +19,8 @@ import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import MarriageBiodataBuilderModal from './MarriageBiodataBuilderModal';
 import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
+import { useLang } from '../i18n';
+import { SHORT_PLANET_KN, SHORT_RASI_KN } from '../utils/kannadaVedicLabels';
 
 const SOUTH_CELLS = [
   { row: 0, col: 0, rasi: 11 },
@@ -178,7 +180,9 @@ function t(key, lang) {
 }
 
 function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, chartStyle = 'south' }) {
-  const shortMap = isTa ? SHORT_PLANET_TA : SHORT_PLANET_EN;
+  const { lang } = useLang() || {};
+  const isKn = !isTa && lang === 'kn';
+  const shortMap = isTa ? SHORT_PLANET_TA : isKn ? SHORT_PLANET_KN : SHORT_PLANET_EN;
 
   if (chartStyle === 'north') {
     const northPlanets = [];
@@ -207,7 +211,7 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
           <NorthIndianChartGrid
             ascRasi={ascRasi}
             planets={northPlanets}
-            lang={isTa ? 'ta' : 'en'}
+            lang={isTa ? 'ta' : isKn ? 'kn' : 'en'}
             centerTitle={title}
             compact
           />
@@ -241,7 +245,7 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
                 >
                   <Heart className="w-4 h-4 text-rose-600 dark:text-rose-400 mb-0.5" />
                   <span className="text-[10px] font-black text-rose-900 dark:text-rose-200 leading-tight">{title}</span>
-                  <span className="text-[8.5px] text-slate-500 dark:text-stone-400 mt-0.5">{isTa ? '7-ம் வீடு சிறப்பம்சம்' : '7H Highlighted'}</span>
+                  <span className="text-[8.5px] text-slate-500 dark:text-stone-400 mt-0.5">{isTa ? '7-ம் வீடு சிறப்பம்சம்' : isKn ? '7ನೇ ಮನೆ ಹೈಲೈಟ್' : '7H Highlighted'}</span>
                 </div>
               );
             }
@@ -258,8 +262,8 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
                 isHighlight ? 'mg-chart-7h bg-rose-100/80 dark:bg-rose-900/40 ring-1 ring-inset ring-rose-400' : 'bg-white/90 dark:bg-stone-950/40'
               }`}
             >
-              <span className="text-[7.5px] print:text-[7px] font-bold text-slate-400 dark:text-stone-500 leading-tight truncate">
-                {isTa ? SHORT_RASI_TA[cell.rasi] : SHORT_RASI_EN[cell.rasi]}
+              <span data-no-translate="true" className="text-[7.5px] print:text-[7px] font-bold text-slate-400 dark:text-stone-500 leading-tight truncate">
+                {isTa ? SHORT_RASI_TA[cell.rasi] : isKn ? SHORT_RASI_KN[cell.rasi] : SHORT_RASI_EN[cell.rasi]}
               </span>
               <div className="flex flex-wrap gap-x-1 gap-y-[1px] leading-[1.15]">
                 {occs.map((o, oi) => {

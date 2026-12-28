@@ -1,7 +1,24 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { parseCoordinateToDec, resolveExactCity } from '../data/geoCoordinates';
-import { calculateThirukanithaHoroscope } from '../utils/thirukanithaEngine';
+import { parseCoordinateToDec } from '../utils/mobilePerf';
 import { useAuth } from './AuthContext';
+
+// Cached lazy-loaded modules so Login/initial boot never parses the 5.8 MB geoData or 355 KB astro-engine
+let _cachedGeoMod = null;
+let _cachedAstroMod = null;
+const loadGeoMod = () => {
+  if (_cachedGeoMod) return Promise.resolve(_cachedGeoMod);
+  return import('../data/geoCoordinates').then((m) => {
+    _cachedGeoMod = m;
+    return m;
+  });
+};
+const loadAstroMod = () => {
+  if (_cachedAstroMod) return Promise.resolve(_cachedAstroMod);
+  return import('../utils/thirukanithaEngine').then((m) => {
+    _cachedAstroMod = m;
+    return m;
+  });
+};
 
 const ClientBirthContext = createContext(null);
 
@@ -119,6 +136,35 @@ export function ClientBirthProvider({ children }) {
   });
 
   const [calcKey, setCalcKey] = useState(1);
+  const [geoReadyTick, setGeoReadyTick] = useState(() => (_cachedGeoMod ? 1 : 0));
+  const [astroReadyTick, setAstroReadyTick] = useState(() => (_cachedAstroMod ? 1 : 0));
+
+  // Lazy-load geoCoordinates ONLY when a city name actually needs coordinate resolution
+  useEffect(() => {
+    const cityStr = typeof clientData.city === 'object' && clientData.city !== null
+      ? (clientData.city.name || '')
+      : (clientData.city || '');
+    if ((!clientData.lat || !clientData.lon) && cityStr && !_cachedGeoMod) {
+      let active = true;
+      loadGeoMod().then(() => {
+        if (active) setGeoReadyTick((v) => v + 1);
+      }).catch(() => {});
+      return () => { active = false; };
+    }
+    return undefined;
+  }, [clientData.city, clientData.lat, clientData.lon]);
+
+  // Lazy-load thirukanithaEngine ONLY when a DOB is actually present
+  useEffect(() => {
+    if (clientData.dob && !_cachedAstroMod) {
+      let active = true;
+      loadAstroMod().then(() => {
+        if (active) setAstroReadyTick((v) => v + 1);
+      }).catch(() => {});
+      return () => { active = false; };
+    }
+    return undefined;
+  }, [clientData.dob]);
 
   // Strictly isolate birth/horoscope state per account: clear immediately on logout or account switch
   useEffect(() => {
@@ -198,8 +244,8 @@ export function ClientBirthProvider({ children }) {
       : (clientData.city || '');
 
     // Auto-resolve exact coordinates from city name if lat/lon were not explicitly locked
-    const autoGeo = (!clientData.lat || !clientData.lon) && cityStr
-      ? resolveExactCity(cityStr, safeCountry || 'India', safeState || 'Tamil Nadu')
+    const autoGeo = (!clientData.lat || !clientData.lon) && cityStr && _cachedGeoMod?.resolveExactCity
+      ? _cachedGeoMod.resolveExactCity(cityStr, safeCountry || 'India', safeState || 'Tamil Nadu')
       : null;
 
     const resolvedLat = clientData.lat
@@ -235,15 +281,15 @@ export function ClientBirthProvider({ children }) {
         clientData.selectedClient?.referredAstrologer ||
         (user?.role === 'client' ? user?.referredAstrologer || null : null),
     };
-  }, [clientData, calcKey, user]);
+  }, [clientData, calcKey, user, geoReadyTick]);
 
   // Compute the live Thirukanitha Horoscope for this client so all modules can access results
   const calculatedHoroscope = useMemo(() => {
-    if (!activeBirthData.dob) return null;
+    if (!activeBirthData.dob || !_cachedAstroMod?.calculateThirukanithaHoroscope) return null;
     try {
       const [y, m, d] = activeBirthData.dob.split('-').map(Number);
       if (!y || !m || !d) return null;
-      return calculateThirukanithaHoroscope({
+      return _cachedAstroMod.calculateThirukanithaHoroscope({
         name: activeBirthData.name,
         dob: activeBirthData.dob,
         dobTime: activeBirthData.dobTime || '10:30',
@@ -265,7 +311,7 @@ export function ClientBirthProvider({ children }) {
       console.warn('Error calculating shared horoscope:', err);
       return null;
     }
-  }, [activeBirthData, calcKey]);
+  }, [activeBirthData, calcKey, astroReadyTick]);
 
   // Update a single field
   const updateField = useCallback((field, value) => {

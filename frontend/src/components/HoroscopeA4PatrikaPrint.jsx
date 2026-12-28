@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { Printer, Monitor, Sparkles, FileText } from 'lucide-react';
 import { useLang } from '../i18n';
+import { SHORT_PLANET_KN, SHORT_RASI_KN, RASHIS_KN } from '../utils/kannadaVedicLabels';
 import { useAuth } from '../context/AuthContext';
 import LetterheadBrandingModal, { getInitialLetterhead } from './LetterheadBrandingModal';
 import {
@@ -72,6 +73,8 @@ const LUCKY_BY_LORD = {
 const SIGN_LORD_ID = ['mars', 'venus', 'mercury', 'moon', 'sun', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'saturn', 'jupiter'];
 
 function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
+  const { lang } = useLang() || {};
+  const isKn = !isTa && lang === 'kn';
   const byRasi = useMemo(() => {
     const map = {};
     (chartBoxes || []).forEach(b => { map[b.rasi] = b.occupants || []; });
@@ -101,7 +104,7 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
                       <span className="font-black text-[13px] text-black leading-tight">{title}</span>
                       {lagnaRasi !== undefined && RASHIS[lagnaRasi] && (
                         <span className="text-[10px] font-bold text-black mt-0.5 leading-tight">
-                          {isTa ? `லக்னம்: ${RASHIS[lagnaRasi].ta}` : `Asc: ${RASHIS[lagnaRasi].en}`}
+                          {isTa ? `லக்னம்: ${RASHIS[lagnaRasi].ta}` : isKn ? `ಲಗ್ನ: ${RASHIS_KN[lagnaRasi]}` : `Asc: ${RASHIS[lagnaRasi].en}`}
                         </span>
                       )}
                     </div>
@@ -125,10 +128,13 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
                   {occupants.map((occ, idx) => {
                     const label = isTa
                       ? (SHORT_PLANET_TA[occ.id] || occ.labelTa)
-                      : (SHORT_PLANET_EN[occ.id] || occ.labelEn);
+                      : isKn
+                        ? (SHORT_PLANET_KN[occ.id] || occ.labelEn)
+                        : (SHORT_PLANET_EN[occ.id] || occ.labelEn);
                     return (
                       <span
                         key={idx}
+                        data-no-translate="true"
                         className={`px-0.5 rounded-[2px] font-bold ${
                           occ.isLagna
                             ? 'bg-black text-white'
@@ -137,13 +143,13 @@ function SouthIndianChartBox({ title, chartBoxes, isTa, lagnaRasi }) {
                             : 'text-black'
                         }`}
                       >
-                        {label}{occ.isRetrograde ? (isTa ? '(வ)' : '(R)') : ''}
+                        {label}{occ.isRetrograde ? (isTa ? '(வ)' : isKn ? '(ವ)' : '(R)') : ''}
                       </span>
                     );
                   })}
                 </div>
-                <div className="text-[8px] font-bold text-black/80 text-right leading-none">
-                  {isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : RASHIS[cell.rasi]?.en?.slice(0, 3)}
+                <div data-no-translate="true" className="text-[8px] font-bold text-black/80 text-right leading-none">
+                  {isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : isKn ? SHORT_RASI_KN[cell.rasi] : RASHIS[cell.rasi]?.en?.slice(0, 3)}
                 </div>
               </div>
             );

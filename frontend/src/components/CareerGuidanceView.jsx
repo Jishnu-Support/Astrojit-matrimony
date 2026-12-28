@@ -13,6 +13,8 @@ import NorthIndianChartGrid from './NorthIndianChartGrid';
 import GuidanceExtrasPanel from './GuidanceExtrasPanel';
 import { DetailedYogasSection, DetailedObstaclesCard } from './GuidanceYogasObstacles';
 import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
+import { useLang } from '../i18n';
+import { SHORT_PLANET_KN, SHORT_RASI_KN } from '../utils/kannadaVedicLabels';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -201,6 +203,8 @@ const PLANET_CAREER_PROFILES = {
 };
 
 function CareerSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, highlightHouse10Rasi, isTa }) {
+  const { lang } = useLang() || {};
+  const isKn = !isTa && lang === 'kn';
   const byRasi = useMemo(() => {
     const map = {};
     (chartBoxes || []).forEach((b) => {
@@ -226,7 +230,7 @@ function CareerSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, highli
                       <span className="text-[10px] font-semibold text-stone-600 dark:text-stone-400 mt-0.5">{subtitle}</span>
                     )}
                     <span className="mt-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[9px] font-bold">
-                      {isTa ? '10-ம் வீடு (கர்மம்) சிறப்பிப்பு' : '10th House (Karma) Highlighted'}
+                      {isTa ? '10-ம் வீடு (கர்மம்) சிறப்பிப்பு' : isKn ? '10ನೇ ಮನೆ (ಕರ್ಮ) ಹೈಲೈಟ್' : '10th House (Karma) Highlighted'}
                     </span>
                   </div>
                 );
@@ -252,7 +256,7 @@ function CareerSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, highli
                 <div className="flex flex-wrap gap-0.5">
                   {occ.map((p, idx) => {
                     const pid = typeof p === 'string' ? p : p.id;
-                    const label = isTa ? (SHORT_PLANET_TA[pid] || pid) : (SHORT_PLANET_EN[pid] || pid);
+                    const label = isTa ? (SHORT_PLANET_TA[pid] || pid) : isKn ? (SHORT_PLANET_KN[pid] || pid) : (SHORT_PLANET_EN[pid] || pid);
                     const isLagna = pid === 'lagna';
                     return (
                       <span
@@ -270,7 +274,7 @@ function CareerSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, highli
                 </div>
                 <div className="flex items-center justify-between text-[8px] font-bold text-stone-500 dark:text-stone-400">
                   <span>{is10th ? '10H' : isAsc ? '1H' : ''}</span>
-                  <span>{isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : RASHIS[cell.rasi]?.en?.slice(0, 3)}</span>
+                  <span data-no-translate="true">{isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : isKn ? SHORT_RASI_KN[cell.rasi] : RASHIS[cell.rasi]?.en?.slice(0, 3)}</span>
                 </div>
               </div>
             );

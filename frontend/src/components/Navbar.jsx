@@ -89,7 +89,9 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
               ? 'bg-gradient-to-r from-rose-600 to-pink-600'
               : 'bg-gradient-to-r from-amber-600 to-orange-600'
           }`}>
-            {matrimonyPublicEnabled ? 'LIVE' : 'PREVIEW'}
+            {matrimonyPublicEnabled
+              ? tr('LIVE', 'நேரலை', 'ಲೈವ್')
+              : tr('PREVIEW', 'முன்னோட்டம்', 'ಪೂರ್ವವೀಕ್ಷಣೆ')}
           </span>
         </button>
         )}
@@ -100,7 +102,9 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
           <button
             onClick={toggleTheme}
             className="flex items-center justify-center p-1.5 sm:p-2 rounded-lg bg-slate-50 dark:bg-stone-800 hover:bg-slate-100 dark:hover:bg-stone-700 text-slate-700 dark:text-amber-300 border border-slate-200 dark:border-stone-700 transition-colors cursor-pointer"
-            title={isDark ? (lang === 'ta' ? 'பகல் முறைக்கு மாறுக (Switch to Light Mode)' : 'Switch to Light Mode') : (lang === 'ta' ? 'இரவு முறைக்கு மாறுக (Switch to Dark Mode)' : 'Switch to Dark Mode')}
+            title={isDark
+              ? tr('Switch to Light Mode', 'பகல் முறைக்கு மாறுக (Switch to Light Mode)', 'ಲೈಟ್ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ')
+              : tr('Switch to Dark Mode', 'இரவு முறைக்கு மாறுக (Switch to Dark Mode)', 'ಡಾರ್ಕ್ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ')}
             aria-label="Toggle Theme"
           >
             {isDark ? (
@@ -157,8 +161,8 @@ export default function Navbar({ activeTab, setActiveTab, onOpenMatrimony, onTog
                 <span className={`text-[11px] px-2 py-0.5 rounded-full border font-semibold ${badge.bg}`}>
                   {badge.label}
                 </span>
-                <span className="text-xs text-slate-700 dark:text-stone-300 font-medium truncate max-w-[120px]">
-                  {user.name || user.shopName || user.mobile}
+                <span data-no-translate="true" className="text-xs text-slate-700 dark:text-stone-300 font-medium truncate max-w-[120px]">
+                  {user.name || user.shopName || (user.mobile !== 'jit_admin' ? user.mobile : '')}
                 </span>
               </div>
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import {
   Shield, Users, Compass, Store, ShoppingBag, FileText, Search, Sparkles,
   Building2, UserCheck, CheckCircle2, Heart, ShieldCheck, Trash2, Eye, X,
@@ -10,32 +10,8 @@ import { formatDobDDMMYYYY, formatTime12Hour } from '../utils/dateUtils';
 import { toEnglishName } from '../utils/transliterateToEnglish';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
-import HoroscopeHub from '../components/HoroscopeHub';
-import ThirukanithaHoroscopeView from '../components/ThirukanithaHoroscopeView';
-import HoroscopePagerView from '../components/HoroscopePagerView';
-import FeedbackDesk from '../components/FeedbackDesk';
-import ActivityLogsPanel from '../components/ActivityLogsPanel';
-import AdManagerPanel from '../components/AdManagerPanel';
-import NumerologyView from '../components/NumerologyView';
-import SubscriptionPlansPanel from '../components/SubscriptionPlansPanel';
-import DailyPanchangam from '../components/DailyPanchangam';
-import DailyRasiPalanView from '../components/DailyRasiPalanView';
-import KundliMatchmaking from '../components/KundliMatchmaking';
-import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
-import PrasannamView from '../components/PrasannamView';
-import BabyNamingView from '../components/BabyNamingView';
-import MedicalAstrologyView from '../components/MedicalAstrologyView';
-import CareerGuidanceView from '../components/CareerGuidanceView';
-import BusinessGuidanceView from '../components/BusinessGuidanceView';
-import EducationGuidanceView from '../components/EducationGuidanceView';
-import MarriageGuidanceView from '../components/MarriageGuidanceView';
-import VastuShastramView from '../components/VastuShastramView';
-import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
-import MatrimonySuperAdminSuite from '../components/MatrimonySuperAdminSuite';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
-import AdminPlanAssignModal from '../components/AdminPlanAssignModal';
-import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
-import AstrologyLibrary from '../components/AstrologyLibrary';
 import {
   RevenuePayoutsPanel,
   CompanyAppointmentsPanel,
@@ -43,10 +19,40 @@ import {
   BroadcastAlertsPanel,
   DataBackupExportPanel
 } from '../components/AdminOperationsPanels';
-import WhatsappFormatPanel from '../components/WhatsappFormatPanel';
-import CouponsReferralsPanel from '../components/CouponsReferralsPanel';
-import FestivalGreetingsManagerPanel from '../components/FestivalGreetingsManagerPanel';
 import { useClientBirth } from '../context/ClientBirthContext';
+
+const HoroscopeHub = lazyWithRetry(() => import('../components/HoroscopeHub'));
+const FeedbackDesk = lazyWithRetry(() => import('../components/FeedbackDesk'));
+const ActivityLogsPanel = lazyWithRetry(() => import('../components/ActivityLogsPanel'));
+const AdManagerPanel = lazyWithRetry(() => import('../components/AdManagerPanel'));
+const NumerologyView = lazyWithRetry(() => import('../components/NumerologyView'));
+const SubscriptionPlansPanel = lazyWithRetry(() => import('../components/SubscriptionPlansPanel'));
+const DailyPanchangam = lazyWithRetry(() => import('../components/DailyPanchangam'));
+const DailyRasiPalanView = lazyWithRetry(() => import('../components/DailyRasiPalanView'));
+const KundliMatchmaking = lazyWithRetry(() => import('../components/KundliMatchmaking'));
+const PanchangamMuhurthamSheet = lazyWithRetry(() => import('../components/PanchangamMuhurthamSheet'));
+const PrasannamView = lazyWithRetry(() => import('../components/PrasannamView'));
+const BabyNamingView = lazyWithRetry(() => import('../components/BabyNamingView'));
+const MedicalAstrologyView = lazyWithRetry(() => import('../components/MedicalAstrologyView'));
+const CareerGuidanceView = lazyWithRetry(() => import('../components/CareerGuidanceView'));
+const BusinessGuidanceView = lazyWithRetry(() => import('../components/BusinessGuidanceView'));
+const EducationGuidanceView = lazyWithRetry(() => import('../components/EducationGuidanceView'));
+const MarriageGuidanceView = lazyWithRetry(() => import('../components/MarriageGuidanceView'));
+const VastuShastramView = lazyWithRetry(() => import('../components/VastuShastramView'));
+const ManaiyadiShastramView = lazyWithRetry(() => import('../components/ManaiyadiShastramView'));
+const MatrimonySuperAdminSuite = lazyWithRetry(() => import('../components/MatrimonySuperAdminSuite'));
+const AdminPlanAssignModal = lazyWithRetry(() => import('../components/AdminPlanAssignModal'));
+const BirthDetailsIntakeCard = lazyWithRetry(() => import('../components/BirthDetailsIntakeCard'));
+const AstrologyLibrary = lazyWithRetry(() => import('../components/AstrologyLibrary'));
+const WhatsappFormatPanel = lazyWithRetry(() => import('../components/WhatsappFormatPanel'));
+const CouponsReferralsPanel = lazyWithRetry(() => import('../components/CouponsReferralsPanel'));
+const FestivalGreetingsManagerPanel = lazyWithRetry(() => import('../components/FestivalGreetingsManagerPanel'));
+
+const TabLoader = () => (
+  <div className="py-12 flex items-center justify-center text-xs font-bold text-rose-700 dark:text-amber-400">
+    Loading module...
+  </div>
+);
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -823,7 +829,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           <p className="text-slate-500 dark:text-stone-400 text-xs">Aggregating platform data...</p>
         </div>
       ) : (
-        <>
+        <Suspense fallback={<TabLoader />}>
           {activeTab === 'overview' && overview && (
             <div className="space-y-4 sm:space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -3798,7 +3804,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
             />
           )}
 
-        </>
+        </Suspense>
       )}
     </div>
   );

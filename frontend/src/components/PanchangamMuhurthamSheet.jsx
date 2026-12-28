@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { useLang } from '../i18n';
 import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
 import LocationHierarchyInput from './LocationHierarchyInput';
 import AdBannerSlot from './AdBannerSlot';
@@ -72,14 +73,14 @@ const TIMEZONE_OPTIONS = [
 ];
 
 const PLANET_CODES = [
-  { key: 'Sun', en: 'Su', ta: 'சூ' },
-  { key: 'Mars', en: 'Ma', ta: 'செ' },
-  { key: 'Mercury', en: 'Me', ta: 'பு' },
-  { key: 'Jupiter', en: 'Ju', ta: 'கு' },
-  { key: 'Venus', en: 'Ve', ta: 'சு' },
-  { key: 'Saturn', en: 'Sa', ta: 'சனி' },
-  { key: 'Rahu', en: 'Ra', ta: 'ரா' },
-  { key: 'Ketu', en: 'Ke', ta: 'கே' },
+  { key: 'Sun', en: 'Su', ta: 'சூ', kn: 'ಸೂ' },
+  { key: 'Mars', en: 'Ma', ta: 'செ', kn: 'ಕು' },
+  { key: 'Mercury', en: 'Me', ta: 'பு', kn: 'ಬು' },
+  { key: 'Jupiter', en: 'Ju', ta: 'கு', kn: 'ಗು' },
+  { key: 'Venus', en: 'Ve', ta: 'சு', kn: 'ಶು' },
+  { key: 'Saturn', en: 'Sa', ta: 'சனி', kn: 'ಶ' },
+  { key: 'Rahu', en: 'Ra', ta: 'ரா', kn: 'ರಾ' },
+  { key: 'Ketu', en: 'Ke', ta: 'கே', kn: 'ಕೇ' },
 ];
 
 function resolveTimezoneNameByOffset(offset) {
@@ -96,16 +97,26 @@ function formatLocalizedTime(str, isTa) {
     .replace(/\bPM\b/g, 'பி.ப');
 }
 
-export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation = null }) {
+export default function PanchangamMuhurthamSheet({ lang: propLang = '', defaultLocation = null }) {
   const { user, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
+  const { lang: ctxLang, tr: globalTr } = useLang() || {};
+  const lang = propLang || ctxLang || 'en';
   const isTa = lang === 'ta';
+  const isKn = lang === 'kn';
   const mapMuhurthamSubKey = (catId) => {
     if (catId === 'business') return 'muhurtham.vehicle';
     if (catId === 'all') return null;
     return `muhurtham.${catId}`;
   };
   const allowTaraChandra = !hasSubFeatureAccess || hasSubFeatureAccess('muhurtham.tarachandra');
-  const tr = useCallback((enText, taText) => (isTa ? taText : enText), [isTa]);
+  const tr = useCallback(
+    (enText, taText, knText) => {
+      if (isTa) return taText;
+      if (isKn) return knText || (globalTr ? globalTr(enText, taText) : enText);
+      return enText;
+    },
+    [isTa, isKn, globalTr]
+  );
 
   const currentYear = new Date().getFullYear();
   const initialYear = YEAR_OPTIONS.includes(currentYear) ? currentYear : 2026;
@@ -495,7 +506,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
     const init = sheet?.gochara?.initialPositions || {};
     return PLANET_CODES
       .filter((p) => init[p.key] === rasiIdx)
-      .map((p) => (isTa ? p.ta : p.en))
+      .map((p) => (isTa ? p.ta : isKn ? p.kn : p.en))
       .join(' ');
   };
 
@@ -756,35 +767,35 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
       {[11, 0, 1, 2].map((rIdx) => (
         <div key={rIdx} className="pm-gochara-cell min-h-[48px] p-1 border border-slate-400 dark:border-stone-700 flex flex-col justify-between">
           <span className="text-[8px] opacity-60">{rIdx + 1}</span>
-          <span className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(rIdx)}</span>
+          <span data-no-translate="true" className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(rIdx)}</span>
         </div>
       ))}
       <div className="pm-gochara-cell min-h-[48px] p-1 border border-slate-400 dark:border-stone-700 flex flex-col justify-between">
         <span className="text-[8px] opacity-60">11</span>
-        <span className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(10)}</span>
+        <span data-no-translate="true" className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(10)}</span>
       </div>
       <div className="pm-gochara-center col-span-2 row-span-2 p-1.5 border border-slate-500 dark:border-stone-600 flex flex-col justify-center items-center text-center bg-amber-50/40 dark:bg-stone-900/80">
         <div className="font-black text-[9.5px] text-[#7A1A22] dark:text-amber-300 mb-0.5">
-          {tr('Gochara Chakra', 'கோச்சார சக்கரம்')}
+          {tr('Gochara Chakra', 'கோச்சார சக்கரம்', 'ಗೋಚಾರ ಚಕ್ರ')}
         </div>
         <div className="text-[8.5px] text-slate-600 dark:text-stone-400 font-semibold">{monthTitle}</div>
       </div>
       <div className="pm-gochara-cell min-h-[48px] p-1 border border-slate-400 dark:border-stone-700 flex flex-col justify-between">
         <span className="text-[8px] opacity-60">4</span>
-        <span className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(3)}</span>
+        <span data-no-translate="true" className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(3)}</span>
       </div>
       <div className="pm-gochara-cell min-h-[48px] p-1 border border-slate-400 dark:border-stone-700 flex flex-col justify-between">
         <span className="text-[8px] opacity-60">10</span>
-        <span className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(9)}</span>
+        <span data-no-translate="true" className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(9)}</span>
       </div>
       <div className="pm-gochara-cell min-h-[48px] p-1 border border-slate-400 dark:border-stone-700 flex flex-col justify-between">
         <span className="text-[8px] opacity-60">5</span>
-        <span className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(4)}</span>
+        <span data-no-translate="true" className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(4)}</span>
       </div>
       {[8, 7, 6, 5].map((rIdx) => (
         <div key={rIdx} className="pm-gochara-cell min-h-[48px] p-1 border border-slate-400 dark:border-stone-700 flex flex-col justify-between">
           <span className="text-[8px] opacity-60">{rIdx + 1}</span>
-          <span className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(rIdx)}</span>
+          <span data-no-translate="true" className="font-black text-center text-indigo-800 dark:text-amber-300">{getPlanetsInRasi(rIdx)}</span>
         </div>
       ))}
     </div>

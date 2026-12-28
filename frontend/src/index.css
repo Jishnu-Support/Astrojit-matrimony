@@ -30,6 +30,34 @@
   }
 }
 
+/* Native Kannada (ಕನ್ನಡ) Typography, Conjunct (Ottakshara) & Anti-Clipping Rules (Unlayered to override Tailwind utilities) */
+html[lang="kn"] body {
+  font-family: 'Noto Sans Kannada', 'Kannada Sangam MN', 'Nirmala UI', 'Tunga', system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
+}
+/* Letter-spacing breaks Indic vowel-sign & ottakshara ligatures in Kannada headings/badges */
+html[lang="kn"] * {
+  letter-spacing: 0 !important;
+}
+/* Prevent vertical clipping of deep Kannada subscript ottaksharas (e.g. ಸ್ತ್ರ, ಪ್ರ, ಷ್ಯ) inside truncated labels */
+html[lang="kn"] .truncate {
+  line-height: 1.8 !important;
+  padding-top: 3px !important;
+  padding-bottom: 8px !important;
+  margin-top: -3px !important;
+  margin-bottom: -8px !important;
+}
+html[lang="kn"] h1,
+html[lang="kn"] h2,
+html[lang="kn"] h3,
+html[lang="kn"] h4 {
+  line-height: 1.55 !important;
+  padding-bottom: 3px;
+}
+html[lang="kn"] aside button {
+  line-height: 1.65;
+}
+
 /* Hide scrollbar for clean horizontal mobile tabs */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -97,6 +125,27 @@
   html.dark .one-page-sheet *,
   html.dark .print-page * {
     backdrop-filter: none !important;
+  }
+}
+
+/* iOS / touch mobile GPUs allocate large offscreen Metal backing textures for every backdrop-filter layer.
+   Disable backdrop-filter blur compositing on touch-primary devices (iPhone, iPad, Android) to prevent Safari WebContent OOM crashes. */
+@media screen and (hover: none) and (pointer: coarse) {
+  html.dark [class*="dark:bg-[#251E1A]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+  html.dark [class*="dark:bg-[#201A17]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+  html.dark [class*="dark:bg-[#201A16]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+  html.dark [class*="dark:bg-[#1F1815]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+  html.dark [class*="dark:bg-[#1E1815]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+  html.dark [class*="dark:bg-[#1C1613]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+  html.dark [class*="dark:bg-[#181412]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+  html.dark [class*="dark:bg-[#14100E]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page) {
+    background-color: rgba(8, 15, 38, 0.94) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  [class*="backdrop-blur"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
 

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, Suspense } from 'react';
 import {
   BookOpen,
   Search,
@@ -23,7 +23,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
-import ProtectedBookReaderModal from './ProtectedBookReaderModal';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+const ProtectedBookReaderModal = lazyWithRetry(() => import('./ProtectedBookReaderModal'));
 import AdBannerSlot from './AdBannerSlot';
 import {
   LIBRARY_CATEGORIES,
@@ -991,7 +992,9 @@ export default function AstrologyLibrary({ onNavigate }) {
 
       {/* Protected In-Portal Book Reader Modal (Canvas-rendered, no download) */}
       {activeBook?.isProtectedBook && (
-        <ProtectedBookReaderModal book={activeBook} onClose={() => setActiveBook(null)} />
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center text-amber-300 text-xs font-bold">Loading Reader...</div>}>
+          <ProtectedBookReaderModal book={activeBook} onClose={() => setActiveBook(null)} />
+        </Suspense>
       )}
 
       {/* Custom Book Notes Modal */}

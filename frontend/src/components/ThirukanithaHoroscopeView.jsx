@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Lock } from 'lucide-react';
 import { useLang } from '../i18n';
+import { RASHIS_KN, translateChartTokenToKn, translateChartTitleToKn } from '../utils/kannadaVedicLabels';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -3886,14 +3887,14 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
 
               return (
                 <div className="overflow-x-auto rounded-xl border border-amber-900/15 bg-white/90 dark:bg-stone-900/80 shadow-2xs">
-                  <table className="w-full text-left text-xs border-collapse">
+                  <table className="w-full min-w-[540px] text-left text-xs border-collapse">
                     <thead>
                       <tr className="bg-amber-100/80 dark:bg-amber-950/40 text-[#7A1A22] dark:text-amber-200 font-bold border-b border-amber-900/15 text-[11px]">
-                        <th className="py-2.5 px-3 w-12 text-center">#</th>
-                        <th className="py-2.5 px-3">{isTamil ? 'காலம் (Time Range)' : 'Time Range'}</th>
-                        <th className="py-2.5 px-3">{isTamil ? 'ஹோராதிபதி (Hora Lord)' : 'Hora Lord'}</th>
-                        <th className="py-2.5 px-3">{isTamil ? 'தன்மை (Nature)' : 'Nature'}</th>
-                        <th className="py-2.5 px-3">{isTamil ? 'உகந்த நற்செயல்கள் (Best Activities)' : 'Recommended Tasks'}</th>
+                        <th className="py-2.5 px-3 w-10 text-center">#</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">{isTamil ? 'காலம்' : 'Time Range'}</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">{isTamil ? 'ஹோராதிபதி' : 'Hora Lord'}</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">{isTamil ? 'தன்மை' : 'Nature'}</th>
+                        <th className="py-2.5 px-3">{isTamil ? 'உகந்த நற்செயல்கள்' : 'Recommended Tasks'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-amber-900/10 dark:divide-stone-800 text-[11px]">
@@ -7596,6 +7597,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
  * South Indian 4x4 Chart Grid Component
  */
 function SouthIndianChartGrid({ chartData, isTamil, centerTitle, centerSub }) {
+  const { lang } = useLang() || {};
+  const isKn = !isTamil && lang === 'kn';
   // Map signs by sign index 0..11
   const signsMap = {};
   if (Array.isArray(chartData)) {
@@ -7630,10 +7633,12 @@ function SouthIndianChartGrid({ chartData, isTamil, centerTitle, centerSub }) {
                     className="pointer-events-none select-none absolute inset-0 m-auto w-[84%] h-[84%] object-contain opacity-[0.13] dark:opacity-[0.18]"
                   />
                   <span className="relative z-10 text-xs uppercase font-black tracking-wider text-[#7A1A22] dark:text-amber-400">
-                    {centerTitle}
+                    {isKn ? translateChartTitleToKn(centerTitle) : centerTitle}
                   </span>
                   {centerSub && (
-                    <span className="relative z-10 text-[10px] text-stone-500 font-medium mt-0.5">{centerSub}</span>
+                    <span className="relative z-10 text-[10px] text-stone-500 font-medium mt-0.5">
+                      {isKn ? translateChartTitleToKn(centerSub) : centerSub}
+                    </span>
                   )}
                 </div>
               );
@@ -7656,7 +7661,7 @@ function SouthIndianChartGrid({ chartData, isTamil, centerTitle, centerSub }) {
             >
               {/* Sign label in corner */}
               <div className="flex justify-between items-center text-[9px] font-bold text-stone-500 dark:text-stone-400">
-                <span>{isTamil ? signInfo.ta : signInfo.en}</span>
+                <span data-no-translate="true">{isTamil ? signInfo.ta : isKn ? RASHIS_KN[cellDef.rasi] : signInfo.en}</span>
                 <span className="text-[8px] opacity-60 font-mono">{cellDef.rasi + 1}</span>
               </div>
 
@@ -7665,6 +7670,7 @@ function SouthIndianChartGrid({ chartData, isTamil, centerTitle, centerSub }) {
                 {occupants.map((occ, oIdx) => (
                   <span
                     key={oIdx}
+                    data-no-translate="true"
                     className={`text-[8.5px] sm:text-[9.5px] md:text-[10px] font-black px-0.5 sm:px-1 py-0 sm:py-0.2 rounded leading-tight ${
                       occ.isLagna
                         ? 'bg-[#7A1A22] text-amber-100 border border-amber-400 shadow-2xs'
@@ -7681,7 +7687,7 @@ function SouthIndianChartGrid({ chartData, isTamil, centerTitle, centerSub }) {
                         : 'text-[#7A1A22] dark:text-amber-300 font-bold'
                     }`}
                   >
-                    {isTamil ? occ.labelTa : occ.labelEn}
+                    {isTamil ? occ.labelTa : isKn ? translateChartTokenToKn(occ.labelEn) : occ.labelEn}
                   </span>
                 ))}
               </div>

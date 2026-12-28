@@ -30,6 +30,8 @@ import {
 import { COUNTRIES, GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useLang } from '../i18n';
+import { RASHIS_KN, translateChartTokenToKn } from '../utils/kannadaVedicLabels';
 import { API } from '../api';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
 
@@ -106,10 +108,12 @@ const SIGN_LABELS_MAP = {
 
 export default function HoroscopePagerView({ initialBirthData, astrologerProfile, onClose }) {
   const { user, setUser } = useAuth();
+  const { lang: globalLang } = useLang() || {};
   const [isSavingHeader, setIsSavingHeader] = useState(false);
   const [headerSavedMsg, setHeaderSavedMsg] = useState('');
-  const [lang, setLang] = useState('ta'); // 'ta' or 'en'
+  const [lang, setLang] = useState(() => (globalLang === 'ta' ? 'ta' : globalLang === 'kn' ? 'kn' : 'en'));
   const isTa = lang === 'ta';
+  const isKn = lang === 'kn';
   const effectiveProfile = useMemo(() => {
     if (astrologerProfile) return astrologerProfile;
     if (user?.role === 'client') {
@@ -524,22 +528,25 @@ export default function HoroscopePagerView({ initialBirthData, astrologerProfile
                       }}
                     >
                       <div className="flex justify-between items-center text-[8px] font-bold text-stone-500 leading-none mb-0.5">
-                        <span className="truncate">{isTa ? signLabel.ta : signLabel.en}</span>
+                        <span data-no-translate="true" className="truncate">
+                          {isTa ? signLabel.ta : isKn ? (RASHIS_KN[SIGN_INDEX_ORDER[signIdx]] || signLabel.en) : signLabel.en}
+                        </span>
                         <span className="opacity-40 text-[7px]">{signLabel.num}</span>
                       </div>
                       <div className="text-[9px] font-bold text-black flex flex-wrap gap-1 leading-tight items-start content-start">
                         {content.split(',').map((pill, pIdx) => {
                           const trim = pill.trim();
                           if (!trim) return null;
-                          const isLag = trim.includes('1-லக்') || trim.includes('லக்');
+                          const isLag = trim.includes('1-லக்') || trim.includes('லக்') || trim.includes('Lag');
                           return (
                             <span
                               key={pIdx}
+                              data-no-translate="true"
                               className={`inline-block px-1 py-0.2 rounded-xs font-mono font-bold ${
                                 isLag ? 'bg-amber-200 text-[#7A1A22] border border-amber-400' : ''
                               }`}
                             >
-                              {trim}
+                              {isKn ? translateChartTokenToKn(trim) : trim}
                             </span>
                           );
                         })}

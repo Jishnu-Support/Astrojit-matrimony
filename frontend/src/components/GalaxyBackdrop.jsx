@@ -1,19 +1,23 @@
 import React, { useEffect, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext';
+import { isConstrainedMobileBrowser } from '../utils/mobilePerf';
 
 /**
  * Dark-theme-only Luminous Animated Cosmic Zodiac & Galaxy Backdrop.
  * Combines the centered cosmic zodiac wheel + moon phases artwork with
  * smooth breathing/parallax motion, glowing Surya aura, twinkling starfield,
  * and shooting stars. Renders nothing in Light theme.
+ * On mobile / iOS Safari, renders a pure-CSS nebula gradient to avoid WebKit
+ * Jetsam GPU/canvas OOM crashes.
  */
 export default function GalaxyBackdrop() {
   const { isDark } = useTheme();
+  const isMobileLite = isConstrainedMobileBrowser();
   const canvasRef = useRef(null);
   const wheelWrapRef = useRef(null);
 
   useEffect(() => {
-    if (!isDark) return undefined;
+    if (!isDark || isMobileLite) return undefined;
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const ctx = canvas.getContext('2d');
@@ -161,9 +165,27 @@ export default function GalaxyBackdrop() {
       window.removeEventListener('pointermove', onMove);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [isDark]);
+  }, [isDark, isMobileLite]);
 
   if (!isDark) return null;
+
+  if (isMobileLite) {
+    return (
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
+        <div
+          className="absolute inset-0"
+          style={{
+            background: [
+              'radial-gradient(ellipse 75% 48% at 24% 18%, rgba(99,102,241,0.26) 0%, transparent 65%)',
+              'radial-gradient(ellipse 64% 42% at 82% 24%, rgba(168,85,247,0.20) 0%, transparent 65%)',
+              'radial-gradient(ellipse 68% 45% at 50% 62%, rgba(245,158,11,0.14) 0%, transparent 68%)',
+              'linear-gradient(180deg, #050B22 0%, #081232 55%, #050B22 100%)',
+            ].join(','),
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">

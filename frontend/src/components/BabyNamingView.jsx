@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import TabDisclaimer from './TabDisclaimer';
 import { Baby, Sparkles, ShieldAlert, ShieldCheck, Calendar, Printer } from 'lucide-react';
 import { useLang } from '../i18n';
+import { RASHIS_KN, NAKSHATRAS_KN } from '../utils/kannadaVedicLabels';
 import { useAuth } from '../context/AuthContext';
 import { calculateThirukanithaHoroscope, RASHIS } from '../utils/thirukanithaEngine';
 import { NAKSHATRA_LIST } from '../utils/taraChandrabalam';
@@ -707,27 +708,29 @@ export default function BabyNamingView() {
             <div className="bg-white/90 dark:bg-stone-900/70 rounded-xl p-3 border border-amber-200/80 dark:border-stone-700">
               <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400">{tr('Janma Nakshatra', 'ஜென்ம நட்சத்திரம்')}</div>
               <div className="text-sm sm:text-base font-black text-[#7A1A22] dark:text-amber-200 mt-0.5">
-                {isTa ? nakData.ta : nakData.en}
+                {isTa ? nakData.ta : lang === 'kn' ? (NAKSHATRAS_KN[activeNakIdx] || nakData.en) : nakData.en}
               </div>
             </div>
             <div className="bg-white/90 dark:bg-stone-900/70 rounded-xl p-3 border border-amber-200/80 dark:border-stone-700">
-              <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400">{tr('Nakshatra Pada', 'நட்சத்திர பாதம்')}</div>
+              <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400">{tr('Nakshatra Pada', 'நட்சத்திர பாதம்', 'ನಕ್ಷತ್ರ ಪಾದ')}</div>
               <div className="text-sm sm:text-base font-black text-indigo-800 dark:text-indigo-300 mt-0.5">
-                {isTa ? `${activePada}-ம் பாதம்` : `Pada ${activePada}`}
+                {isTa ? `${activePada}-ம் பாதம்` : lang === 'kn' ? `ಪಾದ ${activePada}` : `Pada ${activePada}`}
               </div>
             </div>
             <div className="bg-white/90 dark:bg-stone-900/70 rounded-xl p-3 border border-amber-200/80 dark:border-stone-700">
-              <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400">{tr('Janma Rasi', 'ஜென்ம ராசி')}</div>
+              <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400">{tr('Janma Rasi', 'ஜென்ம ராசி', 'ಜನ್ಮ ರಾಶಿ')}</div>
               <div className="text-sm sm:text-base font-black text-stone-900 dark:text-stone-100 mt-0.5">
                 {isTa
                   ? RASHIS[birthResult ? birthResult.rasiIdx : nakData.rasiIdx]?.ta
-                  : RASHIS[birthResult ? birthResult.rasiIdx : nakData.rasiIdx]?.en}
+                  : lang === 'kn'
+                    ? RASHIS_KN[birthResult ? birthResult.rasiIdx : nakData.rasiIdx]
+                    : RASHIS[birthResult ? birthResult.rasiIdx : nakData.rasiIdx]?.en}
               </div>
             </div>
             <div className="bn-kpi-accent bg-emerald-50 dark:bg-emerald-950/40 rounded-xl p-3 border border-emerald-300 dark:border-emerald-700">
-              <div className="text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300">{tr('Auspicious Syllable', 'பெயர் முதல் எழுத்து')}</div>
-              <div className="text-base sm:text-lg font-black text-emerald-800 dark:text-emerald-200 mt-0.5">
-                {isTa ? `${activeSyllableTa} (${activeSyllableEn})` : `${activeSyllableEn} (${activeSyllableTa})`}
+              <div className="text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300">{tr('Auspicious Syllable', 'பெயர் முதல் எழுத்து', 'ಶುಭ ನಾಮಾಕ್ಷರ')}</div>
+              <div data-no-translate="true" className="text-base sm:text-lg font-black text-emerald-800 dark:text-emerald-200 mt-0.5">
+                {isTa ? `${activeSyllableTa} (${activeSyllableEn})` : lang === 'kn' ? activeSyllableEn : `${activeSyllableEn} (${activeSyllableTa})`}
               </div>
             </div>
           </div>
@@ -735,7 +738,11 @@ export default function BabyNamingView() {
           {/* All 4 Padas of this Nakshatra */}
           <div className="space-y-1.5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
-              {tr(`All 4 Padas of ${nakData.en}`, `${nakData.ta} — 4 பாதங்களின் பெயர் எழுத்துக்கள்`)}
+              {isTa
+                ? `${nakData.ta} — 4 பாதங்களின் பெயர் எழுத்துக்கள்`
+                : lang === 'kn'
+                  ? `${NAKSHATRAS_KN[activeNakIdx] || nakData.en} — 4 ಪಾದಗಳ ಶುಭ ಅಕ್ಷರಗಳು`
+                  : `All 4 Padas of ${nakData.en}`}
             </div>
             <div className="bn-grid-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               {[1, 2, 3, 4].map((p) => {
@@ -749,9 +756,9 @@ export default function BabyNamingView() {
                         : 'bg-white/80 dark:bg-stone-900/60 border-amber-200 dark:border-stone-700 text-stone-800 dark:text-stone-200 font-semibold'
                     }`}
                   >
-                    <span className="shrink-0 whitespace-nowrap">{isTa ? `பாதம் ${p}` : `Pada ${p}`}</span>
-                    <span className="font-black text-right leading-tight">
-                      {isTa ? `${nakData.padasTa[p - 1]} (${nakData.padasEn[p - 1]})` : `${nakData.padasEn[p - 1]} (${nakData.padasTa[p - 1]})`}
+                    <span className="shrink-0 whitespace-nowrap">{isTa ? `பாதம் ${p}` : lang === 'kn' ? `ಪಾದ ${p}` : `Pada ${p}`}</span>
+                    <span data-no-translate="true" className="font-black text-right leading-tight">
+                      {isTa ? `${nakData.padasTa[p - 1]} (${nakData.padasEn[p - 1]})` : lang === 'kn' ? nakData.padasEn[p - 1] : `${nakData.padasEn[p - 1]} (${nakData.padasTa[p - 1]})`}
                     </span>
                   </div>
                 );

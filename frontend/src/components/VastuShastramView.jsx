@@ -49,15 +49,15 @@ import { useAuth } from '../context/AuthContext';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
 
 const MANDALA_CELLS = [
-  { id: 'NW', labelEn: 'NW (Vayu)', labelTa: 'வடமேற்கு (வாயு)' },
-  { id: 'N',  labelEn: 'North (Kubera)', labelTa: 'வடக்கு (குபேரன்)' },
-  { id: 'NE', labelEn: 'NE (Eesanyam)', labelTa: 'வடகிழக்கு (ஈசான்யம்)' },
-  { id: 'W',  labelEn: 'West (Varuna)', labelTa: 'மேற்கு (வருணன்)' },
-  { id: 'C',  labelEn: 'Brahmasthanam', labelTa: 'பிரம்மஸ்தானம்' },
-  { id: 'E',  labelEn: 'East (Indra)', labelTa: 'கிழக்கு (இந்திரன்)' },
-  { id: 'SW', labelEn: 'SW (Nairuthi)', labelTa: 'தென்மேற்கு (நைருதி)' },
-  { id: 'S',  labelEn: 'South (Yama)', labelTa: 'தெற்கு (எமன்)' },
-  { id: 'SE', labelEn: 'SE (Agni)', labelTa: 'தென்கிழக்கு (அக்னி)' },
+  { id: 'NW', labelEn: 'NW (Vayu)', labelTa: 'வடமேற்கு (வாயு)', labelKn: 'ವಾಯುವ್ಯ (ವಾಯು)' },
+  { id: 'N',  labelEn: 'North (Kubera)', labelTa: 'வடக்கு (குபேரன்)', labelKn: 'ಉತ್ತರ (ಕುಬೇರ)' },
+  { id: 'NE', labelEn: 'NE (Eesanyam)', labelTa: 'வடகிழக்கு (ஈசான்யம்)', labelKn: 'ಈಶಾನ್ಯ (ಈಶಾನ)' },
+  { id: 'W',  labelEn: 'West (Varuna)', labelTa: 'மேற்கு (வருணன்)', labelKn: 'ಪಶ್ಚಿಮ (ವರುಣ)' },
+  { id: 'C',  labelEn: 'Brahmasthanam', labelTa: 'பிரம்மஸ்தானம்', labelKn: 'ಬ್ರಹ್ಮಸ್ಥಾನ' },
+  { id: 'E',  labelEn: 'East (Indra)', labelTa: 'கிழக்கு (இந்திரன்)', labelKn: 'ಪೂರ್ವ (ಇಂದ್ರ)' },
+  { id: 'SW', labelEn: 'SW (Nairuthi)', labelTa: 'தென்மேற்கு (நைருதி)', labelKn: 'ನೈಋತ್ಯ (ನೈಋತಿ)' },
+  { id: 'S',  labelEn: 'South (Yama)', labelTa: 'தெற்கு (எமன்)', labelKn: 'ದಕ್ಷಿಣ (ಯಮ)' },
+  { id: 'SE', labelEn: 'SE (Agni)', labelTa: 'தென்கிழக்கு (அக்னி)', labelKn: 'ಆಗ್ನೇಯ (ಅಗ್ನಿ)' },
 ];
 
 const DEFAULT_PLACEMENTS = {
@@ -2726,7 +2726,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[9.5px] font-black text-slate-700 dark:text-stone-300 leading-tight">
-                        {isTa ? cell.labelTa : cell.labelEn}
+                        {isTa ? cell.labelTa : lang === 'kn' ? (cell.labelKn || cell.labelEn) : cell.labelEn}
                       </span>
                       {isFacing && (
                         <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-indigo-600 text-white">

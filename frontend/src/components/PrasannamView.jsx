@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useLang } from '../i18n';
+import { SHORT_PLANET_KN, SHORT_RASI_KN } from '../utils/kannadaVedicLabels';
 import { useAuth } from '../context/AuthContext';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 import { lookupCoordinates } from '../data/geoCoordinates';
@@ -632,18 +633,23 @@ export default function PrasannamView() {
                 }`}
               >
                 <div className="flex items-center justify-between gap-0.5 leading-none">
-                  <span className="text-[8px] text-slate-400">{isTa ? cell.ta : cell.en}</span>
+                  <span data-no-translate="true" className="text-[8px] text-slate-400">{isTa ? cell.ta : lang === 'kn' ? SHORT_RASI_KN[cell.rasi] : cell.en}</span>
                   <div className="flex gap-0.5">
-                    {isAruda && <span className="px-1 rounded bg-emerald-600 text-white text-[7.5px]">{isTa ? 'ஆரூ' : 'Ar'}</span>}
-                    {isKavippu && <span className="px-1 rounded bg-rose-600 text-white text-[7.5px]">{isTa ? 'கவி' : 'Kav'}</span>}
+                    {isAruda && <span data-no-translate="true" className="px-1 rounded bg-emerald-600 text-white text-[7.5px]">{isTa ? 'ஆரூ' : lang === 'kn' ? 'ಆರೂ' : 'Ar'}</span>}
+                    {isKavippu && <span data-no-translate="true" className="px-1 rounded bg-rose-600 text-white text-[7.5px]">{isTa ? 'கவி' : lang === 'kn' ? 'ಕವಿ' : 'Kav'}</span>}
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-center gap-x-1 leading-tight my-auto">
                   {occ.map((p) => {
-                    const lbl = isTa ? (SHORT_TA[p.id] || p.id) : (SHORT_EN[p.id] || p.id);
-                    const retro = p.isRetrograde ? (isTa ? '(வ)' : '(R)') : '';
+                    const isKn = lang === 'kn';
+                    const lbl = isTa
+                      ? (SHORT_TA[p.id] || p.id)
+                      : isKn
+                        ? (p.id === 'lagna' ? 'ಉದಯ' : (SHORT_PLANET_KN[p.id] || p.id))
+                        : (SHORT_EN[p.id] || p.id);
+                    const retro = p.isRetrograde ? (isTa ? '(வ)' : isKn ? '(ವ)' : '(R)') : '';
                     return (
-                      <span key={p.id} className={p.id === 'lagna' ? 'text-[#7A1A22] dark:text-amber-300 font-black' : p.id === 'moon' ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-800 dark:text-stone-200'}>
+                      <span key={p.id} data-no-translate="true" className={p.id === 'lagna' ? 'text-[#7A1A22] dark:text-amber-300 font-black' : p.id === 'moon' ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-800 dark:text-stone-200'}>
                         {lbl}{retro}
                       </span>
                     );

@@ -13,6 +13,8 @@ import NorthIndianChartGrid from './NorthIndianChartGrid';
 import GuidanceExtrasPanel from './GuidanceExtrasPanel';
 import { DetailedYogasSection, DetailedObstaclesCard } from './GuidanceYogasObstacles';
 import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
+import { useLang } from '../i18n';
+import { SHORT_PLANET_KN, SHORT_RASI_KN } from '../utils/kannadaVedicLabels';
 
 const SIGN_LORDS = [
   'mars', 'venus', 'mercury', 'moon', 'sun', 'mercury',
@@ -164,6 +166,8 @@ const PLANET_EDU_PROFILES = {
 };
 
 function EducationSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, house4Rasi, house5Rasi, house9Rasi, isTa }) {
+  const { lang } = useLang() || {};
+  const isKn = !isTa && lang === 'kn';
   const byRasi = useMemo(() => {
     const map = {};
     (chartBoxes || []).forEach((b) => {
@@ -221,7 +225,7 @@ function EducationSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hou
                 <div className="flex flex-wrap gap-x-1 gap-y-0.5 leading-[1.15]">
                   {occ.map((p, idx) => {
                     const pid = typeof p === 'string' ? p : p.id;
-                    const label = isTa ? (SHORT_PLANET_TA[pid] || pid) : (SHORT_PLANET_EN[pid] || pid);
+                    const label = isTa ? (SHORT_PLANET_TA[pid] || pid) : isKn ? (SHORT_PLANET_KN[pid] || pid) : (SHORT_PLANET_EN[pid] || pid);
                     const isLagna = pid === 'lagna';
                     return (
                       <span
@@ -239,7 +243,7 @@ function EducationSouthIndianChart({ title, subtitle, chartBoxes, lagnaRasi, hou
                 </div>
                 <div className="flex items-center justify-between text-[7.5px] font-bold text-stone-500 dark:text-stone-400 leading-none pt-0.5 shrink-0">
                   <span>{is5 ? '5H' : is9 ? '9H' : is4 ? '4H' : isAsc ? '1H' : ''}</span>
-                  <span>{isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : RASHIS[cell.rasi]?.en?.slice(0, 3)}</span>
+                  <span data-no-translate="true">{isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 3) : isKn ? SHORT_RASI_KN[cell.rasi] : RASHIS[cell.rasi]?.en?.slice(0, 3)}</span>
                 </div>
               </div>
             );

@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useRef, useState, useCallback, useEffect, useMemo, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Download, Compass, CheckCircle2, AlertTriangle, Zap, LayoutGrid,
@@ -73,7 +73,8 @@ import {
   computeWallSpacedRoomsPatch,
   computeBuildWallBreakdown,
 } from '../utils/vastuWallEngine';
-import Vastu3DViewer from './Vastu3DViewer';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+const Vastu3DViewer = lazyWithRetry(() => import('./Vastu3DViewer'));
 
 const ROOM_COLOR_SWATCHES = [
   // Warm & Vastu Fire / Earth Tones
@@ -4305,6 +4306,7 @@ export default function VastuFloorPlanDrawing({
         {/* CENTER PANE: LARGE ZOOMABLE 2D ARCHITECTURAL CANVAS OR LIVE 3D VIEW */}
         <div className="flex flex-col min-w-0 min-h-0">
           {viewDim === '3d' && !compactPrintOnly ? (
+            <Suspense fallback={<div className="min-h-[420px] flex items-center justify-center rounded-xl bg-slate-900 text-amber-300 text-xs font-bold">Loading 3D Architectural Studio...</div>}>
             <Vastu3DViewer
               plan={plan}
               floors={floors}
@@ -4336,6 +4338,7 @@ export default function VastuFloorPlanDrawing({
               onTransformWholePlan={onTransformWholePlan}
               onBeforeCommit={onBeforeCommit}
             />
+            </Suspense>
           ) : (
           <div
             onWheel={(e) => {

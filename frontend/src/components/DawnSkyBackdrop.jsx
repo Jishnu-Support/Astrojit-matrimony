@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext';
+import { isConstrainedMobileBrowser } from '../utils/mobilePerf';
 
 const ZODIAC_AVATARS = [
   { id: 1, src: '/images/zodiac-avatars/z01.png', x: 5,  y: 8,  w: 155, speedX: 0.22, speedY: 0.34, ampX: 22, ampY: 16, rot: 4,  phase: 0.0 },
@@ -24,11 +25,12 @@ const ZODIAC_AVATARS = [
  */
 export default function DawnSkyBackdrop() {
   const { isDark } = useTheme();
+  const isMobileLite = isConstrainedMobileBrowser();
   const canvasRef = useRef(null);
   const avatarRefs = useRef([]);
 
   useEffect(() => {
-    if (isDark) return undefined;
+    if (isDark || isMobileLite) return undefined;
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const ctx = canvas.getContext('2d');
@@ -144,9 +146,26 @@ export default function DawnSkyBackdrop() {
       window.removeEventListener('pointermove', onMove);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [isDark]);
+  }, [isDark, isMobileLite]);
 
   if (isDark) return null;
+
+  if (isMobileLite) {
+    return (
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
+        <div
+          className="absolute inset-0"
+          style={{
+            background: [
+              'radial-gradient(ellipse 75% 55% at 24% 20%, rgba(253,224,71,0.22) 0%, rgba(254,215,170,0.14) 40%, transparent 72%)',
+              'radial-gradient(ellipse 60% 45% at 84% 16%, rgba(253,186,116,0.14) 0%, transparent 65%)',
+              'linear-gradient(180deg, #FFFDF7 0%, #FBF6EA 52%, #FAF9F6 100%)',
+            ].join(','),
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">

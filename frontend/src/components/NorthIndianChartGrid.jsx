@@ -1,4 +1,6 @@
 import React from 'react';
+import { useLang } from '../i18n';
+import { translateChartTokenToKn, translateChartTitleToKn } from '../utils/kannadaVedicLabels';
 
 /**
  * 12 Houses Geometry in North Indian Diamond Chart (400x400 SVG)
@@ -35,10 +37,17 @@ export default function NorthIndianChartGrid({
   centerTitle = '',
   centerSub = '',
   isTamil = false,
+  lang: propLang,
   className = '',
   isPrint = false,
   fitHeight = false
 }) {
+  const { lang: ctxLang } = useLang() || {};
+  const isKn = !isTamil && (propLang === 'kn' || ctxLang === 'kn');
+  const fmtTok = (tok) => (isKn ? translateChartTokenToKn(tok) : tok);
+  const resolvedCenterTitle = isKn ? translateChartTitleToKn(centerTitle) : centerTitle;
+  const resolvedCenterSub = isKn ? translateChartTitleToKn(centerSub) : centerSub;
+
   // 1. Build a map of sign index 0..11 -> array of occupant strings
   const signsMap = {};
   for (let r = 0; r < 12; r++) {
@@ -53,7 +62,8 @@ export default function NorthIndianChartGrid({
       if (item && typeof item.rasi === 'number') {
         const occs = Array.isArray(item.occupants) ? item.occupants : [];
         for (const occ of occs) {
-          const label = isTamil ? (occ.labelTa || occ.labelEn) : (occ.labelEn || occ.labelTa);
+          const rawLabel = isTamil ? (occ.labelTa || occ.labelEn) : (occ.labelEn || occ.labelTa);
+          const label = fmtTok(rawLabel);
           if (occ.isLagna && detectedLagnaRasi === null) {
             detectedLagnaRasi = item.rasi;
           }
@@ -68,7 +78,8 @@ export default function NorthIndianChartGrid({
       if (item) {
         const occs = Array.isArray(item.occupants) ? item.occupants : [];
         for (const occ of occs) {
-          const label = isTamil ? (occ.labelTa || occ.labelEn) : (occ.labelEn || occ.labelTa);
+          const rawLabel = isTamil ? (occ.labelTa || occ.labelEn) : (occ.labelEn || occ.labelTa);
+          const label = fmtTok(rawLabel);
           if (occ.isLagna && detectedLagnaRasi === null) {
             detectedLagnaRasi = r;
           }
@@ -91,22 +102,22 @@ export default function NorthIndianChartGrid({
               ? (isTamil ? (item.labelTa || item.labelEn || item.label) : (item.labelEn || item.labelTa || item.label))
               : String(item).trim();
             if (p) {
-              const isLag = p.includes('1-லக்') || p.includes('1-Lag') || p.includes('லக்') || p.includes('Lag');
+              const isLag = p.includes('1-லக்') || p.includes('1-Lag') || p.includes('லக்') || p.includes('Lag') || p.includes('ಲಗ್ನ');
               if (isLag && detectedLagnaRasi === null) {
                 detectedLagnaRasi = rasi;
               }
-              signsMap[rasi].push({ label: p, isLagna: isLag });
+              signsMap[rasi].push({ label: fmtTok(p), isLagna: isLag });
             }
           }
         } else {
           const cellStr = typeof cellVal === 'string' ? cellVal : String(cellVal);
           const parts = cellStr.split(',').map(s => s.trim()).filter(Boolean);
           for (const p of parts) {
-            const isLag = p.includes('1-லக்') || p.includes('1-Lag') || p.includes('லக்') || p.includes('Lag');
+            const isLag = p.includes('1-லக்') || p.includes('1-Lag') || p.includes('லக்') || p.includes('Lag') || p.includes('ಲಗ್ನ');
             if (isLag && detectedLagnaRasi === null) {
               detectedLagnaRasi = rasi;
             }
-            signsMap[rasi].push({ label: p, isLagna: isLag });
+            signsMap[rasi].push({ label: fmtTok(p), isLagna: isLag });
           }
         }
       }
@@ -140,7 +151,7 @@ export default function NorthIndianChartGrid({
   return (
     <div className={`flex flex-col items-center w-full max-w-[420px] mx-auto select-none ${fitHeight ? 'h-full min-h-0' : ''} ${className}`}>
       {/* Title Badge if provided - positioned above chart to prevent any overlap with house numbers */}
-      {centerTitle && (
+      {resolvedCenterTitle && (
         <div className={`text-center shrink-0 ${fitHeight ? 'mb-1 leading-tight' : 'mb-1.5'}`}>
           <span
             className={`text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded shadow-2xs inline-block ${
@@ -149,11 +160,11 @@ export default function NorthIndianChartGrid({
                 : 'text-[#7A1A22] dark:text-amber-300 bg-amber-50/90 dark:bg-stone-900/90 border border-amber-900/20'
             }`}
           >
-            {centerTitle}
+            {resolvedCenterTitle}
           </span>
-          {centerSub && (
+          {resolvedCenterSub && (
             <div className={`text-[8px] font-bold leading-none mt-0.5 ${isPrint ? 'text-stone-700' : 'text-stone-500'}`}>
-              {centerSub}
+              {resolvedCenterSub}
             </div>
           )}
         </div>
@@ -164,7 +175,13 @@ export default function NorthIndianChartGrid({
           viewBox="0 0 400 400"
           preserveAspectRatio="xMidYMid meet"
           className={fitHeight ? 'h-full w-auto max-w-full max-h-full aspect-square drop-shadow-2xs' : 'w-full h-full drop-shadow-2xs'}
-          style={{ fontFamily: isTamil ? "'Noto Serif Tamil', Georgia, serif" : "Georgia, serif" }}
+          style={{
+            fontFamily: isTamil
+              ? "'Noto Serif Tamil', Georgia, serif"
+              : isKn
+                ? "'Noto Sans Kannada', 'Nirmala UI', 'Tunga', sans-serif"
+                : "Georgia, serif"
+          }}
         >
           {/* Background */}
           <rect

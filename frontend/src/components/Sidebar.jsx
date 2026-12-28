@@ -65,9 +65,9 @@ export default function Sidebar({
           { id: 'career', label: tr('Career Guidance', 'தொழில் வழிகாட்டுதல்'), icon: Briefcase, badge: 'NEW' },
           { id: 'business', label: tr('Business Guidance', 'வியாபார வழிகாட்டுதல்'), icon: Building2, badge: 'NEW' },
           { id: 'education', label: tr('Education Guidance', 'கல்வி வழிகாட்டுதல்'), icon: GraduationCap, badge: 'NEW' },
-          { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்'), icon: Heart, badge: 'NEW' },
-          { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்'), icon: Home, badge: 'NEW' },
-          { id: 'manaiyadi', label: tr('Mana Adi Shastram', 'மனையடி சாஸ்திரம்'), icon: Ruler, badge: 'NEW' },
+          { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்', 'ವಿವಾಹ ಮಾರ್ಗದರ್ಶನ'), icon: Heart, badge: 'NEW' },
+          { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்', 'ವಾಸ್ತು ಶಾಸ್ತ್ರ'), icon: Home, badge: 'NEW' },
+          { id: 'manaiyadi', label: tr('Mana Adi Shastram', 'மனையடி சாஸ்திரம்', 'ಮನೆಯಡಿ ಶಾಸ್ತ್ರ'), icon: Ruler, badge: 'NEW' },
           { id: 'library', label: tr('AstroJit Library', 'ஆஸ்ட்ரோஜித் நூலகம்'), icon: BookOpen, badge: 'NEW' },
         ];
         if (isSuperAdmin) {
@@ -104,9 +104,9 @@ export default function Sidebar({
           { id: 'career', label: tr('Career Guidance', 'தொழில் வழிகாட்டுதல்'), icon: Briefcase, badge: 'NEW' },
           { id: 'business', label: tr('Business Guidance', 'வியாபார வழிகாட்டுதல்'), icon: Building2, badge: 'NEW' },
           { id: 'education', label: tr('Education Guidance', 'கல்வி வழிகாட்டுதல்'), icon: GraduationCap, badge: 'NEW' },
-          { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்'), icon: Heart, badge: 'NEW' },
-          { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்'), icon: Home, badge: 'NEW' },
-          { id: 'manaiyadi', label: tr('Mana Adi Shastram', 'மனையடி சாஸ்திரம்'), icon: Ruler, badge: 'NEW' },
+          { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்', 'ವಿವಾಹ ಮಾರ್ಗದರ್ಶನ'), icon: Heart, badge: 'NEW' },
+          { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்', 'ವಾಸ್ತು ಶಾಸ್ತ್ರ'), icon: Home, badge: 'NEW' },
+          { id: 'manaiyadi', label: tr('Mana Adi Shastram', 'மனையடி சாஸ்திரம்', 'ಮನೆಯಡಿ ಶಾಸ್ತ್ರ'), icon: Ruler, badge: 'NEW' },
           { id: 'shop', label: tr('Puja & Spiritual Shop', 'பூஜைப் பொருட்கள் அங்காடி'), icon: ShoppingBag },
           { id: 'library', label: tr('AstroJit Library', 'ஆஸ்ட்ரோஜித் நூலகம்'), icon: BookOpen, badge: 'NEW' },
           { id: 'referred', label: tr('Referred Clients', 'பரிந்துரைக்கப்பட்ட வாடிக்கையாளர்கள்'), icon: Users },
@@ -134,9 +134,9 @@ export default function Sidebar({
           { id: 'career', label: tr('Career Guidance', 'தொழில் வழிகாட்டுதல்'), icon: Briefcase, badge: 'NEW' },
           { id: 'business', label: tr('Business Guidance', 'வியாபார வழிகாட்டுதல்'), icon: Building2, badge: 'NEW' },
           { id: 'education', label: tr('Education Guidance', 'கல்வி வழிகாட்டுதல்'), icon: GraduationCap, badge: 'NEW' },
-          { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்'), icon: Heart, badge: 'NEW' },
-          { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்'), icon: Home, badge: 'NEW' },
-          { id: 'manaiyadi', label: tr('Mana Adi Shastram', 'மனையடி சாஸ்திரம்'), icon: Ruler, badge: 'NEW' },
+          { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்', 'ವಿವಾಹ ಮಾರ್ಗದರ್ಶನ'), icon: Heart, badge: 'NEW' },
+          { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்', 'ವಾಸ್ತು ಶಾಸ್ತ್ರ'), icon: Home, badge: 'NEW' },
+          { id: 'manaiyadi', label: tr('Mana Adi Shastram', 'மனையடி சாஸ்திரம்', 'ಮನೆಯಡಿ ಶಾಸ್ತ್ರ'), icon: Ruler, badge: 'NEW' },
           { id: 'shop', label: tr('Puja & Spiritual Shop', 'பூஜைப் பொருட்கள் அங்காடி'), icon: ShoppingBag },
           { id: 'appointments', label: tr('My Appointments', 'எனது முன்பதிவுகள்'), icon: Clock },
           { id: 'library', label: tr('Astrology Library', 'ஜோதிட நூலகம்'), icon: BookOpen, badge: 'NEW' },
@@ -243,14 +243,14 @@ export default function Sidebar({
                     )}
 
                     {!isCollapsed && mod.badge && (!hasModuleAccess || hasModuleAccess(mod.id)) && (
-                      <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider ${
+                      <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider shrink-0 ${
                         isSelected
                           ? 'bg-white/20 text-white'
                           : mod.badge === 'NEW'
                           ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-400 animate-pulse font-extrabold'
                           : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                       }`}>
-                        {mod.badge}
+                        {tr(mod.badge, mod.badge)}
                       </span>
                     )}
                   </button>
@@ -359,11 +359,15 @@ export default function Sidebar({
 
             {!isCollapsed && (
               <div className="truncate flex-1">
-                <span className="font-bold text-slate-900 dark:text-stone-100 text-xs block truncate">
+                <span data-no-translate="true" className="font-bold text-slate-900 dark:text-stone-100 text-xs block truncate">
                   {displayName}
                 </span>
                 <span className="text-[10px] text-slate-500 dark:text-stone-400 font-mono block truncate">
-                  {user?.mobile || user?.role}
+                  {user?.mobile && String(user.mobile).toLowerCase() !== 'jit_admin'
+                    ? user.mobile
+                    : role === 'company'
+                      ? (user?.adminLevel === 'admin' ? tr('Company Admin', 'நிறுவன நிர்வாகி', 'ಕಂಪನಿ ಅಡ್ಮಿನ್') : tr('Super Admin', 'சூப்பர் அட்மின்', 'ಸೂಪರ್ ಅಡ್ಮಿನ್'))
+                      : (user?.role || '')}
                 </span>
               </div>
             )}

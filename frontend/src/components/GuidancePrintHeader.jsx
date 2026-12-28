@@ -7,6 +7,9 @@ import {
 } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
+import { useLang } from '../i18n';
+import { RASHIS_KN, NAKSHATRAS_KN, WEEKDAYS_KN } from '../utils/kannadaVedicLabels';
+import { lookupKannadaDict } from '../utils/kannadaDict';
 
 /**
  * Resolve the 1-Pager print header for a client printout:
@@ -60,9 +63,13 @@ export function resolveReferredAstrologerHeader(birthData, user, isTa) {
  * Scoped to the container `printId` so on-screen dark/light UI stays untouched.
  */
 export function GuidancePrintStyle({ printId, isTa = false }) {
+  const { lang } = useLang() || {};
+  const isKn = lang === 'kn';
   const fontFam = isTa
     ? "'Noto Serif Tamil', 'Source Serif 4', Georgia, serif"
-    : "'Source Serif 4', Georgia, serif";
+    : isKn
+      ? "'Noto Serif Kannada', 'Noto Sans Kannada', 'Nirmala UI', 'Tunga', Georgia, serif"
+      : "'Source Serif 4', Georgia, serif";
   return (
     <style>{`
       @media print {
@@ -259,11 +266,14 @@ export function GuidancePrintHeader({
   isTa = false,
   titleEn,
   titleTa,
+  titleKn,
   customDetails = null,
 }) {
+  const { lang } = useLang() || {};
+  const isKn = lang === 'kn';
   const hdr = resolveReferredAstrologerHeader(birthData, user, isTa);
   const summary = horoscope?.summary || {};
-  const nativeName = customDetails?.subjectName || birthData?.name || summary.name || (isTa ? 'வாடிக்கையாளர்' : 'Native');
+  const nativeName = customDetails?.subjectName || birthData?.name || summary.name || (isTa ? 'வாடிக்கையாளர்' : isKn ? 'ಜಾತಕದಾರ' : 'Native');
   const displayClientCode = customDetails?.clientCode ?? birthData?.clientCode;
   const rawDob = String(birthData?.dob || '').trim();
   const dobFmt = (() => {
@@ -277,7 +287,7 @@ export function GuidancePrintHeader({
       const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
       const daysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
       const daysTa = ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'];
-      return `${base} / ${isTa ? daysTa[dow] : daysEn[dow]}`;
+      return `${base} / ${isTa ? daysTa[dow] : isKn ? WEEKDAYS_KN[dow] : daysEn[dow]}`;
     }
     return base;
   })();
@@ -329,10 +339,11 @@ export function GuidancePrintHeader({
     summary.nakshatra || summary.nakshatraEn || summary.nakshatraTa
   );
   const padaNum = summary.moonPada ?? summary.pada ?? null;
-  const lagnaName = lagnaIdx !== null ? (isTa ? RASHIS[lagnaIdx]?.ta : RASHIS[lagnaIdx]?.en) : (isTa ? (summary.lagnaTa || summary.lagna || '—') : (summary.lagnaEn || summary.lagna || '—'));
-  const rasiName = rasiIdx !== null ? (isTa ? RASHIS[rasiIdx]?.ta : RASHIS[rasiIdx]?.en) : (isTa ? (summary.rasiTa || summary.rasi || '—') : (summary.rasiEn || summary.rasi || '—'));
-  const nakName = nakIdx !== null ? (isTa ? NAKSHATRAS[nakIdx]?.ta : NAKSHATRAS[nakIdx]?.en) : (isTa ? (summary.nakshatraTa || summary.nakshatra || '—') : (summary.nakshatraEn || summary.nakshatra || '—'));
-  const padaStr = padaNum ? (isTa ? ` - பாதம் ${padaNum}` : ` - Pada ${padaNum}`) : '';
+  const lagnaName = lagnaIdx !== null ? (isTa ? RASHIS[lagnaIdx]?.ta : isKn ? RASHIS_KN[lagnaIdx] : RASHIS[lagnaIdx]?.en) : (isTa ? (summary.lagnaTa || summary.lagna || '—') : (summary.lagnaEn || summary.lagna || '—'));
+  const rasiName = rasiIdx !== null ? (isTa ? RASHIS[rasiIdx]?.ta : isKn ? RASHIS_KN[rasiIdx] : RASHIS[rasiIdx]?.en) : (isTa ? (summary.rasiTa || summary.rasi || '—') : (summary.rasiEn || summary.rasi || '—'));
+  const nakName = nakIdx !== null ? (isTa ? NAKSHATRAS[nakIdx]?.ta : isKn ? NAKSHATRAS_KN[nakIdx] : NAKSHATRAS[nakIdx]?.en) : (isTa ? (summary.nakshatraTa || summary.nakshatra || '—') : (summary.nakshatraEn || summary.nakshatra || '—'));
+  const padaStr = padaNum ? (isTa ? ` - பாதம் ${padaNum}` : isKn ? ` - ಪಾದ ${padaNum}` : ` - Pada ${padaNum}`) : '';
+  const resolvedTitle = isTa ? titleTa : isKn ? (titleKn || lookupKannadaDict(titleEn) || titleEn) : titleEn;
 
   return (
     <>
@@ -349,7 +360,7 @@ export function GuidancePrintHeader({
             style={{ maxHeight: '42px', maxWidth: '122px' }}
           />
         </div>
-        <div className="flex-1 text-center space-y-0.5 min-w-0 overflow-hidden px-1">
+        <div data-no-translate="true" className="flex-1 text-center space-y-0.5 min-w-0 overflow-hidden px-1">
           {hdr.line1 && (
             <div className="text-base font-black tracking-tight text-black leading-tight break-words">
               {hdr.line1}
@@ -389,20 +400,24 @@ export function GuidancePrintHeader({
       {/* 2. Centered Report Title */}
       <div className="text-center">
         <h2 className="text-sm font-black tracking-wide uppercase inline-block border-b-2 border-black pb-0.5 text-black">
-          {isTa ? titleTa : titleEn}
+          {resolvedTitle}
         </h2>
       </div>
 
       {/* 3. Client Name + Two-Column Birth & Astrological Details (1-Pager Style) */}
       <div className="flex items-baseline justify-between px-1">
-        <div className="text-sm font-black tracking-tight text-black">
+        <div data-no-translate="true" className="text-sm font-black tracking-tight text-black">
           {nativeName}
           {displayClientCode ? (
             <span className="ml-2 text-[9px] font-mono font-semibold text-stone-700">({displayClientCode})</span>
           ) : null}
         </div>
         <div className="text-[9.5px] font-mono text-stone-700">
-          {isTa ? `அச்சு தேதி: ${formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}` : `Date: ${formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}`}
+          {isTa
+            ? `அச்சு தேதி: ${formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}`
+            : isKn
+              ? `ದಿನಾಂಕ: ${formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}`
+              : `Date: ${formatDobDDMMYYYY(new Date().toISOString().slice(0, 10))}`}
         </div>
       </div>
 
@@ -430,14 +445,14 @@ export function GuidancePrintHeader({
       ) : (
         <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[9.5px] px-1 border-t border-b border-black py-1.5 leading-snug">
           <div className="space-y-0.5">
-            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'லக்னம்' : 'Lagna'}</span><span className="mr-1">:</span><span className="font-bold text-[#7A1A22]">{lagnaName}</span></div>
-            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'ராசி' : 'Rasi (Moon)'}</span><span className="mr-1">:</span><span className="font-bold">{rasiName}</span></div>
-            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'நட்சத்திரம்' : 'Nakshatra'}</span><span className="mr-1">:</span><span className="font-bold">{`${nakName}${padaStr}`}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'லக்னம்' : isKn ? 'ಲಗ್ನ' : 'Lagna'}</span><span className="mr-1">:</span><span className="font-bold text-[#7A1A22]">{lagnaName}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'ராசி' : isKn ? 'ರಾಶಿ (ಚಂದ್ರ)' : 'Rasi (Moon)'}</span><span className="mr-1">:</span><span className="font-bold">{rasiName}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'நட்சத்திரம்' : isKn ? 'ನಕ್ಷತ್ರ' : 'Nakshatra'}</span><span className="mr-1">:</span><span className="font-bold">{`${nakName}${padaStr}`}</span></div>
           </div>
           <div className="space-y-0.5">
-            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த தேதி' : 'Date of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{dobFmt}</span></div>
-            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த நேரம்' : 'Time of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{tobStr}</span></div>
-            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த ஊர்' : 'Place of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{placeStr}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த தேதி' : isKn ? 'ಹುಟ್ಟಿದ ದಿನಾಂಕ' : 'Date of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{dobFmt}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த நேரம்' : isKn ? 'ಹುಟ್ಟಿದ ಸಮಯ' : 'Time of Birth'}</span><span className="mr-1">:</span><span className="font-bold">{tobStr}</span></div>
+            <div className="flex"><span className="w-28 font-bold shrink-0">{isTa ? 'பிறந்த ஊர்' : isKn ? 'ಹುಟ್ಟಿದ ಸ್ಥಳ' : 'Place of Birth'}</span><span className="mr-1">:</span><span data-no-translate="true" className="font-bold">{placeStr}</span></div>
           </div>
         </div>
       )}
@@ -450,11 +465,17 @@ export function GuidancePrintHeader({
  * Standard Clean Print Footer (No signature line).
  */
 export function GuidancePrintFooter({ isTa = false, leftNote = '' }) {
-  const defaultNote = isTa ? 'திருக்கணித பஞ்சாங்கம் (லஹிரி அயனாம்சம்)' : 'Thirukanitha Panchangam (Lahiri Ayanamsa)';
+  const { lang } = useLang() || {};
+  const isKn = lang === 'kn';
+  const defaultNote = isTa
+    ? 'திருக்கணித பஞ்சாங்கம் (லஹிரி அயனாம்சம்)'
+    : isKn
+      ? 'ತಿರುಕಣಿತ ಪಂಚಾಂಗ (ಲಹಿರಿ ಅಯನಾಂಶ)'
+      : 'Thirukanitha Panchangam (Lahiri Ayanamsa)';
   return (
     <div className="guidance-print-footer hidden print:flex items-center justify-between border-t border-black pt-1.5 mt-2 mb-0 text-[8.5px] text-stone-800 break-inside-avoid">
       <span>{leftNote || defaultNote}</span>
-      <span className="font-bold text-black">Powered by Jishnu Infotech Pvt Ltd</span>
+      <span data-no-translate="true" className="font-bold text-black">Powered by Jishnu Infotech Pvt Ltd</span>
     </div>
   );
 }

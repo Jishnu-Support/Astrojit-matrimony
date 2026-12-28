@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { translateTextToLang } from './utils/multiLangDict';
+import { lookupKannadaDict, normalizeKannadaAstrologyText } from './utils/kannadaDict';
 import { API } from './api';
 
 export const LANGUAGES = [
@@ -1833,9 +1834,9 @@ const englishSourceMap = new WeakMap();
 const appliedLangMap = new WeakMap();
 const appliedValueMap = new WeakMap();
 const attrSourceMap = new WeakMap();
-const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE', 'PRE', 'SVG', 'NOSCRIPT']);
+const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE', 'PRE', 'SVG', 'NOSCRIPT', 'DATALIST']);
 const INDIAN_SCRIPT_RE = /[\u0900-\u0DFF]/;
-const SKIP_TOKEN_RE = /^(https?:\/\/|mailto:|tel:|CLI-\d+|AJ_[A-Z0-9_]+|D\d{1,2}|A4|A5|PDF|OTP|AM|PM|IST|UTC|CRM|RBAC|JIT|FAQ|URL|CSV|JSON|UPI|QR|CVV|SSL|INR|VISA|RUPAY|MASTERCARD|EN|TA|KN|HI|TE|BN|\+?\d[\d\s\-().:₹$%°/]+)$/i;
+const SKIP_TOKEN_RE = /^(https?:\/\/|mailto:|tel:|CLI-\d+|AJ_[A-Z0-9_]+|JIT-[A-Z0-9-]+|jit_admin|Astrojit|Jishnu Infotech.*|D\d{1,2}|A4|A5|PDF|OTP|AM|PM|IST|UTC|CRM|RBAC|JIT|FAQ|URL|CSV|JSON|UPI|QR|CVV|SSL|INR|VISA|RUPAY|MASTERCARD|EN|TA|KN|HI|TE|BN|\+?\d[\d\s\-().:₹$%°/]+)$/i;
 
 const memLangCache = { ta: {}, kn: {}, hi: {}, te: {}, bn: {} };
 const loadedFromStorage = {};
@@ -1903,7 +1904,9 @@ function shouldTranslateEnglishString(str) {
 
 function isInsideSkippedElement(node) {
   let el = node?.nodeType === 1 ? node : node?.parentElement;
-  while (el) {
+  // Stop BEFORE <body> and <html>: index.html puts translate="no" class="notranslate" on <html>
+  // to suppress Chrome's external translator popup — it must NOT disable Astrojit's own i18n engine.
+  while (el && el !== document.body && el !== document.documentElement) {
     if (SKIP_TAGS.has(el.tagName)) return true;
     if (el.getAttribute && (el.getAttribute('data-no-translate') === 'true' || el.getAttribute('translate') === 'no')) return true;
     if (el.classList && el.classList.contains('notranslate')) return true;
@@ -1915,6 +1918,11 @@ function isInsideSkippedElement(node) {
 function lookupWholeTranslation(baseText, lang) {
   const trimmed = baseText.trim();
   if (!trimmed) return null;
+  // 0. Curated Kannada Jyotisha offline dictionary (0 ms, domain-accurate)
+  if (lang === 'kn') {
+    const knHit = lookupKannadaDict(baseText);
+    if (knHit && knHit !== baseText) return knHit;
+  }
   // 1. Local exact dictionary (instant)
   const dictHit = translateTextToLang(trimmed, lang);
   if (dictHit && dictHit !== trimmed) {
@@ -1923,7 +1931,8 @@ function lookupWholeTranslation(baseText, lang) {
   // 2. LocalStorage / memory cache (instant, never return identical untranslated English)
   const cache = getLangCache(lang);
   if (cache[trimmed] && cache[trimmed].trim() !== trimmed) {
-    return baseText.replace(trimmed, cache[trimmed]);
+    const cleaned = lang === 'kn' ? normalizeKannadaAstrologyText(cache[trimmed]) : cache[trimmed];
+    return baseText.replace(trimmed, cleaned);
   }
   return null;
 }
@@ -2070,7 +2079,8 @@ export function LanguageProvider({ children }) {
               let added = false;
               for (const [orig, trText] of Object.entries(map)) {
                 if (isCleanClientTranslation(orig, trText, lang)) {
-                  cache[orig] = trText.trim();
+                  const finalVal = lang === 'kn' ? normalizeKannadaAstrologyText(trText) : trText.trim();
+                  cache[orig] = finalVal;
                   added = true;
                 }
               }
@@ -2116,10 +2126,10 @@ export function LanguageProvider({ children }) {
     const observer = new MutationObserver(() => {
       if (!active || isApplyingRef.current || lang === 'en') return;
       if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => collectAndApply(root), 80);
+      debounceTimer = setTimeout(() => collectAndApply(root), 180);
     });
 
-    observer.observe(root, { childList: true, subtree: true });
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
 
     return () => {
       active = false;
@@ -2152,7 +2162,12 @@ export function LanguageProvider({ children }) {
   // Universal 6-language inline helper: tr(en, ta, kn, hi, te, bn)
   const tr = (en, ta, kn, hi, te, bn) => {
     if (lang === 'ta') return ta || translateTextToLang(en, 'ta');
-    if (lang === 'kn') return kn || translateTextToLang(en, 'kn');
+    if (lang === 'kn') {
+      if (kn) return kn;
+      const knDict = lookupKannadaDict(en);
+      if (knDict && knDict !== en) return knDict;
+      return translateTextToLang(en, 'kn');
+    }
     if (lang === 'hi') return hi || translateTextToLang(en, 'hi');
     if (lang === 'te') return te || translateTextToLang(en, 'te');
     if (lang === 'bn') return bn || translateTextToLang(en, 'bn');

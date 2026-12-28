@@ -6,6 +6,7 @@ import {
   Monitor
 } from 'lucide-react';
 import { useLang } from '../i18n';
+import { SHORT_PLANET_KN, SHORT_RASI_KN } from '../utils/kannadaVedicLabels';
 import { useAuth } from '../context/AuthContext';
 import { API } from '../api';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
@@ -189,6 +190,8 @@ const HOROSCOPE_38_SECTIONS = [
 
 // Compact South Indian Chart for Half-A4 Booklet
 function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]', compact = false }) {
+  const { lang } = useLang() || {};
+  const isKn = !isTa && lang === 'kn';
   const getItemsForRasi = (rasi) => {
     const rawCell = Array.isArray(chartData)
       ? chartData.find(c => c.rasi === rasi) || chartData[rasi]
@@ -245,26 +248,28 @@ function A5SouthChart({ title, chartData, lagnaRasi, isTa, sizeClass = 'h-[40mm]
               }`}
             >
               <div className="flex justify-between items-center leading-none shrink-0">
-                <span className={`${compact ? 'text-[8.5px]' : 'text-[10.5px]'} text-stone-400 font-semibold`}>
-                  {isTa ? sign?.shortTa : sign?.shortEn}
+                <span data-no-translate="true" className={`${compact ? 'text-[8.5px]' : 'text-[10.5px]'} text-stone-400 font-semibold`}>
+                  {isTa ? sign?.shortTa : isKn ? SHORT_RASI_KN[cell.rasi] : sign?.shortEn}
                 </span>
                 {isLagna && (
-                  <span className={`${compact ? 'text-[8.5px]' : 'text-[10.5px]'} font-black text-[#7A1A22]`}>
-                    {isTa ? 'லக்' : 'Lag'}
+                  <span data-no-translate="true" className={`${compact ? 'text-[8.5px]' : 'text-[10.5px]'} font-black text-[#7A1A22]`}>
+                    {isTa ? 'லக்' : isKn ? 'ಲಗ್ನ' : 'Lag'}
                   </span>
                 )}
               </div>
               <div className={`flex flex-wrap ${totalCount >= 5 ? 'gap-x-0.5 gap-y-0' : 'gap-x-1 gap-y-0.5'} items-center justify-center content-center flex-1 min-h-0 overflow-hidden`}>
                 {isLagna && !items.some((it) => (typeof it === 'string' ? it : it?.id) === 'lagna') && (
-                  <span className={`${denseFontClass} font-black text-[#7A1A22]`}>
-                    {isTa ? 'லக்' : 'Lag'}
+                  <span data-no-translate="true" className={`${denseFontClass} font-black text-[#7A1A22]`}>
+                    {isTa ? 'லக்' : isKn ? 'ಲಗ್ನ' : 'Lag'}
                   </span>
                 )}
                 {items.map((item, idx) => {
                   const id = typeof item === 'string' ? item : item?.id;
                   const lbl = isTa
                     ? (PLANET_SHORT_TA[id] || item?.shortTa || item?.labelTa || id)
-                    : (PLANET_SHORT_EN[id] || item?.shortEn || item?.labelEn || id);
+                    : isKn
+                      ? (SHORT_PLANET_KN[id] || item?.shortEn || item?.labelEn || id)
+                      : (PLANET_SHORT_EN[id] || item?.shortEn || item?.labelEn || id);
                   const isRetro = item?.isRetrograde;
                   const isLongLabel = String(lbl || '').length > 5;
                   return (

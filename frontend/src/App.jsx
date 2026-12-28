@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, Suspense } from 'react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ClientBirthProvider, getAuthIdentity } from './context/ClientBirthContext';
@@ -7,53 +7,11 @@ import Navbar from './components/Navbar';
 import Logo from './components/Logo';
 import Login from './pages/Login';
 import Sidebar from './components/Sidebar';
-import CosmicZodiac3DBackground from './components/CosmicZodiac3DBackground';
 import DarkSkyBackdrop from './components/DarkSkyBackdrop';
 import GalaxyBackdrop from './components/GalaxyBackdrop';
 import DawnSkyBackdrop from './components/DawnSkyBackdrop';
 import { API } from './api';
-
-// Auto-recover from stale chunk errors after a fresh deployment (15s cooldown guard)
-function isChunkLoadError(err) {
-  const msg = String(err?.message || err || '');
-  return (
-    msg.includes('Failed to fetch dynamically imported module') ||
-    msg.includes('Importing a module script failed') ||
-    msg.includes('Loading chunk') ||
-    msg.includes('Loading CSS chunk') ||
-    msg.includes("reading 'default'")
-  );
-}
-
-function triggerStaleChunkReload() {
-  const key = 'astrojit_chunk_reload_ts';
-  const last = Number(sessionStorage.getItem(key) || 0);
-  if (Date.now() - last > 15000) {
-    sessionStorage.setItem(key, String(Date.now()));
-    window.location.reload();
-    return true;
-  }
-  return false;
-}
-
-function lazyWithRetry(importer) {
-  return lazy(() =>
-    importer()
-      .then((mod) => {
-        if (!mod || !mod.default) {
-          if (triggerStaleChunkReload()) return new Promise(() => {});
-          throw new Error('Stale module bundle detected after deployment. Please reload.');
-        }
-        return mod;
-      })
-      .catch((err) => {
-        if (isChunkLoadError(err) && triggerStaleChunkReload()) {
-          return new Promise(() => {});
-        }
-        throw err;
-      })
-  );
-}
+import { isChunkLoadError, triggerStaleChunkReload, lazyWithRetry } from './utils/lazyWithRetry';
 
 const Register = lazyWithRetry(() => import('./pages/Register'));
 const ClientDashboard = lazyWithRetry(() => import('./pages/ClientDashboard'));

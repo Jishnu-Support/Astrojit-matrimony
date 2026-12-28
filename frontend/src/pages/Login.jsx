@@ -1,8 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
 import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import {
   User,
@@ -53,8 +50,7 @@ import { API } from '../api';
 import Logo from '../components/Logo';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 import LegalPolicyModal from '../components/LegalPolicyModal';
-
-gsap.registerPlugin(ScrollTrigger);
+import { isConstrainedMobileBrowser } from '../utils/mobilePerf';
 
 export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   const { login } = useAuth();
@@ -76,79 +72,105 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
     if (document.documentElement) document.documentElement.scrollTop = 0;
     if (document.body) document.body.scrollTop = 0;
 
-    const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      touchMultiplier: 1.5,
-    });
-    lenisRef.current = lenis;
-    lenis.scrollTo(0, { immediate: true });
-    lenis.on('scroll', ScrollTrigger.update);
-    ScrollTrigger.refresh();
+    // On mobile / iOS Safari, use native momentum scrolling and skip downloading/running Lenis + GSAP
+    // to prevent WebKit compositor memory pressure and scroll-hijacking freezes.
+    if (isConstrainedMobileBrowser()) {
+      return undefined;
+    }
 
-    const tick = (time) => lenis.raf(time * 1000);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
+    let cancelled = false;
+    let cleanupFn = null;
 
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        '.gsap-module-card',
-        { y: 28, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.65,
-          stagger: 0.055,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: '#astrojit-all-features',
-            start: 'top 84%',
-            once: true,
-          },
-        }
-      );
+    Promise.all([
+      import('gsap'),
+      import('gsap/ScrollTrigger'),
+      import('lenis'),
+    ]).then(([gsapMod, stMod, lenisMod]) => {
+      if (cancelled) return;
+      const gsap = gsapMod.default || gsapMod;
+      const ScrollTrigger = stMod.ScrollTrigger || stMod.default;
+      const Lenis = lenisMod.default || lenisMod;
+      gsap.registerPlugin(ScrollTrigger);
 
-      gsap.fromTo(
-        '.gsap-role-card',
-        { y: 32, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.7,
-          stagger: 0.12,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: '.gsap-roles-section',
-            start: 'top 84%',
-            once: true,
-          },
-        }
-      );
+      const lenis = new Lenis({
+        duration: 1.15,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        smoothWheel: true,
+        touchMultiplier: 1.5,
+      });
+      lenisRef.current = lenis;
+      lenis.scrollTo(0, { immediate: true });
+      lenis.on('scroll', ScrollTrigger.update);
+      ScrollTrigger.refresh();
 
-      gsap.fromTo(
-        '.gsap-trust-pillar',
-        { y: 22, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.6,
-          stagger: 0.09,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: '.gsap-trust-section',
-            start: 'top 86%',
-            once: true,
-          },
-        }
-      );
-    }, pageRef);
+      const tick = (time) => lenis.raf(time * 1000);
+      gsap.ticker.add(tick);
+      gsap.ticker.lagSmoothing(0);
+
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          '.gsap-module-card',
+          { y: 28, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            stagger: 0.055,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: '#astrojit-all-features',
+              start: 'top 84%',
+              once: true,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          '.gsap-role-card',
+          { y: 32, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.7,
+            stagger: 0.12,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: '.gsap-roles-section',
+              start: 'top 84%',
+              once: true,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          '.gsap-trust-pillar',
+          { y: 22, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.6,
+            stagger: 0.09,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: '.gsap-trust-section',
+              start: 'top 86%',
+              once: true,
+            },
+          }
+        );
+      }, pageRef);
+
+      cleanupFn = () => {
+        ctx.revert();
+        gsap.ticker.remove(tick);
+        lenis.destroy();
+        lenisRef.current = null;
+      };
+    }).catch(() => {});
 
     return () => {
-      ctx.revert();
-      gsap.ticker.remove(tick);
-      lenis.destroy();
-      lenisRef.current = null;
+      cancelled = true;
+      if (cleanupFn) cleanupFn();
     };
   }, []);
 

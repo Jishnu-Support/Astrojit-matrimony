@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useTheme, getLunarLitPath } from '../context/ThemeContext';
+import { isConstrainedMobileBrowser } from '../utils/mobilePerf';
 
 /**
  * Reusable astronomical Moon Phase SVG disc showing accurate lit terminator,
@@ -90,6 +91,7 @@ export function MoonPhaseIcon({ phaseFrac = 0.5, size = 20, className = '', show
  */
 export default function DarkSkyBackdrop() {
   const { isDark, moonPhaseInfo } = useTheme();
+  const isMobileLite = isConstrainedMobileBrowser();
   const canvasRef = useRef(null);
   const starBoostRef = useRef(moonPhaseInfo.starBoost);
   const illumRef = useRef(moonPhaseInfo.illum);
@@ -100,7 +102,7 @@ export default function DarkSkyBackdrop() {
   }, [moonPhaseInfo.starBoost, moonPhaseInfo.illum]);
 
   useEffect(() => {
-    if (!isDark) return;
+    if (!isDark || isMobileLite) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -287,9 +289,31 @@ export default function DarkSkyBackdrop() {
       window.removeEventListener('resize', resize);
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [isDark]);
+  }, [isDark, isMobileLite]);
 
   if (!isDark) return null;
+
+  if (isMobileLite) {
+    return (
+      <div
+        className="fixed inset-0 pointer-events-none z-0 overflow-hidden print:hidden"
+        aria-hidden="true"
+      >
+        <div
+          className="absolute inset-0"
+          style={{ background: moonPhaseInfo.skyBg }}
+        />
+        <div className="fixed top-[68px] right-4 opacity-85">
+          <MoonPhaseIcon
+            phaseFrac={moonPhaseInfo.phaseFrac}
+            size={64}
+            showGlow={false}
+            className="w-14 h-14"
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
