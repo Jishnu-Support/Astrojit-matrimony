@@ -1018,7 +1018,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                             required
                             value={mobile}
                             onChange={(e) => setMobile(e.target.value)}
-                            placeholder={tr('Username or mobile (e.g. jit_admin)', 'பயனர்பெயர் அல்லது மொபைல் (jit_admin)')}
+                            placeholder={tr('Enter admin username or mobile', 'அட்மின் பயனர்பெயர் அல்லது மொபைல்')}
                             className="w-full bg-slate-50 dark:bg-[#071029] border border-slate-300 dark:border-indigo-400/25 rounded-xl pl-9 pr-3 py-2 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium text-xs"
                           />
                         </div>
@@ -1190,7 +1190,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                             required
                             value={forgotMobile}
                             onChange={(e) => setForgotMobile(e.target.value)}
-                            placeholder="jit_admin"
+                            placeholder={tr('Enter admin username or mobile', 'அட்மின் பயனர்பெயர் அல்லது மொபைல்')}
                             className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl pl-9 pr-3 py-2.5 text-slate-900 dark:text-stone-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-medium"
                           />
                         </div>
