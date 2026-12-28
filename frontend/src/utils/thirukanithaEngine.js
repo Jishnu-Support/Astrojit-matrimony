@@ -795,7 +795,28 @@ export const HORA_PLANET_ORDER = ['saturn', 'jupiter', 'mars', 'sun', 'venus', '
 export const WEEKDAY_HORA_LORDS = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'];
 
 export function getAstronomicalSunriseSunset(Y, M, D, lat, lon, utcOffset) {
-  const JD = Math.floor(365.25 * (Y + 4716)) + Math.floor(30.6001 * (M + 1)) + D - 1524.5;
+  try {
+    const obs = new Astronomy.Observer(lat, lon, 0);
+    const localMidnightMs = Date.UTC(Y, M - 1, D, 0, 0, 0) - utcOffset * 3600000;
+    const startDate = new Date(localMidnightMs);
+    const sr = Astronomy.SearchRiseSet('Sun', obs, +1, startDate, 1);
+    const ss = Astronomy.SearchRiseSet('Sun', obs, -1, startDate, 1);
+    if (sr && ss) {
+      const tSunrise = (sr.date.getTime() - localMidnightMs) / 3600000;
+      const tSunset = (ss.date.getTime() - localMidnightMs) / 3600000;
+      const dinamana = tSunset > tSunrise ? (tSunset - tSunrise) : 12.0;
+      const ratrimana = 24.0 - dinamana;
+      return { tSunrise, tSunset, dinamana, ratrimana };
+    }
+  } catch {
+    // Fallback to analytical Meeus Gregorian formula for extreme latitudes
+  }
+
+  let yAdj = Y, mAdj = M;
+  if (mAdj <= 2) { yAdj -= 1; mAdj += 12; }
+  const A = Math.floor(yAdj / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  const JD = Math.floor(365.25 * (yAdj + 4716)) + Math.floor(30.6001 * (mAdj + 1)) + D + B - 1524.5;
   const T = (JD - 2451545.0) / 36525.0;
   const eps = 23.439291 - 0.0130042 * T;
   const Ls = N(280.46646 + 36000.76983 * T);
@@ -805,8 +826,11 @@ export function getAstronomicalSunriseSunset(Y, M, D, lat, lon, utcOffset) {
 
   const sinDec = sinD(eps) * sinD(lamSun_tropical);
   const cosDec = Math.sqrt(Math.max(0, 1 - sinDec * sinDec));
-  const raSun = atan2D(cosD(eps) * sinD(lamSun_tropical), cosD(lamSun_tropical));
-  const eotMin = (Ls - raSun) * 4;
+  const raSun = N(atan2D(cosD(eps) * sinD(lamSun_tropical), cosD(lamSun_tropical)));
+  let diffDeg = (Ls - raSun) % 360;
+  if (diffDeg > 180) diffDeg -= 360;
+  if (diffDeg < -180) diffDeg += 360;
+  const eotMin = diffDeg * 4;
   const cosH0 = (sinD(-0.8333) - sinD(lat) * sinDec) / (cosD(lat) * cosDec);
   const H0 = Math.acos(Math.max(-1, Math.min(1, cosH0))) * R2D / 15;
 
@@ -1171,7 +1195,9 @@ export function computeGocharamData({
   utcOffset = 5.5,
   ashtakavarga
 }) {
-  const tStr = transitDate || (new Date().toISOString().split('T')[0]);
+  const nowLocal = new Date();
+  const localTodayIso = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+  const tStr = transitDate || localTodayIso;
   const [tY, tM, tD] = tStr.split('-').map(Number);
 
   const transitHoro = calculateThirukanithaHoroscope({
@@ -3878,7 +3904,7 @@ export function calculateThirukanithaHoroscope({
       const g = isTransitCalc ? null : computeGocharamData({
         birthMoonRasi: moonRasi,
         birthLagnaRasi: lagnaRasi,
-        transitDate: transitDate || (new Date().toISOString().split('T')[0]),
+        transitDate: transitDate || (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })(),
         lat, lon,
         utcOffset: numUtcOffset,
         ashtakavarga
@@ -4175,32 +4201,41 @@ export function computeTamilDate(sunLongitude, dobStr, opts = {}) {
     return dayUTC;
   };
 
-  const birthDayUTC = Date.UTC(gYear, gMonth - 1, gDay);
-  const birthMs = birthDayUTC + (localH - utcOffset) * 3600000;
+  const civilDayUTC = Date.UTC(gYear, gMonth - 1, gDay);
+  const birthSRSS = getAstronomicalSunriseSunset(gYear, gMonth, gDay, lat, lon, utcOffset);
+  const isBeforeSunrise =
+    Boolean(opts?.dobTime) &&
+    Number.isFinite(birthSRSS?.tSunrise) &&
+    localH < birthSRSS.tSunrise;
+  // Suryodaya Dinam (Sunrise-to-Sunrise): pre-sunrise births belong to the previous Vedic / Tamil day
+  const vedicDayUTC = isBeforeSunrise ? (civilDayUTC - 86400000) : civilDayUTC;
+  const birthMs = civilDayUTC + (localH - utcOffset) * 3600000;
+  const refMs = isBeforeSunrise ? (vedicDayUTC + (12.0 - utcOffset) * 3600000) : birthMs;
 
   let tamilMonthIdx = Math.floor(N(sunLongitude) / 30) % 12;
-  let monthStartUTC = findTamilMonthStartDayUTC(tamilMonthIdx, birthMs);
-  let day = Math.round((birthDayUTC - monthStartUTC) / 86400000) + 1;
+  let monthStartUTC = findTamilMonthStartDayUTC(tamilMonthIdx, refMs);
+  let day = Math.round((vedicDayUTC - monthStartUTC) / 86400000) + 1;
 
   if (day < 1) {
-    // Birth occurred after Sankranti that happened past sunset on birthDay: civil day still belongs to previous Tamil month
+    // Birth occurred before sunrise on month Day 1, or after Sankranti past sunset: Vedic day still belongs to previous Tamil month
     tamilMonthIdx = (tamilMonthIdx + 11) % 12;
-    monthStartUTC = findTamilMonthStartDayUTC(tamilMonthIdx, birthMs - 20 * 86400000);
-    day = Math.round((birthDayUTC - monthStartUTC) / 86400000) + 1;
+    monthStartUTC = findTamilMonthStartDayUTC(tamilMonthIdx, refMs - 20 * 86400000);
+    day = Math.round((vedicDayUTC - monthStartUTC) / 86400000) + 1;
   } else if (day >= 29) {
-    const nextStartUTC = findTamilMonthStartDayUTC((tamilMonthIdx + 1) % 12, birthMs + 5 * 86400000);
-    if (birthDayUTC >= nextStartUTC) {
+    const nextStartUTC = findTamilMonthStartDayUTC((tamilMonthIdx + 1) % 12, refMs + 5 * 86400000);
+    if (vedicDayUTC >= nextStartUTC) {
       tamilMonthIdx = (tamilMonthIdx + 1) % 12;
-      day = Math.round((birthDayUTC - nextStartUTC) / 86400000) + 1;
+      day = Math.round((vedicDayUTC - nextStartUTC) / 86400000) + 1;
     }
   }
 
   const monthNameTa = TAMIL_MONTHS_TA[tamilMonthIdx] || 'மார்கழி';
   const monthNameEn = TAMIL_MONTHS_EN[tamilMonthIdx] || 'Margazhi';
 
-  // Exact Tamil solar year begins on Chithirai 1 (Mesha Sankranti, signIdx = 0) of gYear
-  const chithirai1UTC = findTamilMonthStartDayUTC(0, Date.UTC(gYear, 3, 14));
-  const effGYear = birthDayUTC < chithirai1UTC ? (gYear - 1) : gYear;
+  // Exact Tamil solar year begins on Chithirai 1 (Mesha Sankranti, signIdx = 0) of vedicYear
+  const vedicYear = new Date(vedicDayUTC).getUTCFullYear();
+  const chithirai1UTC = findTamilMonthStartDayUTC(0, Date.UTC(vedicYear, 3, 14));
+  const effGYear = vedicDayUTC < chithirai1UTC ? (vedicYear - 1) : vedicYear;
   const cycleIndex = ((effGYear - 1987) % 60 + 60) % 60;
   const yearNameTa = TAMIL_YEARS_60[cycleIndex] || 'துந்துபி';
   const yearNameEn = TAMIL_YEARS_60_EN[cycleIndex] || 'Dundubhi';
@@ -4218,6 +4253,7 @@ export function computeTamilDate(sunLongitude, dobStr, opts = {}) {
     monthTa: monthNameTa,
     monthEn: monthNameEn,
     day,
+    isBeforeSunrise,
     toString() { return this.ta; }
   };
 }
