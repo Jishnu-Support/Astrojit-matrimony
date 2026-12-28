@@ -610,23 +610,52 @@ export default function BabyNamingView() {
             : tr('Select a Nakshatra and Pada above to view auspicious starting syllables and Shanti guidance.', 'நாம எழுத்துக்கள் மற்றும் சாந்தி விவரங்களைக் காண மேலே நட்சத்திரம் & பாதத்தைத் தேர்வு செய்யவும்.')}
         </div>
       ) : (
-      <div id="printable-baby-naming" className="space-y-4">
+      <div id="printable-baby-naming" className="space-y-4 print:space-y-0">
         <GuidancePrintStyle printId="printable-baby-naming" isTa={isTa} />
         <style>{`
           @media print {
+            #printable-baby-naming .bn-card {
+              border: 1px solid #000000 !important;
+              border-radius: 2px !important;
+              background: #FFFFFF !important;
+              padding: 7px 9px !important;
+              margin-bottom: 6px !important;
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+            }
+            #printable-baby-naming .bn-card.bn-card-last {
+              margin-bottom: 0 !important;
+            }
+            #printable-baby-naming .bn-card .space-y-4 > * + * {
+              margin-top: 6px !important;
+            }
+            #printable-baby-naming .bn-avoid-split {
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+            }
             #printable-baby-naming .bn-grid-4 {
               display: grid !important;
               grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-              gap: 6px !important;
+              gap: 5px !important;
             }
             #printable-baby-naming .bn-grid-3 {
               display: grid !important;
               grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-              gap: 6px !important;
+              gap: 5px !important;
             }
             #printable-baby-naming .bn-grid-4 > div,
             #printable-baby-naming .bn-grid-3 > div {
               margin-bottom: 0 !important;
+              padding: 5px 7px !important;
+              border: 1px solid #4B5563 !important;
+              border-radius: 2px !important;
+              background: #FFFFFF !important;
+            }
+            #printable-baby-naming .bn-grid-4 > div.bn-kpi-accent {
+              border: 1.5px solid #000000 !important;
+              background: #F3F4F6 !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
             }
             #printable-baby-naming .bn-grid-4 > div.bn-pada-active {
               background: #E5E7EB !important;
@@ -639,6 +668,30 @@ export default function BabyNamingView() {
             #printable-baby-naming .bn-grid-4 > div.bn-pada-active span {
               color: #000000 !important;
             }
+            #printable-baby-naming .bn-names-box {
+              padding: 5px 7px !important;
+              margin-bottom: 0 !important;
+              border: 1px solid #4B5563 !important;
+              border-radius: 2px !important;
+            }
+            #printable-baby-naming .bn-name-pill {
+              border: 1px solid #374151 !important;
+              background: #F9FAFB !important;
+              color: #000000 !important;
+              border-radius: 3px !important;
+              padding: 2px 8px !important;
+              font-size: 10px !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            #printable-baby-naming .bn-shanti-card {
+              border: 1.5px solid #000000 !important;
+              background: #F9FAFB !important;
+              padding: 6px 9px !important;
+              margin-bottom: 6px !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
           }
         `}</style>
         <GuidancePrintHeader
@@ -649,7 +702,7 @@ export default function BabyNamingView() {
           customDetails={babyPrintDetails}
         />
         {/* 1. Primary Nakshatra, Pada & Starting Syllable Highlight */}
-        <div className="bg-gradient-to-br from-amber-50 via-[#FFFDF8] to-amber-50 dark:from-[#231B16] dark:via-[#1E1815] dark:to-[#231B16] border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="bn-card bg-gradient-to-br from-amber-50 via-[#FFFDF8] to-amber-50 dark:from-[#231B16] dark:via-[#1E1815] dark:to-[#231B16] border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4 print:space-y-2.5">
           <div className="bn-grid-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="bg-white/90 dark:bg-stone-900/70 rounded-xl p-3 border border-amber-200/80 dark:border-stone-700">
               <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400">{tr('Janma Nakshatra', 'ஜென்ம நட்சத்திரம்')}</div>
@@ -671,7 +724,7 @@ export default function BabyNamingView() {
                   : RASHIS[birthResult ? birthResult.rasiIdx : nakData.rasiIdx]?.en}
               </div>
             </div>
-            <div className="bg-emerald-50 dark:bg-emerald-950/40 rounded-xl p-3 border border-emerald-300 dark:border-emerald-700">
+            <div className="bn-kpi-accent bg-emerald-50 dark:bg-emerald-950/40 rounded-xl p-3 border border-emerald-300 dark:border-emerald-700">
               <div className="text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300">{tr('Auspicious Syllable', 'பெயர் முதல் எழுத்து')}</div>
               <div className="text-base sm:text-lg font-black text-emerald-800 dark:text-emerald-200 mt-0.5">
                 {isTa ? `${activeSyllableTa} (${activeSyllableEn})` : `${activeSyllableEn} (${activeSyllableTa})`}
@@ -707,7 +760,7 @@ export default function BabyNamingView() {
           </div>
 
           {/* Sample Traditional & Modern Name Suggestions */}
-          <div className="bg-white/90 dark:bg-stone-900/70 rounded-xl p-3.5 border border-amber-200/80 dark:border-stone-700 space-y-2">
+          <div className="bn-names-box bg-white/90 dark:bg-stone-900/70 rounded-xl p-3.5 border border-amber-200/80 dark:border-stone-700 space-y-2 print:space-y-1.5">
             <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-amber-600" />
               <span>
@@ -716,11 +769,11 @@ export default function BabyNamingView() {
                   : tr(`Suggested Baby Girl Names (${nakData.en})`, `பெண் குழந்தை பெயர் பரிந்துரைகள் (${nakData.ta})`)}
               </span>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 print:gap-1.5">
               {suggestedNames.map((nm) => (
                 <span
                   key={nm}
-                  className="px-3 py-1 rounded-full bg-amber-50 dark:bg-stone-800 border border-amber-300/80 dark:border-stone-600 text-xs font-bold text-[#7A1A22] dark:text-amber-200"
+                  className="bn-name-pill px-3 py-1 rounded-full bg-amber-50 dark:bg-stone-800 border border-amber-300/80 dark:border-stone-600 text-xs font-bold text-[#7A1A22] dark:text-amber-200"
                 >
                   {nm}
                 </span>
@@ -730,7 +783,7 @@ export default function BabyNamingView() {
         </div>
 
         {/* 2. Dosha & Shanti Check */}
-        <div className={`rounded-2xl p-4 sm:p-5 border shadow-xs space-y-2 ${
+        <div className={`bn-card bn-shanti-card rounded-2xl p-4 sm:p-5 border shadow-xs space-y-2 print:space-y-1 ${
           shantiCheck.hasDosha || shantiCheck.hasTithiDosha
             ? 'bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/60'
             : 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60'
@@ -773,46 +826,48 @@ export default function BabyNamingView() {
           )}
         </div>
 
-        {/* 3. Namakaranam Muhurtham */}
-        <div className="bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
-          <h3 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 uppercase tracking-wider flex items-center gap-2 border-b border-amber-100 dark:border-stone-800 pb-2">
-            <Calendar className="w-4 h-4 text-amber-600" />
-            <span>{tr('Namakaranam Muhurtham (Naming Ceremony Guide)', 'நாமகரண முகூர்த்தம் (பெயர் சூட்டு விழா வழிகாட்டி)')}</span>
-          </h3>
+        {/* 3. Namakaranam Muhurtham + Footer (bound together so report fits cleanly on 1 A4 page with zero orphan footer) */}
+        <div className="bn-avoid-split">
+          <div className="bn-card bn-card-last bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 print:space-y-2">
+            <h3 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 uppercase tracking-wider flex items-center gap-2 border-b border-amber-100 dark:border-stone-800 pb-2 print:pb-1">
+              <Calendar className="w-4 h-4 text-amber-600" />
+              <span>{tr('Namakaranam Muhurtham (Naming Ceremony Guide)', 'நாமகரண முகூர்த்தம் (பெயர் சூட்டு விழா வழிகாட்டி)')}</span>
+            </h3>
 
-          {namakaranamDates.length > 0 && (
-            <div className="bn-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-              {namakaranamDates.map((item) => (
-                <div key={item.day} className="bg-amber-50/60 dark:bg-stone-900/60 border border-amber-200/80 dark:border-stone-700 rounded-xl p-3 flex items-center justify-between gap-2">
-                  <span className="font-semibold text-stone-700 dark:text-stone-300">{isTa ? item.labelTa : item.labelEn}</span>
-                  <span className="font-mono font-black text-[#7A1A22] dark:text-amber-300 shrink-0">{item.date}</span>
-                </div>
-              ))}
-            </div>
-          )}
+            {namakaranamDates.length > 0 && (
+              <div className="bn-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                {namakaranamDates.map((item) => (
+                  <div key={item.day} className="bg-amber-50/60 dark:bg-stone-900/60 border border-amber-200/80 dark:border-stone-700 rounded-xl p-3 flex items-center justify-between gap-2">
+                    <span className="font-semibold text-stone-700 dark:text-stone-300">{isTa ? item.labelTa : item.labelEn}</span>
+                    <span className="font-mono font-black text-[#7A1A22] dark:text-amber-300 shrink-0">{item.date}</span>
+                  </div>
+                ))}
+              </div>
+            )}
 
-          <div className="bn-grid-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
-            <div className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 rounded-xl p-3 space-y-1">
-              <div className="font-bold text-emerald-900 dark:text-emerald-200">{tr('Auspicious Weekdays', 'உகந்த கிழமைகள்')}</div>
-              <p className="text-stone-700 dark:text-stone-300">
-                {tr('Monday, Wednesday, Thursday, and Friday (morning Abhijit or Subha Hora).', 'திங்கள், புதன், வியாழன் மற்றும் வெள்ளி (காலை சுப ஹோரை).')}
-              </p>
-            </div>
-            <div className="bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 rounded-xl p-3 space-y-1">
-              <div className="font-bold text-amber-900 dark:text-amber-200">{tr('Auspicious Stars', 'உகந்த நட்சத்திரங்கள்')}</div>
-              <p className="text-stone-700 dark:text-stone-300">
-                {tr('Ashwini, Rohini, Mrigashira, Punarvasu, Pushya, Uttara, Hasta, Chitra, Swati, Anuradha, Shravana, Dhanishta, Revati.', 'அஸ்வினி, ரோகிணி, மிருகசீரிஷம், புனர்பூசம், பூசம், உத்திரம், ஹஸ்தம், சித்திரை, சுவாதி, அனுஷம், திருவோணம், அவிட்டம், ரேவதி.')}
-              </p>
-            </div>
-            <div className="bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/50 rounded-xl p-3 space-y-1">
-              <div className="font-bold text-rose-900 dark:text-rose-200">{tr('Avoid These Tithis', 'தவிர்க்க வேண்டிய திதிகள்')}</div>
-              <p className="text-stone-700 dark:text-stone-300">
-                {tr('Amavasai, Chaturthi (4), Navami (9), Chaturdashi (14), and Rikta / Ashtami days.', 'அமாவாசை, சதுர்த்தி (4), நவமி (9), சதுர்த்தசி (14) மற்றும் அஷ்டமி திதிகள்.')}
-              </p>
+            <div className="bn-grid-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1 print:pt-0">
+              <div className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 rounded-xl p-3 space-y-1">
+                <div className="font-bold text-emerald-900 dark:text-emerald-200">{tr('Auspicious Weekdays', 'உகந்த கிழமைகள்')}</div>
+                <p className="text-stone-700 dark:text-stone-300">
+                  {tr('Monday, Wednesday, Thursday, and Friday (morning Abhijit or Subha Hora).', 'திங்கள், புதன், வியாழன் மற்றும் வெள்ளி (காலை சுப ஹோரை).')}
+                </p>
+              </div>
+              <div className="bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 rounded-xl p-3 space-y-1">
+                <div className="font-bold text-amber-900 dark:text-amber-200">{tr('Auspicious Stars', 'உகந்த நட்சத்திரங்கள்')}</div>
+                <p className="text-stone-700 dark:text-stone-300">
+                  {tr('Ashwini, Rohini, Mrigashira, Punarvasu, Pushya, Uttara, Hasta, Chitra, Swati, Anuradha, Shravana, Dhanishta, Revati.', 'அஸ்வினி, ரோகிணி, மிருகசீரிஷம், புனர்பூசம், பூசம், உத்திரம், ஹஸ்தம், சித்திரை, சுவாதி, அனுஷம், திருவோணம், அவிட்டம், ரேவதி.')}
+                </p>
+              </div>
+              <div className="bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/50 rounded-xl p-3 space-y-1">
+                <div className="font-bold text-rose-900 dark:text-rose-200">{tr('Avoid These Tithis', 'தவிர்க்க வேண்டிய திதிகள்')}</div>
+                <p className="text-stone-700 dark:text-stone-300">
+                  {tr('Amavasai, Chaturthi (4), Navami (9), Chaturdashi (14), and Rikta / Ashtami days.', 'அமாவாசை, சதுர்த்தி (4), நவமி (9), சதுர்த்தசி (14) மற்றும் அஷ்டமி திதிகள்.')}
+                </p>
+              </div>
             </div>
           </div>
+          <GuidancePrintFooter isTa={isTa} />
         </div>
-        <GuidancePrintFooter isTa={isTa} />
       </div>
       )}
       <TabDisclaimer variant="babyNaming" />

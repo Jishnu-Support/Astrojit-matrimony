@@ -77,7 +77,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
     <div className="space-y-3">
       {/* Core Natal Numbers Strip */}
       <div className="num-kpi-5 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        <div className="p-3 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-[#241B17] dark:to-[#1E1714] border border-amber-900/15 dark:border-amber-500/20">
+        <div className="num-kpi-card p-3 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-[#241B17] dark:to-[#1E1714] border border-amber-900/15 dark:border-amber-500/20">
           <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
             {isTa ? 'பிறப்பு எண் (Psychic)' : 'Birth / Psychic'}
           </div>
@@ -85,7 +85,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
             {dobInfo.birthNum} <span className="text-xs font-bold text-stone-600 dark:text-stone-300">({isTa ? dobInfo.birthPlanet?.ta : dobInfo.birthPlanet?.en})</span>
           </div>
         </div>
-        <div className="p-3 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-[#241B17] dark:to-[#1E1714] border border-amber-900/15 dark:border-amber-500/20">
+        <div className="num-kpi-card p-3 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-[#241B17] dark:to-[#1E1714] border border-amber-900/15 dark:border-amber-500/20">
           <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
             {isTa ? 'விதி எண் (Destiny)' : 'Life Path / Destiny'}
           </div>
@@ -94,7 +94,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
           </div>
         </div>
         {personalYear && (
-          <div className="p-3 rounded-xl bg-white/80 dark:bg-[#1E1815] border border-amber-900/10 dark:border-amber-500/15">
+          <div className="num-kpi-card p-3 rounded-xl bg-white/80 dark:bg-[#1E1815] border border-amber-900/10 dark:border-amber-500/15">
             <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
               {isTa ? `வருடம் / மாதம் / நாள்` : `Year / Month / Day`}
             </div>
@@ -108,7 +108,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
             )}
           </div>
         )}
-        <div className="p-3 rounded-xl bg-white/80 dark:bg-[#1E1815] border border-amber-900/10 dark:border-amber-500/15">
+        <div className="num-kpi-card p-3 rounded-xl bg-white/80 dark:bg-[#1E1815] border border-amber-900/10 dark:border-amber-500/15">
           <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
             {isTa ? 'நட்பு எண்கள்' : 'Friendly Numbers'}
           </div>
@@ -119,7 +119,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
             {isTa ? 'தவிர்க்க:' : 'Avoid:'} {dobInfo.birthPlanet?.enemies?.length ? dobInfo.birthPlanet.enemies.join(', ') : (isTa ? 'இல்லை' : 'None')}
           </div>
         </div>
-        <div className="p-3 rounded-xl bg-white/80 dark:bg-[#1E1815] border border-amber-900/10 dark:border-amber-500/15">
+        <div className="num-kpi-card p-3 rounded-xl bg-white/80 dark:bg-[#1E1815] border border-amber-900/10 dark:border-amber-500/15">
           <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
             {isTa ? 'அதிர்ஷ்ட ரத்தினம் & நிறம்' : 'Gemstone & Colour'}
           </div>
@@ -133,7 +133,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
       </div>
 
       {/* Lo Shu Grid Toggle & Panel */}
-      <div className={`rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showLoShu ? 'print:hidden' : 'num-allow-split'}`}>
+      <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showLoShu ? 'print:hidden' : 'num-allow-split'}`}>
         <button
           type="button"
           onClick={() => setShowLoShu((v) => !v)}
@@ -147,9 +147,9 @@ function DobAndLoShuPanel({ dob, isTa }) {
         </button>
 
         {showLoShu && loShu.valid && (
-          <div className="p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start print:p-2 print:gap-2.5">
+          <div className="num-loshu-body p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start print:p-2">
             {/* 3x3 Lo Shu Grid */}
-            <div className="lg:col-span-3 flex flex-col items-center">
+            <div className="num-loshu-col-grid lg:col-span-3 flex flex-col items-center">
               <div className="num-loshu-grid grid grid-cols-3 gap-1.5 w-48">
                 {gridOrder.map((num) => {
                   const count = loShu.counts[num] || 0;
@@ -172,18 +172,18 @@ function DobAndLoShuPanel({ dob, isTa }) {
             </div>
 
             {/* 8 Planes / Rajayogas */}
-            <div className="lg:col-span-4 space-y-1.5 break-inside-avoid">
+            <div className="num-loshu-col-planes lg:col-span-4 space-y-1.5 break-inside-avoid">
               <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
                 {isTa ? '8 யோகத் தளங்கள் (Arrows of Strength)' : '8 Planes & Rajayogas'}
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1 print:space-y-0.5">
                 {loShu.planes.map((pl) => (
-                  <div key={pl.en} className="flex items-center justify-between text-[11px] px-2 py-1 rounded bg-white dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800">
+                  <div key={pl.en} className="num-plane-row flex items-center justify-between text-[11px] px-2 py-1 rounded bg-white dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800">
                     <span className="font-semibold text-stone-700 dark:text-stone-300">
                       <span className="font-mono font-bold text-[#7A1A22] dark:text-amber-400 mr-1.5">[{pl.nums.join('-')}]</span>
                       {isTa ? pl.ta : pl.en}
                     </span>
-                    <span className={`font-black ${pl.complete ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400'}`}>
+                    <span className={`font-black shrink-0 ml-1 ${pl.complete ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400'}`}>
                       {pl.complete ? '100% ✓' : `${Math.round((pl.presentCount / 3) * 100)}%`}
                     </span>
                   </div>
@@ -192,7 +192,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
             </div>
 
             {/* Missing Numbers & Remedies */}
-            <div className="lg:col-span-5 space-y-1.5 break-inside-avoid">
+            <div className="num-loshu-col-remedies lg:col-span-5 space-y-1.5 break-inside-avoid">
               <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
                 {isTa ? 'விடுபட்ட எண்கள் & எளிய பரிகாரங்கள்' : 'Missing Numbers & Remedies'}
               </div>
@@ -201,9 +201,9 @@ function DobAndLoShuPanel({ dob, isTa }) {
                   {isTa ? 'அனைத்து 9 எண்களும் முழுமையாக உள்ளன (பூரண யோகம்)!' : 'All 9 numbers are present in your chart!'}
                 </div>
               ) : (
-                <div className="space-y-1 max-h-48 overflow-y-auto pr-1 print:max-h-none print:overflow-visible print:pr-0">
+                <div className="num-remedies-grid space-y-1 max-h-48 overflow-y-auto pr-1 print:max-h-none print:overflow-visible print:pr-0">
                   {loShu.missing.map((m) => (
-                    <div key={m.num} className="text-[11px] p-1.5 rounded bg-white dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800">
+                    <div key={m.num} className="num-remedy-item text-[11px] p-1.5 rounded bg-white dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800">
                       <span className="font-black text-[#7A1A22] dark:text-amber-400">
                         {m.num} ({isTa ? m.planet.ta : m.planet.en}):
                       </span>{' '}
@@ -218,7 +218,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
       </div>
 
       {/* 9-Year Personal Forecast Toggle & Table */}
-      <div className={`rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showForecast ? 'print:hidden' : ''}`}>
+      <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showForecast ? 'print:hidden' : ''}`}>
         <button
           type="button"
           onClick={() => setShowForecast((v) => !v)}
@@ -264,7 +264,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
 
       {/* Kua / Gua Number & Lucky Directions */}
       {kuaInfo && (
-        <div className={`rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showKua ? 'print:hidden' : ''}`}>
+        <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showKua ? 'print:hidden' : ''}`}>
           <button
             type="button"
             onClick={() => setShowKua((v) => !v)}
@@ -327,7 +327,7 @@ function DobAndLoShuPanel({ dob, isTa }) {
 
       {/* 4 Pinnacle Cycles & 4 Challenge Numbers */}
       {pinnacles.length > 0 && (
-        <div className={`rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showPinnacles ? 'print:hidden' : ''}`}>
+        <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showPinnacles ? 'print:hidden' : ''}`}>
           <button
             type="button"
             onClick={() => setShowPinnacles((v) => !v)}
@@ -1176,10 +1176,15 @@ export default function NumerologyView() {
       </div>
 
       {/* Printable Content Area */}
-      <div id="printable-numerology" className="space-y-3.5">
+      <div id="printable-numerology" className="space-y-3.5 print:space-y-0">
         <GuidancePrintStyle printId="printable-numerology" isTa={isTa} />
         <style>{`
           @media print {
+            #printable-numerology .space-y-3 > * + *,
+            #printable-numerology .space-y-3\\.5 > * + * {
+              margin-top: 6px !important;
+            }
+            #printable-numerology .rounded-2xl.num-print-flow,
             #printable-numerology .num-print-flow {
               border: none !important;
               padding: 0 !important;
@@ -1188,63 +1193,152 @@ export default function NumerologyView() {
               break-inside: auto !important;
               page-break-inside: auto !important;
             }
+            #printable-numerology .rounded-xl.num-allow-split,
+            #printable-numerology .rounded-2xl.num-allow-split,
             #printable-numerology .num-allow-split {
               break-inside: auto !important;
               page-break-inside: auto !important;
+            }
+            #printable-numerology .num-avoid-split {
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+            }
+            #printable-numerology .rounded-xl {
+              padding: 5px 7px !important;
+              margin-bottom: 0 !important;
+              border: 1px solid #374151 !important;
+              border-radius: 2px !important;
+            }
+            #printable-numerology .rounded-2xl:not(.num-print-flow) {
+              padding: 6px 8px !important;
+              margin-bottom: 0 !important;
+              border: 1px solid #000000 !important;
+              border-radius: 2px !important;
             }
             #printable-numerology .num-kpi-5 {
               display: grid !important;
               grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
               gap: 5px !important;
             }
-            #printable-numerology .num-kpi-5 > div {
+            #printable-numerology .num-kpi-5 > div.rounded-xl.num-kpi-card {
+              border: 1px solid #1F2937 !important;
+              border-radius: 2px !important;
+              background: #FFFFFF !important;
               padding: 5px 6px !important;
               margin-bottom: 0 !important;
             }
+            #printable-numerology .num-loshu-body {
+              display: grid !important;
+              grid-template-columns: 196px minmax(0, 1fr) !important;
+              gap: 8px 10px !important;
+              padding: 6px 7px !important;
+              align-items: start !important;
+            }
+            #printable-numerology .num-loshu-col-grid {
+              grid-column: 1 / 2 !important;
+              justify-self: center !important;
+            }
+            #printable-numerology .num-loshu-col-planes {
+              grid-column: 2 / 3 !important;
+            }
+            #printable-numerology .num-loshu-col-remedies {
+              grid-column: 1 / -1 !important;
+              border-top: 1px dashed #9CA3AF !important;
+              padding-top: 5px !important;
+            }
+            #printable-numerology .num-plane-row {
+              padding: 2px 5px !important;
+              font-size: 9.5px !important;
+              line-height: 1.25 !important;
+              border: 1px solid #9CA3AF !important;
+              border-radius: 2px !important;
+              margin-bottom: 0 !important;
+            }
+            #printable-numerology .num-remedies-grid {
+              display: grid !important;
+              grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+              gap: 4px !important;
+              margin-top: 0 !important;
+            }
+            #printable-numerology .num-remedies-grid > * + * {
+              margin-top: 0 !important;
+            }
+            #printable-numerology .num-remedy-item {
+              padding: 3px 5px !important;
+              font-size: 9.5px !important;
+              line-height: 1.25 !important;
+              border: 1px solid #9CA3AF !important;
+              border-radius: 2px !important;
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+            }
             #printable-numerology .num-compare-grid {
               display: grid !important;
-              grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) !important;
+              grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) !important;
               gap: 6px !important;
               align-items: stretch !important;
             }
             #printable-numerology .num-compare-grid > div {
               grid-column: auto !important;
               margin-bottom: 0 !important;
+              padding: 6px 8px !important;
             }
             #printable-numerology .num-grid-3 {
               display: grid !important;
               grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-              gap: 6px !important;
+              gap: 5px !important;
+            }
+            #printable-numerology .num-grid-3 > button,
+            #printable-numerology .num-grid-3 > div {
+              margin-bottom: 0 !important;
+              padding: 4px 6px !important;
+              border: 1px solid #4B5563 !important;
+              border-radius: 2px !important;
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
             }
             #printable-numerology .num-grid-4 {
               display: grid !important;
               grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
               gap: 0 !important;
             }
+            #printable-numerology .rounded-xl.num-panel-card,
+            #printable-numerology .rounded-2xl.num-panel-card,
+            #printable-numerology .rounded-2xl.num-matrix-card {
+              padding: 0 !important;
+            }
             #printable-numerology .num-section-bar {
               background: #F3F4F6 !important;
               color: #7A1A22 !important;
               border-bottom: 1px solid #000000 !important;
-              padding: 5px 8px !important;
+              padding: 4px 7px !important;
+              margin: 0 !important;
+              width: 100% !important;
+              break-after: avoid !important;
+              page-break-after: avoid !important;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
+            }
+            #printable-numerology .num-matrix-card > div:last-child > div {
+              padding: 4px 6px !important;
+              border-color: #9CA3AF !important;
             }
             #printable-numerology .num-loshu-grid {
               display: grid !important;
               grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
               gap: 4px !important;
-              width: 196px !important;
+              width: 188px !important;
             }
             #printable-numerology .num-loshu-cell {
               border: 1px solid #6B7280 !important;
-              border-radius: 3px !important;
+              border-radius: 2px !important;
               background: #FFFFFF !important;
               color: #111827 !important;
-              height: 52px !important;
+              height: 48px !important;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
             }
-            #printable-numerology .num-loshu-cell.num-loshu-present {
+            #printable-numerology .num-loshu-grid .num-loshu-cell.num-loshu-present {
               border: 1.5px solid #111827 !important;
               background: #E5E7EB !important;
               color: #000000 !important;
@@ -1255,6 +1349,31 @@ export default function NumerologyView() {
               color: #1F2937 !important;
               opacity: 1 !important;
               font-weight: 700 !important;
+            }
+            #printable-numerology table {
+              width: 100% !important;
+              border-collapse: collapse !important;
+              font-size: 9px !important;
+            }
+            #printable-numerology table thead {
+              display: table-header-group !important;
+            }
+            #printable-numerology table tr {
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+            }
+            #printable-numerology table th {
+              background: #F3F4F6 !important;
+              color: #000000 !important;
+              border: 1px solid #374151 !important;
+              padding: 3px 5px !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            #printable-numerology table td {
+              border: 1px solid #6B7280 !important;
+              padding: 3px 5px !important;
+              color: #000000 !important;
             }
           }
         `}</style>
@@ -2164,7 +2283,7 @@ export default function NumerologyView() {
             </div>
 
             {bizComparison.length > 0 && (
-              <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm">
+              <div className="num-panel-card rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm">
                 <div className="num-section-bar px-4 py-3 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200 dark:border-amber-800/40 font-black text-sm text-[#7A1A22] dark:text-amber-300">
                   {isTa ? 'வணிகப் பெயர் ஒப்பீட்டு அட்டவணை' : 'Business Title Spelling Comparison'}
                 </div>
@@ -2498,30 +2617,32 @@ export default function NumerologyView() {
           </div>
         )}
 
-        {/* Chaldean / Pythagorean Reference Matrix */}
-        <div className="rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm">
-          <div className="num-section-bar px-4 py-2.5 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200 dark:border-amber-800/40 text-xs font-black text-[#7A1A22] dark:text-amber-300">
-            {numSystem === 'pythagorean'
-              ? (isTa ? 'பைதாகரஸ் எண் – எழுத்து அட்டவணை (1–9)' : 'Pythagorean Alphabet Matrix Reference (1–9)')
-              : (isTa ? 'சால்டியன் எண் – எழுத்து அட்டவணை (1–8)' : 'Chaldean Alphabet Matrix Reference (1–8)')}
+        {/* Chaldean / Pythagorean Reference Matrix + Footer (glued to prevent orphan footer page) */}
+        <div className="num-avoid-split space-y-2 print:mt-1.5">
+          <div className="num-matrix-card rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm">
+            <div className="num-section-bar px-4 py-2.5 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200 dark:border-amber-800/40 text-xs font-black text-[#7A1A22] dark:text-amber-300">
+              {numSystem === 'pythagorean'
+                ? (isTa ? 'பைதாகரஸ் எண் – எழுத்து அட்டவணை (1–9)' : 'Pythagorean Alphabet Matrix Reference (1–9)')
+                : (isTa ? 'சால்டியன் எண் – எழுத்து அட்டவணை (1–8)' : 'Chaldean Alphabet Matrix Reference (1–8)')}
+            </div>
+            <div className={`grid grid-cols-2 ${numSystem === 'pythagorean' ? 'sm:grid-cols-3 num-grid-3' : 'sm:grid-cols-4 num-grid-4'} divide-x divide-y divide-stone-200 dark:divide-stone-800 text-xs`}>
+              {activeMatrix.map(([num, letters]) => (
+                <div key={num} className="p-2.5 text-center">
+                  <span className="font-black text-[#7A1A22] dark:text-amber-300">{num}:</span>{' '}
+                  <span className="font-mono font-bold text-stone-700 dark:text-stone-300">{letters}</span>
+                </div>
+              ))}
+            </div>
           </div>
-          <div className={`grid grid-cols-2 ${numSystem === 'pythagorean' ? 'sm:grid-cols-3 num-grid-3' : 'sm:grid-cols-4 num-grid-4'} divide-x divide-y divide-stone-200 dark:divide-stone-800 text-xs`}>
-            {activeMatrix.map(([num, letters]) => (
-              <div key={num} className="p-2.5 text-center">
-                <span className="font-black text-[#7A1A22] dark:text-amber-300">{num}:</span>{' '}
-                <span className="font-mono font-bold text-stone-700 dark:text-stone-300">{letters}</span>
-              </div>
-            ))}
-          </div>
+          <GuidancePrintFooter
+            isTa={isTa}
+            leftNote={
+              numSystem === 'pythagorean'
+                ? (isTa ? 'வேத & பைதாகரஸ் எண் கணித அறிக்கை' : 'Vedic & Pythagorean Numerology Analysis')
+                : (isTa ? 'வேத & சால்டியன் எண் கணித அறிக்கை' : 'Vedic & Chaldean Numerology Analysis')
+            }
+          />
         </div>
-        <GuidancePrintFooter
-          isTa={isTa}
-          leftNote={
-            numSystem === 'pythagorean'
-              ? (isTa ? 'வேத & பைதாகரஸ் எண் கணித அறிக்கை' : 'Vedic & Pythagorean Numerology Analysis')
-              : (isTa ? 'வேத & சால்டியன் எண் கணித அறிக்கை' : 'Vedic & Chaldean Numerology Analysis')
-          }
-        />
         </>
         )}
       </div>

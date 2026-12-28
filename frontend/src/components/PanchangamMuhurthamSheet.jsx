@@ -1679,7 +1679,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {monthTransits.map((trItem, idx) => (
-                        <div key={idx} className="px-2.5 py-1 rounded-lg border border-amber-300 dark:border-stone-700 bg-amber-50/60 dark:bg-stone-900 font-bold text-stone-800 dark:text-stone-200">
+                        <div key={idx} className="pm-transit-pill px-2.5 py-1 rounded-lg border border-amber-300 dark:border-stone-700 bg-amber-50/60 dark:bg-stone-900 font-bold text-stone-800 dark:text-stone-200">
                           {isTa ? trItem.labelTa : trItem.labelEn}
                         </div>
                       ))}
@@ -1783,7 +1783,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
             )}
 
             {/* Unified A4 Portrait Double-Border Print Sheet (Supports Full Monthly Sheet & Title-Wise Print) */}
-            <div id="printable-panchangam-report" className="hidden print:block space-y-3 text-xs text-black bg-white">
+            <div id="printable-panchangam-report" className="hidden print:block text-xs text-black bg-white">
               <GuidancePrintStyle printId="printable-panchangam-report" isTa={isTa} />
               <style>{`
                 @media print {
@@ -1793,19 +1793,36 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   #printable-panchangam-report .pm-topic-section {
                     border: 1px solid #000000 !important;
                     border-radius: 2px !important;
-                    padding: 7px 8px !important;
-                    margin-bottom: 8px !important;
+                    padding: 5px 7px !important;
+                    margin-bottom: 5px !important;
                     background: #FFFFFF !important;
+                  }
+                  #printable-panchangam-report .pm-topic-section.pm-section-keep {
+                    break-inside: avoid !important;
+                    page-break-inside: avoid !important;
+                  }
+                  #printable-panchangam-report .pm-topic-section.pm-section-flow {
                     break-inside: auto !important;
                     page-break-inside: auto !important;
                   }
+                  #printable-panchangam-report .pm-topic-section.pm-section-last {
+                    margin-bottom: 0 !important;
+                  }
                   #printable-panchangam-report .pm-topic-heading {
                     color: #7A1A22 !important;
-                    font-size: 11px !important;
+                    font-size: 10.5px !important;
                     font-weight: 900 !important;
                     border-bottom: 1px solid #000000 !important;
-                    padding-bottom: 3px !important;
-                    margin-bottom: 5px !important;
+                    padding-bottom: 2px !important;
+                    margin-bottom: 4px !important;
+                    break-after: avoid !important;
+                    page-break-after: avoid !important;
+                  }
+                  #printable-panchangam-report .pm-topic-subline {
+                    font-size: 8.5px !important;
+                    line-height: 1.25 !important;
+                    color: #374151 !important;
+                    margin-bottom: 4px !important;
                     break-after: avoid !important;
                     page-break-after: avoid !important;
                   }
@@ -1816,8 +1833,8 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   #printable-panchangam-report .pm-print-table {
                     width: 100% !important;
                     border-collapse: collapse !important;
-                    font-size: 9px !important;
-                    line-height: 1.3 !important;
+                    font-size: 8.8px !important;
+                    line-height: 1.25 !important;
                   }
                   #printable-panchangam-report .pm-print-table thead {
                     display: table-header-group !important;
@@ -1830,7 +1847,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                     background: #F3F4F6 !important;
                     color: #000000 !important;
                     border: 1px solid #374151 !important;
-                    padding: 3px 4px !important;
+                    padding: 2.5px 4px !important;
                     font-weight: 800 !important;
                     text-align: left !important;
                     -webkit-print-color-adjust: exact !important;
@@ -1838,7 +1855,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   }
                   #printable-panchangam-report .pm-print-table td {
                     border: 1px solid #6B7280 !important;
-                    padding: 3px 4px !important;
+                    padding: 2.5px 4px !important;
                     color: #000000 !important;
                     white-space: normal !important;
                     vertical-align: top !important;
@@ -1846,25 +1863,47 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   #printable-panchangam-report .pm-grid-2 {
                     display: grid !important;
                     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-                    gap: 6px !important;
+                    gap: 5px !important;
+                  }
+                  #printable-panchangam-report .pm-grid-2 > .rounded-xl {
+                    margin-bottom: 0 !important;
+                    padding: 4px 6px !important;
+                    border: 1px solid #6B7280 !important;
+                    border-radius: 2px !important;
+                  }
+                  #printable-panchangam-report .pm-topic-section .space-y-2 > * + *,
+                  #printable-panchangam-report .pm-topic-section .space-y-2\\.5 > * + * {
+                    margin-top: 4px !important;
                   }
                   #printable-panchangam-report .pm-gochara-grid {
                     border: 1.5px solid #1F2937 !important;
                     background: #FFFFFF !important;
-                    max-width: 240px !important;
+                    max-width: 215px !important;
                     -webkit-print-color-adjust: exact !important;
                     print-color-adjust: exact !important;
                   }
                   #printable-panchangam-report .pm-gochara-cell {
                     border: 0.75px solid #4B5563 !important;
                     background: #FFFFFF !important;
-                    min-height: 44px !important;
+                    min-height: 36px !important;
+                    padding: 2px 3px !important;
                     color: #000000 !important;
                   }
                   #printable-panchangam-report .pm-gochara-center {
                     border: 0.75px solid #4B5563 !important;
                     background: #F3F4F6 !important;
                     color: #000000 !important;
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                  }
+                  #printable-panchangam-report .pm-transit-pill {
+                    border: 1px solid #374151 !important;
+                    border-radius: 3px !important;
+                    background: #F9FAFB !important;
+                    color: #000000 !important;
+                    padding: 2px 6px !important;
+                    font-size: 9px !important;
+                    font-weight: 700 !important;
                     -webkit-print-color-adjust: exact !important;
                     print-color-adjust: exact !important;
                   }
@@ -1878,19 +1917,65 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                 customDetails={commonPrintDetails}
               />
 
-              {topicsToPrint.map((topic) => (
-                <div key={`print-${topic.id}`} className="pm-topic-section">
-                  <div className="pm-topic-heading flex items-baseline justify-between gap-2">
-                    <span>{isTa ? topic.titleTa : topic.titleEn}</span>
-                    <span className="text-[9px] font-semibold text-stone-700">
-                      {isTa ? topic.subTa : topic.subEn}
-                    </span>
-                  </div>
-                  {renderTopicBody(topic, true)}
-                </div>
-              ))}
+              {(() => {
+                const isCompactTopic = (t) =>
+                  t.id === 'transits' ||
+                  t.id === 'homam' ||
+                  (t.id !== 'observances' && (t.rows?.length || 0) <= 7);
 
-              <GuidancePrintFooter isTa={isTa} leftNote={reckoningLabel} />
+                const renderPrintSection = (topic, isLast = false) => {
+                  const keepWhole = isCompactTopic(topic);
+                  const countUnit = topic.id === 'observances'
+                    ? tr('Observances', 'விசேஷங்கள்')
+                    : topic.id === 'transits'
+                    ? tr('Transits', 'பெயர்ச்சிகள்')
+                    : tr('Dates', 'நாட்கள்');
+                  return (
+                    <div
+                      key={`print-${topic.id}`}
+                      className={`pm-topic-section ${keepWhole ? 'pm-section-keep' : 'pm-section-flow'} ${isLast ? 'pm-section-last' : ''}`}
+                    >
+                      <div className="pm-topic-heading flex items-baseline justify-between gap-2">
+                        <span>{isTa ? topic.titleTa : topic.titleEn}</span>
+                        <span className="text-[8.5px] font-bold text-stone-700 shrink-0 whitespace-nowrap">
+                          {topic.count} {countUnit}
+                        </span>
+                      </div>
+                      {topic.id === 'marriage' && (
+                        <div className="pm-topic-subline">
+                          {isTa ? topic.subTa : topic.subEn}
+                        </div>
+                      )}
+                      {renderTopicBody(topic, true)}
+                    </div>
+                  );
+                };
+
+                if (topicsToPrint.length === 0) {
+                  return <GuidancePrintFooter isTa={isTa} leftNote={reckoningLabel} />;
+                }
+
+                const preceding = topicsToPrint.slice(0, -1);
+                const lastTopic = topicsToPrint[topicsToPrint.length - 1];
+                const bindLastWithFooter = isCompactTopic(lastTopic);
+
+                return (
+                  <>
+                    {preceding.map((topic) => renderPrintSection(topic, false))}
+                    {bindLastWithFooter ? (
+                      <div className="pm-avoid-split">
+                        {renderPrintSection(lastTopic, true)}
+                        <GuidancePrintFooter isTa={isTa} leftNote={reckoningLabel} />
+                      </div>
+                    ) : (
+                      <>
+                        {renderPrintSection(lastTopic, true)}
+                        <GuidancePrintFooter isTa={isTa} leftNote={reckoningLabel} />
+                      </>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </>
         );
@@ -1936,7 +2021,7 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
               </div>
             </div>
 
-            <div id="printable-muhurtham-single-date" className="p-5 overflow-y-auto space-y-4 text-xs">
+            <div id="printable-muhurtham-single-date" className="p-5 overflow-y-auto space-y-4 print:space-y-2 text-xs">
               <GuidancePrintStyle printId="printable-muhurtham-single-date" isTa={isTa} />
               <style>{`
                 @media print {
@@ -1945,10 +2030,14 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                     overflow: visible !important;
                     max-height: none !important;
                   }
+                  #printable-muhurtham-single-date .rounded-xl {
+                    padding: 4px 7px !important;
+                    margin-bottom: 0 !important;
+                  }
                   #printable-muhurtham-single-date .pm-date-grid-3 {
                     display: grid !important;
                     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-                    gap: 6px !important;
+                    gap: 4px !important;
                   }
                   #printable-muhurtham-single-date .pm-date-grid-3 > div {
                     margin-bottom: 0 !important;
@@ -1963,7 +2052,9 @@ export default function PanchangamMuhurthamSheet({ lang = 'en', defaultLocation 
                   #printable-muhurtham-single-date .pm-window-card {
                     border: 1px solid #4B5563 !important;
                     border-radius: 2px !important;
-                    padding: 4px 6px !important;
+                    padding: 3px 5px !important;
+                    font-size: 8.8px !important;
+                    line-height: 1.25 !important;
                     background: #FFFFFF !important;
                     break-inside: avoid !important;
                     page-break-inside: avoid !important;

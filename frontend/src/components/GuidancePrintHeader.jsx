@@ -233,6 +233,14 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
           grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
           gap: 7px !important;
         }
+        #${printId} .guidance-print-footer {
+          break-before: avoid !important;
+          page-break-before: avoid !important;
+          break-inside: avoid !important;
+          page-break-inside: avoid !important;
+          margin-top: 6px !important;
+          margin-bottom: 0 !important;
+        }
         #${printId} .no-print {
           display: none !important;
         }
@@ -444,7 +452,7 @@ export function GuidancePrintHeader({
 export function GuidancePrintFooter({ isTa = false, leftNote = '' }) {
   const defaultNote = isTa ? 'திருக்கணித பஞ்சாங்கம் (லஹிரி அயனாம்சம்)' : 'Thirukanitha Panchangam (Lahiri Ayanamsa)';
   return (
-    <div className="hidden print:flex items-center justify-between border-t border-black pt-1.5 mt-3 mb-2 text-[8.5px] text-stone-800 break-inside-avoid">
+    <div className="guidance-print-footer hidden print:flex items-center justify-between border-t border-black pt-1.5 mt-2 mb-0 text-[8.5px] text-stone-800 break-inside-avoid">
       <span>{leftNote || defaultNote}</span>
       <span className="font-bold text-black">Powered by Jishnu Infotech Pvt Ltd</span>
     </div>
