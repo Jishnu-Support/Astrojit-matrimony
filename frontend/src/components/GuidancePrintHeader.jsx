@@ -85,10 +85,39 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
           break-inside: avoid !important;
           page-break-inside: avoid !important;
         }
-        #${printId} [class*="bg-gradient-to"] {
+        #${printId} [class*="bg-gradient-to"]:not(.guidance-bar-fill) {
           background: #FFFFFF !important;
           color: #000000 !important;
           border: 1.5px solid #000000 !important;
+        }
+        /* High-contrast progress bars that print cleanly in BOTH Color and Black & White (even with Background Graphics OFF) */
+        #${printId} .guidance-bar-track {
+          background: #F3F4F6 !important;
+          border: 1px solid #374151 !important;
+          border-radius: 9999px !important;
+          overflow: hidden !important;
+          box-sizing: border-box !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        #${printId} .guidance-bar-fill {
+          display: block !important;
+          height: 100% !important;
+          border-radius: 9999px !important;
+          border: none !important;
+          border-top: 12px solid #374151 !important;
+          background: #374151 !important;
+          box-sizing: border-box !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        #${printId} .guidance-bar-fill.guidance-bar-love {
+          background: #881337 !important;
+          border-top-color: #881337 !important;
+        }
+        #${printId} .guidance-bar-fill.guidance-bar-arranged {
+          background: #B45309 !important;
+          border-top-color: #B45309 !important;
         }
         /* Ensure ALL light/muted screen texts (-100 to -500 and white) print in crisp dark ink */
         #${printId} [class*="text-white"],
@@ -101,34 +130,34 @@ export function GuidancePrintStyle({ printId, isTa = false }) {
           opacity: 1 !important;
         }
         /* Ensure dark badges (Asc, Active pills, etc.) print with sharp high contrast */
-        #${printId} [class*="bg-indigo-600"],
-        #${printId} [class*="bg-indigo-700"],
-        #${printId} [class*="bg-indigo-800"],
-        #${printId} [class*="bg-indigo-900"],
-        #${printId} [class*="bg-blue-600"],
-        #${printId} [class*="bg-blue-700"],
-        #${printId} [class*="bg-blue-800"],
-        #${printId} [class*="bg-rose-600"],
-        #${printId} [class*="bg-rose-700"],
-        #${printId} [class*="bg-rose-800"],
-        #${printId} [class*="bg-emerald-600"],
-        #${printId} [class*="bg-emerald-700"],
-        #${printId} [class*="bg-emerald-800"],
-        #${printId} [class*="bg-amber-600"],
-        #${printId} [class*="bg-amber-700"],
-        #${printId} [class*="bg-amber-800"],
-        #${printId} [class*="bg-amber-900"],
-        #${printId} [class*="bg-purple-600"],
-        #${printId} [class*="bg-purple-700"],
-        #${printId} [class*="bg-purple-800"],
-        #${printId} [class*="bg-slate-700"],
-        #${printId} [class*="bg-slate-800"],
-        #${printId} [class*="bg-slate-900"],
-        #${printId} [class*="bg-[#7A1A22]"],
-        #${printId} [class*="bg-[#5C1219]"],
-        #${printId} [class*="bg-[#1E1B4B]"],
-        #${printId} [class*="bg-[#312E81]"],
-        #${printId} [class*="bg-[#4C1D95]"] {
+        #${printId} [class*="bg-indigo-600"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-indigo-700"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-indigo-800"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-indigo-900"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-blue-600"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-blue-700"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-blue-800"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-rose-600"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-rose-700"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-rose-800"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-emerald-600"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-emerald-700"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-emerald-800"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-amber-600"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-amber-700"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-amber-800"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-amber-900"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-purple-600"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-purple-700"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-purple-800"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-slate-700"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-slate-800"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-slate-900"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-[#7A1A22]"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-[#5C1219]"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-[#1E1B4B]"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-[#312E81]"]:not(.guidance-bar-fill),
+        #${printId} [class*="bg-[#4C1D95]"]:not(.guidance-bar-fill) {
           background: #FEF3C7 !important;
           color: #7C2D12 !important;
           border: 1px solid #92400E !important;
@@ -260,7 +289,8 @@ export function GuidancePrintHeader({
               {hdr.line1}
             </div>
           )}
-          {hdr.line2 && (
+          {hdr.line2 &&
+            String(hdr.line2).trim().toLowerCase() !== String(hdr.line1 || '').trim().toLowerCase() && (
             <div className="text-xs font-bold text-black leading-tight break-words">
               {hdr.line2}
             </div>

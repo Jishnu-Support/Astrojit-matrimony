@@ -9,15 +9,25 @@
  * 6. Marital Harmony, Longevity & Guidance (2H, 7H, 8H, 12H, D9)
  * 7. Personalized Remedies & Pariharam
  */
+import * as Astronomy from 'astronomy-engine';
 import { RASHIS, NAKSHATRAS } from './thirukanithaEngine.js';
 
-// Classical South Indian 27-Nakshatra Rajju Groups (0-indexed: Ashwini=0 .. Revati=26)
-// 0: Paada, 1: Kati, 2: Nabhi, 3: Kantha, 4: Siro
-const RAJJU_GROUP = [
-  0, 1, 2, 3, 4, 3, 2, 1, 0, // Ashwini..Ashlesha
-  0, 1, 2, 3, 4, 3, 2, 1, 0, // Magha..Jyeshtha
-  0, 1, 2, 3, 4, 3, 2, 1, 0, // Moola..Revati
-];
+export function formatOrdinal(n) {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return String(n ?? '');
+  const mod100 = Math.abs(num) % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${num}th`;
+  const mod10 = Math.abs(num) % 10;
+  if (mod10 === 1) return `${num}st`;
+  if (mod10 === 2) return `${num}nd`;
+  if (mod10 === 3) return `${num}rd`;
+  return `${num}th`;
+}
+
+// Classical South Indian 27-Nakshatra metadata aligned with Astrojit Matchmaking Portal (backend/astroEngine.js)
+// rajju: 0=Paada, 1=Kati(Thodai), 2=Nabhi(Udara), 3=Kantha, 4=Siro(Sirasu)
+// rajjuDir: 'Aroha' | 'Avaroha' | 'Center'
+// gana: 0=Deva, 1=Manushya, 2=Rakshasa
 const RAJJU_NAMES = [
   { en: 'Paada Rajju', ta: 'பாத ரஜ்ஜு' },
   { en: 'Kati Rajju', ta: 'கடி ரஜ்ஜு' },
@@ -26,30 +36,86 @@ const RAJJU_NAMES = [
   { en: 'Siro Rajju', ta: 'சிரோ ரஜ்ஜு' },
 ];
 
-// Classical Gana (0: Deva, 1: Manushya, 2: Rakshasa)
-const NAK_GANA = [
-  0, 1, 2, 1, 0, 1, 0, 0, 2,
-  2, 1, 1, 0, 2, 0, 2, 0, 2,
-  2, 1, 1, 0, 2, 2, 1, 1, 0,
+const NAKSHATRA_PORUTHAM_META = [
+  { rasi: 0,  gana: 0, yoni: 'Horse',    sex: 'M', rajju: 0, dir: 'Aroha' },   // 0  Ashwini
+  { rasi: 0,  gana: 1, yoni: 'Elephant', sex: 'M', rajju: 1, dir: 'Aroha' },   // 1  Bharani
+  { rasi: 0,  gana: 2, yoni: 'Sheep',    sex: 'F', rajju: 2, dir: 'Aroha' },   // 2  Krittika
+  { rasi: 1,  gana: 1, yoni: 'Serpent',  sex: 'M', rajju: 3, dir: 'Aroha' },   // 3  Rohini
+  { rasi: 1,  gana: 0, yoni: 'Serpent',  sex: 'F', rajju: 4, dir: 'Center' },  // 4  Mrigashira
+  { rasi: 2,  gana: 1, yoni: 'Dog',      sex: 'F', rajju: 3, dir: 'Avaroha' }, // 5  Ardra
+  { rasi: 2,  gana: 0, yoni: 'Cat',      sex: 'F', rajju: 2, dir: 'Avaroha' }, // 6  Punarvasu
+  { rasi: 3,  gana: 0, yoni: 'Sheep',    sex: 'M', rajju: 1, dir: 'Avaroha' }, // 7  Pushya
+  { rasi: 3,  gana: 2, yoni: 'Cat',      sex: 'M', rajju: 0, dir: 'Avaroha' }, // 8  Ashlesha
+  { rasi: 4,  gana: 2, yoni: 'Rat',      sex: 'M', rajju: 0, dir: 'Aroha' },   // 9  Magha
+  { rasi: 4,  gana: 1, yoni: 'Rat',      sex: 'F', rajju: 1, dir: 'Aroha' },   // 10 Purva Phalguni
+  { rasi: 4,  gana: 1, yoni: 'Cow',      sex: 'M', rajju: 2, dir: 'Aroha' },   // 11 Uttara Phalguni
+  { rasi: 5,  gana: 0, yoni: 'Buffalo',  sex: 'F', rajju: 3, dir: 'Aroha' },   // 12 Hasta
+  { rasi: 5,  gana: 2, yoni: 'Tiger',    sex: 'F', rajju: 4, dir: 'Center' },  // 13 Chitra
+  { rasi: 6,  gana: 0, yoni: 'Buffalo',  sex: 'M', rajju: 3, dir: 'Avaroha' }, // 14 Swati
+  { rasi: 6,  gana: 2, yoni: 'Tiger',    sex: 'M', rajju: 2, dir: 'Avaroha' }, // 15 Vishakha
+  { rasi: 7,  gana: 0, yoni: 'Deer',     sex: 'F', rajju: 1, dir: 'Avaroha' }, // 16 Anuradha
+  { rasi: 7,  gana: 2, yoni: 'Deer',     sex: 'M', rajju: 0, dir: 'Avaroha' }, // 17 Jyeshtha
+  { rasi: 8,  gana: 2, yoni: 'Dog',      sex: 'M', rajju: 0, dir: 'Aroha' },   // 18 Mula
+  { rasi: 8,  gana: 1, yoni: 'Monkey',   sex: 'M', rajju: 1, dir: 'Aroha' },   // 19 Purva Ashadha
+  { rasi: 8,  gana: 1, yoni: 'Mongoose', sex: 'M', rajju: 2, dir: 'Aroha' },   // 20 Uttara Ashadha
+  { rasi: 9,  gana: 0, yoni: 'Monkey',   sex: 'F', rajju: 3, dir: 'Aroha' },   // 21 Shravana
+  { rasi: 9,  gana: 2, yoni: 'Lion',     sex: 'F', rajju: 4, dir: 'Center' },  // 22 Dhanishta
+  { rasi: 10, gana: 2, yoni: 'Horse',    sex: 'F', rajju: 3, dir: 'Avaroha' }, // 23 Shatabhisha
+  { rasi: 10, gana: 1, yoni: 'Lion',     sex: 'M', rajju: 2, dir: 'Avaroha' }, // 24 Purva Bhadrapada
+  { rasi: 11, gana: 1, yoni: 'Cow',      sex: 'F', rajju: 1, dir: 'Avaroha' }, // 25 Uttara Bhadrapada
+  { rasi: 11, gana: 0, yoni: 'Elephant', sex: 'F', rajju: 0, dir: 'Avaroha' }, // 26 Revati
 ];
 
-// Classical Vedhai (Afflicted) Pairs (0-indexed)
-const VEDHAI_PAIRS = [
-  [0, 17], [1, 16], [2, 15], [3, 14], [4, 22], [5, 21],
-  [6, 20], [7, 19], [8, 18], [9, 26], [10, 25], [11, 24],
-  [12, 23], [13, 4], [13, 22],
+const ENEMY_YONIS = [
+  ['Monkey', 'Goat'], ['Monkey', 'Sheep'],
+  ['Lion', 'Elephant'],
+  ['Horse', 'Buffalo'],
+  ['Cow', 'Tiger'],
+  ['Rat', 'Cat'],
+  ['Serpent', 'Rat'],
+  ['Mongoose', 'Serpent'],
+  ['Deer', 'Dog'],
 ];
+
+// Classical 12 Vedha pairs (exact match with backend/astroEngine.js)
+const VEDHAI_PAIRS = [
+  [0, 17], [1, 16], [2, 15], [3, 14], [5, 21], [6, 20],
+  [7, 19], [8, 18], [9, 26], [10, 25], [11, 24], [12, 23],
+];
+
+// Classical Vashya Rasi table (0-indexed Rasis, exact match with backend/astroEngine.js)
+const VASHYA_RASI_MAP = {
+  0: [4, 7],   // Aries -> Leo, Scorpio
+  1: [3, 6],   // Taurus -> Cancer, Libra
+  2: [5],      // Gemini -> Virgo
+  3: [7, 8],   // Cancer -> Scorpio, Sagittarius
+  4: [6, 11],  // Leo -> Libra, Pisces
+  5: [1, 11],  // Virgo -> Taurus, Pisces
+  6: [9],      // Libra -> Capricorn
+  7: [3, 5],   // Scorpio -> Cancer, Virgo
+  8: [11],     // Sagittarius -> Pisces
+  9: [0, 10],  // Capricorn -> Aries, Aquarius
+  10: [11],    // Aquarius -> Pisces
+  11: [9],     // Pisces -> Capricorn
+};
+
+const SUBHA_SHASHTASHTAKAM_PAIRS = [
+  [0, 7], [7, 0],   // Aries & Scorpio
+  [1, 6], [6, 1],   // Taurus & Libra
+  [2, 9], [9, 2],   // Gemini & Capricorn
+  [3, 8], [8, 3],   // Cancer & Sagittarius
+  [4, 11], [11, 4], // Leo & Pisces
+];
+
+const JANMA_STARS_PERMITTED = new Set([3, 5, 9, 12, 15, 16, 18, 25, 26]); // Rohini, Ardra, Magha, Hasta, Vishakha, Anuradha, Mula, Uttara Bhadrapada, Revati
 
 function hasVedhaiConflict(a, b) {
   return VEDHAI_PAIRS.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
 }
 
-// Primary Rasi index (0-11) for each Nakshatra (0-26)
-const NAK_PRIMARY_RASI = [
-  0, 0, 0, 1, 1, 2, 2, 3, 3,
-  4, 4, 5, 5, 6, 6, 6, 7, 7,
-  8, 8, 9, 9, 10, 10, 10, 11, 11,
-];
+function isEnemyYoniPair(y1, y2) {
+  return ENEMY_YONIS.some(([a, b]) => (y1 === a && y2 === b) || (y1 === b && y2 === a));
+}
 
 export function getNakshatraLabel(nakIdx, lang = 'en') {
   const n = NAKSHATRAS[((nakIdx % 27) + 27) % 27];
@@ -66,48 +132,99 @@ function evaluatePartnerNakshatras(nativeNakIdx, nativeRasiIdx, isFemale) {
   const results = [];
   const goodDinaCounts = new Set([2, 4, 6, 8, 9, 11, 13, 15, 18, 20, 24, 26]);
   const mahendraCounts = new Set([4, 7, 10, 13, 16, 19, 22, 25]);
+  const goodRashiDist = new Set([1, 3, 4, 7, 10, 11]);
+  const devasGroup = new Set(['sun', 'moon', 'mars', 'jupiter']);
+  const asurasGroup = new Set(['mercury', 'venus', 'saturn']);
 
   for (let candIdx = 0; candIdx < 27; candIdx++) {
-    const candRasi = NAK_PRIMARY_RASI[candIdx];
+    const candMeta = NAKSHATRA_PORUTHAM_META[candIdx];
+    const candRasi = candMeta.rasi;
     const brideIdx = isFemale ? nativeNakIdx : candIdx;
     const groomIdx = isFemale ? candIdx : nativeNakIdx;
     const brideRasi = isFemale ? nativeRasiIdx : candRasi;
     const groomRasi = isFemale ? candRasi : nativeRasiIdx;
+    const brideMeta = NAKSHATRA_PORUTHAM_META[brideIdx];
+    const groomMeta = NAKSHATRA_PORUTHAM_META[groomIdx];
 
-    const countFromBride = ((groomIdx - brideIdx + 27) % 27) + 1;
+    const starDistance = ((groomIdx - brideIdx + 27) % 27) + 1;
     const rasiDiff = ((groomRasi - brideRasi + 12) % 12) + 1;
 
-    const sameRajju = RAJJU_GROUP[brideIdx] === RAJJU_GROUP[groomIdx];
+    // 1. Dina Porutham (1 pt)
+    const isJanmaAuspicious = starDistance === 1 && (JANMA_STARS_PERMITTED.has(brideIdx) || JANMA_STARS_PERMITTED.has(groomIdx));
+    const dinaPts = (goodDinaCounts.has(starDistance) || isJanmaAuspicious) ? 1 : 0;
+
+    // 2. Gana Porutham (1 / 0.5 / 0)
+    let ganaPts = 0;
+    if (brideMeta.gana === groomMeta.gana) {
+      ganaPts = 1;
+    } else if ((brideMeta.gana === 0 && groomMeta.gana === 1) || (brideMeta.gana === 1 && groomMeta.gana === 0)) {
+      ganaPts = 0.5;
+    } else if (starDistance > 14) {
+      ganaPts = 0.5;
+    }
+
+    // 3. Mahendra Porutham (1 pt)
+    const mahendraPts = mahendraCounts.has(starDistance) ? 1 : 0;
+
+    // 4. Stree Deergham (1 / 0.5 / 0)
+    const streePts = starDistance >= 13 ? 1 : starDistance >= 7 ? 0.5 : 0;
+
+    // 5. Yoni Porutham (1 / 0.5 / 0)
+    let yoniPts = 0;
+    if (brideMeta.yoni === groomMeta.yoni) {
+      yoniPts = brideMeta.sex !== groomMeta.sex ? 1 : 0.5;
+    } else if (!isEnemyYoniPair(brideMeta.yoni, groomMeta.yoni)) {
+      yoniPts = 0.5;
+    }
+
+    // 6. Rasi Porutham (1 / 0.5 / 0)
+    const isSubhaShashtashtakam =
+      (rasiDiff === 6 || rasiDiff === 8) &&
+      SUBHA_SHASHTASHTAKAM_PAIRS.some(([b, g]) => groomRasi === b && brideRasi === g);
+    let rasiPts = 0;
+    if (isSubhaShashtashtakam || goodRashiDist.has(rasiDiff)) {
+      rasiPts = 1;
+    } else if (rasiDiff === 5 || rasiDiff === 9) {
+      rasiPts = 0.5;
+    }
+
+    // 7. Rasi Adhipathi Porutham (1 / 0.5 / 0)
+    const bLord = SIGN_LORDS[brideRasi];
+    const gLord = SIGN_LORDS[groomRasi];
+    const lordsFriendly =
+      bLord === gLord ||
+      (devasGroup.has(bLord) && devasGroup.has(gLord)) ||
+      (asurasGroup.has(bLord) && asurasGroup.has(gLord));
+    let adhipathiPts = 0;
+    if (lordsFriendly) {
+      adhipathiPts = 1;
+    } else if (bLord === 'jupiter' || gLord === 'jupiter' || bLord === 'mercury' || gLord === 'mercury') {
+      adhipathiPts = 0.5;
+    }
+
+    // 8. Vashya Porutham (1 / 0)
+    const vashyaPts =
+      (VASHYA_RASI_MAP[brideRasi] || []).includes(groomRasi) ||
+      (VASHYA_RASI_MAP[groomRasi] || []).includes(brideRasi)
+        ? 1
+        : 0;
+
+    // 9. Rajju Porutham (1 / 0) — Aroha vs Avaroha opposite-direction exception matches backend/astroEngine.js
+    const sameRajjuGroup = brideMeta.rajju === groomMeta.rajju;
+    const isArohaAvarohaException = sameRajjuGroup && brideMeta.dir !== groomMeta.dir;
+    const rajjuOk = !sameRajjuGroup || isArohaAvarohaException;
+    const rajjuPts = rajjuOk ? 1 : 0;
+
+    // 10. Vedha Porutham (1 / 0)
     const vedhai = hasVedhaiConflict(brideIdx, groomIdx);
-    const dinaOk = goodDinaCounts.has(countFromBride) || (brideIdx === groomIdx && ![0, 5, 8, 9, 14, 17, 18, 23, 26].includes(brideIdx));
-    const streeOk = countFromBride >= 13;
-    const mahendraOk = mahendraCounts.has(countFromBride);
+    const vedhaiPts = vedhai ? 0 : 1;
 
-    const bGana = NAK_GANA[brideIdx];
-    const gGana = NAK_GANA[groomIdx];
-    const ganaOk = bGana === gGana || (bGana === 0 && gGana === 1) || (bGana === 1 && gGana === 0) || (bGana === 2 && gGana === 1);
-
-    const rasiOk = ![2, 6, 8, 12].includes(rasiDiff) || (SIGN_LORDS[brideRasi] === SIGN_LORDS[groomRasi]);
-    const yoniOk = !vedhai && (countFromBride % 3 !== 0);
-    const vasyaOk = [1, 3, 5, 7, 9, 11].includes(rasiDiff);
-    const rasiAdhipathiOk = rasiOk;
-
-    let score = 0;
-    if (dinaOk) score += 1;
-    if (ganaOk) score += 1;
-    if (mahendraOk) score += 1;
-    if (streeOk) score += 1;
-    if (yoniOk) score += 1;
-    if (rasiOk) score += 1;
-    if (rasiAdhipathiOk) score += 1;
-    if (vasyaOk) score += 1;
-    if (!sameRajju) score += 1;
-    if (!vedhai) score += 1;
+    const score = Math.round((dinaPts + ganaPts + mahendraPts + streePts + yoniPts + rasiPts + adhipathiPts + vashyaPts + rajjuPts + vedhaiPts) * 10) / 10;
 
     const reasonsEn = [];
     const reasonsTa = [];
-    if (sameRajju) {
-      const rj = RAJJU_NAMES[RAJJU_GROUP[brideIdx]];
+    if (!rajjuOk) {
+      const rj = RAJJU_NAMES[brideMeta.rajju];
       reasonsEn.push(rj.en);
       reasonsTa.push(rj.ta);
     }
@@ -115,15 +232,18 @@ function evaluatePartnerNakshatras(nativeNakIdx, nativeRasiIdx, isFemale) {
       reasonsEn.push('Vedhai');
       reasonsTa.push('வேதை');
     }
-    if (!rasiOk) {
+    if (rasiPts === 0) {
       reasonsEn.push(rasiDiff === 6 || rasiDiff === 8 ? '6/8 Rasi' : '2/12 Rasi');
       reasonsTa.push(rasiDiff === 6 || rasiDiff === 8 ? '6/8 ராசி' : '2/12 ராசி');
     }
 
+    // Zero-contradiction buckets strictly matching UI headers:
+    // Uttama: 7.5–10/10 (Rajju & Vedhai clear, auspicious Rasi)
+    // Madhyama: 5.5–7/10 (Rajju & Vedhai clear, auspicious Rasi)
     let tier = 'avoid';
-    if (!sameRajju && !vedhai && dinaOk && score >= 8) {
+    if (rajjuOk && !vedhai && rasiPts > 0 && score >= 7.5) {
       tier = 'uttama';
-    } else if (!sameRajju && !vedhai && score >= 6) {
+    } else if (rajjuOk && !vedhai && rasiPts > 0 && score >= 5.5) {
       tier = 'madhyama';
     }
 
@@ -132,32 +252,34 @@ function evaluatePartnerNakshatras(nativeNakIdx, nativeRasiIdx, isFemale) {
       rasiIdx: candRasi,
       score,
       tier,
-      sameRajju,
+      sameRajju: !rajjuOk,
       vedhai,
-      dinaOk,
-      rasiOk,
+      dinaOk: dinaPts > 0,
+      rasiOk: rasiPts > 0,
       reasonsEn,
       reasonsTa,
     });
   }
 
-  const uttama = results.filter((r) => r.tier === 'uttama').sort((a, b) => b.score - a.score);
-  const madhyama = results.filter((r) => r.tier === 'madhyama').sort((a, b) => b.score - a.score);
-  const avoid = results.filter((r) => r.tier === 'avoid' && (r.sameRajju || r.vedhai)).slice(0, 8);
+  const uttama = results.filter((r) => r.tier === 'uttama').sort((a, b) => b.score - a.score || (b.dinaOk ? 1 : 0) - (a.dinaOk ? 1 : 0));
+  const madhyama = results.filter((r) => r.tier === 'madhyama').sort((a, b) => b.score - a.score || (b.dinaOk ? 1 : 0) - (a.dinaOk ? 1 : 0));
+  const avoid = results.filter((r) => r.sameRajju || r.vedhai).slice(0, 8);
 
-  // Best Matching Partner Rasis (ranked by count of uttama + madhyama stars)
+  // Best Matching Partner Rasis (ranked by uttama + madhyama star density & Rasi harmony)
   const rasiScores = Array.from({ length: 12 }, (_, rIdx) => {
     const diff = ((rIdx - nativeRasiIdx + 12) % 12) + 1;
-    const isFriendlyAxis = [1, 3, 5, 7, 9, 10, 11].includes(diff);
+    const isSubha = SUBHA_SHASHTASHTAKAM_PAIRS.some(([a, b]) => a === nativeRasiIdx && b === rIdx);
+    const isFriendlyAxis = [1, 3, 4, 5, 7, 9, 10, 11].includes(diff) || isSubha;
     const goodStars = results.filter((x) => x.rasiIdx === rIdx && x.tier !== 'avoid').length;
     const uttamaStars = results.filter((x) => x.rasiIdx === rIdx && x.tier === 'uttama').length;
     return {
       rasiIdx: rIdx,
       diff,
+      isSubha,
       score: uttamaStars * 3 + goodStars * 2 + (isFriendlyAxis ? 2 : 0),
     };
   })
-    .filter((x) => ![6, 8].includes(x.diff))
+    .filter((x) => (![2, 6, 8, 12].includes(x.diff) || x.isSubha) && x.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, 6);
 
@@ -301,7 +423,7 @@ function dignityScore(p) {
   if (k === 'natpu' || k === 'friend') return 74;
   if (k === 'samam' || k === 'neutral') return 58;
   if (k === 'pagai' || k === 'enemy') return 42;
-  if (k === 'neecham' || k === 'debilitated') return 28;
+  if (k === 'neecha' || k === 'neecham' || k === 'debilitated') return 28;
   return 60;
 }
 
@@ -313,16 +435,38 @@ function isMalefic(id) {
   return ['saturn', 'mars', 'rahu', 'ketu', 'sun'].includes(id);
 }
 
-// Compute approximate Sidereal Jupiter & Saturn Rasi for a given year (Lahiri Ayanamsa)
-// Reference: 2026-01-01 -> Jupiter in Gemini (2), Saturn in Pisces (11)
-// Jupiter ~1.0 year per sign; Saturn ~2.46 years per sign
-function approxTransitSign(year, planet) {
-  const dy = year - 2026;
-  if (planet === 'jupiter') {
-    return ((2 + Math.floor(dy * 1.0)) % 12 + 12) % 12;
+function parseDashaDate(str) {
+  const s = String(str || '').trim();
+  if (!s) return null;
+  const parts = s.split(/[-/.]/).map((x) => parseInt(x, 10));
+  if (parts.length !== 3 || parts.some((x) => !Number.isFinite(x))) return null;
+  let y, m, d;
+  if (parts[0] > 1900) {
+    [y, m, d] = parts;
+  } else {
+    [d, m, y] = parts;
   }
-  // Saturn entered Pisces (11) in March 2025, moves to Aries (0) in mid-2027, Taurus (1) ~2030
-  return ((11 + Math.floor((dy + 0.75) / 2.46)) % 12 + 12) % 12;
+  if (!y || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+}
+
+// Exact Sidereal (Lahiri / Chitrapaksha) Jupiter & Saturn Rasi via VSOP87/JPL astronomy-engine
+function getSiderealTransitRasi(dateObj, planet) {
+  try {
+    const dt = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+    const astroTime = Astronomy.MakeTime(dt);
+    const T = astroTime.tt / 36525.0;
+    const tilt = Astronomy.e_tilt(astroTime);
+    const ayanamsha = 23.857092 + (5029.0966 * T + 1.11161 * T * T) / 3600.0 + tilt.dpsi / 3600.0;
+    const body = planet === 'jupiter' ? Astronomy.Body.Jupiter : Astronomy.Body.Saturn;
+    const lamTrop = Astronomy.Ecliptic(Astronomy.GeoVector(body, astroTime, true)).elon;
+    const lamSid = ((lamTrop - ayanamsha) % 360 + 360) % 360;
+    return Math.floor(lamSid / 30);
+  } catch {
+    const dy = (dateObj?.getUTCFullYear?.() || new Date().getUTCFullYear()) - 2026;
+    if (planet === 'jupiter') return ((2 + Math.floor(dy * 1.0)) % 12 + 12) % 12;
+    return ((11 + Math.floor((dy + 0.75) / 2.46)) % 12 + 12) % 12;
+  }
 }
 
 function doesPlanetAspectRasi(fromRasi, targetRasi, planetId) {
@@ -382,9 +526,21 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
     const lordHouse = lordPlanet ? houseOfRasi(lordPlanet.rasi) : 1;
     const occupants = planets.filter((p) => p.id !== 'lagna' && p.id !== 'mandi' && p.rasi === rasiIdx);
     const bindus = getSavBindus(rasiIdx);
+    const lordDig = dignityScore(lordPlanet);
     const beneficBonus = occupants.some((p) => isBenefic(p.id)) ? 8 : 0;
     const maleficDrag = occupants.filter((p) => ['saturn', 'rahu', 'ketu'].includes(p.id)).length * 6;
-    const strength = Math.round(Math.min(98, Math.max(28, dignityScore(lordPlanet) * 0.58 + (bindus / 35) * 38 + beneficBonus - maleficDrag)));
+    // House-lord placement factor (Kendra/Trikona boost vs 6/8/12 Dusthana moderation; own house in Dusthana is exempt)
+    let placementAdj = 0;
+    if ([1, 4, 5, 7, 9, 10].includes(lordHouse)) {
+      placementAdj = 5;
+    } else if ([2, 11].includes(lordHouse)) {
+      placementAdj = 2;
+    } else if ([6, 8, 12].includes(lordHouse) && lordHouse !== def.h) {
+      placementAdj = lordDig >= 85 ? -6 : -12;
+    }
+    const strength = Math.round(
+      Math.min(98, Math.max(25, lordDig * 0.56 + (bindus / 35) * 38 + beneficBonus - maleficDrag + placementAdj))
+    );
     return {
       ...def,
       rasiIdx,
@@ -454,28 +610,74 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
   const chevvaiHouses = [2, 4, 7, 8, 12];
   const hasChevvaiLagna = chevvaiHouses.includes(marsHouse);
   const hasChevvaiMoon = chevvaiHouses.includes(marsFromMoon);
-  const chevvaiCancelled =
+
+  const marsDignityKey = String(byId.mars?.dignityKey || '').toLowerCase();
+  const marsStrongDignity = ['aatchi', 'own', 'utcha', 'exalted', 'moolatrikona'].includes(marsDignityKey);
+  const marsJupiterBless = Boolean(
     byId.mars &&
-    (['aatchi', 'own', 'utcha', 'exalted', 'moolatrikona'].includes(String(byId.mars.dignityKey || '').toLowerCase()) ||
-      (byId.jupiter && doesPlanetAspectRasi(byId.jupiter.rasi, byId.mars.rasi, 'jupiter')) ||
-      (byId.mars.rasi === byId.jupiter?.rasi));
+    byId.jupiter &&
+    (byId.mars.rasi === byId.jupiter.rasi || doesPlanetAspectRasi(byId.jupiter.rasi, byId.mars.rasi, 'jupiter'))
+  );
+  const marsIsLagnaLord = SIGN_LORDS[lagnaRasi] === 'mars'; // Aries (0) or Scorpio (7) Lagna
+  const marsInCancerOrLeo = byId.mars && (byId.mars.rasi === 3 || byId.mars.rasi === 4);
+  const chevvaiCancelled = Boolean(
+    byId.mars && (marsStrongDignity || marsJupiterBless || marsIsLagnaLord || marsInCancerOrLeo)
+  );
 
   if (hasChevvaiLagna || hasChevvaiMoon) {
+    const cancelReasonsEn = [];
+    const cancelReasonsTa = [];
+    if (marsStrongDignity) {
+      cancelReasonsEn.push('strong own/exalted sign dignity');
+      cancelReasonsTa.push('ஆட்சி/உச்ச பலம்');
+    }
+    if (marsJupiterBless) {
+      cancelReasonsEn.push('benefic Jupiter aspect/conjunction');
+      cancelReasonsTa.push('குருவின் சுப பார்வை/சேர்க்கை');
+    }
+    if (marsIsLagnaLord) {
+      cancelReasonsEn.push('Mars being the Lagna Lord (Lagnesha exception)');
+      cancelReasonsTa.push('லக்னாதிபதியாக செவ்வாய் அமைவது');
+    }
+    if (marsInCancerOrLeo) {
+      cancelReasonsEn.push(`Mars placed in ${getRasiLabel(byId.mars.rasi, 'en')} (classical sign exception)`);
+      cancelReasonsTa.push(`${getRasiLabel(byId.mars.rasi, 'ta')} ராசியில் அமைவது (சாஸ்திர விதிவிலக்கு)`);
+    }
+
+    const chevvaiTagEn =
+      hasChevvaiLagna && hasChevvaiMoon
+        ? `Mars in ${marsHouse}H from Lagna / ${marsFromMoon}H from Moon`
+        : hasChevvaiLagna
+        ? `Mars in ${marsHouse}H`
+        : `Mars in ${marsFromMoon}H from Moon`;
+    const chevvaiTagTa =
+      hasChevvaiLagna && hasChevvaiMoon
+        ? `லக்னத்திற்கு ${marsHouse}-ம் / ராசிக்கு ${marsFromMoon}-ம் வீட்டில் செவ்வாய்`
+        : hasChevvaiLagna
+        ? `செவ்வாய் ${marsHouse}-ம் வீடு`
+        : `ராசிக்கு ${marsFromMoon}-ம் வீட்டில் செவ்வாய்`;
+    const chevvaiHouseEn = hasChevvaiLagna
+      ? `${formatOrdinal(marsHouse)} house from Lagna`
+      : `${formatOrdinal(marsFromMoon)} house from Moon`;
+    const chevvaiHouseTa = hasChevvaiLagna
+      ? `லக்னத்திற்கு ${marsHouse}-ம் வீட்டில்`
+      : `சந்திர ராசிக்கு ${marsFromMoon}-ம் வீட்டில்`;
+
     doshas.push({
       id: 'chevvai',
       severity: chevvaiCancelled ? 'mild' : 'moderate',
       titleEn: chevvaiCancelled
-        ? `Chevvai (Manglik) Dosha — Cancelled / Mild (Mars in ${marsHouse}H)`
-        : `Chevvai (Manglik) Dosha Present (Mars in ${marsHouse}H)`,
+        ? `Chevvai (Manglik) Dosha — Mitigated / Mild (${chevvaiTagEn})`
+        : `Chevvai (Manglik) Dosha Present (${chevvaiTagEn})`,
       titleTa: chevvaiCancelled
-        ? `செவ்வாய் தோஷம் — தோஷ நிவர்த்தி / மிதமானது (செவ்வாய் ${marsHouse}-ம் வீடு)`
-        : `செவ்வாய் தோஷம் உள்ளது (செவ்வாய் ${marsHouse}-ம் வீடு)`,
+        ? `செவ்வாய் தோஷம் — நிவர்த்தி / மிதமானது (${chevvaiTagTa})`
+        : `செவ்வாய் தோஷம் உள்ளது (${chevvaiTagTa})`,
       descEn: chevvaiCancelled
-        ? 'Mars occupies a Manglik house, but benefic Jupiter aspect or strong sign dignity significantly neutralizes the intensity.'
-        : 'Mars in 2/4/7/8/12 creates high energy in relationships. Matching with a balanced Manglik/Paavasamyam chart ensures harmony.',
+        ? `Mars occupies a Manglik position (${chevvaiHouseEn}), but ${cancelReasonsEn.join(' and ')} classically softens its harsh intensity. Match with balanced Paavasamyam.`
+        : `Mars in ${chevvaiHouseEn} (2/4/7/8/12 axis) creates high energy in relationships. Matching with a balanced Manglik/Paavasamyam chart ensures harmony.`,
       descTa: chevvaiCancelled
-        ? 'செவ்வாய் தோஷ வீட்டில் இருந்தாலும், குரு பார்வை அல்லது ஆட்சி/உச்ச பலத்தால் தோஷம் பெரும்பாலும் நிவர்த்தியாகிறது.'
-        : 'செவ்வாய் 2/4/7/8/12-ல் இருப்பதால் பொருத்தமான செவ்வாய்/பாவசாம்ய ஜாதகத்துடன் இணைவது சிறந்த இல்லற அமைதியைத் தரும்.',
+        ? `செவ்வாய் ${chevvaiHouseTa} இருந்தாலும், ${cancelReasonsTa.join(' மற்றும் ')} காரணமாக தோஷத்தின் தீவிரம் பெருமளவு குறைகிறது; சம பாவசாம்ய பொருத்தம் பார்க்கவும்.`
+        : `செவ்வாய் ${chevvaiHouseTa} (2/4/7/8/12) இருப்பதால் பொருத்தமான செவ்வாய்/பாவசாம்ய ஜாதகத்துடன் இணைவது சிறந்த இல்லற அமைதியைத் தரும்.`,
     });
   }
 
@@ -493,22 +695,63 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
   }
 
   const saturnHouse = byId.saturn ? houseOfRasi(byId.saturn.rasi) : 0;
-  const saturnAspects7th = byId.saturn && doesPlanetAspectRasi(byId.saturn.rasi, h7.rasiIdx, 'saturn');
-  const saturnMoonConj = byId.saturn && byId.moon && (byId.saturn.rasi === byId.moon.rasi || doesPlanetAspectRasi(byId.saturn.rasi, byId.moon.rasi, 'saturn'));
-  let isDelayed = false;
-  if (saturnHouse === 7 || saturnAspects7th || h7.lordHouse === 6 || h7.lordHouse === 8 || h7.lordHouse === 12) {
-    isDelayed = true;
+  const saturnAspects7th = Boolean(byId.saturn && doesPlanetAspectRasi(byId.saturn.rasi, h7.rasiIdx, 'saturn'));
+  const saturnOn7thLord = Boolean(
+    byId.saturn &&
+    byId[h7.lordId] &&
+    (byId.saturn.rasi === byId[h7.lordId].rasi || doesPlanetAspectRasi(byId.saturn.rasi, byId[h7.lordId].rasi, 'saturn'))
+  );
+  const saturnMoonConj = Boolean(
+    byId.saturn &&
+    byId.moon &&
+    (byId.saturn.rasi === byId.moon.rasi || doesPlanetAspectRasi(byId.saturn.rasi, byId.moon.rasi, 'saturn'))
+  );
+  const hasSaturnDelay = saturnHouse === 7 || saturnAspects7th || saturnOn7thLord;
+  const has7thLordDusthana = [6, 8, 12].includes(h7.lordHouse);
+  const isDelayed = hasSaturnDelay || has7thLordDusthana;
+
+  if (hasSaturnDelay) {
     doshas.push({
       id: 'delay',
       severity: 'mild',
       titleEn: saturnMoonConj
-        ? 'Saturn Delay & Punarphoo Influence (Patient Maturity Yoga)'
-        : 'Saturn Influence on 7th House / Lord (Delayed but Stable Marriage)',
+        ? 'Saturn Delay & Punarphoo Influence (Mature & Stable Timing Yoga)'
+        : 'Saturn Influence on 7th House / Lord (Delayed yet Stable Marriage)',
       titleTa: saturnMoonConj
         ? 'சனி-சந்திர புனர்பூ & தாமத திருமண அமைப்பு'
-        : '7-ம் வீட்டில் சனி தொடர்பு (தாமதமானாலும் நிலையான திருமணம்)',
-      descEn: 'Saturn does not deny marriage; it matures expectations and rewards patience with a loyal, long-lasting spouse.',
-      descTa: 'சனி திருமணத்தைத் தடுக்காது; சற்று தாமதப்படுத்தினாலும் மிகவும் விசுவாசமான, நீடித்த இல்லறத்தை வழங்கும்.',
+        : '7-ம் வீடு / அதிபதியுடன் சனி தொடர்பு (தாமதமானாலும் நிலையான திருமணம்)',
+      descEn: 'Saturn connects with the 7th house or 7th lord; it does not deny marriage, but matures expectations and rewards steady effort with a loyal, long-lasting spouse.',
+      descTa: 'சனி 7-ம் பாவம் அல்லது 7-ம் அதிபதியுடன் தொடர்பு கொள்வதால் திருமணம் சற்று தாமதமானாலும் விசுவாசமான, நீடித்த இல்லறம் அமையும்.',
+    });
+  }
+
+  if (has7thLordDusthana) {
+    const h7LordStrong = ['utcha', 'exalted', 'aatchi', 'own', 'moolatrikona'].includes(
+      String(h7.lordPlanet?.dignityKey || '').toLowerCase()
+    );
+    const h7LordEn = getPlanetLabel(h7.lordId, 'en');
+    const h7LordTa = getPlanetLabel(h7.lordId, 'ta');
+    doshas.push({
+      id: 'dusthana_7l',
+      severity: h7LordStrong ? 'mild' : 'moderate',
+      titleEn: `7th Lord ${h7LordEn} in ${formatOrdinal(h7.lordHouse)} House${h7LordStrong ? ' (Exalted/Strong — Gradual Maturity)' : ' (Dusthana Delay Factor)'}`,
+      titleTa: `7-ம் அதிபதி ${h7LordTa} ${h7.lordHouse}-ம் வீட்டில் அமைவு${h7LordStrong ? ' (உச்ச/ஆட்சி பலம் — தாமதமானாலும் சுபம்)' : ' (மறைவு ஸ்தான தாமத காரணி)'}`,
+      descEn:
+        h7.lordHouse === 12
+          ? h7LordStrong
+            ? `7th Lord ${h7LordEn} is placed in the 12th house (Shayana/Foreign sthana) in strong dignity, which may delay proposal finalization initially but supports comfort, harmony, or a distant/overseas spouse connection.`
+            : `7th Lord ${h7LordEn} in the 12th house indicates gradual timing and often points to a spouse from a distant city or overseas link; thorough horoscope matching is advised.`
+          : h7LordStrong
+          ? `7th Lord ${h7LordEn} occupies the ${formatOrdinal(h7.lordHouse)} house with strong sign dignity, moderating initial delays and building lasting resilience in marriage.`
+          : `7th Lord ${h7LordEn} in the ${formatOrdinal(h7.lordHouse)} house (Dusthana) can cause delays or extra scrutiny before finalizing proposals; D9 strength and proper compatibility matching bring stability.`,
+      descTa:
+        h7.lordHouse === 12
+          ? h7LordStrong
+            ? `7-ம் அதிபதி ${h7LordTa} 12-ம் வீட்டில் (சயன/வெளிநாட்டு ஸ்தானம்) உச்ச/ஆட்சி பலத்துடன் உள்ளதால் ஆரம்பத்தில் சற்று தாமதமானாலும் நல்ல இல்லற சுகம் மற்றும் வெளிமாநில/வெளிநாட்டு வரன் யோகம் உண்டாகும்.`
+            : `7-ம் அதிபதி ${h7LordTa} 12-ம் வீட்டில் இருப்பதால் வரன் முடிவதில் சற்று தாமதமும் தொலைதூர/வெளிநாட்டுத் தொடர்புள்ள துணையும் அமைய வாய்ப்புள்ளது.`
+          : h7LordStrong
+          ? `7-ம் அதிபதி ${h7LordTa} ${h7.lordHouse}-ம் வீட்டில் பலத்துடன் இருப்பதால் ஆரம்பத் தடைகள் விலகி நிலையான திருமண வாழ்க்கை அமையும்.`
+          : `7-ம் அதிபதி ${h7LordTa} ${h7.lordHouse}-ம் மறைவு ஸ்தானத்தில் உள்ளதால் வரன் தேர்வில் கூடுதல் கவனம் மற்றும் துல்லியமான பொருத்தம் அவசியம்.`,
     });
   }
 
@@ -545,7 +788,7 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
     yogas.push({
       titleEn: 'Bhagya After Marriage (Post-Wedding Prosperity)',
       titleTa: 'திருமணத்திற்குப் பின் அதிர்ஷ்ட யோகம்',
-      descEn: `7th Lord in the ${h7.lordHouse}th house activates career, financial growth, and social status after marriage.`,
+      descEn: `7th Lord in the ${formatOrdinal(h7.lordHouse)} house activates career, financial growth, and social status after marriage.`,
       descTa: `7-ம் அதிபதி ${h7.lordHouse}-ம் வீட்டில் அமைந்திருப்பதால் திருமணத்திற்குப் பிறகு தொழில் மற்றும் பொருளாதார உயர்வு உண்டாகும்.`,
     });
   }
@@ -615,9 +858,26 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
     if (!pl) return;
     const degInSign = typeof pl.degree === 'number' ? pl.degree : (typeof pl.longitude === 'number' ? pl.longitude % 30 : 15);
     if (!darakaraka || degInSign < darakaraka.degInSign) {
-      darakaraka = { id, degInSign, planet: pl };
+      darakaraka = {
+        id,
+        degInSign,
+        planet: pl,
+        rasiIdx: pl.rasi,
+        house: houseOfRasi(pl.rasi),
+        profile: SPOUSE_PLANET_PROFILES[id] || SPOUSE_PLANET_PROFILES.venus,
+      };
     }
   });
+
+  const karakaPlanet = byId[karakaId] || null;
+  const karakaInfo = {
+    id: karakaId,
+    rasiIdx: karakaPlanet ? karakaPlanet.rasi : null,
+    house: karakaPlanet ? houseOfRasi(karakaPlanet.rasi) : null,
+    dignityEn: karakaPlanet?.dignityEn || '',
+    dignityTa: karakaPlanet?.dignityTa || '',
+    profile: SPOUSE_PLANET_PROFILES[karakaId] || SPOUSE_PLANET_PROFILES.venus,
+  };
 
   // Dominant Spouse Significator: 7th occupant > 7th Lord > D9 7th Lord > Darakaraka
   const primarySpousePlanetId =
@@ -632,10 +892,33 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
   const dir2Rasi = byId[h7.lordId]?.rasi ?? d9SeventhRasi;
   const isDistantSpouse = [9, 12, 3].includes(h7.lordHouse) || [9, 12].includes(rahuHouse);
 
-  // 8. Marriage Timing & Golden Windows (Vimshottari Dasha/Bhukti + Double Transit)
+  // 8. Marriage Timing & Golden Windows (Vimshottari Dasha/Bhukti + Exact Sidereal Jupiter/Saturn Transit)
   const marriageTriggerPlanets = new Set([h7.lordId, h2.lordId, h11.lordId, karakaId, d9SeventhLord, 'venus', 'jupiter', 'rahu']);
   const dashaTable = Array.isArray(horoscope.dashaTable) ? horoscope.dashaTable : [];
   const nowYear = new Date().getFullYear();
+
+  const describeBhuktiRole = (pId) => {
+    const rolesEn = [];
+    const rolesTa = [];
+    if (pId === h7.lordId) { rolesEn.push('7th Lord'); rolesTa.push('7-ம் அதிபதி'); }
+    if (pId === karakaId) { rolesEn.push('Kalathra Karaka'); rolesTa.push('களத்திர காரகன்'); }
+    if (pId === d9SeventhLord && pId !== h7.lordId) { rolesEn.push('D9 7th Lord'); rolesTa.push('நவாம்ச 7-ம் அதிபதி'); }
+    if (pId === h2.lordId && pId !== h7.lordId) { rolesEn.push('2nd Lord'); rolesTa.push('2-ம் அதிபதி'); }
+    if (pId === h11.lordId && !rolesEn.length) { rolesEn.push('11th Lord'); rolesTa.push('11-ம் அதிபதி'); }
+    if (pId === 'venus' && !rolesEn.length) { rolesEn.push('natural Shukra'); rolesTa.push('சுக்கிரன்'); }
+    if (pId === 'jupiter' && !rolesEn.length) { rolesEn.push('benefic Guru'); rolesTa.push('சுப குரு'); }
+    if (pId === 'rahu' && !rolesEn.length) { rolesEn.push('Rahu nodal trigger'); rolesTa.push('ராகு யோக தூண்டுதல்'); }
+    const pl = byId[pId];
+    const pHouse = pl ? houseOfRasi(pl.rasi) : null;
+    if (!rolesEn.length && pHouse) {
+      rolesEn.push(`${formatOrdinal(pHouse)}-house planet`);
+      rolesTa.push(`${pHouse}-ம் வீட்டு கிரகம்`);
+    }
+    return {
+      en: rolesEn.slice(0, 2).join(' / ') || getPlanetLabel(pId, 'en'),
+      ta: rolesTa.slice(0, 2).join(' / ') || getPlanetLabel(pId, 'ta'),
+    };
+  };
 
   const candidateWindows = [];
   dashaTable.forEach((md) => {
@@ -646,20 +929,73 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
       if (b.isPastToday) return;
       const bObj = b.bhuktiLord && typeof b.bhuktiLord === 'object' ? b.bhuktiLord : null;
       const bId = String(bObj?.id || '').toLowerCase();
-      const startYear = parseInt(String(b.startDate || '').slice(-4), 10) || nowYear;
-      const endYear = parseInt(String(b.endDate || '').slice(-4), 10) || startYear + 1;
+      const startDt = parseDashaDate(b.startDate);
+      const endDt = parseDashaDate(b.endDate);
+      const startYear = startDt ? startDt.getUTCFullYear() : (parseInt(String(b.startDate || '').slice(-4), 10) || nowYear);
       if (startYear > nowYear + 9) return;
 
-      const isBhuktiTrigger = marriageTriggerPlanets.has(bId);
-      const midYear = Math.round((startYear + endYear) / 2);
-      const jupSign = approxTransitSign(midYear, 'jupiter');
-      const satSign = approxTransitSign(midYear, 'saturn');
-      const jupBless = doesPlanetAspectRasi(jupSign, h7.rasiIdx, 'jupiter') || doesPlanetAspectRasi(jupSign, lagnaRasi, 'jupiter') || doesPlanetAspectRasi(jupSign, moonRasi, 'jupiter');
-      const satBless = doesPlanetAspectRasi(satSign, h7.rasiIdx, 'saturn') || doesPlanetAspectRasi(satSign, lagnaRasi, 'saturn');
-      const doubleTransit = jupBless && satBless;
+      const midDt = startDt && endDt
+        ? new Date(Math.round((startDt.getTime() + endDt.getTime()) / 2))
+        : new Date(Date.UTC(startYear, 6, 1));
 
-      let priority = mdScore + (isBhuktiTrigger ? 3 : 0) + (jupBless ? 2 : 0) + (satBless ? 1 : 0);
+      const isBhuktiTrigger = marriageTriggerPlanets.has(bId);
+      const jupSign = getSiderealTransitRasi(midDt, 'jupiter');
+      const satSign = getSiderealTransitRasi(midDt, 'saturn');
+      const jupBless =
+        doesPlanetAspectRasi(jupSign, h7.rasiIdx, 'jupiter') ||
+        doesPlanetAspectRasi(jupSign, lagnaRasi, 'jupiter') ||
+        doesPlanetAspectRasi(jupSign, moonRasi, 'jupiter');
+      const satBless =
+        doesPlanetAspectRasi(satSign, h7.rasiIdx, 'saturn') ||
+        doesPlanetAspectRasi(satSign, lagnaRasi, 'saturn');
+
+      const rawDoubleTransit = jupBless && satBless;
+      // Golden Double-Transit requires BOTH transit alignment AND an active marriage-trigger Dasha or Bhukti
+      const isGolden = rawDoubleTransit && (isBhuktiTrigger || mdScore >= 2);
+      const isPeak = !isGolden && isBhuktiTrigger && (jupBless || satBless || mdScore >= 2);
+
+      let priority =
+        (isGolden ? 10 : 0) +
+        (isPeak ? 6 : 0) +
+        mdScore +
+        (isBhuktiTrigger ? 3 : 0) +
+        (jupBless ? 2 : 0) +
+        (satBless ? 1 : 0);
       if (b.isOngoingToday) priority += 1;
+
+      const bLabelEn = getPlanetLabel(bId, 'en');
+      const bLabelTa = getPlanetLabel(bId, 'ta');
+      const role = describeBhuktiRole(bId);
+      const jupNameEn = getRasiLabel(jupSign, 'en');
+      const jupNameTa = getRasiLabel(jupSign, 'ta');
+      const satNameEn = getRasiLabel(satSign, 'en');
+      const satNameTa = getRasiLabel(satSign, 'ta');
+
+      let reasonEn;
+      let reasonTa;
+      if (isGolden) {
+        reasonEn = `Golden Vivaha Window: ${bLabelEn} (${role.en}) activates marriage while transit Jupiter (${jupNameEn}) & Saturn (${satNameEn}) bless 7H/Lagna.`;
+        reasonTa = `தங்க திருமணக் காலம்: ${bLabelTa} (${role.ta}) புக்தியுடன் கோச்சார குரு (${jupNameTa}) & சனி (${satNameTa}) இரட்டை பலம்.`;
+      } else if (isPeak) {
+        reasonEn = jupBless
+          ? `Peak Vivaha Window: ${bLabelEn} (${role.en}) Bhukti receives direct Guru Balam from Jupiter in ${jupNameEn}.`
+          : `Strong Vivaha Window: ${bLabelEn} (${role.en}) Bhukti supported by Saturn transit in ${satNameEn} activating marriage commitments.`;
+        reasonTa = jupBless
+          ? `உச்ச திருமணக் காலம்: ${bLabelTa} (${role.ta}) புக்தியுடன் ${jupNameTa} குருவின் நேரடி குரு பலம்.`
+          : `சிறந்த திருமணக் காலம்: ${bLabelTa} (${role.ta}) புக்தியுடன் ${satNameTa} சனி கோச்சார ஆதரவு.`;
+      } else if (isBhuktiTrigger) {
+        reasonEn = `Supportive Bhukti: ${bLabelEn} (${role.en}) favors proposals, engagement discussions, and matchmaking progress.`;
+        reasonTa = `சாதக புக்தி: ${bLabelTa} (${role.ta}) வரன் பேச்சுவார்த்தை மற்றும் நிச்சயதார்த்த முயற்சிகளுக்கு துணை நிற்கும்.`;
+      } else if (rawDoubleTransit) {
+        reasonEn = `Transit-Assisted Window: Jupiter (${jupNameEn}) & Saturn (${satNameEn}) support marriage, though ${bLabelEn} (${role.en}) is a neutral Bhukti — good for active search & shortlisting.`;
+        reasonTa = `கோச்சார ஆதரவு காலம்: குரு (${jupNameTa}) & சனி (${satNameTa}) சாதகமாக இருப்பினும் ${bLabelTa} (${role.ta}) சம புக்தி — வரன் தேடல் & பொருத்த ஆய்வுக்கு ஏற்றது.`;
+      } else if (jupBless) {
+        reasonEn = `Guru-Supported Prep: Transit Jupiter in ${jupNameEn} aids proposal discovery during ${bLabelEn} (${role.en}) Bhukti.`;
+        reasonTa = `குரு பல ஆதரவு: ${jupNameTa} குரு கோச்சாரம் ${bLabelTa} (${role.ta}) புக்தியில் நல்ல வரன்களை அறிமுகப்படுத்தும்.`;
+      } else {
+        reasonEn = `Preparation Phase: ${bLabelEn} (${role.en}) Bhukti is best used for profile readiness, compatibility checks & remedies.`;
+        reasonTa = `தயாரிப்பு காலம்: ${bLabelTa} (${role.ta}) புக்தியில் வரன் தேடல், ஜாதக பொருத்தம் & பரிகாரங்கள் மேற்கொள்ளலாம்.`;
+      }
 
       candidateWindows.push({
         mdId,
@@ -667,25 +1003,17 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
         startDate: b.startDate || '',
         endDate: b.endDate || '',
         isOngoingToday: Boolean(b.isOngoingToday),
-        isPeak: isBhuktiTrigger && (jupBless || mdScore >= 2),
-        doubleTransit,
+        isBhuktiTrigger,
+        isPeak,
+        doubleTransit: isGolden,
+        hasTransitAlignment: rawDoubleTransit,
         jupBless,
         satBless,
+        jupSign,
+        satSign,
         priority,
-        reasonEn: doubleTransit
-          ? 'Golden Double-Transit Window (Jupiter & Saturn activate 7th/Lagna with supportive Bhukti).'
-          : isBhuktiTrigger && jupBless
-          ? 'High-Probability Vivaha Window — Marriage lord Bhukti supported by Guru Balam.'
-          : isBhuktiTrigger
-          ? 'Favorable Dasha–Bhukti activation for engagement, matchmaking & proposals.'
-          : 'Moderate period — good for groundwork, horoscopes shortlisting & remedies.',
-        reasonTa: doubleTransit
-          ? 'தங்க திருமண யோகக் காலம் (குரு & சனி இரட்டை கோச்சாரம் + சாதக புக்தி).'
-          : isBhuktiTrigger && jupBless
-          ? 'மிகச் சிறந்த திருமணக் காலம் — திருமண அதிபதி புக்தியுடன் குரு பலம்.'
-          : isBhuktiTrigger
-          ? 'நிச்சயதார்த்தம் மற்றும் வரன் முடிவாவதற்கு சாதகமான தசா-புக்தி காலம்.'
-          : 'மிதமான காலம் — வரன் தேடல், பொருத்தம் பார்த்தல் & பரிகாரங்களுக்கு ஏற்றது.',
+        reasonEn,
+        reasonTa,
       });
     });
   });
@@ -778,7 +1106,7 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
       : 'ராகு-கேது அச்சு சுத்தமாக உள்ளது — சர்ப்ப தோஷத் தடை இல்லை.';
 
   const idealAgeGapEn =
-    saturnHouse === 7 || saturnAspects7th || primarySpousePlanetId === 'saturn'
+    hasSaturnDelay || primarySpousePlanetId === 'saturn'
       ? isFemale
         ? '3 to 6 years older (mature, settled partner)'
         : '2 to 5 years younger (mature & balanced outlook)'
@@ -786,7 +1114,7 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
       ? '1 to 4 years older (compatible peer mindset)'
       : '1 to 4 years younger (cheerful & harmonious match)';
   const idealAgeGapTa =
-    saturnHouse === 7 || saturnAspects7th || primarySpousePlanetId === 'saturn'
+    hasSaturnDelay || primarySpousePlanetId === 'saturn'
       ? isFemale
         ? '3 முதல் 6 வயது மூத்தவர் (முதிர்ச்சியான துணை)'
         : '2 முதல் 5 வயது இளையவர் (பொறுப்பான துணை)'
@@ -816,12 +1144,13 @@ export function calculateMarriageGuidance(horoscope, birthData = {}) {
   };
 
   // Quick Verdict Tags
-  const timingTagEn = isDelayed ? 'Patient / Mature Timing' : marriageScore >= 72 ? 'Timely & Smooth Marriage' : 'Moderate — Right Effort Needed';
+  const timingTagEn = isDelayed ? 'Gradual / Mature Marriage Timing' : marriageScore >= 72 ? 'Timely & Smooth Marriage' : 'Moderate — Right Effort Needed';
   const timingTagTa = isDelayed ? 'சற்று தாமதமானாலும் நிலையானது' : marriageScore >= 72 ? 'உரிய காலத்தில் சுப திருமணம்' : 'மிதமானது — முயற்சி & பரிகாரம் தேவை';
 
   return {
     isFemale,
     karakaId,
+    karakaInfo,
     karakaScore,
     lagnaRasi,
     moonRasi,

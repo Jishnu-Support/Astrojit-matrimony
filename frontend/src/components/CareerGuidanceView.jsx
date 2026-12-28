@@ -344,7 +344,7 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
       if (k === 'natpu' || k === 'friend') return 72;
       if (k === 'samam' || k === 'neutral') return 58;
       if (k === 'pagai' || k === 'enemy') return 42;
-      if (k === 'neecham' || k === 'debilitated') return 28;
+      if (k === 'neecha' || k === 'neecham' || k === 'debilitated') return 28;
       return 60;
     };
 
@@ -922,8 +922,8 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
                     </div>
                     <span className="font-mono font-black text-sm text-[#7A1A22] dark:text-amber-300">{card.score}%</span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-stone-800 overflow-hidden">
-                    <div className={`h-full rounded-full ${barColor}`} style={{ width: `${card.score}%` }} />
+                  <div className="guidance-bar-track w-full h-2 rounded-full bg-slate-200 dark:bg-stone-800 overflow-hidden">
+                    <div className={`guidance-bar-fill h-full rounded-full ${barColor}`} style={{ width: `${card.score}%` }} />
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-stone-400 leading-relaxed">
                     {isTa ? card.reasonTa : card.reasonEn}
@@ -1191,8 +1191,8 @@ export default function CareerGuidanceView({ horoscope, birthData, lang = 'en' }
                     {pl.rupas} / {pl.req} R
                   </span>
                 </div>
-                <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-stone-800 overflow-hidden">
-                  <div className={`h-full rounded-full ${pl.strong ? 'bg-emerald-600' : 'bg-amber-500'}`} style={{ width: `${pl.pct}%` }} />
+                <div className="guidance-bar-track w-full h-1.5 rounded-full bg-slate-200 dark:bg-stone-800 overflow-hidden">
+                  <div className={`guidance-bar-fill h-full rounded-full ${pl.strong ? 'bg-emerald-600' : 'bg-amber-500'}`} style={{ width: `${pl.pct}%` }} />
                 </div>
                 <p className="text-[10px] text-slate-500 dark:text-stone-400 line-clamp-2">{isTa ? pl.domainTa : pl.domainEn}</p>
               </div>

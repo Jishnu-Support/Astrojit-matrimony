@@ -10,6 +10,7 @@ import {
   getRasiLabel,
   getNakshatraLabel,
   getDirectionLabel,
+  formatOrdinal,
 } from '../utils/marriageGuidanceEngine';
 import { printElementById } from '../utils/printHelper';
 import { useAuth } from '../context/AuthContext';
@@ -42,6 +43,20 @@ const SHORT_PLANET_EN = {
   lagna: 'Asc', sun: 'Sun', moon: 'Moo', mars: 'Mar', mercury: 'Mer',
   jupiter: 'Jup', venus: 'Ven', saturn: 'Sat', rahu: 'Rah', ketu: 'Ket', mandi: 'Man',
 };
+const SHORT_RASI_TA = [
+  'மேஷம்', 'ரிஷபம்', 'மிதுனம்', 'கடகம்', 'சிம்மம்', 'கன்னி',
+  'துலாம்', 'விருச்', 'தனுசு', 'மகரம்', 'கும்பம்', 'மீனம்',
+];
+const SHORT_RASI_EN = [
+  'Ari', 'Tau', 'Gem', 'Can', 'Leo', 'Vir',
+  'Lib', 'Sco', 'Sag', 'Cap', 'Aqu', 'Pis',
+];
+
+function formatPoruthamScore(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return String(val ?? '');
+  return Number.isInteger(num) ? String(num) : num.toFixed(1);
+}
 
 const UI_TEXT = {
   title: {
@@ -101,20 +116,20 @@ const UI_TEXT = {
     bn: '2. D1 রাশি ও D9 নবাংশ ছক',
   },
   sec3: {
-    en: '3. Marriage Timing & Golden Windows (Dasha–Bhukti + Double Transit)',
-    ta: '3. திருமண கால நிர்ணயம் & பொற்காலங்கள் (தசா-புக்தி + குரு/சனி கோச்சாரம்)',
-    hi: '3. विवाह के शुभ समय एवं दशा-गोचर काल',
-    kn: '3. ವಿವಾಹದ ಶುಭ ಕಾಲಗಳು (ದಶಾ-ಭುಕ್ತಿ + ಗುರು/ಶನಿ ಗೋಚಾರ)',
-    te: '3. వివాహ శుభ సమయాలు (దశా-భుక్తి + గురు/శని గోచారం)',
-    bn: '3. বিবাহের শুভ সময় (দশা-ভুক্তি + গোচর)',
+    en: '3. Love vs. Arranged Marriage Indicator',
+    ta: '3. காதல் / நிச்சயிக்கப்பட்ட திருமண ஆய்வு',
+    hi: '3. प्रेम विवाह बनाम अरेंज्ड मैरिज विश्लेषण',
+    kn: '3. ಪ್ರೇಮ ವಿವಾಹ vs ನಿಶ್ಚಿತ ವಿವಾಹ',
+    te: '3. ప్రేమ వివాహం vs పెద్దలు కుదిర్చిన వివాహం',
+    bn: '3. প্রেম বিবাহ বনাম পারিবারিক বিবাহ',
   },
   sec4: {
-    en: '4. Love vs. Arranged Marriage Indicator',
-    ta: '4. காதல் / நிச்சயிக்கப்பட்ட திருமண ஆய்வு',
-    hi: '4. प्रेम विवाह बनाम अरेंज्ड मैरिज विश्लेषण',
-    kn: '4. ಪ್ರೇಮ ವಿವಾಹ vs ನಿಶ್ಚಿತ ವಿವಾಹ',
-    te: '4. ప్రేమ వివాహం vs పెద్దలు కుదిర్చిన వివాహం',
-    bn: '4. প্রেম বিবাহ বনাম পারিবারিক বিবাহ',
+    en: '4. Marriage Timing & Golden Windows (Dasha–Bhukti + Double Transit)',
+    ta: '4. திருமண கால நிர்ணயம் & பொற்காலங்கள் (தசா-புக்தி + குரு/சனி கோச்சாரம்)',
+    hi: '4. विवाह के शुभ समय एवं दशा-गोचर काल',
+    kn: '4. ವಿವಾಹದ ಶುಭ ಕಾಲಗಳು (ದಶಾ-ಭುಕ್ತಿ + ಗುರು/ಶನಿ ಗೋಚಾರ)',
+    te: '4. వివాహ శుభ సమయాలు (దశా-భుక్తి + గురు/శని గోచారం)',
+    bn: '4. বিবাহের শুভ সময় (দশা-ভুক্তি + গোচর)',
   },
   sec5: {
     en: '5. Future Spouse Profile, Jaimini Darakaraka & Favorable Direction',
@@ -207,12 +222,12 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
   });
 
   return (
-    <div className="bg-white dark:bg-[#1A1512] border border-rose-200/80 dark:border-rose-800/40 rounded-xl p-2.5">
-      <div className="text-center mb-1.5">
+    <div className="bg-white dark:bg-[#1A1512] border border-rose-200/80 dark:border-rose-800/40 rounded-xl p-2.5 print:p-1.5">
+      <div className="text-center mb-1.5 print:mb-1">
         <div className="text-[11px] font-black text-rose-900 dark:text-rose-200">{title}</div>
         {subtitle && <div className="text-[9.5px] text-slate-500 dark:text-stone-400">{subtitle}</div>}
       </div>
-      <div className="grid grid-cols-4 grid-rows-4 gap-0 border-2 border-rose-700/70 dark:border-rose-600/60 bg-amber-50/40 dark:bg-stone-900/50 rounded-md overflow-hidden aspect-square max-w-[215px] mx-auto">
+      <div className="grid grid-cols-4 auto-rows-fr gap-0 border-2 border-rose-700/70 dark:border-rose-600/60 bg-amber-50/40 dark:bg-stone-900/50 rounded-md w-full max-w-[238px] print:max-w-[218px] mx-auto">
         {Array.from({ length: 16 }).map((_, idx) => {
           const row = Math.floor(idx / 4);
           const col = idx % 4;
@@ -239,14 +254,14 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
           return (
             <div
               key={idx}
-              className={`border border-rose-300/60 dark:border-rose-900/50 p-1 flex flex-col justify-between min-h-[44px] ${
+              className={`border border-rose-300/60 dark:border-rose-900/50 p-1 print:p-[3px] flex flex-col justify-start gap-0.5 min-h-[48px] print:min-h-[42px] min-w-0 ${
                 isHighlight ? 'bg-rose-100/80 dark:bg-rose-900/40 ring-1 ring-inset ring-rose-400' : 'bg-white/90 dark:bg-stone-950/40'
               }`}
             >
-              <span className="text-[7.5px] font-bold text-slate-400 dark:text-stone-500 leading-none truncate">
-                {isTa ? RASHIS[cell.rasi]?.ta?.slice(0, 4) : RASHIS[cell.rasi]?.en?.slice(0, 3)}
+              <span className="text-[7.5px] print:text-[7px] font-bold text-slate-400 dark:text-stone-500 leading-tight truncate">
+                {isTa ? SHORT_RASI_TA[cell.rasi] : SHORT_RASI_EN[cell.rasi]}
               </span>
-              <div className="flex flex-wrap gap-0.5 leading-tight mt-0.5">
+              <div className="flex flex-wrap gap-x-0.5 gap-y-[1px] leading-tight">
                 {occs.map((o, oi) => {
                   const pid = typeof o === 'string' ? o : o.id;
                   if (!pid || pid === 'mandi') return null;
@@ -254,7 +269,7 @@ function MiniMarriageChart({ title, subtitle, boxes, highlightRasis = [], isTa, 
                   return (
                     <span
                       key={oi}
-                      className={`text-[8.5px] font-extrabold px-0.5 rounded ${
+                      className={`text-[8.5px] print:text-[8px] font-extrabold px-0.5 rounded leading-tight ${
                         isAsc
                           ? 'bg-rose-700 text-white'
                           : pid === 'venus' || pid === 'jupiter'
@@ -341,7 +356,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
     const dir2 = getDirectionLabel(analysis.dir2Rasi, lang);
     const topStars = (analysis.partnerBlueprint?.uttamaNakshatras || [])
       .slice(0, 6)
-      .map((s) => `${getNakshatraLabel(s.nakIdx, lang)} (${s.score}/10)`)
+      .map((s) => `${getNakshatraLabel(s.nakIdx, lang)} (${formatPoruthamScore(s.score)}/10)`)
       .join(', ');
     const msg = isTa
       ? `✨ *ஆஸ்ட்ரோஜித் திருமண வழிகாட்டுதல் (சுத்த திருக்கணிதம்)* ✨\n\n` +
@@ -432,13 +447,19 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
       </div>
 
       {/* Printable Marriage Guidance Dossier */}
-      <div id="printable-marriage-guidance" className="space-y-4 print:space-y-3 text-xs">
-        {/* Print-safe CSS: prevents mid-card splits and keeps clean multi-column grids in A4 PDF */}
+      <div id="printable-marriage-guidance" className="space-y-4 print:space-y-2.5 text-xs">
+        <GuidancePrintStyle printId="printable-marriage-guidance" isTa={isTa} />
+        {/* Print-safe CSS: prevents mid-card splits while allowing multi-row sections to flow without half-page blank gaps */}
         <style>{`
           @media print {
             #printable-marriage-guidance .mg-avoid-split {
               break-inside: avoid !important;
               page-break-inside: avoid !important;
+            }
+            #printable-marriage-guidance .mg-allow-split,
+            #printable-marriage-guidance .rounded-2xl.mg-allow-split {
+              break-inside: auto !important;
+              page-break-inside: auto !important;
             }
             #printable-marriage-guidance .mg-sec-head {
               break-after: avoid !important;
@@ -452,7 +473,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
             #printable-marriage-guidance .mg-print-grid-3 {
               display: grid !important;
               grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-              gap: 8px !important;
+              gap: 7px !important;
             }
             #printable-marriage-guidance .mg-print-grid-4 {
               display: grid !important;
@@ -462,11 +483,15 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
             #printable-marriage-guidance .mg-print-dual {
               display: grid !important;
               grid-template-columns: 1.55fr 1fr !important;
-              gap: 10px !important;
+              gap: 9px !important;
+            }
+            #printable-marriage-guidance .mg-s1-row {
+              flex-wrap: nowrap !important;
+              align-items: center !important;
+              gap: 8px !important;
             }
           }
         `}</style>
-        <GuidancePrintStyle printId="printable-marriage-guidance" isTa={isTa} />
         <GuidancePrintHeader
           birthData={birthData}
           horoscope={horoscope}
@@ -477,30 +502,30 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
         />
 
         {/* SECTION 1: Marriage Readiness & Overall Verdict */}
-        <div className="mg-avoid-split bg-gradient-to-br from-rose-950 via-[#5B1325] to-[#1A1330] text-white rounded-2xl p-4 sm:p-5 print:p-3.5 border border-amber-400/40 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
+        <div className="mg-avoid-split bg-gradient-to-br from-rose-950 via-[#5B1325] to-[#1A1330] text-white rounded-2xl p-4 sm:p-5 print:p-3 border border-amber-400/40 shadow-sm">
+          <div className="mg-s1-row flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0 flex-1">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-bold">
                 <Sparkles className="w-3 h-3" />
                 <span>{t('sec1', lang)}</span>
               </div>
-              <h4 className="text-base sm:text-lg font-black text-amber-100">
+              <h4 className="text-base sm:text-lg print:text-sm font-black text-amber-100 leading-snug">
                 {nativeName} — {isTa ? analysis.timingTagTa : analysis.timingTagEn}
               </h4>
-              <p className="text-[11px] text-rose-100/85">
+              <p className="text-[11px] print:text-[10px] text-rose-100/85">
                 {isTa
                   ? `லக்னம்: ${getRasiLabel(analysis.lagnaRasi, 'ta')} • 7-ம் வீடு: ${getRasiLabel(analysis.h7.rasiIdx, 'ta')} (${getPlanetLabel(analysis.h7.lordId, 'ta')}) • களத்திர காரகன்: ${getPlanetLabel(analysis.karakaId, 'ta')}`
                   : `Lagna: ${getRasiLabel(analysis.lagnaRasi, lang)} • 7th House: ${getRasiLabel(analysis.h7.rasiIdx, lang)} (Lord: ${getPlanetLabel(analysis.h7.lordId, lang)}) • Kalathra Karaka: ${getPlanetLabel(analysis.karakaId, lang)}`}
               </p>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="bg-white/10 backdrop-blur-xs border border-amber-300/40 rounded-2xl px-4 py-2.5 text-center">
-                <div className="text-2xl font-black text-amber-300 leading-none">{analysis.marriageScore}%</div>
-                <div className="text-[9.5px] font-bold text-rose-100 mt-1">{isTa ? 'திருமண பலம்' : 'Marriage Index'}</div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="bg-white/10 backdrop-blur-xs border border-amber-300/40 rounded-2xl px-4 py-2.5 print:px-3 print:py-1.5 text-center shrink-0">
+                <div className="text-2xl print:text-xl font-black text-amber-300 leading-none">{analysis.marriageScore}%</div>
+                <div className="text-[9.5px] font-bold text-rose-100 mt-1 whitespace-nowrap">{isTa ? 'திருமண பலம்' : 'Marriage Index'}</div>
               </div>
-              <div className="bg-white/10 backdrop-blur-xs border border-rose-300/30 rounded-2xl px-3.5 py-2.5 text-center">
-                <div className="text-xl font-black text-rose-200 leading-none">{analysis.d9Strength}%</div>
-                <div className="text-[9.5px] font-bold text-rose-100 mt-1">{isTa ? 'D9 நவாம்சம்' : 'D9 Strength'}</div>
+              <div className="bg-white/10 backdrop-blur-xs border border-rose-300/30 rounded-2xl px-3.5 py-2.5 print:px-3 print:py-1.5 text-center shrink-0">
+                <div className="text-xl print:text-lg font-black text-rose-200 leading-none">{analysis.d9Strength}%</div>
+                <div className="text-[9.5px] font-bold text-rose-100 mt-1 whitespace-nowrap">{isTa ? 'D9 நவாம்சம்' : 'D9 Strength'}</div>
               </div>
             </div>
           </div>
@@ -561,12 +586,12 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
             </div>
           </div>
 
-          {/* SECTION 4: Love vs. Arranged Marriage Indicator */}
+          {/* SECTION 3: Love vs. Arranged Marriage Indicator */}
           <div className="bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-4 flex flex-col justify-between space-y-3">
             <div className="space-y-2.5">
               <div className="flex items-center gap-2">
                 <Heart className="w-4 h-4 text-rose-600" />
-                <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">{t('sec4', lang)}</h4>
+                <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">{t('sec3', lang)}</h4>
               </div>
               <div className="p-3 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/40">
                 <div className="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">
@@ -583,8 +608,8 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
                     <span className="text-rose-700 dark:text-rose-300">{isTa ? 'காதல் திருமண யோகம்' : 'Love / Self-Choice'}</span>
                     <span className="font-black text-slate-800 dark:text-stone-200">{analysis.lovePct}%</span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
-                    <div className="h-full rounded-full bg-gradient-to-r from-rose-500 to-pink-600" style={{ width: `${analysis.lovePct}%` }} />
+                  <div className="guidance-bar-track h-2.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
+                    <div className="guidance-bar-fill guidance-bar-love h-full rounded-full bg-gradient-to-r from-rose-500 to-pink-600" style={{ width: `${analysis.lovePct}%` }} />
                   </div>
                 </div>
                 <div>
@@ -592,27 +617,38 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
                     <span className="text-amber-700 dark:text-amber-300">{isTa ? 'நிச்சயிக்கப்பட்ட திருமணம்' : 'Arranged / Family-Guided'}</span>
                     <span className="font-black text-slate-800 dark:text-stone-200">{analysis.arrangedPct}%</span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
-                    <div className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-600" style={{ width: `${analysis.arrangedPct}%` }} />
+                  <div className="guidance-bar-track h-2.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
+                    <div className="guidance-bar-fill guidance-bar-arranged h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-600" style={{ width: `${analysis.arrangedPct}%` }} />
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="text-[11px] text-slate-600 dark:text-stone-300 bg-stone-50 dark:bg-stone-900/60 rounded-xl p-2.5 border border-stone-200/70 dark:border-stone-800">
-              {isTa
-                ? `5-ம் (காதல்) அதிபதி ${getPlanetLabel(analysis.h5.lordId, 'ta')}, 7-ம் (திருமணம்) அதிபதி ${getPlanetLabel(analysis.h7.lordId, 'ta')}, சுக்கிரன் & ராகு இணைப்புகளின் அடிப்படையில் கணிக்கப்பட்டது.`
-                : `Evaluated via 5th (Romance) Lord ${getPlanetLabel(analysis.h5.lordId, lang)}, 7th (Marriage) Lord ${getPlanetLabel(analysis.h7.lordId, lang)}, Venus, Jupiter & Rahu linkages.`}
-            </div>
+            {(() => {
+              const extraSigs = ['venus', 'jupiter', 'rahu'].filter(
+                (id) => id !== analysis.h5.lordId && id !== analysis.h7.lordId
+              );
+              const extraEn = extraSigs.map((id) => getPlanetLabel(id, lang));
+              const extraTa = extraSigs.map((id) => getPlanetLabel(id, 'ta'));
+              const joinWithAmp = (arr) =>
+                arr.length <= 1 ? arr.join('') : `${arr.slice(0, -1).join(', ')} & ${arr[arr.length - 1]}`;
+              return (
+                <div className="text-[11px] text-slate-600 dark:text-stone-300 bg-stone-50 dark:bg-stone-900/60 rounded-xl p-2.5 border border-stone-200/70 dark:border-stone-800">
+                  {isTa
+                    ? `5-ம் (காதல்) அதிபதி ${getPlanetLabel(analysis.h5.lordId, 'ta')}, 7-ம் (திருமணம்) அதிபதி ${getPlanetLabel(analysis.h7.lordId, 'ta')}${extraTa.length ? `, ${joinWithAmp(extraTa)}` : ''} இணைப்புகளின் அடிப்படையில் கணிக்கப்பட்டது.`
+                    : `Evaluated via 5th (Romance) Lord ${getPlanetLabel(analysis.h5.lordId, lang)}, 7th (Marriage) Lord ${getPlanetLabel(analysis.h7.lordId, lang)}${extraEn.length ? `, ${joinWithAmp(extraEn)}` : ''} linkages.`}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
-        {/* SECTION 3: Marriage Timing & Golden Windows */}
-        <div className="mg-avoid-split bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-4 print:p-3 space-y-3">
+        {/* SECTION 4: Marriage Timing & Golden Windows */}
+        <div className="mg-allow-split bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-4 print:p-3 space-y-3">
           <div className="mg-sec-head flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-amber-600" />
-              <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">{t('sec3', lang)}</h4>
+              <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">{t('sec4', lang)}</h4>
             </div>
             <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200">
               {isTa ? 'விம்சோத்தரி தசா-புக்தி + குரு/சனி கோச்சாரம்' : 'Vimshottari Dasha–Bhukti + Jupiter/Saturn Transit'}
@@ -623,7 +659,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
             {analysis.timingWindows.map((w, idx) => (
               <div
                 key={idx}
-                className={`mg-avoid-split rounded-xl p-3 print:p-2.5 border transition-colors ${
+                className={`mg-avoid-split rounded-xl p-3 print:p-2 border transition-colors ${
                   w.doubleTransit
                     ? 'bg-gradient-to-br from-amber-50 to-rose-50 dark:from-amber-950/30 dark:to-rose-950/30 border-amber-400 dark:border-amber-600/60'
                     : w.isPeak
@@ -636,23 +672,34 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
                     {getPlanetLabel(w.mdId, lang)} – {getPlanetLabel(w.bId, lang)}
                   </div>
                   {w.doubleTransit ? (
-                    <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white">
+                    <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white shrink-0">
                       {isTa ? 'தங்க காலம்' : 'Golden'}
                     </span>
                   ) : w.isPeak ? (
-                    <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-emerald-600 text-white">
-                      {isTa ? 'சாதகம்' : 'Peak'}
+                    <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-emerald-600 text-white shrink-0">
+                      {isTa ? 'உச்ச காலம்' : 'Peak'}
                     </span>
                   ) : w.isOngoingToday ? (
-                    <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+                    <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-indigo-600 text-white shrink-0">
                       {isTa ? 'தற்போது' : 'Active'}
+                    </span>
+                  ) : w.hasTransitAlignment ? (
+                    <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 shrink-0">
+                      {isTa ? 'கோச்சார பலம்' : 'Transit Aid'}
                     </span>
                   ) : null}
                 </div>
                 <div className="text-[11px] font-bold text-rose-800 dark:text-rose-300 mt-1 flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
+                  <Clock className="w-3 h-3 shrink-0" />
                   <span>{w.startDate} – {w.endDate}</span>
                 </div>
+                {typeof w.jupSign === 'number' && typeof w.satSign === 'number' && (
+                  <div className="text-[9.5px] font-semibold text-slate-500 dark:text-stone-400 mt-0.5">
+                    {isTa
+                      ? `கோச்சாரம்: குரு (${SHORT_RASI_TA[w.jupSign]}) • சனி (${SHORT_RASI_TA[w.satSign]})`
+                      : `Transit: Jup (${SHORT_RASI_EN[w.jupSign]}) • Sat (${SHORT_RASI_EN[w.satSign]})`}
+                  </div>
+                )}
                 <p className="text-[10.5px] text-slate-600 dark:text-stone-300 mt-1.5 leading-relaxed">
                   {isTa ? w.reasonTa : w.reasonEn}
                 </p>
@@ -661,8 +708,8 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
           </div>
         </div>
 
-        {/* SECTION 5: Future Spouse Profile & Direction */}
-        <div className="mg-avoid-split bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-4 print:p-3 space-y-3">
+        {/* SECTION 5: Future Spouse Profile, Jaimini Darakaraka & Direction */}
+        <div className="mg-allow-split bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-4 print:p-3 space-y-3">
           <div className="mg-sec-head flex items-center gap-2">
             <Users className="w-4 h-4 text-rose-700 dark:text-rose-400" />
             <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">{t('sec5', lang)}</h4>
@@ -712,11 +759,54 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
               </p>
             </div>
           </div>
+
+          {/* Jaimini Darakaraka & Kalathra Karaka Synthesis */}
+          {(analysis.darakaraka || analysis.karakaInfo) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 mg-print-grid-2 gap-2.5 pt-0.5">
+              {analysis.darakaraka && (
+                <div className="mg-avoid-split p-2.5 rounded-xl bg-stone-50/90 dark:bg-stone-900/50 border border-stone-200/80 dark:border-stone-800 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-black uppercase text-rose-800 dark:text-rose-300">
+                      {isTa ? 'ஜைமினி தாரகாரகன் (ஆன்ம துணை அறிகுறி)' : 'Jaimini Darakaraka (Soul-Partner Indicator)'}
+                    </span>
+                    <span className="text-[10px] font-black text-slate-800 dark:text-stone-200">
+                      {getPlanetLabel(analysis.darakaraka.id, lang)} • {analysis.darakaraka.degInSign.toFixed(1)}°
+                      {typeof analysis.darakaraka.rasiIdx === 'number'
+                        ? ` • ${getRasiLabel(analysis.darakaraka.rasiIdx, lang)} (${analysis.darakaraka.house}H)`
+                        : ''}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-600 dark:text-stone-300 leading-relaxed">
+                    {isTa ? analysis.darakaraka.profile?.traitsTa : analysis.darakaraka.profile?.traitsEn}
+                  </p>
+                </div>
+              )}
+
+              {analysis.karakaInfo && (
+                <div className="mg-avoid-split p-2.5 rounded-xl bg-stone-50/90 dark:bg-stone-900/50 border border-stone-200/80 dark:border-stone-800 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-black uppercase text-amber-800 dark:text-amber-300">
+                      {isTa ? 'களத்திர காரகன் (திருமண பாக்கியம்)' : 'Kalathra Karaka (Marital Significator)'}
+                    </span>
+                    <span className="text-[10px] font-black text-slate-800 dark:text-stone-200">
+                      {getPlanetLabel(analysis.karakaInfo.id, lang)}
+                      {typeof analysis.karakaInfo.rasiIdx === 'number'
+                        ? ` • ${getRasiLabel(analysis.karakaInfo.rasiIdx, lang)} (${analysis.karakaInfo.house}H)`
+                        : ''}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-600 dark:text-stone-300 leading-relaxed">
+                    {isTa ? analysis.karakaInfo.profile?.traitsTa : analysis.karakaInfo.profile?.traitsEn}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* SECTION 6: Matching Partner Blueprint (Best Nakshatras, Rasis & Pre-Marriage Checklist) */}
         {analysis.partnerBlueprint && (
-          <div className="mg-avoid-split bg-white dark:bg-[#1E1815] border border-emerald-300/80 dark:border-emerald-800/40 rounded-2xl p-4 print:p-3 space-y-3">
+          <div className="mg-allow-split bg-white dark:bg-[#1E1815] border border-emerald-300/80 dark:border-emerald-800/40 rounded-2xl p-4 print:p-3 space-y-3">
             <div className="mg-sec-head flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <HeartHandshake className="w-4 h-4 text-emerald-600" />
@@ -732,9 +822,9 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
             {/* Top Uttama & Madhyama Nakshatras */}
             <div className="grid grid-cols-1 md:grid-cols-2 mg-print-grid-2 gap-3">
               <div className="mg-avoid-split p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/40 space-y-2">
-                <div className="text-[10.5px] font-black uppercase text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
-                  <span>{isTa ? 'உத்தம பொருத்த நட்சத்திரங்கள் (8–10/10)' : 'Uttama — Best Matching Partner Nakshatras'}</span>
-                  <span className="text-[9.5px] font-bold text-emerald-700 dark:text-emerald-400">
+                <div className="text-[10.5px] font-black uppercase text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-1">
+                  <span>{isTa ? 'உத்தம பொருத்த நட்சத்திரங்கள் (7.5–10/10)' : 'Uttama — Best Matching Nakshatras (7.5–10/10)'}</span>
+                  <span className="text-[9.5px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
                     {isTa ? 'ரஜ்ஜு & வேதை சுத்தம்' : 'Rajju & Vedhai Clear'}
                   </span>
                 </div>
@@ -747,7 +837,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
                       >
                         <span>{getNakshatraLabel(st.nakIdx, lang)}</span>
                         <span className="text-[9px] text-slate-500 dark:text-stone-400">({getRasiLabel(st.rasiIdx, lang)})</span>
-                        <span className="text-[9px] font-black px-1 rounded bg-emerald-600 text-white">{st.score}/10</span>
+                        <span className="text-[9px] font-black px-1 rounded bg-emerald-600 text-white">{formatPoruthamScore(st.score)}/10</span>
                       </span>
                     ))
                   ) : (
@@ -758,7 +848,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
 
               <div className="mg-avoid-split p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 space-y-2">
                 <div className="text-[10.5px] font-black uppercase text-amber-800 dark:text-amber-300">
-                  {isTa ? 'மத்திம / ஏற்புடைய நட்சத்திரங்கள் (6–7/10)' : 'Madhyama — Good / Acceptable Partner Nakshatras'}
+                  {isTa ? 'மத்திம / ஏற்புடைய நட்சத்திரங்கள் (5.5–7/10)' : 'Madhyama — Good / Acceptable Nakshatras (5.5–7/10)'}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {analysis.partnerBlueprint.madhyamaNakshatras.slice(0, 10).map((st) => (
@@ -767,7 +857,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-stone-900 border border-amber-300/80 dark:border-amber-700/60 text-[10.5px] font-bold text-amber-950 dark:text-amber-200"
                     >
                       <span>{getNakshatraLabel(st.nakIdx, lang)}</span>
-                      <span className="text-[9px] font-black text-amber-700 dark:text-amber-300">{st.score}/10</span>
+                      <span className="text-[9px] font-black text-amber-700 dark:text-amber-300">{formatPoruthamScore(st.score)}/10</span>
                     </span>
                   ))}
                 </div>
@@ -854,8 +944,8 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
         )}
 
         {/* SECTION 7: Doshas, Delay Factors & Positive Yogas */}
-        <div className="mg-avoid-split grid grid-cols-1 lg:grid-cols-2 mg-print-grid-2 gap-4">
-          <div className="mg-avoid-split bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-4 print:p-3 space-y-2.5">
+        <div className="mg-allow-split grid grid-cols-1 lg:grid-cols-2 mg-print-grid-2 gap-4">
+          <div className="mg-allow-split bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-4 print:p-3 space-y-2.5">
             <div className="mg-sec-head flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-rose-600" />
               <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">
@@ -885,7 +975,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
             </div>
           </div>
 
-          <div className="mg-avoid-split bg-white dark:bg-[#1E1815] border border-emerald-200/80 dark:border-emerald-800/40 rounded-2xl p-4 print:p-3 space-y-2.5">
+          <div className="mg-allow-split bg-white dark:bg-[#1E1815] border border-emerald-200/80 dark:border-emerald-800/40 rounded-2xl p-4 print:p-3 space-y-2.5">
             <div className="mg-sec-head flex items-center gap-2">
               <Award className="w-4 h-4 text-emerald-600" />
               <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">
@@ -912,7 +1002,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
         </div>
 
         {/* SECTION 8: Six Marriage Houses Strength */}
-        <div className="mg-avoid-split bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-4 print:p-3 space-y-3">
+        <div className="mg-allow-split bg-white dark:bg-[#1E1815] border border-rose-200/80 dark:border-rose-800/40 rounded-2xl p-4 print:p-3 space-y-3">
           <div className="mg-sec-head flex items-center gap-2">
             <Home className="w-4 h-4 text-rose-700 dark:text-rose-400" />
             <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">{t('sec8', lang)}</h4>
@@ -921,11 +1011,11 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
             {analysis.houseAnalysis.map((ha) => (
               <div
                 key={ha.h}
-                className="mg-avoid-split p-3 print:p-2.5 rounded-xl bg-stone-50/80 dark:bg-stone-900/50 border border-stone-200/80 dark:border-stone-800 space-y-1.5"
+                className="mg-avoid-split p-3 print:p-2 rounded-xl bg-stone-50/80 dark:bg-stone-900/50 border border-stone-200/80 dark:border-stone-800 space-y-1.5"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-black text-rose-900 dark:text-rose-200 text-xs">
-                    {isTa ? `${ha.h}-ம் வீடு` : `${ha.h}th House`} • {getRasiLabel(ha.rasiIdx, lang)}
+                    {isTa ? `${ha.h}-ம் வீடு` : `${formatOrdinal(ha.h)} House`} • {getRasiLabel(ha.rasiIdx, lang)}
                   </span>
                   <span className="text-[10.5px] font-black px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200">
                     {ha.strength}%
@@ -944,7 +1034,7 @@ export default function MarriageGuidanceView({ horoscope, birthData, lang = 'en'
         </div>
 
         {/* SECTION 9: Personalized Remedies & Pariharam */}
-        <div className="mg-avoid-split bg-gradient-to-br from-amber-50/80 to-rose-50/60 dark:from-[#231A15] dark:to-[#1E1519] border border-amber-300/70 dark:border-amber-800/40 rounded-2xl p-4 print:p-3 space-y-3">
+        <div className="mg-allow-split bg-gradient-to-br from-amber-50/80 to-rose-50/60 dark:from-[#231A15] dark:to-[#1E1519] border border-amber-300/70 dark:border-amber-800/40 rounded-2xl p-4 print:p-3 space-y-3">
           <div className="mg-sec-head flex items-center gap-2">
             <Flame className="w-4 h-4 text-amber-600" />
             <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">{t('sec9', lang)}</h4>
