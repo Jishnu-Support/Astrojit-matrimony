@@ -4675,10 +4675,10 @@ Shubham Bhavatu! 🙏`;
       {/* TAB: Prasannam (Horary) */}
       {activeTab === 'prasannam' && <PrasannamView />}
 
-      {/* TAB: Kuzhandhai Jathagam / Baby Naming */}
-      {activeTab === 'baby-naming' && <BabyNamingView />}
+      {/* TAB: Legacy baby-naming route forwards into Numerology → Baby Naming */}
+      {activeTab === 'baby-naming' && <NumerologyView initialTab="child" />}
 
-      {/* TAB: Numerology (Child Naming, Vehicle, Business Title) */}
+      {/* TAB: Numerology (Name Correction, Baby Naming, Vehicle, Business, Mobile/House, Partner) */}
       {activeTab === 'numerology' && <NumerologyView />}
 
       {/* TAB: Puja & Spiritual Shop */}

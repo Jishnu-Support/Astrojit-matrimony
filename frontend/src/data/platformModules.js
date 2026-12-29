@@ -107,25 +107,16 @@ export const PLATFORM_MODULES = [
   },
   {
     id: 'numerology',
-    en: 'Numerology (Chaldean & Pythagorean)',
-    ta: 'எண் கணிதம்',
+    en: 'Numerology (Chaldean, Pythagorean & Baby Naming)',
+    ta: 'எண் கணிதம் & குழந்தை பெயர்',
     subs: [
       { id: 'numerology.correction', en: 'Name Correction (Chaldean & Pythagorean)', ta: 'பெயர் திருத்தம்' },
-      { id: 'numerology.child', en: 'Child Naming Numerology', ta: 'குழந்தை பெயர் எண் கணிதம்' },
+      { id: 'numerology.child', en: 'Baby Naming (Vedic Nakshatra, Pada & Numerology)', ta: 'குழந்தை பெயர் சூட்டல் (நட்சத்திரம், பாதம் & எண் கணிதம்)' },
       { id: 'numerology.vehicle', en: 'Vehicle Number Numerology', ta: 'வாகன எண் கணிதம்' },
       { id: 'numerology.business', en: 'Business Title Numerology', ta: 'வணிகப் பெயர் எண் கணிதம்' },
       { id: 'numerology.mobile_house', en: 'Mobile & House Number Numerology', ta: 'மொபைல் & வீட்டு எண் கணிதம்' },
       { id: 'numerology.partner', en: 'Partner Numerology Match', ta: 'கூட்டாளர் எண் பொருத்தம்' },
       { id: 'numerology.forecast', en: '9-Year Personal Forecast', ta: '9-ஆண்டு தனிநபர் பலன்' },
-    ],
-  },
-  {
-    id: 'baby-naming',
-    en: 'Baby Naming (Nakshatra)',
-    ta: 'குழந்தை பெயர் சூட்டல்',
-    subs: [
-      { id: 'baby-naming.birth', en: 'Birth Date & Nakshatra Pada Finder', ta: 'பிறந்த தேதி நட்சத்திர பாதம்' },
-      { id: 'baby-naming.manual', en: 'Manual Nakshatra & Syllable Lookup', ta: 'நட்சத்திர எழுத்து தேடல்' },
     ],
   },
   {

@@ -1061,11 +1061,11 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           {/* TAB: PRASANNAM (HORARY) */}
           {activeTab === 'prasannam' && <PrasannamView />}
 
-          {/* TAB: NUMEROLOGY */}
+          {/* TAB: NUMEROLOGY (includes combined Baby Naming) */}
           {activeTab === 'numerology' && <NumerologyView />}
 
-          {/* TAB: BABY NAMING */}
-          {activeTab === 'baby-naming' && <BabyNamingView />}
+          {/* TAB: Legacy baby-naming fallback */}
+          {activeTab === 'baby-naming' && <NumerologyView initialTab="child" />}
 
           {/* TAB: MEDICAL ASTROLOGY */}
           {activeTab === 'medical' && (

@@ -475,10 +475,10 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
       {/* Tab: Prasannam (Horary) */}
       {activeTab === 'prasannam' && <PrasannamView />}
 
-      {/* Tab: Kuzhandhai Jathagam / Baby Naming */}
-      {activeTab === 'baby-naming' && <BabyNamingView />}
+      {/* Tab: Legacy baby-naming route forwards into Numerology → Baby Naming */}
+      {activeTab === 'baby-naming' && <NumerologyView initialTab="child" />}
 
-      {/* Tab: Numerology (Child Naming, Vehicle, Business Title) */}
+      {/* Tab: Numerology (Name Correction, Baby Naming, Vehicle, Business, Mobile/House, Partner) */}
       {activeTab === 'numerology' && <NumerologyView />}
 
       {/* Tab: Medical Astrology (Ayur Jyotish) */}

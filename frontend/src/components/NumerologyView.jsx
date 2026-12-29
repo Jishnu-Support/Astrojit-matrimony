@@ -12,6 +12,14 @@ import { API } from '../api';
 import { printElementById } from '../utils/printHelper';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
+import NumerologyBabyNamingPanel from './NumerologyBabyNamingPanel';
+import { lookupCoordinates } from '../data/geoCoordinates';
+import { RASHIS } from '../utils/thirukanithaEngine';
+import {
+  VEDIC_BABY_NAMING_27,
+  computeBabyBirthProfile,
+  getRasiIdxForNakshatraPada,
+} from '../data/babyNamingData';
 import {
   CHALDEAN_VALUES,
   PLANET_INFO,
@@ -388,12 +396,27 @@ function BreakdownChips({ breakdown = [] }) {
   );
 }
 
-export default function NumerologyView() {
+export default function NumerologyView({ initialTab = 'correction' }) {
   const { lang } = useLang();
   const { user, role, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
-  const [subTab, setSubTab] = useState('correction'); // 'correction' | 'child' | 'vehicle' | 'business'
-  const activeSubAllowed = !hasSubFeatureAccess || hasSubFeatureAccess(`numerology.${subTab}`);
+  const [subTab, setSubTab] = useState(initialTab || 'correction'); // 'correction' | 'child' | 'vehicle' | 'business' | 'mobile_house' | 'partner'
+  useEffect(() => {
+    if (initialTab) setSubTab(initialTab);
+  }, [initialTab]);
+  const isSubTabAllowed = (tabId) => {
+    if (!hasSubFeatureAccess) return true;
+    if (hasSubFeatureAccess(`numerology.${tabId}`)) return true;
+    if (tabId === 'child') {
+      return Boolean(
+        hasSubFeatureAccess('baby-naming') ||
+        hasSubFeatureAccess('baby-naming.birth') ||
+        hasSubFeatureAccess('baby-naming.manual')
+      );
+    }
+    return false;
+  };
+  const activeSubAllowed = isSubTabAllowed(subTab);
 
   // Referred Clients Quick-Search State (for Astrologer)
   const [referredClients, setReferredClients] = useState([]);
@@ -498,22 +521,74 @@ export default function NumerologyView() {
     if (client.gender) {
       setChildGender(isFemale ? 'girl' : 'boy');
     }
+    const cTime = client.dobTime || client.birthTime || client.tob || '';
+    if (cTime) {
+      setChildDobTime(String(cTime).slice(0, 5));
+    }
+    if (client.city || client.birthPlace || client.placeName) {
+      const cCity = client.city || client.birthPlace || client.placeName || '';
+      const cState = client.state || 'Tamil Nadu';
+      const cCountry = client.country || 'India';
+      setChildCountry(cCountry);
+      setChildState(cState);
+      setChildCity(cCity);
+      const coords = lookupCoordinates(cCity, cState, cCountry);
+      if (coords) {
+        setChildLat(coords.latDec ?? coords.lat ?? '');
+        setChildLon(coords.lonDec ?? coords.lon ?? '');
+        setChildUtcOffset(coords.tz ?? 5.5);
+      }
+    }
   };
 
   // Interactive Name Correction & Checker State
-  const [corrMode, setCorrMode] = useState('personal'); // 'personal' | 'baby' | 'business'
+  const [corrMode, setCorrMode] = useState('personal'); // 'personal' | 'business'
   const [corrDob, setCorrDob] = useState('');
   const [corrOriginal, setCorrOriginal] = useState('');
   const [corrEdited, setCorrEdited] = useState('');
   const [corrNakId, setCorrNakId] = useState(0);
   const [corrBizCat, setCorrBizCat] = useState('tech');
 
-  // Child Naming State
+  // Unified Vedic Baby Naming + Numerology State
+  const [babyMode, setBabyMode] = useState('birth'); // 'birth' | 'manual'
   const [childDob, setChildDob] = useState('');
-  const [childNakId, setChildNakId] = useState(0);
+  const [childDobTime, setChildDobTime] = useState('');
+  const [childCountry, setChildCountry] = useState('India');
+  const [childState, setChildState] = useState('Tamil Nadu');
+  const [childCity, setChildCity] = useState('');
+  const [childLat, setChildLat] = useState('');
+  const [childLon, setChildLon] = useState('');
+  const [childUtcOffset, setChildUtcOffset] = useState(5.5);
+  const [childManualNakIdx, setChildManualNakIdx] = useState(-1);
+  const [childManualPada, setChildManualPada] = useState(1);
   const [childName, setChildName] = useState('');
   const [childGender, setChildGender] = useState('all');
-  const [startLetter, setStartLetter] = useState('');
+
+  const handleBabyLocationChange = ({ country: c, state: s, city: ci }) => {
+    if (!ci) {
+      setChildLat('');
+      setChildLon('');
+      return;
+    }
+    const coords = lookupCoordinates(ci, s, c);
+    if (coords) {
+      setChildLat(coords.latDec ?? coords.lat ?? '');
+      setChildLon(coords.lonDec ?? coords.lon ?? '');
+      setChildUtcOffset(coords.tz ?? 5.5);
+    }
+  };
+
+  const childBirthProfile = useMemo(() => {
+    if (babyMode !== 'birth' || !childDob || !childDobTime) return null;
+    return computeBabyBirthProfile({
+      dob: childDob,
+      dobTime: childDobTime,
+      lat: Number(childLat) || 13.0827,
+      lon: Number(childLon) || 80.2707,
+      utcOffset: Number.isFinite(Number(childUtcOffset)) ? Number(childUtcOffset) : 5.5,
+      placeName: childCity || 'Chennai',
+    });
+  }, [babyMode, childDob, childDobTime, childLat, childLon, childUtcOffset, childCity]);
 
   // Vehicle Numerology State
   const [ownerDob, setOwnerDob] = useState('');
@@ -571,19 +646,12 @@ export default function NumerologyView() {
   const corrNak = NAKSHATRA_SYLLABLES_27[corrNakId] || NAKSHATRA_SYLLABLES_27[0];
   const corrBizCategoryObj = BUSINESS_CATEGORIES.find((c) => c.id === corrBizCat) || BUSINESS_CATEGORIES[0];
 
-  const selectedNak = NAKSHATRA_SYLLABLES_27[childNakId] || NAKSHATRA_SYLLABLES_27[0];
+  const activeBabyNakIdx = babyMode === 'birth' && childBirthProfile ? childBirthProfile.nakIdx : Math.max(0, childManualNakIdx);
+  const activeBabyPada = babyMode === 'birth' && childBirthProfile ? childBirthProfile.pada : childManualPada;
+  const activeBabyHasVedic = (babyMode === 'birth' && Boolean(childBirthProfile)) || (babyMode === 'manual' && childManualNakIdx >= 0);
+  const selectedBabyNakObj = VEDIC_BABY_NAMING_27[activeBabyNakIdx] || VEDIC_BABY_NAMING_27[0];
+  const selectedBabyPadaObj = selectedBabyNakObj.padas[activeBabyPada - 1] || selectedBabyNakObj.padas[0];
   const childAnalysis = useMemo(() => analyzeChaldeanText(childName, childDob, numSystem), [childName, childDob, numSystem]);
-  const childOptimizations = useMemo(() => generateSpellingOptimizations(childName, childDob, 'child', numSystem), [childName, childDob, numSystem]);
-  const childSuggestions = useMemo(() => {
-    const activeDob = corrDob || childDob;
-    const letterFilter = startLetter.trim().toUpperCase();
-    return CURATED_CHILD_NAMES
-      .filter((item) => (childGender === 'all' ? true : item.gender === childGender))
-      .filter((item) => (!letterFilter ? true : item.name.toUpperCase().startsWith(letterFilter)))
-      .map((item) => ({ ...item, ...analyzeChaldeanText(item.name, activeDob, numSystem) }))
-      .sort((a, b) => b.compat.score - a.compat.score)
-      .slice(0, 12);
-  }, [corrDob, childDob, childGender, startLetter, numSystem]);
 
   const vehicleAnalysis = useMemo(() => analyzeVehiclePlateFull(vehiclePlate, ownerDob, vehicleColor, numSystem), [vehiclePlate, ownerDob, vehicleColor, numSystem]);
   const mobileAnalysis = useMemo(() => analyzeMobileNumber(mobileInput, mhDob), [mobileInput, mhDob]);
@@ -604,6 +672,33 @@ export default function NumerologyView() {
         dob: corrDob,
         summary: corrEditText.trim() ? `${corrEditAnalysis.compound} → ${corrEditAnalysis.single} (${corrEditAnalysis.compat.score}%)` : 'DOB Profile',
         payload: { corrMode, corrDob, corrOriginal, corrEdited }
+      };
+    } else if (subTab === 'child' && (activeBabyHasVedic || childDob || childName.trim())) {
+      entry = {
+        id: Date.now(),
+        tab: 'child',
+        typeLabel: isTa ? 'குழந்தை பெயர்' : 'Baby Naming',
+        title: childName.trim() || (activeBabyHasVedic ? `${isTa ? selectedBabyNakObj.ta : selectedBabyNakObj.en} P${activeBabyPada}` : 'Baby Naming'),
+        dob: childDob,
+        summary: [
+          activeBabyHasVedic ? `${isTa ? selectedBabyNakObj.ta : selectedBabyNakObj.en} P${activeBabyPada} (${selectedBabyPadaObj.en})` : '',
+          childName.trim() ? `${childAnalysis.compound}→${childAnalysis.single} (${childAnalysis.compat.score}%)` : '',
+        ].filter(Boolean).join(' • '),
+        payload: {
+          babyMode,
+          childDob,
+          childDobTime,
+          childCountry,
+          childState,
+          childCity,
+          childLat,
+          childLon,
+          childUtcOffset,
+          childManualNakIdx,
+          childManualPada,
+          childName,
+          childGender,
+        },
       };
     } else if (subTab === 'vehicle' && (vehiclePlate.trim() || ownerDob)) {
       entry = {
@@ -656,10 +751,24 @@ export default function NumerologyView() {
     const p = item.payload || {};
     setSubTab(item.tab);
     if (item.tab === 'correction') {
-      setCorrMode(p.corrMode || 'personal');
+      setCorrMode(p.corrMode === 'business' ? 'business' : 'personal');
       setCorrDob(p.corrDob || '');
       setCorrOriginal(p.corrOriginal || '');
       setCorrEdited(p.corrEdited || '');
+    } else if (item.tab === 'child') {
+      setBabyMode(p.babyMode || 'birth');
+      setChildDob(p.childDob || '');
+      setChildDobTime(p.childDobTime || '');
+      setChildCountry(p.childCountry || 'India');
+      setChildState(p.childState || 'Tamil Nadu');
+      setChildCity(p.childCity || '');
+      setChildLat(p.childLat || '');
+      setChildLon(p.childLon || '');
+      setChildUtcOffset(p.childUtcOffset ?? 5.5);
+      setChildManualNakIdx(typeof p.childManualNakIdx === 'number' ? p.childManualNakIdx : -1);
+      setChildManualPada(p.childManualPada || 1);
+      setChildName(p.childName || '');
+      setChildGender(p.childGender || 'all');
     } else if (item.tab === 'vehicle') {
       setOwnerDob(p.ownerDob || '');
       setVehiclePlate(p.vehiclePlate || '');
@@ -690,7 +799,7 @@ export default function NumerologyView() {
     const pInfo = computeDobNumbers(partnerDob);
     return pInfo.valid ? getCompatibilityWithDob(bizFullAnalysis.single, pInfo) : null;
   }, [partnerDob, bizFullAnalysis.single]);
-  const bizOptimizations = useMemo(() => generateSpellingOptimizations(bizName, bizDob, 'business'), [bizName, bizDob]);
+  const bizOptimizations = useMemo(() => generateSpellingOptimizations(bizName, bizDob, 'business', numSystem), [bizName, bizDob, numSystem]);
   const activeCategory = useMemo(
     () => BUSINESS_CATEGORIES.find((c) => c.id === bizCategory) || BUSINESS_CATEGORIES[0],
     [bizCategory]
@@ -752,21 +861,47 @@ export default function NumerologyView() {
 
     if (subTab === 'child') {
       const bl = fmtBirthLife(childDob);
+      const rasiIdx = babyMode === 'birth' && childBirthProfile
+        ? childBirthProfile.rasiIdx
+        : getRasiIdxForNakshatraPada(activeBabyNakIdx, activeBabyPada);
+      const rasiName = (isTa ? RASHIS[rasiIdx]?.ta : RASHIS[rasiIdx]?.en) || '—';
+      const lagnaName = childBirthProfile ? ((isTa ? RASHIS[childBirthProfile.lagnaIdx]?.ta : RASHIS[childBirthProfile.lagnaIdx]?.en) || '—') : '—';
+      const nakDisplay = activeBabyHasVedic
+        ? (isTa ? `${selectedBabyNakObj.ta} – ${activeBabyPada}-ம் பாதம்` : `${selectedBabyNakObj.en} – Pada ${activeBabyPada}`)
+        : '—';
+      const sylDisplay = activeBabyHasVedic
+        ? (isTa ? `${selectedBabyPadaObj.ta} (${selectedBabyPadaObj.en})` : `${selectedBabyPadaObj.en} (${selectedBabyPadaObj.ta})`)
+        : '—';
+      const genderLabel = childGender === 'boy'
+        ? (isTa ? 'ஆண் குழந்தை' : 'Baby Boy')
+        : childGender === 'girl'
+          ? (isTa ? 'பெண் குழந்தை' : 'Baby Girl')
+          : (isTa ? 'குழந்தை' : 'Baby');
+
       return {
-        titleEn: 'CHILD NAMING NUMEROLOGY REPORT',
-        titleTa: 'குழந்தை பெயர் எண் கணித அறிக்கை',
+        titleEn: 'BABY NAMING (NAMAKARANAM) & NUMEROLOGY REPORT',
+        titleTa: 'குழந்தை பெயர் சூட்டல் (நாமகரணம்) & எண் கணித அறிக்கை',
         customDetails: {
-          subjectName: childName.trim() || selectedClient?.name || (isTa ? 'குழந்தை பெயர் ஆய்வு' : 'Child Naming Analysis'),
+          subjectName: childName.trim() || selectedClient?.name || `${genderLabel} — ${activeBabyHasVedic ? (isTa ? selectedBabyNakObj.ta : selectedBabyNakObj.en) : (isTa ? 'பெயர் ஆய்வு' : 'Namakaranam')}`,
           clientCode: selectedClient?.clientCode,
           leftRows: [
-            { label: isTa ? 'நட்சத்திரம்' : 'Nakshatra', value: isTa ? selectedNak.ta : selectedNak.en, highlight: true },
-            { label: isTa ? 'நாம எழுத்துக்கள்' : 'Syllables', value: isTa ? selectedNak.syllablesTa : selectedNak.syllablesEn },
-            { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+            { label: isTa ? 'நட்சத்திரம் & பாதம்' : 'Nakshatra & Pada', value: nakDisplay, highlight: true },
+            { label: isTa ? 'ஜென்ம ராசி' : 'Janma Rasi', value: activeBabyHasVedic ? rasiName : '—' },
+            { label: isTa ? 'பெயர் முதல் எழுத்து' : 'Starting Syllable', value: sylDisplay },
           ],
           rightRows: [
-            { label: isTa ? 'பிறந்த தேதி' : 'Date of Birth', value: fmtDob(childDob) },
-            { label: isTa ? 'பிறப்பு எண்' : 'Birth / Psychic', value: bl.birth },
-            { label: isTa ? 'விதி எண்' : 'Life Path', value: bl.life },
+            {
+              label: isTa ? 'பிறந்த தேதி & நேரம்' : 'Birth Date & Time',
+              value: childDob ? `${fmtDob(childDob)}${childDobTime ? ` • ${childDobTime}` : ''}` : sysLabel,
+            },
+            {
+              label: childBirthProfile ? (isTa ? 'லக்னம்' : 'Lagna') : (isTa ? 'எண் முறை' : 'System'),
+              value: childBirthProfile ? lagnaName : sysLabel,
+            },
+            {
+              label: isTa ? 'பிறப்பு / விதி எண்' : 'Psychic / Destiny',
+              value: childDob ? `${bl.birth} • ${bl.life}` : '—',
+            },
           ],
         },
       };
@@ -896,7 +1031,8 @@ export default function NumerologyView() {
   }, [
     subTab, numSystem, isTa, selectedClient,
     corrMode, corrDob, corrOriginal, corrEdited, corrEditText,
-    childDob, childName, selectedNak,
+    babyMode, childDob, childDobTime, childName, childGender, childBirthProfile,
+    activeBabyNakIdx, activeBabyPada, activeBabyHasVedic, selectedBabyNakObj, selectedBabyPadaObj,
     ownerDob, vehiclePlate, vehicleAnalysis,
     bizDob, partnerDob, fullBizTitle, activeCategory,
     mhDob, mobileInput, houseInput, houseAnalysis,
@@ -963,7 +1099,13 @@ export default function NumerologyView() {
           </button>
           <button
             type="button"
-            onClick={() => printElementById('printable-numerology', `AstroJit_Numerology_${subTab}`, { pageSize: 'A4 portrait', pageMargin: '12mm 10mm', printType: 'numerology' })}
+            onClick={() =>
+              printElementById(
+                'printable-numerology',
+                subTab === 'child' ? 'AstroJit_Baby_Naming_Numerology' : `AstroJit_Numerology_${subTab}`,
+                { pageSize: 'A4 portrait', pageMargin: '12mm 10mm', printType: subTab === 'child' ? 'babyNaming' : 'numerology' }
+              )
+            }
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#7A1A22] hover:bg-[#5E1218] text-amber-100 text-xs font-bold shadow-sm transition-colors cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -1101,46 +1243,54 @@ export default function NumerologyView() {
         </div>
       )}
 
-      {/* Sub-module Navigation Tabs (5 Clear Tools) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+      {/* Sub-module Navigation Tabs (6 Clear Tools) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {[
           {
             id: 'correction',
             icon: Wand2,
-            en: '1. Name & Baby',
-            ta: '1. பெயர் & குழந்தை',
-            descEn: 'Name correction & baby naming',
-            descTa: 'பெயர் திருத்தம் & குழந்தை பெயர்'
+            en: '1. Name Check',
+            ta: '1. பெயர் திருத்தம்',
+            descEn: 'Personal & business spelling',
+            descTa: 'தனிநபர் & வணிகப் பெயர்'
+          },
+          {
+            id: 'child',
+            icon: Baby,
+            en: '2. Baby Naming',
+            ta: '2. குழந்தை பெயர்',
+            descEn: 'Nakshatra, Pada & numerology',
+            descTa: 'நட்சத்திரம், பாதம் & எண் கணிதம்'
           },
           {
             id: 'vehicle',
             icon: Car,
-            en: '2. Vehicle',
-            ta: '2. வாகனம்',
+            en: '3. Vehicle',
+            ta: '3. வாகனம்',
             descEn: 'Plate digits, series & colour',
             descTa: 'வாகன எண் & நிறம்'
           },
           {
             id: 'business',
             icon: Briefcase,
-            en: '3. Business Title',
-            ta: '3. வணிகப் பெயர்',
+            en: '4. Business Title',
+            ta: '4. வணிகப் பெயர்',
             descEn: 'Shop/company name & industry',
             descTa: 'நிறுவனப் பெயர் & துறை'
           },
           {
             id: 'mobile_house',
             icon: Smartphone,
-            en: '4. Mobile & House',
-            ta: '4. மொபைல் & வீடு',
+            en: '5. Mobile & House',
+            ta: '5. மொபைல் & வீடு',
             descEn: 'Phone number & door/flat no.',
             descTa: 'மொபைல் எண் & வீட்டு எண்'
           },
           {
             id: 'partner',
             icon: HeartHandshake,
-            en: '5. Partner Match',
-            ta: '5. பொருத்தம்',
+            en: '6. Partner Match',
+            ta: '6. பொருத்தம்',
             descEn: 'Marriage & partner harmony',
             descTa: 'திருமண & கூட்டாளர் பொருத்தம்'
           }
@@ -1152,21 +1302,21 @@ export default function NumerologyView() {
               key={tab.id}
               type="button"
               onClick={() => setSubTab(tab.id)}
-              className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 ${
+              className={`text-left p-3 rounded-2xl border transition-all cursor-pointer flex items-start gap-2.5 ${
                 active
                   ? 'bg-[#7A1A22] text-amber-100 border-[#7A1A22] shadow-md'
                   : 'bg-white dark:bg-[#1E1815] text-stone-700 dark:text-stone-300 border-amber-900/15 dark:border-amber-500/20 hover:bg-amber-50 dark:hover:bg-stone-800'
               }`}
             >
-              <Icon className="w-5 h-5 shrink-0 mt-0.5" />
+              <Icon className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-black flex items-center justify-between gap-1">
-                  <span>{isTa ? tab.ta : tab.en}</span>
-                  {hasSubFeatureAccess && !hasSubFeatureAccess(`numerology.${tab.id}`) && (
+                  <span className="truncate">{isTa ? tab.ta : tab.en}</span>
+                  {!isSubTabAllowed(tab.id) && (
                     <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                   )}
                 </div>
-                <div className={`text-[11px] mt-0.5 ${active ? 'text-amber-100/80' : 'text-stone-500 dark:text-stone-400'}`}>
+                <div className={`text-[10.5px] mt-0.5 leading-tight ${active ? 'text-amber-100/80' : 'text-stone-500 dark:text-stone-400'}`}>
                   {isTa ? tab.descTa : tab.descEn}
                 </div>
               </div>
@@ -1302,6 +1452,30 @@ export default function NumerologyView() {
               grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
               gap: 0 !important;
             }
+            #printable-numerology .num-kpi-4 {
+              display: grid !important;
+              grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+              gap: 5px !important;
+            }
+            #printable-numerology .num-kpi-4 > div,
+            #printable-numerology .num-kpi-4 > button {
+              margin-bottom: 0 !important;
+              padding: 4px 6px !important;
+              border: 1px solid #4B5563 !important;
+              border-radius: 2px !important;
+            }
+            #printable-numerology .bn-pada-active {
+              background: #E5E7EB !important;
+              color: #000000 !important;
+              border: 2px solid #000000 !important;
+              font-weight: 900 !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            #printable-numerology .bn-pada-active span,
+            #printable-numerology .bn-pada-active div {
+              color: #000000 !important;
+            }
             #printable-numerology .rounded-xl.num-panel-card,
             #printable-numerology .rounded-2xl.num-panel-card,
             #printable-numerology .rounded-2xl.num-matrix-card {
@@ -1417,7 +1591,6 @@ export default function NumerologyView() {
                 <div className="flex flex-wrap gap-1.5">
                   {[
                     { id: 'personal', en: 'Personal Name Correction', ta: 'தனிநபர் பெயர் திருத்தம்' },
-                    { id: 'baby', en: 'Baby Name Checker', ta: 'குழந்தை பெயர் சரிபார்ப்பு' },
                     { id: 'business', en: 'Business Name Checker', ta: 'வணிகப் பெயர் சரிபார்ப்பு' }
                   ].map((m) => (
                     <button
@@ -1433,6 +1606,14 @@ export default function NumerologyView() {
                       {isTa ? m.ta : m.en}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => setSubTab('child')}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 text-[#7A1A22] dark:text-amber-300 hover:bg-amber-100 transition-all cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <Baby className="w-3.5 h-3.5" />
+                    <span>{isTa ? 'குழந்தை பெயர் சூட்டல் →' : 'Baby Naming →'}</span>
+                  </button>
                 </div>
                 <div className="flex items-center gap-3">
                   <button
@@ -1767,198 +1948,57 @@ export default function NumerologyView() {
         )}
 
         {/* ================================================================= */}
-        {/* 1. CHILD NAMING NUMEROLOGY                                        */}
+        {/* 2. VEDIC BABY NAMING (NAMAKARANAM) & NUMEROLOGY                   */}
         {/* ================================================================= */}
         {subTab === 'child' && (
-          <div className="space-y-3">
-            <div className="num-print-flow rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
-              <div className="print:hidden grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div className="sm:col-span-3">
-                  <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
-                    {isTa ? 'குழந்தை பிறந்த தேதி (DOB)' : 'Child Date of Birth'}
-                  </label>
-                  <input
-                    type="date"
-                    value={childDob}
-                    onChange={(e) => setChildDob(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-semibold"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
-                    {isTa ? 'ஜென்ம நட்சத்திரம்' : 'Janma Nakshatra'}
-                  </label>
-                  <select
-                    value={childNakId}
-                    onChange={(e) => setChildNakId(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-bold"
-                  >
-                    {NAKSHATRA_SYLLABLES_27.map((n) => (
-                      <option key={n.id} value={n.id}>{isTa ? n.ta : n.en}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="sm:col-span-4">
-                  <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
-                    {isTa ? 'பெயர் / எழுத்துப் பரிசோதனை' : 'Child Name & Spelling to Test'}
-                  </label>
-                  <input
-                    type="text"
-                    value={childName}
-                    onChange={(e) => setChildName(e.target.value)}
-                    placeholder={isTa ? 'குழந்தை பெயர்' : 'Name'}
-                    className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-bold"
-                  />
-                </div>
-                <div className="sm:col-span-2 grid grid-cols-2 gap-1.5">
-                  <div>
-                    <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
-                      {isTa ? 'பாலினம்' : 'Gender'}
-                    </label>
-                    <select
-                      value={childGender}
-                      onChange={(e) => setChildGender(e.target.value)}
-                      className="w-full px-2 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
-                    >
-                      <option value="all">{isTa ? 'அனைத்தும்' : 'All'}</option>
-                      <option value="boy">{isTa ? 'ஆண்' : 'Boy'}</option>
-                      <option value="girl">{isTa ? 'பெண்' : 'Girl'}</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
-                      {isTa ? 'எழுத்து' : 'Letter'}
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={3}
-                      value={startLetter}
-                      onChange={(e) => setStartLetter(e.target.value)}
-                      placeholder="A.."
-                      className="w-full px-2 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold uppercase"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Nakshatra Starting Syllables Banner */}
-              <div className="rounded-xl border border-amber-300/80 dark:border-amber-700/50 bg-amber-50/70 dark:bg-amber-950/25 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div>
-                  <span className="font-black text-[#7A1A22] dark:text-amber-300">
-                    {isTa ? `${selectedNak.ta} நட்சத்திர நாம எழுத்துக்கள்:` : `${selectedNak.en} Nakshatra Starting Syllables:`}
-                  </span>{' '}
-                  <span className="font-bold text-stone-800 dark:text-stone-200">
-                    {isTa ? selectedNak.syllablesTa : selectedNak.syllablesEn}
-                  </span>
-                </div>
-                <span className="text-[11px] text-stone-500 dark:text-stone-400">
-                  {isTa ? '4 பாதங்களுக்கான நாம எழுத்துக்கள்' : 'Traditional 4-Pada Naming Syllables'}
-                </span>
-              </div>
-
-              <DobAndLoShuPanel dob={childDob} isTa={isTa} />
-
-              {/* Live Child Name Evaluation */}
-              {childName.trim() ? (
-                <div className="rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                        {isTa ? 'சால்டியன் பெயர் பகுப்பாய்வு' : 'Chaldean Name Analysis'}
-                      </div>
-                      <div className="text-sm font-black text-[#7A1A22] dark:text-amber-300">{childName}</div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-3 py-1 rounded-lg bg-[#7A1A22] text-amber-100 text-sm font-black">
-                        {childAnalysis.compound} → {childAnalysis.single} ({isTa ? childAnalysis.planet?.ta : childAnalysis.planet?.en})
-                      </span>
-                      <VerdictBadge compat={childAnalysis.compat} isTa={isTa} />
-                    </div>
-                  </div>
-                  <BreakdownChips breakdown={childAnalysis.breakdown} />
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
-                    <div className="p-2 rounded-lg bg-white dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800">
-                      <span className="text-stone-500">{isTa ? 'முதல் எழுத்து:' : 'First Letter:'}</span>{' '}
-                      <strong className="text-[#7A1A22] dark:text-amber-300">{childAnalysis.firstLetter || '-'} ({childAnalysis.firstLetterVal})</strong>
-                    </div>
-                    <div className="p-2 rounded-lg bg-white dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800">
-                      <span className="text-stone-500">{isTa ? 'உயிர் (Vowels):' : 'Soul Urge (Vowels):'}</span>{' '}
-                      <strong className="text-[#7A1A22] dark:text-amber-300">{childAnalysis.soulUrge || '-'}</strong>
-                    </div>
-                    <div className="p-2 rounded-lg bg-white dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800">
-                      <span className="text-stone-500">{isTa ? 'மெய் (Consonants):' : 'Personality:'}</span>{' '}
-                      <strong className="text-[#7A1A22] dark:text-amber-300">{childAnalysis.personality || '-'}</strong>
-                    </div>
-                  </div>
-                  <div className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed pt-1 border-t border-amber-200/60 dark:border-amber-800/40">
-                    <strong className="text-[#7A1A22] dark:text-amber-300">
-                      {isTa ? `எண் ${childAnalysis.compound} பலன் (${childAnalysis.compoundMeta.ta}): ` : `Compound ${childAnalysis.compound} Meaning (${childAnalysis.compoundMeta.rating}): `}
-                    </strong>
-                    {isTa ? childAnalysis.compoundMeta.taDesc : childAnalysis.compoundMeta.en}
-                  </div>
-
-                  {/* Auto Spelling Optimizer */}
-                  {childOptimizations.length > 0 && (
-                    <div className="pt-2 border-t border-amber-200/60 dark:border-amber-800/40 space-y-1.5">
-                      <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
-                        <Wand2 className="w-3.5 h-3.5" />
-                        <span>{isTa ? 'அதிர்ஷ்ட எழுத்துத் திருத்தப் பரிந்துரைகள் (Spelling Optimizer)' : 'Auspicious Spelling Optimizations'}</span>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {childOptimizations.map((opt) => (
-                          <button
-                            key={opt.name}
-                            type="button"
-                            onClick={() => setChildName(opt.name)}
-                            className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs font-bold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 cursor-pointer"
-                          >
-                            <span data-no-translate="true" translate="no" className="notranslate">{opt.name}</span> <span className="font-mono">({opt.compound}/{opt.single})</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="print:hidden rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
-                  {isTa ? 'குழந்தையின் பெயர் மற்றும் பிறந்த தேதியை உள்ளிடவும் அல்லது கீழே உள்ள பெயரைத் தேர்ந்தெடுக்கவும்.' : 'Enter the child’s DOB and name above (or click any suggestion below) to view full Chaldean & Lo Shu analysis.'}
-                </div>
-              )}
-            </div>
-
-            {/* Curated Baby Name Suggestions */}
-            <div className="num-allow-split rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4" />
-                  <span>{isTa ? 'பிறந்த தேதிக்கேற்ற அதிர்ஷ்ட குழந்தைப் பெயர்கள்' : 'Auspicious Child Name Suggestions'}</span>
-                </h2>
-                <span className="print:hidden text-[11px] font-semibold text-stone-500">
-                  {isTa ? 'தேர்ந்தெடுக்க கிளிக் செய்யவும்' : 'Click to test'}
-                </span>
-              </div>
-              <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {childSuggestions.map((s) => (
-                  <button
-                    key={s.name}
-                    type="button"
-                    onClick={() => setChildName(s.name)}
-                    className="text-left p-3 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-amber-400 dark:hover:border-amber-500 bg-[#FFFDF7] dark:bg-stone-900/60 transition-all cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300">{s.name}</span>
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${TONE_BADGE[s.compat.tone]}`}>
-                        {s.compound}/{s.single} • {s.compat.score}%
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-stone-600 dark:text-stone-400 mt-1">
-                      {isTa ? s.meaningTa : s.meaningEn} • {isTa ? s.planet?.ta : s.planet?.en}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          <NumerologyBabyNamingPanel
+            lang={lang}
+            isTa={isTa}
+            numSystem={numSystem}
+            mode={babyMode}
+            setMode={setBabyMode}
+            dob={childDob}
+            setDob={setChildDob}
+            dobTime={childDobTime}
+            setDobTime={setChildDobTime}
+            country={childCountry}
+            setCountry={setChildCountry}
+            stateName={childState}
+            setStateName={setChildState}
+            city={childCity}
+            setCity={setChildCity}
+            lat={childLat}
+            setLat={setChildLat}
+            lon={childLon}
+            setLon={setChildLon}
+            utcOffset={childUtcOffset}
+            onLocationChange={handleBabyLocationChange}
+            manualNakIdx={childManualNakIdx}
+            setManualNakIdx={setChildManualNakIdx}
+            manualPada={childManualPada}
+            setManualPada={setChildManualPada}
+            gender={childGender}
+            setGender={setChildGender}
+            babyName={childName}
+            setBabyName={setChildName}
+            birthProfile={childBirthProfile}
+            onClear={() => {
+              setChildDob('');
+              setChildDobTime('');
+              setChildCity('');
+              setChildLat('');
+              setChildLon('');
+              setChildManualNakIdx(-1);
+              setChildManualPada(1);
+              setChildName('');
+              setChildGender('all');
+              setSelectedClient(null);
+              setClientSearch('');
+            }}
+            DobAndLoShuPanel={DobAndLoShuPanel}
+            VerdictBadge={VerdictBadge}
+            BreakdownChips={BreakdownChips}
+          />
         )}
 
         {/* ================================================================= */}
