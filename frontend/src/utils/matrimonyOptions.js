@@ -568,6 +568,63 @@ export const LANGUAGES_KNOWN_OPTIONS = [
   { value: 'German', en: 'German', ta: 'ஜெர்மன்' },
 ];
 
+export const ASTROLOGER_SPECIALIZATION_OPTIONS = [
+  { value: 'Vedic Astrology', en: 'Vedic Astrology', ta: 'வேத ஜோதிடம்' },
+  { value: 'Thirukanitha Horoscope', en: 'Thirukanitha Horoscope (Jadhagam)', ta: 'திருக்கணித ஜாதகம்' },
+  { value: 'Vakya Panchangam', en: 'Vakya Panchangam', ta: 'வாக்கிய பஞ்சாங்கம்' },
+  { value: 'Marriage Match Making', en: 'Marriage Match Making (Porutham)', ta: 'திருமணப் பொருத்தம்' },
+  { value: 'KP Astrology', en: 'KP Astrology (Krishnamurti Paddhati)', ta: 'கே.பி. ஜோதிடம்' },
+  { value: 'Nadi Astrology', en: 'Nadi Astrology', ta: 'நாடி ஜோதிடம்' },
+  { value: 'Jamakol Prasannam', en: 'Jamakol Prasannam', ta: 'ஜாமக்கோள் பிரசன்னம்' },
+  { value: 'Prasannam (Horary)', en: 'Prasannam / Horary (Ashtamangala)', ta: 'பிரசன்ன ஜோதிடம்' },
+  { value: 'Vastu Shastram', en: 'Vastu Shastram', ta: 'வாஸ்து சாஸ்திரம்' },
+  { value: 'Mana Adi Shastram', en: 'Mana Adi Shastram', ta: 'மனையடி சாஸ்திரம்' },
+  { value: 'Muhurtham & Panchangam', en: 'Muhurtham & Panchangam', ta: 'முகூர்த்தம் & பஞ்சாங்கம்' },
+  { value: 'Numerology', en: 'Numerology (Vedic & Chaldean)', ta: 'எண் கணிதம்' },
+  { value: 'Baby Naming', en: 'Baby Naming (Namakaranam)', ta: 'குழந்தை பெயர் சூட்டல்' },
+  { value: 'Medical Astrology', en: 'Medical Astrology', ta: 'மருத்துவ ஜோதிடம்' },
+  { value: 'Career & Business Guidance', en: 'Career & Business Guidance (D10)', ta: 'தொழில் & வியாபார வழிகாட்டுதல்' },
+  { value: 'Education Guidance', en: 'Education Guidance (D24)', ta: 'கல்வி வழிகாட்டுதல்' },
+  { value: 'Marriage Guidance', en: 'Marriage & Relationship Guidance (D9)', ta: 'திருமண வழிகாட்டுதல்' },
+  { value: 'Pariharam & Vedic Remedies', en: 'Pariharam & Vedic Remedies', ta: 'பரிகாரம் & வழிபாடு' },
+  { value: 'Gemology & Rudraksha', en: 'Gemology & Rudraksha', ta: 'ரத்தினம் & ருத்ராக்ஷம்' },
+  { value: 'Palmistry & Face Reading', en: 'Palmistry & Face Reading', ta: 'கைரேகை & சாமுத்ரிகா' },
+  { value: 'Tarot Reading', en: 'Tarot & Intuitive Reading', ta: 'டாரட் ரீடிங்' },
+  { value: 'Jaimini & Ashtakavarga', en: 'Jaimini & Ashtakavarga', ta: 'ஜைமினி & அஷ்டகவர்க்கம்' },
+];
+
+export const ASTROLOGER_LANGUAGE_OPTIONS = [
+  { value: 'Tamil', en: 'Tamil', ta: 'தமிழ்' },
+  { value: 'English', en: 'English', ta: 'ஆங்கிலம்' },
+  { value: 'Kannada', en: 'Kannada', ta: 'கன்னடம்' },
+  { value: 'Telugu', en: 'Telugu', ta: 'தெலுங்கு' },
+  { value: 'Malayalam', en: 'Malayalam', ta: 'மலையாளம்' },
+  { value: 'Hindi', en: 'Hindi', ta: 'இந்தி' },
+  { value: 'Sanskrit', en: 'Sanskrit', ta: 'சமஸ்கிருதம்' },
+  { value: 'Marathi', en: 'Marathi', ta: 'மராத்தி' },
+  { value: 'Gujarati', en: 'Gujarati', ta: 'குஜராத்தி' },
+  { value: 'Bengali', en: 'Bengali', ta: 'வங்காளம்' },
+  { value: 'Odia', en: 'Odia', ta: 'ஒடியா' },
+  { value: 'Punjabi', en: 'Punjabi', ta: 'பஞ்சாபி' },
+  { value: 'Tulu', en: 'Tulu', ta: 'துளு' },
+  { value: 'Konkani', en: 'Konkani', ta: 'கொங்கணி' },
+  { value: 'Sourashtra', en: 'Sourashtra', ta: 'சௌராஷ்டிரா' },
+  { value: 'Urdu', en: 'Urdu', ta: 'உருது' },
+  { value: 'Marwari', en: 'Marwari', ta: 'மார்வாரி' },
+  { value: 'Assamese', en: 'Assamese', ta: 'அசாமி' },
+];
+
+export const ASTROLOGER_EXPERIENCE_OPTIONS = [
+  { value: '1 – 2 Years', en: '1 – 2 Years', ta: '1 – 2 ஆண்டுகள்' },
+  { value: '3 – 5 Years', en: '3 – 5 Years', ta: '3 – 5 ஆண்டுகள்' },
+  { value: '5+ Years', en: '5+ Years', ta: '5+ ஆண்டுகள்' },
+  { value: '5 – 10 Years', en: '5 – 10 Years', ta: '5 – 10 ஆண்டுகள்' },
+  { value: '10 – 15 Years', en: '10 – 15 Years', ta: '10 – 15 ஆண்டுகள்' },
+  { value: '15 – 20 Years', en: '15 – 20 Years', ta: '15 – 20 ஆண்டுகள்' },
+  { value: '20 – 30 Years', en: '20 – 30 Years', ta: '20 – 30 ஆண்டுகள்' },
+  { value: '30+ Years (Senior Lineage)', en: '30+ Years (Senior / Traditional Lineage)', ta: '30+ ஆண்டுகள் (பாரம்பரியம்)' },
+];
+
 export const HOBBIES_OPTIONS = [
   { value: 'Music', en: 'Music', ta: 'இசை' },
   { value: 'Carnatic / Classical Music', en: 'Carnatic / Classical Music', ta: 'கர்நாடக இசை' },

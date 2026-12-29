@@ -51,6 +51,12 @@ import { useClientBirth, to24HourTime, parse12HourTime } from '../context/Client
 import { DEFAULT_LETTERHEAD_TA, DEFAULT_LETTERHEAD_EN, EMPTY_LETTERHEAD, getInitialLetterhead, hasLetterheadDetails } from '../components/LetterheadBrandingModal';
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
 import { clean10DigitMobile } from '../utils/phoneUtils';
+import { MultiSelectChips, SelectOrOther } from '../components/MatrimonySelectControls';
+import {
+  ASTROLOGER_SPECIALIZATION_OPTIONS,
+  ASTROLOGER_LANGUAGE_OPTIONS,
+  ASTROLOGER_EXPERIENCE_OPTIONS,
+} from '../utils/matrimonyOptions';
 
 const ClientRegistrationReceiptModal = lazyWithRetry(() => import('../components/ClientRegistrationReceiptModal'));
 const TamilPoruthamCard = lazyWithRetry(() => import('../components/TamilPoruthamCard'));
@@ -5056,24 +5062,33 @@ Shubham Bhavatu! 🙏`;
                     <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                       {lang === 'ta' ? 'அனுபவம் (Experience)' : 'Experience'}
                     </label>
-                    <input
-                      type="text"
+                    <SelectOrOther
                       value={profileForm.experience}
-                      onChange={(e) => setProfileForm(prev => ({ ...prev, experience: e.target.value }))}
-                      placeholder="22 Years"
+                      onChange={(val) => setProfileForm(prev => ({ ...prev, experience: val }))}
+                      options={ASTROLOGER_EXPERIENCE_OPTIONS}
+                      lang={lang}
+                      placeholder={lang === 'ta' ? 'அனுபவம் தேர்ந்தெடுக்க...' : 'Select Experience...'}
+                      otherPlaceholder={lang === 'ta' ? 'எ.கா: 22 ஆண்டுகள்' : 'e.g. 22 Years'}
                       className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-xs text-slate-900 dark:text-stone-100 focus:bg-white focus:border-indigo-500 transition-colors"
                     />
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
-                      {lang === 'ta' ? 'பேசும் மொழிகள் (Languages)' : 'Languages Spoken'}
+                      {lang === 'ta' ? 'பேசும் மொழிகள் (பலவற்றைத் தேர்ந்தெடுக்கலாம்)' : 'Languages Spoken (Select multiple from list)'}
+                      {profileForm.languages && (
+                        <span className="ml-1.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                          ({String(profileForm.languages).split(',').map((s) => s.trim()).filter(Boolean).length} {lang === 'ta' ? 'தேர்வு' : 'selected'})
+                        </span>
+                      )}
                     </label>
-                    <input
-                      type="text"
+                    <MultiSelectChips
                       value={profileForm.languages}
-                      onChange={(e) => setProfileForm(prev => ({ ...prev, languages: e.target.value }))}
-                      placeholder="Tamil, English, Hindi"
-                      className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl p-2.5 text-xs text-slate-900 dark:text-stone-100 focus:bg-white focus:border-indigo-500 transition-colors"
+                      onChange={(val) => setProfileForm(prev => ({ ...prev, languages: val }))}
+                      options={ASTROLOGER_LANGUAGE_OPTIONS}
+                      lang={lang}
+                      accent="emerald"
+                      compact
+                      customPlaceholder={lang === 'ta' ? 'மற்ற மொழி சேர்...' : 'Add another language...'}
                     />
                   </div>
                 </div>
@@ -5167,43 +5182,30 @@ Shubham Bhavatu! 🙏`;
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1.5">
-                    {lang === 'ta' ? 'சிறப்புப் பிரிவுகள் (Specializations)' : 'Astrology Specializations'}
+                    {lang === 'ta' ? 'சிறப்புப் பிரிவுகள் (பலவற்றைத் தேர்ந்தெடுக்கலாம்)' : 'Astrology Specializations (Select multiple from list)'}
+                    {Array.isArray(profileForm.specializations) && profileForm.specializations.length > 0 && (
+                      <span className="ml-1.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-400">
+                        ({profileForm.specializations.length} {lang === 'ta' ? 'தேர்வு' : 'selected'})
+                      </span>
+                    )}
                   </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      'Thirukanitha Horoscope',
-                      'Marriage Match Making',
-                      'Prasannam (Horary)',
-                      'Numerology',
-                      'Medical Astrology',
-                      'Baby Naming',
-                      'Muhurtham & Vastu'
-                    ].map((spec) => {
-                      const active = (profileForm.specializations || []).includes(spec);
-                      return (
-                        <button
-                          key={spec}
-                          type="button"
-                          onClick={() =>
-                            setProfileForm((prev) => {
-                              const cur = prev.specializations || [];
-                              return {
-                                ...prev,
-                                specializations: active ? cur.filter((s) => s !== spec) : [...cur, spec]
-                              };
-                            })
-                          }
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-indigo-600 text-white border-indigo-600'
-                              : 'bg-slate-50 dark:bg-stone-900 text-slate-600 dark:text-stone-300 border-slate-200 dark:border-stone-700'
-                          }`}
-                        >
-                          {spec}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <MultiSelectChips
+                    value={profileForm.specializations || []}
+                    onChange={(val) =>
+                      setProfileForm((prev) => ({
+                        ...prev,
+                        specializations: String(val || '')
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      }))
+                    }
+                    options={ASTROLOGER_SPECIALIZATION_OPTIONS}
+                    lang={lang}
+                    accent="indigo"
+                    compact
+                    customPlaceholder={lang === 'ta' ? 'மற்ற சிறப்புத் துறை சேர்...' : 'Add another specialization...'}
+                  />
                 </div>
               </div>
             </div>

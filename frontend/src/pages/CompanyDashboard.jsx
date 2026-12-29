@@ -20,6 +20,12 @@ import {
   DataBackupExportPanel
 } from '../components/AdminOperationsPanels';
 import { useClientBirth } from '../context/ClientBirthContext';
+import { MultiSelectChips, SelectOrOther } from '../components/MatrimonySelectControls';
+import {
+  ASTROLOGER_SPECIALIZATION_OPTIONS,
+  ASTROLOGER_LANGUAGE_OPTIONS,
+  ASTROLOGER_EXPERIENCE_OPTIONS,
+} from '../utils/matrimonyOptions';
 
 const HoroscopeHub = lazyWithRetry(() => import('../components/HoroscopeHub'));
 const FeedbackDesk = lazyWithRetry(() => import('../components/FeedbackDesk'));
@@ -141,9 +147,11 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
     country: 'India',
     lat: null,
     lon: null,
-    specializations: 'Vedic Astrology',
+    specializations: 'Vedic Astrology, Marriage Match Making',
     experience: '5+ Years',
     languages: 'English, Tamil',
+    bio: '',
+    gstNumber: '',
     dob: '',
     dobTime: '',
     dobPlace: '',
@@ -489,9 +497,11 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
       country: 'India',
       lat: null,
       lon: null,
-      specializations: 'Vedic Astrology, Matchmaking',
+      specializations: 'Vedic Astrology, Marriage Match Making',
       experience: '5+ Years',
       languages: 'English, Tamil',
+      bio: '',
+      gstNumber: '',
       dob: '',
       dobTime: '',
       dobPlace: '',
@@ -522,6 +532,8 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           specializations: registerForm.specializations,
           experience: registerForm.experience,
           languages: registerForm.languages,
+          bio: registerForm.bio,
+          gstNumber: registerForm.type === 'company' ? registerForm.gstNumber : '',
         });
         if (res?.astrologer) {
           setAstrologers((prev) => [res.astrologer, ...prev]);
@@ -3899,7 +3911,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           {/* SUPER ADMIN DIRECT REGISTRATION MODAL (ASTROLOGER / CLIENT) + CREDENTIALS SHARE */}
           {registerModalRole && (
             <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-              <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4 text-xs">
+              <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl space-y-4 text-xs">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-stone-800 pb-2.5">
                   <h3 className="font-black text-sm text-slate-900 dark:text-stone-100 flex items-center gap-2">
                     <UserPlus className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -4115,53 +4127,91 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           </div>
                         </div>
 
-                        <div>
-                          <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">
-                            {registerForm.type === 'company' ? 'Firm / Centre Name *' : 'Astrologer Full Name *'}
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            placeholder={registerForm.type === 'company' ? 'e.g. Sri Balaji Jothidalayam' : 'e.g. Murugan S'}
-                            value={registerForm.name}
-                            onChange={(e) => setRegisterForm({ ...registerForm, name: e.target.value })}
-                            className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
-                          />
-                        </div>
-
-                        {registerForm.type === 'company' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
-                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Contact Person</label>
-                            <input
-                              type="text"
-                              placeholder="Primary contact name"
-                              value={registerForm.contactPerson}
-                              onChange={(e) => setRegisterForm({ ...registerForm, contactPerson: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
-                            />
-                          </div>
-                        )}
-
-                        <div>
-                          <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Login Password *</label>
-                          <div className="flex gap-2">
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">
+                              {registerForm.type === 'company' ? 'Firm / Centre Name *' : 'Astrologer Full Name *'}
+                            </label>
                             <input
                               type="text"
                               required
-                              minLength={4}
-                              value={registerForm.password}
-                              onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
-                              className="flex-1 bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-mono"
+                              placeholder={registerForm.type === 'company' ? 'e.g. Sri Balaji Jothidalayam' : 'e.g. Murugan S'}
+                              value={registerForm.name}
+                              onChange={(e) => setRegisterForm({ ...registerForm, name: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
                             />
-                            <button
-                              type="button"
-                              onClick={() => setRegisterForm({ ...registerForm, password: generateStrongPassword() })}
-                              title="Generate Password"
-                              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 font-bold cursor-pointer"
-                            >
-                              <RefreshCw className="w-3.5 h-3.5" />
-                              <span>Auto</span>
-                            </button>
+                          </div>
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Email Address (Optional)</label>
+                            <input
+                              type="email"
+                              placeholder="e.g. astrologer@example.com"
+                              value={registerForm.email}
+                              onChange={(e) => setRegisterForm({ ...registerForm, email: e.target.value })}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                        </div>
+
+                        {registerForm.type === 'company' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Contact Person / Lead Astrologer</label>
+                              <input
+                                type="text"
+                                placeholder="Primary contact name"
+                                value={registerForm.contactPerson}
+                                onChange={(e) => setRegisterForm({ ...registerForm, contactPerson: e.target.value })}
+                                className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">GSTIN / Registration No. (Optional)</label>
+                              <input
+                                type="text"
+                                placeholder="e.g. 33ABCDE1234F1Z5"
+                                value={registerForm.gstNumber}
+                                onChange={(e) => setRegisterForm({ ...registerForm, gstNumber: e.target.value.toUpperCase() })}
+                                className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-mono"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Experience</label>
+                            <SelectOrOther
+                              value={registerForm.experience}
+                              onChange={(val) => setRegisterForm({ ...registerForm, experience: val })}
+                              options={ASTROLOGER_EXPERIENCE_OPTIONS}
+                              lang={lang}
+                              placeholder={tr('Select Experience...', 'அனுபவம் தேர்ந்தெடுக்க...')}
+                              otherPlaceholder={tr('e.g. 12 Years', 'எ.கா: 12 ஆண்டுகள்')}
+                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Login Password *</label>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                required
+                                minLength={4}
+                                value={registerForm.password}
+                                onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
+                                className="flex-1 min-w-0 bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-mono"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setRegisterForm({ ...registerForm, password: generateStrongPassword() })}
+                                title="Generate Password"
+                                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 font-bold cursor-pointer shrink-0"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                                <span>Auto</span>
+                              </button>
+                            </div>
                           </div>
                         </div>
 
@@ -4205,25 +4255,55 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           />
                         </Suspense>
 
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <div>
-                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Specializations</label>
-                            <input
-                              type="text"
-                              value={registerForm.specializations}
-                              onChange={(e) => setRegisterForm({ ...registerForm, specializations: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Languages</label>
-                            <input
-                              type="text"
-                              value={registerForm.languages}
-                              onChange={(e) => setRegisterForm({ ...registerForm, languages: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
-                            />
-                          </div>
+                        <div>
+                          <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">
+                            {tr('Specializations (Select multiple from list)', 'சிறப்புத் துறைகள் (பலவற்றைத் தேர்ந்தெடுக்கலாம்)')}
+                            {registerForm.specializations && (
+                              <span className="ml-1.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                                ({String(registerForm.specializations).split(',').map((s) => s.trim()).filter(Boolean).length} {tr('selected', 'தேர்வு')})
+                              </span>
+                            )}
+                          </label>
+                          <MultiSelectChips
+                            value={registerForm.specializations}
+                            onChange={(val) => setRegisterForm((prev) => ({ ...prev, specializations: val }))}
+                            options={ASTROLOGER_SPECIALIZATION_OPTIONS}
+                            lang={lang}
+                            accent="amber"
+                            compact
+                            customPlaceholder={tr('Add another specialization...', 'மற்ற சிறப்புத் துறை சேர்...')}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">
+                            {tr('Languages Spoken (Select multiple from list)', 'பேசும் மொழிகள் (பலவற்றைத் தேர்ந்தெடுக்கலாம்)')}
+                            {registerForm.languages && (
+                              <span className="ml-1.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-400">
+                                ({String(registerForm.languages).split(',').map((s) => s.trim()).filter(Boolean).length} {tr('selected', 'தேர்வு')})
+                              </span>
+                            )}
+                          </label>
+                          <MultiSelectChips
+                            value={registerForm.languages}
+                            onChange={(val) => setRegisterForm((prev) => ({ ...prev, languages: val }))}
+                            options={ASTROLOGER_LANGUAGE_OPTIONS}
+                            lang={lang}
+                            accent="indigo"
+                            compact
+                            customPlaceholder={tr('Add another language...', 'மற்ற மொழி சேர்...')}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Professional Bio (Optional)</label>
+                          <textarea
+                            rows={2}
+                            placeholder="Lineage, astrological certifications, practice background..."
+                            value={registerForm.bio}
+                            onChange={(e) => setRegisterForm({ ...registerForm, bio: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                          />
                         </div>
                       </>
                     ) : (

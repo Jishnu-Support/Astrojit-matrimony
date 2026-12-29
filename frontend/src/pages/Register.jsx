@@ -23,6 +23,12 @@ import Logo from '../components/Logo';
 import LocationHierarchyInput from '../components/LocationHierarchyInput';
 import OtpMobileInput from '../components/OtpMobileInput';
 import LegalPolicyModal from '../components/LegalPolicyModal';
+import { MultiSelectChips, SelectOrOther } from '../components/MatrimonySelectControls';
+import {
+  ASTROLOGER_SPECIALIZATION_OPTIONS,
+  ASTROLOGER_LANGUAGE_OPTIONS,
+  ASTROLOGER_EXPERIENCE_OPTIONS,
+} from '../utils/matrimonyOptions';
 
 export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
   const { registerClient, registerAstrologer, registerVendor } = useAuth();
@@ -45,6 +51,11 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
   const [state, setState] = useState('Tamil Nadu');
   const [city, setCity] = useState('');
   const [coords, setCoords] = useState(null);
+
+  // Astrologer multi-select & select-list state
+  const [astroSpecializations, setAstroSpecializations] = useState('Vedic Astrology, Marriage Match Making');
+  const [astroLanguages, setAstroLanguages] = useState('Tamil, English');
+  const [astroExperience, setAstroExperience] = useState('5+ Years');
 
   const roleMeta = {
     client: {
@@ -154,9 +165,9 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
       state,
       city: city.trim(),
       address: formData.get('address'),
-      specializations: formData.get('specializations'),
-      experience: formData.get('experience'),
-      languages: formData.get('languages'),
+      specializations: astroSpecializations || formData.get('specializations') || 'Vedic Astrology',
+      experience: astroExperience || formData.get('experience') || '5+ Years',
+      languages: astroLanguages || formData.get('languages') || 'Tamil, English',
       bio: formData.get('bio'),
       gstNumber: astroType === 'company' ? formData.get('gstNumber') : undefined,
     };
@@ -542,10 +553,12 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
               ) : (
                 <div>
                   <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">Experience</label>
-                  <input
-                    type="text"
-                    name="experience"
-                    placeholder="e.g. 15+ Years"
+                  <SelectOrOther
+                    value={astroExperience}
+                    onChange={setAstroExperience}
+                    options={ASTROLOGER_EXPERIENCE_OPTIONS}
+                    placeholder="Select Experience..."
+                    otherPlaceholder="e.g. 15+ Years"
                     className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
@@ -580,25 +593,43 @@ export default function Register({ defaultRole = 'client', onSwitchToLogin }) {
               />
             </div>
 
-            {/* Specializations & Languages */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {/* Specializations & Languages (Multi-Select from List) */}
+            <div className="space-y-2.5">
               <div>
-                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">Specializations</label>
-                <input
-                  type="text"
-                  name="specializations"
-                  placeholder="e.g. Vedic, Kundli, Vastu, KP"
-                  className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
+                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
+                  Specializations (Select multiple from list)
+                  {astroSpecializations && (
+                    <span className="ml-1.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-400">
+                      ({astroSpecializations.split(',').map((s) => s.trim()).filter(Boolean).length} selected)
+                    </span>
+                  )}
+                </label>
+                <MultiSelectChips
+                  value={astroSpecializations}
+                  onChange={setAstroSpecializations}
+                  options={ASTROLOGER_SPECIALIZATION_OPTIONS}
+                  accent="indigo"
+                  compact
+                  customPlaceholder="Add another specialization..."
                 />
               </div>
 
               <div>
-                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">Languages</label>
-                <input
-                  type="text"
-                  name="languages"
-                  placeholder="e.g. Tamil, English, Hindi"
-                  className="w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
+                <label className="text-slate-700 dark:text-stone-300 font-bold block mb-1">
+                  Languages Spoken (Select multiple from list)
+                  {astroLanguages && (
+                    <span className="ml-1.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                      ({astroLanguages.split(',').map((s) => s.trim()).filter(Boolean).length} selected)
+                    </span>
+                  )}
+                </label>
+                <MultiSelectChips
+                  value={astroLanguages}
+                  onChange={setAstroLanguages}
+                  options={ASTROLOGER_LANGUAGE_OPTIONS}
+                  accent="emerald"
+                  compact
+                  customPlaceholder="Add another language..."
                 />
               </div>
             </div>
