@@ -114,6 +114,17 @@ export default function DailyRasiPalanView() {
 
   const activeRasi = dayData?.rasis?.[selectedRasiIdx] || dayData?.rasis?.[0];
   const activeNak = dayData?.nakshatras?.[selectedNakIdx] || dayData?.nakshatras?.[0];
+
+  // Auto-sync selected Rasi to the new day's Chandrashtamam Rasi when switching Yesterday/Today/Tomorrow (#47)
+  const prevChIdxRef = React.useRef(null);
+  useEffect(() => {
+    const newChIdx = dayData?.chandrashtamaRasiIdx;
+    if (typeof newChIdx !== 'number') return;
+    if (prevChIdxRef.current === null || selectedRasiIdx === prevChIdxRef.current) {
+      setSelectedRasiIdx(newChIdx);
+    }
+    prevChIdxRef.current = newChIdx;
+  }, [dayData?.chandrashtamaRasiIdx, selectedDate]);
   const localizedDate = useMemo(() => formatLocalizedDate(selectedDate, lang), [selectedDate, lang]);
 
   const getRasiLabel = (idx) => RASI_NAMES_6[idx]?.[lang] || RASI_NAMES_6[idx]?.en || '';
@@ -337,6 +348,10 @@ export default function DailyRasiPalanView() {
                 onClick={() => {
                   setSelectedRasiIdx(chIdx);
                   setViewMode('rasi');
+                  setTimeout(() => {
+                    const el = document.getElementById('daily-rasi-palan-print-area');
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 80);
                 }}
                 className="shrink-0 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-xs cursor-pointer transition-colors"
               >
@@ -388,7 +403,13 @@ export default function DailyRasiPalanView() {
             <button
               key={r.key}
               type="button"
-              onClick={() => setSelectedRasiIdx(r.index)}
+              onClick={() => {
+                setSelectedRasiIdx(r.index);
+                setTimeout(() => {
+                  const el = document.getElementById('daily-rasi-palan-print-area');
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 60);
+              }}
               className={`relative p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col items-center text-center group ${
                 isSelected
                   ? 'bg-gradient-to-b from-amber-50 to-amber-100/80 dark:from-amber-950/50 dark:to-[#241913] border-amber-500 shadow-md ring-2 ring-amber-400/40 scale-[1.02]'

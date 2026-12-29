@@ -39,9 +39,18 @@ export async function printElementById(elementId, customTitle = 'Astrojit_Docume
     try {
       await API.consumePrintQuota(printType, customTitle);
     } catch (err) {
-      const msg = err?.message || 'Monthly print limit reached on your current subscription plan. Please upgrade.';
-      window.alert(msg);
-      return;
+      const msg = String(err?.message || '');
+      // Only block printing on explicit subscription quota/plan errors; never block on network timeouts!
+      const isQuotaRejection = /limit|quota|upgrade|plan|expired|subscription|403|429/i.test(msg);
+      if (isQuotaRejection) {
+        const errText = msg || 'Monthly print limit reached on your current subscription plan. Please upgrade.';
+        try {
+          window.dispatchEvent(new CustomEvent('astrojit-print-error', { detail: { message: errText, isQuota: true } }));
+        } catch {}
+        window.alert(errText);
+        return { ok: false, error: errText, isQuota: true };
+      }
+      console.warn('Print quota check skipped due to transient network error:', msg);
     }
   }
 
@@ -273,13 +282,15 @@ export async function printElementById(elementId, customTitle = 'Astrojit_Docume
       document.title = prevTitle;
     };
 
-    // Native Android Capacitor bridge: send isolated HTML directly to AndroidPrint.printHtml
-    // (iframeDoc.open() resets iframe.contentWindow.print in Android WebView, so call bridge directly!)
+    // Native Android Capacitor bridge: send isolated HTML directly to AndroidPrint (Download PDF or PrintManager)
     if (window.AndroidPrint && typeof window.AndroidPrint.printHtml === 'function') {
       try {
         const html = `<!DOCTYPE html>${iframeDoc.documentElement.outerHTML}`;
-        if (typeof window.__ASTROJIT_PRINT_HTML__ === 'function') {
-          window.__ASTROJIT_PRINT_HTML__(safeTitle, html);
+        const nativeMode = options.mode === 'download' ? 'download' : 'print';
+        if (nativeMode === 'download' && typeof window.__ASTROJIT_DOWNLOAD_PDF__ === 'function') {
+          window.__ASTROJIT_DOWNLOAD_PDF__(safeTitle, html);
+        } else if (typeof window.__ASTROJIT_PRINT_HTML__ === 'function') {
+          window.__ASTROJIT_PRINT_HTML__(safeTitle, html, nativeMode);
         } else {
           window.AndroidPrint.printHtml(safeTitle, html);
         }
@@ -314,35 +325,40 @@ export async function printElementById(elementId, customTitle = 'Astrojit_Docume
       ? iframeDoc.fonts.ready.catch(() => {})
       : Promise.resolve();
 
-  let printed = false;
-  const runOnce = () => {
-    if (printed) return;
-    printed = true;
-    setTimeout(triggerPrint, 200);
-  };
+  return new Promise((resolveDone) => {
+    let printed = false;
+    const runOnce = () => {
+      if (printed) return;
+      printed = true;
+      setTimeout(() => {
+        triggerPrint();
+        resolveDone({ ok: true });
+      }, 200);
+    };
 
-  if (pendingImages.length === 0 && pendingLinks.length === 0) {
-    fontsReady.then(runOnce);
-    setTimeout(runOnce, 600);
-  } else {
-    const waiters = [
-      fontsReady,
-      ...pendingImages.map(
-        (img) =>
-          new Promise((resolve) => {
-            img.addEventListener('load', resolve, { once: true });
-            img.addEventListener('error', resolve, { once: true });
-          })
-      ),
-      ...pendingLinks.map(
-        (link) =>
-          new Promise((resolve) => {
-            link.addEventListener('load', resolve, { once: true });
-            link.addEventListener('error', resolve, { once: true });
-          })
-      ),
-    ];
-    Promise.all(waiters).then(runOnce);
-    setTimeout(runOnce, 2000);
-  }
+    if (pendingImages.length === 0 && pendingLinks.length === 0) {
+      fontsReady.then(runOnce);
+      setTimeout(runOnce, 600);
+    } else {
+      const waiters = [
+        fontsReady,
+        ...pendingImages.map(
+          (img) =>
+            new Promise((resolve) => {
+              img.addEventListener('load', resolve, { once: true });
+              img.addEventListener('error', resolve, { once: true });
+            })
+        ),
+        ...pendingLinks.map(
+          (link) =>
+            new Promise((resolve) => {
+              link.addEventListener('load', resolve, { once: true });
+              link.addEventListener('error', resolve, { once: true });
+            })
+        ),
+      ];
+      Promise.all(waiters).then(runOnce);
+      setTimeout(runOnce, 2000);
+    }
+  });
 }

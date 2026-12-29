@@ -1,0 +1,471 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@source "../../../frontend/src";
+
+:root {
+  --astro-maroon: #7A1A22;
+  --astro-maroon-dark: #561016;
+  --astro-saffron: #E07A16;
+  --astro-gold: #D9A94E;
+  --astro-cream: #FDF8F0;
+  --astro-border: #EFE2C6;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--astro-cream);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Tamil", "Noto Sans Kannada", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Bengali", sans-serif;
+  overscroll-behavior-y: none;
+  color: #291815;
+}
+
+/* Hide scrollbars on native horizontal carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Elevated, attractive mobile card surfaces */
+.app-card {
+  background: #FFFFFF;
+  border: 1px solid #EFE2C6;
+  border-radius: 20px;
+  box-shadow: 0 3px 14px rgba(122, 26, 34, 0.055), 0 1px 2px rgba(122, 26, 34, 0.03);
+}
+
+.app-card-warm {
+  background: linear-gradient(145deg, #FFFDF8 0%, #FDF2DC 100%);
+  border: 1px solid #EAD3A5;
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgba(180, 83, 9, 0.07);
+}
+
+.feature-tile {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFFDF9 100%);
+  border: 1px solid #EFE2C6;
+  border-radius: 20px;
+  box-shadow: 0 4px 14px rgba(122, 26, 34, 0.055), 0 1px 2px rgba(217, 169, 78, 0.14);
+  transition: transform 0.14s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.feature-tile:active {
+  transform: scale(0.965);
+  border-color: rgba(122, 26, 34, 0.45);
+  box-shadow: 0 2px 6px rgba(122, 26, 34, 0.08);
+}
+
+.hero-maroon-card {
+  background: radial-gradient(circle at 85% 15%, rgba(217, 169, 78, 0.30) 0%, transparent 55%),
+              linear-gradient(135deg, #7A1A22 0%, #581017 100%);
+  border-radius: 24px;
+  box-shadow: 0 10px 24px rgba(122, 26, 34, 0.24);
+}
+
+/* Floating glass bottom navigation dock */
+.floating-nav-dock {
+  background: rgba(255, 253, 249, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(233, 200, 132, 0.75);
+  box-shadow: 0 10px 30px rgba(74, 20, 25, 0.14), 0 2px 8px rgba(122, 26, 34, 0.08);
+}
+
+.tap-scale {
+  transition: transform 0.13s ease, opacity 0.13s ease;
+}
+.tap-scale:active {
+  transform: scale(0.96);
+}
+
+@keyframes slideUpSheet {
+  from { transform: translateY(100%); opacity: 0.75; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.sheet-enter {
+  animation: slideUpSheet 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fadeInSoft {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.screen-enter {
+  animation: fadeInSoft 0.22s ease-out forwards;
+}
+
+/* Bottom safe padding so content never hides behind floating bottom dock */
+.mobile-content-pad {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Unified Astrojit Mobile App Surface for all standalone & embedded modules */
+.mobile-module-surface {
+  background: transparent;
+  width: 100%;
+  overflow-x: clip;
+}
+
+.mobile-module-surface input,
+.mobile-module-surface select,
+.mobile-module-surface textarea {
+  border-radius: 14px;
+}
+
+.mobile-module-surface table {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+/* Hide redundant desktop dashboard hero header & horizontal web tab strip when embedded inside native MobileShell */
+.mobile-embedded-module > div > div:first-child:has(button[class*="whitespace-nowrap"]),
+.mobile-embedded-module > div > div.rounded-3xl:first-child {
+  display: none !important;
+}
+
+/* Single-section focus mode for ThirukanithaHoroscopeView inside mobile pill bar */
+.horoscope-single-section [id^="horoscope-section-"] {
+  display: none !important;
+}
+/* Hide redundant internal "Jump to Section / Expand All / Collapse All" toolbar in single-section mode */
+.horoscope-single-section div:has(> select):has(option[value="1"]),
+.horoscope-single-section div:has(> div > select):has(button[title*="Birth"], button:nth-child(2)) > div:has(select) {
+  display: none !important;
+}
+.horoscope-hide-jump-bar > div > div > div:has(select):first-of-type {
+  display: none !important;
+}
+.horoscope-single-section[data-sec="1"] #horoscope-section-1,
+.horoscope-single-section[data-sec="2"] #horoscope-section-2,
+.horoscope-single-section[data-sec="3"] #horoscope-section-3,
+.horoscope-single-section[data-sec="4"] #horoscope-section-4,
+.horoscope-single-section[data-sec="5"] #horoscope-section-5,
+.horoscope-single-section[data-sec="6"] #horoscope-section-6,
+.horoscope-single-section[data-sec="7"] #horoscope-section-7,
+.horoscope-single-section[data-sec="8"] #horoscope-section-8,
+.horoscope-single-section[data-sec="9"] #horoscope-section-9,
+.horoscope-single-section[data-sec="10"] #horoscope-section-10,
+.horoscope-single-section[data-sec="11"] #horoscope-section-11,
+.horoscope-single-section[data-sec="12"] #horoscope-section-12,
+.horoscope-single-section[data-sec="13"] #horoscope-section-13,
+.horoscope-single-section[data-sec="14"] #horoscope-section-14,
+.horoscope-single-section[data-sec="15"] #horoscope-section-15,
+.horoscope-single-section[data-sec="16"] #horoscope-section-16,
+.horoscope-single-section[data-sec="17"] #horoscope-section-17,
+.horoscope-single-section[data-sec="18"] #horoscope-section-18,
+.horoscope-single-section[data-sec="19"] #horoscope-section-19,
+.horoscope-single-section[data-sec="20"] #horoscope-section-20,
+.horoscope-single-section[data-sec="21"] #horoscope-section-21,
+.horoscope-single-section[data-sec="22"] #horoscope-section-22 {
+  display: block !important;
+}
+
+/* =========================================================
+   PROFESSIONAL HIGH-CONTRAST DARK THEME (html.dark)
+   ========================================================= */
+html.dark,
+html.dark body {
+  background-color: #0E1117 !important;
+  color: #F2F5FA !important;
+}
+
+html.dark .bg-\[\#FDF8F0\],
+html.dark .bg-\[\#FAF6EE\],
+html.dark .bg-\[\#FFFDF8\],
+html.dark .bg-\[\#FBF8F1\],
+html.dark .bg-stone-50,
+html.dark .bg-slate-50 {
+  background-color: #131822 !important;
+}
+
+html.dark .bg-\[\#FDF8F0\]\/95 {
+  background-color: rgba(14, 17, 23, 0.96) !important;
+}
+
+html.dark .app-card,
+html.dark .feature-tile {
+  background: linear-gradient(180deg, #181E29 0%, #141923 100%) !important;
+  border-color: #2A3446 !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42) !important;
+}
+
+html.dark .app-card-warm {
+  background: linear-gradient(145deg, #1E2430 0%, #171C26 100%) !important;
+  border-color: #3B3328 !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42) !important;
+}
+
+html.dark .floating-nav-dock {
+  background: rgba(20, 25, 35, 0.96) !important;
+  border-color: rgba(217, 169, 78, 0.38) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65) !important;
+}
+
+html.dark aside {
+  background-color: #131822 !important;
+  color: #F2F5FA !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80 {
+  background-color: #181E29 !important;
+}
+
+html.dark .bg-\[\#FFF8EB\],
+html.dark .bg-\[\#FFF5DF\],
+html.dark .bg-\[\#F5EBD7\],
+html.dark .bg-amber-50,
+html.dark .bg-stone-100,
+html.dark .bg-slate-100 {
+  background-color: #202836 !important;
+}
+
+html.dark .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-red-50 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+
+html.dark .border-\[\#EFE2C6\],
+html.dark .border-\[\#E7DAC3\],
+html.dark .border-\[\#EAE0CC\],
+html.dark .border-\[\#EBD5A7\],
+html.dark .border-\[\#E8CFA0\],
+html.dark .border-\[\#E5C178\],
+html.dark .border-stone-200,
+html.dark .border-slate-200,
+html.dark .border-amber-200 {
+  border-color: #2D374A !important;
+}
+
+html.dark .text-stone-900,
+html.dark .text-stone-800,
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-\[\#4A1419\],
+html.dark .text-\[\#3D1216\] {
+  color: #F3F6FC !important;
+}
+
+html.dark .text-stone-700,
+html.dark .text-stone-600,
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #C7D1E0 !important;
+}
+
+html.dark .text-stone-500,
+html.dark .text-slate-500 {
+  color: #97A4B9 !important;
+}
+
+html.dark .text-\[\#7A1A22\] {
+  color: #F5CA78 !important;
+}
+
+/* Preserve crisp dark-maroon contrast on warm golden sunrise headers in dark mode */
+html.dark [style*="FCE7BA"] .text-\[\#4A1419\],
+html.dark [style*="FCE7BA"] .text-\[\#3D1216\],
+html.dark [style*="FAD598"] .text-\[\#4A1419\] {
+  color: #4A1419 !important;
+}
+html.dark [style*="FCE7BA"] .text-\[\#7A1A22\],
+html.dark [style*="FAD598"] .text-\[\#7A1A22\] {
+  color: #7A1A22 !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #111620 !important;
+  color: #F3F6FC !important;
+  border-color: #334057 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #7C8AA3 !important;
+}
+
+html.dark table th {
+  background-color: #1E2635 !important;
+  color: #F3F6FC !important;
+}
+
+html.dark table td {
+  color: #D8E0EC !important;
+  border-color: #263042 !important;
+}
+
+/* Keep Divisional Charts (D1-D60), Sarvashtakavarga, Mahadasha & Numerology strictly inside card margins on mobile */
+#horoscope-section-2,
+#horoscope-section-4,
+#horoscope-section-8,
+#printable-numerology {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+#horoscope-section-2 .grid.grid-cols-4,
+#horoscope-section-8 .grid.grid-cols-4,
+.mobile-module-surface .grid.grid-cols-4 {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  aspect-ratio: auto !important;
+  grid-auto-rows: minmax(76px, auto) !important;
+  box-sizing: border-box !important;
+}
+
+#horoscope-section-2 .grid.grid-cols-4 > div,
+#horoscope-section-8 .grid.grid-cols-4 > div,
+.mobile-module-surface .grid.grid-cols-4 > div {
+  min-width: 0 !important;
+  min-height: 76px;
+  height: auto !important;
+  padding: 3px !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  word-break: break-word;
+  line-height: 1.18 !important;
+  font-size: 9.5px;
+}
+
+/* Keep all cards, charts, SVGs & wrappers strictly within mobile viewport margins */
+.mobile-module-surface > *,
+.mobile-module-surface section,
+.mobile-module-surface .rounded-2xl,
+.mobile-module-surface .rounded-3xl {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.mobile-module-surface svg {
+  max-width: 100%;
+  height: auto;
+}
+
+#horoscope-section-2 .truncate,
+#horoscope-section-4 .truncate {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+#horoscope-section-4 {
+  line-height: 1.45;
+}
+
+#horoscope-section-4 button,
+#horoscope-section-4 .flex {
+  flex-wrap: wrap;
+}
+
+/* Keep Numerology Business Title Compare menu cleanly inside mobile viewport (#24) */
+#printable-numerology > div,
+#printable-numerology .flex {
+  max-width: 100%;
+}
+
+/* Hide redundant mandatory asterisks on Country/State/City in Horoscope Intake to match website (#52) */
+.horoscope-optional-location label span.text-red-500,
+.horoscope-optional-location label span.text-rose-500,
+.horoscope-optional-location label span.text-red-600 {
+  display: none !important;
+}
+
+/* Indic-Safe Anti-Overlap Layout & Typography Rules (Tamil, Kannada, Hindi, Telugu, Bengali) */
+html[data-lang]:not([data-lang="en"]) body {
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+html[data-lang]:not([data-lang="en"]) .leading-none {
+  line-height: 1.3 !important;
+}
+
+html[data-lang]:not([data-lang="en"]) .leading-tight {
+  line-height: 1.38 !important;
+}
+
+html[data-lang]:not([data-lang="en"]) button,
+html[data-lang]:not([data-lang="en"]) h1,
+html[data-lang]:not([data-lang="en"]) h2,
+html[data-lang]:not([data-lang="en"]) h3,
+html[data-lang]:not([data-lang="en"]) h4,
+html[data-lang]:not([data-lang="en"]) label,
+html[data-lang]:not([data-lang="en"]) p,
+html[data-lang]:not([data-lang="en"]) th,
+html[data-lang]:not([data-lang="en"]) td {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+html[data-lang]:not([data-lang="en"]) .feature-tile {
+  min-height: 152px;
+  gap: 0.35rem;
+}
+
+html[data-lang]:not([data-lang="en"]) .feature-tile .line-clamp-2 {
+  -webkit-line-clamp: 3;
+}
+
+html[data-lang]:not([data-lang="en"]) .mobile-module-surface button {
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+  line-height: 1.32;
+}
+
+html[data-lang]:not([data-lang="en"]) .mobile-module-surface .flex.items-center.justify-between {
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+html[data-lang]:not([data-lang="en"]) .mobile-module-surface table {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+html[data-lang]:not([data-lang="en"]) .mobile-module-surface th,
+html[data-lang]:not([data-lang="en"]) .mobile-module-surface td {
+  white-space: normal;
+  min-width: 72px;
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
+/* Clean Print Media Rules: hide all mobile app chrome when printing PDFs */
+@media print {
+  header,
+  nav,
+  .floating-nav-dock,
+  .mobile-no-print {
+    display: none !important;
+  }
+  .mobile-content-pad {
+    padding-bottom: 0 !important;
+  }
+  body, html {
+    background: #FFFFFF !important;
+  }
+}

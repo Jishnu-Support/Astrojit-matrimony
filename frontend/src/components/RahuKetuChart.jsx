@@ -77,10 +77,10 @@ export default function RahuKetuChart({ matchReport }) {
       <div className="bg-white dark:bg-[#1E1815] border-2 border-stone-800 rounded-none overflow-hidden shadow-xs">
         {/* Top Header */}
         <div className={`p-2 font-black text-xs sm:text-sm text-center flex items-center justify-between border-b-2 border-stone-800 ${
-          isGroom ? 'bg-teal-50 dark:bg-teal-950/35 text-teal-950 dark:text-teal-200' : 'bg-purple-50 dark:bg-purple-950/35 text-purple-950 dark:text-purple-200'
+          isGroom ? 'bg-amber-50 dark:bg-amber-950/35 text-[#7A1A22] dark:text-amber-200' : 'bg-rose-50 dark:bg-rose-950/35 text-[#7A1A22] dark:text-rose-200'
         }`}>
           <span className="flex items-center gap-1.5 font-bold">
-            <Compass className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+            <Compass className="w-4 h-4 text-[#7A1A22] dark:text-amber-400" />
             {title} ({person.name || (isGroom ? 'Groom' : 'Bride')})
           </span>
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white dark:bg-[#1E1815] border border-stone-300 dark:border-stone-600">
@@ -150,12 +150,12 @@ export default function RahuKetuChart({ matchReport }) {
                         return (
                           <span
                             key={oIdx}
-                            className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-black text-[9.5px] bg-teal-700 text-white shadow-2xs"
+                            className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-black text-[9.5px] bg-[#7A1A22] text-amber-100 shadow-2xs"
                             title={`Rahu in ${signName} (${occ.houseFromLagna}th house from Lagna)`}
                           >
-                            <Zap className="w-2.5 h-2.5" />
+                            <Zap className="w-2.5 h-2.5 text-amber-300" />
                             {isTa ? 'ராகு' : 'Rahu'}
-                            <span className="text-[8px] bg-white dark:bg-[#1E1815] text-teal-900 dark:text-teal-300 px-1 rounded-xs font-bold">
+                            <span className="text-[8px] bg-amber-100 text-[#7A1A22] px-1 rounded-xs font-bold">
                               {occ.houseFromLagna}
                             </span>
                           </span>
@@ -165,12 +165,12 @@ export default function RahuKetuChart({ matchReport }) {
                         return (
                           <span
                             key={oIdx}
-                            className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-black text-[9.5px] bg-purple-700 text-white shadow-2xs"
+                            className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-black text-[9.5px] bg-amber-700 text-white shadow-2xs"
                             title={`Ketu in ${signName} (${occ.houseFromLagna}th house from Lagna)`}
                           >
-                            <Zap className="w-2.5 h-2.5" />
+                            <Zap className="w-2.5 h-2.5 text-amber-200" />
                             {isTa ? 'கேது' : 'Ketu'}
-                            <span className="text-[8px] bg-white dark:bg-[#1E1815] text-purple-900 dark:text-purple-300 px-1 rounded-xs font-bold">
+                            <span className="text-[8px] bg-white text-amber-900 px-1 rounded-xs font-bold">
                               {occ.houseFromLagna}
                             </span>
                           </span>

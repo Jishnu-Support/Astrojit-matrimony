@@ -212,7 +212,7 @@ export function ThemeProvider({ children }) {
     try {
       const saved = localStorage.getItem('astrojit_theme');
       if (saved === 'dark' || saved === 'light') return saved;
-      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      return 'light';
     } catch (e) {
       return 'light';
     }

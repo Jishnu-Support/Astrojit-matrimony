@@ -1,0 +1,39 @@
+{
+  "name": "astrojit-mobile",
+  "version": "2.0.0",
+  "description": "Astrojit Native Android & iOS Mobile App (Dedicated Mobile-First UI via Capacitor)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:web": "node scripts/build-web.mjs",
+    "sync": "npm run build:web && npx cap sync android",
+    "android:open": "npx cap open android",
+    "android:apk": "npm run sync && node scripts/build-android.mjs apk",
+    "android:aab": "npm run sync && node scripts/build-android.mjs aab",
+    "assets:generate": "npx @capacitor/assets generate --android --iconBackgroundColor '#7A1A22' --iconBackgroundColorDark '#7A1A22' --splashBackgroundColor '#7A1A22' --splashBackgroundColorDark '#5A1118'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/app": "^7.1.0",
+    "@capacitor/browser": "^7.0.2",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/share": "^7.0.2",
+    "@capacitor/splash-screen": "^7.0.3",
+    "@capacitor/status-bar": "^7.0.3",
+    "astronomy-engine": "^2.1.19",
+    "lucide-react": "^1.71.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.4.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.1.2",
+    "esbuild": "^0.28.0",
+    "sharp": "^0.34.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.3.6"
+  }
+}

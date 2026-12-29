@@ -1,0 +1,48 @@
+{
+  "appId": "in.co.astrojit.app",
+  "appName": "Astrojit",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false,
+    "allowNavigation": [
+      "api.astrojit.co.in",
+      "astrojit.co.in",
+      "*.astrojit.co.in",
+      "meet.google.com",
+      "wa.me",
+      "api.whatsapp.com",
+      "*.hdfcbank.com",
+      "*.juspay.in",
+      "*.smartgateway.hdfcbank.com"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#7A1A22",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 400,
+      "backgroundColor": "#7A1A22",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": false
+    },
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "DARK",
+      "backgroundColor": "#7A1A22"
+    }
+  }
+}

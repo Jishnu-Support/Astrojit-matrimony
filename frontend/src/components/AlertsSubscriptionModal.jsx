@@ -251,13 +251,10 @@ export default function AlertsSubscriptionModal({ isOpen, onClose, panchang }) {
   };
 
   const handleQuickShare = () => {
-    let cleanPhone = (mobile || user?.mobile || '').replace(/\D/g, '');
-    if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
     const fallbackText = previewMsg || buildLocalWhatsappMessage(shareLang);
-    const url = cleanPhone
-      ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(fallbackText)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(fallbackText)}`;
-    window.open(url, '_blank');
+    // Always open WhatsApp recipient chooser (never force-send to the user's own number)
+    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(fallbackText)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (

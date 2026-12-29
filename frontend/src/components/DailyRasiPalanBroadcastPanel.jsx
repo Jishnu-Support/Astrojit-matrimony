@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
-import { Copy, Check, Share2, MessageCircle, Calendar, Sparkles, Printer } from 'lucide-react';
+import React, { useMemo, useState, useEffect } from 'react';
+import { Copy, Check, Share2, MessageCircle, Calendar, Sparkles, Printer, Globe } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useLang } from '../i18n';
+import { useLang, LANGUAGES } from '../i18n';
 import {
   calculateDailyRasiPalan,
   buildAll12RasiWhatsAppText,
@@ -22,7 +22,11 @@ export default function DailyRasiPalanBroadcastPanel({
 }) {
   const { user } = useAuth();
   const { lang } = useLang();
-  const L = BROADCAST_PRINT_UI[lang] || BROADCAST_PRINT_UI.en;
+  const [shareLang, setShareLang] = useState(lang || 'en');
+  useEffect(() => {
+    if (lang) setShareLang(lang);
+  }, [lang]);
+  const L = BROADCAST_PRINT_UI[shareLang] || BROADCAST_PRINT_UI.en;
 
   const [dateStr, setDateStr] = useState(initialDate || getTodayIstIso(0));
   const [broadcastMode, setBroadcastMode] = useState('detailed'); // 'detailed' | 'compact' | 'all27'
@@ -54,18 +58,18 @@ export default function DailyRasiPalanBroadcastPanel({
     if (!dayData) return '';
     if (broadcastMode === 'all27') {
       return buildAll27NakshatraWhatsAppText(dayData, {
-        lang,
+        lang: shareLang,
         astrologerBrand,
       });
     }
     return buildAll12RasiWhatsAppText(dayData, {
-      lang,
+      lang: shareLang,
       style: broadcastMode,
       includeNakshatras,
       includeChandrashtamam,
       astrologerBrand,
     });
-  }, [dayData, lang, broadcastMode, includeNakshatras, includeChandrashtamam, astrologerBrand]);
+  }, [dayData, shareLang, broadcastMode, includeNakshatras, includeChandrashtamam, astrologerBrand]);
 
   const handleCopy = async () => {
     try {
@@ -85,6 +89,11 @@ export default function DailyRasiPalanBroadcastPanel({
   };
 
   const handleWhatsApp = async () => {
+    // Native Android app supports full 65k-char WhatsApp Intent without URL limit
+    if (window.AndroidShare?.openWhatsApp) {
+      window.AndroidShare.openWhatsApp(messageText, '');
+      return;
+    }
     const encoded = encodeURIComponent(messageText);
     // wa.me / api.whatsapp.com rejects URLs over ~6-8KB with 4xx Client Error (common for Tamil/Indic multi-Rasi text)
     if (encoded.length <= 5500) {
@@ -104,6 +113,28 @@ export default function DailyRasiPalanBroadcastPanel({
 
   return (
     <div className="space-y-4">
+      {/* Share Language Selector (#39: change language before sharing all 12 Rasi Palan) */}
+      <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-white dark:bg-stone-900 border border-amber-200/80 dark:border-stone-700">
+        <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#7A1A22] dark:text-amber-300 mr-1">
+          <Globe className="w-3.5 h-3.5" />
+          <span>{shareLang === 'ta' ? 'பகிர்வு மொழி:' : 'Share Language:'}</span>
+        </span>
+        {(LANGUAGES || []).map((opt) => (
+          <button
+            key={opt.code}
+            type="button"
+            onClick={() => setShareLang(opt.code)}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer transition-all ${
+              shareLang === opt.code
+                ? 'bg-[#7A1A22] text-amber-100 border-[#7A1A22]'
+                : 'bg-amber-50/70 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-amber-200 dark:border-stone-700'
+            }`}
+          >
+            {opt.native}
+          </button>
+        ))}
+      </div>
+
       {/* Controls Bar (uses top navbar language automatically) */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-50/70 dark:bg-stone-900 border border-amber-200/80 dark:border-stone-700">
         {/* Format Mode Switcher */}

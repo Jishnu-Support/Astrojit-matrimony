@@ -420,11 +420,27 @@ export default function DailyPanchangam() {
   const [location, setLocation] = useState(() => {
     try {
       const saved = localStorage.getItem('astrojit_panchang_location');
-      return saved ? JSON.parse(saved) : DEFAULT_LOCATION;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.name && !/^\d+$/.test(String(parsed.name))) return parsed;
+      }
+      return DEFAULT_LOCATION;
     } catch {
       return DEFAULT_LOCATION;
     }
   });
+
+  // Sync live GPS-detected location when App resolves it asynchronously
+  useEffect(() => {
+    const onLocUpdated = (e) => {
+      const next = e?.detail;
+      if (next && next.name && !/^\d+$/.test(String(next.name))) {
+        setLocation(next);
+      }
+    };
+    window.addEventListener('astrojit-panchang-location-updated', onLocUpdated);
+    return () => window.removeEventListener('astrojit-panchang-location-updated', onLocUpdated);
+  }, []);
   const [reckoning, setReckoning] = useState(() => {
     try {
       return localStorage.getItem('astrojit_panchang_reckoning') || 'thirukanitha';
@@ -563,7 +579,10 @@ export default function DailyPanchangam() {
       utcOffset: cityObj.utcOffset != null ? cityObj.utcOffset : parseTzOffset(cityObj.tz),
     };
     setLocation(nextLoc);
-    try { localStorage.setItem('astrojit_panchang_location', JSON.stringify(nextLoc)); } catch {}
+    try {
+      localStorage.setItem('astrojit_panchang_location', JSON.stringify(nextLoc));
+      localStorage.setItem('astrojit_panchang_location_manual', '1');
+    } catch {}
     setShowCityPicker(false);
     setCityQuery('');
   };
