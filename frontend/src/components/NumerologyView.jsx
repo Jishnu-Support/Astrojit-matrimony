@@ -31,7 +31,6 @@ import {
   getMultiStyleNameRecommendations,
 } from '../data/nameSuggestionsBank';
 import {
-  CHALDEAN_VALUES,
   CHALDEAN_QUICK_ADJUSTERS,
   PYTHAGOREAN_QUICK_ADJUSTERS,
   PLANET_INFO,
@@ -49,7 +48,6 @@ import {
   analyzeChaldeanText,
   generateSpellingOptimizations,
   getRecommendedCompoundTargets,
-  generateTargetedCorrections,
   analyzeVehiclePlateFull,
   analyzeMobileNumber,
   analyzeHouseNumber,
@@ -105,7 +103,7 @@ function DobAndLoShuPanel({ dob, isTa, defaultGender = 'male', astroProfile = nu
   const loShu = useMemo(() => computeLoShuGrid(dob), [dob]);
   const personalYear = useMemo(() => computePersonalYear(dob), [dob]);
   const monthDay = useMemo(() => computePersonalMonthAndDay(dob), [dob]);
-  const luckyCal = useMemo(() => computeLuckyCalendarProfile(dob), [dob]);
+  const luckyCal = useMemo(() => computeLuckyCalendarProfile(dob, astroProfile), [dob, astroProfile]);
   const [kuaGender, setKuaGender] = useState(defaultGender === 'female' ? 'female' : 'male');
   useEffect(() => {
     if (defaultGender === 'female' || defaultGender === 'male') {
@@ -947,7 +945,12 @@ export default function NumerologyView({ initialTab = 'correction' }) {
   const [corrStyleFilter, setCorrStyleFilter] = useState('all'); // 'all' | 'spelling' | 'tamil' | 'sanskrit' | 'stylish' | 'english'
   const [corrGenderFilter, setCorrGenderFilter] = useState('all'); // 'all' | 'male' | 'female'
   const [corrMatchStart, setCorrMatchStart] = useState(false);
+  const [showAllCorrNames, setShowAllCorrNames] = useState(false);
   const [corrShortlist, setCorrShortlist] = useState([]);
+
+  useEffect(() => {
+    setShowAllCorrNames(false);
+  }, [corrStyleFilter, corrGenderFilter, corrMatchStart, corrDob, corrOriginal]);
 
   const handleToggleCorrShortlist = (item) => {
     const nm = String(typeof item === 'string' ? item : item?.name || '').trim();
@@ -1237,6 +1240,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
 
   const handleSaveCurrentCheck = () => {
     let entry = null;
+    const astroSnap = { astroTime, astroCountry, astroState, astroCity, astroLat, astroLon, astroUtcOffset };
     if (subTab === 'correction' && (corrEditText.trim() || corrDob)) {
       entry = {
         id: Date.now(),
@@ -1245,7 +1249,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
         title: corrFullEditName || corrEditText.trim() || 'DOB Check',
         dob: corrDob,
         summary: corrEditText.trim() ? `${corrEditAnalysis.compound} → ${corrEditAnalysis.single} (${corrEditAnalysis.compat.score}%)` : 'DOB Profile',
-        payload: { corrDob, corrInitial, corrOriginal, corrEdited, corrShortlist }
+        payload: { corrDob, corrInitial, corrOriginal, corrEdited, corrShortlist, ...astroSnap }
       };
     } else if (subTab === 'child' && (activeBabyHasVedic || childDob || childName.trim())) {
       entry = {
@@ -1284,7 +1288,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
         title: vehiclePlate.trim() || 'Vehicle Check',
         dob: ownerDob,
         summary: vehiclePlate.trim() ? `Digits: ${vehicleAnalysis.digitsSum} → ${vehicleAnalysis.digitsSingle} (${vehicleAnalysis.digitsCompat.score}%)` : 'Owner DOB',
-        payload: { ownerDob, vehiclePlate, vehicleColor }
+        payload: { ownerDob, vehiclePlate, vehicleColor, ...astroSnap }
       };
     } else if (subTab === 'business' && (fullBizTitle || bizDob)) {
       entry = {
@@ -1294,7 +1298,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
         title: fullBizTitle || 'Business Check',
         dob: bizDob,
         summary: fullBizTitle ? `${bizFullAnalysis.compound} → ${bizFullAnalysis.single} (${bizFullAnalysis.compat.score}%)` : 'Founder DOB',
-        payload: { bizDob, partnerDob, bizCategory, bizName, bizSuffix }
+        payload: { bizDob, partnerDob, bizCategory, bizName, bizSuffix, ...astroSnap }
       };
     } else if (subTab === 'mobile_house' && (mobileInput.trim() || houseInput.trim())) {
       entry = {
@@ -1304,7 +1308,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
         title: [mobileInput.trim(), houseInput.trim()].filter(Boolean).join(' / '),
         dob: mhDob,
         summary: `${mobileAnalysis.valid ? `Mob: ${mobileAnalysis.total}→${mobileAnalysis.single}` : ''} ${houseAnalysis.valid ? `House: ${houseAnalysis.compound}→${houseAnalysis.single}` : ''}`.trim(),
-        payload: { mhDob, mobileInput, houseInput, houseFacing }
+        payload: { mhDob, mobileInput, houseInput, houseFacing, ...astroSnap }
       };
     } else if (subTab === 'partner' && (partnerADob || partnerBDob)) {
       entry = {
@@ -1325,6 +1329,15 @@ export default function NumerologyView({ initialTab = 'correction' }) {
 
   const handleLoadHistoryItem = (item) => {
     const p = item.payload || {};
+    const restoreAstro = () => {
+      setAstroTime(p.astroTime || '');
+      setAstroCountry(p.astroCountry || 'India');
+      setAstroState(p.astroState || 'Tamil Nadu');
+      setAstroCity(p.astroCity || '');
+      setAstroLat(p.astroLat || '');
+      setAstroLon(p.astroLon || '');
+      setAstroUtcOffset(p.astroUtcOffset ?? 5.5);
+    };
     setSubTab(item.tab);
     if (item.tab === 'correction') {
       setCorrDob(p.corrDob || '');
@@ -1332,6 +1345,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       setCorrOriginal(p.corrOriginal || '');
       setCorrEdited(p.corrEdited || '');
       setCorrShortlist(Array.isArray(p.corrShortlist) ? p.corrShortlist : []);
+      restoreAstro();
     } else if (item.tab === 'child') {
       setBabyMode(p.babyMode || 'birth');
       setChildDob(p.childDob || '');
@@ -1352,17 +1366,20 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       setOwnerDob(p.ownerDob || '');
       setVehiclePlate(p.vehiclePlate || '');
       setVehicleColor(p.vehicleColor || 'white');
+      restoreAstro();
     } else if (item.tab === 'business') {
       setBizDob(p.bizDob || '');
       setPartnerDob(p.partnerDob || '');
       setBizCategory(p.bizCategory || 'tech');
       setBizName(p.bizName || '');
       setBizSuffix(p.bizSuffix || '');
+      restoreAstro();
     } else if (item.tab === 'mobile_house') {
       setMhDob(p.mhDob || '');
       setMobileInput(p.mobileInput || '');
       setHouseInput(p.houseInput || '');
       setHouseFacing(p.houseFacing || 'east');
+      restoreAstro();
     } else if (item.tab === 'partner') {
       setPartnerAName(p.partnerAName || '');
       setPartnerADob(p.partnerADob || '');
@@ -1378,7 +1395,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
     const pInfo = computeDobNumbers(partnerDob);
     return pInfo.valid ? getCompatibilityWithDob(bizFullAnalysis.single, pInfo) : null;
   }, [partnerDob, bizFullAnalysis.single]);
-  const bizOptimizations = useMemo(() => generateSpellingOptimizations(bizName, bizDob, 'business', numSystem), [bizName, bizDob, numSystem]);
+  const bizOptimizations = useMemo(
+    () => generateSpellingOptimizations(bizName, bizDob, 'business', numSystem, globalAstroProfile),
+    [bizName, bizDob, numSystem, globalAstroProfile]
+  );
   const activeCategory = useMemo(
     () => BUSINESS_CATEGORIES.find((c) => c.id === bizCategory) || BUSINESS_CATEGORIES[0],
     [bizCategory]
@@ -1486,6 +1506,14 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       };
     }
 
+    const astroMode = Boolean(activeAstroProfile?.valid);
+    const astroLagnaDisplay = astroMode
+      ? (isTa ? `${activeAstroProfile.lagnaTa} · ${activeAstroProfile.moonRasiTa}` : `${activeAstroProfile.lagnaEn} · ${activeAstroProfile.moonRasiEn}`)
+      : '';
+    const astroPowerDisplay = astroMode
+      ? ((activeAstroProfile.doubleMatchNums.length > 0 ? activeAstroProfile.doubleMatchNums : activeAstroProfile.astroPowerNums).join(', ') || '—')
+      : '';
+
     if (subTab === 'vehicle') {
       const bl = fmtBirthLife(ownerDob);
       return {
@@ -1497,12 +1525,12 @@ export default function NumerologyView({ initialTab = 'correction' }) {
           leftRows: [
             { label: isTa ? 'வாகன எண்' : 'Vehicle No.', value: vehiclePlate.trim() || '—', highlight: true },
             { label: isTa ? 'வாகன நிறம்' : 'Vehicle Colour', value: isTa ? vehicleAnalysis.colorObj?.ta : vehicleAnalysis.colorObj?.en },
-            { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+            { label: astroMode ? (isTa ? 'லக்னம் & ராசி' : 'Lagna & Rasi') : (isTa ? 'எண் முறை' : 'System'), value: astroMode ? astroLagnaDisplay : sysLabel },
           ],
           rightRows: [
-            { label: isTa ? 'பிறந்த தேதி' : 'Owner DOB', value: fmtDob(ownerDob) },
+            { label: isTa ? 'பிறந்த தேதி' : 'Owner DOB', value: astroMode ? `${fmtDob(ownerDob)} · ${activeAstroProfile.dobTime}` : fmtDob(ownerDob) },
             { label: isTa ? 'பிறப்பு எண்' : 'Birth / Psychic', value: bl.birth },
-            { label: isTa ? 'விதி எண்' : 'Life Path', value: bl.life },
+            { label: astroMode ? (isTa ? 'யோக எண்கள்' : 'Favorable Numbers') : (isTa ? 'விதி எண்' : 'Life Path'), value: astroMode ? astroPowerDisplay : bl.life },
           ],
         },
       };
@@ -1519,10 +1547,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
           leftRows: [
             { label: isTa ? 'வணிகப் பெயர்' : 'Business Title', value: fullBizTitle || '—', highlight: true },
             { label: isTa ? 'வணிகத் துறை' : 'Industry', value: isTa ? activeCategory?.ta : activeCategory?.en },
-            { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+            { label: astroMode ? (isTa ? 'லக்னம் & ராசி' : 'Lagna & Rasi') : (isTa ? 'எண் முறை' : 'System'), value: astroMode ? astroLagnaDisplay : sysLabel },
           ],
           rightRows: [
-            { label: isTa ? 'உரிமையாளர் DOB' : 'Founder DOB', value: fmtDob(bizDob) },
+            { label: isTa ? 'உரிமையாளர் DOB' : 'Founder DOB', value: astroMode ? `${fmtDob(bizDob)} · ${activeAstroProfile.dobTime}` : fmtDob(bizDob) },
             { label: isTa ? 'கூட்டாளர் DOB' : 'Partner DOB', value: partnerDob ? fmtDob(partnerDob) : '—' },
             { label: isTa ? 'பிறப்பு / விதி' : 'Birth / Destiny', value: `${bl.birth} • ${bl.life}` },
           ],
@@ -1544,8 +1572,8 @@ export default function NumerologyView({ initialTab = 'correction' }) {
             { label: isTa ? 'வாசல் திசை' : 'Facing', value: isTa ? houseAnalysis.dirObj?.ta : houseAnalysis.dirObj?.en },
           ],
           rightRows: [
-            { label: isTa ? 'பிறந்த தேதி' : 'Owner DOB', value: fmtDob(mhDob) },
-            { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+            { label: isTa ? 'பிறந்த தேதி' : 'Owner DOB', value: astroMode ? `${fmtDob(mhDob)} · ${activeAstroProfile.dobTime}` : fmtDob(mhDob) },
+            { label: astroMode ? (isTa ? 'லக்னம் & ராசி' : 'Lagna & Rasi') : (isTa ? 'எண் முறை' : 'System'), value: astroMode ? astroLagnaDisplay : sysLabel },
             { label: isTa ? 'பிறப்பு / விதி' : 'Birth / Destiny', value: `${bl.birth} • ${bl.life}` },
           ],
         },
@@ -1578,18 +1606,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       };
     }
 
-    const astroMode = Boolean(activeAstroProfile?.valid);
-    const astroLagnaDisplay = astroMode
-      ? (isTa ? `${activeAstroProfile.lagnaTa} • ${activeAstroProfile.moonRasiTa}` : `${activeAstroProfile.lagnaEn} • ${activeAstroProfile.moonRasiEn}`)
-      : '';
-    const astroPowerDisplay = astroMode
-      ? ((activeAstroProfile.doubleMatchNums.length > 0 ? activeAstroProfile.doubleMatchNums : activeAstroProfile.astroPowerNums).join(', ') || '—')
-      : '';
-
     // Default: 'correction' (Personal Name Correction)
     const bl = fmtBirthLife(corrDob);
     const modeLabel = astroMode
-      ? (isTa ? 'ஜோதிட எண் கணிதப் பெயர் திருத்தம்' : 'Astro-Numerology Name Correction')
+      ? (isTa ? 'ஜோதிட எண் கணிதப் பெயர் திருத்தம்' : 'Horoscope & Name Correction')
       : (isTa ? 'தனிநபர் பெயர் திருத்தம்' : 'Personal Name Correction');
     const origLabel = corrInitial.trim() && corrOriginal.trim() ? `${corrInitial.trim()} ${corrOriginal.trim()}` : corrOriginal.trim();
     const editLabel = corrInitial.trim() && corrEdited.trim() ? `${corrInitial.trim()} ${corrEdited.trim()}` : corrEdited.trim();
@@ -1598,12 +1618,8 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       : (editLabel || '—');
 
     return {
-      titleEn: astroMode
-        ? (numSystem === 'pythagorean' ? 'ASTRO-NUMEROLOGY & PYTHAGOREAN REPORT' : 'ASTRO-NUMEROLOGY & CHALDEAN REPORT')
-        : (numSystem === 'pythagorean' ? 'VEDIC & PYTHAGOREAN NUMEROLOGY REPORT' : 'VEDIC & CHALDEAN NUMEROLOGY REPORT'),
-      titleTa: astroMode
-        ? (numSystem === 'pythagorean' ? 'ஜோதிட எண் கணிதம் & பைதாகரஸ் அறிக்கை' : 'ஜோதிட எண் கணிதம் & சால்டியன் அறிக்கை')
-        : (numSystem === 'pythagorean' ? 'வேத & பைதாகரஸ் எண் கணித அறிக்கை' : 'வேத & சால்டியன் எண் கணித அறிக்கை'),
+      titleEn: numSystem === 'pythagorean' ? 'VEDIC & PYTHAGOREAN NUMEROLOGY REPORT' : 'VEDIC & CHALDEAN NUMEROLOGY REPORT',
+      titleTa: numSystem === 'pythagorean' ? 'வேத & பைதாகரஸ் எண் கணித அறிக்கை' : 'வேத & சால்டியன் எண் கணித அறிக்கை',
       customDetails: {
         subjectName: corrFullEditName || corrEditText.trim() || corrOriginal.trim() || selectedClient?.name || (isTa ? 'எண் கணித அறிக்கை' : 'Numerology Report'),
         clientCode: selectedClient?.clientCode,
@@ -1612,11 +1628,17 @@ export default function NumerologyView({ initialTab = 'correction' }) {
           { label: astroMode ? (isTa ? 'லக்னம் & ராசி' : 'Lagna & Rasi') : (isTa ? 'எண் முறை' : 'System'), value: astroMode ? astroLagnaDisplay : sysLabel },
           { label: isTa ? 'பெயர்' : 'Tested Name', value: nameDisplay },
         ],
-        rightRows: [
-          { label: isTa ? 'பிறந்த தேதி' : 'Date of Birth', value: astroMode ? `${fmtDob(corrDob)} • ${activeAstroProfile.dobTime}` : fmtDob(corrDob) },
-          { label: isTa ? 'பிறப்பு / விதி எண்' : 'Psychic / Destiny', value: `${bl.birth} • ${bl.life}` },
-          { label: astroMode ? (isTa ? 'யோக எண்கள் (★)' : 'Astro-Lucky Nos ★') : (isTa ? 'விதி எண்' : 'Life Path'), value: astroMode ? astroPowerDisplay : bl.life },
-        ],
+        rightRows: astroMode
+          ? [
+              { label: isTa ? 'பிறந்த தேதி & நேரம்' : 'Date & Time of Birth', value: `${fmtDob(corrDob)} · ${activeAstroProfile.dobTime}` },
+              { label: isTa ? 'பிறப்பு / விதி எண்' : 'Psychic / Destiny', value: `${bl.birth} • ${bl.life}` },
+              { label: isTa ? 'யோக எண்கள்' : 'Favorable Numbers', value: astroPowerDisplay },
+            ]
+          : [
+              { label: isTa ? 'பிறந்த தேதி' : 'Date of Birth', value: fmtDob(corrDob) },
+              { label: isTa ? 'பிறப்பு எண்' : 'Birth / Psychic', value: bl.birth },
+              { label: isTa ? 'விதி எண்' : 'Life Path / Destiny', value: bl.life },
+            ],
       },
     };
   }, [
@@ -1635,21 +1657,21 @@ export default function NumerologyView({ initialTab = 'correction' }) {
     const isAstro = Boolean(activeAstroProfile?.valid);
     const lines = [
       isTa
-        ? `*ஆஸ்ட்ரோஜித் — ${isAstro ? 'ஜோதிட எண் கணிதம் (Astro-Numerology)' : `${sysName} எண் கணித அறிக்கை`}*`
-        : `*Astrojit — ${isAstro ? 'Astro-Numerology (Horoscope + DOB)' : `${sysName} Numerology`} Summary*`,
+        ? `*ஆஸ்ட்ரோஜித் — ${sysName} எண் கணித அறிக்கை*`
+        : `*Astrojit — ${sysName} Numerology Summary*`,
     ];
     if (isAstro) {
       const pwr = (activeAstroProfile.doubleMatchNums.length > 0 ? activeAstroProfile.doubleMatchNums : activeAstroProfile.astroPowerNums).join(', ') || '—';
       const avd = activeAstroProfile.chartAvoidNums.join(', ') || (isTa ? 'இல்லை' : 'None');
       lines.push(
         isTa
-          ? `லக்னம்: *${activeAstroProfile.lagnaTa}* • ராசி: *${activeAstroProfile.moonRasiTa}*`
-          : `Lagna: *${activeAstroProfile.lagnaEn}* • Moon Rasi: *${activeAstroProfile.moonRasiEn}*`
+          ? `லக்னம்: *${activeAstroProfile.lagnaTa}* · ராசி: *${activeAstroProfile.moonRasiTa}*`
+          : `Lagna: *${activeAstroProfile.lagnaEn}* · Moon Rasi: *${activeAstroProfile.moonRasiEn}*`
       );
       lines.push(
         isTa
-          ? `இரட்டை யோக எண்கள் (★): *${pwr}* • தவிர்ப்பு: ${avd}`
-          : `Double-Verified Power Nos (★): *${pwr}* • Chart Avoid: ${avd}`
+          ? `யோக எண்கள்: *${pwr}* · தவிர்க்க: ${avd}`
+          : `Favorable Numbers: *${pwr}* · Avoid: ${avd}`
       );
     }
 
@@ -2726,8 +2748,9 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                             : 'No strictly auspicious spelling tweaks for this exact input — explore the Tamil, Sanskrit, Stylish, or English tabs above.')}
                     </div>
                   ) : (
+                    <div className="space-y-2.5">
                     <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {multiStyleRecs.items.map((s) => {
+                      {(corrStyleFilter === 'all' || showAllCorrNames ? multiStyleRecs.items : multiStyleRecs.items.slice(0, 15)).map((s) => {
                         const sm = NAME_STYLE_META[s.style] || NAME_STYLE_META.spelling;
                         const starred = isCorrShortlisted(s.name);
                         const isApplied = corrEditText.trim().toLowerCase() === s.name.toLowerCase();
@@ -2801,6 +2824,22 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                           </div>
                         );
                       })}
+                    </div>
+                    {corrStyleFilter !== 'all' && multiStyleRecs.items.length > 15 && (
+                      <div className="print:hidden flex justify-center pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setShowAllCorrNames((v) => !v)}
+                          className="px-4 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/40 text-xs font-black text-[#7A1A22] dark:text-amber-300 hover:bg-amber-100 cursor-pointer transition-colors"
+                        >
+                          {showAllCorrNames
+                            ? (isTa ? 'முதல் 15 பெயர்களை மட்டும் காட்டு ▲' : 'Show Top 15 Names ▲')
+                            : (isTa
+                                ? `அனைத்து ${multiStyleRecs.items.length} பெயர்களையும் காட்டு (+${multiStyleRecs.items.length - 15}) ▼`
+                                : `Show All ${multiStyleRecs.items.length} Names (+${multiStyleRecs.items.length - 15} more) ▼`)}
+                        </button>
+                      </div>
+                    )}
                     </div>
                   )}
                 </div>
@@ -3620,9 +3659,15 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                       <div className="text-sm font-black text-[#7A1A22] dark:text-amber-300">
                         {partnerAnalysis.aName.single || '-'} ↔ {partnerAnalysis.bName.single || '-'}
                       </div>
-                      <span className={`inline-block px-2 py-0.5 rounded border text-[10px] font-bold ${TONE_BADGE[partnerAnalysis.nameMatch.tone]}`}>
-                        {isTa ? partnerAnalysis.nameMatch.labelTa : partnerAnalysis.nameMatch.labelEn} ({partnerAnalysis.nameMatch.score}%)
-                      </span>
+                      {partnerAnalysis.aName.single && partnerAnalysis.bName.single ? (
+                        <span className={`inline-block px-2 py-0.5 rounded border text-[10px] font-bold ${TONE_BADGE[partnerAnalysis.nameMatch.tone]}`}>
+                          {isTa ? partnerAnalysis.nameMatch.labelTa : partnerAnalysis.nameMatch.labelEn} ({partnerAnalysis.nameMatch.score}%)
+                        </span>
+                      ) : (
+                        <span className="inline-block text-[10.5px] font-semibold text-stone-400">
+                          {isTa ? 'பெயர்களை உள்ளிடவும்' : 'Enter both names to compare'}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

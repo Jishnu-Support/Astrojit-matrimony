@@ -396,7 +396,10 @@ export function generateMeaningfulSpellingFixes(rawName = '', dob = '', gender =
 
   for (const [re, rep, enNote, taNote] of phoneticRules) {
     if (re.test(primary)) {
-      const nextWord = primary.replace(re, rep);
+      let nextWord = primary.replace(re, rep);
+      if (primary[0] && primary[0] === primary[0].toUpperCase() && nextWord[0]) {
+        nextWord = nextWord[0].toUpperCase() + nextWord.slice(1);
+      }
       // Avoid ending in raw double consonant unless natural (ll/nn/ss)
       if (/([^lns])\1$/i.test(nextWord)) continue;
       pushCand(`${nextWord}${suffix}`, enNote, taNote);
@@ -538,39 +541,41 @@ export function getMultiStyleNameRecommendations({
     english: englishList.length,
   };
 
+  // Balanced curated showcase — top 3 from each available category
+  const pickedAll = [
+    ...spellingFixes.slice(0, 3),
+    ...tamilList.slice(0, 3),
+    ...sanskritList.slice(0, 3),
+    ...stylishList.slice(0, 3),
+    ...englishList.slice(0, 3),
+  ];
+  const seenAll = new Set();
+  const allBestItems = pickedAll.filter((it) => {
+    const k = it.name.toLowerCase();
+    if (seenAll.has(k)) return false;
+    seenAll.add(k);
+    return true;
+  });
+
   let items = [];
   if (style === 'spelling') {
     items = spellingFixes;
   } else if (style === 'tamil') {
-    items = tamilList.slice(0, 15);
+    items = tamilList;
   } else if (style === 'sanskrit') {
-    items = sanskritList.slice(0, 15);
+    items = sanskritList;
   } else if (style === 'stylish') {
-    items = stylishList.slice(0, 15);
+    items = stylishList;
   } else if (style === 'english') {
-    items = englishList.slice(0, 15);
+    items = englishList;
   } else {
-    // 'all': Balanced curated showcase — top 3 from each available category so every style shines!
-    const picked = [
-      ...spellingFixes.slice(0, 3),
-      ...tamilList.slice(0, 3),
-      ...sanskritList.slice(0, 3),
-      ...stylishList.slice(0, 3),
-      ...englishList.slice(0, 3),
-    ];
-    // Deduplicate by lowercase name while preserving balance
-    const seen = new Set();
-    items = picked.filter((it) => {
-      const k = it.name.toLowerCase();
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
+    items = allBestItems;
   }
 
   return {
     items,
-    counts: { ...counts, all: counts.spelling + counts.tamil + counts.sanskrit + counts.stylish + counts.english },
+    counts: { ...counts, all: allBestItems.length },
+    totalPoolCount: counts.spelling + counts.tamil + counts.sanskrit + counts.stylish + counts.english,
     baseFirstChar,
   };
 }

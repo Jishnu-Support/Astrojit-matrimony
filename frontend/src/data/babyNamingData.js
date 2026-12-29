@@ -1081,25 +1081,29 @@ export function generateSyllableSafeBabyOptimizations(baseName = '', dob = '', n
   });
 
   const results = [];
+  const hasDob = Boolean(dob && /^\d{4}-\d{2}-\d{2}$/.test(dob));
   for (const cand of candidates) {
     if (cand.toLowerCase() === trimmed.toLowerCase()) continue;
+    // Block triple consecutive letters (e.g., Bhaaarath, Kaaarthik)
+    if (/(.)\1\1/i.test(cand)) continue;
     if (mustPreservePrefix && checkBabyNameSyllableMatch(cand, nakIdx, activePada).status !== 'exact_pada') {
       continue;
     }
     const res = analyzeChaldeanText(cand, dob, system);
+    if (res.compoundMeta?.rating === 'Caution') continue;
     if (hasAstro && astroAvoidSet.has(res.single)) continue;
     const isGoodCompound = AUSPICIOUS_COMPOUNDS.has(res.compound) || res.compoundMeta?.rating === 'Auspicious';
+    if (hasDob && res.compat.score < 80) continue;
+    if (!hasDob && !isGoodCompound) continue;
     const astroCheck = hasAstro ? evaluateNumberWithAstro(res.single, res.compat, astroProfile) : null;
     const astroBonus = astroCheck?.tier === 'double_match' ? 18 : astroCheck?.tier === 'astro_strong' ? 10 : astroCheck?.tier === 'supportive' ? 6 : 0;
-    if (res.compat.score >= 80 || isGoodCompound) {
-      results.push({
-        name: cand,
-        ...res,
-        isGoodCompound,
-        astroCheck,
-        rankScore: res.compat.score + (isGoodCompound ? 14 : 0) + astroBonus,
-      });
-    }
+    results.push({
+      name: cand,
+      ...res,
+      isGoodCompound,
+      astroCheck,
+      rankScore: res.compat.score + (isGoodCompound ? 14 : 0) + astroBonus,
+    });
   }
 
   return results
@@ -1285,6 +1289,22 @@ export function getMultiStyleBabyNameRecommendations({
     english: englishList.length,
   };
 
+  // Balanced showcase — top 3 from each available category
+  const pickedAll = [
+    ...spellingFixes.slice(0, 3),
+    ...tamilList.slice(0, 3),
+    ...sanskritList.slice(0, 3),
+    ...stylishList.slice(0, 3),
+    ...englishList.slice(0, 3),
+  ];
+  const seenAll = new Set();
+  const allBestItems = pickedAll.filter((it) => {
+    const k = `${it.name.toLowerCase()}_${it.gender || ''}`;
+    if (seenAll.has(k)) return false;
+    seenAll.add(k);
+    return true;
+  });
+
   let items = [];
   if (style === 'spelling') {
     items = spellingFixes;
@@ -1297,28 +1317,15 @@ export function getMultiStyleBabyNameRecommendations({
   } else if (style === 'english') {
     items = englishList;
   } else {
-    // 'all': Balanced showcase — top 3 from each available category so every style shines cleanly!
-    const picked = [
-      ...spellingFixes.slice(0, 3),
-      ...tamilList.slice(0, 3),
-      ...sanskritList.slice(0, 3),
-      ...stylishList.slice(0, 3),
-      ...englishList.slice(0, 3),
-    ];
-    const seen = new Set();
-    items = picked.filter((it) => {
-      const k = `${it.name.toLowerCase()}_${it.gender || ''}`;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
+    items = allBestItems;
   }
 
   return {
     items,
     counts: {
       ...counts,
-      all: counts.spelling + counts.tamil + counts.sanskrit + counts.stylish + counts.english,
+      all: allBestItems.length,
     },
+    totalPoolCount: counts.spelling + counts.tamil + counts.sanskrit + counts.stylish + counts.english,
   };
 }

@@ -315,8 +315,8 @@ export function computeLoShuGrid(dob = '') {
   const dobInfo = computeDobNumbers(dob);
   const digitsOnly = dob.replace(/-/g, '').split('').map((c) => parseInt(c, 10));
   digitsOnly.forEach((n) => { if (n >= 1 && n <= 9) counts[n] += 1; });
-  // Include Psychic (if day >= 10) and Destiny numbers into Lo Shu Grid per Vedic Lo Shu standard
-  if (dobInfo.day >= 10 && dobInfo.birthNum) counts[dobInfo.birthNum] += 1;
+  // Include Psychic/Driver (for non-zero compound days 11–19, 21–29, 31 — days 10, 20, 30 are not double-counted) and Destiny/Conductor into Lo Shu Grid
+  if (dobInfo.day >= 10 && dobInfo.day % 10 !== 0 && dobInfo.birthNum) counts[dobInfo.birthNum] += 1;
   if (dobInfo.lifePathNum) counts[dobInfo.lifePathNum] += 1;
 
   const missingRemedies = {
@@ -443,11 +443,13 @@ export function analyzeChaldeanText(rawText = '', dob = '', system = 'chaldean')
   };
 }
 
-export function generateSpellingOptimizations(baseName = '', dob = '', mode = 'child', system = 'chaldean') {
+export function generateSpellingOptimizations(baseName = '', dob = '', mode = 'child', system = 'chaldean', astroProfile = null) {
   const trimmed = (baseName || '').trim();
   if (!trimmed || trimmed.length < 2) return [];
 
   const dobInfo = computeDobNumbers(dob);
+  const hasAstro = Boolean(astroProfile?.valid);
+  const astroAvoidSet = new Set(hasAstro ? (astroProfile.chartAvoidNums || []) : []);
   const candidates = new Set();
 
   // Phonetic spelling variations
@@ -457,15 +459,19 @@ export function generateSpellingOptimizations(baseName = '', dob = '', mode = 'c
   const suffix = rest ? ` ${rest}` : '';
 
   const vowelPairs = [
-    [/a/i, 'aa'], [/i/i, 'ee'], [/u/i, 'oo'], [/e/i, 'ee'],
+    [/a(?!a)/i, 'aa'], [/i(?!i)/i, 'ee'], [/u(?!u)/i, 'oo'], [/e(?!e)/i, 'ee'],
     [/aa/i, 'a'], [/ee/i, 'i'], [/oo/i, 'u'],
-    [/sh/i, 'ssh'], [/th/i, 't'], [/t/i, 'th'], [/n$/i, 'nn'], [/r$/i, 'rr'], [/k$/i, 'kk'],
-    [/y/i, 'i'], [/i$/i, 'ee'], [/a$/i, 'aa'], [/h$/i, '']
+    [/th/i, 't'], [/t(?!h)/i, 'th'], [/dh/i, 'd'], [/d(?!h)/i, 'dh'],
+    [/y/i, 'i'], [/i/i, 'y'], [/v/i, 'w'], [/h$/i, ''], [/([a-z])\1/i, '$1']
   ];
 
   vowelPairs.forEach(([re, rep]) => {
     if (re.test(primary)) {
-      candidates.add(primary.replace(re, rep) + suffix);
+      let nextPrimary = primary.replace(re, rep);
+      if (primary[0] && primary[0] === primary[0].toUpperCase() && nextPrimary[0]) {
+        nextPrimary = nextPrimary[0].toUpperCase() + nextPrimary.slice(1);
+      }
+      candidates.add(nextPrimary + suffix);
     }
   });
 
@@ -474,22 +480,43 @@ export function generateSpellingOptimizations(baseName = '', dob = '', mode = 'c
     candidates.add(`${primary}i${suffix}`);
     candidates.add(`${primary}n${suffix}`);
   } else {
-    ['Sri ', 'Sree ', 'Om ', 'New '].forEach((pre) => candidates.add(`${pre}${trimmed}`));
-    [' Tech', ' Enterprises', ' Traders', ' Ventures', ' LLP'].forEach((suf) => candidates.add(`${trimmed}${suf}`));
+    ['Sri ', 'Sree ', 'Om ', 'New '].forEach((pre) => {
+      if (!trimmed.toLowerCase().startsWith(pre.trim().toLowerCase())) {
+        candidates.add(`${pre}${trimmed}`);
+      }
+    });
+    [' Tech', ' Enterprises', ' Traders', ' Ventures', ' Solutions', ' LLP'].forEach((suf) => {
+      if (!trimmed.toLowerCase().includes(suf.trim().toLowerCase())) {
+        candidates.add(`${trimmed}${suf}`);
+      }
+    });
   }
 
   const results = [];
   for (const cand of candidates) {
-    if (cand.toLowerCase() === trimmed.toLowerCase()) continue;
-    const res = analyzeChaldeanText(cand, dob, system);
-    const isGoodCompound = AUSPICIOUS_COMPOUNDS.has(res.compound) || res.compoundMeta.rating === 'Auspicious';
-    if (res.compat.score >= 80 || isGoodCompound) {
-      results.push({ name: cand, ...res, isGoodCompound });
-    }
+    const cleanCand = cand.replace(/\s+/g, ' ').trim();
+    if (!cleanCand || cleanCand.toLowerCase() === trimmed.toLowerCase()) continue;
+    // Block triple consecutive letters (e.g. aaa, eee)
+    if (/(.)\1\1/i.test(cleanCand)) continue;
+    const res = analyzeChaldeanText(cleanCand, dob, system);
+    // Block Caution compounds & Horoscope Avoid numbers
+    if (res.compoundMeta?.rating === 'Caution') continue;
+    if (hasAstro && astroAvoidSet.has(res.single)) continue;
+    const isGoodCompound = AUSPICIOUS_COMPOUNDS.has(res.compound) || res.compoundMeta?.rating === 'Auspicious';
+    if (dobInfo.valid && res.compat.score < 80) continue;
+    if (!dobInfo.valid && !isGoodCompound) continue;
+    const isDoubleMatch = Boolean(hasAstro && astroProfile.numberMatrix?.[res.single]?.isDoubleMatch);
+    results.push({
+      name: cleanCand,
+      ...res,
+      isGoodCompound,
+      isDoubleMatch,
+      rankScore: res.compat.score + (isGoodCompound ? 14 : 0) + (isDoubleMatch ? 18 : 0),
+    });
   }
 
   return results
-    .sort((a, b) => (b.compat.score + (b.isGoodCompound ? 12 : 0)) - (a.compat.score + (a.isGoodCompound ? 12 : 0)))
+    .sort((a, b) => b.rankScore - a.rankScore)
     .slice(0, 6);
 }
 
@@ -767,7 +794,13 @@ const MOBILE_CAUTION_PAIRS = {
 };
 
 export function analyzeMobileNumber(phone = '', dob = '') {
-  const digits = (phone || '').replace(/\D/g, '');
+  let digits = (phone || '').replace(/\D/g, '');
+  // Normalize Indian country/trunk prefix (+91 / 91 / leading 0) so only the core 10-digit subscriber number is evaluated
+  if (digits.length === 12 && digits.startsWith('91')) {
+    digits = digits.slice(2);
+  } else if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
   const dobInfo = computeDobNumbers(dob);
   const loShu = computeLoShuGrid(dob);
   if (!digits) {
@@ -846,18 +879,27 @@ const SIGNATURE_TIPS = {
 };
 
 /**
- * Compute Lucky Dates of Every Month, Avoid Dates, Lucky Weekdays, Colours, Deity & Signature Tip from DOB.
+ * Compute Lucky Dates of Every Month, Avoid Dates, Lucky Weekdays, Colours, Deity & Signature Tip from DOB
+ * (and cross-checked against optional D1 Horoscope chartAvoidNums so Lucky Dates never contradict Horoscope Avoid Numbers).
  */
-export function computeLuckyCalendarProfile(dob = '') {
+export function computeLuckyCalendarProfile(dob = '', astroProfile = null) {
   const dobInfo = computeDobNumbers(dob);
   if (!dobInfo.valid) return null;
+
+  const hasAstro = Boolean(astroProfile?.valid);
+  const chartAvoidSet = new Set(hasAstro ? (astroProfile.chartAvoidNums || []) : []);
 
   const luckySingles = [];
   const avoidSingles = [];
   for (let n = 1; n <= 9; n++) {
     const c = getCompatibilityWithDob(n, dobInfo);
-    if (c.score >= 80) luckySingles.push(n);
-    else if (c.score <= 42) avoidSingles.push(n);
+    if (chartAvoidSet.has(n)) {
+      avoidSingles.push(n);
+    } else if (c.score >= 80) {
+      luckySingles.push(n);
+    } else if (c.score <= 42) {
+      avoidSingles.push(n);
+    }
   }
 
   const luckyDates = [];
