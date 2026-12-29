@@ -353,10 +353,10 @@ function AppContent() {
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, isStaleBundle: false };
   }
   static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+    return { hasError: true, error, isStaleBundle: isChunkLoadError(error) };
   }
   componentDidCatch(error, errorInfo) {
     console.error("ErrorBoundary caught an error:", error, errorInfo);
@@ -366,22 +366,31 @@ class ErrorBoundary extends React.Component {
   }
   render() {
     if (this.state.hasError) {
+      const isStale = this.state.isStaleBundle || isChunkLoadError(this.state.error);
       return (
         <div className="min-h-screen bg-[#FBF8F1] flex flex-col items-center justify-center p-6 text-center text-slate-800">
-          <div className="bg-white border border-red-200 shadow-md rounded-2xl p-6 max-w-md w-full">
-            <span className="text-3xl mb-2 inline-block">⚠️</span>
-            <h2 className="text-lg font-bold text-red-800 mb-1">பிழை ஏற்பட்டது / Something went wrong</h2>
+          <div className={`bg-white border ${isStale ? 'border-amber-300' : 'border-red-200'} shadow-md rounded-2xl p-6 max-w-md w-full`}>
+            <span className="text-3xl mb-2 inline-block">{isStale ? '✨' : '⚠️'}</span>
+            <h2 className={`text-lg font-bold ${isStale ? 'text-amber-900' : 'text-red-800'} mb-1`}>
+              {isStale
+                ? 'புதிய பதிப்பு கிடைக்கிறது / New Astrojit Update Ready'
+                : 'பிழை ஏற்பட்டது / Something went wrong'}
+            </h2>
             <p className="text-xs text-stone-600 mb-4">
-              {this.state.error?.message || 'Unexpected application error.'}
+              {isStale
+                ? 'A newer version of Astrojit was just deployed. Tap below to load the latest update cleanly (your data is completely safe).'
+                : (this.state.error?.message || 'Unexpected application error.')}
             </p>
             <button
               onClick={() => {
-                this.setState({ hasError: false, error: null });
-                window.location.reload();
+                this.setState({ hasError: false, error: null, isStaleBundle: false });
+                triggerStaleChunkReload({ force: true });
               }}
               className="px-4 py-2 bg-[#7A1A22] text-white rounded-lg text-xs font-bold shadow hover:bg-[#5C1017] transition-all cursor-pointer"
             >
-              பக்கத்தை மீண்டும் ஏற்றுக (Reload App)
+              {isStale
+                ? 'புதிய பதிப்பை ஏற்றுக (Load Latest Update)'
+                : 'பக்கத்தை மீண்டும் ஏற்றுக (Reload App)'}
             </button>
           </div>
         </div>
@@ -389,6 +398,31 @@ class ErrorBoundary extends React.Component {
     }
     return this.props.children;
   }
+}
+
+function DeployUpdateBanner() {
+  const [updateReady, setUpdateReady] = useState(() => Boolean(typeof window !== 'undefined' && window.__ASTROJIT_UPDATE_AVAILABLE__));
+  useEffect(() => {
+    const onUpdate = () => setUpdateReady(true);
+    window.addEventListener('astrojit:update-available', onUpdate);
+    return () => window.removeEventListener('astrojit:update-available', onUpdate);
+  }, []);
+  if (!updateReady) return null;
+  return (
+    <div className="fixed bottom-4 right-4 z-[9999] max-w-xs bg-[#0A1C3E] text-white border border-amber-400/60 shadow-2xl rounded-2xl px-4 py-3 flex items-center gap-3 text-xs">
+      <div className="flex-1 min-w-0">
+        <div className="font-bold text-amber-300">New Astrojit Update Available</div>
+        <div className="text-[11px] text-slate-200 leading-snug">Refresh to load the latest improvements smoothly.</div>
+      </div>
+      <button
+        type="button"
+        onClick={() => triggerStaleChunkReload({ force: true })}
+        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] shrink-0 cursor-pointer transition-colors"
+      >
+        Refresh
+      </button>
+    </div>
+  );
 }
 
 function ScopedClientBirthProvider({ children }) {
@@ -409,6 +443,7 @@ export default function App() {
           <AuthProvider>
             <ScopedClientBirthProvider>
               <AppContent />
+              <DeployUpdateBanner />
             </ScopedClientBirthProvider>
           </AuthProvider>
         </LanguageProvider>

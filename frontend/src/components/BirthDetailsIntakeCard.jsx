@@ -85,8 +85,11 @@ export default function BirthDetailsIntakeCard({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
   const searchBoxRef = useRef(null);
+  const searchAbortRef = useRef(null);
+  const searchSeqRef = useRef(0);
 
   // City search autocomplete state + Worldwide 250-country cascading geo state
   const [cityInput, setCityInput] = useState(clientData.city || 'Hosur');
@@ -134,6 +137,22 @@ export default function BirthDetailsIntakeCard({
   const [receiptModalData, setReceiptModalData] = useState(null);
   const [isRegistering, setIsRegistering] = useState(false);
 
+  // Prefetch astrologer/company client list once per session so Previous Client Lookup filters in <1ms!
+  useEffect(() => {
+    if (shouldHideLookup) return;
+    if (user?.role === 'astrologer' || user?.role === 'company') {
+      API.prefetchClientsForLookup?.(user.role);
+    }
+  }, [shouldHideLookup, user?.role, user?.id]);
+
+  // Cancel any in-flight search request cleanly on unmount
+  useEffect(() => {
+    return () => {
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+      if (searchAbortRef.current) searchAbortRef.current.abort();
+    };
+  }, []);
+
   // Live 4-field global match list (DOB + Birth Time + Gender + Place of Birth — irrespective of astrologer)
   // Lists matching existing clients so the astrologer can click one to autofill.
   // Never shows when an existing client is already selected/loaded via search or click.
@@ -164,6 +183,7 @@ export default function BirthDetailsIntakeCard({
     }
 
     let cancelled = false;
+    const dupController = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const res = await API.checkDuplicateClient({
@@ -171,7 +191,7 @@ export default function BirthDetailsIntakeCard({
           dobTime: time24Val,
           gender: genderVal,
           dobPlace: placeVal,
-        });
+        }, dupController.signal);
         if (cancelled) return;
         const list = Array.isArray(res?.matches)
           ? res.matches
@@ -179,13 +199,14 @@ export default function BirthDetailsIntakeCard({
         setMatchingClients(list);
         if (!list.length) setDuplicateMatch(null);
       } catch {
-        // ignore network hiccups during live typing
+        // ignore network hiccups or aborted calls during live typing
       }
-    }, 400);
+    }, 450);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      dupController.abort();
     };
   }, [
     selectedExistingClient?.id,
@@ -439,65 +460,167 @@ export default function BirthDetailsIntakeCard({
   // Search debounce timer ref
   const searchTimeoutRef = useRef(null);
 
-  // Core search executor: searches matching clients and displays results dropdown
-  const performClientSearch = async (queryText) => {
+  // Instant local matcher over prefetched session clients (mirrors backend /api/astrologer/search-client rules)
+  const filterClientsLocally = (rawQ, list) => {
+    if (!Array.isArray(list) || !rawQ) return [];
+    const query = rawQ.toLowerCase();
+    const compactQ = rawQ.replace(/[\s-]+/g, '').toLowerCase();
+    const cleanQMob = clean10DigitMobile(rawQ);
+    const parts = query.split(/[\s,+/]+/).filter(Boolean);
+
+    return list.filter((c) => {
+      const cc = String(c.clientCode || '').toLowerCase();
+      const ccCompact = cc.replace(/[\s-]+/g, '');
+      const m = String(c.mobile || '').toLowerCase();
+      const cCleanMob = clean10DigitMobile(c.mobile || c.username || '');
+      const n = String(c.name || '').toLowerCase();
+      const dob = String(c.dob || '').toLowerCase();
+      const pob = String(c.dobPlace || c.pob || c.birthPlace || c.place || c.city || c.nativePlace || '').toLowerCase();
+      const fn = String(c.fatherName || '').toLowerCase();
+      const mn = String(c.motherName || '').toLowerCase();
+      const combined = `${cc} ${n} ${fn} ${mn} ${dob} ${pob} ${m}`;
+
+      if (compactQ && ccCompact && (ccCompact === compactQ || ccCompact.includes(compactQ))) return true;
+      if (cleanQMob && (cCleanMob.includes(cleanQMob) || m.includes(cleanQMob))) return true;
+      if (cc.includes(query) || m.includes(query) || n.includes(query) || dob.includes(query) || pob.includes(query) || fn.includes(query) || mn.includes(query) || combined.includes(query)) {
+        return true;
+      }
+      if (parts.length > 1) {
+        return parts.every((part) => combined.includes(part));
+      }
+      return false;
+    });
+  };
+
+  // Core search executor: instant local results + abortable, timeout-protected server sync
+  const performClientSearch = async (queryText, { forceRemote = false } = {}) => {
     const q = (typeof queryText === 'string' ? queryText : searchQuery).trim();
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+      searchAbortRef.current = null;
+    }
+
     if (!q) {
       setSearchResults([]);
+      setSearchError('');
       setShowDropdown(false);
       setIsSearching(false);
       return;
     }
 
-    setIsSearching(true);
+    const seq = ++searchSeqRef.current;
+    const compactQ = q.replace(/[\s-]+/g, '').toLowerCase();
+    const isGlobalClientIdQuery = /^cli\d{2,}$/i.test(compactQ);
+
+    // 1. Check instant local session cache first (<1ms — zero "Searching..." spinner!)
+    const cachedList = !forceRemote ? API.getCachedLookupClients?.(user?.role) : null;
+    if (Array.isArray(cachedList)) {
+      const localHits = filterClientsLocally(q, cachedList);
+      setSearchResults(localHits);
+      setSearchError('');
+      setShowDropdown(true);
+      // For normal queries (name/mobile/place) when cache is warm and not a cross-astrologer CLI-... ID,
+      // results are already 100% authoritative — no waiting on network at all!
+      if (!isGlobalClientIdQuery) {
+        setIsSearching(false);
+        return;
+      }
+      if (localHits.length > 0) {
+        setIsSearching(false);
+      }
+    }
+
+    setSearchError('');
     setShowDropdown(true);
+    if (!Array.isArray(cachedList) || isGlobalClientIdQuery || forceRemote) {
+      setIsSearching(true);
+    }
+
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
 
     try {
-      const res = await API.searchClients(q);
+      const res = await API.searchClients(q, controller.signal);
+      if (seq !== searchSeqRef.current || controller.signal.aborted) return;
       const list = Array.isArray(res) ? res : (res?.clients || []);
       setSearchResults(list);
+      setSearchError('');
       setShowDropdown(true);
     } catch (err) {
+      if (err?.name === 'AbortError' || seq !== searchSeqRef.current) return;
       console.warn('Real-time client search error:', err);
-      setSearchResults([]);
+      setSearchError(
+        err?.isTimeout
+          ? (isTa ? 'தேடல் நேரம் முடிந்தது — மீண்டும் முயற்சிக்கவும்.' : 'Search timed out — tap Search to retry.')
+          : (isTa ? 'தேடலில் பிழை ஏற்பட்டது — மீண்டும் முயற்சிக்கவும்.' : 'Could not reach server — tap Search to retry.')
+      );
+      if (!Array.isArray(cachedList)) {
+        setSearchResults([]);
+      }
     } finally {
-      setIsSearching(false);
+      if (seq === searchSeqRef.current) {
+        setIsSearching(false);
+        if (searchAbortRef.current === controller) searchAbortRef.current = null;
+      }
     }
   };
 
-  // Immediate search trigger as the user types even a single letter/digit
+  // Immediate search trigger: instant local match + gentle 180ms debounced server fetch
   const handleSearchInputChange = (e) => {
     const val = e.target.value;
     setSearchQuery(val);
+    setSearchError('');
 
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
 
-    if (!val.trim()) {
+    const trimmed = val.trim();
+    if (!trimmed) {
+      if (searchAbortRef.current) {
+        searchAbortRef.current.abort();
+        searchAbortRef.current = null;
+      }
+      searchSeqRef.current += 1;
       setSearchResults([]);
       setShowDropdown(false);
       setIsSearching(false);
       return;
     }
 
-    // Immediately open dropdown and display loading status
+    const compactQ = trimmed.replace(/[\s-]+/g, '').toLowerCase();
+    const isGlobalClientIdQuery = /^cli\d{2,}$/i.test(compactQ);
+    const cachedList = API.getCachedLookupClients?.(user?.role);
+
+    if (Array.isArray(cachedList)) {
+      const instantHits = filterClientsLocally(trimmed, cachedList);
+      setSearchResults(instantHits);
+      setShowDropdown(true);
+      if (!isGlobalClientIdQuery) {
+        setIsSearching(false);
+        return;
+      }
+    }
+
     setShowDropdown(true);
     setIsSearching(true);
 
-    // Debounce fast typing with 60ms (imperceptible delay, instant update)
     searchTimeoutRef.current = setTimeout(() => {
-      performClientSearch(val);
-    }, 60);
+      performClientSearch(trimmed);
+    }, 180);
   };
 
-  // Handle manual search (pressing Enter or clicking Search button)
+  // Handle manual search (pressing Enter or clicking Search button — always refreshes from server cleanly)
   const handleClientSearch = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
-    await performClientSearch(searchQuery);
+    API.invalidateClientLookupCache?.();
+    await performClientSearch(searchQuery, { forceRemote: true });
+    if (user?.role === 'astrologer' || user?.role === 'company') {
+      API.prefetchClientsForLookup?.(user.role);
+    }
   };
 
   const handleSelectClient = async (c) => {
@@ -1328,6 +1451,17 @@ Shubham Bhavatu! 🙏`;
                 <div className="p-4 text-center text-xs text-stone-500 flex items-center justify-center gap-2">
                   <Sparkles className="w-3.5 h-3.5 animate-spin text-[#7A1A22]" />
                   <span>{isTa ? 'தேடப்படுகிறது...' : `Searching...`}</span>
+                </div>
+              ) : searchError && searchResults.length === 0 ? (
+                <div className="p-4 text-center text-xs text-rose-700 dark:text-rose-300 flex flex-col items-center gap-2">
+                  <span>{searchError}</span>
+                  <button
+                    type="button"
+                    onClick={handleClientSearch}
+                    className="px-3 py-1 rounded-lg bg-[#7A1A22] hover:bg-[#99222C] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    {isTa ? 'மீண்டும் தேடுக' : 'Retry Search'}
+                  </button>
                 </div>
               ) : searchResults.length === 0 ? (
                 <div className="p-4 text-center text-xs text-stone-500">

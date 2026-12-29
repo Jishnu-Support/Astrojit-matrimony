@@ -10808,12 +10808,18 @@ function scheduleTranslationCacheSave() {
   }, 800);
 }
 
+function fetchWithTimeout(url, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
 async function fetchBatchGoogleTranslation(texts, targetLang) {
   if (!texts.length) return {};
   const SEP = '\n[[[AJSEP]]]\n';
   const joined = texts.join(SEP);
   const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(joined)}`;
-  const resp = await fetch(url);
+  const resp = await fetchWithTimeout(url, 4500);
   if (!resp.ok) throw new Error(`Google Translate HTTP ${resp.status}`);
   const data = await resp.json();
   if (!Array.isArray(data) || !Array.isArray(data[0])) return {};
@@ -10833,10 +10839,10 @@ async function fetchBatchGoogleTranslation(texts, targetLang) {
 }
 
 async function fetchSingleTranslation(text, targetLang) {
-  // Primary: Google Translate (cleanest grammar & spelling for Indian languages)
+  // Primary: Google Translate (strict 3.5s timeout so slow external APIs never block platform requests)
   try {
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
-    const resp = await fetch(url);
+    const resp = await fetchWithTimeout(url, 3500);
     if (resp.ok) {
       const data = await resp.json();
       if (Array.isArray(data) && Array.isArray(data[0])) {
@@ -10850,10 +10856,10 @@ async function fetchSingleTranslation(text, targetLang) {
     // fall through to high-confidence MyMemory fallback
   }
 
-  // Secondary fallback: MyMemory ONLY when confidence match >= 0.85 (blocks low-quality crowdsourced noise)
+  // Secondary fallback: MyMemory ONLY when confidence match >= 0.85 (strict 3.5s timeout)
   try {
     const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|${encodeURIComponent(targetLang)}&de=support@astrojit.co.in`;
-    const mmResp = await fetch(mmUrl);
+    const mmResp = await fetchWithTimeout(mmUrl, 3500);
     if (mmResp.ok) {
       const mmData = await mmResp.json();
       const matchScore = Number(mmData?.responseData?.match ?? 0);
@@ -10913,7 +10919,9 @@ app.post('/api/translate-batch', async (req, res) => {
       }
       if (curBatch.length > 0) batches.push(curBatch);
 
+      const deadlineMs = Date.now() + 10000; // Hard 10s budget per batch request so HTTP slots never stall
       for (const batch of batches) {
+        if (Date.now() > deadlineMs) break;
         try {
           const batchMap = await fetchBatchGoogleTranslation(batch, targetLang);
           for (const [orig, tr] of Object.entries(batchMap)) {
@@ -10922,8 +10930,9 @@ app.post('/api/translate-batch', async (req, res) => {
             dirty = true;
           }
         } catch {
-          // Fallback to single-item lookup only for failed batch
+          // Fallback to single-item lookup only within remaining time budget
           for (const txt of batch) {
+            if (Date.now() > deadlineMs) break;
             try {
               const translated = await fetchSingleTranslation(txt, targetLang);
               if (translated && isCleanTranslation(txt, translated, targetLang)) {
@@ -10947,11 +10956,38 @@ app.post('/api/translate-batch', async (req, res) => {
   }
 });
 
-// Serve frontend static build in production with gzip compression & asset caching
+// Serve frontend static build in production with non-blocking async gzip & strict deploy-safe caching
 const frontendDist = path.join(__dirname, '../frontend/dist');
+
+function setNoStoreHeaders(res) {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+  res.setHeader('CDN-Cache-Control', 'no-store');
+  res.setHeader('Surrogate-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+}
+
+// Lightweight build-version endpoint so open tabs & PWA shortcuts detect new deploys cleanly
+app.get('/api/version', (req, res) => {
+  setNoStoreHeaders(res);
+  try {
+    const versionFile = path.join(frontendDist, 'version.json');
+    if (fs.existsSync(versionFile)) {
+      const parsed = JSON.parse(fs.readFileSync(versionFile, 'utf8'));
+      return res.json(parsed);
+    }
+  } catch {
+    // fallback below
+  }
+  return res.json({ buildId: 'dev', builtAt: null });
+});
+
 if (fs.existsSync(frontendDist)) {
   const zlib = require('zlib');
-  const gzipCache = new Map();
+  const { promisify } = require('util');
+  const gzipAsync = promisify(zlib.gzip);
+  const gzipCache = new Map(); // fullPath -> { mtimeMs, buf }
+  const MAX_GZIP_CACHE_ENTRIES = 120;
   const GZIP_EXTS = {
     '.js': 'application/javascript; charset=utf-8',
     '.mjs': 'application/javascript; charset=utf-8',
@@ -10960,7 +10996,13 @@ if (fs.existsSync(frontendDist)) {
     '.json': 'application/json; charset=utf-8',
     '.svg': 'image/svg+xml',
   };
-  app.use((req, res, next) => {
+  const isNoStoreFile = (filePath) =>
+    filePath.endsWith('index.html') ||
+    filePath.endsWith('version.json') ||
+    filePath.endsWith('sw.js') ||
+    filePath.endsWith('manifest.json');
+
+  app.use(async (req, res, next) => {
     if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
     const acceptEnc = req.headers['accept-encoding'] || '';
     if (!acceptEnc.includes('gzip')) return next();
@@ -10969,37 +11011,65 @@ if (fs.existsSync(frontendDist)) {
     if (!fullPath.startsWith(frontendDist)) return next();
     const ext = path.extname(fullPath).toLowerCase();
     const contentType = GZIP_EXTS[ext];
-    if (!contentType || !fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) return next();
-    let gz = gzipCache.get(fullPath);
-    if (!gz) {
-      gz = zlib.gzipSync(fs.readFileSync(fullPath));
-      gzipCache.set(fullPath, gz);
+    if (!contentType) return next();
+
+    try {
+      const stat = await fs.promises.stat(fullPath).catch(() => null);
+      if (!stat || !stat.isFile()) return next();
+
+      const neverCache = isNoStoreFile(fullPath) || !req.path.startsWith('/assets/');
+      let gz;
+      if (!neverCache) {
+        const cached = gzipCache.get(fullPath);
+        if (cached && cached.mtimeMs === stat.mtimeMs) {
+          gz = cached.buf;
+        }
+      }
+      if (!gz) {
+        const raw = await fs.promises.readFile(fullPath);
+        gz = await gzipAsync(raw, { level: zlib.constants.Z_DEFAULT_COMPRESSION });
+        if (!neverCache) {
+          if (gzipCache.size >= MAX_GZIP_CACHE_ENTRIES) {
+            const firstKey = gzipCache.keys().next().value;
+            if (firstKey) gzipCache.delete(firstKey);
+          }
+          gzipCache.set(fullPath, { mtimeMs: stat.mtimeMs, buf: gz });
+        }
+      }
+
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Vary', 'Accept-Encoding');
+      if (req.path.startsWith('/assets/')) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else {
+        setNoStoreHeaders(res);
+      }
+      return res.send(gz);
+    } catch {
+      return next();
     }
-    res.setHeader('Content-Encoding', 'gzip');
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Vary', 'Accept-Encoding');
-    if (req.path.startsWith('/assets/')) {
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    } else {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    }
-    return res.send(gz);
   });
+
   app.use(express.static(frontendDist, {
     maxAge: '7d',
     setHeaders: (res, filePath) => {
-      if (filePath.endsWith('index.html') || filePath.endsWith('sw.js') || filePath.endsWith('manifest.json')) {
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      if (isNoStoreFile(filePath) || filePath.endsWith('.html')) {
+        setNoStoreHeaders(res);
+      } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       }
     }
   }));
+
   app.use((req, res, next) => {
     if (req.path.startsWith('/api')) return next();
-    // Never return index.html for missing hashed JS/CSS chunks
+    // Never return index.html or cache 404s for missing hashed JS/CSS chunks
     if (req.path.startsWith('/assets/')) {
+      setNoStoreHeaders(res);
       return res.status(404).type('text/plain').send('Asset not found');
     }
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    setNoStoreHeaders(res);
     res.sendFile(path.join(frontendDist, 'index.html'));
   });
 }

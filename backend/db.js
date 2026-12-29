@@ -119,14 +119,71 @@ function readLocalFileDb() {
 }
 
 /**
- * Writes local JSON file as backup
+ * Writes local JSON file asynchronously (debounced, compact, atomic rename) so
+ * large DB payloads never block Node's single-threaded event loop during searches.
  */
-function writeLocalFileDb(data) {
-  try {
-    fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
-  } catch (err) {
-    console.error('[DB] Error writing local JSON backup:', err.message);
+let localSaveTimeout = null;
+let localWriteInFlight = false;
+let localWriteDirty = false;
+let lastSavedJsonByKey = new Map();
+
+function snapshotSavedKeys(data) {
+  if (!data || typeof data !== 'object') return;
+  for (const col of Object.keys(data)) {
+    if (data[col] !== undefined) {
+      try {
+        lastSavedJsonByKey.set(col, JSON.stringify(data[col]));
+      } catch {
+        // ignore unserializable keys
+      }
+    }
   }
+}
+
+function writeLocalFileDbSync(data) {
+  try {
+    const tmpFile = `${DB_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(data), 'utf-8');
+    fs.renameSync(tmpFile, DB_FILE);
+  } catch (err) {
+    try {
+      fs.writeFileSync(DB_FILE, JSON.stringify(data), 'utf-8');
+    } catch (e2) {
+      console.error('[DB] Error writing local JSON backup:', e2.message);
+    }
+  }
+}
+
+async function flushLocalFileAsync() {
+  if (localWriteInFlight || !memoryDb) return;
+  localWriteInFlight = true;
+  localWriteDirty = false;
+  try {
+    const payload = JSON.stringify(memoryDb);
+    const tmpFile = `${DB_FILE}.tmp`;
+    await fs.promises.writeFile(tmpFile, payload, 'utf-8');
+    await fs.promises.rename(tmpFile, DB_FILE);
+  } catch (err) {
+    try {
+      await fs.promises.writeFile(DB_FILE, JSON.stringify(memoryDb), 'utf-8');
+    } catch (e2) {
+      console.error('[DB] Async local JSON write error:', e2.message);
+    }
+  } finally {
+    localWriteInFlight = false;
+    if (localWriteDirty) {
+      scheduleLocalFileWrite();
+    }
+  }
+}
+
+function scheduleLocalFileWrite() {
+  localWriteDirty = true;
+  if (localSaveTimeout) return;
+  localSaveTimeout = setTimeout(() => {
+    localSaveTimeout = null;
+    flushLocalFileAsync();
+  }, 250);
 }
 
 /**
@@ -139,6 +196,7 @@ async function initDb() {
   }
 
   if (!pool) {
+    snapshotSavedKeys(memoryDb);
     console.log('[DB] No PostgreSQL DATABASE_URL detected. Running on persistent local storage:', DB_FILE);
     seedInitialData();
     return true;
@@ -175,6 +233,7 @@ async function initDb() {
           }
         }
         console.log(`[PostgreSQL] Successfully loaded ${res.rows.length} collections from PostgreSQL store.`);
+        snapshotSavedKeys(memoryDb);
       } else {
         // First run on new PostgreSQL database: seed ALL existing local collections to PostgreSQL
         console.log('[PostgreSQL] astrojit_store is empty. Migrating local data to PostgreSQL...');
@@ -187,6 +246,7 @@ async function initDb() {
             ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP;
           `, [col, JSON.stringify(val)]);
         }
+        snapshotSavedKeys(memoryDb);
         console.log('[PostgreSQL] Migration of local data to PostgreSQL complete.');
       }
 
@@ -224,60 +284,106 @@ function readDb() {
   return memoryDb;
 }
 
-// Write debounce queue to avoid hammering PostgreSQL
+// Write debounce queue with dirty-collection diffing (only changed collections hit PostgreSQL!)
 let saveTimeout = null;
-let pendingCollections = new Set();
+let pgFlushInFlight = false;
+let pendingCollectionPayloads = new Map(); // col -> serialized JSON string
 
 /**
- * Synchronous writeDb with instant memory update + async PostgreSQL persistence
+ * Synchronous writeDb with instant memory update, non-blocking local write,
+ * and dirty-only PostgreSQL persistence (never re-uploads unchanged collections).
  */
 function writeDb(data) {
   memoryDb = data;
-  writeLocalFileDb(data);
+  const allKeys = Array.from(new Set([...COLLECTIONS, ...Object.keys(data || {})]));
+  let anyChanged = false;
 
-  if (pool && isPgConnected) {
-    const allKeys = Array.from(new Set([...COLLECTIONS, ...Object.keys(data || {})]));
-    for (const col of allKeys) {
-      if (data[col] !== undefined) {
-        pendingCollections.add(col);
+  for (const col of allKeys) {
+    if (data[col] === undefined) continue;
+    let serialized;
+    try {
+      serialized = JSON.stringify(data[col]);
+    } catch {
+      continue;
+    }
+    if (lastSavedJsonByKey.get(col) !== serialized) {
+      anyChanged = true;
+      lastSavedJsonByKey.set(col, serialized);
+      if (pool && isPgConnected) {
+        pendingCollectionPayloads.set(col, serialized);
       }
     }
+  }
 
+  if (anyChanged || !fs.existsSync(DB_FILE)) {
+    scheduleLocalFileWrite();
+  }
+
+  if (pool && isPgConnected && pendingCollectionPayloads.size > 0) {
     if (saveTimeout) clearTimeout(saveTimeout);
-    saveTimeout = setTimeout(flushPendingToPostgres, 100);
+    saveTimeout = setTimeout(flushPendingToPostgres, 150);
   }
 }
 
 async function flushPendingToPostgres() {
-  if (!pool || !isPgConnected || pendingCollections.size === 0) return;
-  const colsToSave = Array.from(pendingCollections);
-  pendingCollections.clear();
+  if (!pool || !isPgConnected || pgFlushInFlight || pendingCollectionPayloads.size === 0) return;
+  pgFlushInFlight = true;
+  const batch = Array.from(pendingCollectionPayloads.entries());
+  pendingCollectionPayloads.clear();
 
   try {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      for (const col of colsToSave) {
-        const val = memoryDb[col];
-        if (val !== undefined) {
-          await client.query(`
-            INSERT INTO astrojit_store (key, data, updated_at)
-            VALUES ($1, $2, CURRENT_TIMESTAMP)
-            ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP;
-          `, [col, JSON.stringify(val)]);
-        }
+      for (const [col, serialized] of batch) {
+        await client.query(`
+          INSERT INTO astrojit_store (key, data, updated_at)
+          VALUES ($1, $2, CURRENT_TIMESTAMP)
+          ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP;
+        `, [col, serialized]);
       }
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK');
+      // Re-queue failed items unless newer values already arrived
+      for (const [col, serialized] of batch) {
+        if (!pendingCollectionPayloads.has(col)) pendingCollectionPayloads.set(col, serialized);
+      }
       console.error('[PostgreSQL] Error writing collections to PostgreSQL:', err.message);
     } finally {
       client.release();
     }
   } catch (err) {
+    for (const [col, serialized] of batch) {
+      if (!pendingCollectionPayloads.has(col)) pendingCollectionPayloads.set(col, serialized);
+    }
     console.error('[PostgreSQL] Failed to acquire client for saving:', err.message);
+  } finally {
+    pgFlushInFlight = false;
+    if (pendingCollectionPayloads.size > 0) {
+      saveTimeout = setTimeout(flushPendingToPostgres, 300);
+    }
   }
 }
+
+// Guarantee pending in-memory edits are flushed safely on graceful shutdown / deploy restart
+function flushBeforeExit() {
+  try {
+    if (localSaveTimeout) {
+      clearTimeout(localSaveTimeout);
+      localSaveTimeout = null;
+    }
+    if (memoryDb && localWriteDirty) {
+      localWriteDirty = false;
+      writeLocalFileDbSync(memoryDb);
+    }
+  } catch {
+    // ignore shutdown write errors
+  }
+}
+process.once('beforeExit', flushBeforeExit);
+process.once('SIGINT', () => { flushBeforeExit(); process.exit(0); });
+process.once('SIGTERM', () => { flushBeforeExit(); process.exit(0); });
 
 /**
  * Ensures company admin and required arrays are initialized

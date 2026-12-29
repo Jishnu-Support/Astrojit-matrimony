@@ -2,9 +2,31 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+const APP_BUILD_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+function emitBuildVersionPlugin() {
+  return {
+    name: 'astrojit-emit-version-json',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({
+          buildId: APP_BUILD_ID,
+          builtAt: new Date().toISOString(),
+        }),
+      });
+    },
+  };
+}
+
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
+export default defineConfig(({ command }) => ({
+  plugins: [react(), tailwindcss(), emitBuildVersionPlugin()],
+  define: {
+    __APP_BUILD_ID__: JSON.stringify(command === 'build' ? APP_BUILD_ID : 'dev'),
+  },
   build: {
     rollupOptions: {
       output: {
@@ -34,4 +56,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

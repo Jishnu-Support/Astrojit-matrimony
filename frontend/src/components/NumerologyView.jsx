@@ -791,9 +791,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await API.searchClients(raw);
+        const res = await API.searchClients(raw, controller.signal);
         if (!cancelled) {
           setGlobalClientMatches(Array.isArray(res?.clients) ? res.clients : []);
         }
@@ -804,6 +805,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      controller.abort();
     };
   }, [role, clientSearch]);
 

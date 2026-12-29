@@ -8,7 +8,27 @@ const API_BASE = import.meta.env?.VITE_API_BASE || (
     : '/api'
 );
 
-export async function apiRequest(endpoint, method = 'GET', data = null, customToken = null) {
+// Lightweight per-session client lookup cache (instant <1ms Previous Client Lookup typing!)
+const CLIENT_LOOKUP_CACHE_TTL_MS = 60 * 1000;
+let clientLookupCache = {
+  tokenKey: '',
+  role: '',
+  clients: null,
+  fetchedAt: 0,
+  inflightPromise: null,
+};
+
+export function invalidateClientLookupCache() {
+  clientLookupCache = {
+    tokenKey: '',
+    role: '',
+    clients: null,
+    fetchedAt: 0,
+    inflightPromise: null,
+  };
+}
+
+export async function apiRequest(endpoint, method = 'GET', data = null, customToken = null, options = {}) {
   const token = customToken || localStorage.getItem('astrojit_token');
   const headers = {
     'Content-Type': 'application/json',
@@ -18,22 +38,65 @@ export async function apiRequest(endpoint, method = 'GET', data = null, customTo
     headers['Authorization'] = `Bearer ${token}`;
   }
 
+  const timeoutMs =
+    typeof options.timeoutMs === 'number'
+      ? options.timeoutMs
+      : method === 'GET'
+        ? 15000
+        : 35000;
+
+  const controller = new AbortController();
+  let timedOut = false;
+  let onExternalAbort = null;
+  if (options.signal) {
+    if (options.signal.aborted) {
+      const abortErr = new Error('Request cancelled');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    onExternalAbort = () => controller.abort();
+    options.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const timer = timeoutMs > 0
+    ? setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs)
+    : null;
+
   const config = {
     method,
     headers,
+    signal: controller.signal,
   };
 
   if (data && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
     config.body = JSON.stringify(data);
   }
 
-  const res = await fetch(`${API_BASE}${endpoint}`, config);
-  
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${endpoint}`, config);
+  } catch (fetchErr) {
+    if (timedOut) {
+      const err = new Error('Request timed out — server is busy or waking up. Please try again.');
+      err.isTimeout = true;
+      err.status = 408;
+      throw err;
+    }
+    throw fetchErr;
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (options.signal && onExternalAbort) {
+      options.signal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+
   let result = {};
   const text = await res.text();
   try {
     result = text ? JSON.parse(text) : {};
-  } catch (err) {
+  } catch {
     result = { error: text || `Server error (${res.status})` };
   }
 
@@ -45,6 +108,29 @@ export async function apiRequest(endpoint, method = 'GET', data = null, customTo
   }
 
   return result;
+}
+
+async function fetchJsonWithTimeout(url, { signal = undefined, timeoutMs = 10000 } = {}) {
+  const controller = new AbortController();
+  let onExternalAbort = null;
+  if (signal) {
+    if (signal.aborted) {
+      const abortErr = new Error('Request cancelled');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    onExternalAbort = () => controller.abort();
+    signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { method: 'GET', signal: controller.signal });
+    if (!res.ok) throw new Error(`Geo request failed (${res.status})`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+    if (signal && onExternalAbort) signal.removeEventListener('abort', onExternalAbort);
+  }
 }
 
 export const API = {
@@ -69,22 +155,13 @@ export const API = {
     const qs = new URLSearchParams();
     if (query) qs.set('q', query);
     if (limit) qs.set('limit', String(limit));
-    const res = await fetch(`${API_BASE}/geo/search?${qs.toString()}`, {
-      method: 'GET',
-      signal,
-    });
-    if (!res.ok) throw new Error(`Global city search failed (${res.status})`);
-    return res.json();
+    return fetchJsonWithTimeout(`${API_BASE}/geo/search?${qs.toString()}`, { signal, timeoutMs: 10000 });
   },
   getWorldCountries: (() => {
     let cachedPromise = null;
     return async () => {
       if (!cachedPromise) {
-        cachedPromise = fetch(`${API_BASE}/geo/countries`, { method: 'GET' })
-          .then((res) => {
-            if (!res.ok) throw new Error(`Failed to load countries (${res.status})`);
-            return res.json();
-          })
+        cachedPromise = fetchJsonWithTimeout(`${API_BASE}/geo/countries`, { timeoutMs: 10000 })
           .then((data) => (Array.isArray(data?.countries) ? data.countries : []))
           .catch((err) => {
             cachedPromise = null;
@@ -100,9 +177,7 @@ export const API = {
       const key = String(country || '').trim();
       if (!key) return [];
       if (cache.has(key)) return cache.get(key);
-      const res = await fetch(`${API_BASE}/geo/states?country=${encodeURIComponent(key)}`, { method: 'GET' });
-      if (!res.ok) throw new Error(`Failed to load states (${res.status})`);
-      const data = await res.json();
+      const data = await fetchJsonWithTimeout(`${API_BASE}/geo/states?country=${encodeURIComponent(key)}`, { timeoutMs: 10000 });
       const states = Array.isArray(data?.states) ? data.states : [];
       cache.set(key, states);
       return states;
@@ -120,9 +195,7 @@ export const API = {
       const qs = new URLSearchParams({ country: c, limit: String(limit) });
       if (s) qs.set('state', s);
       if (q) qs.set('q', q);
-      const res = await fetch(`${API_BASE}/geo/cities?${qs.toString()}`, { method: 'GET', signal });
-      if (!res.ok) throw new Error(`Failed to load cities (${res.status})`);
-      const data = await res.json();
+      const data = await fetchJsonWithTimeout(`${API_BASE}/geo/cities?${qs.toString()}`, { signal, timeoutMs: 10000 });
       const cities = Array.isArray(data?.cities) ? data.cities : [];
       if (cache.size > 300) cache.clear();
       cache.set(cacheKey, cities);
@@ -146,9 +219,18 @@ export const API = {
   getClientProfiles: () => apiRequest('/client/profiles', 'GET'),
   saveClientProfile: (data) => apiRequest('/client/profiles', 'POST', data),
   deleteClientProfile: (id) => apiRequest(`/client/profiles/${id}`, 'DELETE'),
-  registerClientByAstrologer: (data) => apiRequest('/astrologer/register-client', 'POST', data),
-  registerClientFromAstrologer: (data) => apiRequest('/astrologer/register-client', 'POST', data),
-  checkDuplicateClient: (data) => apiRequest('/clients/check-duplicate', 'POST', data),
+  registerClientByAstrologer: async (data) => {
+    const res = await apiRequest('/astrologer/register-client', 'POST', data);
+    invalidateClientLookupCache();
+    return res;
+  },
+  registerClientFromAstrologer: async (data) => {
+    const res = await apiRequest('/astrologer/register-client', 'POST', data);
+    invalidateClientLookupCache();
+    return res;
+  },
+  checkDuplicateClient: (data, signal = undefined) =>
+    apiRequest('/clients/check-duplicate', 'POST', data, null, { signal, timeoutMs: 10000 }),
   getClientReceipt: (clientId) => apiRequest(`/astrologer/client-receipt/${clientId}`, 'GET'),
 
   // 1-A: Matchmaking & Astrologer Review Workflow
@@ -179,12 +261,90 @@ export const API = {
   getAppointmentRtcSignals: (id, since = 0) => apiRequest(`/appointments/${id}/rtc-signal?since=${since}`, 'GET'),
   sendAppointmentRtcSignal: (id, type, payload = null) => apiRequest(`/appointments/${id}/rtc-signal`, 'POST', { type, payload }),
 
-  // Astrologer
-  searchClients: (q) => apiRequest(`/astrologer/search-client?q=${encodeURIComponent(q)}`, 'GET'),
+  // Astrologer & Instant Client Lookup
+  invalidateClientLookupCache,
+  getCachedLookupClients: (role = '') => {
+    const tokenKey = localStorage.getItem('astrojit_token') || '';
+    const normRole = String(role || '').toLowerCase();
+    if (
+      clientLookupCache.clients &&
+      clientLookupCache.tokenKey === tokenKey &&
+      clientLookupCache.role === normRole &&
+      Date.now() - clientLookupCache.fetchedAt < CLIENT_LOOKUP_CACHE_TTL_MS
+    ) {
+      return clientLookupCache.clients;
+    }
+    return null;
+  },
+  prefetchClientsForLookup: async (role = '') => {
+    const tokenKey = localStorage.getItem('astrojit_token') || '';
+    const normRole = String(role || '').toLowerCase();
+    if (!tokenKey || (normRole !== 'astrologer' && normRole !== 'company')) return null;
+
+    if (
+      clientLookupCache.clients &&
+      clientLookupCache.tokenKey === tokenKey &&
+      clientLookupCache.role === normRole &&
+      Date.now() - clientLookupCache.fetchedAt < CLIENT_LOOKUP_CACHE_TTL_MS
+    ) {
+      return clientLookupCache.clients;
+    }
+
+    if (
+      clientLookupCache.inflightPromise &&
+      clientLookupCache.tokenKey === tokenKey &&
+      clientLookupCache.role === normRole
+    ) {
+      return clientLookupCache.inflightPromise;
+    }
+
+    const reqPromise = (
+      normRole === 'company'
+        ? apiRequest('/company/clients', 'GET', null, null, { timeoutMs: 12000 }).then((r) => (Array.isArray(r) ? r : []))
+        : apiRequest('/astrologer/referred-clients', 'GET', null, null, { timeoutMs: 12000 }).then((r) => (Array.isArray(r?.clients) ? r.clients : []))
+    )
+      .then((list) => {
+        if ((localStorage.getItem('astrojit_token') || '') === tokenKey) {
+          clientLookupCache = {
+            tokenKey,
+            role: normRole,
+            clients: list,
+            fetchedAt: Date.now(),
+            inflightPromise: null,
+          };
+        }
+        return list;
+      })
+      .catch(() => {
+        if (clientLookupCache.inflightPromise === reqPromise) {
+          clientLookupCache.inflightPromise = null;
+        }
+        return null;
+      });
+
+    clientLookupCache = {
+      tokenKey,
+      role: normRole,
+      clients: clientLookupCache.tokenKey === tokenKey && clientLookupCache.role === normRole ? clientLookupCache.clients : null,
+      fetchedAt: clientLookupCache.tokenKey === tokenKey && clientLookupCache.role === normRole ? clientLookupCache.fetchedAt : 0,
+      inflightPromise: reqPromise,
+    };
+    return reqPromise;
+  },
+  searchClients: (q, signal = undefined) =>
+    apiRequest(`/astrologer/search-client?q=${encodeURIComponent(q)}`, 'GET', null, null, { signal, timeoutMs: 12000 }),
   saveConsultationNote: (data) => apiRequest('/astrologer/consultation-note', 'POST', data),
   getReferredClients: () => apiRequest('/astrologer/referred-clients', 'GET'),
-  updateClientByAstrologer: (clientId, data) => apiRequest(`/astrologer/client/${clientId}`, 'PUT', data),
-  deleteClientByAstrologer: (clientId) => apiRequest(`/astrologer/client/${clientId}`, 'DELETE'),
+  updateClientByAstrologer: async (clientId, data) => {
+    const res = await apiRequest(`/astrologer/client/${clientId}`, 'PUT', data);
+    invalidateClientLookupCache();
+    return res;
+  },
+  deleteClientByAstrologer: async (clientId) => {
+    const res = await apiRequest(`/astrologer/client/${clientId}`, 'DELETE');
+    invalidateClientLookupCache();
+    return res;
+  },
 
   // Vendor
   getVendorProducts: () => apiRequest('/vendor/products', 'GET'),
@@ -204,12 +364,26 @@ export const API = {
   updateCompanyAdmin: (id, data) => apiRequest(`/company/admins/${id}`, 'PUT', data),
   deleteCompanyAdmin: (id) => apiRequest(`/company/admins/${id}`, 'DELETE'),
   getCompanyClients: () => apiRequest('/company/clients', 'GET'),
-  createCompanyClient: (data) => apiRequest('/company/clients', 'POST', data),
-  assignCompanyClientAstrologer: (clientId, data) =>
-    apiRequest(`/company/clients/${encodeURIComponent(clientId)}/assign-astrologer`, 'PATCH', data),
-  bulkAssignCompanyClientsAstrologer: (data) =>
-    apiRequest('/company/clients/bulk-assign-astrologer', 'POST', data),
-  deleteCompanyClient: (id) => apiRequest(`/company/clients/${id}`, 'DELETE'),
+  createCompanyClient: async (data) => {
+    const res = await apiRequest('/company/clients', 'POST', data);
+    invalidateClientLookupCache();
+    return res;
+  },
+  assignCompanyClientAstrologer: async (clientId, data) => {
+    const res = await apiRequest(`/company/clients/${encodeURIComponent(clientId)}/assign-astrologer`, 'PATCH', data);
+    invalidateClientLookupCache();
+    return res;
+  },
+  bulkAssignCompanyClientsAstrologer: async (data) => {
+    const res = await apiRequest('/company/clients/bulk-assign-astrologer', 'POST', data);
+    invalidateClientLookupCache();
+    return res;
+  },
+  deleteCompanyClient: async (id) => {
+    const res = await apiRequest(`/company/clients/${id}`, 'DELETE');
+    invalidateClientLookupCache();
+    return res;
+  },
   purgeAllCompanyData: () => apiRequest('/company/purge-all-data', 'POST'),
   getCompanyAstrologers: () => apiRequest('/company/astrologers', 'GET'),
   createCompanyAstrologer: (data) => apiRequest('/company/astrologers', 'POST', data),
@@ -335,7 +509,10 @@ export const API = {
   consumeHoroscopeQuota: (birthInfo = {}) => apiRequest('/subscriptions/consume-horoscope', 'POST', birthInfo),
   consumeFeatureQuota: (payload = {}) => apiRequest('/subscriptions/consume-feature', 'POST', payload),
   trackActivity: (payload = {}) => apiRequest('/activity/track', 'POST', payload),
-  logoutSession: (reason = 'manual') => apiRequest('/auth/logout', 'POST', { reason }),
+  logoutSession: (reason = 'manual') => {
+    invalidateClientLookupCache();
+    return apiRequest('/auth/logout', 'POST', { reason });
+  },
   activateSubscription: (planId, couponCode = '') => apiRequest('/subscriptions/activate', 'POST', { planId, couponCode }),
   createSubscriptionHdfcCheckout: (planId, couponCode = '', returnUrl = '') =>
     apiRequest('/subscriptions/hdfc/checkout', 'POST', { planId, couponCode, returnUrl }),

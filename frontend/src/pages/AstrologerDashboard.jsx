@@ -609,9 +609,10 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await API.searchClients(raw);
+        const res = await API.searchClients(raw, controller.signal);
         if (!cancelled) {
           setReferredGlobalMatches(Array.isArray(res?.clients) ? res.clients : []);
         }
@@ -622,6 +623,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      controller.abort();
     };
   }, [referredSearchQuery]);
 

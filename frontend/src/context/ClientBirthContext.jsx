@@ -1,20 +1,21 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { parseCoordinateToDec } from '../utils/mobilePerf';
+import { importWithRetry } from '../utils/lazyWithRetry';
 import { useAuth } from './AuthContext';
 
-// Cached lazy-loaded modules so Login/initial boot never parses the 5.8 MB geoData or 355 KB astro-engine
+// Cached lazy-loaded modules with automatic deploy-safe retry & stale-chunk recovery
 let _cachedGeoMod = null;
 let _cachedAstroMod = null;
 const loadGeoMod = () => {
   if (_cachedGeoMod) return Promise.resolve(_cachedGeoMod);
-  return import('../data/geoCoordinates').then((m) => {
+  return importWithRetry(() => import('../data/geoCoordinates')).then((m) => {
     _cachedGeoMod = m;
     return m;
   });
 };
 const loadAstroMod = () => {
   if (_cachedAstroMod) return Promise.resolve(_cachedAstroMod);
-  return import('../utils/thirukanithaEngine').then((m) => {
+  return importWithRetry(() => import('../utils/thirukanithaEngine')).then((m) => {
     _cachedAstroMod = m;
     return m;
   });

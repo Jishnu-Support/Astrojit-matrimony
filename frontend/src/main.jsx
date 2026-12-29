@@ -1,7 +1,16 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.jsx'
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import App from './App.jsx';
+import {
+  isChunkLoadError,
+  triggerStaleChunkReload,
+  cleanCacheBustParamFromUrl,
+  startBuildVersionWatcher,
+} from './utils/lazyWithRetry';
+
+// Remove temporary cache-buster query param after an automatic post-deploy reload
+cleanCacheBustParamFromUrl();
 
 // Guard against browser extensions / Google Translate mutating React text nodes (prevents insertBefore/removeChild crashes)
 if (typeof Node === 'function' && Node.prototype) {
@@ -22,26 +31,35 @@ if (typeof Node === 'function' && Node.prototype) {
   };
 }
 
-// Auto-recover if a newly deployed build invalidates a cached Vite chunk (15s cooldown prevents infinite loops)
+// Auto-recover if a newly deployed build invalidates a cached Vite JS/CSS chunk
 window.addEventListener('vite:preloadError', (event) => {
-  const key = 'astrojit_chunk_reload_ts';
-  const last = Number(sessionStorage.getItem(key) || 0);
-  if (Date.now() - last > 15000) {
+  event.preventDefault();
+  triggerStaleChunkReload();
+});
+
+// Catch unhandled dynamic import rejections anywhere in the platform
+window.addEventListener('unhandledrejection', (event) => {
+  if (isChunkLoadError(event?.reason)) {
     event.preventDefault();
-    sessionStorage.setItem(key, String(Date.now()));
-    window.location.reload();
+    triggerStaleChunkReload();
   }
 });
+
+// Proactively watch for new deploys while tabs or PWA shortcuts stay open
+startBuildVersionWatcher();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />
-  </StrictMode>,
-)
+  </StrictMode>
+);
 
-// Register PWA Service Worker for installable app support
+// Register PWA Service Worker for installable app support & check for SW updates cleanly
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   });
 }
