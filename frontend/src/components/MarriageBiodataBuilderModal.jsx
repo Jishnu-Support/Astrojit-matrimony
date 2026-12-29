@@ -16,6 +16,7 @@ import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import { SelectOrOther } from './MatrimonySelectControls';
+import GlobalCitySearchInput from './GlobalCitySearchInput';
 import {
   HEIGHT_OPTIONS,
   WEIGHT_OPTIONS,
@@ -764,8 +765,27 @@ export default function MarriageBiodataBuilderModal({
                 </div>
                 <input type="text" value={form.occupation} onChange={(e) => setField('occupation', e.target.value)} placeholder={isTa ? 'பணி / பதவி' : 'Occupation / Role'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
                 <input type="text" value={form.company} onChange={(e) => setField('company', e.target.value)} placeholder={isTa ? 'நிறுவனம்' : 'Company / Organization'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.workLocation} onChange={(e) => setField('workLocation', e.target.value)} placeholder={isTa ? 'பணி இடம் (நகரம் / வெளிநாடு)' : 'Work Location'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.annualIncome} onChange={(e) => setField('annualIncome', e.target.value)} placeholder={isTa ? 'ஆண்டு வருமானம்' : 'Annual Income'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'பணி இடம் (நகரம் / வெளிநாடு)' : 'Work Location'}
+                  </label>
+                  <GlobalCitySearchInput
+                    value={form.workLocation}
+                    onChangeText={(txt) => setField('workLocation', txt)}
+                    onSelectCity={(c) => setField('workLocation', c.displayName || c.name)}
+                    placeholder={isTa ? 'பணி நகரத்தைத் தேர்ந்தெடுக்கவும்...' : 'Select or search work city...'}
+                    accent="rose"
+                    showCoordBadge={false}
+                    lang={lang}
+                    inputClassName="rounded-lg border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs py-1.5"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'ஆண்டு வருமானம்' : 'Annual Income'}
+                  </label>
+                  <input type="text" value={form.annualIncome} onChange={(e) => setField('annualIncome', e.target.value)} placeholder={isTa ? 'ஆண்டு வருமானம்' : 'Annual Income'} className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
+                </div>
               </div>
             </div>
 
@@ -781,8 +801,27 @@ export default function MarriageBiodataBuilderModal({
                 <input type="text" value={form.motherName} onChange={(e) => setField('motherName', e.target.value)} placeholder={isTa ? 'தாய் பெயர்' : "Mother's Name"} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
                 <input type="text" value={form.motherOccupation} onChange={(e) => setField('motherOccupation', e.target.value)} placeholder={isTa ? 'தாய் தொழில்' : "Mother's Occupation"} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
                 <input type="text" value={form.siblings} onChange={(e) => setField('siblings', e.target.value)} placeholder={isTa ? 'சகோதர/சகோதரிகள்' : 'Siblings (e.g. 1 Younger Sister)'} className="col-span-2 px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.nativePlace} onChange={(e) => setField('nativePlace', e.target.value)} placeholder={isTa ? 'பூர்வீகம்' : 'Native Place'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.assets} onChange={(e) => setField('assets', e.target.value)} placeholder={isTa ? 'சொத்து விவரம் (விருப்பம்)' : 'Property / Assets (Optional)'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'பூர்வீகம்' : 'Native Place'}
+                  </label>
+                  <GlobalCitySearchInput
+                    value={form.nativePlace}
+                    onChangeText={(txt) => setField('nativePlace', txt)}
+                    onSelectCity={(c) => setField('nativePlace', c.displayName || c.name)}
+                    placeholder={isTa ? 'பூர்வீக ஊரைத் தேர்ந்தெடுக்கவும்...' : 'Select or search native place...'}
+                    accent="rose"
+                    showCoordBadge={false}
+                    lang={lang}
+                    inputClassName="rounded-lg border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs py-1.5"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'சொத்து விவரம் (விருப்பம்)' : 'Property / Assets (Optional)'}
+                  </label>
+                  <input type="text" value={form.assets} onChange={(e) => setField('assets', e.target.value)} placeholder={isTa ? 'சொத்து விவரம் (விருப்பம்)' : 'Property / Assets (Optional)'} className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
+                </div>
                 <textarea rows={2} value={form.expectations} onChange={(e) => setField('expectations', e.target.value)} placeholder={isTa ? 'எதிர்பார்ப்பு' : 'Partner Expectations'} className="col-span-2 px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
                 <input type="text" value={form.contactPhone} onChange={(e) => setField('contactPhone', e.target.value)} placeholder={isTa ? 'தொலைபேசி / வாட்ஸ்அப் எண்' : 'Contact Phone / WhatsApp'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
                 <input type="text" value={form.contactEmail} onChange={(e) => setField('contactEmail', e.target.value)} placeholder={isTa ? 'மின்னஞ்சல்' : 'Email Address'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />

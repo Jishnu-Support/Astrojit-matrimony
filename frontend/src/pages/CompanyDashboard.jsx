@@ -2,7 +2,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import {
   Shield, Users, Compass, Store, ShoppingBag, FileText, Search, Sparkles,
   Building2, UserCheck, CheckCircle2, Heart, ShieldCheck, Trash2, Eye, X,
-  Filter, Phone, MapPin, Briefcase, GraduationCap, Calendar, Award,
+  Filter, Phone, MapPin, Briefcase, GraduationCap, Calendar, Award, Download,
   UserPlus, Key, Lock, Unlock, Crown, Edit3, Copy, Check, Share2, RefreshCw, AlertTriangle, Wallet
 } from 'lucide-react';
 import { API } from '../api';
@@ -47,6 +47,7 @@ const AstrologyLibrary = lazyWithRetry(() => import('../components/AstrologyLibr
 const WhatsappFormatPanel = lazyWithRetry(() => import('../components/WhatsappFormatPanel'));
 const CouponsReferralsPanel = lazyWithRetry(() => import('../components/CouponsReferralsPanel'));
 const FestivalGreetingsManagerPanel = lazyWithRetry(() => import('../components/FestivalGreetingsManagerPanel'));
+const LocationHierarchyInput = lazyWithRetry(() => import('../components/LocationHierarchyInput'));
 
 const TabLoader = () => (
   <div className="py-12 flex items-center justify-center text-xs font-bold text-rose-700 dark:text-amber-400">
@@ -70,8 +71,23 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [clientCategoryFilter, setClientCategoryFilter] = useState('all'); // 'all' | 'horoscope' | 'matchmaking'
   const [clientSearchQuery, setClientSearchQuery] = useState('');
   const [clientGenderFilter, setClientGenderFilter] = useState('all'); // 'all' | 'male' | 'female'
-  const [clientReferralFilter, setClientReferralFilter] = useState('all'); // 'all' | 'direct' | <referralCode>
+  const [clientReferralFilter, setClientReferralFilter] = useState('all'); // 'all' | 'direct' | 'referred' | <referralCode>
+  const [clientPlanFilter, setClientPlanFilter] = useState('all'); // 'all' | 'active' | 'expired' | 'none' | plan:<name>
+  const [clientPlaceFilter, setClientPlaceFilter] = useState('all');
+  const [clientAgeFilter, setClientAgeFilter] = useState('all'); // 'all' | 'u18' | '18-25' | '26-35' | '36-50' | '50+'
+  const [clientJoinedFilter, setClientJoinedFilter] = useState('all'); // 'all' | 'today' | '7d' | '30d' | 'year'
+  const [clientMobileFilter, setClientMobileFilter] = useState('all'); // 'all' | 'with' | 'without'
+  const [clientSortBy, setClientSortBy] = useState('newest'); // 'newest' | 'oldest' | 'name_asc' | 'age_asc' | 'age_desc'
   const [astrologers, setAstrologers] = useState([]);
+  const [astroSearchQuery, setAstroSearchQuery] = useState('');
+  const [astroTypeFilter, setAstroTypeFilter] = useState('all'); // 'all' | 'individual' | 'company'
+  const [astroPlanFilter, setAstroPlanFilter] = useState('all'); // 'all' | 'active' | 'expired' | 'none' | plan:<name>
+  const [astroStatusFilter, setAstroStatusFilter] = useState('all'); // 'all' | 'online' | 'offline' | 'verified' | 'unverified'
+  const [astroSpecFilter, setAstroSpecFilter] = useState('all');
+  const [astroLocationFilter, setAstroLocationFilter] = useState('all');
+  const [astroLangFilter, setAstroLangFilter] = useState('all');
+  const [astroReferralFilter, setAstroReferralFilter] = useState('all'); // 'all' | 'has' | 'top5' | 'none'
+  const [astroSortBy, setAstroSortBy] = useState('newest'); // 'newest' | 'referrals_desc' | 'name_asc' | 'rating_desc'
   const [vendors, setVendors] = useState([]);
   const [products, setProducts] = useState([]);
   const [matrimonyProfiles, setMatrimonyProfiles] = useState([]);
@@ -123,6 +139,8 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
     city: '',
     state: 'Tamil Nadu',
     country: 'India',
+    lat: null,
+    lon: null,
     specializations: 'Vedic Astrology',
     experience: '5+ Years',
     languages: 'English, Tamil',
@@ -469,6 +487,8 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
       city: '',
       state: 'Tamil Nadu',
       country: 'India',
+      lat: null,
+      lon: null,
       specializations: 'Vedic Astrology, Matchmaking',
       experience: '5+ Years',
       languages: 'English, Tamil',
@@ -525,6 +545,8 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           city: registerForm.city || registerForm.dobPlace,
           state: registerForm.state,
           country: registerForm.country,
+          lat: registerForm.lat,
+          lon: registerForm.lon,
           fatherName: registerForm.fatherName,
           motherName: registerForm.motherName,
           astrologerReferralCode: registerForm.astrologerReferralCode,
@@ -1310,31 +1332,150 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     })()}
                   </div>
 
-                  {/* Super Admin Search, Gender/Referral Filters & CSV Export */}
+                  {/* Super Admin Unified Search, Multi-Filters, Sort & CSV Export */}
                   {(() => {
-                    const uniqueRefs = Array.from(new Set(clients.map((cl) => cl.astrologerReferralCode).filter(Boolean))).sort();
                     const getCats = (cl) => (Array.isArray(cl.categories) && cl.categories.length ? cl.categories : [cl.clientCategory || 'horoscope']);
+                    const parseAgeYears = (dobStr) => {
+                      if (!dobStr) return null;
+                      const s = String(dobStr).trim();
+                      let y, m, d;
+                      const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+                      const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+                      if (iso) { y = +iso[1]; m = +iso[2]; d = +iso[3]; }
+                      else if (dmy) { d = +dmy[1]; m = +dmy[2]; y = +dmy[3]; }
+                      else return null;
+                      if (!y || !m || !d) return null;
+                      const now = new Date();
+                      let age = now.getFullYear() - y;
+                      if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age -= 1;
+                      return age >= 0 && age <= 125 ? age : null;
+                    };
+                    const getPlaceToken = (cl) => {
+                      const raw = String(cl.city || cl.dobPlace || '').trim();
+                      if (!raw) return '';
+                      return raw.split(',')[0].trim();
+                    };
+                    const getPlanState = (cl) => {
+                      if (!cl.subscriptionPlanName) return 'none';
+                      const expired = Boolean(cl.subscriptionExpiresAt && new Date(cl.subscriptionExpiresAt).getTime() < Date.now());
+                      return expired ? 'expired' : 'active';
+                    };
+                    const astroNameByRef = new Map(
+                      astrologers
+                        .filter((a) => a.referralCode)
+                        .map((a) => [String(a.referralCode).toUpperCase(), toEnglishName(a.name)])
+                    );
+                    const uniqueRefs = Array.from(new Set(clients.map((cl) => cl.astrologerReferralCode).filter(Boolean))).sort();
+                    const uniquePlaces = Array.from(new Set(clients.map(getPlaceToken).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+                    const uniqueClientPlans = Array.from(new Set(clients.map((cl) => cl.subscriptionPlanName).filter(Boolean))).sort();
                     const q = clientSearchQuery.trim().toLowerCase();
-                    const matchedForExport = clients.filter((cl) => {
+                    const qCompact = q.replace(/[\s-]+/g, '');
+                    const nowMs = Date.now();
+                    const startOfToday = new Date();
+                    startOfToday.setHours(0, 0, 0, 0);
+                    const startOfYear = new Date(new Date().getFullYear(), 0, 1).getTime();
+
+                    const matchedClients = clients.filter((cl) => {
                       if (clientCategoryFilter !== 'all' && !getCats(cl).includes(clientCategoryFilter)) return false;
                       if (clientGenderFilter !== 'all' && (cl.gender || '').toLowerCase() !== clientGenderFilter) return false;
                       if (clientReferralFilter === 'direct' && cl.astrologerReferralCode) return false;
-                      if (clientReferralFilter !== 'all' && clientReferralFilter !== 'direct' && cl.astrologerReferralCode !== clientReferralFilter) return false;
+                      if (clientReferralFilter === 'referred' && !cl.astrologerReferralCode) return false;
+                      if (
+                        clientReferralFilter !== 'all' &&
+                        clientReferralFilter !== 'direct' &&
+                        clientReferralFilter !== 'referred' &&
+                        cl.astrologerReferralCode !== clientReferralFilter
+                      ) return false;
+
+                      if (clientPlanFilter !== 'all') {
+                        const pState = getPlanState(cl);
+                        if (clientPlanFilter === 'active' && pState !== 'active') return false;
+                        if (clientPlanFilter === 'expired' && pState !== 'expired') return false;
+                        if (clientPlanFilter === 'none' && pState !== 'none') return false;
+                        if (clientPlanFilter.startsWith('plan:') && cl.subscriptionPlanName !== clientPlanFilter.slice(5)) return false;
+                      }
+
+                      if (clientPlaceFilter !== 'all') {
+                        const tok = getPlaceToken(cl).toLowerCase();
+                        const fullPlace = `${cl.city || ''} ${cl.state || ''} ${cl.dobPlace || ''}`.toLowerCase();
+                        if (tok !== clientPlaceFilter.toLowerCase() && !fullPlace.includes(clientPlaceFilter.toLowerCase())) return false;
+                      }
+
+                      if (clientAgeFilter !== 'all') {
+                        const age = parseAgeYears(cl.dob);
+                        if (age === null) return false;
+                        if (clientAgeFilter === 'u18' && age >= 18) return false;
+                        if (clientAgeFilter === '18-25' && (age < 18 || age > 25)) return false;
+                        if (clientAgeFilter === '26-35' && (age < 26 || age > 35)) return false;
+                        if (clientAgeFilter === '36-50' && (age < 36 || age > 50)) return false;
+                        if (clientAgeFilter === '50+' && age <= 50) return false;
+                      }
+
+                      if (clientJoinedFilter !== 'all') {
+                        const createdMs = cl.createdAt ? new Date(cl.createdAt).getTime() : NaN;
+                        if (Number.isNaN(createdMs)) return false;
+                        if (clientJoinedFilter === 'today' && createdMs < startOfToday.getTime()) return false;
+                        if (clientJoinedFilter === '7d' && nowMs - createdMs > 7 * 86400000) return false;
+                        if (clientJoinedFilter === '30d' && nowMs - createdMs > 30 * 86400000) return false;
+                        if (clientJoinedFilter === 'year' && createdMs < startOfYear) return false;
+                      }
+
+                      if (clientMobileFilter === 'with' && !String(cl.mobile || '').trim()) return false;
+                      if (clientMobileFilter === 'without' && String(cl.mobile || '').trim()) return false;
+
                       if (q) {
-                        const qCompact = q.replace(/[\s-]+/g, '');
                         const ccCompact = (cl.clientCode || '').replace(/[\s-]+/g, '').toLowerCase();
-                        const hay = `${cl.name || ''} ${cl.mobile || ''} ${cl.clientCode || ''} ${cl.dobPlace || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''}`.toLowerCase();
+                        const hay = `${cl.name || ''} ${toEnglishName(cl.name)} ${cl.mobile || ''} ${cl.email || ''} ${cl.clientCode || ''} ${cl.id || ''} ${cl.subscriptionPlanName || ''} ${cl.dobPlace || ''} ${cl.city || ''} ${cl.state || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''} ${cl.rasi || ''} ${cl.nakshatra || ''}`.toLowerCase();
                         if (!hay.includes(q) && !(ccCompact && ccCompact.includes(qCompact))) return false;
                       }
                       return true;
                     });
+
+                    const filteredClients = matchedClients.slice();
+                    if (clientSortBy === 'newest') {
+                      filteredClients.reverse();
+                    } else if (clientSortBy === 'name_asc') {
+                      filteredClients.sort((a, b) => toEnglishName(a.name).localeCompare(toEnglishName(b.name)));
+                    } else if (clientSortBy === 'age_asc') {
+                      filteredClients.sort((a, b) => (parseAgeYears(a.dob) ?? 999) - (parseAgeYears(b.dob) ?? 999));
+                    } else if (clientSortBy === 'age_desc') {
+                      filteredClients.sort((a, b) => (parseAgeYears(b.dob) ?? -1) - (parseAgeYears(a.dob) ?? -1));
+                    }
+
+                    const resetClientFilters = () => {
+                      setClientSearchQuery('');
+                      setClientGenderFilter('all');
+                      setClientReferralFilter('all');
+                      setClientCategoryFilter('all');
+                      setClientPlanFilter('all');
+                      setClientPlaceFilter('all');
+                      setClientAgeFilter('all');
+                      setClientJoinedFilter('all');
+                      setClientMobileFilter('all');
+                      setClientSortBy('newest');
+                    };
+
+                    const activeFilterCount = [
+                      Boolean(q),
+                      clientGenderFilter !== 'all',
+                      clientReferralFilter !== 'all',
+                      clientCategoryFilter !== 'all',
+                      clientPlanFilter !== 'all',
+                      clientPlaceFilter !== 'all',
+                      clientAgeFilter !== 'all',
+                      clientJoinedFilter !== 'all',
+                      clientMobileFilter !== 'all',
+                      clientSortBy !== 'newest',
+                    ].filter(Boolean).length;
+
                     const handleExportFilteredCsv = () => {
                       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-                      const headers = ['ClientID', 'Name', 'Gender', 'Category', 'Mobile', 'DOB', 'Time', 'Place', 'Referral', 'Plan Activated'];
-                      const rows = matchedForExport.map((cl) => [
-                        cl.clientCode || cl.id, cl.name, cl.gender || '', getCats(cl).join('+'),
+                      const headers = ['ClientID', 'Name', 'Gender', 'Category', 'Mobile', 'DOB', 'Time', 'Place', 'Referral', 'Plan Activated', 'Plan Expiry'];
+                      const rows = filteredClients.map((cl) => [
+                        cl.clientCode || cl.id, toEnglishName(cl.name), cl.gender || '', getCats(cl).join('+'),
                         cl.mobile || '', cl.dob || '', formatTime12Hour(cl.dobTime, ''), cl.dobPlace || '', cl.astrologerReferralCode || 'Direct',
-                        cl.subscriptionPlanName || 'No Active Plan'
+                        cl.subscriptionPlanName || 'No Active Plan',
+                        cl.subscriptionExpiresAt ? formatDobDDMMYYYY(cl.subscriptionExpiresAt) : ''
                       ].map(esc).join(','));
                       const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
                       const url = URL.createObjectURL(blob);
@@ -1344,221 +1485,317 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       a.click();
                       URL.revokeObjectURL(url);
                     };
-                    const hasActiveFilters = Boolean(q || clientGenderFilter !== 'all' || clientReferralFilter !== 'all' || clientCategoryFilter !== 'all');
+
+                    const filterSelectCls = 'px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-slate-800 dark:text-stone-200 font-semibold text-xs';
+
                     return (
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <div className="relative flex-1 min-w-[200px]">
-                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            value={clientSearchQuery}
-                            onChange={(e) => setClientSearchQuery(e.target.value)}
-                            placeholder={tr('Search by name, mobile, Client ID, place, parents, or referral...', 'பெயர், மொபைல், ஊர் அல்லது பரிந்துரை குறியீட்டால் தேடு...')}
-                            className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
-                          />
-                          {clientSearchQuery && (
-                            <button type="button" onClick={() => setClientSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer">
-                              <X className="w-3.5 h-3.5" />
+                      <>
+                        <div className="space-y-2 text-xs">
+                          {/* Row 1: Search + Result Count + Reset + CSV Export */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="relative flex-1 min-w-[220px]">
+                              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                              <input
+                                type="text"
+                                value={clientSearchQuery}
+                                onChange={(e) => setClientSearchQuery(e.target.value)}
+                                placeholder={tr('Search by name, mobile, Client ID, place, parents, plan, or referral...', 'பெயர், மொபைல், ஊர், திட்டம் அல்லது பரிந்துரை குறியீட்டால் தேடு...')}
+                                className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
+                              />
+                              {clientSearchQuery && (
+                                <button type="button" onClick={() => setClientSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer">
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-stone-800 text-slate-600 dark:text-stone-300 text-[11px] font-bold whitespace-nowrap">
+                              {tr(`Showing ${filteredClients.length} of ${clients.length}`, `${clients.length}-இல் ${filteredClients.length} காட்டப்படுகிறது`)}
+                            </span>
+
+                            {activeFilterCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={resetClientFilters}
+                                className="px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 font-bold cursor-pointer whitespace-nowrap"
+                              >
+                                {tr(`Reset (${activeFilterCount})`, `மீட்டமை (${activeFilterCount})`)}
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={handleExportFilteredCsv}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer whitespace-nowrap"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>{tr(`Export CSV (${filteredClients.length})`, `CSV ஏற்றுமதி (${filteredClients.length})`)}</span>
                             </button>
-                          )}
+                          </div>
+
+                          {/* Row 2: Multi-Facet Client Filters & Sort */}
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-stone-400">
+                              <Filter className="w-3.5 h-3.5" />
+                              <span>{tr('Filters:', 'வடிகட்டிகள்:')}</span>
+                            </span>
+
+                            <select
+                              aria-label="Filter clients by gender"
+                              value={clientGenderFilter}
+                              onChange={(e) => setClientGenderFilter(e.target.value)}
+                              className={filterSelectCls}
+                            >
+                              <option value="all">{tr('All Genders', 'அனைத்து பாலினம்')}</option>
+                              <option value="male">{tr('Male', 'ஆண்')}</option>
+                              <option value="female">{tr('Female', 'பெண்')}</option>
+                            </select>
+
+                            <select
+                              aria-label="Filter clients by referral source"
+                              value={clientReferralFilter}
+                              onChange={(e) => setClientReferralFilter(e.target.value)}
+                              className={filterSelectCls}
+                            >
+                              <option value="all">{tr('All Sources', 'அனைத்து ஆதாரங்கள்')}</option>
+                              <option value="direct">{tr('Direct Only', 'நேரடி மட்டும்')}</option>
+                              <option value="referred">{tr('Referred Only (Any Astrologer)', 'ஜோதிடர் பரிந்துரை மட்டும்')}</option>
+                              {uniqueRefs.map((code) => {
+                                const aName = astroNameByRef.get(String(code).toUpperCase());
+                                return (
+                                  <option key={code} value={code}>
+                                    {aName ? `${code} (${aName})` : code}
+                                  </option>
+                                );
+                              })}
+                            </select>
+
+                            <select
+                              aria-label="Filter clients by subscription plan"
+                              value={clientPlanFilter}
+                              onChange={(e) => setClientPlanFilter(e.target.value)}
+                              className={filterSelectCls}
+                            >
+                              <option value="all">{tr('All Plan Status', 'அனைத்து திட்ட நிலை')}</option>
+                              <option value="active">{tr('Active Plan Only', 'செயலில் திட்டம்')}</option>
+                              <option value="expired">{tr('Expired Plan', 'காலாவதியான திட்டம்')}</option>
+                              <option value="none">{tr('No Active Plan', 'திட்டம் இல்லை')}</option>
+                              {uniqueClientPlans.map((pName) => (
+                                <option key={pName} value={`plan:${pName}`}>👑 {pName}</option>
+                              ))}
+                            </select>
+
+                            <select
+                              aria-label="Filter clients by birth place or city"
+                              value={clientPlaceFilter}
+                              onChange={(e) => setClientPlaceFilter(e.target.value)}
+                              className={filterSelectCls}
+                            >
+                              <option value="all">{tr('All Locations', 'அனைத்து இடங்கள்')}</option>
+                              {uniquePlaces.map((pl) => (
+                                <option key={pl} value={pl}>{pl}</option>
+                              ))}
+                            </select>
+
+                            <select
+                              aria-label="Filter clients by age group"
+                              value={clientAgeFilter}
+                              onChange={(e) => setClientAgeFilter(e.target.value)}
+                              className={filterSelectCls}
+                            >
+                              <option value="all">{tr('All Ages', 'அனைத்து வயது')}</option>
+                              <option value="u18">{tr('Under 18 yrs', '18 வயதுக்கு கீழ்')}</option>
+                              <option value="18-25">{tr('18 – 25 yrs', '18 – 25 வயது')}</option>
+                              <option value="26-35">{tr('26 – 35 yrs', '26 – 35 வயது')}</option>
+                              <option value="36-50">{tr('36 – 50 yrs', '36 – 50 வயது')}</option>
+                              <option value="50+">{tr('50+ yrs', '50+ வயது')}</option>
+                            </select>
+
+                            <select
+                              aria-label="Filter clients by registration period"
+                              value={clientJoinedFilter}
+                              onChange={(e) => setClientJoinedFilter(e.target.value)}
+                              className={filterSelectCls}
+                            >
+                              <option value="all">{tr('Registered: Any Time', 'பதிவு: எப்போதும்')}</option>
+                              <option value="today">{tr('Joined Today', 'இன்று பதிவு')}</option>
+                              <option value="7d">{tr('Last 7 Days', 'கடந்த 7 நாட்கள்')}</option>
+                              <option value="30d">{tr('Last 30 Days', 'கடந்த 30 நாட்கள்')}</option>
+                              <option value="year">{tr('This Year', 'இந்த ஆண்டு')}</option>
+                            </select>
+
+                            <select
+                              aria-label="Filter clients by mobile availability"
+                              value={clientMobileFilter}
+                              onChange={(e) => setClientMobileFilter(e.target.value)}
+                              className={filterSelectCls}
+                            >
+                              <option value="all">{tr('All Contacts', 'அனைத்து தொடர்பு')}</option>
+                              <option value="with">{tr('With Mobile', 'மொபைல் உள்ளவை')}</option>
+                              <option value="without">{tr('No Mobile', 'மொபைல் இல்லாதவை')}</option>
+                            </select>
+
+                            <select
+                              aria-label="Sort clients"
+                              value={clientSortBy}
+                              onChange={(e) => setClientSortBy(e.target.value)}
+                              className={filterSelectCls}
+                            >
+                              <option value="newest">{tr('Sort: Newest First', 'வரிசை: புதியவை முதலில்')}</option>
+                              <option value="oldest">{tr('Sort: Oldest First', 'வரிசை: பழையவை முதலில்')}</option>
+                              <option value="name_asc">{tr('Sort: Name (A–Z)', 'வரிசை: பெயர் (A–Z)')}</option>
+                              <option value="age_asc">{tr('Sort: Age (Youngest)', 'வரிசை: வயது (குறைவு)')}</option>
+                              <option value="age_desc">{tr('Sort: Age (Oldest)', 'வரிசை: வயது (அதிகம்)')}</option>
+                            </select>
+                          </div>
                         </div>
-                        <select
-                          value={clientGenderFilter}
-                          onChange={(e) => setClientGenderFilter(e.target.value)}
-                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 font-semibold"
-                        >
-                          <option value="all">{tr('All Genders', 'அனைத்து பாலினம்')}</option>
-                          <option value="male">{tr('Male', 'ஆண்')}</option>
-                          <option value="female">{tr('Female', 'பெண்')}</option>
-                        </select>
-                        <select
-                          value={clientReferralFilter}
-                          onChange={(e) => setClientReferralFilter(e.target.value)}
-                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 font-semibold"
-                        >
-                          <option value="all">{tr('All Sources', 'அனைத்து ஆதாரங்கள்')}</option>
-                          <option value="direct">{tr('Direct Only', 'நேரடி மட்டும்')}</option>
-                          {uniqueRefs.map((code) => (
-                            <option key={code} value={code}>{code}</option>
-                          ))}
-                        </select>
-                        {hasActiveFilters && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setClientSearchQuery('');
-                              setClientGenderFilter('all');
-                              setClientReferralFilter('all');
-                              setClientCategoryFilter('all');
-                            }}
-                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 text-slate-600 dark:text-stone-300 hover:bg-slate-100 font-bold cursor-pointer"
-                          >
-                            {tr('Reset', 'மீட்டமை')}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={handleExportFilteredCsv}
-                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
-                        >
-                          {tr(`Export CSV (${matchedForExport.length})`, `CSV ஏற்றுமதி (${matchedForExport.length})`)}
-                        </button>
-                      </div>
+
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead>
+                              <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
+                                <th className="py-2 px-2.5 whitespace-nowrap">{tr('Client ID', 'வாடிக்கையாளர் எண்')}</th>
+                                <th className="py-2 px-2.5">{tr('Name', 'பெயர்')}</th>
+                                <th className="py-2 px-2.5">{tr('Category', 'வகை')}</th>
+                                <th className="py-2 px-2.5">{tr('Mobile', 'மொபைல்')}</th>
+                                <th className="py-2 px-2.5">{tr('Parents', 'பெற்றோர்')}</th>
+                                <th className="py-2 px-2.5 whitespace-nowrap">{tr('Birth Date & Time', 'பிறந்த தேதி & நேரம்')}</th>
+                                <th className="py-2 px-2.5">{tr('Birth Place', 'பிறந்த இடம்')}</th>
+                                <th className="py-2 px-2.5">{tr('Referral', 'பரிந்துரை')}</th>
+                                <th className="py-2 px-2.5 whitespace-nowrap">{tr('Plan Activated', 'செயலில் உள்ள திட்டம்')}</th>
+                                <th className="py-2 px-2.5 text-right">{tr('Action', 'செயல்')}</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
+                              {filteredClients.length === 0 ? (
+                                <tr>
+                                  <td colSpan="10" className="py-8 text-center text-slate-400 font-medium">
+                                    <div>{tr('No registered clients match the active search/filters.', 'தேர்வு செய்த வடிகட்டிகளுக்கு பொருந்தும் வாடிக்கையாளர்கள் இல்லை.')}</div>
+                                    {activeFilterCount > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={resetClientFilters}
+                                        className="mt-2 px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:underline cursor-pointer"
+                                      >
+                                        {tr('Clear all filters', 'வடிகட்டிகளை நீக்கு')}
+                                      </button>
+                                    )}
+                                  </td>
+                                </tr>
+                              ) : filteredClients.map((c) => {
+                                const cats = getCats(c);
+                                const engName = toEnglishName(c.name);
+                                const engFather = c.fatherName ? toEnglishName(c.fatherName) : '-';
+                                const engMother = c.motherName ? toEnglishName(c.motherName) : '-';
+                                const displayClientId = c.clientCode || c.id || '—';
+                                const planName = c.subscriptionPlanName || '';
+                                const isPlanExpired = Boolean(c.subscriptionExpiresAt && new Date(c.subscriptionExpiresAt).getTime() < Date.now());
+                                return (
+                                  <tr key={c.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
+                                    <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border border-slate-200 dark:border-stone-700">
+                                        {displayClientId}
+                                      </span>
+                                    </td>
+                                    <td
+                                      className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100 notranslate"
+                                      data-no-translate="true"
+                                      translate="no"
+                                      title={c.name !== engName ? `${engName} (${c.name})` : engName}
+                                    >
+                                      {engName}
+                                    </td>
+                                    <td className="py-2.5 px-2.5">
+                                      <div className="flex flex-wrap gap-1">
+                                        {cats.includes('horoscope') && (
+                                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50">
+                                            {tr('Horoscope', 'ஜாதகம்')}
+                                          </span>
+                                        )}
+                                        {cats.includes('matchmaking') && (
+                                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50">
+                                            {tr('Match Making', 'திருமணப் பொருத்தம்')}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">
+                                      {c.mobile || <span className="text-slate-400 font-sans font-normal">—</span>}
+                                    </td>
+                                    <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 notranslate" data-no-translate="true" translate="no">
+                                      {engFather} / {engMother}
+                                    </td>
+                                    <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300 whitespace-nowrap">{formatDobDDMMYYYY(c.dob)} @ {formatTime12Hour(c.dobTime)}</td>
+                                    <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{c.dobPlace}</td>
+                                    <td className="py-2.5 px-2.5">
+                                      {c.astrologerReferralCode ? (
+                                        <span className="text-indigo-700 dark:text-indigo-400 font-bold bg-indigo-50 dark:bg-indigo-950/35 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800/50 text-[10px] whitespace-nowrap">
+                                          {c.astrologerReferralCode}
+                                        </span>
+                                      ) : (
+                                        <span className="text-slate-400">Direct</span>
+                                      )}
+                                    </td>
+                                    <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                      {planName ? (
+                                        <div className="flex flex-col gap-0.5">
+                                          <span className={`inline-flex items-center gap-1 w-fit text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                            isPlanExpired
+                                              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                          }`}>
+                                            👑 {planName}{isPlanExpired ? ` (${tr('Expired', 'காலாவதி')})` : ''}
+                                          </span>
+                                          {c.subscriptionExpiresAt && (
+                                            <span className="text-[9px] text-slate-500 dark:text-stone-400 font-medium pl-1">
+                                              {tr('Exp', 'முடிவு')}: {formatDobDDMMYYYY(c.subscriptionExpiresAt)}
+                                            </span>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <span className="text-[10px] text-slate-400 dark:text-stone-500 font-medium">
+                                          {tr('No Active Plan', 'திட்டம் இல்லை')}
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-2.5 px-2.5 text-right">
+                                      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                        <button
+                                          onClick={() => handleInspectClient(c.id || c.clientCode || c.mobile, c)}
+                                          className="bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-500 hover:text-slate-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
+                                        >
+                                          {tr('Inspect Profile', 'விவரம் பார்')}
+                                        </button>
+                                        {isSuperAdmin && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setPlanAssignTarget({ user: c, role: 'client' })}
+                                            className="bg-emerald-50 dark:bg-emerald-950/35 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
+                                            title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
+                                          >
+                                            👑 {tr('Plan', 'திட்டம்')}
+                                          </button>
+                                        )}
+                                        {isSuperAdmin && (
+                                          <button
+                                            onClick={() => handleDeleteClient(c.id || c.mobile, engName)}
+                                            className="bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700/60 text-xs px-2 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
+                                            title={tr('Delete Client', 'வாடிக்கையாளரை நீக்கு')}
+                                          >
+                                            {tr('Delete', 'நீக்கு')}
+                                          </button>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
                     );
                   })()}
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
-                          <th className="py-2 px-2.5 whitespace-nowrap">{tr('Client ID', 'வாடிக்கையாளர் எண்')}</th>
-                          <th className="py-2 px-2.5">{tr('Name', 'பெயர்')}</th>
-                          <th className="py-2 px-2.5">{tr('Category', 'வகை')}</th>
-                          <th className="py-2 px-2.5">{tr('Mobile', 'மொபைல்')}</th>
-                          <th className="py-2 px-2.5">{tr('Parents', 'பெற்றோர்')}</th>
-                          <th className="py-2 px-2.5 whitespace-nowrap">{tr('Birth Date & Time', 'பிறந்த தேதி & நேரம்')}</th>
-                          <th className="py-2 px-2.5">{tr('Birth Place', 'பிறந்த இடம்')}</th>
-                          <th className="py-2 px-2.5">{tr('Referral', 'பரிந்துரை')}</th>
-                          <th className="py-2 px-2.5 whitespace-nowrap">{tr('Plan Activated', 'செயலில் உள்ள திட்டம்')}</th>
-                          <th className="py-2 px-2.5 text-right">{tr('Action', 'செயல்')}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                        {(() => {
-                          const getCats = (cl) => (Array.isArray(cl.categories) && cl.categories.length ? cl.categories : [cl.clientCategory || 'horoscope']);
-                          const q = clientSearchQuery.trim().toLowerCase();
-                          const filteredClients = clients.filter((cl) => {
-                            if (clientCategoryFilter !== 'all' && !getCats(cl).includes(clientCategoryFilter)) return false;
-                            if (clientGenderFilter !== 'all' && (cl.gender || '').toLowerCase() !== clientGenderFilter) return false;
-                            if (clientReferralFilter === 'direct' && cl.astrologerReferralCode) return false;
-                            if (clientReferralFilter !== 'all' && clientReferralFilter !== 'direct' && cl.astrologerReferralCode !== clientReferralFilter) return false;
-                            if (q) {
-                              const hay = `${cl.name || ''} ${toEnglishName(cl.name)} ${cl.mobile || ''} ${cl.clientCode || ''} ${cl.id || ''} ${cl.subscriptionPlanName || ''} ${cl.dobPlace || ''} ${cl.fatherName || ''} ${cl.motherName || ''} ${cl.astrologerReferralCode || ''}`.toLowerCase();
-                              if (!hay.includes(q)) return false;
-                            }
-                            return true;
-                          }).slice().reverse();
-                          if (filteredClients.length === 0) {
-                            return (
-                              <tr>
-                                <td colSpan="10" className="py-8 text-center text-slate-400 font-medium">
-                                  {tr('No registered clients found for this category.', 'இந்தப் பிரிவில் பதிவு செய்யப்பட்ட வாடிக்கையாளர்கள் இல்லை.')}
-                                </td>
-                              </tr>
-                            );
-                          }
-                          return filteredClients.map((c) => {
-                            const cats = getCats(c);
-                            const engName = toEnglishName(c.name);
-                            const engFather = c.fatherName ? toEnglishName(c.fatherName) : '-';
-                            const engMother = c.motherName ? toEnglishName(c.motherName) : '-';
-                            const displayClientId = c.clientCode || c.id || '—';
-                            const planName = c.subscriptionPlanName || '';
-                            const isPlanExpired = Boolean(c.subscriptionExpiresAt && new Date(c.subscriptionExpiresAt).getTime() < Date.now());
-                            return (
-                              <tr key={c.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
-                                <td className="py-2.5 px-2.5 whitespace-nowrap">
-                                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border border-slate-200 dark:border-stone-700">
-                                    {displayClientId}
-                                  </span>
-                                </td>
-                                <td
-                                  className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100 notranslate"
-                                  data-no-translate="true"
-                                  translate="no"
-                                  title={c.name !== engName ? `${engName} (${c.name})` : engName}
-                                >
-                                  {engName}
-                                </td>
-                                <td className="py-2.5 px-2.5">
-                                  <div className="flex flex-wrap gap-1">
-                                    {cats.includes('horoscope') && (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50">
-                                        {tr('Horoscope', 'ஜாதகம்')}
-                                      </span>
-                                    )}
-                                    {cats.includes('matchmaking') && (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50">
-                                        {tr('Match Making', 'திருமணப் பொருத்தம்')}
-                                      </span>
-                                    )}
-                                  </div>
-                                </td>
-                              <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">
-                                {c.mobile || <span className="text-slate-400 font-sans font-normal">—</span>}
-                              </td>
-                              <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 notranslate" data-no-translate="true" translate="no">
-                                {engFather} / {engMother}
-                              </td>
-                              <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300 whitespace-nowrap">{formatDobDDMMYYYY(c.dob)} @ {formatTime12Hour(c.dobTime)}</td>
-                              <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{c.dobPlace}</td>
-                              <td className="py-2.5 px-2.5">
-                                {c.astrologerReferralCode ? (
-                                  <span className="text-indigo-700 dark:text-indigo-400 font-bold bg-indigo-50 dark:bg-indigo-950/35 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800/50 text-[10px] whitespace-nowrap">
-                                    {c.astrologerReferralCode}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400">Direct</span>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-2.5 whitespace-nowrap">
-                                {planName ? (
-                                  <div className="flex flex-col gap-0.5">
-                                    <span className={`inline-flex items-center gap-1 w-fit text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                      isPlanExpired
-                                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                    }`}>
-                                      👑 {planName}{isPlanExpired ? ` (${tr('Expired', 'காலாவதி')})` : ''}
-                                    </span>
-                                    {c.subscriptionExpiresAt && (
-                                      <span className="text-[9px] text-slate-500 dark:text-stone-400 font-medium pl-1">
-                                        {tr('Exp', 'முடிவு')}: {formatDobDDMMYYYY(c.subscriptionExpiresAt)}
-                                      </span>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="text-[10px] text-slate-400 dark:text-stone-500 font-medium">
-                                    {tr('No Active Plan', 'திட்டம் இல்லை')}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-2.5 text-right">
-                                <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                                  <button
-                                    onClick={() => handleInspectClient(c.id || c.clientCode || c.mobile, c)}
-                                    className="bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-500 hover:text-slate-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
-                                  >
-                                    {tr('Inspect Profile', 'விவரம் பார்')}
-                                  </button>
-                                  {isSuperAdmin && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setPlanAssignTarget({ user: c, role: 'client' })}
-                                      className="bg-emerald-50 dark:bg-emerald-950/35 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
-                                      title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
-                                    >
-                                      👑 {tr('Plan', 'திட்டம்')}
-                                    </button>
-                                  )}
-                                  {isSuperAdmin && (
-                                    <button
-                                      onClick={() => handleDeleteClient(c.id || c.mobile, engName)}
-                                      className="bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700/60 text-xs px-2 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
-                                      title={tr('Delete Client', 'வாடிக்கையாளரை நீக்கு')}
-                                    >
-                                      {tr('Delete', 'நீக்கு')}
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                            );
-                          });
-                        })()}
-                      </tbody>
-                    </table>
-                  </div>
                 </div>
               )}
             </div>
@@ -1567,119 +1804,450 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           {/* TAB 3: ASTROLOGERS */}
           {activeTab === 'astrologers' && (
             <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-6 shadow-xs space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-stone-800 pb-2.5">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-stone-100">
-                  {tr('Practicing Astrologers & Firms Directory', 'ஜோதிடர்கள் & நிறுவனங்கள் பட்டியல்')}
-                </h3>
-                {isSuperAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => openRegisterModal('astrologer')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>{tr('Register Astrologer', 'ஜோதிடர் பதிவு')}</span>
-                  </button>
-                )}
-              </div>
+              {(() => {
+                const tokenizeField = (val) => {
+                  if (Array.isArray(val)) return val.map((x) => String(x || '').trim()).filter(Boolean);
+                  return String(val || '')
+                    .split(/[,|•/]/)
+                    .map((x) => x.trim())
+                    .filter(Boolean);
+                };
+                const getAstroLocation = (a) => {
+                  const raw = String(a.city || a.state || a.address || '').trim();
+                  if (!raw) return '';
+                  return raw.split(',')[0].trim();
+                };
+                const getAstroPlanState = (a) => {
+                  if (!a.subscriptionPlanName) return 'none';
+                  const expired = Boolean(a.subscriptionExpiresAt && new Date(a.subscriptionExpiresAt).getTime() < Date.now());
+                  return expired ? 'expired' : 'active';
+                };
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
-                      <th className="py-2 px-2.5">Name / Firm</th>
-                      <th className="py-2 px-2.5">Type</th>
-                      <th className="py-2 px-2.5">Mobile</th>
-                      <th className="py-2 px-2.5">Address</th>
-                      <th className="py-2 px-2.5">Specializations</th>
-                      <th className="py-2 px-2.5">Referral Code</th>
-                      <th className="py-2 px-2.5 text-right">Referred Clients</th>
-                      <th className="py-2 px-2.5 text-right">{tr('Actions', 'செயல்கள்')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                    {astrologers.length === 0 ? (
-                      <tr>
-                        <td colSpan="8" className="py-8 text-center text-slate-400 font-medium">
-                          {tr('No registered astrologers found.', 'பதிவு செய்யப்பட்ட ஜோதிடர்கள் இல்லை.')}
-                        </td>
-                      </tr>
-                    ) : astrologers.map((a) => (
-                      <tr key={a.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
-                        <td className="py-2.5 px-2.5">
-                          <div
-                            className="font-bold text-slate-900 dark:text-stone-100 notranslate"
-                            data-no-translate="true"
-                            translate="no"
-                            title={a.name !== toEnglishName(a.name) ? `${toEnglishName(a.name)} (${a.name})` : a.name}
+                const uniqueSpecs = Array.from(new Set(astrologers.flatMap((a) => tokenizeField(a.specializations)))).sort((a, b) => a.localeCompare(b));
+                const uniqueLocations = Array.from(new Set(astrologers.map(getAstroLocation).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+                const uniqueLangs = Array.from(new Set(astrologers.flatMap((a) => tokenizeField(a.languages)))).sort((a, b) => a.localeCompare(b));
+                const uniqueAstroPlans = Array.from(new Set(astrologers.map((a) => a.subscriptionPlanName).filter(Boolean))).sort();
+
+                const indCount = astrologers.filter((a) => a.type !== 'company').length;
+                const firmCount = astrologers.filter((a) => a.type === 'company').length;
+                const q = astroSearchQuery.trim().toLowerCase();
+                const qCompact = q.replace(/[\s-]+/g, '');
+
+                const matchedAstros = astrologers.filter((a) => {
+                  if (astroTypeFilter === 'individual' && a.type === 'company') return false;
+                  if (astroTypeFilter === 'company' && a.type !== 'company') return false;
+
+                  if (astroPlanFilter !== 'all') {
+                    const pState = getAstroPlanState(a);
+                    if (astroPlanFilter === 'active' && pState !== 'active') return false;
+                    if (astroPlanFilter === 'expired' && pState !== 'expired') return false;
+                    if (astroPlanFilter === 'none' && pState !== 'none') return false;
+                    if (astroPlanFilter.startsWith('plan:') && a.subscriptionPlanName !== astroPlanFilter.slice(5)) return false;
+                  }
+
+                  if (astroStatusFilter === 'online' && !a.isOnline) return false;
+                  if (astroStatusFilter === 'offline' && a.isOnline) return false;
+                  if (astroStatusFilter === 'verified' && a.verified === false) return false;
+                  if (astroStatusFilter === 'unverified' && a.verified !== false) return false;
+
+                  if (astroSpecFilter !== 'all') {
+                    const specs = tokenizeField(a.specializations).map((s) => s.toLowerCase());
+                    if (!specs.includes(astroSpecFilter.toLowerCase())) return false;
+                  }
+
+                  if (astroLocationFilter !== 'all') {
+                    const locHay = `${a.city || ''} ${a.state || ''} ${a.country || ''} ${a.address || ''}`.toLowerCase();
+                    if (!locHay.includes(astroLocationFilter.toLowerCase())) return false;
+                  }
+
+                  if (astroLangFilter !== 'all') {
+                    const langs = tokenizeField(a.languages).map((l) => l.toLowerCase());
+                    if (!langs.includes(astroLangFilter.toLowerCase())) return false;
+                  }
+
+                  const refCount = Number(a.referredClientsCount || 0);
+                  if (astroReferralFilter === 'has' && refCount < 1) return false;
+                  if (astroReferralFilter === 'top5' && refCount < 5) return false;
+                  if (astroReferralFilter === 'none' && refCount > 0) return false;
+
+                  if (q) {
+                    const refCompact = String(a.referralCode || '').replace(/[\s-]+/g, '').toLowerCase();
+                    const specStr = Array.isArray(a.specializations) ? a.specializations.join(' ') : (a.specializations || '');
+                    const langStr = Array.isArray(a.languages) ? a.languages.join(' ') : (a.languages || '');
+                    const hay = `${a.name || ''} ${toEnglishName(a.name)} ${a.contactPerson || ''} ${a.mobile || ''} ${a.email || ''} ${a.username || ''} ${a.referralCode || ''} ${a.address || ''} ${a.city || ''} ${a.state || ''} ${a.country || ''} ${specStr} ${langStr} ${a.subscriptionPlanName || ''} ${a.gstNumber || ''}`.toLowerCase();
+                    if (!hay.includes(q) && !(refCompact && refCompact.includes(qCompact))) return false;
+                  }
+
+                  return true;
+                });
+
+                const filteredAstros = matchedAstros.slice();
+                if (astroSortBy === 'newest') {
+                  filteredAstros.reverse();
+                } else if (astroSortBy === 'referrals_desc') {
+                  filteredAstros.sort((a, b) => Number(b.referredClientsCount || 0) - Number(a.referredClientsCount || 0));
+                } else if (astroSortBy === 'name_asc') {
+                  filteredAstros.sort((a, b) => toEnglishName(a.name).localeCompare(toEnglishName(b.name)));
+                } else if (astroSortBy === 'rating_desc') {
+                  filteredAstros.sort((a, b) => Number(b.rating ?? 5) - Number(a.rating ?? 5));
+                }
+
+                const resetAstroFilters = () => {
+                  setAstroSearchQuery('');
+                  setAstroTypeFilter('all');
+                  setAstroPlanFilter('all');
+                  setAstroStatusFilter('all');
+                  setAstroSpecFilter('all');
+                  setAstroLocationFilter('all');
+                  setAstroLangFilter('all');
+                  setAstroReferralFilter('all');
+                  setAstroSortBy('newest');
+                };
+
+                const activeAstroFilterCount = [
+                  Boolean(q),
+                  astroTypeFilter !== 'all',
+                  astroPlanFilter !== 'all',
+                  astroStatusFilter !== 'all',
+                  astroSpecFilter !== 'all',
+                  astroLocationFilter !== 'all',
+                  astroLangFilter !== 'all',
+                  astroReferralFilter !== 'all',
+                  astroSortBy !== 'newest',
+                ].filter(Boolean).length;
+
+                const handleExportAstroCsv = () => {
+                  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                  const headers = ['Name / Firm', 'Type', 'Mobile', 'Email', 'Address', 'City', 'State', 'Specializations', 'Languages', 'Referral Code', 'Referred Clients', 'Plan Activated', 'Status'];
+                  const rows = filteredAstros.map((a) => [
+                    toEnglishName(a.name),
+                    a.type === 'company' ? 'Firm' : 'Individual',
+                    a.mobile || '',
+                    a.email || '',
+                    a.address || '',
+                    a.city || '',
+                    a.state || '',
+                    Array.isArray(a.specializations) ? a.specializations.join(', ') : (a.specializations || ''),
+                    Array.isArray(a.languages) ? a.languages.join(', ') : (a.languages || ''),
+                    a.referralCode || '',
+                    a.referredClientsCount || 0,
+                    a.subscriptionPlanName || 'No Active Plan',
+                    a.isOnline ? 'Online' : 'Offline',
+                  ].map(esc).join(','));
+                  const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `astrojit_astrologers_${astroTypeFilter}_${new Date().toISOString().slice(0, 10)}.csv`;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                };
+
+                const filterSelectCls = 'px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-slate-800 dark:text-stone-200 font-semibold text-xs';
+
+                return (
+                  <>
+                    {/* Header + Type Quick Tabs + Register Button */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-stone-800 pb-2.5">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-stone-100">
+                          {tr('Practicing Astrologers & Firms Directory', 'ஜோதிடர்கள் & நிறுவனங்கள் பட்டியல்')}
+                        </h3>
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => openRegisterModal('astrologer')}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
                           >
-                            {toEnglishName(a.name)}
-                          </div>
-                          {a.subscriptionPlanName ? (
-                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 text-[9.5px] font-bold">
-                              👑 {a.subscriptionPlanName}
-                            </span>
-                          ) : (
-                            <span className="inline-block mt-0.5 text-[9.5px] text-slate-400">No Active Plan</span>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-2.5">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                            a.type === 'company'
-                              ? 'bg-purple-50 dark:bg-purple-950/35 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-800/50'
-                              : 'bg-indigo-50 dark:bg-indigo-950/35 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50'
-                          }`}>
-                            {a.type === 'company' ? 'Firm' : 'Individual'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">{a.mobile}</td>
-                        <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 max-w-[180px] truncate">{a.address}</td>
-                        <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400">
-                          {Array.isArray(a.specializations) ? a.specializations.join(', ') : a.specializations}
-                        </td>
-                        <td className="py-2.5 px-2.5 font-mono text-amber-900 dark:text-amber-300 font-bold">{a.referralCode}</td>
-                        <td className="py-2.5 px-2.5 text-right font-black text-indigo-800 dark:text-indigo-300">
-                          {a.referredClientsCount || 0}
-                        </td>
-                        <td className="py-2.5 px-2.5 text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAstrologer(a)}
-                              title={tr('View Astrologer Details', 'ஜோதிடர் விவரம் பார்க்க')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] cursor-pointer transition-colors"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>{tr('View', 'பார்க்க')}</span>
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>{tr('Register Astrologer', 'ஜோதிடர் பதிவு')}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[
+                          { id: 'all', label: tr(`All (${astrologers.length})`, `அனைத்தும் (${astrologers.length})`) },
+                          { id: 'individual', label: tr(`Individual (${indCount})`, `தனிப்பட்ட (${indCount})`) },
+                          { id: 'company', label: tr(`Firms / Centres (${firmCount})`, `நிறுவனங்கள் (${firmCount})`) },
+                        ].map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setAstroTypeFilter(tab.id)}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
+                              astroTypeFilter === tab.id
+                                ? (tab.id === 'company'
+                                    ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
+                                    : 'bg-indigo-600 text-white border-indigo-600 shadow-xs')
+                                : 'bg-slate-50 dark:bg-stone-900 text-slate-700 dark:text-stone-300 border-slate-200 dark:border-stone-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Search, Multi-Filters, Sort & CSV Export Toolbar */}
+                    <div className="space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="relative flex-1 min-w-[220px]">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={astroSearchQuery}
+                            onChange={(e) => setAstroSearchQuery(e.target.value)}
+                            placeholder={tr('Search by name, firm, mobile, referral code, city, specialization, or plan...', 'பெயர், மொபைல், பரிந்துரை குறியீடு, ஊர் அல்லது சிறப்புத் துறையால் தேடு...')}
+                            className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50 dark:bg-stone-900 text-slate-900 dark:text-stone-100 focus:outline-none focus:border-indigo-500"
+                          />
+                          {astroSearchQuery && (
+                            <button type="button" onClick={() => setAstroSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer">
+                              <X className="w-3.5 h-3.5" />
                             </button>
-                            {isSuperAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => setPlanAssignTarget({ user: a, role: 'astrologer' })}
-                                title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] cursor-pointer transition-colors"
-                              >
-                                <span>👑 {tr('Activate Plan', 'திட்டம் இயக்கு')}</span>
-                              </button>
-                            )}
-                            {isSuperAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteAstrologer(a)}
-                                title={tr('Delete Astrologer', 'ஜோதிடரை நீக்கு')}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-bold text-[11px] cursor-pointer transition-colors"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>{tr('Delete', 'நீக்கு')}</span>
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                          )}
+                        </div>
+
+                        <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-stone-800 text-slate-600 dark:text-stone-300 text-[11px] font-bold whitespace-nowrap">
+                          {tr(`Showing ${filteredAstros.length} of ${astrologers.length}`, `${astrologers.length}-இல் ${filteredAstros.length} காட்டப்படுகிறது`)}
+                        </span>
+
+                        {activeAstroFilterCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={resetAstroFilters}
+                            className="px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 font-bold cursor-pointer whitespace-nowrap"
+                          >
+                            {tr(`Reset (${activeAstroFilterCount})`, `மீட்டமை (${activeAstroFilterCount})`)}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleExportAstroCsv}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>{tr(`Export CSV (${filteredAstros.length})`, `CSV ஏற்றுமதி (${filteredAstros.length})`)}</span>
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-stone-400">
+                          <Filter className="w-3.5 h-3.5" />
+                          <span>{tr('Filters:', 'வடிகட்டிகள்:')}</span>
+                        </span>
+
+                        <select
+                          aria-label="Filter astrologers by plan status"
+                          value={astroPlanFilter}
+                          onChange={(e) => setAstroPlanFilter(e.target.value)}
+                          className={filterSelectCls}
+                        >
+                          <option value="all">{tr('All Plan Status', 'அனைத்து திட்ட நிலை')}</option>
+                          <option value="active">{tr('Active Plan Only', 'செயலில் திட்டம்')}</option>
+                          <option value="expired">{tr('Expired Plan', 'காலாவதியான திட்டம்')}</option>
+                          <option value="none">{tr('No Active Plan', 'திட்டம் இல்லை')}</option>
+                          {uniqueAstroPlans.map((pName) => (
+                            <option key={pName} value={`plan:${pName}`}>👑 {pName}</option>
+                          ))}
+                        </select>
+
+                        <select
+                          aria-label="Filter astrologers by status"
+                          value={astroStatusFilter}
+                          onChange={(e) => setAstroStatusFilter(e.target.value)}
+                          className={filterSelectCls}
+                        >
+                          <option value="all">{tr('All Status', 'அனைத்து நிலை')}</option>
+                          <option value="online">{tr('Online Now', 'ஆன்லைன்')}</option>
+                          <option value="offline">{tr('Offline', 'ஆஃப்லைன்')}</option>
+                          <option value="verified">{tr('Verified', 'சரிபார்க்கப்பட்டது')}</option>
+                          <option value="unverified">{tr('Unverified', 'சரிபார்க்கப்படாதவை')}</option>
+                        </select>
+
+                        <select
+                          aria-label="Filter astrologers by specialization"
+                          value={astroSpecFilter}
+                          onChange={(e) => setAstroSpecFilter(e.target.value)}
+                          className={filterSelectCls}
+                        >
+                          <option value="all">{tr('All Specializations', 'அனைத்து சிறப்புத் துறைகள்')}</option>
+                          {uniqueSpecs.map((sp) => (
+                            <option key={sp} value={sp}>{sp}</option>
+                          ))}
+                        </select>
+
+                        <select
+                          aria-label="Filter astrologers by location"
+                          value={astroLocationFilter}
+                          onChange={(e) => setAstroLocationFilter(e.target.value)}
+                          className={filterSelectCls}
+                        >
+                          <option value="all">{tr('All Locations', 'அனைத்து இடங்கள்')}</option>
+                          {uniqueLocations.map((loc) => (
+                            <option key={loc} value={loc}>{loc}</option>
+                          ))}
+                        </select>
+
+                        <select
+                          aria-label="Filter astrologers by language"
+                          value={astroLangFilter}
+                          onChange={(e) => setAstroLangFilter(e.target.value)}
+                          className={filterSelectCls}
+                        >
+                          <option value="all">{tr('All Languages', 'அனைத்து மொழிகள்')}</option>
+                          {uniqueLangs.map((lg) => (
+                            <option key={lg} value={lg}>{lg}</option>
+                          ))}
+                        </select>
+
+                        <select
+                          aria-label="Filter astrologers by referral activity"
+                          value={astroReferralFilter}
+                          onChange={(e) => setAstroReferralFilter(e.target.value)}
+                          className={filterSelectCls}
+                        >
+                          <option value="all">{tr('All Referrals', 'அனைத்து பரிந்துரைகள்')}</option>
+                          <option value="has">{tr('Has Referred Clients (1+)', 'பரிந்துரை உள்ளவர்கள் (1+)')}</option>
+                          <option value="top5">{tr('Top Referrers (5+)', 'சிறந்த பரிந்துரையாளர்கள் (5+)')}</option>
+                          <option value="none">{tr('No Referrals (0)', 'பரிந்துரை இல்லை (0)')}</option>
+                        </select>
+
+                        <select
+                          aria-label="Sort astrologers"
+                          value={astroSortBy}
+                          onChange={(e) => setAstroSortBy(e.target.value)}
+                          className={filterSelectCls}
+                        >
+                          <option value="newest">{tr('Sort: Newest First', 'வரிசை: புதியவை முதலில்')}</option>
+                          <option value="referrals_desc">{tr('Sort: Most Referred', 'வரிசை: அதிக பரிந்துரை')}</option>
+                          <option value="name_asc">{tr('Sort: Name (A–Z)', 'வரிசை: பெயர் (A–Z)')}</option>
+                          <option value="rating_desc">{tr('Sort: Highest Rating', 'வரிசை: அதிக மதிப்பீடு')}</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
+                            <th className="py-2 px-2.5">Name / Firm</th>
+                            <th className="py-2 px-2.5">Type</th>
+                            <th className="py-2 px-2.5">Mobile</th>
+                            <th className="py-2 px-2.5">Address</th>
+                            <th className="py-2 px-2.5">Specializations</th>
+                            <th className="py-2 px-2.5">Referral Code</th>
+                            <th className="py-2 px-2.5 text-right">Referred Clients</th>
+                            <th className="py-2 px-2.5 text-right">{tr('Actions', 'செயல்கள்')}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
+                          {filteredAstros.length === 0 ? (
+                            <tr>
+                              <td colSpan="8" className="py-8 text-center text-slate-400 font-medium">
+                                <div>
+                                  {astrologers.length === 0
+                                    ? tr('No registered astrologers found.', 'பதிவு செய்யப்பட்ட ஜோதிடர்கள் இல்லை.')
+                                    : tr('No astrologers match the active search/filters.', 'தேர்வு செய்த வடிகட்டிகளுக்கு பொருந்தும் ஜோதிடர்கள் இல்லை.')}
+                                </div>
+                                {activeAstroFilterCount > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={resetAstroFilters}
+                                    className="mt-2 px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:underline cursor-pointer"
+                                  >
+                                    {tr('Clear all filters', 'வடிகட்டிகளை நீக்கு')}
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ) : filteredAstros.map((a) => {
+                            const isAstroPlanExpired = Boolean(a.subscriptionExpiresAt && new Date(a.subscriptionExpiresAt).getTime() < Date.now());
+                            return (
+                              <tr key={a.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
+                                <td className="py-2.5 px-2.5">
+                                  <div
+                                    className="font-bold text-slate-900 dark:text-stone-100 notranslate"
+                                    data-no-translate="true"
+                                    translate="no"
+                                    title={a.name !== toEnglishName(a.name) ? `${toEnglishName(a.name)} (${a.name})` : a.name}
+                                  >
+                                    {toEnglishName(a.name)}
+                                  </div>
+                                  {a.subscriptionPlanName ? (
+                                    <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded border text-[9.5px] font-bold ${
+                                      isAstroPlanExpired
+                                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/50'
+                                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+                                    }`}>
+                                      👑 {a.subscriptionPlanName}{isAstroPlanExpired ? ` (${tr('Expired', 'காலாவதி')})` : ''}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-block mt-0.5 text-[9.5px] text-slate-400">No Active Plan</span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-2.5">
+                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    a.type === 'company'
+                                      ? 'bg-purple-50 dark:bg-purple-950/35 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-800/50'
+                                      : 'bg-indigo-50 dark:bg-indigo-950/35 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50'
+                                  }`}>
+                                    {a.type === 'company' ? 'Firm' : 'Individual'}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">{a.mobile}</td>
+                                <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 max-w-[180px] truncate">{a.address}</td>
+                                <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400">
+                                  {Array.isArray(a.specializations) ? a.specializations.join(', ') : a.specializations}
+                                </td>
+                                <td className="py-2.5 px-2.5 font-mono text-amber-900 dark:text-amber-300 font-bold">{a.referralCode}</td>
+                                <td className="py-2.5 px-2.5 text-right font-black text-indigo-800 dark:text-indigo-300">
+                                  {a.referredClientsCount || 0}
+                                </td>
+                                <td className="py-2.5 px-2.5 text-right">
+                                  <div className="inline-flex items-center justify-end gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedAstrologer(a)}
+                                      title={tr('View Astrologer Details', 'ஜோதிடர் விவரம் பார்க்க')}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] cursor-pointer transition-colors"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span>{tr('View', 'பார்க்க')}</span>
+                                    </button>
+                                    {isSuperAdmin && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setPlanAssignTarget({ user: a, role: 'astrologer' })}
+                                        title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] cursor-pointer transition-colors"
+                                      >
+                                        <span>👑 {tr('Activate Plan', 'திட்டம் இயக்கு')}</span>
+                                      </button>
+                                    )}
+                                    {isSuperAdmin && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteAstrologer(a)}
+                                        title={tr('Delete Astrologer', 'ஜோதிடரை நீக்கு')}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-bold text-[11px] cursor-pointer transition-colors"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <span>{tr('Delete', 'நீக்கு')}</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           )}
 
@@ -3331,7 +3899,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           {/* SUPER ADMIN DIRECT REGISTRATION MODAL (ASTROLOGER / CLIENT) + CREDENTIALS SHARE */}
           {registerModalRole && (
             <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-              <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4 text-xs">
+              <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4 text-xs">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-stone-800 pb-2.5">
                   <h3 className="font-black text-sm text-slate-900 dark:text-stone-100 flex items-center gap-2">
                     <UserPlus className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -3609,27 +4177,33 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <div>
-                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">City</label>
-                            <input
-                              type="text"
-                              placeholder="e.g. Hosur / Chennai"
-                              value={registerForm.city}
-                              onChange={(e) => setRegisterForm({ ...registerForm, city: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">State</label>
-                            <input
-                              type="text"
-                              value={registerForm.state}
-                              onChange={(e) => setRegisterForm({ ...registerForm, state: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
-                            />
-                          </div>
-                        </div>
+                        <Suspense fallback={<div className="text-[11px] text-slate-400 py-2">Loading locations...</div>}>
+                          <LocationHierarchyInput
+                            labelCountry={tr('Country', 'நாடு')}
+                            labelState={tr('State / Province', 'மாநிலம்')}
+                            labelCity={tr('City / Town', 'நகரம் / ஊர்')}
+                            cityPlaceholder={tr('Select or search city (e.g. Hosur, Chennai)...', 'நகரத்தைத் தேர்ந்தெடுக்கவும்...')}
+                            country={registerForm.country}
+                            setCountry={(v) => setRegisterForm((prev) => ({ ...prev, country: v }))}
+                            state={registerForm.state}
+                            setState={(v) => setRegisterForm((prev) => ({ ...prev, state: v }))}
+                            city={registerForm.city}
+                            setCity={(v) => setRegisterForm((prev) => ({ ...prev, city: v }))}
+                            onLocationChange={(loc) => {
+                              setRegisterForm((prev) => ({
+                                ...prev,
+                                country: loc.country ?? prev.country,
+                                state: loc.state ?? prev.state,
+                                city: loc.city ?? prev.city,
+                                lat: loc.lat ?? prev.lat,
+                                lon: loc.lon ?? prev.lon,
+                              }));
+                            }}
+                            required={false}
+                            showCoordBadge={false}
+                            theme="amber"
+                          />
+                        </Suspense>
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
@@ -3737,32 +4311,48 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <div>
-                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Birth Place / City</label>
-                            <input
-                              type="text"
-                              placeholder="e.g. Salem"
-                              value={registerForm.dobPlace}
-                              onChange={(e) => setRegisterForm({ ...registerForm, dobPlace: e.target.value, city: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Astrologer Referral (Optional)</label>
-                            <select
-                              value={registerForm.astrologerReferralCode}
-                              onChange={(e) => setRegisterForm({ ...registerForm, astrologerReferralCode: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
-                            >
-                              <option value="">Direct (No Referral)</option>
-                              {astrologers.map((a) => (
-                                <option key={a.id} value={a.referralCode}>
-                                  {a.name} ({a.referralCode})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
+                        <Suspense fallback={<div className="text-[11px] text-slate-400 py-2">Loading locations...</div>}>
+                          <LocationHierarchyInput
+                            labelCountry={tr('Birth Country', 'பிறந்த நாடு')}
+                            labelState={tr('State / Province', 'மாநிலம்')}
+                            labelCity={tr('Birth Place / City', 'பிறந்த இடம் / நகரம்')}
+                            cityPlaceholder={tr('Select or search birth city (e.g. Salem, Hosur)...', 'பிறந்த நகரத்தைத் தேர்ந்தெடுக்கவும்...')}
+                            country={registerForm.country}
+                            setCountry={(v) => setRegisterForm((prev) => ({ ...prev, country: v }))}
+                            state={registerForm.state}
+                            setState={(v) => setRegisterForm((prev) => ({ ...prev, state: v }))}
+                            city={registerForm.dobPlace || registerForm.city}
+                            setCity={(v) => setRegisterForm((prev) => ({ ...prev, dobPlace: v, city: v }))}
+                            onLocationChange={(loc) => {
+                              setRegisterForm((prev) => ({
+                                ...prev,
+                                country: loc.country ?? prev.country,
+                                state: loc.state ?? prev.state,
+                                city: loc.city ?? prev.city,
+                                dobPlace: loc.city ?? prev.dobPlace,
+                                lat: loc.lat ?? prev.lat,
+                                lon: loc.lon ?? prev.lon,
+                              }));
+                            }}
+                            required={false}
+                            theme="amber"
+                          />
+                        </Suspense>
+
+                        <div>
+                          <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Astrologer Referral (Optional)</label>
+                          <select
+                            value={registerForm.astrologerReferralCode}
+                            onChange={(e) => setRegisterForm({ ...registerForm, astrologerReferralCode: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-[#1A1513] border border-slate-300 dark:border-stone-700 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100"
+                          >
+                            <option value="">Direct (No Referral)</option>
+                            {astrologers.map((a) => (
+                              <option key={a.id} value={a.referralCode}>
+                                {a.name} ({a.referralCode})
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       </>
                     )}

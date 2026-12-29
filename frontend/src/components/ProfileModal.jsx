@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { User, Calendar, Clock, MapPin, Mail, Phone, ShieldCheck, Heart, Sparkles, Check, X, AlertCircle, Edit2, Save } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+const GlobalCitySearchInput = lazyWithRetry(() => import('./GlobalCitySearchInput'));
 
 export default function ProfileModal({ isOpen, onClose }) {
   const { user, login } = useAuth();
@@ -208,13 +211,25 @@ export default function ProfileModal({ isOpen, onClose }) {
                 <div>
                   <label className="text-slate-600 dark:text-stone-400 font-bold block mb-1">{tr('Place of Birth (City / Town)', 'பிறந்த ஊர்')}</label>
                   {isEditing ? (
-                    <input
-                      type="text"
-                      value={formData.dobPlace}
-                      onChange={(e) => setFormData({ ...formData, dobPlace: e.target.value })}
-                      className="w-full bg-white dark:bg-[#1E1815] border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 text-xs focus:outline-hidden focus:border-amber-500 font-medium"
-                      placeholder="e.g. Chennai, Tamil Nadu"
-                    />
+                    <Suspense fallback={<div className="text-[11px] text-slate-400 py-1.5">Loading cities...</div>}>
+                      <GlobalCitySearchInput
+                        value={formData.dobPlace}
+                        lat={formData.lat}
+                        lon={formData.lon}
+                        onChangeText={(txt) => setFormData({ ...formData, dobPlace: txt })}
+                        onSelectCity={(c) =>
+                          setFormData({
+                            ...formData,
+                            dobPlace: c.name,
+                            lat: c.lat,
+                            lon: c.lon,
+                          })
+                        }
+                        placeholder={tr('Select or search birth city...', 'பிறந்த நகரத்தைத் தேர்ந்தெடுக்கவும்...')}
+                        accent="amber"
+                        lang={lang}
+                      />
+                    </Suspense>
                   ) : (
                     <span className="text-slate-800 dark:text-stone-200 text-xs block py-1">{formData.dobPlace || '—'}</span>
                   )}

@@ -27,6 +27,7 @@ import { useAuth } from '../context/AuthContext';
 import { useClientBirth, to24HourTime } from '../context/ClientBirthContext';
 import { API } from '../api';
 import ClientRegistrationReceiptModal from './ClientRegistrationReceiptModal';
+import GlobalCitySearchInput from './GlobalCitySearchInput';
 import { COUNTRIES, GEO_DATA, parseCoordinateToDec, lookupCoordinates, resolveExactCity } from '../data/geoCoordinates';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
@@ -1835,12 +1836,15 @@ Shubham Bhavatu! 🙏`;
               <MapPin className="w-3.5 h-3.5 inline mr-1 text-emerald-700 dark:text-emerald-400" />
               {isTa ? 'சொந்த ஊர் (விருப்பத்தேர்வு)' : 'Native Place / Town (Optional)'}
             </label>
-            <input
-              type="text"
+            <GlobalCitySearchInput
               value={clientData.nativePlace}
-              onChange={e => updateField('nativePlace', e.target.value)}
-              placeholder={isTa ? 'சொந்த ஊர் (விருப்பத்தேர்வு)' : 'Native Place / Town (Optional)'}
-              className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none"
+              onChangeText={(txt) => updateField('nativePlace', txt)}
+              onSelectCity={(c) => updateField('nativePlace', c.name)}
+              placeholder={isTa ? 'சொந்த ஊரைத் தேர்ந்தெடுக்கவும்...' : 'Select or search native place (Optional)'}
+              accent="amber"
+              showCoordBadge={false}
+              lang={lang}
+              inputClassName="bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border-stone-300 dark:border-stone-700"
             />
           </div>
 

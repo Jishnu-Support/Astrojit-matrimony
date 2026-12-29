@@ -19,6 +19,7 @@ export default function LocationHierarchyInput({
   setCity,
   onLocationChange,
   required = true,
+  showCoordBadge = true,
   theme = 'amber', // 'amber' | 'indigo' | 'emerald'
 }) {
   const [cityInput, setCityInput] = useState(city);
@@ -200,7 +201,10 @@ export default function LocationHierarchyInput({
     const stateCities = GEO_DATA[country]?.[state] || [];
 
     if (query.length < 1) {
-      return stateCities.length === 0 ? remoteStateCities.slice(0, 40) : [];
+      if (stateCities.length > 0) {
+        return stateCities.slice(0, 60);
+      }
+      return remoteStateCities.slice(0, 40);
     }
 
     const merged = [];
@@ -393,28 +397,33 @@ export default function LocationHierarchyInput({
             <Building className={`w-3.5 h-3.5 ${accentColorClass}`} /> {labelState}
             {loadingStates && <span className="text-[10px] text-amber-600">Loading...</span>}
           </label>
-          {availableStates.length > 0 ? (
+          {availableStates.length > 0 || loadingStates ? (
             <select
               value={state}
               onChange={handleStateChange}
               required={required}
+              disabled={loadingStates && availableStates.length === 0}
               className={`w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-2.5 py-2 text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${borderFocusClass}`}
             >
-              {availableStates.map(st => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
+              {loadingStates && availableStates.length === 0 ? (
+                <option value="">Loading states...</option>
+              ) : (
+                availableStates.map(st => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))
+              )}
             </select>
           ) : (
-            <input
-              type="text"
+            <select
               value={state}
               onChange={handleStateChange}
-              placeholder={placeholderState}
-              required={false}
-              className={`w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${borderFocusClass}`}
-            />
+              className={`w-full bg-slate-50 dark:bg-stone-900/70 border border-slate-300 dark:border-stone-600 rounded-xl px-2.5 py-2 text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${borderFocusClass}`}
+            >
+              <option value="">All Regions / Cities</option>
+              {state && <option value={state}>{state}</option>}
+            </select>
           )}
         </div>
 
@@ -464,21 +473,19 @@ export default function LocationHierarchyInput({
                 if (e.key === 'Enter') e.preventDefault();
               }
             }}
-            onFocus={() => {
-              if (cityInput.trim().length >= 1 || (GEO_DATA[country]?.[state] || []).length === 0) setShowSuggestions(true);
-            }}
+            onFocus={() => setShowSuggestions(true)}
             placeholder={cityPlaceholder}
             required={required}
             autoComplete="off"
             className={`w-full bg-slate-50 dark:bg-stone-900/70 border rounded-xl px-3 py-2 text-slate-900 dark:text-stone-100 font-medium focus:outline-none ${
-              cityInput.trim() && !matchedCityObj
+              showCoordBadge && cityInput.trim() && !matchedCityObj
                 ? 'border-amber-500 dark:border-amber-500'
                 : 'border-slate-300 dark:border-stone-600'
             } ${borderFocusClass}`}
           />
 
           {/* Live Coordinate Verification Badge */}
-          {cityInput.trim().length > 0 && (
+          {showCoordBadge && cityInput.trim().length > 0 && (
             matchedCityObj ? (
               <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="w-3 h-3 shrink-0" />
@@ -496,7 +503,7 @@ export default function LocationHierarchyInput({
 
           {/* Instant Auto-Suggestion Dropdown Popup */}
           {showSuggestions && suggestions.length > 0 && (
-            <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border border-slate-300 dark:border-stone-600 rounded-xl shadow-xl z-20 max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800 animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E1815] border border-slate-300 dark:border-stone-600 rounded-xl shadow-xl z-40 max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800 animate-in fade-in zoom-in-95 duration-100">
               <div className="p-1.5 bg-slate-50 dark:bg-stone-900/70 text-[10px] text-slate-500 dark:text-stone-400 font-bold uppercase tracking-wider flex items-center justify-between border-b border-slate-200 dark:border-stone-700">
                 <span>{matchingCitiesLabel} ({suggestions.length})</span>
                 <span className="text-[9px] text-slate-400">{clickToSelectLabel}</span>

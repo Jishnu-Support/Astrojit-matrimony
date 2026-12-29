@@ -585,16 +585,17 @@ export default function MatrimonySuperAdminSuite({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="space-y-1">
-                    <span className="font-bold text-slate-700 dark:text-stone-300">City / Work Location</span>
-                    <input
-                      type="text"
+                  <div className="space-y-1">
+                    <span className="font-bold text-slate-700 dark:text-stone-300 block">City / Work Location</span>
+                    <GlobalCitySearchInput
                       value={form.city}
-                      onChange={(e) => setForm({ ...form, city: e.target.value })}
-                      placeholder="e.g. Chennai / Bengaluru / USA"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900"
+                      onChangeText={(txt) => setForm({ ...form, city: txt })}
+                      onSelectCity={(c) => setForm({ ...form, city: c.displayName || c.name })}
+                      placeholder="Select or search city (Chennai, Bengaluru, Dubai...)"
+                      accent="rose"
+                      showCoordBadge={false}
                     />
-                  </label>
+                  </div>
                   <label className="space-y-1">
                     <span className="font-bold text-slate-700 dark:text-stone-300">Contact Privacy</span>
                     <select

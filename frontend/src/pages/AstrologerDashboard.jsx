@@ -5347,13 +5347,17 @@ Shubham Bhavatu! 🙏`;
                   <label className="block font-bold text-stone-800 dark:text-stone-200 mb-1">
                     {lang === 'ta' ? 'சொந்த ஊர்' : 'Native Place'}
                   </label>
-                  <input
-                    type="text"
-                    value={editClientForm.nativePlace}
-                    onChange={(e) => setEditClientForm({ ...editClientForm, nativePlace: e.target.value })}
-                    className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] border border-stone-300 dark:border-stone-600 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-bold focus:outline-none"
-                    placeholder="Native place"
-                  />
+                  <Suspense fallback={<div className="text-[11px] text-slate-400 py-2">Loading cities...</div>}>
+                    <GlobalCitySearchInput
+                      value={editClientForm.nativePlace}
+                      onChangeText={(txt) => setEditClientForm({ ...editClientForm, nativePlace: txt })}
+                      onSelectCity={(c) => setEditClientForm({ ...editClientForm, nativePlace: c.name })}
+                      placeholder={lang === 'ta' ? 'சொந்த ஊரைத் தேர்ந்தெடுக்கவும்...' : 'Select or search native place...'}
+                      accent="amber"
+                      showCoordBadge={false}
+                      lang={lang}
+                    />
+                  </Suspense>
                 </div>
 
                 {/* DOB */}
@@ -5392,13 +5396,25 @@ Shubham Bhavatu! 🙏`;
                   <label className="block font-bold text-stone-800 dark:text-stone-200 mb-1">
                     {lang === 'ta' ? 'பிறந்த இடம்' : 'Birth Place / City'}
                   </label>
-                  <input
-                    type="text"
-                    value={editClientForm.dobPlace}
-                    onChange={(e) => setEditClientForm({ ...editClientForm, dobPlace: e.target.value })}
-                    className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] border border-stone-300 dark:border-stone-600 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-bold focus:outline-none"
-                    placeholder="e.g. Hosur, Tamil Nadu"
-                  />
+                  <Suspense fallback={<div className="text-[11px] text-slate-400 py-2">Loading cities...</div>}>
+                    <GlobalCitySearchInput
+                      value={editClientForm.dobPlace}
+                      lat={editClientForm.lat}
+                      lon={editClientForm.lon}
+                      onChangeText={(txt) => setEditClientForm({ ...editClientForm, dobPlace: txt })}
+                      onSelectCity={(c) =>
+                        setEditClientForm({
+                          ...editClientForm,
+                          dobPlace: c.name,
+                          lat: c.lat,
+                          lon: c.lon,
+                        })
+                      }
+                      placeholder={lang === 'ta' ? 'பிறந்த நகரத்தைத் தேர்ந்தெடுக்கவும் (எ.கா. Hosur, Chennai)...' : 'Select or search birth city (e.g. Hosur, Chennai, London)...'}
+                      accent="amber"
+                      lang={lang}
+                    />
+                  </Suspense>
                 </div>
 
                 {/* Father's Name */}

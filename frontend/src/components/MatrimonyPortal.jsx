@@ -5201,13 +5201,23 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                 <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
                   {tr('Birth Place*', 'பிறந்த இடம்*', 'ಜನನ ಸ್ಥಳ*', 'जन्म स्थान*')}
                 </label>
-                <input
-                  type="text"
-                  required
+                <GlobalCitySearchInput
                   value={newFamilyMember.dobPlace}
-                  onChange={(e) => setNewFamilyMember({ ...newFamilyMember, dobPlace: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-stone-700 rounded-xl font-medium"
-                  placeholder={tr('Enter Birth Place', 'பிறந்த இடம் உள்ளிடவும்', 'ಜನನ ಸ್ಥಳ ನಮೂದಿಸಿ', 'जन्म स्थान दर्ज करें')}
+                  lat={newFamilyMember.lat}
+                  lon={newFamilyMember.lon}
+                  required
+                  onChangeText={(txt) => setNewFamilyMember({ ...newFamilyMember, dobPlace: txt })}
+                  onSelectCity={(c) =>
+                    setNewFamilyMember({
+                      ...newFamilyMember,
+                      dobPlace: c.name,
+                      lat: c.lat,
+                      lon: c.lon,
+                    })
+                  }
+                  placeholder={tr('Select or search birth city...', 'பிறந்த நகரத்தைத் தேர்ந்தெடுக்கவும்...', 'ಜನನ ನಗರವನ್ನು ಆಯ್ಕೆಮಾಡಿ...', 'जन्म शहर चुनें या खोजें...')}
+                  accent="rose"
+                  lang={lang}
                 />
               </div>
 
