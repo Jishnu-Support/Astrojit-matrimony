@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Baby,
   Sparkles,
@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Compass,
+  Heart,
+  Trash2,
 } from 'lucide-react';
 import { RASHIS } from '../utils/thirukanithaEngine';
 import { RASHIS_KN, NAKSHATRAS_KN } from '../utils/kannadaVedicLabels';
@@ -24,8 +26,9 @@ import {
   computeNamakaranamDates,
   checkBabyNameSyllableMatch,
   generateSyllableSafeBabyOptimizations,
-  getScoredBabyNameSuggestions,
+  getMultiStyleBabyNameRecommendations,
 } from '../data/babyNamingData';
+import { NAME_STYLE_META } from '../data/nameSuggestionsBank';
 import { analyzeChaldeanText } from '../utils/numerologyEngine';
 
 const TONE_BADGE = {
@@ -66,19 +69,38 @@ export default function NumerologyBabyNamingPanel({
   setGender,
   babyName,
   setBabyName,
+  babyInitial = '',
+  setBabyInitial,
+  shortlistedNames = [],
+  onToggleShortlist,
   birthProfile,
+  astroProfile = null,
   onClear,
   DobAndLoShuPanel,
   VerdictBadge,
+  AstroBadge,
   BreakdownChips,
 }) {
   const isKn = lang === 'kn';
   const tr = (en, ta, kn) => (isTa ? ta : isKn && kn ? kn : en);
 
   const [nameScope, setNameScope] = useState('pada'); // 'pada' | 'nakshatra'
+  const [nameStyle, setNameStyle] = useState('all'); // 'all' | 'spelling' | 'tamil' | 'sanskrit' | 'stylish' | 'english'
   const [nameSearch, setNameSearch] = useState('');
+  const [auspiciousOnly, setAuspiciousOnly] = useState(false);
+  const [showAllNames, setShowAllNames] = useState(false);
 
-  const hasVedicResult = (mode === 'birth' && Boolean(birthProfile)) || (mode === 'manual' && manualNakIdx >= 0);
+  const missingMandatoryFields = useMemo(() => {
+    if (mode !== 'birth') return [];
+    const miss = [];
+    if (!dob) miss.push(tr('Date of Birth', 'பிறந்த தேதி'));
+    if (!dobTime) miss.push(tr('Birth Time', 'பிறந்த நேரம்'));
+    if (!String(city || '').trim()) miss.push(tr('Birth City / Town', 'பிறந்த ஊர்'));
+    return miss;
+  }, [mode, dob, dobTime, city, isTa, isKn]);
+
+  const birthInputsComplete = mode !== 'birth' || missingMandatoryFields.length === 0;
+  const hasVedicResult = (mode === 'birth' && birthInputsComplete && Boolean(birthProfile)) || (mode === 'manual' && manualNakIdx >= 0);
   const activeNakIdx = mode === 'birth' && birthProfile ? birthProfile.nakIdx : Math.max(0, manualNakIdx);
   const activePada = mode === 'birth' && birthProfile ? birthProfile.pada : manualPada;
   const activeRasiIdx = mode === 'birth' && birthProfile
@@ -107,19 +129,57 @@ export default function NumerologyBabyNamingPanel({
     [babyName, dob, numSystem]
   );
 
+  const fullBabyNameWithInitial = useMemo(() => {
+    const ini = String(babyInitial || '').trim();
+    const nm = String(babyName || '').trim();
+    if (!ini || !nm) return '';
+    return `${ini} ${nm}`;
+  }, [babyInitial, babyName]);
+
+  const fullBabyAnalysis = useMemo(
+    () => (fullBabyNameWithInitial ? analyzeChaldeanText(fullBabyNameWithInitial, dob, numSystem) : null),
+    [fullBabyNameWithInitial, dob, numSystem]
+  );
+
+  const shortlistRows = useMemo(() => {
+    const ini = String(babyInitial || '').trim();
+    return (shortlistedNames || []).map((entry) => {
+      const nm = typeof entry === 'string' ? entry : entry.name;
+      const meta = typeof entry === 'object' ? entry : {};
+      const callingRes = analyzeChaldeanText(nm, dob, numSystem);
+      const withInitRes = ini ? analyzeChaldeanText(`${ini} ${nm}`, dob, numSystem) : null;
+      const syl = hasVedicResult ? checkBabyNameSyllableMatch(nm, activeNakIdx, activePada) : null;
+      return {
+        name: nm,
+        meaningEn: meta.meaningEn || '',
+        meaningTa: meta.meaningTa || '',
+        gender: meta.gender || '',
+        callingRes,
+        withInitRes,
+        fullDisplay: ini ? `${ini} ${nm}` : nm,
+        syl,
+      };
+    });
+  }, [shortlistedNames, babyInitial, dob, numSystem, hasVedicResult, activeNakIdx, activePada]);
+
+  const isNameShortlisted = (nm) =>
+    (shortlistedNames || []).some((item) => (typeof item === 'string' ? item : item.name).toLowerCase() === String(nm || '').trim().toLowerCase());
+
   const syllableCheck = useMemo(
     () => (hasVedicResult ? checkBabyNameSyllableMatch(babyName, activeNakIdx, activePada) : { status: 'empty', tone: 'slate', labelEn: '', labelTa: '' }),
     [hasVedicResult, babyName, activeNakIdx, activePada]
   );
 
   const babyOptimizations = useMemo(
-    () => generateSyllableSafeBabyOptimizations(babyName, dob, activeNakIdx, activePada, numSystem),
-    [babyName, dob, activeNakIdx, activePada, numSystem]
+    () => generateSyllableSafeBabyOptimizations(babyName, dob, activeNakIdx, activePada, numSystem, astroProfile),
+    [babyName, dob, activeNakIdx, activePada, numSystem, astroProfile]
   );
 
-  const scoredSuggestions = useMemo(() => {
-    if (!hasVedicResult) return [];
-    return getScoredBabyNameSuggestions({
+  const multiStyleBabyRecs = useMemo(() => {
+    if (!hasVedicResult) {
+      return { items: [], counts: { all: 0, spelling: 0, tamil: 0, sanskrit: 0, stylish: 0, english: 0 } };
+    }
+    return getMultiStyleBabyNameRecommendations({
       nakIdx: activeNakIdx,
       activePada,
       gender,
@@ -127,8 +187,20 @@ export default function NumerologyBabyNamingPanel({
       dob,
       system: numSystem,
       filterText: nameSearch,
+      astroProfile,
+      style: nameStyle,
+      baseName: babyName,
+      initial: babyInitial,
+      auspiciousOnly,
     });
-  }, [hasVedicResult, activeNakIdx, activePada, gender, nameScope, dob, numSystem, nameSearch]);
+  }, [hasVedicResult, activeNakIdx, activePada, gender, nameScope, dob, numSystem, nameSearch, astroProfile, nameStyle, babyName, babyInitial, auspiciousOnly]);
+
+  useEffect(() => {
+    setShowAllNames(false);
+  }, [activeNakIdx, activePada, gender, nameScope, nameStyle, nameSearch, auspiciousOnly]);
+
+  const displayedSuggestions = multiStyleBabyRecs.items;
+  const visibleSuggestions = nameStyle === 'all' || showAllNames ? displayedSuggestions : displayedSuggestions.slice(0, 18);
 
   const nakDisplayName = isTa ? nakObj.ta : isKn ? (NAKSHATRAS_KN[activeNakIdx] || nakObj.en) : nakObj.en;
   const rasiDisplayName = isTa ? rasiObj?.ta : isKn ? (RASHIS_KN[activeRasiIdx] || rasiObj?.en) : rasiObj?.en;
@@ -204,10 +276,11 @@ export default function NumerologyBabyNamingPanel({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block font-bold text-stone-600 dark:text-stone-400 mb-1">
-                  {tr('Baby Date of Birth', 'குழந்தை பிறந்த தேதி')}
+                  {tr('Baby Date of Birth', 'குழந்தை பிறந்த தேதி')} <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="date"
+                  required
                   value={dob}
                   onChange={(e) => setDob(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-stone-700 bg-amber-50/40 dark:bg-stone-900 font-semibold text-sm"
@@ -215,10 +288,11 @@ export default function NumerologyBabyNamingPanel({
               </div>
               <div>
                 <label className="block font-bold text-stone-600 dark:text-stone-400 mb-1">
-                  {tr('Birth Time', 'பிறந்த நேரம்')}
+                  {tr('Birth Time', 'பிறந்த நேரம்')} <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="time"
+                  required
                   value={dobTime}
                   onChange={(e) => setDobTime(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-stone-700 bg-amber-50/40 dark:bg-stone-900 font-semibold text-sm"
@@ -255,8 +329,11 @@ export default function NumerologyBabyNamingPanel({
               city={city}
               setCity={setCity}
               onLocationChange={onLocationChange}
-              required={false}
+              required={true}
               theme="amber"
+              labelCountry={tr('Country', 'நாடு')}
+              labelState={tr('State / Province', 'மாநிலம்')}
+              labelCity={tr('Birth City / Town *', 'பிறந்த ஊர் *')}
             />
           </div>
         ) : (
@@ -308,11 +385,24 @@ export default function NumerologyBabyNamingPanel({
           </div>
         )}
 
-        {/* Live Baby Name Input & Spelling Tester */}
+        {/* Live Baby Name Input, Father's Initial & Spelling Tester */}
         <div className="pt-2 border-t border-amber-200/60 dark:border-amber-800/40 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-          <div className="sm:col-span-7">
+          <div className="sm:col-span-2">
             <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
-              {tr('Baby Name to Check / Optimize (or click any suggestion below)', 'சரிபார்க்க வேண்டிய குழந்தைப் பெயர் (அல்லது கீழே உள்ள பெயரைத் தேர்ந்தெடுக்கவும்)')}
+              {tr("Father's Initial", 'தந்தை முதலெழுத்து')}
+            </label>
+            <input
+              type="text"
+              maxLength={8}
+              value={babyInitial}
+              onChange={(e) => setBabyInitial && setBabyInitial(e.target.value.toUpperCase())}
+              placeholder="e.g. R / S K"
+              className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-black uppercase text-[#7A1A22] dark:text-amber-300"
+            />
+          </div>
+          <div className="sm:col-span-5">
+            <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
+              {tr('Baby Name to Check / Optimize (or click any suggestion)', 'சரிபார்க்க வேண்டிய குழந்தைப் பெயர் (அல்லது கீழே தேர்ந்தெடுக்கவும்)')}
             </label>
             <input
               type="text"
@@ -325,6 +415,20 @@ export default function NumerologyBabyNamingPanel({
             />
           </div>
           <div className="sm:col-span-5 flex flex-wrap items-center gap-2 min-h-[38px]">
+            {babyName.trim() && onToggleShortlist && (
+              <button
+                type="button"
+                onClick={() => onToggleShortlist({ name: babyName.trim(), gender: gender === 'all' ? '' : gender })}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-black cursor-pointer transition-colors ${
+                  isNameShortlisted(babyName)
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-white dark:bg-stone-900 text-[#7A1A22] dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-50'
+                }`}
+              >
+                <Heart className={`w-3.5 h-3.5 ${isNameShortlisted(babyName) ? 'fill-current' : ''}`} />
+                <span>{isNameShortlisted(babyName) ? tr('Shortlisted ✓', 'பட்டியலில் ✓') : tr('+ Shortlist', '+ பட்டியலிடு')}</span>
+              </button>
+            )}
             {babyName.trim() && hasVedicResult && syllableCheck.status !== 'empty' ? (
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold ${TONE_BADGE[syllableCheck.tone]}`}>
                 {syllableCheck.status === 'exact_pada' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
@@ -342,24 +446,39 @@ export default function NumerologyBabyNamingPanel({
         </div>
       </div>
 
-      {/* EMPTY PROMPT IF NEITHER BIRTH DETAILS NOR NAKSHATRA NOR NAME ENTERED */}
-      {!hasVedicResult && !dob && !babyName.trim() && (
-        <div className="print:hidden rounded-2xl border border-dashed border-amber-300 dark:border-amber-700 bg-white dark:bg-[#1A1512] p-6 text-center space-y-1.5">
-          <Baby className="w-8 h-8 text-amber-600 mx-auto" />
+      {/* MANDATORY FIELDS PROMPT (Birth Mode) OR EMPTY PROMPT (Manual Mode) */}
+      {((mode === 'birth' && missingMandatoryFields.length > 0) || (mode === 'manual' && !hasVedicResult && !dob && !babyName.trim())) && (
+        <div className="print:hidden rounded-2xl border border-dashed border-amber-300 dark:border-amber-700 bg-white dark:bg-[#1A1512] p-5 text-center space-y-2">
+          <Baby className="w-7 h-7 text-amber-600 mx-auto" />
           <p className="text-sm font-black text-[#7A1A22] dark:text-amber-300">
-            {tr('Vedic Baby Naming (Namakaranam) + Numerology Suite', 'குழந்தை பெயர் சூட்டல் (நாமகரணம்) + எண் கணிதம்')}
+            {tr('Vedic Baby Naming & Numerology', 'குழந்தை பெயர் சூட்டல் & எண் கணிதம்')}
           </p>
-          <p className="text-xs text-stone-500 dark:text-stone-400 max-w-xl mx-auto">
+          <p className="text-xs text-stone-600 dark:text-stone-400 max-w-xl mx-auto">
             {mode === 'birth'
               ? tr(
-                  'Enter the baby’s Birth Date & Time (and Place) above to calculate exact Thirukanitha Lagna, Moon Rasi, Janma Nakshatra & Pada, starting syllables, Shanti check, Namakaranam Muhurtham dates, and DOB-scored baby names.',
-                  'குழந்தையின் பிறந்த தேதி, நேரம் மற்றும் ஊரை உள்ளிட்டு துல்லியமான திருக்கணித லக்னம், ராசி, நட்சத்திரம் & பாதம், நாம எழுத்துக்கள், சாந்தி ஆய்வு, நாமகரண முகூர்த்த தேதிகள் மற்றும் எண் கணிதப் பெயர்களைப் பெறுங்கள்.'
+                  'Enter Date of Birth, Birth Time, and Birth City / Town to calculate exact Nakshatra, Pada, horoscope suitability, and baby name suggestions.',
+                  'துல்லியமான நட்சத்திரம், பாதம், ஜாதகப் பொருத்தம் மற்றும் குழந்தைப் பெயர் பரிந்துரைகளைப் பெற பிறந்த தேதி, பிறந்த நேரம் மற்றும் பிறந்த ஊரை உள்ளிடவும்.'
                 )
               : tr(
-                  'Select a Nakshatra and Pada above (plus optional DOB for numerology scoring) to view authentic starting syllables, Shanti guidance, and Pada-matched boy & girl names.',
-                  'நட்சத்திரம் மற்றும் பாதத்தைத் தேர்வு செய்து (விரும்பினால் பிறந்த தேதியுடன்) நாம எழுத்துக்கள், சாந்தி விவரம் மற்றும் எண் கணிதப் பொருத்தமான பெயர்களைப் பாருங்கள்.'
+                  'Select a Nakshatra and Pada above (plus optional Date of Birth) to view starting syllables, Shanti guidance, and name suggestions.',
+                  'நட்சத்திரம் மற்றும் பாதத்தைத் தேர்வு செய்து நாம எழுத்துக்கள், சாந்தி விவரம் மற்றும் பெயர் பரிந்துரைகளைப் பாருங்கள்.'
                 )}
           </p>
+          {mode === 'birth' && missingMandatoryFields.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+              <span className="text-[11px] font-bold text-stone-500 dark:text-stone-400">
+                {tr('Required:', 'அவசியம்:')}
+              </span>
+              {missingMandatoryFields.map((field) => (
+                <span
+                  key={field}
+                  className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] font-bold text-rose-700 dark:text-rose-300"
+                >
+                  {field} *
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -489,8 +608,8 @@ export default function NumerologyBabyNamingPanel({
         </div>
       )}
 
-      {/* 2. DOB NUMEROLOGY & LO SHU GRID (Whenever DOB is provided) */}
-      {dob && <DobAndLoShuPanel dob={dob} isTa={isTa} />}
+      {/* 2. DOB NUMEROLOGY, ASTRO-NUMEROLOGY SCORECARD & LO SHU GRID (Once mandatory Birth fields are complete, or whenever DOB is provided in manual mode) */}
+      {dob && birthInputsComplete && <DobAndLoShuPanel dob={dob} isTa={isTa} defaultGender={gender === 'girl' ? 'female' : 'male'} astroProfile={astroProfile} />}
 
       {/* 3. LIVE BABY NAME NUMEROLOGY EVALUATION + SYLLABLE-SAFE SPELLING OPTIMIZER */}
       {babyName.trim() && (
@@ -518,10 +637,68 @@ export default function NumerologyBabyNamingPanel({
                 {nameAnalysis.compound} → {nameAnalysis.single} ({isTa ? nameAnalysis.planet?.ta : nameAnalysis.planet?.en})
               </span>
               <VerdictBadge compat={nameAnalysis.compat} isTa={isTa} />
+              {AstroBadge && (
+                <AstroBadge
+                  singleDigit={nameAnalysis.single}
+                  dobCompat={nameAnalysis.compat}
+                  astroProfile={astroProfile}
+                  isTa={isTa}
+                />
+              )}
             </div>
           </div>
 
           <BreakdownChips breakdown={nameAnalysis.breakdown} />
+
+          {/* Calling Name vs Full Name (with Father's Initial) Split */}
+          {fullBabyAnalysis && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <div className="p-2.5 rounded-xl bg-white dark:bg-stone-900/70 border border-amber-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="text-[10px] font-bold uppercase text-stone-500">{tr('Calling Name Only', 'அழைப்புப் பெயர் மட்டும்')}</div>
+                  <div data-no-translate="true" translate="no" className="notranslate font-black text-[#7A1A22] dark:text-amber-300">
+                    {babyName.trim()} → {nameAnalysis.compound}/{nameAnalysis.single} ({isTa ? nameAnalysis.planet?.ta : nameAnalysis.planet?.en})
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black shrink-0 ${TONE_BADGE[nameAnalysis.compat.tone]}`}>
+                    {nameAnalysis.compat.score}%
+                  </span>
+                  {AstroBadge && (
+                    <AstroBadge
+                      singleDigit={nameAnalysis.single}
+                      dobCompat={nameAnalysis.compat}
+                      astroProfile={astroProfile}
+                      isTa={isTa}
+                      compact
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-400/80 dark:border-amber-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-300">{tr('Full Name (with Initial)', 'முழுப் பெயர் (முதலெழுத்துடன்)')}</div>
+                  <div data-no-translate="true" translate="no" className="notranslate font-black text-[#7A1A22] dark:text-amber-200">
+                    {fullBabyNameWithInitial} → {fullBabyAnalysis.compound}/{fullBabyAnalysis.single} ({isTa ? fullBabyAnalysis.planet?.ta : fullBabyAnalysis.planet?.en})
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black shrink-0 ${TONE_BADGE[fullBabyAnalysis.compat.tone]}`}>
+                    {fullBabyAnalysis.compat.score}%
+                  </span>
+                  {AstroBadge && (
+                    <AstroBadge
+                      singleDigit={fullBabyAnalysis.single}
+                      dobCompat={fullBabyAnalysis.compat}
+                      astroProfile={astroProfile}
+                      isTa={isTa}
+                      compact
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="num-grid-3 grid grid-cols-3 gap-2 pt-1 text-xs">
             <div className="p-2 rounded-lg bg-white dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800">
@@ -584,6 +761,7 @@ export default function NumerologyBabyNamingPanel({
                     onClick={() => setBabyName(opt.name)}
                     className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs font-bold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 cursor-pointer"
                   >
+                    {opt.astroCheck?.tier === 'double_match' ? '★ ' : ''}
                     <span data-no-translate="true" translate="no" className="notranslate">{opt.name}</span>{' '}
                     <span className="font-mono text-[11px]">({opt.compound}/{opt.single} • {opt.compat.score}%)</span>
                   </button>
@@ -594,34 +772,154 @@ export default function NumerologyBabyNamingPanel({
         </div>
       )}
 
+      {/* 3B. BABY NAME SHORTLIST & FAMILY COMPARISON TABLE */}
+      {shortlistRows.length > 0 && (
+        <div className="num-panel-card num-allow-split rounded-2xl border border-rose-300/80 dark:border-rose-800/60 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm">
+          <div className="num-section-bar px-3.5 py-2.5 bg-rose-50/80 dark:bg-rose-950/30 border-b border-rose-200/80 dark:border-rose-800/50 flex items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+              <Heart className="w-4 h-4 text-rose-600 fill-rose-600" />
+              <span>
+                {tr(`Shortlisted Baby Names for Family Comparison (${shortlistRows.length})`, `குடும்பத் தேர்வுக்கான குழந்தைப் பெயர் பட்டியல் (${shortlistRows.length})`)}
+              </span>
+            </span>
+            <span className="print:hidden text-[10px] font-bold text-stone-500">
+              {tr('Included in A4 Print & WhatsApp Share', 'A4 அச்சு & வாட்ஸ்அப்பில் இடம்பெறும்')}
+            </span>
+          </div>
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-stone-50 dark:bg-stone-900/60 border-b border-stone-200 dark:border-stone-800 text-left text-[#7A1A22] dark:text-amber-300 font-bold">
+                  <th className="py-2 px-2.5">{tr('Name', 'பெயர்')}</th>
+                  {babyInitial.trim() && <th className="py-2 px-2.5">{tr('With Initial', 'முதலெழுத்துடன்')}</th>}
+                  <th className="py-2 px-2.5 text-center">{tr('Calling No.', 'பெயர் எண்')}</th>
+                  {babyInitial.trim() && <th className="py-2 px-2.5 text-center">{tr('Full No.', 'முழு எண்')}</th>}
+                  <th className="py-2 px-2.5">{tr('Syllable', 'எழுத்து')}</th>
+                  <th className="py-2 px-2.5">{tr('Harmony', 'பொருத்தம்')}</th>
+                  {astroProfile?.valid && <th className="py-2 px-2.5">{tr('Horoscope', 'ஜாதகம்')}</th>}
+                  <th className="py-2 px-2.5">{tr('Meaning', 'பொருள்')}</th>
+                  <th className="py-2 px-2 text-right print:hidden"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-200 dark:divide-stone-800">
+                {shortlistRows.map((row) => (
+                  <tr key={row.name} className="hover:bg-amber-50/40 dark:hover:bg-stone-900/40">
+                    <td className="py-2 px-2.5 font-black text-[#7A1A22] dark:text-amber-300">
+                      <button
+                        type="button"
+                        onClick={() => setBabyName(row.name)}
+                        className="hover:underline cursor-pointer text-left"
+                      >
+                        <span data-no-translate="true" translate="no" className="notranslate">{row.name}</span>
+                      </button>
+                    </td>
+                    {babyInitial.trim() && (
+                      <td data-no-translate="true" translate="no" className="notranslate py-2 px-2.5 font-bold text-stone-800 dark:text-stone-200">
+                        {row.fullDisplay}
+                      </td>
+                    )}
+                    <td className="py-2 px-2.5 text-center font-mono font-bold">
+                      {row.callingRes.compound}/{row.callingRes.single} ({isTa ? row.callingRes.planet?.ta : row.callingRes.planet?.en})
+                    </td>
+                    {babyInitial.trim() && (
+                      <td className="py-2 px-2.5 text-center font-mono font-bold">
+                        {row.withInitRes ? `${row.withInitRes.compound}/${row.withInitRes.single} (${row.withInitRes.compat.score}%)` : '—'}
+                      </td>
+                    )}
+                    <td className="py-2 px-2.5 text-[11px] font-bold">
+                      {row.syl?.status === 'exact_pada'
+                        ? <span className="text-emerald-700 dark:text-emerald-400">{tr('Pada Match ✓', 'பாதம் ✓')}</span>
+                        : row.syl?.status === 'same_nakshatra'
+                          ? <span className="text-amber-700 dark:text-amber-400">{tr('Star Match', 'நட்சத்திரம்')}</span>
+                          : <span className="text-stone-500">{tr('Custom', 'தனி')}</span>}
+                    </td>
+                    <td className="py-2 px-2.5">
+                      <span className={`inline-flex px-2 py-0.5 rounded-full border text-[10px] font-bold ${TONE_BADGE[row.callingRes.compat.tone]}`}>
+                        {row.callingRes.compat.score}%
+                      </span>
+                    </td>
+                    {astroProfile?.valid && (
+                      <td className="py-2 px-2.5">
+                        {AstroBadge && (
+                          <AstroBadge
+                            singleDigit={row.callingRes.single}
+                            dobCompat={row.callingRes.compat}
+                            astroProfile={astroProfile}
+                            isTa={isTa}
+                            compact
+                          />
+                        )}
+                      </td>
+                    )}
+                    <td className="py-2 px-2.5 text-[11px] text-stone-600 dark:text-stone-400">
+                      {isTa ? (row.meaningTa || '—') : (row.meaningEn || '—')}
+                    </td>
+                    <td className="py-2 px-2 text-right print:hidden">
+                      {onToggleShortlist && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleShortlist({ name: row.name })}
+                          className="text-stone-400 hover:text-rose-600 cursor-pointer"
+                          title={tr('Remove from shortlist', 'பட்டியலிலிருந்து நீக்கு')}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* 4. AUTHENTIC 108-PADA CURATED BABY NAMES (RANKED BY DOB NUMEROLOGY) */}
       {hasVedicResult && (
         <div className="num-allow-split rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3.5 sm:p-4 space-y-3 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-600" />
+              <h2 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex flex-wrap items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>
                   {tr(
-                    `Curated Baby Names for ${nakDisplayName} Pada ${activePada} (${activePadaObj.en})`,
-                    `${nakDisplayName} ${activePada}-ம் பாதம் (${activePadaObj.ta}) குழந்தைப் பெயர்கள்`
+                    `Baby Name Suggestions for ${nakDisplayName} Pada ${activePada} (${activePadaObj.en})`,
+                    `${nakDisplayName} ${activePada}-ம் பாதம் (${activePadaObj.ta}) குழந்தைப் பெயர் பரிந்துரைகள்`
                   )}
                 </span>
               </h2>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                {dob
+                {astroProfile?.valid
                   ? tr(
-                      'Ranked by live Numerology compatibility with baby’s DOB. Click any name to test & optimize.',
-                      'குழந்தையின் பிறந்த தேதிக்கேற்ற எண் கணிதப் பொருத்தப்படி வரிசைப்படுத்தப்பட்டுள்ளது. சரிபார்க்க பெயரை கிளிக் செய்யவும்.'
+                      'Ranked by Nakshatra Pada, birth date, and horoscope suitability.',
+                      'நட்சத்திர பாதம், பிறந்த தேதி மற்றும் ஜாதகத்திற்கு ஏற்ப வரிசைப்படுத்தப்பட்டவை.'
                     )
-                  : tr(
-                      'Click any name to view full breakdown, or enter DOB above for live compatibility ranking.',
-                      'விரிவான எண் கணித ஆய்விற்கு பெயரை கிளிக் செய்யவும் (அல்லது பிறந்த தேதியை உள்ளிடவும்).'
-                    )}
+                  : dob
+                    ? tr(
+                        'Ranked by birth date numerology compatibility.',
+                        'பிறந்த தேதி எண் கணிதப் பொருத்தப்படி வரிசைப்படுத்தப்பட்டவை.'
+                      )
+                    : tr(
+                        'Select any name to view its full numerology breakdown.',
+                        'விரிவான எண் கணித ஆய்விற்கு எந்தப் பெயரையும் தேர்ந்தெடுக்கவும்.'
+                      )}
               </p>
             </div>
 
             <div className="print:hidden flex flex-wrap items-center gap-2">
+              {(dob || astroProfile?.valid) && (
+                <button
+                  type="button"
+                  onClick={() => setAuspiciousOnly((v) => !v)}
+                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                    auspiciousOnly
+                      ? 'bg-[#7A1A22] text-amber-100 border-[#7A1A22]'
+                      : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-700 hover:border-amber-400'
+                  }`}
+                >
+                  {tr('Favorable Only', 'சுப பெயர்கள் மட்டும்')}
+                </button>
+              )}
               <div className="inline-flex rounded-lg bg-stone-100 dark:bg-stone-900 p-0.5 border border-stone-200 dark:border-stone-700 text-[11px]">
                 <button
                   type="button"
@@ -655,20 +953,63 @@ export default function NumerologyBabyNamingPanel({
             </div>
           </div>
 
-          {scoredSuggestions.length === 0 ? (
+          {/* 5-Category Style Filter Pills (Matching Personal Name Check) */}
+          <div className="print:hidden flex flex-wrap gap-1.5">
+            {[
+              { id: 'all', en: 'All Best', ta: 'சிறந்தவை அனைத்தும்' },
+              { id: 'spelling', en: 'Spelling Fixes', ta: 'எழுத்துத் திருத்தம்' },
+              { id: 'tamil', en: 'Tamil', ta: 'தமிழ் பெயர்கள்' },
+              { id: 'sanskrit', en: 'Sanskrit / Vedic', ta: 'சமஸ்கிருதம்' },
+              { id: 'stylish', en: 'Stylish / Modern', ta: 'நவீன பெயர்கள்' },
+              { id: 'english', en: 'English / Global', ta: 'ஆங்கில பெயர்கள்' },
+            ].map((cat) => {
+              const active = nameStyle === cat.id;
+              const cnt = multiStyleBabyRecs.counts[cat.id] ?? 0;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setNameStyle(cat.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-[#7A1A22] text-amber-100 border-[#7A1A22] shadow-2xs'
+                      : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-amber-200 dark:border-stone-700 hover:border-amber-400'
+                  }`}
+                >
+                  <span>{isTa ? cat.ta : cat.en}</span>
+                  <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-mono ${
+                    active ? 'bg-amber-200/20 text-amber-100' : 'bg-stone-100 dark:bg-stone-800 text-stone-500'
+                  }`}>
+                    {cnt}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {displayedSuggestions.length === 0 ? (
             <div className="text-xs text-stone-500 text-center py-3">
-              {tr('No names match your filter. Clear filter or switch to "All 4 Padas".', 'வடிகட்டலுக்குப் பொருந்தும் பெயர்கள் இல்லை.')}
+              {nameStyle === 'spelling' && !babyName.trim()
+                ? tr('Type a baby name above to generate syllable-safe spelling suggestions.', 'எழுத்துத் திருத்தப் பரிந்துரைகளுக்கு மேலே குழந்தைப் பெயரை உள்ளிடவும்.')
+                : auspiciousOnly
+                  ? tr('No favorable names match this category. Turn off "Favorable Only" or switch category / "All 4 Padas".', 'இந்தப் பிரிவில் சுப பெயர்கள் குறைவு. "சுப பெயர்கள் மட்டும்" என்பதை அணைக்கவும் அல்லது பிற பிரிவைப் பார்க்கவும்.')
+                  : tr('No names in this category for the current filter. Try another style tab or switch to "All 4 Padas".', 'இந்தப் பிரிவில் பொருந்தும் பெயர்கள் இல்லை — பிற பிரிவுகளைப் பார்க்கவும்.')}
             </div>
           ) : (
+            <div className="space-y-2.5">
             <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {scoredSuggestions.map((s) => {
+              {visibleSuggestions.map((s) => {
                 const isSelected = babyName.trim().toLowerCase() === s.name.toLowerCase();
+                const isStarred = isNameShortlisted(s.name);
+                const sm = NAME_STYLE_META[s.style] || NAME_STYLE_META.sanskrit;
                 return (
-                  <button
-                    key={`${s.name}_${s.gender}_${s.pada}`}
-                    type="button"
+                  <div
+                    key={`${s.style}_${s.name}_${s.gender}_${s.pada}`}
                     onClick={() => setBabyName(s.name)}
-                    className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setBabyName(s.name); } }}
+                    className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer space-y-1 ${
                       isSelected
                         ? 'border-[#7A1A22] bg-amber-50 dark:bg-amber-950/40 ring-1 ring-[#7A1A22]/40'
                         : 'border-stone-200 dark:border-stone-700 hover:border-amber-400 dark:hover:border-amber-500 bg-[#FFFDF7] dark:bg-stone-900/60'
@@ -679,27 +1020,78 @@ export default function NumerologyBabyNamingPanel({
                         <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300 truncate">
                           {s.name}
                         </span>
-                        <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
-                          s.gender === 'boy'
-                            ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
-                            : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                        }`}>
-                          {s.gender === 'boy' ? (isTa ? 'ஆண்' : 'Boy') : (isTa ? 'பெண்' : 'Girl')}
+                        <span className={`px-1.5 py-0.5 rounded border text-[9px] font-black shrink-0 ${sm.badgeClass}`}>
+                          {isTa ? sm.ta : sm.en}
                         </span>
+                        {s.gender && (
+                          <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                            s.gender === 'boy'
+                              ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
+                              : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                          }`}>
+                            {s.gender === 'boy' ? (isTa ? 'ஆண்' : 'Boy') : (isTa ? 'பெண்' : 'Girl')}
+                          </span>
+                        )}
                       </div>
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-bold shrink-0 ${TONE_BADGE[s.compat.tone]}`}>
-                        {s.compound}/{s.single}{dob ? ` • ${s.compat.score}%` : ''}
-                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-bold ${TONE_BADGE[s.compat.tone]}`}>
+                          {s.compound}/{s.single}{dob ? ` • ${s.compat.score}%` : ''}
+                        </span>
+                        {onToggleShortlist && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleShortlist({ name: s.name, gender: s.gender, meaningEn: s.meaningEn, meaningTa: s.meaningTa });
+                            }}
+                            title={isStarred ? tr('Remove from shortlist', 'பட்டியலிலிருந்து நீக்கு') : tr('Add to shortlist', 'பட்டியலில் சேர்')}
+                            className={`print:hidden p-1 rounded-md border transition-colors cursor-pointer ${
+                              isStarred
+                                ? 'bg-rose-600 text-white border-rose-600'
+                                : 'bg-white dark:bg-stone-800 text-stone-400 hover:text-rose-600 border-stone-200 dark:border-stone-700'
+                            }`}
+                          >
+                            <Heart className={`w-3 h-3 ${isStarred ? 'fill-current' : ''}`} />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-stone-600 dark:text-stone-400 mt-1 flex items-center justify-between gap-1">
+                    <div className="text-[11px] text-stone-600 dark:text-stone-400 flex items-center justify-between gap-1">
                       <span className="truncate">{isTa ? s.meaningTa : s.meaningEn}</span>
                       <span className="text-[10px] font-semibold text-stone-500 shrink-0">
                         {isTa ? s.planet?.ta : s.planet?.en}
                       </span>
                     </div>
-                  </button>
+                    {s.astroCheck && AstroBadge && (
+                      <div className="pt-0.5">
+                        <AstroBadge precomputed={s.astroCheck} isTa={isTa} compact />
+                      </div>
+                    )}
+                    {s.withInitialRes && (
+                      <div className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 pt-0.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between">
+                        <span>{isTa ? `${babyInitial.trim()} உடன்:` : `With ${babyInitial.trim()}:`}</span>
+                        <span className={`font-mono font-bold ${s.withInitialRes.compat.score >= 80 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                          {s.withInitialRes.compound}/{s.withInitialRes.single} ({s.withInitialRes.compat.score}%)
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
+            </div>
+            {nameStyle !== 'all' && displayedSuggestions.length > 18 && (
+              <div className="print:hidden flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAllNames((v) => !v)}
+                  className="px-4 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/40 text-xs font-black text-[#7A1A22] dark:text-amber-300 hover:bg-amber-100 cursor-pointer transition-colors"
+                >
+                  {showAllNames
+                    ? tr('Show Top 18 Names ▲', 'முதல் 18 பெயர்களை மட்டும் காட்டு ▲')
+                    : tr(`Show All ${displayedSuggestions.length} Names (+${displayedSuggestions.length - 18} more) ▼`, `அனைத்து ${displayedSuggestions.length} பெயர்களையும் காட்டு (+${displayedSuggestions.length - 18}) ▼`)}
+                </button>
+              </div>
+            )}
             </div>
           )}
         </div>

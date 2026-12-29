@@ -4,7 +4,8 @@ import {
   Baby, Car, Briefcase, Hash, Printer, Sparkles, Plus, Trash2,
   CheckCircle2, AlertTriangle, XCircle, Grid3X3, Wand2, ArrowRight, RotateCcw,
   Search, Users, X, Smartphone, Home, HeartHandshake, Bookmark, History, CalendarRange,
-  Compass, Award, Lock
+  Compass, Award, Lock, Share2, CalendarCheck, UserCheck, Maximize2, Minimize2, Heart,
+  ShieldCheck
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
@@ -13,19 +14,28 @@ import { printElementById } from '../utils/printHelper';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
 import NumerologyBabyNamingPanel from './NumerologyBabyNamingPanel';
+import LocationHierarchyInput from './LocationHierarchyInput';
 import { lookupCoordinates } from '../data/geoCoordinates';
 import { RASHIS } from '../utils/thirukanithaEngine';
+import {
+  computeAstroNumerologyProfile,
+  evaluateNumberWithAstro,
+} from '../utils/astroNumerologyEngine';
 import {
   VEDIC_BABY_NAMING_27,
   computeBabyBirthProfile,
   getRasiIdxForNakshatraPada,
 } from '../data/babyNamingData';
 import {
+  NAME_STYLE_META,
+  getMultiStyleNameRecommendations,
+} from '../data/nameSuggestionsBank';
+import {
   CHALDEAN_VALUES,
+  CHALDEAN_QUICK_ADJUSTERS,
+  PYTHAGOREAN_QUICK_ADJUSTERS,
   PLANET_INFO,
   BUSINESS_CATEGORIES,
-  CURATED_CHILD_NAMES,
-  NAKSHATRA_SYLLABLES_27,
   VEHICLE_COLORS,
   HOUSE_DIRECTIONS,
   computeDobNumbers,
@@ -35,6 +45,7 @@ import {
   computeKuaNumber,
   computePinnaclesAndChallenges,
   computeNineYearForecast,
+  computeLuckyCalendarProfile,
   analyzeChaldeanText,
   generateSpellingOptimizations,
   getRecommendedCompoundTargets,
@@ -63,19 +74,64 @@ function VerdictBadge({ compat, isTa }) {
   );
 }
 
-function DobAndLoShuPanel({ dob, isTa }) {
+function AstroBadge({ singleDigit, dobCompat, astroProfile, isTa, compact = false, precomputed = null }) {
+  const check = precomputed || evaluateNumberWithAstro(singleDigit, dobCompat, astroProfile);
+  if (!check) return null;
+  const Icon = check.tier === 'caution' ? AlertTriangle : check.tier === 'double_match' || check.tier === 'astro_strong' ? Sparkles : ShieldCheck;
+  const cls =
+    check.tier === 'double_match'
+      ? 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-700 dark:text-emerald-50 dark:border-emerald-500'
+      : check.tier === 'caution'
+        ? 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-700'
+        : check.tier === 'astro_strong' || check.tier === 'supportive'
+          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700'
+          : 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700';
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-lg border font-bold ${
+        compact ? 'px-1.5 py-0.5 text-[10px] leading-tight' : 'px-2.5 py-1 text-[11px] leading-tight'
+      } ${cls}`}
+      title={isTa ? (check.detailTa || check.badgeTa) : (check.detailEn || check.badgeEn)}
+    >
+      <Icon className={compact ? 'w-3 h-3 shrink-0' : 'w-3.5 h-3.5 shrink-0'} />
+      <span>{compact ? (isTa ? check.shortTa : check.shortEn) : (isTa ? check.badgeTa : check.badgeEn)}</span>
+    </span>
+  );
+}
+
+function DobAndLoShuPanel({ dob, isTa, defaultGender = 'male', astroProfile = null }) {
   const dobInfo = useMemo(() => computeDobNumbers(dob), [dob]);
   const loShu = useMemo(() => computeLoShuGrid(dob), [dob]);
   const personalYear = useMemo(() => computePersonalYear(dob), [dob]);
   const monthDay = useMemo(() => computePersonalMonthAndDay(dob), [dob]);
-  const [kuaGender, setKuaGender] = useState('male');
+  const luckyCal = useMemo(() => computeLuckyCalendarProfile(dob), [dob]);
+  const [kuaGender, setKuaGender] = useState(defaultGender === 'female' ? 'female' : 'male');
+  useEffect(() => {
+    if (defaultGender === 'female' || defaultGender === 'male') {
+      setKuaGender(defaultGender);
+    }
+  }, [defaultGender]);
   const kuaInfo = useMemo(() => computeKuaNumber(dob, kuaGender), [dob, kuaGender]);
   const pinnacles = useMemo(() => computePinnaclesAndChallenges(dob), [dob]);
   const nineYear = useMemo(() => computeNineYearForecast(dob), [dob]);
+  const [showAstroMatrix, setShowAstroMatrix] = useState(true);
+  const [showLucky, setShowLucky] = useState(true);
   const [showLoShu, setShowLoShu] = useState(false);
   const [showKua, setShowKua] = useState(false);
   const [showPinnacles, setShowPinnacles] = useState(false);
   const [showForecast, setShowForecast] = useState(false);
+
+  const allExpanded = showLucky && showLoShu && showKua && showPinnacles && showForecast && (!astroProfile?.valid || showAstroMatrix);
+  const toggleAllPanels = () => {
+    const next = !allExpanded;
+    setShowAstroMatrix(next);
+    setShowLucky(next);
+    setShowLoShu(next);
+    setShowKua(next);
+    setShowPinnacles(next);
+    setShowForecast(next);
+  };
 
   if (!dobInfo?.valid) return null;
 
@@ -139,6 +195,252 @@ function DobAndLoShuPanel({ dob, isTa }) {
           </div>
         </div>
       </div>
+
+      {/* HOROSCOPE NUMEROLOGY PROFILE & 1–9 PLANETARY MATRIX */}
+      {astroProfile?.valid && (
+        <div className="space-y-2.5">
+          <div className="num-avoid-split rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1E1714] p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-amber-200/60 dark:border-amber-800/40">
+              <div className="flex items-center gap-1.5 text-xs font-black text-[#7A1A22] dark:text-amber-300">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {isTa ? 'ஜாதக எண் கணித சுருக்கம்' : 'Horoscope Numerology Profile'}
+                </span>
+              </div>
+              <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                {astroProfile.placeName} · {astroProfile.dobTime}
+              </span>
+            </div>
+
+            <div className="num-kpi-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+              <div className="num-kpi-card p-2.5 rounded-lg bg-white dark:bg-stone-900/70 border border-stone-200/80 dark:border-stone-700">
+                <div className="text-[10px] font-bold uppercase text-stone-500 dark:text-stone-400">
+                  {isTa ? 'லக்னம் & ஜென்ம ராசி' : 'Lagna & Moon Rasi'}
+                </div>
+                <div className="font-black text-[#7A1A22] dark:text-amber-300 mt-0.5">
+                  {isTa ? `${astroProfile.lagnaTa} · ${astroProfile.moonRasiTa}` : `${astroProfile.lagnaEn} · ${astroProfile.moonRasiEn}`}
+                </div>
+                <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5 truncate print:whitespace-normal">
+                  {isTa ? astroProfile.nakshatraTa : astroProfile.nakshatraEn}
+                </div>
+              </div>
+
+              <div className="num-kpi-card p-2.5 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60">
+                <div className="text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300">
+                  {isTa ? 'யோக எண்கள்' : 'Favorable Numbers'}
+                </div>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {(astroProfile.doubleMatchNums.length > 0 ? astroProfile.doubleMatchNums : astroProfile.astroPowerNums).length > 0 ? (
+                    (astroProfile.doubleMatchNums.length > 0 ? astroProfile.doubleMatchNums : astroProfile.astroPowerNums).map((n) => (
+                      <span
+                        key={n}
+                        className="px-1.5 py-0.5 rounded bg-emerald-700 text-white text-[11px] font-bold"
+                      >
+                        {n} ({isTa ? PLANET_INFO[n]?.ta : PLANET_INFO[n]?.en})
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                      {isTa ? 'சமநிலை' : 'Balanced'}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="num-kpi-card p-2.5 rounded-lg bg-rose-50/60 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-800/60">
+                <div className="text-[10px] font-bold uppercase text-rose-800 dark:text-rose-300">
+                  {isTa ? 'தவிர்க்க வேண்டிய எண்கள்' : 'Numbers to Avoid'}
+                </div>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {astroProfile.chartAvoidNums.length > 0 ? (
+                    astroProfile.chartAvoidNums.map((n) => (
+                      <span
+                        key={n}
+                        title={isTa ? astroProfile.numberMatrix[n]?.primaryReasonTa : astroProfile.numberMatrix[n]?.primaryReasonEn}
+                        className="px-1.5 py-0.5 rounded bg-rose-700 text-white text-[11px] font-bold"
+                      >
+                        {n} ({isTa ? PLANET_INFO[n]?.ta : PLANET_INFO[n]?.en})
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      {isTa ? 'இல்லை' : 'None'}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="num-kpi-card p-2.5 rounded-lg bg-white dark:bg-stone-900/70 border border-stone-200/80 dark:border-stone-700 space-y-0.5">
+                <div className="text-[10px] font-bold uppercase text-stone-500 dark:text-stone-400">
+                  {isTa ? 'யோகி · அவயோகி · தசை' : 'Yogi · Avayogi · Dasha'}
+                </div>
+                <div className="text-[11px] font-semibold text-stone-800 dark:text-stone-200">
+                  {isTa ? 'யோகி:' : 'Yogi:'}{' '}
+                  <strong className="text-emerald-700 dark:text-emerald-400">{astroProfile.yogiNum ? `${astroProfile.yogiNum} (${isTa ? astroProfile.yogiTa : astroProfile.yogiEn})` : '—'}</strong>
+                </div>
+                <div className="text-[11px] font-semibold text-stone-800 dark:text-stone-200">
+                  {isTa ? 'அவயோகி:' : 'Avayogi:'}{' '}
+                  <strong className="text-rose-700 dark:text-rose-400">{astroProfile.avayogiNum ? `${astroProfile.avayogiNum} (${isTa ? astroProfile.avayogiTa : astroProfile.avayogiEn})` : '—'}</strong>
+                </div>
+                <div className="text-[10px] text-stone-500 dark:text-stone-400 truncate print:whitespace-normal">
+                  {isTa ? astroProfile.runningDashaTa : astroProfile.runningDashaEn}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Expandable 1–9 Planetary Suitability Table */}
+          <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showAstroMatrix ? 'print:hidden' : ''}`}>
+            <button
+              type="button"
+              onClick={() => setShowAstroMatrix((v) => !v)}
+              className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+            >
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4" />
+                <span>
+                  {isTa ? 'கிரக எண் பொருத்தம் (1–9)' : 'Planetary Number Suitability (1–9)'}
+                </span>
+              </span>
+              <span className="print:hidden">{showAstroMatrix ? '▲' : '▼'}</span>
+            </button>
+            {showAstroMatrix && (
+              <div className="overflow-x-auto print:overflow-visible">
+                <table className="w-full text-[11px] border-collapse">
+                  <thead>
+                    <tr className="bg-stone-50 dark:bg-stone-900/60 border-b border-stone-200 dark:border-stone-800 text-left text-[#7A1A22] dark:text-amber-300 font-bold">
+                      <th className="py-1.5 px-2 text-center">{isTa ? 'எண்' : 'No.'}</th>
+                      <th className="py-1.5 px-2">{isTa ? 'கிரகம்' : 'Planet'}</th>
+                      <th className="py-1.5 px-2">{isTa ? 'ராசி & வீடு' : 'Sign & House'}</th>
+                      <th className="py-1.5 px-2">{isTa ? 'நிலை' : 'Dignity'}</th>
+                      <th className="py-1.5 px-2">{isTa ? 'ஜாதகப் பங்கு' : 'Chart Role'}</th>
+                      <th className="py-1.5 px-2 text-center">{isTa ? 'பிறப்பு %' : 'DOB Fit'}</th>
+                      <th className="py-1.5 px-2">{isTa ? 'பொருத்தம்' : 'Verdict'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-200 dark:divide-stone-800">
+                    {astroProfile.numberRows.map((row) => {
+                      const rowBg = row.isDoubleMatch
+                        ? 'bg-emerald-50/50 dark:bg-emerald-950/15'
+                        : row.astroStatus === 'avoid'
+                          ? 'bg-rose-50/40 dark:bg-rose-950/15'
+                          : '';
+                      const check = evaluateNumberWithAstro(row.num, row.dobCompat, astroProfile);
+                      const roleList = [...(isTa ? row.posTagsTa : row.posTagsEn), ...(isTa ? row.warnTagsTa : row.warnTagsEn)];
+                      return (
+                        <tr key={row.num} className={rowBg}>
+                          <td className="py-1.5 px-2 text-center font-black text-[#7A1A22] dark:text-amber-300">{row.num}</td>
+                          <td className="py-1.5 px-2 font-bold">{isTa ? row.planetTa : row.planetEn}</td>
+                          <td className="py-1.5 px-2 text-stone-700 dark:text-stone-300">
+                            {isTa ? row.rasiTa : row.rasiEn}{row.houseNum ? ` (${row.houseNum}H)` : ''}
+                          </td>
+                          <td className="py-1.5 px-2 font-semibold">
+                            <span className={
+                              ['utcha', 'utcha_aatchi', 'ucham', 'aatchi'].includes(row.dignityKey)
+                                ? 'text-emerald-700 dark:text-emerald-400 font-bold'
+                                : ['neecha', 'neecham'].includes(row.dignityKey)
+                                  ? 'text-rose-700 dark:text-rose-400 font-bold'
+                                  : 'text-stone-600 dark:text-stone-400'
+                            }>
+                              {isTa ? row.dignityTa : row.dignityEn}
+                            </span>
+                          </td>
+                          <td className="py-1.5 px-2 text-stone-700 dark:text-stone-300">
+                            {roleList.length > 0 ? roleList.slice(0, 2).join(' · ') : (isTa ? 'சமநிலை' : 'Balanced')}
+                          </td>
+                          <td className="py-1.5 px-2 text-center font-mono font-bold">
+                            <span className={`px-1.5 py-0.5 rounded border text-[10px] ${TONE_BADGE[row.dobCompat.tone]}`}>
+                              {row.dobCompat.score}%
+                            </span>
+                          </td>
+                          <td className="py-1.5 px-2">
+                            <AstroBadge precomputed={check} isTa={isTa} compact />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Quick Expand / Collapse All Toggle for Full Report & Print */}
+      <div className="print:hidden flex flex-wrap items-center justify-between gap-2 px-1">
+        <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+          {isTa ? 'அறிக்கை பிரிவுகள்' : 'Report Sections'}
+        </span>
+        <button
+          type="button"
+          onClick={toggleAllPanels}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/30 text-[#7A1A22] dark:text-amber-300 text-[11px] font-bold hover:bg-amber-100 cursor-pointer"
+        >
+          {allExpanded ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+          <span>
+            {allExpanded
+              ? (isTa ? 'அனைத்தையும் சுருக்கு' : 'Collapse All')
+              : (isTa ? 'அனைத்தையும் விரி' : 'Expand All')}
+          </span>
+        </button>
+      </div>
+
+      {/* Lucky Dates of Every Month, Avoid Dates, Deity & Signature Guide */}
+      {luckyCal && (
+        <div className={`num-panel-card num-avoid-split rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showLucky ? 'print:hidden' : ''}`}>
+          <button
+            type="button"
+            onClick={() => setShowLucky((v) => !v)}
+            className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+          >
+            <span className="flex items-center gap-1.5">
+              <CalendarCheck className="w-4 h-4" />
+              <span>{isTa ? 'அதிர்ஷ்ட தேதிகள், உகந்த கிழமைகள், தெய்வம் & கையொப்ப வழிகாட்டி' : 'Lucky Dates of Month, Avoid Dates, Deity & Signature Guide'}</span>
+            </span>
+            <span className="print:hidden">{showLucky ? '▲' : '▼'}</span>
+          </button>
+          {showLucky && (
+            <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60">
+                <div className="text-[10px] font-black uppercase text-emerald-800 dark:text-emerald-300">
+                  {isTa ? 'மாத அதிர்ஷ்ட தேதிகள்' : 'Lucky Dates (Every Month)'}
+                </div>
+                <div className="font-mono font-black text-emerald-900 dark:text-emerald-200 mt-1 leading-relaxed">
+                  {luckyCal.luckyDates.join(', ') || '—'}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-800/60">
+                <div className="text-[10px] font-black uppercase text-rose-800 dark:text-rose-300">
+                  {isTa ? 'தவிர்க்க வேண்டிய தேதிகள்' : 'Caution / Avoid Dates'}
+                </div>
+                <div className="font-mono font-bold text-rose-900 dark:text-rose-200 mt-1 leading-relaxed">
+                  {luckyCal.avoidDates.length ? luckyCal.avoidDates.join(', ') : (isTa ? 'குறிப்பிடத்தக்க தடை இல்லை' : 'None (Balanced)')}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-white dark:bg-stone-900/60 border border-stone-200 dark:border-stone-800 space-y-1">
+                <div className="text-[10px] font-black uppercase text-[#7A1A22] dark:text-amber-300">
+                  {isTa ? 'உகந்த கிழமை & வழிபாடு' : 'Lucky Days & Ruling Deity'}
+                </div>
+                <div className="text-[11px] font-bold text-stone-800 dark:text-stone-200">
+                  {(isTa ? luckyCal.luckyDaysTa : luckyCal.luckyDaysEn).join(', ') || '—'}
+                </div>
+                <div className="text-[10.5px] text-stone-600 dark:text-stone-400">
+                  {isTa ? 'தெய்வம்:' : 'Deity:'} <strong>{isTa ? luckyCal.deityTa : luckyCal.deityEn}</strong>
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-white dark:bg-stone-900/60 border border-stone-200 dark:border-stone-800 space-y-1">
+                <div className="text-[10px] font-black uppercase text-[#7A1A22] dark:text-amber-300">
+                  {isTa ? 'கையொப்பம் (Signature Tip)' : 'Signature & Daily Tip'}
+                </div>
+                <div className="text-[11px] text-stone-700 dark:text-stone-300 leading-snug">
+                  {isTa ? luckyCal.sigTip.ta : luckyCal.sigTip.en}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Lo Shu Grid Toggle & Panel */}
       <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showLoShu ? 'print:hidden' : 'num-allow-split'}`}>
@@ -520,10 +822,13 @@ export default function NumerologyView({ initialTab = 'correction' }) {
     }
     if (client.gender) {
       setChildGender(isFemale ? 'girl' : 'boy');
+      setSelectedGender(isFemale ? 'female' : 'male');
     }
     const cTime = client.dobTime || client.birthTime || client.tob || '';
     if (cTime) {
-      setChildDobTime(String(cTime).slice(0, 5));
+      const hhmm = String(cTime).slice(0, 5);
+      setChildDobTime(hhmm);
+      setAstroTime(hhmm);
     }
     if (client.city || client.birthPlace || client.placeName) {
       const cCity = client.city || client.birthPlace || client.placeName || '';
@@ -532,22 +837,129 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       setChildCountry(cCountry);
       setChildState(cState);
       setChildCity(cCity);
+      setAstroCountry(cCountry);
+      setAstroState(cState);
+      setAstroCity(cCity);
       const coords = lookupCoordinates(cCity, cState, cCountry);
       if (coords) {
-        setChildLat(coords.latDec ?? coords.lat ?? '');
-        setChildLon(coords.lonDec ?? coords.lon ?? '');
-        setChildUtcOffset(coords.tz ?? 5.5);
+        const lt = coords.latDec ?? coords.lat ?? '';
+        const ln = coords.lonDec ?? coords.lon ?? '';
+        const tz = coords.tz ?? 5.5;
+        setChildLat(lt);
+        setChildLon(ln);
+        setChildUtcOffset(tz);
+        setAstroLat(lt);
+        setAstroLon(ln);
+        setAstroUtcOffset(tz);
       }
     }
   };
 
-  // Interactive Name Correction & Checker State
-  const [corrMode, setCorrMode] = useState('personal'); // 'personal' | 'business'
+  // Optional Birth Time & Place State (automatically activates Horoscope-based calculation when entered)
+  const [astroTime, setAstroTime] = useState('');
+  const [astroCountry, setAstroCountry] = useState('India');
+  const [astroState, setAstroState] = useState('Tamil Nadu');
+  const [astroCity, setAstroCity] = useState('');
+  const [astroLat, setAstroLat] = useState('');
+  const [astroLon, setAstroLon] = useState('');
+  const [astroUtcOffset, setAstroUtcOffset] = useState(5.5);
+
+  const handleAstroLocationChange = ({ country: c, state: s, city: ci }) => {
+    if (!ci) {
+      setAstroLat('');
+      setAstroLon('');
+      return;
+    }
+    const coords = lookupCoordinates(ci, s, c);
+    if (coords) {
+      setAstroLat(coords.latDec ?? coords.lat ?? '');
+      setAstroLon(coords.lonDec ?? coords.lon ?? '');
+      setAstroUtcOffset(coords.tz ?? 5.5);
+    }
+  };
+
+  const renderOptionalBirthHoroscopeFields = () => (
+    <div className="print:hidden pt-2.5 border-t border-stone-200/70 dark:border-stone-800/70 space-y-2 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+          {isTa
+            ? 'பிறந்த நேரம் & ஊர் (விருப்பம் — உள்ளிட்டால் ஜாதக அடிப்படையில் கணக்கிடப்படும்)'
+            : 'Birth Time & Place (Optional — calculates with horoscope when entered)'}
+        </span>
+        {(astroTime || astroCity) && (
+          <button
+            type="button"
+            onClick={() => {
+              setAstroTime('');
+              setAstroCity('');
+              setAstroLat('');
+              setAstroLon('');
+            }}
+            className="text-[11px] font-semibold text-stone-500 hover:text-[#7A1A22] dark:hover:text-amber-300 cursor-pointer"
+          >
+            {isTa ? 'நீக்கு' : 'Clear'}
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+        <div className="sm:col-span-3">
+          <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
+            {isTa ? 'பிறந்த நேரம் (விருப்பம்)' : 'Birth Time (Optional)'}
+          </label>
+          <input
+            type="time"
+            value={astroTime}
+            onChange={(e) => setAstroTime(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-semibold"
+          />
+        </div>
+        <div className="sm:col-span-9">
+          <LocationHierarchyInput
+            country={astroCountry}
+            setCountry={setAstroCountry}
+            state={astroState}
+            setState={setAstroState}
+            city={astroCity}
+            setCity={setAstroCity}
+            onLocationChange={handleAstroLocationChange}
+            required={false}
+            theme="amber"
+            labelCountry={isTa ? 'நாடு' : 'Country'}
+            labelState={isTa ? 'மாநிலம்' : 'State / Province'}
+            labelCity={isTa ? 'பிறந்த ஊர்' : 'Birth City'}
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+  // Track active person's gender (for Kua Number sync)
+  const [selectedGender, setSelectedGender] = useState(() => {
+    const g = String(user?.gender || '').toLowerCase();
+    return g === 'female' || g.includes('பெண்') ? 'female' : 'male';
+  });
+
+  // Interactive Personal Name Correction State
   const [corrDob, setCorrDob] = useState('');
+  const [corrInitial, setCorrInitial] = useState('');
   const [corrOriginal, setCorrOriginal] = useState('');
   const [corrEdited, setCorrEdited] = useState('');
-  const [corrNakId, setCorrNakId] = useState(0);
-  const [corrBizCat, setCorrBizCat] = useState('tech');
+  const [corrStyleFilter, setCorrStyleFilter] = useState('all'); // 'all' | 'spelling' | 'tamil' | 'sanskrit' | 'stylish' | 'english'
+  const [corrGenderFilter, setCorrGenderFilter] = useState('all'); // 'all' | 'male' | 'female'
+  const [corrMatchStart, setCorrMatchStart] = useState(false);
+  const [corrShortlist, setCorrShortlist] = useState([]);
+
+  const handleToggleCorrShortlist = (item) => {
+    const nm = String(typeof item === 'string' ? item : item?.name || '').trim();
+    if (!nm) return;
+    setCorrShortlist((prev) => {
+      const exists = prev.some((x) => (typeof x === 'string' ? x : x.name).toLowerCase() === nm.toLowerCase());
+      if (exists) return prev.filter((x) => (typeof x === 'string' ? x : x.name).toLowerCase() !== nm.toLowerCase());
+      return [...prev, typeof item === 'object' ? { ...item, name: nm } : { name: nm }];
+    });
+  };
+  const isCorrShortlisted = (nm) =>
+    corrShortlist.some((x) => (typeof x === 'string' ? x : x.name).toLowerCase() === String(nm || '').trim().toLowerCase());
 
   // Unified Vedic Baby Naming + Numerology State
   const [babyMode, setBabyMode] = useState('birth'); // 'birth' | 'manual'
@@ -562,7 +974,75 @@ export default function NumerologyView({ initialTab = 'correction' }) {
   const [childManualNakIdx, setChildManualNakIdx] = useState(-1);
   const [childManualPada, setChildManualPada] = useState(1);
   const [childName, setChildName] = useState('');
+  const [childInitial, setChildInitial] = useState('');
   const [childGender, setChildGender] = useState('all');
+  const [babyShortlist, setBabyShortlist] = useState([]);
+
+  const handleToggleBabyShortlist = (item) => {
+    const nm = String(typeof item === 'string' ? item : item?.name || '').trim();
+    if (!nm) return;
+    setBabyShortlist((prev) => {
+      const exists = prev.some((x) => (typeof x === 'string' ? x : x.name).toLowerCase() === nm.toLowerCase());
+      if (exists) return prev.filter((x) => (typeof x === 'string' ? x : x.name).toLowerCase() !== nm.toLowerCase());
+      return [...prev, typeof item === 'object' ? { ...item, name: nm } : { name: nm }];
+    });
+  };
+
+  // Shared DOB sync: entering a DOB on one personal tab automatically populates any other empty personal tabs
+  const syncDobToTabs = (sourceTab, nextDob) => {
+    if (sourceTab === 'correction') setCorrDob(nextDob);
+    if (sourceTab === 'vehicle') setOwnerDob(nextDob);
+    if (sourceTab === 'business') setBizDob(nextDob);
+    if (sourceTab === 'mobile_house') setMhDob(nextDob);
+    if (sourceTab === 'partnerA') setPartnerADob(nextDob);
+    if (!nextDob) return;
+    if (sourceTab !== 'correction' && !corrDob) setCorrDob(nextDob);
+    if (sourceTab !== 'vehicle' && !ownerDob) setOwnerDob(nextDob);
+    if (sourceTab !== 'business' && !bizDob) setBizDob(nextDob);
+    if (sourceTab !== 'mobile_house' && !mhDob) setMhDob(nextDob);
+    if (sourceTab !== 'partnerA' && !partnerADob) setPartnerADob(nextDob);
+  };
+
+  const handleLoadMyBirthDetails = () => {
+    if (!user) return;
+    const uDob = user.dob ? String(user.dob).slice(0, 10) : '';
+    const uName = user.name || '';
+    const isFemale = String(user.gender || '').toLowerCase() === 'female' || String(user.gender || '').includes('பெண்');
+    setSelectedGender(isFemale ? 'female' : 'male');
+    if (uDob) {
+      setCorrDob(uDob);
+      setOwnerDob(uDob);
+      setBizDob(uDob);
+      setMhDob(uDob);
+      setPartnerADob(uDob);
+    }
+    if (uName) {
+      setCorrOriginal(uName);
+      setCorrEdited(uName);
+      setPartnerAName(uName);
+    }
+    if (user.mobile) {
+      setMobileInput(String(user.mobile));
+    }
+    const uTime = user.dobTime || user.birthTime || user.tob || '';
+    if (uTime) {
+      setAstroTime(String(uTime).slice(0, 5));
+    }
+    if (user.city || user.birthPlace || user.placeName) {
+      const uCity = user.city || user.birthPlace || user.placeName || '';
+      const uState = user.state || 'Tamil Nadu';
+      const uCountry = user.country || 'India';
+      setAstroCountry(uCountry);
+      setAstroState(uState);
+      setAstroCity(uCity);
+      const coords = lookupCoordinates(uCity, uState, uCountry);
+      if (coords) {
+        setAstroLat(coords.latDec ?? coords.lat ?? '');
+        setAstroLon(coords.lonDec ?? coords.lon ?? '');
+        setAstroUtcOffset(coords.tz ?? 5.5);
+      }
+    }
+  };
 
   const handleBabyLocationChange = ({ country: c, state: s, city: ci }) => {
     if (!ci) {
@@ -579,14 +1059,14 @@ export default function NumerologyView({ initialTab = 'correction' }) {
   };
 
   const childBirthProfile = useMemo(() => {
-    if (babyMode !== 'birth' || !childDob || !childDobTime) return null;
+    if (babyMode !== 'birth' || !childDob || !childDobTime || !childCity.trim()) return null;
     return computeBabyBirthProfile({
       dob: childDob,
       dobTime: childDobTime,
       lat: Number(childLat) || 13.0827,
       lon: Number(childLon) || 80.2707,
       utcOffset: Number.isFinite(Number(childUtcOffset)) ? Number(childUtcOffset) : 5.5,
-      placeName: childCity || 'Chennai',
+      placeName: childCity.trim(),
     });
   }, [babyMode, childDob, childDobTime, childLat, childLon, childUtcOffset, childCity]);
 
@@ -635,16 +1115,107 @@ export default function NumerologyView({ initialTab = 'correction' }) {
 
   const [numSystem, setNumSystem] = useState('chaldean'); // 'chaldean' | 'pythagorean'
 
+  // Active DOB for Astro-Numerology Horoscope Sync across Tabs 1, 3, 4, 5
+  const activePersonalDob =
+    subTab === 'correction'
+      ? corrDob
+      : subTab === 'vehicle'
+        ? ownerDob
+        : subTab === 'business'
+          ? bizDob
+          : subTab === 'mobile_house'
+            ? mhDob
+            : '';
+
+  const globalAstroProfile = useMemo(() => {
+    if (!activePersonalDob || !astroTime) return null;
+    return computeAstroNumerologyProfile({
+      dob: activePersonalDob,
+      dobTime: astroTime,
+      lat: Number(astroLat) || 13.0827,
+      lon: Number(astroLon) || 80.2707,
+      utcOffset: Number.isFinite(Number(astroUtcOffset)) ? Number(astroUtcOffset) : 5.5,
+      placeName: astroCity || 'Chennai',
+    });
+  }, [activePersonalDob, astroTime, astroLat, astroLon, astroUtcOffset, astroCity]);
+
+  // Tab 2 (Baby Naming) computes Horoscope Numerology once mandatory Baby DOB, Time & City are entered
+  const babyAstroProfile = useMemo(() => {
+    if (babyMode === 'birth') {
+      if (!childDob || !childDobTime || !childCity.trim()) return null;
+      return computeAstroNumerologyProfile({
+        dob: childDob,
+        dobTime: childDobTime,
+        lat: Number(childLat) || 13.0827,
+        lon: Number(childLon) || 80.2707,
+        utcOffset: Number.isFinite(Number(childUtcOffset)) ? Number(childUtcOffset) : 5.5,
+        placeName: childCity.trim(),
+      });
+    }
+    if (childDob && astroTime) {
+      return computeAstroNumerologyProfile({
+        dob: childDob,
+        dobTime: astroTime,
+        lat: Number(astroLat) || 13.0827,
+        lon: Number(astroLon) || 80.2707,
+        utcOffset: Number.isFinite(Number(astroUtcOffset)) ? Number(astroUtcOffset) : 5.5,
+        placeName: astroCity || 'Chennai',
+      });
+    }
+    return null;
+  }, [babyMode, childDob, childDobTime, childLat, childLon, childUtcOffset, childCity, astroTime, astroLat, astroLon, astroUtcOffset, astroCity]);
+
+  const activeAstroProfile = subTab === 'child' ? babyAstroProfile : globalAstroProfile;
+
   const corrOrigAnalysis = useMemo(() => analyzeChaldeanText(corrOriginal, corrDob, numSystem), [corrOriginal, corrDob, numSystem]);
   const corrEditText = corrEdited || corrOriginal;
   const corrEditAnalysis = useMemo(() => analyzeChaldeanText(corrEditText, corrDob, numSystem), [corrEditText, corrDob, numSystem]);
-  const corrTargets = useMemo(() => getRecommendedCompoundTargets(corrDob, corrEditAnalysis.compound), [corrDob, corrEditAnalysis.compound]);
-  const corrSuggestions = useMemo(
-    () => generateTargetedCorrections(corrOriginal || corrEdited, corrDob, corrMode, corrBizCat, numSystem),
-    [corrOriginal, corrEdited, corrDob, corrMode, corrBizCat, numSystem]
+  const corrFullEditName = useMemo(() => {
+    const ini = corrInitial.trim();
+    const nm = corrEditText.trim();
+    return ini && nm ? `${ini} ${nm}` : '';
+  }, [corrInitial, corrEditText]);
+  const corrFullEditAnalysis = useMemo(
+    () => (corrFullEditName ? analyzeChaldeanText(corrFullEditName, corrDob, numSystem) : null),
+    [corrFullEditName, corrDob, numSystem]
   );
-  const corrNak = NAKSHATRA_SYLLABLES_27[corrNakId] || NAKSHATRA_SYLLABLES_27[0];
-  const corrBizCategoryObj = BUSINESS_CATEGORIES.find((c) => c.id === corrBizCat) || BUSINESS_CATEGORIES[0];
+  const corrTargets = useMemo(
+    () => getRecommendedCompoundTargets(corrDob, corrEditAnalysis.compound, globalAstroProfile),
+    [corrDob, corrEditAnalysis.compound, globalAstroProfile]
+  );
+  const multiStyleRecs = useMemo(
+    () =>
+      getMultiStyleNameRecommendations({
+        baseName: corrOriginal || corrEdited,
+        dob: corrDob,
+        system: numSystem,
+        style: corrStyleFilter,
+        gender: corrGenderFilter,
+        matchStartLetter: corrMatchStart,
+        initial: corrInitial,
+        astroProfile: globalAstroProfile,
+      }),
+    [corrOriginal, corrEdited, corrDob, numSystem, corrStyleFilter, corrGenderFilter, corrMatchStart, corrInitial, globalAstroProfile]
+  );
+  const corrShortlistRows = useMemo(() => {
+    const ini = corrInitial.trim();
+    return corrShortlist.map((entry) => {
+      const nm = typeof entry === 'string' ? entry : entry.name;
+      const meta = typeof entry === 'object' ? entry : {};
+      const callingRes = analyzeChaldeanText(nm, corrDob, numSystem);
+      const withInitRes = ini ? analyzeChaldeanText(`${ini} ${nm}`, corrDob, numSystem) : null;
+      return {
+        name: nm,
+        style: meta.style || 'spelling',
+        meaningEn: meta.meaningEn || callingRes.compoundMeta?.en || '',
+        meaningTa: meta.meaningTa || callingRes.compoundMeta?.taDesc || '',
+        callingRes,
+        withInitRes,
+        fullDisplay: ini ? `${ini} ${nm}` : nm,
+      };
+    });
+  }, [corrShortlist, corrInitial, corrDob, numSystem]);
+  const activeQuickAdjusters = numSystem === 'pythagorean' ? PYTHAGOREAN_QUICK_ADJUSTERS : CHALDEAN_QUICK_ADJUSTERS;
 
   const activeBabyNakIdx = babyMode === 'birth' && childBirthProfile ? childBirthProfile.nakIdx : Math.max(0, childManualNakIdx);
   const activeBabyPada = babyMode === 'birth' && childBirthProfile ? childBirthProfile.pada : childManualPada;
@@ -653,7 +1224,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
   const selectedBabyPadaObj = selectedBabyNakObj.padas[activeBabyPada - 1] || selectedBabyNakObj.padas[0];
   const childAnalysis = useMemo(() => analyzeChaldeanText(childName, childDob, numSystem), [childName, childDob, numSystem]);
 
-  const vehicleAnalysis = useMemo(() => analyzeVehiclePlateFull(vehiclePlate, ownerDob, vehicleColor, numSystem), [vehiclePlate, ownerDob, vehicleColor, numSystem]);
+  const vehicleAnalysis = useMemo(
+    () => analyzeVehiclePlateFull(vehiclePlate, ownerDob, vehicleColor, numSystem, globalAstroProfile),
+    [vehiclePlate, ownerDob, vehicleColor, numSystem, globalAstroProfile]
+  );
   const mobileAnalysis = useMemo(() => analyzeMobileNumber(mobileInput, mhDob), [mobileInput, mhDob]);
   const houseAnalysis = useMemo(() => analyzeHouseNumber(houseInput, mhDob, houseFacing, numSystem), [houseInput, mhDob, houseFacing, numSystem]);
   const partnerAnalysis = useMemo(
@@ -668,17 +1242,17 @@ export default function NumerologyView({ initialTab = 'correction' }) {
         id: Date.now(),
         tab: 'correction',
         typeLabel: isTa ? 'பெயர் திருத்தம்' : 'Name Check',
-        title: corrEditText.trim() || 'DOB Check',
+        title: corrFullEditName || corrEditText.trim() || 'DOB Check',
         dob: corrDob,
         summary: corrEditText.trim() ? `${corrEditAnalysis.compound} → ${corrEditAnalysis.single} (${corrEditAnalysis.compat.score}%)` : 'DOB Profile',
-        payload: { corrMode, corrDob, corrOriginal, corrEdited }
+        payload: { corrDob, corrInitial, corrOriginal, corrEdited, corrShortlist }
       };
     } else if (subTab === 'child' && (activeBabyHasVedic || childDob || childName.trim())) {
       entry = {
         id: Date.now(),
         tab: 'child',
         typeLabel: isTa ? 'குழந்தை பெயர்' : 'Baby Naming',
-        title: childName.trim() || (activeBabyHasVedic ? `${isTa ? selectedBabyNakObj.ta : selectedBabyNakObj.en} P${activeBabyPada}` : 'Baby Naming'),
+        title: (childInitial.trim() && childName.trim() ? `${childInitial.trim()} ${childName.trim()}` : childName.trim()) || (activeBabyHasVedic ? `${isTa ? selectedBabyNakObj.ta : selectedBabyNakObj.en} P${activeBabyPada}` : 'Baby Naming'),
         dob: childDob,
         summary: [
           activeBabyHasVedic ? `${isTa ? selectedBabyNakObj.ta : selectedBabyNakObj.en} P${activeBabyPada} (${selectedBabyPadaObj.en})` : '',
@@ -697,7 +1271,9 @@ export default function NumerologyView({ initialTab = 'correction' }) {
           childManualNakIdx,
           childManualPada,
           childName,
+          childInitial,
           childGender,
+          babyShortlist,
         },
       };
     } else if (subTab === 'vehicle' && (vehiclePlate.trim() || ownerDob)) {
@@ -751,10 +1327,11 @@ export default function NumerologyView({ initialTab = 'correction' }) {
     const p = item.payload || {};
     setSubTab(item.tab);
     if (item.tab === 'correction') {
-      setCorrMode(p.corrMode === 'business' ? 'business' : 'personal');
       setCorrDob(p.corrDob || '');
+      setCorrInitial(p.corrInitial || '');
       setCorrOriginal(p.corrOriginal || '');
       setCorrEdited(p.corrEdited || '');
+      setCorrShortlist(Array.isArray(p.corrShortlist) ? p.corrShortlist : []);
     } else if (item.tab === 'child') {
       setBabyMode(p.babyMode || 'birth');
       setChildDob(p.childDob || '');
@@ -768,7 +1345,9 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       setChildManualNakIdx(typeof p.childManualNakIdx === 'number' ? p.childManualNakIdx : -1);
       setChildManualPada(p.childManualPada || 1);
       setChildName(p.childName || '');
+      setChildInitial(p.childInitial || '');
       setChildGender(p.childGender || 'all');
+      setBabyShortlist(Array.isArray(p.babyShortlist) ? p.babyShortlist : []);
     } else if (item.tab === 'vehicle') {
       setOwnerDob(p.ownerDob || '');
       setVehiclePlate(p.vehiclePlate || '');
@@ -999,45 +1578,136 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       };
     }
 
-    // Default: 'correction' (Personal / Baby / Business Name Checker)
+    const astroMode = Boolean(activeAstroProfile?.valid);
+    const astroLagnaDisplay = astroMode
+      ? (isTa ? `${activeAstroProfile.lagnaTa} • ${activeAstroProfile.moonRasiTa}` : `${activeAstroProfile.lagnaEn} • ${activeAstroProfile.moonRasiEn}`)
+      : '';
+    const astroPowerDisplay = astroMode
+      ? ((activeAstroProfile.doubleMatchNums.length > 0 ? activeAstroProfile.doubleMatchNums : activeAstroProfile.astroPowerNums).join(', ') || '—')
+      : '';
+
+    // Default: 'correction' (Personal Name Correction)
     const bl = fmtBirthLife(corrDob);
-    const modeLabel = corrMode === 'baby'
-      ? (isTa ? 'குழந்தை பெயர் சரிபார்ப்பு' : 'Baby Name Checker')
-      : corrMode === 'business'
-        ? (isTa ? 'வணிகப் பெயர் சரிபார்ப்பு' : 'Business Name Checker')
-        : (isTa ? 'தனிநபர் பெயர் திருத்தம்' : 'Personal Name Correction');
-    const nameDisplay = corrOriginal.trim()
-      ? (corrEdited.trim() && corrEdited.trim() !== corrOriginal.trim() ? `${corrOriginal.trim()} → ${corrEdited.trim()}` : corrOriginal.trim())
-      : (corrEdited.trim() || '—');
+    const modeLabel = astroMode
+      ? (isTa ? 'ஜோதிட எண் கணிதப் பெயர் திருத்தம்' : 'Astro-Numerology Name Correction')
+      : (isTa ? 'தனிநபர் பெயர் திருத்தம்' : 'Personal Name Correction');
+    const origLabel = corrInitial.trim() && corrOriginal.trim() ? `${corrInitial.trim()} ${corrOriginal.trim()}` : corrOriginal.trim();
+    const editLabel = corrInitial.trim() && corrEdited.trim() ? `${corrInitial.trim()} ${corrEdited.trim()}` : corrEdited.trim();
+    const nameDisplay = origLabel
+      ? (editLabel && editLabel !== origLabel ? `${origLabel} → ${editLabel}` : origLabel)
+      : (editLabel || '—');
 
     return {
-      titleEn: numSystem === 'pythagorean' ? 'VEDIC & PYTHAGOREAN NUMEROLOGY REPORT' : 'VEDIC & CHALDEAN NUMEROLOGY REPORT',
-      titleTa: numSystem === 'pythagorean' ? 'வேத & பைதாகரஸ் எண் கணித அறிக்கை' : 'வேத & சால்டியன் எண் கணித அறிக்கை',
+      titleEn: astroMode
+        ? (numSystem === 'pythagorean' ? 'ASTRO-NUMEROLOGY & PYTHAGOREAN REPORT' : 'ASTRO-NUMEROLOGY & CHALDEAN REPORT')
+        : (numSystem === 'pythagorean' ? 'VEDIC & PYTHAGOREAN NUMEROLOGY REPORT' : 'VEDIC & CHALDEAN NUMEROLOGY REPORT'),
+      titleTa: astroMode
+        ? (numSystem === 'pythagorean' ? 'ஜோதிட எண் கணிதம் & பைதாகரஸ் அறிக்கை' : 'ஜோதிட எண் கணிதம் & சால்டியன் அறிக்கை')
+        : (numSystem === 'pythagorean' ? 'வேத & பைதாகரஸ் எண் கணித அறிக்கை' : 'வேத & சால்டியன் எண் கணித அறிக்கை'),
       customDetails: {
-        subjectName: corrEditText.trim() || corrOriginal.trim() || selectedClient?.name || (isTa ? 'எண் கணித அறிக்கை' : 'Numerology Report'),
+        subjectName: corrFullEditName || corrEditText.trim() || corrOriginal.trim() || selectedClient?.name || (isTa ? 'எண் கணித அறிக்கை' : 'Numerology Report'),
         clientCode: selectedClient?.clientCode,
         leftRows: [
           { label: isTa ? 'பகுப்பாய்வு வகை' : 'Analysis Type', value: modeLabel, highlight: true },
-          { label: isTa ? 'எண் முறை' : 'System', value: sysLabel },
+          { label: astroMode ? (isTa ? 'லக்னம் & ராசி' : 'Lagna & Rasi') : (isTa ? 'எண் முறை' : 'System'), value: astroMode ? astroLagnaDisplay : sysLabel },
           { label: isTa ? 'பெயர்' : 'Tested Name', value: nameDisplay },
         ],
         rightRows: [
-          { label: isTa ? 'பிறந்த தேதி' : 'Date of Birth', value: fmtDob(corrDob) },
-          { label: isTa ? 'பிறப்பு எண்' : 'Birth / Psychic', value: bl.birth },
-          { label: isTa ? 'விதி எண்' : 'Life Path', value: bl.life },
+          { label: isTa ? 'பிறந்த தேதி' : 'Date of Birth', value: astroMode ? `${fmtDob(corrDob)} • ${activeAstroProfile.dobTime}` : fmtDob(corrDob) },
+          { label: isTa ? 'பிறப்பு / விதி எண்' : 'Psychic / Destiny', value: `${bl.birth} • ${bl.life}` },
+          { label: astroMode ? (isTa ? 'யோக எண்கள் (★)' : 'Astro-Lucky Nos ★') : (isTa ? 'விதி எண்' : 'Life Path'), value: astroMode ? astroPowerDisplay : bl.life },
         ],
       },
     };
   }, [
-    subTab, numSystem, isTa, selectedClient,
-    corrMode, corrDob, corrOriginal, corrEdited, corrEditText,
-    babyMode, childDob, childDobTime, childName, childGender, childBirthProfile,
+    subTab, numSystem, isTa, selectedClient, activeAstroProfile,
+    corrDob, corrInitial, corrOriginal, corrEdited, corrEditText, corrFullEditName,
+    babyMode, childDob, childDobTime, childName, childInitial, childGender, childBirthProfile,
     activeBabyNakIdx, activeBabyPada, activeBabyHasVedic, selectedBabyNakObj, selectedBabyPadaObj,
     ownerDob, vehiclePlate, vehicleAnalysis,
     bizDob, partnerDob, fullBizTitle, activeCategory,
     mhDob, mobileInput, houseInput, houseAnalysis,
     partnerAName, partnerADob, partnerBName, partnerBDob, partnerAnalysis,
   ]);
+
+  const handleShareWhatsApp = () => {
+    const sysName = numSystem === 'pythagorean' ? (isTa ? 'பைதாகரஸ்' : 'Pythagorean') : (isTa ? 'சால்டியன்' : 'Chaldean');
+    const isAstro = Boolean(activeAstroProfile?.valid);
+    const lines = [
+      isTa
+        ? `*ஆஸ்ட்ரோஜித் — ${isAstro ? 'ஜோதிட எண் கணிதம் (Astro-Numerology)' : `${sysName} எண் கணித அறிக்கை`}*`
+        : `*Astrojit — ${isAstro ? 'Astro-Numerology (Horoscope + DOB)' : `${sysName} Numerology`} Summary*`,
+    ];
+    if (isAstro) {
+      const pwr = (activeAstroProfile.doubleMatchNums.length > 0 ? activeAstroProfile.doubleMatchNums : activeAstroProfile.astroPowerNums).join(', ') || '—';
+      const avd = activeAstroProfile.chartAvoidNums.join(', ') || (isTa ? 'இல்லை' : 'None');
+      lines.push(
+        isTa
+          ? `லக்னம்: *${activeAstroProfile.lagnaTa}* • ராசி: *${activeAstroProfile.moonRasiTa}*`
+          : `Lagna: *${activeAstroProfile.lagnaEn}* • Moon Rasi: *${activeAstroProfile.moonRasiEn}*`
+      );
+      lines.push(
+        isTa
+          ? `இரட்டை யோக எண்கள் (★): *${pwr}* • தவிர்ப்பு: ${avd}`
+          : `Double-Verified Power Nos (★): *${pwr}* • Chart Avoid: ${avd}`
+      );
+    }
+
+    if (subTab === 'correction') {
+      const dobInfo = computeDobNumbers(corrDob);
+      if (corrDob) lines.push(`${isTa ? 'பிறந்த தேதி' : 'DOB'}: ${formatDobDDMMYYYY(corrDob, corrDob)}${dobInfo.valid ? ` (Psychic ${dobInfo.birthNum} / Destiny ${dobInfo.lifePathNum})` : ''}`);
+      if (corrOriginal.trim()) lines.push(`${isTa ? 'அசல் பெயர்' : 'Original'}: ${corrOriginal.trim()} → ${corrOrigAnalysis.compound}/${corrOrigAnalysis.single} (${corrOrigAnalysis.compat.score}%)`);
+      if (corrEditText.trim()) lines.push(`${isTa ? 'திருத்தப்பட்ட பெயர்' : 'Corrected'}: *${corrEditText.trim()}* → ${corrEditAnalysis.compound}/${corrEditAnalysis.single} (${isTa ? corrEditAnalysis.planet?.ta : corrEditAnalysis.planet?.en} • ${corrEditAnalysis.compat.score}%)`);
+      if (corrFullEditAnalysis) lines.push(`${isTa ? 'முதலெழுத்துடன்' : 'With Initial'}: *${corrFullEditName}* → ${corrFullEditAnalysis.compound}/${corrFullEditAnalysis.single} (${corrFullEditAnalysis.compat.score}%)`);
+      if (corrShortlist.length > 0) {
+        lines.push(`${isTa ? 'தேர்ந்தெடுத்த பெயர்கள்' : 'Shortlisted Names'}: ${corrShortlist.map((s) => {
+          const nm = typeof s === 'string' ? s : s.name;
+          const r = analyzeChaldeanText(nm, corrDob, numSystem);
+          return `${corrInitial.trim() ? `${corrInitial.trim()} ` : ''}${nm} (${r.compound}/${r.single}, ${r.compat.score}%)`;
+        }).join(', ')}`);
+      }
+    } else if (subTab === 'child') {
+      if (activeBabyHasVedic) {
+        const rasiIdx = babyMode === 'birth' && childBirthProfile ? childBirthProfile.rasiIdx : getRasiIdxForNakshatraPada(activeBabyNakIdx, activeBabyPada);
+        lines.push(`${isTa ? 'நட்சத்திரம்' : 'Nakshatra'}: *${isTa ? selectedBabyNakObj.ta : selectedBabyNakObj.en}* (${isTa ? `${activeBabyPada}-ம் பாதம்` : `Pada ${activeBabyPada}`})`);
+        lines.push(`${isTa ? 'ராசி' : 'Rasi'}: ${isTa ? RASHIS[rasiIdx]?.ta : RASHIS[rasiIdx]?.en}`);
+        lines.push(`${isTa ? 'நாம எழுத்து' : 'Starting Syllable'}: *${selectedBabyPadaObj.en} (${selectedBabyPadaObj.ta})*`);
+      }
+      if (childDob) lines.push(`${isTa ? 'பிறந்த தேதி' : 'DOB'}: ${formatDobDDMMYYYY(childDob, childDob)}${childDobTime ? ` • ${childDobTime}` : ''}`);
+      if (childName.trim()) {
+        const disp = childInitial.trim() ? `${childInitial.trim()} ${childName.trim()}` : childName.trim();
+        lines.push(`${isTa ? 'சரிபார்த்த பெயர்' : 'Tested Name'}: *${disp}* → ${childAnalysis.compound}/${childAnalysis.single} (${childAnalysis.compat.score}%)`);
+      }
+      if (babyShortlist.length > 0) {
+        lines.push(`${isTa ? 'தேர்ந்தெடுத்த பெயர்கள்' : 'Shortlisted Names'}: ${babyShortlist.map((s) => {
+          const nm = typeof s === 'string' ? s : s.name;
+          const r = analyzeChaldeanText(nm, childDob, numSystem);
+          return `${childInitial.trim() ? `${childInitial.trim()} ` : ''}${nm} (${r.compound}/${r.single}, ${r.compat.score}%)`;
+        }).join(', ')}`);
+      }
+    } else if (subTab === 'vehicle') {
+      if (ownerDob) lines.push(`${isTa ? 'பிறந்த தேதி' : 'Owner DOB'}: ${formatDobDDMMYYYY(ownerDob, ownerDob)}`);
+      if (vehiclePlate.trim()) {
+        lines.push(`${isTa ? 'வாகன எண்' : 'Vehicle No.'}: *${vehiclePlate.trim()}*`);
+        lines.push(`${isTa ? 'கடைசி எண்கள்' : 'Last Digits'}: ${vehicleAnalysis.digitsSum}→${vehicleAnalysis.digitsSingle} (${vehicleAnalysis.digitsCompat.score}%)`);
+        lines.push(`${isTa ? 'முழு பலகை' : 'Full Plate'}: ${vehicleAnalysis.fullAnalysis.compound}→${vehicleAnalysis.fullAnalysis.single} (${vehicleAnalysis.fullAnalysis.compat.score}%)`);
+        lines.push(`${isTa ? 'நிறம்' : 'Colour'}: ${isTa ? vehicleAnalysis.colorObj.ta : vehicleAnalysis.colorObj.en} — ${isTa ? vehicleAnalysis.colorCompat.statusTa : vehicleAnalysis.colorCompat.statusEn}`);
+      }
+    } else if (subTab === 'business') {
+      if (bizDob) lines.push(`${isTa ? 'உரிமையாளர் DOB' : 'Founder DOB'}: ${formatDobDDMMYYYY(bizDob, bizDob)}`);
+      if (fullBizTitle) lines.push(`${isTa ? 'வணிகப் பெயர்' : 'Business Title'}: *${fullBizTitle}* → ${bizFullAnalysis.compound}/${bizFullAnalysis.single} (${bizFullAnalysis.compat.score}%)`);
+    } else if (subTab === 'mobile_house') {
+      if (mhDob) lines.push(`${isTa ? 'பிறந்த தேதி' : 'DOB'}: ${formatDobDDMMYYYY(mhDob, mhDob)}`);
+      if (mobileAnalysis.valid) lines.push(`${isTa ? 'மொபைல்' : 'Mobile'}: *${mobileInput.trim()}* → ${mobileAnalysis.total}/${mobileAnalysis.single} (${mobileAnalysis.compat.score}%) • ${mobileAnalysis.auspiciousPairs.length} ${isTa ? 'சுப ஜோடிகள்' : 'Auspicious pairs'}`);
+      if (houseAnalysis.valid) lines.push(`${isTa ? 'வீட்டு எண்' : 'House No.'}: *${houseInput.trim()}* → ${houseAnalysis.compound}/${houseAnalysis.single} (${houseAnalysis.compat.score}%)`);
+    } else if (subTab === 'partner') {
+      lines.push(`${partnerAName || 'Partner A'} ♥ ${partnerBName || 'Partner B'}`);
+      lines.push(`${isTa ? 'மொத்தப் பொருத்தம்' : 'Overall Compatibility'}: *${partnerAnalysis.overallScore}%* (${isTa ? partnerAnalysis.overallTa : partnerAnalysis.overallEn})`);
+    }
+
+    lines.push('— Astrojit (https://astrojit.co.in)');
+    window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <div className="space-y-3.5">
@@ -1053,15 +1723,27 @@ export default function NumerologyView({ initialTab = 'correction' }) {
             </span>
           </div>
           <h1 className="text-base sm:text-base font-black text-[#7A1A22] dark:text-amber-300">
-            {isTa ? 'எண் கணிதம் — குழந்தை பெயர், வாகனம் & வணிகப் பெயர்' : 'Numerology — Child Naming, Vehicle & Business Title'}
+            {isTa
+              ? 'எண் கணிதம் — பெயர், குழந்தை, வாகனம், வணிகம், மொபைல் & பொருத்தம்'
+              : 'Numerology — Name, Baby Naming, Vehicle, Business, Mobile & Partner'}
           </h1>
           <p className="text-xs text-stone-600 dark:text-stone-400 mt-0.5">
             {isTa
-              ? `லொ ஷு சக்கரம், நட்சத்திர எழுத்துக்கள், ${numSystem === 'pythagorean' ? 'பைதாகரஸ்' : 'சால்டியன்'} கூட்டு எண் மற்றும் எழுத்துத் திருத்தப் பரிந்துரைகள்.`
-              : `Complete Lo Shu Grid, Nakshatra starting syllables, ${numSystem === 'pythagorean' ? 'Pythagorean' : 'Chaldean'} compound analysis & auto-spelling optimizer.`}
+              ? 'பெயர் திருத்தம், குழந்தை பெயர் சூட்டல், வாகனம், வணிகம், மொபைல், வீடு மற்றும் கூட்டாளர் எண் கணிதம்.'
+              : 'Personal name correction, baby naming, vehicle, business, mobile, house, and partner numerology.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {role === 'client' && (user?.dob || user?.name) && (
+            <button
+              type="button"
+              onClick={handleLoadMyBirthDetails}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-emerald-400 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-100 cursor-pointer"
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>{isTa ? 'எனது விவரம்' : 'My Birth Details'}</span>
+            </button>
+          )}
           <div className="inline-flex rounded-xl border border-amber-300 dark:border-amber-700 overflow-hidden bg-white dark:bg-stone-900">
             {[
               { id: 'chaldean', label: isTa ? 'சால்டியன் (1–8)' : 'Chaldean (1–8)' },
@@ -1096,6 +1778,15 @@ export default function NumerologyView({ initialTab = 'correction' }) {
           >
             <History className="w-3.5 h-3.5" />
             <span>{isTa ? `வரலாறு (${savedHistory.length})` : `History (${savedHistory.length})`}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleShareWhatsApp}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+            title={isTa ? 'வாட்ஸ்அப்பில் பகிர்' : 'Share Summary on WhatsApp'}
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>WhatsApp</span>
           </button>
           <button
             type="button"
@@ -1581,38 +2272,32 @@ export default function NumerologyView({ initialTab = 'correction' }) {
         ) : (
         <>
         {/* ================================================================= */}
-        {/* 0. INTERACTIVE NAME CORRECTION & BABY/BUSINESS NAME CHECKER       */}
+        {/* 1. INTERACTIVE PERSONAL NAME CORRECTION                           */}
         {/* ================================================================= */}
         {subTab === 'correction' && (
           <div className="space-y-3">
             <div className="num-print-flow rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
-              {/* Checker Mode Selector */}
+              {/* Top Action Bar */}
               <div className="print:hidden flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-200/60 dark:border-amber-800/40">
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { id: 'personal', en: 'Personal Name Correction', ta: 'தனிநபர் பெயர் திருத்தம்' },
-                    { id: 'business', en: 'Business Name Checker', ta: 'வணிகப் பெயர் சரிபார்ப்பு' }
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setCorrMode(m.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                        corrMode === m.id
-                          ? 'bg-amber-100 dark:bg-amber-950/50 border-amber-500 text-[#7A1A22] dark:text-amber-300'
-                          : 'bg-stone-50 dark:bg-stone-900/40 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400'
-                      }`}
-                    >
-                      {isTa ? m.ta : m.en}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="px-3 py-1.5 rounded-lg text-xs font-black border bg-amber-100 dark:bg-amber-950/50 border-amber-500 text-[#7A1A22] dark:text-amber-300">
+                    {isTa ? 'தனிநபர் பெயர் திருத்தம்' : 'Personal Name Correction'}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setSubTab('child')}
                     className="px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 text-[#7A1A22] dark:text-amber-300 hover:bg-amber-100 transition-all cursor-pointer inline-flex items-center gap-1"
                   >
                     <Baby className="w-3.5 h-3.5" />
-                    <span>{isTa ? 'குழந்தை பெயர் சூட்டல் →' : 'Baby Naming →'}</span>
+                    <span>{isTa ? 'குழந்தை பெயர் →' : 'Baby Naming →'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubTab('business')}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900/40 text-stone-600 dark:text-stone-400 hover:bg-amber-50 hover:text-[#7A1A22] transition-all cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <Briefcase className="w-3.5 h-3.5" />
+                    <span>{isTa ? 'வணிகப் பெயர் →' : 'Business Title →'}</span>
                   </button>
                 </div>
                 <div className="flex items-center gap-3">
@@ -1628,8 +2313,14 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     type="button"
                     onClick={() => {
                       setCorrDob('');
+                      setCorrInitial('');
                       setCorrOriginal('');
                       setCorrEdited('');
+                      setCorrShortlist([]);
+                      setAstroTime('');
+                      setAstroCity('');
+                      setAstroLat('');
+                      setAstroLon('');
                       setSelectedClient(null);
                       setClientSearch('');
                     }}
@@ -1650,102 +2341,57 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                   <input
                     type="date"
                     value={corrDob}
-                    onChange={(e) => setCorrDob(e.target.value)}
+                    onChange={(e) => syncDobToTabs('correction', e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-semibold"
                   />
                 </div>
-                <div className="sm:col-span-4">
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
-                    {isTa ? 'தற்போதைய / அசல் பெயர்' : 'Original Name'}
+                    {isTa ? 'முதலெழுத்து' : 'Initial (Opt.)'}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={8}
+                    value={corrInitial}
+                    onChange={(e) => setCorrInitial(e.target.value.toUpperCase())}
+                    placeholder="e.g. R / S K"
+                    className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-black uppercase text-[#7A1A22] dark:text-amber-300"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
+                    {isTa ? 'தற்போதைய / அசல் பெயர்' : 'Original Calling Name'}
                   </label>
                   <input
                     type="text"
                     value={corrOriginal}
                     onChange={(e) => {
-                      setCorrOriginal(e.target.value);
-                      if (!corrEdited) setCorrEdited(e.target.value);
+                      const next = e.target.value;
+                      const wasInSync = !corrEdited || corrEdited === corrOriginal;
+                      setCorrOriginal(next);
+                      if (wasInSync) setCorrEdited(next);
                     }}
-                    placeholder={corrMode === 'business' ? (isTa ? 'வணிகப் பெயர்' : 'Business Name') : (isTa ? 'பெயர்' : 'Name')}
+                    placeholder={isTa ? 'அசல் பெயர்' : 'Original Name'}
                     className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-bold"
                   />
                 </div>
-                <div className="sm:col-span-5">
+                <div className="sm:col-span-4">
                   <label className="block text-xs font-bold text-stone-600 dark:text-stone-400 mb-1">
                     {isTa ? 'திருத்தப்பட்ட பெயர் (Live Spelling Tester)' : 'Corrected Spelling (Live Tester)'}
                   </label>
-                  <input
-                    type="text"
-                    value={corrEdited}
-                    onChange={(e) => setCorrEdited(e.target.value)}
-                    placeholder={corrMode === 'business' ? (isTa ? 'திருத்தப்பட்ட வணிகப் பெயர்' : 'Corrected Business Name') : (isTa ? 'திருத்தப்பட்ட பெயர்' : 'Corrected Name')}
-                    className="w-full px-3 py-2 rounded-xl border-2 border-amber-400 dark:border-amber-600 bg-[#FFFDF7] dark:bg-stone-900 text-sm font-black text-[#7A1A22] dark:text-amber-300"
-                  />
-                </div>
-
-                {corrMode === 'baby' && (
-                  <div className="sm:col-span-12 flex flex-wrap items-center gap-3 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-300/70 dark:border-amber-700/50">
-                    <div>
-                      <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
-                        {isTa ? 'ஜென்ம நட்சத்திரம்' : 'Baby Nakshatra'}
-                      </label>
-                      <select
-                        value={corrNakId}
-                        onChange={(e) => setCorrNakId(Number(e.target.value))}
-                        className="px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
-                      >
-                        {NAKSHATRA_SYLLABLES_27.map((n) => (
-                          <option key={n.id} value={n.id}>{isTa ? n.ta : n.en}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="text-xs">
-                      <span className="font-black text-[#7A1A22] dark:text-amber-300">
-                        {isTa ? 'நாம எழுத்துக்கள்:' : 'Recommended Starting Syllables:'}
-                      </span>{' '}
-                      <span className="font-bold text-stone-800 dark:text-stone-200">
-                        {isTa ? corrNak.syllablesTa : corrNak.syllablesEn}
-                      </span>
-                    </div>
+                    <input
+                      type="text"
+                      value={corrEdited}
+                      onChange={(e) => setCorrEdited(e.target.value)}
+                      placeholder={isTa ? 'திருத்தப்பட்ட பெயர்' : 'Corrected Spelling'}
+                      className="w-full px-3 py-2 rounded-xl border-2 border-amber-400 dark:border-amber-600 bg-[#FFFDF7] dark:bg-stone-900 text-sm font-black text-[#7A1A22] dark:text-amber-300"
+                    />
                   </div>
-                )}
-
-                {corrMode === 'business' && (
-                  <div className="sm:col-span-12 flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-300/70 dark:border-amber-700/50">
-                    <div className="flex items-center gap-2">
-                      <label className="text-xs font-bold text-stone-600 dark:text-stone-400">
-                        {isTa ? 'வணிகத் துறை:' : 'Industry:'}
-                      </label>
-                      <select
-                        value={corrBizCat}
-                        onChange={(e) => setCorrBizCat(e.target.value)}
-                        className="px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
-                      >
-                        {BUSINESS_CATEGORIES.map((c) => (
-                          <option key={c.id} value={c.id}>{isTa ? c.ta : c.en}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="text-xs font-bold text-[#7A1A22] dark:text-amber-300">
-                      {isTa ? 'துறை உகந்த எண்கள்:' : 'Ideal Industry Numbers:'} {corrBizCategoryObj.idealNumbers.join(', ')}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {corrMode === 'baby' && (
-                <div className="hidden print:flex items-center justify-between px-2.5 py-1.5 rounded border border-stone-400 text-[10.5px]">
-                  <span><strong>{isTa ? 'ஜென்ம நட்சத்திரம்:' : 'Baby Nakshatra:'}</strong> {isTa ? corrNak.ta : corrNak.en}</span>
-                  <span><strong>{isTa ? 'நாம எழுத்துக்கள்:' : 'Recommended Syllables:'}</strong> {isTa ? corrNak.syllablesTa : corrNak.syllablesEn}</span>
                 </div>
-              )}
-              {corrMode === 'business' && (
-                <div className="hidden print:flex items-center justify-between px-2.5 py-1.5 rounded border border-stone-400 text-[10.5px]">
-                  <span><strong>{isTa ? 'வணிகத் துறை:' : 'Industry:'}</strong> {isTa ? corrBizCategoryObj.ta : corrBizCategoryObj.en}</span>
-                  <span><strong>{isTa ? 'துறை உகந்த எண்கள்:' : 'Ideal Industry Numbers:'}</strong> {corrBizCategoryObj.idealNumbers.join(', ')}</span>
-                </div>
-              )}
 
-              <DobAndLoShuPanel dob={corrDob} isTa={isTa} />
+                {renderOptionalBirthHoroscopeFields()}
+
+                <DobAndLoShuPanel dob={corrDob} isTa={isTa} defaultGender={selectedGender} astroProfile={globalAstroProfile} />
 
               {/* Before vs After Comparison */}
               {(corrOriginal.trim() || corrEdited.trim()) ? (
@@ -1758,7 +2404,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                       <div className="text-base font-black text-[#7A1A22] dark:text-amber-300">
                         {corrOrigAnalysis.compound} → {corrOrigAnalysis.single} ({isTa ? corrOrigAnalysis.planet?.ta : corrOrigAnalysis.planet?.en})
                       </div>
-                      <VerdictBadge compat={corrOrigAnalysis.compat} isTa={isTa} />
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        <VerdictBadge compat={corrOrigAnalysis.compat} isTa={isTa} />
+                        <AstroBadge singleDigit={corrOrigAnalysis.single} dobCompat={corrOrigAnalysis.compat} astroProfile={globalAstroProfile} isTa={isTa} />
+                      </div>
                       <div className="text-xs text-stone-600 dark:text-stone-400">
                         {isTa ? corrOrigAnalysis.compoundMeta.taDesc : corrOrigAnalysis.compoundMeta.en}
                       </div>
@@ -1775,8 +2424,9 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                       <div className="text-base font-black text-[#7A1A22] dark:text-amber-300">
                         {corrEditAnalysis.compound} → {corrEditAnalysis.single} ({isTa ? corrEditAnalysis.planet?.ta : corrEditAnalysis.planet?.en})
                       </div>
-                      <div className="flex flex-wrap gap-2 items-center">
+                      <div className="flex flex-wrap gap-1.5 items-center">
                         <VerdictBadge compat={corrEditAnalysis.compat} isTa={isTa} />
+                        <AstroBadge singleDigit={corrEditAnalysis.single} dobCompat={corrEditAnalysis.compat} astroProfile={globalAstroProfile} isTa={isTa} />
                         {corrEditAnalysis.masterMeta && (
                           <span className="px-2 py-0.5 rounded border border-purple-300 bg-purple-100 text-purple-900 text-[11px] font-black">
                             ★ {isTa ? corrEditAnalysis.masterMeta.ta : corrEditAnalysis.masterMeta.en}
@@ -1787,11 +2437,6 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                             ⚠ {isTa ? corrEditAnalysis.karmicMeta.ta : corrEditAnalysis.karmicMeta.en}
                           </span>
                         )}
-                        {corrMode === 'business' && corrBizCategoryObj.idealNumbers.includes(corrEditAnalysis.single) && (
-                          <span className={`px-2 py-0.5 rounded border text-[11px] font-bold ${TONE_BADGE.emerald}`}>
-                            {isTa ? 'துறைக்கு ஏற்றது ✓' : 'Industry Match ✓'}
-                          </span>
-                        )}
                       </div>
                       <div className="text-xs text-stone-700 dark:text-stone-300">
                         {isTa ? corrEditAnalysis.compoundMeta.taDesc : corrEditAnalysis.compoundMeta.en}
@@ -1799,21 +2444,51 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     </div>
                   </div>
 
-                  {/* Interactive Letter Value Bar + Quick Append Tweaks */}
+                  {/* Calling Name vs Full Name (with Initial) Split */}
+                  {corrFullEditAnalysis && (
+                    <div className="num-avoid-split grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl bg-white dark:bg-stone-900/70 border border-amber-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase text-stone-500">{isTa ? 'அழைப்புப் பெயர் மட்டும் (Calling Name)' : 'Calling Name Only'}</div>
+                          <div data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300">
+                            {corrEditText.trim()} → {corrEditAnalysis.compound}/{corrEditAnalysis.single} ({isTa ? corrEditAnalysis.planet?.ta : corrEditAnalysis.planet?.en})
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <VerdictBadge compat={corrEditAnalysis.compat} isTa={isTa} />
+                          <AstroBadge singleDigit={corrEditAnalysis.single} dobCompat={corrEditAnalysis.compat} astroProfile={globalAstroProfile} isTa={isTa} compact />
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-400 dark:border-amber-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-300">{isTa ? 'முழுப் பெயர் (முதலெழுத்துடன்)' : 'Full Legal Name (with Initial)'}</div>
+                          <div data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-200">
+                            {corrFullEditName} → {corrFullEditAnalysis.compound}/{corrFullEditAnalysis.single} ({isTa ? corrFullEditAnalysis.planet?.ta : corrFullEditAnalysis.planet?.en})
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <VerdictBadge compat={corrFullEditAnalysis.compat} isTa={isTa} />
+                          <AstroBadge singleDigit={corrFullEditAnalysis.single} dobCompat={corrFullEditAnalysis.compat} astroProfile={globalAstroProfile} isTa={isTa} compact />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Interactive Letter Value Bar + System-Accurate Quick Append Tweaks */}
                   <div className="rounded-xl border border-amber-200 dark:border-amber-800/50 bg-[#FFFDF7] dark:bg-[#1E1714] p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
-                        <span className="print:hidden">{isTa ? 'எழுத்து மதிப்புகள் & விரைவு சேர்க்கை (+1 முதல் +8)' : 'Letter Breakdown & Quick Value Adjusters (+1 to +8)'}</span>
+                        <span className="print:hidden">
+                          {numSystem === 'pythagorean'
+                            ? (isTa ? 'எழுத்து மதிப்புகள் & விரைவு சேர்க்கை (+1 முதல் +9 • பைதாகரஸ்)' : 'Letter Breakdown & Quick Value Adjusters (+1 to +9 • Pythagorean)')
+                            : (isTa ? 'எழுத்து மதிப்புகள் & விரைவு சேர்க்கை (+1 முதல் +8 • சால்டியன்)' : 'Letter Breakdown & Quick Value Adjusters (+1 to +8 • Chaldean)')}
+                        </span>
                         <span className="hidden print:inline">{isTa ? 'எழுத்து மதிப்பு பகுப்பாய்வு' : 'Letter Value Breakdown'}</span>
                       </span>
                       <div className="flex flex-wrap gap-1 print:hidden">
-                        {[
-                          { ch: 'A', val: 1 }, { ch: 'I', val: 1 }, { ch: 'K', val: 2 }, { ch: 'S', val: 3 },
-                          { ch: 'T', val: 4 }, { ch: 'E', val: 5 }, { ch: 'H', val: 5 }, { ch: 'N', val: 5 },
-                          { ch: 'U', val: 6 }, { ch: 'O', val: 7 }
-                        ].map((btn) => (
+                        {activeQuickAdjusters.map((btn) => (
                           <button
-                            key={btn.ch}
+                            key={`${numSystem}_${btn.ch}`}
                             type="button"
                             onClick={() => setCorrEdited(`${corrEditText}${btn.ch.toLowerCase()}`)}
                             className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-[#7A1A22] dark:text-amber-300 text-[11px] font-mono font-bold hover:bg-amber-200 cursor-pointer"
@@ -1830,14 +2505,19 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                   {/* Target Auspicious Compound Numbers */}
                   <div className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/40 p-3.5 space-y-2">
                     <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
-                      {isTa ? 'பிறந்த தேதிக்கேற்ற உகந்த கூட்டு எண்கள் (Target Compounds)' : 'Closest Auspicious Target Compound Numbers'}
+                      {isTa ? 'உகந்த கூட்டு எண்கள்' : 'Favorable Target Compound Numbers'}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {corrTargets.map((t) => (
                         <div
                           key={t.compound}
-                          className="px-2.5 py-1.5 rounded-lg border border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-stone-900 text-xs"
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs ${
+                            t.isDoubleMatch
+                              ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/30'
+                              : 'border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-stone-900'
+                          }`}
                         >
+                          {t.isDoubleMatch && <span className="text-emerald-700 dark:text-emerald-400 font-black mr-1">★</span>}
                           <span className="font-black text-[#7A1A22] dark:text-amber-300">{t.compound}/{t.single}</span>{' '}
                           <span className="text-stone-500">({isTa ? t.planet?.ta : t.planet?.en})</span>{' '}
                           <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
@@ -1848,99 +2528,281 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     </div>
                   </div>
 
-                  {/* Auto-Suggested Corrected Spellings */}
-                  {corrSuggestions.length > 0 && (
-                    <div className="num-allow-split rounded-xl border border-emerald-300/80 dark:border-emerald-700/60 bg-emerald-50/40 dark:bg-emerald-950/20 p-3.5 space-y-2">
-                      <div className="text-xs font-black text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
-                        <Sparkles className="w-4 h-4" />
-                        <span>
-                          <span className="print:hidden">{isTa ? 'பரிந்துரைக்கப்பட்ட திருத்தப் பெயர்கள் (கிளிக் செய்து சோதிக்கவும்)' : 'Auto-Suggested Name Corrections (Click to Apply)'}</span>
-                          <span className="hidden print:inline">{isTa ? 'பரிந்துரைக்கப்பட்ட திருத்தப் பெயர்கள்' : 'Recommended Name Corrections'}</span>
+                  {/* Name Check Shortlist Comparison Table */}
+                  {corrShortlistRows.length > 0 && (
+                    <div className="num-panel-card num-allow-split rounded-xl border border-rose-300/80 dark:border-rose-800/60 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-xs">
+                      <div className="num-section-bar px-3.5 py-2 bg-rose-50/80 dark:bg-rose-950/30 border-b border-rose-200/80 dark:border-rose-800/50 flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                          <Heart className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
+                          <span>
+                            {isTa
+                              ? `தேர்ந்தெடுத்த பெயர்களின் ஒப்பீட்டுப் பட்டியல் (${corrShortlistRows.length})`
+                              : `Shortlisted Auspicious Names Comparison (${corrShortlistRows.length})`}
+                          </span>
+                        </span>
+                        <span className="print:hidden text-[10px] font-bold text-stone-500">
+                          {isTa ? 'A4 அச்சு & வாட்ஸ்அப்பில் இடம்பெறும்' : 'Included in A4 Print & WhatsApp'}
                         </span>
                       </div>
-                      <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                        {corrSuggestions.map((s) => (
-                          <button
-                            key={s.name}
-                            type="button"
-                            onClick={() => setCorrEdited(s.name)}
-                            className="text-left p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-stone-900/70 hover:border-emerald-500 transition-all cursor-pointer"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300">{s.name}</span>
-                              <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${TONE_BADGE[s.compat.tone]}`}>
-                                {s.compound}/{s.single} • {s.compat.score}%
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5 truncate print:whitespace-normal print:overflow-visible print:text-clip">
-                              {isTa ? s.compoundMeta.taDesc : s.compoundMeta.en}
-                            </div>
-                          </button>
-                        ))}
+                      <div className="overflow-x-auto print:overflow-visible">
+                        <table className="w-full text-xs border-collapse">
+                          <thead>
+                            <tr className="bg-stone-50 dark:bg-stone-900/60 border-b border-stone-200 dark:border-stone-800 text-left text-[#7A1A22] dark:text-amber-300 font-bold">
+                              <th className="py-1.5 px-2.5">{isTa ? 'பெயர்' : 'Name'}</th>
+                              <th className="py-1.5 px-2.5">{isTa ? 'வகை' : 'Style'}</th>
+                              <th className="py-1.5 px-2.5 text-center">{isTa ? 'பெயர் எண்' : 'Compound / Single'}</th>
+                              {corrInitial.trim() && <th className="py-1.5 px-2.5 text-center">{isTa ? 'முதலெழுத்துடன்' : `With ${corrInitial.trim()}`}</th>}
+                              <th className="py-1.5 px-2.5">{isTa ? 'பொருத்தம்' : 'Harmony'}</th>
+                              {globalAstroProfile?.valid && <th className="py-1.5 px-2.5">{isTa ? 'ஜாதகம்' : 'Horoscope'}</th>}
+                              <th className="py-1.5 px-2.5">{isTa ? 'பொருள்' : 'Meaning'}</th>
+                              <th className="py-1.5 px-2 text-right print:hidden"></th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-stone-200 dark:divide-stone-800">
+                            {corrShortlistRows.map((row) => {
+                              const sm = NAME_STYLE_META[row.style] || NAME_STYLE_META.spelling;
+                              return (
+                                <tr key={row.name} className="hover:bg-amber-50/40 dark:hover:bg-stone-900/40">
+                                  <td className="py-1.5 px-2.5 font-black text-[#7A1A22] dark:text-amber-300">
+                                    <button type="button" onClick={() => setCorrEdited(row.name)} className="hover:underline cursor-pointer text-left">
+                                      <span data-no-translate="true" translate="no" className="notranslate">{row.name}</span>
+                                    </button>
+                                  </td>
+                                  <td className="py-1.5 px-2.5">
+                                    <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-black ${sm.badgeClass}`}>
+                                      {isTa ? sm.ta : sm.en}
+                                    </span>
+                                  </td>
+                                  <td className="py-1.5 px-2.5 text-center font-mono font-bold">
+                                    {row.callingRes.compound}/{row.callingRes.single} ({isTa ? row.callingRes.planet?.ta : row.callingRes.planet?.en})
+                                  </td>
+                                  {corrInitial.trim() && (
+                                    <td className="py-1.5 px-2.5 text-center font-mono font-bold">
+                                      {row.withInitRes ? `${row.withInitRes.compound}/${row.withInitRes.single} (${row.withInitRes.compat.score}%)` : '—'}
+                                    </td>
+                                  )}
+                                  <td className="py-1.5 px-2.5">
+                                    <span className={`inline-flex px-2 py-0.5 rounded-full border text-[10px] font-bold ${TONE_BADGE[row.callingRes.compat.tone]}`}>
+                                      {row.callingRes.compat.score}%
+                                    </span>
+                                  </td>
+                                  {globalAstroProfile?.valid && (
+                                    <td className="py-1.5 px-2.5">
+                                      <AstroBadge singleDigit={row.callingRes.single} dobCompat={row.callingRes.compat} astroProfile={globalAstroProfile} isTa={isTa} compact />
+                                    </td>
+                                  )}
+                                  <td className="py-1.5 px-2.5 text-[11px] text-stone-600 dark:text-stone-400">
+                                    {isTa ? row.meaningTa : row.meaningEn}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right print:hidden">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleCorrShortlist({ name: row.name })}
+                                      className="text-stone-400 hover:text-rose-600 cursor-pointer"
+                                      title={isTa ? 'நீக்கு' : 'Remove'}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
                   )}
                 </div>
               ) : (
                 <div className="print:hidden rounded-xl border border-dashed border-amber-300 dark:border-amber-700 p-4 text-center text-xs text-stone-500">
-                  {isTa ? 'பிறந்த தேதி மற்றும் பெயரை உள்ளிட்டு சால்டியன் பெயர் திருத்தத்தைச் சோதிக்கவும்.' : 'Enter Date of Birth and a Name (Personal, Baby, or Business) above to test spelling corrections and target compound numbers.'}
+                  {isTa ? 'பிறந்த தேதி மற்றும் பெயரை உள்ளிட்டு எண் கணிதப் பெயர் திருத்தத்தைச் சோதிக்கவும்.' : 'Enter Date of Birth and a Name above to test spelling corrections, calling vs full name with initial, and target compound numbers.'}
                 </div>
               )}
 
-              {/* Curated Baby Name Suggestions when Baby Mode is active and DOB is entered */}
-              {corrMode === 'baby' && corrOrigAnalysis.dobInfo?.valid && (
-                <div className="pt-3 border-t border-amber-200/70 dark:border-amber-800/40 space-y-2.5">
+              {/* 5-CATEGORY MULTI-STYLE AUSPICIOUS NAME ENGINE (Spelling Fixes, Tamil, Sanskrit, Stylish, English) */}
+              {(corrDob || corrOriginal.trim() || corrEdited.trim()) && (
+                <div className="num-allow-split rounded-xl border border-emerald-300/80 dark:border-emerald-700/60 bg-emerald-50/35 dark:bg-emerald-950/15 p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4" />
-                      <span>
-                        <span className="print:hidden">{isTa ? 'பிறந்த தேதிக்கேற்ற அதிர்ஷ்ட குழந்தைப் பெயர்கள்' : 'Auspicious Baby Name Suggestions (Click to Test)'}</span>
-                        <span className="hidden print:inline">{isTa ? 'பிறந்த தேதிக்கேற்ற அதிர்ஷ்ட குழந்தைப் பெயர்கள்' : 'Auspicious Baby Name Suggestions'}</span>
-                      </span>
+                    <div>
+                      <div className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-amber-600" />
+                        <span>
+                          {isTa ? 'பெயர் பரிந்துரைகள்' : 'Name Suggestions'}
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] text-stone-600 dark:text-stone-400 mt-0.5">
+                        {globalAstroProfile?.valid
+                          ? (isTa
+                              ? 'பிறந்த தேதி மற்றும் ஜாதகப் பொருத்தத்திற்கு ஏற்ப தேர்ந்தெடுக்கப்பட்டவை.'
+                              : 'Matched to birth date and horoscope suitability.')
+                          : (isTa
+                              ? 'பிறந்த தேதி மற்றும் சுப கூட்டு எண்களுக்கு ஏற்ப தேர்ந்தெடுக்கப்பட்டவை.'
+                              : 'Matched to birth date compatibility and favorable compound numbers.')}
+                      </p>
                     </div>
-                    <div className="flex items-center gap-2 print:hidden">
-                      <select
-                        value={childGender}
-                        onChange={(e) => setChildGender(e.target.value)}
-                        className="px-2 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold"
-                      >
-                        <option value="all">{isTa ? 'அனைத்தும்' : 'All'}</option>
-                        <option value="boy">{isTa ? 'ஆண்' : 'Boy'}</option>
-                        <option value="girl">{isTa ? 'பெண்' : 'Girl'}</option>
-                      </select>
-                      <input
-                        type="text"
-                        maxLength={3}
-                        value={startLetter}
-                        onChange={(e) => setStartLetter(e.target.value)}
-                        placeholder={isTa ? 'எழுத்து...' : 'Starts with...'}
-                        className="w-24 px-2 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold uppercase"
-                      />
+
+                    {/* Gender + Same Starting Letter Controls */}
+                    <div className="print:hidden flex flex-wrap items-center gap-2">
+                      <div className="inline-flex rounded-lg bg-white dark:bg-stone-900 p-0.5 border border-stone-200 dark:border-stone-700 text-[11px]">
+                        {[
+                          { id: 'all', en: 'All', ta: 'அனைத்தும்' },
+                          { id: 'male', en: 'Male', ta: 'ஆண்' },
+                          { id: 'female', en: 'Female', ta: 'பெண்' },
+                        ].map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => setCorrGenderFilter(g.id)}
+                            className={`px-2 py-1 rounded-md font-bold cursor-pointer ${
+                              corrGenderFilter === g.id ? 'bg-[#7A1A22] text-amber-100' : 'text-stone-600 dark:text-stone-400'
+                            }`}
+                          >
+                            {isTa ? g.ta : g.en}
+                          </button>
+                        ))}
+                      </div>
+
+                      {multiStyleRecs.baseFirstChar && (
+                        <button
+                          type="button"
+                          onClick={() => setCorrMatchStart((v) => !v)}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-black cursor-pointer transition-colors ${
+                            corrMatchStart
+                              ? 'bg-emerald-700 text-white border-emerald-700'
+                              : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-700 hover:border-emerald-500'
+                          }`}
+                        >
+                          {isTa
+                            ? `"${multiStyleRecs.baseFirstChar}" எழுத்தில் மட்டும் ${corrMatchStart ? '✓' : ''}`
+                            : `Starts with "${multiStyleRecs.baseFirstChar}" Only ${corrMatchStart ? '✓' : ''}`}
+                        </button>
+                      )}
                     </div>
                   </div>
-                  <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {childSuggestions.slice(0, 9).map((s) => (
-                      <button
-                        key={s.name}
-                        type="button"
-                        onClick={() => {
-                          setCorrOriginal(s.name);
-                          setCorrEdited(s.name);
-                        }}
-                        className="text-left p-2.5 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-amber-400 bg-[#FFFDF7] dark:bg-stone-900/60 transition-all cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300">{s.name}</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${TONE_BADGE[s.compat.tone]}`}>
-                            {s.compound}/{s.single} • {s.compat.score}%
+
+                  {/* 5 Category Filter Pills */}
+                  <div className="print:hidden flex flex-wrap gap-1.5">
+                    {[
+                      { id: 'all', en: 'All Best', ta: 'சிறந்தவை அனைத்தும்' },
+                      { id: 'spelling', en: 'Spelling Fixes', ta: 'எழுத்துத் திருத்தம்' },
+                      { id: 'tamil', en: 'Tamil', ta: 'தமிழ் பெயர்கள்' },
+                      { id: 'sanskrit', en: 'Sanskrit / Vedic', ta: 'சமஸ்கிருதம்' },
+                      { id: 'stylish', en: 'Stylish / Modern', ta: 'நவீன பெயர்கள்' },
+                      { id: 'english', en: 'English / Global', ta: 'ஆங்கில பெயர்கள்' },
+                    ].map((cat) => {
+                      const active = corrStyleFilter === cat.id;
+                      const cnt = multiStyleRecs.counts[cat.id] ?? 0;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setCorrStyleFilter(cat.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                            active
+                              ? 'bg-[#7A1A22] text-amber-100 border-[#7A1A22] shadow-2xs'
+                              : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-emerald-200 dark:border-stone-700 hover:border-amber-400'
+                          }`}
+                        >
+                          <span>{isTa ? cat.ta : cat.en}</span>
+                          <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-mono ${
+                            active ? 'bg-amber-200/20 text-amber-100' : 'bg-stone-100 dark:bg-stone-800 text-stone-500'
+                          }`}>
+                            {cnt}
                           </span>
-                        </div>
-                        <div className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">
-                          {isTa ? s.meaningTa : s.meaningEn} • {isTa ? s.planet?.ta : s.planet?.en}
-                        </div>
-                      </button>
-                    ))}
+                        </button>
+                      );
+                    })}
                   </div>
+
+                  {/* Suggestion Cards Grid */}
+                  {multiStyleRecs.items.length === 0 ? (
+                    <div className="text-xs text-stone-600 dark:text-stone-400 bg-white/80 dark:bg-stone-900/50 rounded-xl border border-dashed border-emerald-300 dark:border-stone-700 p-4 text-center">
+                      {corrMatchStart
+                        ? (isTa
+                            ? `"${multiStyleRecs.baseFirstChar}" எழுத்தில் இந்தப் பிரிவில் சுப பொருத்தப் பெயர்கள் குறைவு. "எழுத்தில் மட்டும்" வடிப்பானை அணைத்து அனைத்து சிறந்த பெயர்களையும் காண்க.`
+                            : `No strictly auspicious names starting with "${multiStyleRecs.baseFirstChar}" in this category for this DOB. Turn off "Starts with ${multiStyleRecs.baseFirstChar} Only" or switch category to explore top 96% matches.`)
+                        : (isTa
+                            ? 'இந்தப் பிரிவில் சுப பொருத்தப் பெயர்கள் இல்லை — பிற பிரிவுகளை (தமிழ், சமஸ்கிருதம், நவீன, ஆங்கிலம்) பார்க்கவும்.'
+                            : 'No strictly auspicious spelling tweaks for this exact input — explore the Tamil, Sanskrit, Stylish, or English tabs above.')}
+                    </div>
+                  ) : (
+                    <div className="num-grid-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {multiStyleRecs.items.map((s) => {
+                        const sm = NAME_STYLE_META[s.style] || NAME_STYLE_META.spelling;
+                        const starred = isCorrShortlisted(s.name);
+                        const isApplied = corrEditText.trim().toLowerCase() === s.name.toLowerCase();
+                        return (
+                          <div
+                            key={`${s.style}_${s.name}`}
+                            onClick={() => setCorrEdited(s.name)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCorrEdited(s.name); } }}
+                            className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer space-y-1 ${
+                              isApplied
+                                ? 'border-[#7A1A22] bg-amber-50 dark:bg-amber-950/40 ring-1 ring-[#7A1A22]/40'
+                                : 'border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-stone-900/70 hover:border-emerald-500'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300 truncate">
+                                  {s.name}
+                                </span>
+                                <span className={`px-1.5 py-0.5 rounded border text-[9px] font-black shrink-0 ${sm.badgeClass}`}>
+                                  {isTa ? sm.ta : sm.en}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-bold ${TONE_BADGE[s.compat.tone]}`}>
+                                  {s.compound}/{s.single}{corrDob ? ` • ${s.compat.score}%` : ''}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleCorrShortlist({ name: s.name, style: s.style, meaningEn: s.meaningEn, meaningTa: s.meaningTa });
+                                  }}
+                                  title={starred ? (isTa ? 'பட்டியலிலிருந்து நீக்கு' : 'Remove from shortlist') : (isTa ? 'பட்டியலில் சேர்' : 'Shortlist name')}
+                                  className={`print:hidden p-1 rounded-md border transition-colors cursor-pointer ${
+                                    starred
+                                      ? 'bg-rose-600 text-white border-rose-600'
+                                      : 'bg-white dark:bg-stone-800 text-stone-400 hover:text-rose-600 border-stone-200 dark:border-stone-700'
+                                  }`}
+                                >
+                                  <Heart className={`w-3 h-3 ${starred ? 'fill-current' : ''}`} />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="text-[11px] text-stone-600 dark:text-stone-400 flex items-center justify-between gap-1.5">
+                              <span className="truncate print:whitespace-normal print:overflow-visible print:text-clip">
+                                {isTa ? s.meaningTa : s.meaningEn}
+                              </span>
+                              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                                {s.isRoyalCompound ? '★ ' : ''}{isTa ? s.planet?.ta : s.planet?.en}
+                              </span>
+                            </div>
+
+                            {s.astroCheck && (
+                              <div className="pt-0.5">
+                                <AstroBadge precomputed={s.astroCheck} isTa={isTa} compact />
+                              </div>
+                            )}
+
+                            {s.withInitialRes && (
+                              <div className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 pt-0.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between">
+                                <span>{isTa ? `${corrInitial.trim()} உடன்:` : `With ${corrInitial.trim()}:`}</span>
+                                <span className={`font-mono font-bold ${s.withInitialRes.compat.score >= 80 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                                  {s.withInitialRes.compound}/{s.withInitialRes.single} ({s.withInitialRes.compat.score}%)
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1981,7 +2843,12 @@ export default function NumerologyView({ initialTab = 'correction' }) {
             setGender={setChildGender}
             babyName={childName}
             setBabyName={setChildName}
+            babyInitial={childInitial}
+            setBabyInitial={setChildInitial}
+            shortlistedNames={babyShortlist}
+            onToggleShortlist={handleToggleBabyShortlist}
             birthProfile={childBirthProfile}
+            astroProfile={babyAstroProfile}
             onClear={() => {
               setChildDob('');
               setChildDobTime('');
@@ -1991,12 +2858,15 @@ export default function NumerologyView({ initialTab = 'correction' }) {
               setChildManualNakIdx(-1);
               setChildManualPada(1);
               setChildName('');
+              setChildInitial('');
               setChildGender('all');
+              setBabyShortlist([]);
               setSelectedClient(null);
               setClientSearch('');
             }}
             DobAndLoShuPanel={DobAndLoShuPanel}
             VerdictBadge={VerdictBadge}
+            AstroBadge={AstroBadge}
             BreakdownChips={BreakdownChips}
           />
         )}
@@ -2017,6 +2887,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     setOwnerDob('');
                     setVehiclePlate('');
                     setVehicleColor('white');
+                    setAstroTime('');
+                    setAstroCity('');
+                    setAstroLat('');
+                    setAstroLon('');
                     setSelectedClient(null);
                     setClientSearch('');
                   }}
@@ -2034,7 +2908,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                   <input
                     type="date"
                     value={ownerDob}
-                    onChange={(e) => setOwnerDob(e.target.value)}
+                    onChange={(e) => syncDobToTabs('vehicle', e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-semibold"
                   />
                 </div>
@@ -2066,7 +2940,9 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                 </div>
               </div>
 
-              <DobAndLoShuPanel dob={ownerDob} isTa={isTa} />
+              {renderOptionalBirthHoroscopeFields()}
+
+              <DobAndLoShuPanel dob={ownerDob} isTa={isTa} defaultGender={selectedGender} astroProfile={globalAstroProfile} />
 
               {vehiclePlate.trim() ? (
                 <div className="space-y-3">
@@ -2080,7 +2956,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                         {vehicleAnalysis.digitsSum} → {vehicleAnalysis.digitsSingle}{' '}
                         <span className="text-xs font-bold text-stone-600 dark:text-stone-300">({isTa ? vehicleAnalysis.digitsPlanet?.ta : vehicleAnalysis.digitsPlanet?.en})</span>
                       </div>
-                      <VerdictBadge compat={vehicleAnalysis.digitsCompat} isTa={isTa} />
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        <VerdictBadge compat={vehicleAnalysis.digitsCompat} isTa={isTa} />
+                        <AstroBadge singleDigit={vehicleAnalysis.digitsSingle} dobCompat={vehicleAnalysis.digitsCompat} astroProfile={globalAstroProfile} isTa={isTa} compact />
+                      </div>
                       <div className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed pt-1">
                         {isTa ? vehicleAnalysis.digitsCompoundMeta.taDesc : vehicleAnalysis.digitsCompoundMeta.en}
                       </div>
@@ -2095,7 +2974,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                         {vehicleAnalysis.seriesAnalysis.compound} → {vehicleAnalysis.seriesAnalysis.single}{' '}
                         <span className="text-xs font-bold text-stone-600 dark:text-stone-300">({isTa ? vehicleAnalysis.seriesAnalysis.planet?.ta : vehicleAnalysis.seriesAnalysis.planet?.en})</span>
                       </div>
-                      <VerdictBadge compat={vehicleAnalysis.seriesAnalysis.compat} isTa={isTa} />
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        <VerdictBadge compat={vehicleAnalysis.seriesAnalysis.compat} isTa={isTa} />
+                        <AstroBadge singleDigit={vehicleAnalysis.seriesAnalysis.single} dobCompat={vehicleAnalysis.seriesAnalysis.compat} astroProfile={globalAstroProfile} isTa={isTa} compact />
+                      </div>
                       <BreakdownChips breakdown={vehicleAnalysis.seriesAnalysis.breakdown} />
                     </div>
 
@@ -2108,7 +2990,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                         {vehicleAnalysis.fullAnalysis.compound} → {vehicleAnalysis.fullAnalysis.single}{' '}
                         <span className="text-xs font-bold text-stone-600 dark:text-stone-300">({isTa ? vehicleAnalysis.fullAnalysis.planet?.ta : vehicleAnalysis.fullAnalysis.planet?.en})</span>
                       </div>
-                      <VerdictBadge compat={vehicleAnalysis.fullAnalysis.compat} isTa={isTa} />
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        <VerdictBadge compat={vehicleAnalysis.fullAnalysis.compat} isTa={isTa} />
+                        <AstroBadge singleDigit={vehicleAnalysis.fullAnalysis.single} dobCompat={vehicleAnalysis.fullAnalysis.compat} astroProfile={globalAstroProfile} isTa={isTa} compact />
+                      </div>
                       <div className="pt-1 border-t border-stone-200 dark:border-stone-700 text-xs">
                         <span className="font-bold text-stone-600 dark:text-stone-400">{isTa ? 'வாகன நிறப் பொருத்தம்:' : 'Colour Harmony:'}</span>{' '}
                         <span className="font-black text-[#7A1A22] dark:text-amber-300">
@@ -2135,15 +3020,24 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                 <div className="num-grid-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 print:gap-2">
                   {vehicleAnalysis.sampleEndings.map((grp) => (
                     <div key={grp.single} className="p-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-[#FFFDF7] dark:bg-stone-900/60">
-                      <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
-                        {isTa ? `கூட்டு எண் ${grp.single} (${grp.planet?.ta})` : `Single Digit ${grp.single} (${grp.planet?.en})`}
+                      <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center justify-between gap-1">
+                        <span>{isTa ? `கூட்டு எண் ${grp.single} (${grp.planet?.ta})` : `Single Digit ${grp.single} (${grp.planet?.en})`}</span>
+                        {grp.isDoubleMatch && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-700 text-white text-[9px] font-bold shrink-0">
+                            {isTa ? 'ஜாதகப் பொருத்தம்' : 'Horoscope Match'}
+                          </span>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {grp.numbers.map((num) => (
                           <button
                             key={num}
                             type="button"
-                            onClick={() => setVehiclePlate(`TN 09 AB ${num}`)}
+                            onClick={() => {
+                              const existing = vehiclePlate.trim().toUpperCase();
+                              const prefix = existing.replace(/\s*\d{1,4}$/, '').trim();
+                              setVehiclePlate(prefix ? `${prefix} ${num}` : `TN 09 AB ${num}`);
+                            }}
                             className="px-2 py-1 rounded-md bg-amber-100/80 dark:bg-amber-950/50 text-[#7A1A22] dark:text-amber-200 font-mono text-xs font-bold hover:bg-amber-200 cursor-pointer"
                           >
                             {num}
@@ -2176,6 +3070,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     setBizName('');
                     setBizSuffix('');
                     setSavedTitles([]);
+                    setAstroTime('');
+                    setAstroCity('');
+                    setAstroLat('');
+                    setAstroLon('');
                     setSelectedClient(null);
                     setClientSearch('');
                   }}
@@ -2193,7 +3091,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                   <input
                     type="date"
                     value={bizDob}
-                    onChange={(e) => setBizDob(e.target.value)}
+                    onChange={(e) => syncDobToTabs('business', e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-semibold"
                   />
                 </div>
@@ -2258,7 +3156,9 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                 </div>
               </div>
 
-              <DobAndLoShuPanel dob={bizDob} isTa={isTa} />
+              {renderOptionalBirthHoroscopeFields()}
+
+              <DobAndLoShuPanel dob={bizDob} isTa={isTa} defaultGender={selectedGender} astroProfile={globalAstroProfile} />
 
               {fullBizTitle ? (
                 <div className="rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-4 space-y-3">
@@ -2279,6 +3179,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                         {bizFullAnalysis.compound} → {bizFullAnalysis.single} ({isTa ? bizFullAnalysis.planet?.ta : bizFullAnalysis.planet?.en})
                       </span>
                       <VerdictBadge compat={bizFullAnalysis.compat} isTa={isTa} />
+                      <AstroBadge singleDigit={bizFullAnalysis.single} dobCompat={bizFullAnalysis.compat} astroProfile={globalAstroProfile} isTa={isTa} />
                       {bizPartnerCompat && (
                         <span className={`px-2.5 py-1 rounded-lg border text-xs font-bold ${TONE_BADGE[bizPartnerCompat.tone]}`}>
                           {isTa ? 'கூட்டாளர்:' : 'Partner:'} {bizPartnerCompat.score}%
@@ -2335,6 +3236,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                         <th className="py-2.5 px-3 text-center">{isTa ? 'கூட்டு / ஒற்றை' : 'Compound / Single'}</th>
                         <th className="py-2.5 px-3">{isTa ? 'கிரகம்' : 'Planet'}</th>
                         <th className="py-2.5 px-3">{isTa ? 'உரிமையாளர் பொருத்தம்' : 'Founder Harmony'}</th>
+                        {globalAstroProfile?.valid && <th className="py-2.5 px-3">{isTa ? 'ஜாதகம்' : 'Horoscope'}</th>}
                         <th className="py-2.5 px-3">{isTa ? 'துறைப் பொருத்தம்' : 'Industry Fit'}</th>
                         <th className="py-2.5 px-3 text-right print:hidden"></th>
                       </tr>
@@ -2352,6 +3254,11 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                               {isTa ? row.compat.statusTa : row.compat.statusEn} ({row.compat.score}%)
                             </span>
                           </td>
+                          {globalAstroProfile?.valid && (
+                            <td className="py-2.5 px-3">
+                              <AstroBadge singleDigit={row.single} dobCompat={row.compat} astroProfile={globalAstroProfile} isTa={isTa} compact />
+                            </td>
+                          )}
                           <td className="py-2.5 px-3 font-semibold">
                             {row.industryAligned
                               ? <span className="text-emerald-700 dark:text-emerald-400">{isTa ? 'பொருத்தம் ✓' : 'Aligned ✓'}</span>
@@ -2394,6 +3301,10 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     setMobileInput('');
                     setHouseInput('');
                     setHouseFacing('east');
+                    setAstroTime('');
+                    setAstroCity('');
+                    setAstroLat('');
+                    setAstroLon('');
                     setSelectedClient(null);
                     setClientSearch('');
                   }}
@@ -2412,7 +3323,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                   <input
                     type="date"
                     value={mhDob}
-                    onChange={(e) => setMhDob(e.target.value)}
+                    onChange={(e) => syncDobToTabs('mobile_house', e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-semibold"
                   />
                 </div>
@@ -2456,17 +3367,24 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                 </div>
               </div>
 
-              <DobAndLoShuPanel dob={mhDob} isTa={isTa} />
+              {renderOptionalBirthHoroscopeFields()}
+
+              <DobAndLoShuPanel dob={mhDob} isTa={isTa} defaultGender={selectedGender} astroProfile={globalAstroProfile} />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {/* Mobile Analysis Card */}
                 <div className="rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
                       <Smartphone className="w-4 h-4" />
                       <span>{isTa ? 'மொபைல் எண் பலன்' : 'Mobile Number Vibration'}</span>
                     </span>
-                    {mobileAnalysis.valid && <VerdictBadge compat={mobileAnalysis.compat} isTa={isTa} />}
+                    {mobileAnalysis.valid && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <VerdictBadge compat={mobileAnalysis.compat} isTa={isTa} />
+                        <AstroBadge singleDigit={mobileAnalysis.single} dobCompat={mobileAnalysis.compat} astroProfile={globalAstroProfile} isTa={isTa} compact />
+                      </div>
+                    )}
                   </div>
                   {mobileAnalysis.valid ? (
                     <>
@@ -2494,6 +3412,61 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                       <div className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed pt-1 border-t border-amber-200/60 dark:border-amber-800/40">
                         {isTa ? mobileAnalysis.compoundMeta.taDesc : mobileAnalysis.compoundMeta.en}
                       </div>
+
+                      {/* Vedic / Lo Shu 2-Digit Adjacent Pair Analysis */}
+                      {mobileAnalysis.pairs?.length > 0 && (
+                        <div className="pt-2 border-t border-amber-200/60 dark:border-amber-800/40 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                            <span className="font-black text-[#7A1A22] dark:text-amber-300">
+                              {isTa ? 'இரட்டை இலக்க ஜோடி பகுப்பாய்வு (2-Digit Pairs)' : 'Adjacent 2-Digit Pair Analysis'}
+                            </span>
+                            <span className="font-bold text-stone-500">
+                              <span className="text-emerald-700 dark:text-emerald-400">{mobileAnalysis.auspiciousPairs.length} {isTa ? 'சுபம்' : 'Good'}</span>
+                              {' • '}
+                              <span className="text-rose-600 dark:text-rose-400">{mobileAnalysis.cautionPairs.length} {isTa ? 'கவனம்' : 'Caution'}</span>
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {mobileAnalysis.pairs.map((p, idx) => (
+                              <span
+                                key={`${p.pair}_${idx}`}
+                                title={isTa ? p.ta : p.en}
+                                className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-black ${
+                                  p.status === 'auspicious'
+                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                                    : p.status === 'caution'
+                                      ? 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-700'
+                                      : 'bg-stone-100 text-stone-600 border-stone-200 dark:bg-stone-900 dark:text-stone-400 dark:border-stone-700'
+                                }`}
+                              >
+                                {p.pair}
+                              </span>
+                            ))}
+                          </div>
+                          {(mobileAnalysis.auspiciousPairs.length > 0 || mobileAnalysis.cautionPairs.length > 0) && (
+                            <div className="space-y-0.5 text-[10.5px]">
+                              {mobileAnalysis.auspiciousPairs.slice(0, 3).map((p, idx) => (
+                                <div key={`good_${idx}`} className="text-emerald-800 dark:text-emerald-300">
+                                  <strong>✓ {p.pair}:</strong> {isTa ? p.ta : p.en}
+                                </div>
+                              ))}
+                              {mobileAnalysis.cautionPairs.slice(0, 3).map((p, idx) => (
+                                <div key={`bad_${idx}`} className="text-rose-700 dark:text-rose-300">
+                                  <strong>⚠ {p.pair}:</strong> {isTa ? p.ta : p.en}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Missing Lo Shu Numbers Supplied by Mobile Number */}
+                      {mobileAnalysis.filledMissingNums?.length > 0 && (
+                        <div className="p-2 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-[11px] text-emerald-900 dark:text-emerald-200">
+                          <strong>{isTa ? 'லொ ஷு குறைநிறைவு (Lo Shu Gap Fill):' : 'Fills Missing Lo Shu Numbers:'}</strong>{' '}
+                          {mobileAnalysis.filledMissingNums.map((m) => `${m.num} (${isTa ? m.planet?.ta : m.planet?.en})`).join(', ')} ✓
+                        </div>
+                      )}
                     </>
                   ) : (
                     <div className="text-xs text-stone-500 py-3">
@@ -2504,12 +3477,17 @@ export default function NumerologyView({ initialTab = 'correction' }) {
 
                 {/* House / Door Analysis Card */}
                 <div className="rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
                       <Home className="w-4 h-4" />
                       <span>{isTa ? 'வீடு / கதவு எண் பலன்' : 'House / Door Number Vibration'}</span>
                     </span>
-                    {houseAnalysis.valid && <VerdictBadge compat={houseAnalysis.compat} isTa={isTa} />}
+                    {houseAnalysis.valid && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <VerdictBadge compat={houseAnalysis.compat} isTa={isTa} />
+                        <AstroBadge singleDigit={houseAnalysis.single} dobCompat={houseAnalysis.compat} astroProfile={globalAstroProfile} isTa={isTa} compact />
+                      </div>
+                    )}
                   </div>
                   {houseAnalysis.valid ? (
                     <>
@@ -2582,7 +3560,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                   <input
                     type="date"
                     value={partnerADob}
-                    onChange={(e) => setPartnerADob(e.target.value)}
+                    onChange={(e) => syncDobToTabs('partnerA', e.target.value)}
                     className="w-full px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-semibold"
                   />
                 </div>

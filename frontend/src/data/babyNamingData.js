@@ -13,6 +13,9 @@ import {
   AUSPICIOUS_COMPOUNDS,
   analyzeChaldeanText,
 } from '../utils/numerologyEngine.js';
+import { evaluateNumberWithAstro } from '../utils/astroNumerologyEngine.js';
+import { EXTENDED_BABY_NAMES, classifyBabyNameStyle } from './babyNamesExtendedBank.js';
+import { MULTI_STYLE_NAME_BANK } from './nameSuggestionsBank.js';
 
 export const NAKSHATRA_LORDS_9 = [
   { en: 'Ketu', ta: 'கேது' },
@@ -1037,9 +1040,11 @@ export function checkBabyNameSyllableMatch(rawName = '', nakIdx = 0, activePada 
  * Adjusts middle/ending spelling to hit Auspicious Chaldean/Pythagorean compounds
  * WITHOUT altering the sacred starting syllable (first 2 letters preserved when aligned).
  */
-export function generateSyllableSafeBabyOptimizations(baseName = '', dob = '', nakIdx = 0, activePada = 1, system = 'chaldean') {
+export function generateSyllableSafeBabyOptimizations(baseName = '', dob = '', nakIdx = 0, activePada = 1, system = 'chaldean', astroProfile = null) {
   const trimmed = String(baseName || '').trim();
   if (!trimmed || trimmed.length < 3) return [];
+  const hasAstro = Boolean(astroProfile?.valid);
+  const astroAvoidSet = new Set(hasAstro ? (astroProfile.chartAvoidNums || []) : []);
 
   const words = trimmed.split(/\s+/);
   const primary = words[0];
@@ -1082,13 +1087,17 @@ export function generateSyllableSafeBabyOptimizations(baseName = '', dob = '', n
       continue;
     }
     const res = analyzeChaldeanText(cand, dob, system);
+    if (hasAstro && astroAvoidSet.has(res.single)) continue;
     const isGoodCompound = AUSPICIOUS_COMPOUNDS.has(res.compound) || res.compoundMeta?.rating === 'Auspicious';
+    const astroCheck = hasAstro ? evaluateNumberWithAstro(res.single, res.compat, astroProfile) : null;
+    const astroBonus = astroCheck?.tier === 'double_match' ? 18 : astroCheck?.tier === 'astro_strong' ? 10 : astroCheck?.tier === 'supportive' ? 6 : 0;
     if (res.compat.score >= 80 || isGoodCompound) {
       results.push({
         name: cand,
         ...res,
         isGoodCompound,
-        rankScore: res.compat.score + (isGoodCompound ? 14 : 0),
+        astroCheck,
+        rankScore: res.compat.score + (isGoodCompound ? 14 : 0) + astroBonus,
       });
     }
   }
@@ -1099,7 +1108,32 @@ export function generateSyllableSafeBabyOptimizations(baseName = '', dob = '', n
 }
 
 /**
- * Retrieve Pada-exact or full-Nakshatra curated baby names scored against the baby's DOB & system.
+ * Check if a candidate baby name belongs to a given Pada inside a Nakshatra using longest-prefix precision.
+ * - Rejects a Pada if another Pada in the same Nakshatra has a STRICTLY LONGER matching prefix
+ *   (e.g. 'Priya' matches Uttara Phalguni P4 'pri' rather than P3 'pr').
+ * - Allows shared identical prefixes across Padas (e.g. Purva Ashadha P2 & P4 both using 'dha'/'da',
+ *   or Dhanishta P2 & P4 both using 'gee') so neither Pada is starved when viewed individually.
+ */
+function matchesPadaWithLongestPrefix(rawName, nak, targetPada) {
+  const clean = String(rawName || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  if (!clean || !nak?.padas) return false;
+  let targetBestLen = 0;
+  let overallBestLen = 0;
+  for (const p of nak.padas) {
+    for (const pre of p.prefixes || []) {
+      const lp = pre.toLowerCase();
+      if (clean.startsWith(lp)) {
+        if (lp.length > overallBestLen) overallBestLen = lp.length;
+        if (p.pada === targetPada && lp.length > targetBestLen) targetBestLen = lp.length;
+      }
+    }
+  }
+  return targetBestLen > 0 && targetBestLen === overallBestLen;
+}
+
+/**
+ * Retrieve Pada-exact or full-Nakshatra curated baby names scored against the baby's DOB, system & optional D1 Horoscope.
+ * Automatically merges the 108-Pada core set with the 1,500+ Extended Baby Names Bank using strict longest-prefix matching.
  */
 export function getScoredBabyNameSuggestions({
   nakIdx = 0,
@@ -1109,11 +1143,15 @@ export function getScoredBabyNameSuggestions({
   dob = '',
   system = 'chaldean',
   filterText = '',
+  astroProfile = null,
+  initial = '',
 }) {
   const nak = VEDIC_BABY_NAMING_27[nakIdx] || VEDIC_BABY_NAMING_27[0];
   const padasToUse = scope === 'nakshatra'
     ? nak.padas
     : [nak.padas[(activePada || 1) - 1] || nak.padas[0]];
+  const hasAstro = Boolean(astroProfile?.valid);
+  const iniClean = String(initial || '').trim();
 
   const q = String(filterText || '').trim().toLowerCase();
   const seen = new Set();
@@ -1127,26 +1165,160 @@ export function getScoredBabyNameSuggestions({
     if (gender === 'all' || gender === 'girl') {
       pools.push(...pObj.girls.map((item) => ({ ...item, gender: 'girl' })));
     }
+    for (const item of EXTENDED_BABY_NAMES) {
+      if (gender !== 'all' && item.gender !== gender) continue;
+      if (matchesPadaWithLongestPrefix(item.name, nak, pObj.pada)) {
+        pools.push(item);
+      }
+    }
+    for (const item of MULTI_STYLE_NAME_BANK) {
+      const gMapped = item.gender === 'male' ? 'boy' : 'girl';
+      if (gender !== 'all' && gMapped !== gender) continue;
+      if (matchesPadaWithLongestPrefix(item.name, nak, pObj.pada)) {
+        pools.push({ ...item, gender: gMapped });
+      }
+    }
     for (const item of pools) {
       const key = `${item.name.toLowerCase()}_${item.gender}`;
       if (seen.has(key)) continue;
-      if (q && !item.name.toLowerCase().includes(q) && !item.meaningEn.toLowerCase().includes(q)) continue;
+      if (q && !item.name.toLowerCase().includes(q) && !item.meaningEn.toLowerCase().includes(q) && !(item.meaningTa || '').toLowerCase().includes(q)) continue;
       seen.add(key);
 
+      const style = classifyBabyNameStyle(item);
       const analysis = analyzeChaldeanText(item.name, dob, system);
       const isGoodCompound = AUSPICIOUS_COMPOUNDS.has(analysis.compound) || analysis.compoundMeta?.rating === 'Auspicious';
+      const withInitialRes = iniClean ? analyzeChaldeanText(`${iniClean} ${item.name}`, dob, system) : null;
+      const astroCheck = hasAstro ? evaluateNumberWithAstro(analysis.single, analysis.compat, astroProfile) : null;
+      const astroBonus = astroCheck?.tier === 'double_match'
+        ? 18
+        : astroCheck?.tier === 'astro_strong'
+          ? 10
+          : astroCheck?.tier === 'supportive'
+            ? 6
+            : astroCheck?.tier === 'caution'
+              ? -25
+              : 0;
       list.push({
         ...item,
+        style,
         pada: pObj.pada,
         syllableEn: pObj.en,
         syllableTa: pObj.ta,
         isActivePada: pObj.pada === activePada,
         ...analysis,
         isGoodCompound,
-        rankScore: (pObj.pada === activePada ? 20 : 0) + analysis.compat.score + (isGoodCompound ? 12 : 0),
+        withInitialRes,
+        astroCheck,
+        rankScore: (pObj.pada === activePada ? 20 : 0) + analysis.compat.score + (isGoodCompound ? 12 : 0) + astroBonus,
       });
     }
   }
 
   return list.sort((a, b) => b.rankScore - a.rankScore);
+}
+
+/**
+ * 5-Category Multi-Style Baby Name Recommendation Engine (identical structure to Personal Name Check):
+ * Categories: 'all' (balanced top showcase) | 'spelling' | 'tamil' | 'sanskrit' | 'stylish' | 'english'
+ */
+export function getMultiStyleBabyNameRecommendations({
+  nakIdx = 0,
+  activePada = 1,
+  gender = 'all',
+  scope = 'pada',
+  dob = '',
+  system = 'chaldean',
+  filterText = '',
+  astroProfile = null,
+  style = 'all',
+  baseName = '',
+  initial = '',
+  auspiciousOnly = false,
+}) {
+  const allScored = getScoredBabyNameSuggestions({
+    nakIdx,
+    activePada,
+    gender,
+    scope,
+    dob,
+    system,
+    filterText,
+    astroProfile,
+    initial,
+  });
+
+  const passesFilter = (s) => {
+    if (!auspiciousOnly) return true;
+    if (s.astroCheck?.tier === 'caution') return false;
+    if (dob && s.compat.score < 80) return false;
+    return true;
+  };
+
+  const filtered = allScored.filter(passesFilter);
+
+  const cleanBase = String(baseName || '').trim();
+  const iniClean = String(initial || '').trim();
+  const spellingFixes = cleanBase.length >= 3
+    ? generateSyllableSafeBabyOptimizations(cleanBase, dob, nakIdx, activePada, system, astroProfile)
+        .filter(passesFilter)
+        .map((opt) => ({
+          ...opt,
+          style: 'spelling',
+          gender: gender === 'all' ? '' : gender,
+          pada: activePada,
+          meaningEn: 'Syllable-safe spelling adjustment',
+          meaningTa: 'முதல் எழுத்து மாறாத எழுத்துத் திருத்தம்',
+          withInitialRes: iniClean ? analyzeChaldeanText(`${iniClean} ${opt.name}`, dob, system) : null,
+        }))
+    : [];
+
+  const tamilList = filtered.filter((s) => s.style === 'tamil');
+  const sanskritList = filtered.filter((s) => s.style === 'sanskrit');
+  const stylishList = filtered.filter((s) => s.style === 'stylish');
+  const englishList = filtered.filter((s) => s.style === 'english');
+
+  const counts = {
+    spelling: spellingFixes.length,
+    tamil: tamilList.length,
+    sanskrit: sanskritList.length,
+    stylish: stylishList.length,
+    english: englishList.length,
+  };
+
+  let items = [];
+  if (style === 'spelling') {
+    items = spellingFixes;
+  } else if (style === 'tamil') {
+    items = tamilList;
+  } else if (style === 'sanskrit') {
+    items = sanskritList;
+  } else if (style === 'stylish') {
+    items = stylishList;
+  } else if (style === 'english') {
+    items = englishList;
+  } else {
+    // 'all': Balanced showcase — top 3 from each available category so every style shines cleanly!
+    const picked = [
+      ...spellingFixes.slice(0, 3),
+      ...tamilList.slice(0, 3),
+      ...sanskritList.slice(0, 3),
+      ...stylishList.slice(0, 3),
+      ...englishList.slice(0, 3),
+    ];
+    const seen = new Set();
+    items = picked.filter((it) => {
+      const k = `${it.name.toLowerCase()}_${it.gender || ''}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  return {
+    items,
+    counts: {
+      ...counts,
+      all: counts.spelling + counts.tamil + counts.sanskrit + counts.stylish + counts.english,
+    },
+  };
 }

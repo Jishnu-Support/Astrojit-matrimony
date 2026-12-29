@@ -144,9 +144,30 @@ export const PLANET_INFO = {
   }
 };
 
-export const AUSPICIOUS_COMPOUNDS = new Set([10, 15, 17, 19, 21, 23, 24, 27, 32, 33, 36, 37, 41, 42, 45, 46, 50, 51, 55, 59, 60, 64, 69]);
+export const AUSPICIOUS_COMPOUNDS = new Set([10, 15, 17, 19, 21, 23, 24, 27, 32, 33, 36, 37, 41, 42, 45, 46, 50, 51, 55, 59, 60, 64, 69, 73]);
+
+export const CHALDEAN_QUICK_ADJUSTERS = [
+  { ch: 'A', val: 1 }, { ch: 'I', val: 1 }, { ch: 'K', val: 2 }, { ch: 'S', val: 3 },
+  { ch: 'T', val: 4 }, { ch: 'E', val: 5 }, { ch: 'H', val: 5 }, { ch: 'N', val: 5 },
+  { ch: 'U', val: 6 }, { ch: 'O', val: 7 }, { ch: 'P', val: 8 }
+];
+
+export const PYTHAGOREAN_QUICK_ADJUSTERS = [
+  { ch: 'A', val: 1 }, { ch: 'S', val: 1 }, { ch: 'K', val: 2 }, { ch: 'T', val: 2 },
+  { ch: 'U', val: 3 }, { ch: 'D', val: 4 }, { ch: 'E', val: 5 }, { ch: 'N', val: 5 },
+  { ch: 'O', val: 6 }, { ch: 'Y', val: 7 }, { ch: 'H', val: 8 }, { ch: 'I', val: 9 }
+];
 
 export const COMPOUND_MEANINGS = {
+  1: { rating: 'Auspicious', ta: 'சிறப்பு', en: 'Sun Leadership — Originality, authority, pioneering confidence.', taDesc: 'சூரிய ஆதிக்கம் — தலைமைப் பண்பு, சுய முயற்சி, தனித்துவ வெற்றி.' },
+  2: { rating: 'Moderate', ta: 'மிதம்', en: 'Moon Harmony — Diplomacy, intuition, grace and public warmth.', taDesc: 'சந்திர ஆதிக்கம் — மென்மை, கற்பனைத் திறன், பொதுமக்கள் ஆதரவு.' },
+  3: { rating: 'Auspicious', ta: 'சிறப்பு', en: 'Jupiter Wisdom — Expansion, learning, respect and abundance.', taDesc: 'குரு ஆதிக்கம் — ஞானம், கல்வி, வளர்ச்சி மற்றும் சுப பலன்.' },
+  4: { rating: 'Moderate', ta: 'மிதம்', en: 'Rahu Foundation — Structured effort, modern innovation and resilience.', taDesc: 'ராகு ஆதிக்கம் — நவீன சிந்தனை, ஒழுங்கு, விடாமுயற்சி.' },
+  5: { rating: 'Auspicious', ta: 'சிறப்பு', en: 'Mercury Brilliance — Intelligence, business agility, eloquence and luck.', taDesc: 'புதன் ஆதிக்கம் — புத்தி கூர்மை, வணிக லாபம், பேச்சுத் திறன்.' },
+  6: { rating: 'Auspicious', ta: 'சிறப்பு', en: 'Venus Prosperity — Beauty, comfort, artistic charm and family joy.', taDesc: 'சுக்கிரன் ஆதிக்கம் — செல்வம், கலை, குடும்ப மகிழ்ச்சி, கவர்ச்சி.' },
+  7: { rating: 'Moderate', ta: 'மிதம்', en: 'Ketu Insight — Spiritual depth, research, analytical brilliance.', taDesc: 'கேது ஆதிக்கம் — ஆன்மீகம், ஆராய்ச்சி, நுண்ணறிவு.' },
+  8: { rating: 'Caution', ta: 'கவனம்', en: 'Saturn Endurance — Slow, steady empire-building through discipline.', taDesc: 'சனி ஆதிக்கம் — கடின உழைப்பு மற்றும் பொறுமையால் நீண்டகால வெற்றி.' },
+  9: { rating: 'Auspicious', ta: 'சிறப்பு', en: 'Mars Courage — Bold leadership, determination, philanthropy and victory.', taDesc: 'செவ்வாய் ஆதிக்கம் — தைரியம், ஆற்றல், வெற்றி மற்றும் பெருந்தன்மை.' },
   10: { rating: 'Auspicious', ta: 'சிறப்பு', en: 'Wheel of Fortune — Honour, rise in status, confidence and leadership.', taDesc: 'அதிர்ஷ்ட சக்கரம் — உயர்வு, கௌரவம் மற்றும் தலைமை வெற்றி.' },
   11: { rating: 'Caution', ta: 'கவனம்', en: 'Hidden Trials — Requires courage and careful partnerships.', taDesc: 'மறைமுக சோதனை — கூட்டுத் தொழிலில் கவனம் தேவை.' },
   12: { rating: 'Caution', ta: 'கவனம்', en: 'Sacrifice — Hard work needed; avoid impulsive decisions.', taDesc: 'தியாக எண் — உழைப்பால் மட்டுமே வெற்றி.' },
@@ -188,7 +209,29 @@ export const COMPOUND_MEANINGS = {
   48: { rating: 'Caution', ta: 'கவனம்', en: 'Testing Path — Steadfast patience overcomes hurdles.', taDesc: 'சோதனைப் பாதை — பொறுமையால் தடைகள் நீங்கும்.' },
   49: { rating: 'Moderate', ta: 'மிதம்', en: 'Active Mind — Balances enterprise with caution.', taDesc: 'செயல் திறன் — முயற்சியுடன் எச்சரிக்கை நலம்.' },
   50: { rating: 'Auspicious', ta: 'சிறப்பு', en: 'Versatile Fortune — Travel, trade, and communication thrive.', taDesc: 'பன்முக வெற்றி — பயணம், வணிகம் சிறக்கும்.' },
-  51: { rating: 'Auspicious', ta: 'மிகச் சிறப்பு', en: 'Warrior King — Sudden breakthroughs and commanding leadership.', taDesc: 'வெற்றி வீரன் — திடீர் உயர்வு, தலைமை வெற்றி.' }
+  51: { rating: 'Auspicious', ta: 'மிகச் சிறப்பு', en: 'Warrior King — Sudden breakthroughs and commanding leadership.', taDesc: 'வெற்றி வீரன் — திடீர் உயர்வு, தலைமை வெற்றி.' },
+  52: { rating: 'Caution', ta: 'கவனம்', en: 'Shifting Tides — High originality; keep partnerships transparent and grounded.', taDesc: 'மாற்ற அலை — தனித்துவ அறிவு; கூட்டுத் தொழிலில் தெளிவு அவசியம்.' },
+  53: { rating: 'Moderate', ta: 'மிதம்', en: 'Disciplined Growth — Steady long-term achievement through patient planning.', taDesc: 'திட்டமிட்ட வளர்ச்சி — பொறுமையான முயற்சியால் நிலையான உயர்வு.' },
+  54: { rating: 'Moderate', ta: 'மிதம்', en: 'Bold Enterprise — Strong initiative in business, travel and leadership.', taDesc: 'துணிவான முயற்சி — வணிகம் மற்றும் தலைமைப் பண்பில் முன்னேற்றம்.' },
+  55: { rating: 'Auspicious', ta: 'மிகச் சிறப்பு', en: 'Double Mercury Crown — Sharp intellect, strategic mastery and triumph.', taDesc: 'இரட்டை புதன் யோகம் — கூர்மையான அறிவு, வணிக வெற்றி, புகழ்.' },
+  56: { rating: 'Moderate', ta: 'மிதம்', en: 'Balanced Diplomacy — Thoughtful alliances bring gradual harmony.', taDesc: 'நல்லிணக்க எண் — கவனமான நட்பு மற்றும் சமநிலை வளர்ச்சி.' },
+  57: { rating: 'Moderate', ta: 'மிதம்', en: 'Scholarly Wisdom — Strong intuition and analytical capability.', taDesc: 'அறிஞர் எண் — ஆராய்ச்சி மற்றும் உள்ளுணர்வு பலம்.' },
+  58: { rating: 'Caution', ta: 'கவனம்', en: 'Karmic Refinement — Avoid shortcuts; disciplined ethics bring lasting strength.', taDesc: 'ஒழுக்கப் பாதை — நேர்மை மற்றும் திட்டமிடலால் தடைகள் விலகும்.' },
+  59: { rating: 'Auspicious', ta: 'மிகச் சிறப்பு', en: 'Commerce & Courage — Dynamic financial growth, trade expansion and fame.', taDesc: 'வணிக வீர யோகம் — வேகமான பொருளாதார வளர்ச்சி, புகழ்.' },
+  60: { rating: 'Auspicious', ta: 'மிகச் சிறப்பு', en: 'Peaceful Prosperity — Venus grace, luxury, harmonious family & goodwill.', taDesc: 'சுக்ர சாந்தி யோகம் — செல்வம், அமைதி, குடும்ப வளம், நற்பெயர்.' },
+  61: { rating: 'Moderate', ta: 'மிதம்', en: 'Creative Insight — Independent artistry and thoughtful leadership.', taDesc: 'படைப்பு அறிவு — தனித்துவ திறமை மற்றும் சிந்தனை வளம்.' },
+  62: { rating: 'Caution', ta: 'கவனம்', en: 'Heavy Stewardship — Manage finances carefully and avoid overcommitting.', taDesc: 'பொறுப்பு எண் — நிதி நிர்வாகத்தில் கவனம் அவசியம்.' },
+  63: { rating: 'Auspicious', ta: 'சிறப்பு', en: 'Grace & Valour — Warm charisma paired with energetic achievement.', taDesc: 'கவர்ச்சி & வீரியம் — அன்பான அணுகுமுறையால் பெரும் வெற்றி.' },
+  64: { rating: 'Auspicious', ta: 'மிகச் சிறப்பு', en: 'Royal Venus Fortune — Honour, high connections, material & artistic success.', taDesc: 'சுக்ர ராஜயோகம் — உயர்ந்த தொடர்புகள், செல்வம், கலை மற்றும் புகழ்.' },
+  65: { rating: 'Moderate', ta: 'மிதம்', en: 'Charismatic Vision — Strong intuition; stay grounded in contracts.', taDesc: 'கவர்ச்சிப் பார்வை — ஒப்பந்தங்களில் தெளிவுடன் செயல்படுதல் நலம்.' },
+  66: { rating: 'Auspicious', ta: 'சிறப்பு', en: 'Double Venus Abundance — Luxury, hospitality, beauty and generous wealth.', taDesc: 'இரட்டை சுக்ர யோகம் — ஆடம்பரம், கலை, செல்வ வளம்.' },
+  67: { rating: 'Moderate', ta: 'மிதம்', en: 'Steady Reformer — Methodical effort unlocks gradual recognition.', taDesc: 'சீரான முன்னேற்றம் — விடாமுயற்சியால் மதிப்பும் உயர்வும்.' },
+  68: { rating: 'Caution', ta: 'கவனம்', en: 'Testing Ambition — Balance drive with patience to avoid friction.', taDesc: 'சோதனை எண் — பொறுமையும் நிதானமும் வெற்றியை உறுதி செய்யும்.' },
+  69: { rating: 'Auspicious', ta: 'மிகச் சிறப்பு', en: 'Fortune & Legacy — Venus-Mars harmony bringing wealth, fame and influence.', taDesc: 'தன & புகழ் யோகம் — செல்வம், செல்வாக்கு மற்றும் நீடித்த புகழ்.' },
+  70: { rating: 'Moderate', ta: 'மிதம்', en: 'Spiritual Depth — Deep research, intuition and quiet authority.', taDesc: 'ஆன்மீக ஆழம் — ஆராய்ச்சி, ஞானம் மற்றும் அமைதியான தலைமை.' },
+  71: { rating: 'Moderate', ta: 'மிதம்', en: 'Structured Endurance — Patience and discipline build lasting assets.', taDesc: 'நிலையான சொத்து — ஒழுக்கமான உழைப்பால் நீண்டகால பலன்.' },
+  72: { rating: 'Moderate', ta: 'மிதம்', en: 'Humanitarian Drive — Service-oriented courage and broad reach.', taDesc: 'சேவை ஆற்றல் — தர்ம சிந்தனை மற்றும் பரந்த செல்வாக்கு.' },
+  73: { rating: 'Auspicious', ta: 'மிகச் சிறப்பு', en: 'Star of Higher Destiny — Spiritual blessing, leadership and honoured rise.', taDesc: 'உயர் விதி நட்சத்திரம் — இறையருள், தலைமைப் புகழ் மற்றும் உயர்வு.' }
 };
 
 export const NAKSHATRA_SYLLABLES_27 = [
@@ -450,8 +493,10 @@ export function generateSpellingOptimizations(baseName = '', dob = '', mode = 'c
     .slice(0, 6);
 }
 
-export function getRecommendedCompoundTargets(dob = '', currentCompound = 0) {
+export function getRecommendedCompoundTargets(dob = '', currentCompound = 0, astroProfile = null) {
   const dobInfo = computeDobNumbers(dob);
+  const hasAstro = Boolean(astroProfile?.valid);
+  const avoidSet = new Set(hasAstro ? (astroProfile.chartAvoidNums || []) : []);
   const auspiciousList = Array.from(AUSPICIOUS_COMPOUNDS).sort((a, b) => a - b);
   return auspiciousList
     .map((comp) => {
@@ -459,10 +504,20 @@ export function getRecommendedCompoundTargets(dob = '', currentCompound = 0) {
       const compat = getCompatibilityWithDob(single, dobInfo);
       const planet = PLANET_INFO[single];
       const delta = comp - (currentCompound || 0);
-      return { compound: comp, single, planet, compat, delta };
+      const astroEntry = hasAstro ? astroProfile.numberMatrix?.[single] || null : null;
+      const isDoubleMatch = Boolean(astroEntry?.isDoubleMatch);
+      const astroStatus = astroEntry?.astroStatus || null;
+      return { compound: comp, single, planet, compat, delta, isDoubleMatch, astroStatus, astroEntry };
     })
-    .filter((item) => !dobInfo.valid || item.compat.score >= 80)
-    .sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta))
+    .filter((item) => (!dobInfo.valid || item.compat.score >= 80) && (!hasAstro || !avoidSet.has(item.single)))
+    .sort((a, b) => {
+      if (hasAstro) {
+        const aTier = a.isDoubleMatch ? 2 : a.astroStatus === 'power' ? 1 : 0;
+        const bTier = b.isDoubleMatch ? 2 : b.astroStatus === 'power' ? 1 : 0;
+        if (bTier !== aTier) return bTier - aTier;
+      }
+      return Math.abs(a.delta) - Math.abs(b.delta);
+    })
     .slice(0, 8);
 }
 
@@ -517,7 +572,7 @@ export function generateTargetedCorrections(baseName = '', dob = '', mode = 'per
     .slice(0, 12);
 }
 
-export function analyzeVehiclePlateFull(plate = '', dob = '', vehicleColor = 'white', system = 'chaldean') {
+export function analyzeVehiclePlateFull(plate = '', dob = '', vehicleColor = 'white', system = 'chaldean', astroProfile = null) {
   const clean = (plate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const digitsMatch = clean.match(/\d+$/);
   const lastDigits = digitsMatch ? digitsMatch[0] : clean.replace(/[^0-9]/g, '');
@@ -538,10 +593,18 @@ export function analyzeVehiclePlateFull(plate = '', dob = '', vehicleColor = 'wh
   const colorObj = VEHICLE_COLORS.find((c) => c.id === vehicleColor) || VEHICLE_COLORS[0];
   const colorCompat = getCompatibilityWithDob(colorObj.num, dobInfo);
 
-  // Auspicious 4-digit endings tuned to DOB
-  const auspiciousSingles = dobInfo.valid
+  // Auspicious 4-digit endings tuned to DOB + optional D1 Horoscope
+  const hasAstro = Boolean(astroProfile?.valid);
+  const avoidSet = new Set(hasAstro ? (astroProfile.chartAvoidNums || []) : []);
+  let auspiciousSingles = dobInfo.valid
     ? [1, 3, 5, 6, 9, 2, 7].filter((n) => getCompatibilityWithDob(n, dobInfo).score >= 80)
     : [1, 5, 6, 9];
+  if (hasAstro) {
+    const doubleNums = (astroProfile.doubleMatchNums || []).filter((n) => !avoidSet.has(n));
+    const filtered = auspiciousSingles.filter((n) => !avoidSet.has(n));
+    const merged = Array.from(new Set([...doubleNums, ...filtered]));
+    if (merged.length > 0) auspiciousSingles = merged;
+  }
   const sampleEndings = [];
   for (const s of auspiciousSingles.slice(0, 4)) {
     const candidates = {
@@ -555,7 +618,8 @@ export function analyzeVehiclePlateFull(plate = '', dob = '', vehicleColor = 'wh
       8: ['1709', '2609', '3509', '4409'],
       9: ['1809', '2709', '3609', '4509']
     }[s] || ['1009'];
-    sampleEndings.push({ single: s, planet: PLANET_INFO[s], numbers: candidates });
+    const isDoubleMatch = Boolean(hasAstro && astroProfile.numberMatrix?.[s]?.isDoubleMatch);
+    sampleEndings.push({ single: s, planet: PLANET_INFO[s], numbers: candidates, isDoubleMatch });
   }
 
   return {
@@ -658,11 +722,59 @@ export function computeNineYearForecast(dob = '', startYear = new Date().getFull
   return rows;
 }
 
+const MOBILE_AUSPICIOUS_PAIRS = {
+  '15': { en: 'Father/authority & business growth', ta: 'தந்தை ஆதரவு & வணிக வளர்ச்சி' },
+  '51': { en: 'Leadership & smart communication', ta: 'தலைமை & புத்திசாலித்தனம்' },
+  '19': { en: 'Victory, status & bold success', ta: 'வெற்றி, அந்தஸ்து & உயர்வு' },
+  '91': { en: 'Fame & pioneering courage', ta: 'புகழ் & தைரியம்' },
+  '13': { en: 'Wisdom, prestige & guidance', ta: 'ஞானம், மதிப்பு & வழிகாட்டுதல்' },
+  '31': { en: 'Knowledge & respected authority', ta: 'கல்வி & அதிகாரம்' },
+  '16': { en: 'Attraction & material comfort', ta: 'கவர்ச்சி & சுகபோகம்' },
+  '61': { en: 'Luxury & dignified rise', ta: 'வளம் & உயர்வு' },
+  '29': { en: 'Generous wealth & public favour', ta: 'தன வரவு & மக்கள் ஆதரவு' },
+  '92': { en: 'Emotional strength & prosperity', ta: 'மன பலம் & செல்வம்' },
+  '35': { en: 'Trade growth & wise speech', ta: 'வியாபார லாபம் & நல்ல வாக்கு' },
+  '53': { en: 'Smart expansion & consulting luck', ta: 'அறிவு வளர்ச்சி & ஆலோசனை வெற்றி' },
+  '36': { en: 'Artistic abundance & family joy', ta: 'கலை வளம் & குடும்ப மகிழ்ச்சி' },
+  '63': { en: 'Prosperity & warm harmony', ta: 'செல்வம் & நல்லிணக்கம்' },
+  '37': { en: 'Spiritual wisdom & global reach', ta: 'ஆன்மீக ஞானம் & உயர்வு' },
+  '73': { en: 'Research mastery & divine grace', ta: 'ஆராய்ச்சி வெற்றி & குரு அருள்' },
+  '56': { en: 'Business luxury & strong cashflow', ta: 'வணிக வளம் & பண வரவு' },
+  '65': { en: 'Comfort, networks & commercial luck', ta: 'வசதி, தொடர்பு & வணிக அதிர்ஷ்டம்' },
+  '59': { en: 'Swift commerce & bold wins', ta: 'வேகமான வியாபாரம் & வெற்றி' },
+  '95': { en: 'Energetic trade & courage', ta: 'சுறுசுறுப்பான தொழில் & தைரியம்' },
+};
+
+const MOBILE_CAUTION_PAIRS = {
+  '18': { en: 'Sun–Saturn friction; delays or ego stress', ta: 'சூரியன்–சனி முரண்; தாமதம்/அழுத்தம்' },
+  '81': { en: 'Saturn–Sun friction; hurdles with authority', ta: 'சனி–சூரியன் முரண்; மேலிட அழுத்தம்' },
+  '28': { en: 'Moon–Saturn stress; emotional heaviness', ta: 'சந்திரன்–சனி அழுத்தம்; மனச்சோர்வு' },
+  '82': { en: 'Financial delays or restlessness', ta: 'நிதி தாமதம் / மன அலைச்சல்' },
+  '48': { en: 'Rahu–Saturn strain; sudden hurdles', ta: 'ராகு–சனி அழுத்தம்; திடீர் தடைகள்' },
+  '84': { en: 'Chronic effort or unexpected expenses', ta: 'அதிக உழைப்பு / எதிர்பாரா செலவு' },
+  '68': { en: 'Health/comfort strain if repeated', ta: 'ஆரோக்கிய / வசதி கவனம் தேவை' },
+  '86': { en: 'Relationship or expense friction', ta: 'செலவு / உறவு கவனம் தேவை' },
+  '44': { en: 'Double Rahu; overthinking/delays', ta: 'இரட்டை ராகு; அதிக சிந்தனை/தாமதம்' },
+  '88': { en: 'Double Saturn; slow heavy progress', ta: 'இரட்டை சனி; மெதுவான முன்னேற்றம்' },
+  '24': { en: 'Restless mind if repeated', ta: 'மன அலைச்சல் (மீண்டும் வந்தால்)' },
+  '42': { en: 'Mood swings or indecisiveness', ta: 'மனத் தடுமாற்றம்' },
+  '78': { en: 'Ketu–Saturn detachment or delays', ta: 'கேது–சனி தாமதம்' },
+  '87': { en: 'Slow breakthroughs; patience needed', ta: 'மெதுவான பலன்; பொறுமை அவசியம்' },
+  '08': { en: 'Amplified Saturn hurdles', ta: 'சனி தடைகள் அதிகரிப்பு' },
+  '80': { en: 'Delayed returns; stay disciplined', ta: 'தாமதமான பலன்; ஒழுக்கம் அவசியம்' },
+  '04': { en: 'Sudden shifts; stay structured', ta: 'திடீர் மாற்றம்; திட்டமிடல் அவசியம்' },
+  '40': { en: 'Unplanned expenses; budget carefully', ta: 'திட்டமிடா செலவு கவனம்' },
+};
+
 export function analyzeMobileNumber(phone = '', dob = '') {
   const digits = (phone || '').replace(/\D/g, '');
   const dobInfo = computeDobNumbers(dob);
+  const loShu = computeLoShuGrid(dob);
   if (!digits) {
-    return { valid: false, digits: '', total: 0, single: 0, last4: '', last4Single: 0, counts: {}, dobInfo };
+    return {
+      valid: false, digits: '', total: 0, single: 0, last4: '', last4Single: 0,
+      counts: {}, pairs: [], auspiciousPairs: [], cautionPairs: [], filledMissingNums: [], dobInfo
+    };
   }
   const total = digits.split('').reduce((s, c) => s + parseInt(c, 10), 0);
   const single = reduceToSingleDigit(total);
@@ -673,6 +785,26 @@ export function analyzeMobileNumber(phone = '', dob = '') {
   const counts = {};
   for (let i = 0; i <= 9; i++) counts[i] = 0;
   digits.split('').forEach((c) => { counts[parseInt(c, 10)] += 1; });
+
+  // Adjacent 2-digit pair analysis (Vedic / Lo Shu Mobile Numerology)
+  const pairs = [];
+  for (let i = 0; i < digits.length - 1; i++) {
+    const pair = digits.slice(i, i + 2);
+    if (MOBILE_AUSPICIOUS_PAIRS[pair]) {
+      pairs.push({ pair, status: 'auspicious', tone: 'emerald', ...MOBILE_AUSPICIOUS_PAIRS[pair] });
+    } else if (MOBILE_CAUTION_PAIRS[pair]) {
+      pairs.push({ pair, status: 'caution', tone: 'rose', ...MOBILE_CAUTION_PAIRS[pair] });
+    } else {
+      pairs.push({ pair, status: 'neutral', tone: 'amber', en: 'Balanced / Neutral flow', ta: 'சமநிலை அதிர்வு' });
+    }
+  }
+  const auspiciousPairs = pairs.filter((p) => p.status === 'auspicious');
+  const cautionPairs = pairs.filter((p) => p.status === 'caution');
+
+  // Check which missing Lo Shu numbers from the user's DOB are supplied by this mobile number
+  const filledMissingNums = loShu.valid
+    ? loShu.missing.filter((m) => counts[m.num] > 0).map((m) => ({ num: m.num, planet: m.planet, count: counts[m.num] }))
+    : [];
 
   const compat = getCompatibilityWithDob(single, dobInfo);
   const last4Compat = getCompatibilityWithDob(last4Single, dobInfo);
@@ -693,7 +825,64 @@ export function analyzeMobileNumber(phone = '', dob = '') {
     last4Compat,
     last4Planet: PLANET_INFO[last4Single] || null,
     counts,
+    pairs,
+    auspiciousPairs,
+    cautionPairs,
+    filledMissingNums,
     dobInfo
+  };
+}
+
+const SIGNATURE_TIPS = {
+  1: { en: 'Bold clear first capital letter with a slight upward slant & single underline (no cutting strokes).', ta: 'தெளிவான பெரிய முதல் எழுத்து, லேசான மேல்நோக்கிய சாய்வு & கீழ் ஒற்றைக் கோடு.' },
+  2: { en: 'Smooth flowing letters with gentle curves and an upward finish for calm public charm.', ta: 'மென்மையான வளைவுகளுடன் மேல்நோக்கி முடியும் தெளிவான கையொப்பம்.' },
+  3: { en: 'Legible full name ascending slightly upward with 1–2 dots beneath for wisdom & growth.', ta: 'தெளிவான முழுப் பெயருடன் மேல்நோக்கிய சாய்வு & கீழ் புள்ளிகள்.' },
+  4: { en: 'Structured, crisp strokes without tangled loops or cross-outs for stable growth.', ta: 'குழப்பமான சுழிகள் இல்லாத நேர்த்தியான, தெளிவான கையொப்பம்.' },
+  5: { en: 'Energetic, balanced width with an upward final tail to magnetize business & communication.', ta: 'சுறுசுறுப்பான சீரான எழுத்துக்களுடன் மேல்நோக்கிய முடிவு (வணிக வளர்ச்சி).' },
+  6: { en: 'Graceful, rounded capitals and clean underline to enhance luxury, art & harmony.', ta: 'அழகிய வட்ட வடிவ முதல் எழுத்தும் கீழ் நேர்க்கோடும் (சுக்ர வளம்).' },
+  7: { en: 'Uncluttered, distinct lettering with open spacing and gentle upward end-stroke.', ta: 'இடைவெளியுடன் கூடிய தெளிவான எழுத்துக்கள் & மேல்நோக்கிய முடிவு.' },
+  8: { en: 'Steady, firm pressure with ascending slant and NO downward drop at the end.', ta: 'உறுதியான, கீழ்நோக்கி விழாத மேல்நோக்கிய கையொப்பம் (நிலைத்தன்மை).' },
+  9: { en: 'Strong confident start, clear middle letters, and decisive upward flourish.', ta: 'தைரியமான தொடக்கமும் மேல்நோக்கிய முடிவும் கொண்ட தெளிவான கையொப்பம்.' },
+};
+
+/**
+ * Compute Lucky Dates of Every Month, Avoid Dates, Lucky Weekdays, Colours, Deity & Signature Tip from DOB.
+ */
+export function computeLuckyCalendarProfile(dob = '') {
+  const dobInfo = computeDobNumbers(dob);
+  if (!dobInfo.valid) return null;
+
+  const luckySingles = [];
+  const avoidSingles = [];
+  for (let n = 1; n <= 9; n++) {
+    const c = getCompatibilityWithDob(n, dobInfo);
+    if (c.score >= 80) luckySingles.push(n);
+    else if (c.score <= 42) avoidSingles.push(n);
+  }
+
+  const luckyDates = [];
+  const avoidDates = [];
+  for (let d = 1; d <= 31; d++) {
+    const s = reduceToSingleDigit(d);
+    if (luckySingles.includes(s)) luckyDates.push(d);
+    else if (avoidSingles.includes(s)) avoidDates.push(d);
+  }
+
+  const luckyDaysEn = Array.from(new Set(luckySingles.slice(0, 4).map((n) => PLANET_INFO[n]?.dayEn).filter(Boolean)));
+  const luckyDaysTa = Array.from(new Set(luckySingles.slice(0, 4).map((n) => PLANET_INFO[n]?.dayTa).filter(Boolean)));
+  const sigTip = SIGNATURE_TIPS[dobInfo.lifePathNum] || SIGNATURE_TIPS[dobInfo.birthNum] || SIGNATURE_TIPS[1];
+
+  return {
+    dobInfo,
+    luckySingles,
+    avoidSingles,
+    luckyDates,
+    avoidDates,
+    luckyDaysEn,
+    luckyDaysTa,
+    deityEn: dobInfo.birthPlanet?.deityEn || '',
+    deityTa: dobInfo.birthPlanet?.deityTa || '',
+    sigTip,
   };
 }
 
