@@ -197,6 +197,8 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
   // Client-to-Astrologer Mapping (Single Assign/Reassign & Bulk Selection — Admin & Super Admin)
   const [selectedClientIds, setSelectedClientIds] = useState([]);
+  const [selectedAstroIds, setSelectedAstroIds] = useState([]);
+  const [astroPlanFeedback, setAstroPlanFeedback] = useState(null); // { type: 'success' | 'error', text: string }
   const [assignModalState, setAssignModalState] = useState(null); // null | { mode: 'single', client } | { mode: 'bulk', clients: [...] }
   const [assignTargetAstroId, setAssignTargetAstroId] = useState('');
   const [assignAstroSearch, setAssignAstroSearch] = useState('');
@@ -224,6 +226,11 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const toggleSelectClientId = (cid) => {
     if (!cid) return;
     setSelectedClientIds((prev) => (prev.includes(cid) ? prev.filter((id) => id !== cid) : [...prev, cid]));
+  };
+
+  const toggleSelectAstroId = (aid) => {
+    if (!aid) return;
+    setSelectedAstroIds((prev) => (prev.includes(aid) ? prev.filter((id) => id !== aid) : [...prev, aid]));
   };
 
   const openSingleAssignModal = (clientObj) => {
@@ -323,8 +330,8 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
     loadAllCompanyData();
   }, [isSuperAdmin]);
 
-  const loadAllCompanyData = async () => {
-    setLoading(true);
+  const loadAllCompanyData = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const requests = [
         API.getCompanyOverview(),
@@ -849,7 +856,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
           <div className="flex items-center gap-2">
             <button
-              onClick={loadAllCompanyData}
+              onClick={() => loadAllCompanyData()}
               className="bg-slate-100 dark:bg-stone-800/80 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-800 dark:text-stone-200 text-xs px-3.5 py-2 rounded-xl border border-slate-200 dark:border-stone-700 font-semibold transition-colors cursor-pointer"
             >
               {t('refreshRecords')}
@@ -1845,7 +1852,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                       </button>
                                     )}
                                   </div>
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
                                     <button
                                       type="button"
                                       onClick={() => openBulkAssignModal(validSelectedClients)}
@@ -1854,6 +1861,17 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                       <ArrowLeftRight className="w-3.5 h-3.5" />
                                       <span>{tr('Assign / Reassign Selected', 'தேர்வு செய்தவர்களை ஜோதிடருக்கு இணை / மாற்று')}</span>
                                     </button>
+                                    {isSuperAdmin && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setPlanAssignTarget({ users: validSelectedClients, role: 'client' })}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                                        title={tr('Bulk allot or revoke subscription plan for selected clients', 'தேர்வு செய்த வாடிக்கையாளர்களுக்கு மொத்தமாக திட்டம் ஒதுக்கு / நீக்கு')}
+                                      >
+                                        <Crown className="w-3.5 h-3.5" />
+                                        <span>{tr(`Allot Plan (${validSelectedClients.length})`, `திட்டம் ஒதுக்கு (${validSelectedClients.length})`)}</span>
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => setSelectedClientIds([])}
@@ -2413,123 +2431,243 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       </div>
                     </div>
 
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
-                            <th className="py-2 px-2.5">Name / Firm</th>
-                            <th className="py-2 px-2.5">Type</th>
-                            <th className="py-2 px-2.5">Mobile</th>
-                            <th className="py-2 px-2.5">Address</th>
-                            <th className="py-2 px-2.5">Specializations</th>
-                            <th className="py-2 px-2.5">Referral Code</th>
-                            <th className="py-2 px-2.5 text-right">Referred Clients</th>
-                            <th className="py-2 px-2.5 text-right">{tr('Actions', 'செயல்கள்')}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                          {filteredAstros.length === 0 ? (
-                            <tr>
-                              <td colSpan="8" className="py-8 text-center text-slate-400 font-medium">
-                                <div>
-                                  {astrologers.length === 0
-                                    ? tr('No registered astrologers found.', 'பதிவு செய்யப்பட்ட ஜோதிடர்கள் இல்லை.')
-                                    : tr('No astrologers match the active search/filters.', 'தேர்வு செய்த வடிகட்டிகளுக்கு பொருந்தும் ஜோதிடர்கள் இல்லை.')}
-                                </div>
-                                {activeAstroFilterCount > 0 && (
+                    {/* Astrologer Bulk Plan Feedback Banner */}
+                    {astroPlanFeedback && (
+                      <div className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+                        astroPlanFeedback.type === 'error'
+                          ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                          : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                      }`}>
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>{astroPlanFeedback.text}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setAstroPlanFeedback(null)}
+                          className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                          aria-label="Dismiss notification"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Bulk Selection & Plan Allotment Bar for Astrologer Network (Super Admin) */}
+                    {(() => {
+                      const astroByIdMap = new Map(astrologers.map((a) => [a.id, a]));
+                      const validSelectedAstros = selectedAstroIds.map((id) => astroByIdMap.get(id)).filter(Boolean);
+                      const filteredAstroIds = filteredAstros.map((a) => a.id).filter(Boolean);
+                      const selectedFilteredAstroCount = filteredAstroIds.filter((id) => selectedAstroIds.includes(id)).length;
+                      const allFilteredAstrosSelected = filteredAstroIds.length > 0 && selectedFilteredAstroCount === filteredAstroIds.length;
+                      const nowMsAstro = Date.now();
+                      const activePlanAstroCount = validSelectedAstros.filter(
+                        (a) => Boolean(a.activePlanId || a.subscriptionPlanName) && (!a.subscriptionExpiresAt || new Date(a.subscriptionExpiresAt).getTime() > nowMsAstro)
+                      ).length;
+                      const noOrExpPlanAstroCount = validSelectedAstros.length - activePlanAstroCount;
+
+                      return (
+                        <>
+                          {isSuperAdmin && validSelectedAstros.length > 0 && (
+                            <div className="p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
+                              <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">
+                                  <Compass className="w-3.5 h-3.5" />
+                                  <span>{validSelectedAstros.length} {tr('Astrologers Selected', 'ஜோதிடர்கள் தேர்வு')}</span>
+                                </span>
+                                <span className="text-[11px] font-semibold text-emerald-900 dark:text-emerald-200">
+                                  {noOrExpPlanAstroCount > 0 && `${noOrExpPlanAstroCount} ${tr('No / Expired Plan', 'திட்டம் இல்லை / காலாவதி')}`}
+                                  {noOrExpPlanAstroCount > 0 && activePlanAstroCount > 0 && ' • '}
+                                  {activePlanAstroCount > 0 && `${activePlanAstroCount} ${tr('Active Plan', 'செயலில் திட்டம்')}`}
+                                </span>
+                                {!allFilteredAstrosSelected && filteredAstroIds.length > validSelectedAstros.length && (
                                   <button
                                     type="button"
-                                    onClick={resetAstroFilters}
-                                    className="mt-2 px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:underline cursor-pointer"
+                                    onClick={() => setSelectedAstroIds(Array.from(new Set([...selectedAstroIds, ...filteredAstroIds])))}
+                                    className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
                                   >
-                                    {tr('Clear all filters', 'வடிகட்டிகளை நீக்கு')}
+                                    {tr(`Select all ${filteredAstroIds.length} filtered`, `வடிகட்டிய ${filteredAstroIds.length} அனைத்தையும் தேர்வு செய்`)}
                                   </button>
                                 )}
-                              </td>
-                            </tr>
-                          ) : filteredAstros.map((a) => {
-                            const isAstroPlanExpired = Boolean(a.subscriptionExpiresAt && new Date(a.subscriptionExpiresAt).getTime() < Date.now());
-                            return (
-                              <tr key={a.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
-                                <td className="py-2.5 px-2.5">
-                                  <div
-                                    className="font-bold text-slate-900 dark:text-stone-100 notranslate"
-                                    data-no-translate="true"
-                                    translate="no"
-                                    title={a.name !== toEnglishName(a.name) ? `${toEnglishName(a.name)} (${a.name})` : a.name}
-                                  >
-                                    {toEnglishName(a.name)}
-                                  </div>
-                                  {a.subscriptionPlanName ? (
-                                    <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded border text-[9.5px] font-bold ${
-                                      isAstroPlanExpired
-                                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/50'
-                                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
-                                    }`}>
-                                      👑 {a.subscriptionPlanName}{isAstroPlanExpired ? ` (${tr('Expired', 'காலாவதி')})` : ''}
-                                    </span>
-                                  ) : (
-                                    <span className="inline-block mt-0.5 text-[9.5px] text-slate-400">No Active Plan</span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setPlanAssignTarget({ users: validSelectedAstros, role: 'astrologer' })}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                                >
+                                  <Crown className="w-3.5 h-3.5" />
+                                  <span>{tr(`Allot Plan (${validSelectedAstros.length})`, `திட்டம் ஒதுக்கு (${validSelectedAstros.length})`)}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedAstroIds([])}
+                                  className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-stone-900 hover:bg-slate-100 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-200 border border-slate-300 dark:border-stone-700 text-xs font-bold cursor-pointer"
+                                >
+                                  {tr('Clear', 'அழி')}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left text-xs">
+                              <thead>
+                                <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
+                                  {isSuperAdmin && (
+                                    <th className="py-2 pl-2.5 pr-1.5 w-8">
+                                      <input
+                                        type="checkbox"
+                                        aria-label={tr('Select all filtered astrologers', 'அனைத்து ஜோதிடர்களையும் தேர்வு செய்')}
+                                        checked={allFilteredAstrosSelected}
+                                        ref={(el) => {
+                                          if (el) el.indeterminate = selectedFilteredAstroCount > 0 && !allFilteredAstrosSelected;
+                                        }}
+                                        onChange={(e) => {
+                                          if (e.target.checked) {
+                                            setSelectedAstroIds((prev) => Array.from(new Set([...prev, ...filteredAstroIds])));
+                                          } else {
+                                            const fSet = new Set(filteredAstroIds);
+                                            setSelectedAstroIds((prev) => prev.filter((id) => !fSet.has(id)));
+                                          }
+                                        }}
+                                        className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer align-middle"
+                                      />
+                                    </th>
                                   )}
-                                </td>
-                                <td className="py-2.5 px-2.5">
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                    a.type === 'company'
-                                      ? 'bg-purple-50 dark:bg-purple-950/35 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-800/50'
-                                      : 'bg-indigo-50 dark:bg-indigo-950/35 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50'
-                                  }`}>
-                                    {a.type === 'company' ? 'Firm' : 'Individual'}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">{a.mobile}</td>
-                                <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 max-w-[180px] truncate">{a.address}</td>
-                                <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400">
-                                  {Array.isArray(a.specializations) ? a.specializations.join(', ') : a.specializations}
-                                </td>
-                                <td className="py-2.5 px-2.5 font-mono text-amber-900 dark:text-amber-300 font-bold">{a.referralCode}</td>
-                                <td className="py-2.5 px-2.5 text-right font-black text-indigo-800 dark:text-indigo-300">
-                                  {a.referredClientsCount || 0}
-                                </td>
-                                <td className="py-2.5 px-2.5 text-right">
-                                  <div className="inline-flex items-center justify-end gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedAstrologer(a)}
-                                      title={tr('View Astrologer Details', 'ஜோதிடர் விவரம் பார்க்க')}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] cursor-pointer transition-colors"
+                                  <th className="py-2 px-2.5">Name / Firm</th>
+                                  <th className="py-2 px-2.5">Type</th>
+                                  <th className="py-2 px-2.5">Mobile</th>
+                                  <th className="py-2 px-2.5">Address</th>
+                                  <th className="py-2 px-2.5">Specializations</th>
+                                  <th className="py-2 px-2.5">Referral Code</th>
+                                  <th className="py-2 px-2.5 text-right">Referred Clients</th>
+                                  <th className="py-2 px-2.5 text-right">{tr('Actions', 'செயல்கள்')}</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
+                                {filteredAstros.length === 0 ? (
+                                  <tr>
+                                    <td colSpan={isSuperAdmin ? '9' : '8'} className="py-8 text-center text-slate-400 font-medium">
+                                      <div>
+                                        {astrologers.length === 0
+                                          ? tr('No registered astrologers found.', 'பதிவு செய்யப்பட்ட ஜோதிடர்கள் இல்லை.')
+                                          : tr('No astrologers match the active search/filters.', 'தேர்வு செய்த வடிகட்டிகளுக்கு பொருந்தும் ஜோதிடர்கள் இல்லை.')}
+                                      </div>
+                                      {activeAstroFilterCount > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={resetAstroFilters}
+                                          className="mt-2 px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:underline cursor-pointer"
+                                        >
+                                          {tr('Clear all filters', 'வடிகட்டிகளை நீக்கு')}
+                                        </button>
+                                      )}
+                                    </td>
+                                  </tr>
+                                ) : filteredAstros.map((a) => {
+                                  const isAstroPlanExpired = Boolean(a.subscriptionExpiresAt && new Date(a.subscriptionExpiresAt).getTime() < Date.now());
+                                  const isAstroChecked = selectedAstroIds.includes(a.id);
+                                  return (
+                                    <tr
+                                      key={a.id}
+                                      className={isAstroChecked
+                                        ? 'bg-emerald-50/70 dark:bg-emerald-950/25 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                                        : 'hover:bg-amber-50/40 dark:hover:bg-stone-800/70'}
                                     >
-                                      <Eye className="w-3.5 h-3.5" />
-                                      <span>{tr('View', 'பார்க்க')}</span>
-                                    </button>
-                                    {isSuperAdmin && (
-                                      <button
-                                        type="button"
-                                        onClick={() => setPlanAssignTarget({ user: a, role: 'astrologer' })}
-                                        title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] cursor-pointer transition-colors"
-                                      >
-                                        <span>👑 {tr('Activate Plan', 'திட்டம் இயக்கு')}</span>
-                                      </button>
-                                    )}
-                                    {isSuperAdmin && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteAstrologer(a)}
-                                        title={tr('Delete Astrologer', 'ஜோதிடரை நீக்கு')}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-bold text-[11px] cursor-pointer transition-colors"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                        <span>{tr('Delete', 'நீக்கு')}</span>
-                                      </button>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                                      {isSuperAdmin && (
+                                        <td className="py-2.5 pl-2.5 pr-1.5">
+                                          <input
+                                            type="checkbox"
+                                            aria-label={`Select ${toEnglishName(a.name)}`}
+                                            checked={isAstroChecked}
+                                            onChange={() => toggleSelectAstroId(a.id)}
+                                            className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer align-middle"
+                                          />
+                                        </td>
+                                      )}
+                                      <td className="py-2.5 px-2.5">
+                                        <div
+                                          className="font-bold text-slate-900 dark:text-stone-100 notranslate"
+                                          data-no-translate="true"
+                                          translate="no"
+                                          title={a.name !== toEnglishName(a.name) ? `${toEnglishName(a.name)} (${a.name})` : a.name}
+                                        >
+                                          {toEnglishName(a.name)}
+                                        </div>
+                                        {a.subscriptionPlanName ? (
+                                          <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded border text-[9.5px] font-bold ${
+                                            isAstroPlanExpired
+                                              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/50'
+                                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+                                          }`}>
+                                            👑 {a.subscriptionPlanName}{isAstroPlanExpired ? ` (${tr('Expired', 'காலாவதி')})` : ''}
+                                          </span>
+                                        ) : (
+                                          <span className="inline-block mt-0.5 text-[9.5px] text-slate-400">No Active Plan</span>
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 px-2.5">
+                                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                          a.type === 'company'
+                                            ? 'bg-purple-50 dark:bg-purple-950/35 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-800/50'
+                                            : 'bg-indigo-50 dark:bg-indigo-950/35 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50'
+                                        }`}>
+                                          {a.type === 'company' ? 'Firm' : 'Individual'}
+                                        </span>
+                                      </td>
+                                      <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">{a.mobile}</td>
+                                      <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 max-w-[180px] truncate">{a.address}</td>
+                                      <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400">
+                                        {Array.isArray(a.specializations) ? a.specializations.join(', ') : a.specializations}
+                                      </td>
+                                      <td className="py-2.5 px-2.5 font-mono text-amber-900 dark:text-amber-300 font-bold">{a.referralCode}</td>
+                                      <td className="py-2.5 px-2.5 text-right font-black text-indigo-800 dark:text-indigo-300">
+                                        {a.referredClientsCount || 0}
+                                      </td>
+                                      <td className="py-2.5 px-2.5 text-right">
+                                        <div className="inline-flex items-center justify-end gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => setSelectedAstrologer(a)}
+                                            title={tr('View Astrologer Details', 'ஜோதிடர் விவரம் பார்க்க')}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] cursor-pointer transition-colors"
+                                          >
+                                            <Eye className="w-3.5 h-3.5" />
+                                            <span>{tr('View', 'பார்க்க')}</span>
+                                          </button>
+                                          {isSuperAdmin && (
+                                            <button
+                                              type="button"
+                                              onClick={() => setPlanAssignTarget({ user: a, role: 'astrologer' })}
+                                              title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
+                                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] cursor-pointer transition-colors"
+                                            >
+                                              <span>👑 {tr('Activate Plan', 'திட்டம் இயக்கு')}</span>
+                                            </button>
+                                          )}
+                                          {isSuperAdmin && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleDeleteAstrologer(a)}
+                                              title={tr('Delete Astrologer', 'ஜோதிடரை நீக்கு')}
+                                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-bold text-[11px] cursor-pointer transition-colors"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                              <span>{tr('Delete', 'நீக்கு')}</span>
+                                            </button>
+                                          )}
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </>
                 );
               })()}
@@ -4738,11 +4876,21 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
           {planAssignTarget && (
             <AdminPlanAssignModal
-              targetUser={planAssignTarget.user}
+              targetUser={planAssignTarget.user || null}
+              targetUsers={planAssignTarget.users || null}
               targetRole={planAssignTarget.role}
               onClose={() => setPlanAssignTarget(null)}
-              onAssigned={() => {
-                loadAllCompanyData();
+              onAssigned={(res) => {
+                if (res?.isBulk) {
+                  if (planAssignTarget.role === 'client') {
+                    setSelectedClientIds([]);
+                    if (res.message) setAssignFeedback({ type: 'success', text: res.message });
+                  } else if (planAssignTarget.role === 'astrologer') {
+                    setSelectedAstroIds([]);
+                    if (res.message) setAstroPlanFeedback({ type: 'success', text: res.message });
+                  }
+                }
+                loadAllCompanyData({ silent: true });
               }}
             />
           )}

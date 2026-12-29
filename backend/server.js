@@ -9859,7 +9859,7 @@ app.patch('/api/company/referral-commissions/:id', authenticate, (req, res) => {
   }
 });
 
-function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '', paymentOrderId = '', paidAmountInr = null }) {
+function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '', paymentOrderId = '', paidAmountInr = null, allowAdminOverride = false }) {
   ensureCouponsAndReferralConfig(db);
   const plans = ensureSubscriptionPlans(db);
   const plan = plans.find((p) => p.id === planId && isPlanOpenForNewSubscription(p));
@@ -9929,10 +9929,10 @@ function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '
     exp.setMonth(exp.getMonth() + 1);
   }
 
-  // Prevent re-activating the same Trial plan more than once per account
+  // Prevent self-service re-activation of the same Trial plan more than once per account (Super Admin manual/bulk allotment can override)
   if (plan.isTrial || plan.billingCycle === 'trial') {
     const usedTrials = Array.isArray(account.usedTrialPlanIds) ? account.usedTrialPlanIds : [];
-    if (usedTrials.includes(plan.id) && account.activePlanId !== plan.id) {
+    if (!allowAdminOverride && usedTrials.includes(plan.id) && account.activePlanId !== plan.id) {
       return { statusCode: 400, error: 'You have already used this trial plan.' };
     }
     if (!usedTrials.includes(plan.id)) {
@@ -10214,6 +10214,7 @@ app.post('/api/company/subscriptions/assign', authenticate, (req, res) => {
       planId,
       paymentOrderId: orderRef,
       paidAmountInr: amountNum,
+      allowAdminOverride: true,
     });
     if (subRes.error) {
       return res.status(subRes.statusCode || 400).json({ error: subRes.error });
@@ -10294,6 +10295,209 @@ app.post('/api/company/subscriptions/revoke', authenticate, (req, res) => {
     res.json({ success: true, message: 'Subscription plan revoked successfully' });
   } catch (err) {
     res.status(500).json({ error: 'Failed to revoke subscription plan: ' + err.message });
+  }
+});
+
+// Super Admin ONLY: Bulk Allot / Activate a subscription plan for multiple Clients, Astrologers, or Vendors
+app.post('/api/company/subscriptions/bulk-assign', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    const {
+      userIds,
+      userRole = 'client',
+      planId,
+      paymentMode = 'complimentary',
+      paidAmountInr = 0,
+      customDays = 0,
+      skipAlreadyActive = false,
+      note = '',
+    } = req.body || {};
+
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      return res.status(400).json({ error: 'Please select at least one account.' });
+    }
+    if (!planId) {
+      return res.status(400).json({ error: 'planId is required.' });
+    }
+
+    const uniqueUserIds = Array.from(new Set(userIds.map((x) => String(x || '').trim()).filter(Boolean)));
+    if (uniqueUserIds.length === 0) {
+      return res.status(400).json({ error: 'No valid account IDs provided.' });
+    }
+
+    const cleanRole = ['astrologer', 'client', 'vendor'].includes(userRole) ? userRole : 'client';
+    const plans = ensureSubscriptionPlans(db);
+    const plan = plans.find((p) => p.id === planId && isPlanOpenForNewSubscription(p));
+    if (!plan) {
+      return res.status(404).json({ error: 'Active subscription plan not found.' });
+    }
+    const roleAllowed = plan.targetRole === cleanRole || (cleanRole === 'client' && plan.targetRole === 'matrimony');
+    if (!roleAllowed) {
+      return res.status(403).json({ error: `This plan (${plan.name}) is for ${plan.targetRole} accounts.` });
+    }
+
+    const amountNum = paymentMode === 'complimentary' ? 0 : Math.max(0, Number(paidAmountInr) || 0);
+    const daysNum = Math.max(0, Number(customDays) || 0);
+    const cleanNote = String(note || '').trim().slice(0, 300);
+    const batchRef = `BULK-${String(paymentMode || 'complimentary').toUpperCase()}-${uuidv4().slice(0, 6).toUpperCase()}`;
+    const list = getUserCollectionByRole(db, cleanRole);
+    const nowMs = Date.now();
+
+    let activatedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    const failedDetails = [];
+    const notFoundIds = [];
+    const sampleNames = [];
+    let latestExpiresAt = null;
+
+    uniqueUserIds.forEach((uid, idx) => {
+      const account = list.find((u) => u.id === uid);
+      if (!account) {
+        notFoundIds.push(uid);
+        return;
+      }
+
+      const hasCurrentPlan = Boolean(account.activePlanId || account.subscriptionPlanName);
+      const isCurrentActive =
+        hasCurrentPlan &&
+        (!account.subscriptionExpiresAt || new Date(account.subscriptionExpiresAt).getTime() > nowMs);
+
+      if (skipAlreadyActive && isCurrentActive) {
+        skippedCount += 1;
+        return;
+      }
+
+      const subRes = activateSubscriptionInDb(db, {
+        userId: uid,
+        userRole: cleanRole,
+        planId,
+        paymentOrderId: `${batchRef}-${idx + 1}`,
+        paidAmountInr: amountNum,
+        allowAdminOverride: true,
+      });
+
+      if (subRes.error) {
+        failedCount += 1;
+        failedDetails.push({ userId: uid, name: account.name || account.mobile || uid, reason: subRes.error });
+        return;
+      }
+
+      if (daysNum > 0) {
+        const exp = new Date();
+        exp.setDate(exp.getDate() + daysNum);
+        account.subscriptionExpiresAt = exp.toISOString();
+      }
+      account.lastPaymentMode = paymentMode;
+      if (cleanNote) account.lastAdminAssignNote = cleanNote;
+      latestExpiresAt = account.subscriptionExpiresAt || latestExpiresAt;
+      activatedCount += 1;
+      if (sampleNames.length < 5) sampleNames.push(account.name || account.mobile || uid);
+    });
+
+    if (activatedCount > 0) {
+      logActivity({
+        actorId: admin.id,
+        actorName: admin.name || 'Super Admin',
+        actorRole: 'company',
+        action: 'admin_bulk_plan_assigned',
+        module: 'subscriptions',
+        severity: 'success',
+        targetId: plan.id,
+        summary: `Super Admin bulk-allotted "${plan.name}" to ${activatedCount} ${cleanRole}(s)${skippedCount > 0 ? ` (${skippedCount} skipped — already active)` : ''} • Mode: ${paymentMode} • ₹${amountNum}/user${sampleNames.length ? ` [${sampleNames.join(', ')}${activatedCount > sampleNames.length ? ', ...' : ''}]` : ''}${cleanNote ? ` • ${cleanNote}` : ''}`,
+      }, db);
+      writeDb(db);
+    }
+
+    const roleLabel = cleanRole === 'astrologer' ? 'astrologer(s)' : cleanRole === 'vendor' ? 'vendor(s)' : 'client(s)';
+    return res.json({
+      success: true,
+      message: activatedCount > 0
+        ? `Activated "${plan.name}" for ${activatedCount} ${roleLabel}${skippedCount > 0 ? ` (${skippedCount} skipped — already active)` : ''}${failedCount > 0 ? ` (${failedCount} failed)` : ''}.`
+        : failedCount > 0
+          ? `Could not activate "${plan.name}" for ${failedCount} ${roleLabel}${skippedCount > 0 ? ` (${skippedCount} skipped — already active)` : ''}: ${failedDetails[0]?.reason || 'Activation failed'}`
+          : skippedCount > 0
+            ? `No plans allotted — all ${skippedCount} selected ${roleLabel} already have an active plan.`
+            : 'No matching accounts were updated.',
+      planName: plan.name,
+      activePlanId: plan.id,
+      batchRef,
+      orderRef: batchRef,
+      activatedCount,
+      skippedCount,
+      failedCount,
+      failedDetails,
+      notFoundIds,
+      subscriptionExpiresAt: latestExpiresAt,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to bulk allot subscription plan: ' + err.message });
+  }
+});
+
+// Super Admin ONLY: Bulk Revoke active subscription plans from multiple accounts
+app.post('/api/company/subscriptions/bulk-revoke', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    const { userIds, userRole = 'client', note = '' } = req.body || {};
+
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      return res.status(400).json({ error: 'Please select at least one account.' });
+    }
+    const uniqueUserIds = Array.from(new Set(userIds.map((x) => String(x || '').trim()).filter(Boolean)));
+    const cleanRole = ['astrologer', 'client', 'vendor'].includes(userRole) ? userRole : 'client';
+    const list = getUserCollectionByRole(db, cleanRole);
+    const cleanNote = String(note || '').trim().slice(0, 300);
+
+    let revokedCount = 0;
+    let alreadyInactiveCount = 0;
+    const sampleNames = [];
+
+    for (const uid of uniqueUserIds) {
+      const account = list.find((u) => u.id === uid);
+      if (!account) continue;
+      if (!account.activePlanId && !account.subscriptionPlanName) {
+        alreadyInactiveCount += 1;
+        continue;
+      }
+      account.activePlanId = null;
+      account.subscriptionPlanName = '';
+      account.subscriptionExpiresAt = null;
+      account.subscriptionStartedAt = null;
+      if (cleanRole === 'client') account.isMatchmakingSubscribed = false;
+      revokedCount += 1;
+      if (sampleNames.length < 5) sampleNames.push(account.name || account.mobile || uid);
+    }
+
+    if (revokedCount > 0) {
+      logActivity({
+        actorId: admin.id,
+        actorName: admin.name || 'Super Admin',
+        actorRole: 'company',
+        action: 'admin_bulk_plan_revoked',
+        module: 'subscriptions',
+        severity: 'warning',
+        targetId: cleanRole,
+        summary: `Super Admin bulk-revoked active plans from ${revokedCount} ${cleanRole}(s)${sampleNames.length ? ` [${sampleNames.join(', ')}${revokedCount > sampleNames.length ? ', ...' : ''}]` : ''}${cleanNote ? ` • ${cleanNote}` : ''}`,
+      }, db);
+      writeDb(db);
+    }
+
+    const roleLabel = cleanRole === 'astrologer' ? 'astrologer(s)' : cleanRole === 'vendor' ? 'vendor(s)' : 'client(s)';
+    return res.json({
+      success: true,
+      message: revokedCount > 0
+        ? `Revoked subscription plans from ${revokedCount} ${roleLabel}${alreadyInactiveCount > 0 ? ` (${alreadyInactiveCount} already had no active plan)` : ''}.`
+        : `None of the selected ${roleLabel} had an active plan to revoke.`,
+      revokedCount,
+      alreadyInactiveCount,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to bulk revoke subscription plans: ' + err.message });
   }
 });
 

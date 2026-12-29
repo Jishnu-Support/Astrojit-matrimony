@@ -351,6 +351,8 @@ export const API = {
   deleteSubscriptionPlan: (id) => apiRequest(`/company/subscription-plans/${id}`, 'DELETE'),
   assignCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/assign', 'POST', data),
   revokeCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/revoke', 'POST', data),
+  bulkAssignCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/bulk-assign', 'POST', data),
+  bulkRevokeCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/bulk-revoke', 'POST', data),
   getActiveFestivalGreetings: (audience = 'all') =>
     apiRequest(`/festival-greetings/active?audience=${encodeURIComponent(audience)}`, 'GET'),
   getCompanyFestivalGreetings: () => apiRequest('/company/festival-greetings', 'GET'),
