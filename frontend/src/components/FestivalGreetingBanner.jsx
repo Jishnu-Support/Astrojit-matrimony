@@ -98,8 +98,14 @@ export default function FestivalGreetingBanner({ audience = 'all', compact = fal
             }`}
           >
             {/* Subtle festive ambient shimmer */}
-            <div className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-amber-300/15 blur-2xl" />
-            <div className="pointer-events-none absolute -left-8 -bottom-10 w-32 h-32 rounded-full bg-amber-200/10 blur-2xl" />
+            <div
+              className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full"
+              style={{ background: 'radial-gradient(circle, rgba(252,211,77,0.18) 0%, transparent 70%)' }}
+            />
+            <div
+              className="pointer-events-none absolute -left-8 -bottom-10 w-32 h-32 rounded-full"
+              style={{ background: 'radial-gradient(circle, rgba(253,230,138,0.14) 0%, transparent 70%)' }}
+            />
 
             <div className="relative z-10 flex items-center gap-3 sm:gap-4">
               {/* Optional Poster Thumbnail or Festive Emoji Medallion */}

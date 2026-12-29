@@ -2889,17 +2889,22 @@ export default function VastuFloorPlanDrawing({
     const url = URL.createObjectURL(svgBlob);
     const img = new Image();
     img.onload = () => {
-      const scale = 2.5;
+      // Cap canvas pixel area <= 12M pixels so iOS Safari (16.7M limit) and Android Chrome never return blank PNGs or OOM
+      const maxPixels = 12_000_000;
+      const safeScale = Math.min(2.5, Math.sqrt(maxPixels / Math.max(1, svgW * svgH)));
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(svgW * scale);
-      canvas.height = Math.round(svgH * scale);
+      canvas.width = Math.round(svgW * safeScale);
+      canvas.height = Math.round(svgH * safeScale);
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#FFFDF8';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(url);
+      const dataUrl = canvas.toDataURL('image/png');
+      canvas.width = 0;
+      canvas.height = 0;
       const a = document.createElement('a');
-      a.href = canvas.toDataURL('image/png');
+      a.href = dataUrl;
       a.download = `${String(clientName || 'Astrojit').replace(/\s+/g, '_')}_Vastu_Blueprint_${nFt}x${eFt}.png`;
       a.click();
     };

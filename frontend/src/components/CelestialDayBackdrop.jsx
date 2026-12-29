@@ -27,14 +27,14 @@ export default function CelestialDayBackdrop({ sunLeftPct = 65 }) {
         }}
       />
 
-      {/* Solar Halo Behind Live Sun Position */}
+      {/* Solar Halo Behind Live Sun Position (pure radial gradient — zero blur-2xl GPU texture overhead) */}
       <div
-        className="absolute -bottom-4 w-72 h-40 rounded-full blur-2xl opacity-70"
+        className="absolute -bottom-6 w-80 h-44 rounded-full opacity-75"
         style={{
           left: `${sunLeftPct}%`,
           transform: 'translateX(-50%)',
           background:
-            'radial-gradient(circle, rgba(255,251,214,0.92) 0%, rgba(253,224,71,0.35) 55%, transparent 80%)',
+            'radial-gradient(circle, rgba(255,251,214,0.88) 0%, rgba(253,224,71,0.34) 45%, transparent 74%)',
         }}
       />
 

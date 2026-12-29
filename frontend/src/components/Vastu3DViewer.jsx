@@ -35,6 +35,46 @@ import {
   normalizeWallSpecs,
   computeOuterWallDesignDims,
 } from '../utils/vastuWallEngine';
+import { isConstrainedMobileBrowser } from '../utils/mobilePerf';
+
+// Recursively release Three.js GPU geometries, materials & CanvasTextures to prevent WebGL VRAM leaks on iOS/Android/Desktop
+function disposeThreeSubtree(root) {
+  if (!root) return;
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+  const texKeys = ['map', 'alphaMap', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'lightMap'];
+
+  root.traverse((obj) => {
+    if (obj.geometry) geometries.add(obj.geometry);
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((m) => {
+        if (!m) return;
+        materials.add(m);
+        texKeys.forEach((k) => {
+          if (m[k] && typeof m[k].dispose === 'function') textures.add(m[k]);
+        });
+      });
+    }
+  });
+
+  textures.forEach((t) => {
+    try {
+      if (t.image && t.image instanceof HTMLCanvasElement) {
+        t.image.width = 0;
+        t.image.height = 0;
+      }
+      t.dispose();
+    } catch {}
+  });
+  materials.forEach((m) => {
+    try { m.dispose(); } catch {}
+  });
+  geometries.forEach((g) => {
+    try { g.dispose(); } catch {}
+  });
+}
 
 const SWATCHES_3D = [
   { color: '#FFFFFF', border: '#64748B', wall: '#FFFFFF' },
@@ -454,14 +494,31 @@ export default function Vastu3DViewer({
     camera.position.set(maxDim * 0.92, maxDim * 0.78, maxDim * 0.92);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    const isMobileLite = isConstrainedMobileBrowser();
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isMobileLite,
+        preserveDrawingBuffer: !isMobileLite,
+        powerPreference: isMobileLite ? 'default' : 'high-performance',
+      });
+    } catch {
+      return undefined;
+    }
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileLite ? 1.25 : 2));
+    renderer.shadowMap.enabled = !isMobileLite;
+    if (!isMobileLite) {
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     rendererRef.current = renderer;
+
+    const onContextLost = (e) => {
+      e.preventDefault();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
 
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
@@ -669,7 +726,12 @@ export default function Vastu3DViewer({
     window.addEventListener('resize', onResize);
 
     let animId = 0;
+    let isDisposed = false;
     const animate = () => {
+      if (isDisposed || document.hidden) {
+        animId = 0;
+        return;
+      }
       animId = requestAnimationFrame(animate);
       controls.autoRotate = autoSpinRef.current;
       controls.autoRotateSpeed = 1.6;
@@ -680,16 +742,44 @@ export default function Vastu3DViewer({
       });
       renderer.render(scene, camera);
     };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (animId) {
+          cancelAnimationFrame(animId);
+          animId = 0;
+        }
+      } else if (!isDisposed && !animId) {
+        animate();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     animate();
 
     return () => {
-      cancelAnimationFrame(animId);
+      isDisposed = true;
+      if (animId) cancelAnimationFrame(animId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost, false);
+      while (scene.children.length > 0) {
+        const child = scene.children[0];
+        disposeThreeSubtree(child);
+        scene.remove(child);
+      }
+      roomMeshesRef.current = [];
+      fanRefs.current = [];
       controls.dispose();
       renderer.dispose();
+      try {
+        renderer.forceContextLoss?.();
+      } catch {}
+      renderer.domElement.width = 0;
+      renderer.domElement.height = 0;
+      rendererRef.current = null;
+      sceneRef.current = null;
     };
   }, []);
 
@@ -697,10 +787,13 @@ export default function Vastu3DViewer({
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene || !plan) return;
+    const isMobileLite = isConstrainedMobileBrowser();
 
-    // Clear previous scene objects
+    // Clear and dispose previous scene GPU geometries, materials & procedural textures
     while (scene.children.length > 0) {
-      scene.remove(scene.children[0]);
+      const child = scene.children[0];
+      disposeThreeSubtree(child);
+      scene.remove(child);
     }
     roomMeshesRef.current = [];
     fanRefs.current = [];
@@ -714,7 +807,7 @@ export default function Vastu3DViewer({
       controlsRef.current.maxDistance = Math.max(160, maxPlotSpan * 3.8);
     }
 
-    // Realistic 3-Point Architectural Lighting + Soft Shadows
+    // Realistic 3-Point Architectural Lighting + Soft Shadows (Shadows disabled on constrained mobile GPUs to stay within iOS/Android VRAM budgets)
     const hemi = new THREE.HemisphereLight(
       lightMode === 'night' ? 0x334155 : lightMode === 'sunset' ? 0xffedd5 : 0xf0f9ff,
       lightMode === 'night' ? 0x0f172a : 0x8d7b68,
@@ -727,17 +820,19 @@ export default function Vastu3DViewer({
       lightMode === 'night' ? 0.45 : lightMode === 'sunset' ? 1.55 : 1.45
     );
     sunLight.position.set(lightMode === 'sunset' ? -45 : 38, lightMode === 'sunset' ? 24 : 52, 32);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 2048;
-    sunLight.shadow.mapSize.height = 2048;
-    sunLight.shadow.camera.near = 5;
-    sunLight.shadow.camera.far = Math.max(160, maxPlotSpan * 3.5);
-    const dShadow = Math.max(plotW, plotH) * 0.85;
-    sunLight.shadow.camera.left = -dShadow;
-    sunLight.shadow.camera.right = dShadow;
-    sunLight.shadow.camera.top = dShadow;
-    sunLight.shadow.camera.bottom = -dShadow;
-    sunLight.shadow.bias = -0.0005;
+    if (!isMobileLite) {
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 5;
+      sunLight.shadow.camera.far = Math.max(160, maxPlotSpan * 3.5);
+      const dShadow = Math.max(plotW, plotH) * 0.85;
+      sunLight.shadow.camera.left = -dShadow;
+      sunLight.shadow.camera.right = dShadow;
+      sunLight.shadow.camera.top = dShadow;
+      sunLight.shadow.camera.bottom = -dShadow;
+      sunLight.shadow.bias = -0.0005;
+    }
     scene.add(sunLight);
 
     // Procedural PBR Textures

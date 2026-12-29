@@ -182,14 +182,12 @@ export default function DawnSkyBackdrop() {
         }}
       />
 
-      {/* Very soft sunrise sunbeams */}
+      {/* Soft sunrise warm glow (replaces GPU-heavy 110vmax masked spinning conic-gradient that crashes WebKit/Safari) */}
       <div
-        className="absolute -top-1/4 -left-1/4 w-[110vmax] h-[110vmax] opacity-40 animate-[spin_140s_linear_infinite]"
+        className="absolute inset-0 opacity-55"
         style={{
           background:
-            'conic-gradient(from 110deg at 36% 36%, transparent 0deg, rgba(251,191,36,0.10) 14deg, transparent 32deg, rgba(251,146,60,0.07) 48deg, transparent 68deg, rgba(253,224,71,0.09) 90deg, transparent 115deg, rgba(251,191,36,0.06) 150deg, transparent 185deg, rgba(253,186,116,0.08) 230deg, transparent 270deg, rgba(251,191,36,0.07) 320deg, transparent 360deg)',
-          maskImage: 'radial-gradient(circle at 36% 36%, black 0%, transparent 65%)',
-          WebkitMaskImage: 'radial-gradient(circle at 36% 36%, black 0%, transparent 65%)',
+            'radial-gradient(circle at 26% 20%, rgba(251,191,36,0.18) 0%, rgba(251,146,60,0.08) 32%, transparent 62%)',
         }}
       />
 
@@ -201,7 +199,9 @@ export default function DawnSkyBackdrop() {
             ref={(el) => { avatarRefs.current[idx] = el; }}
             src={av.src}
             alt=""
-            className="absolute select-none will-change-transform opacity-[0.26]"
+            loading="lazy"
+            decoding="async"
+            className="absolute select-none opacity-[0.26]"
             style={{
               left: `${av.x}%`,
               top: `${av.y}%`,

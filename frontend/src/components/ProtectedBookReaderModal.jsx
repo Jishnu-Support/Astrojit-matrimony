@@ -5,6 +5,7 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ShieldAlert, Lock, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
+import { isConstrainedMobileBrowser } from '../utils/mobilePerf';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -13,14 +14,19 @@ export default function ProtectedBookReaderModal({ book, onClose }) {
   const { lang } = useLang();
   const isTa = lang === 'ta';
   const tr = (en, ta) => (isTa ? ta : en);
+  const isMobileLite = isConstrainedMobileBrowser();
+  const maxScale = isMobileLite ? 1.75 : 2.2;
 
   const canvasRef = useRef(null);
   const renderTaskRef = useRef(null);
+  const loadedDocRef = useRef(null);
 
   const [pdfDoc, setPdfDoc] = useState(null);
   const [pageNum, setPageNum] = useState(1);
   const [numPages, setNumPages] = useState(0);
-  const [scale, setScale] = useState(1.25);
+  const [scale, setScale] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 0.9 : 1.25
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [shieldActive, setShieldActive] = useState(false);
@@ -29,15 +35,23 @@ export default function ProtectedBookReaderModal({ book, onClose }) {
   useEffect(() => {
     if (!book?.id) return;
     let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setError('');
     setPdfDoc(null);
     setPageNum(1);
 
+    // Destroy any previously loaded PDF document before allocating a new one
+    if (loadedDocRef.current) {
+      loadedDocRef.current.destroy?.().catch(() => {});
+      loadedDocRef.current = null;
+    }
+
     const token = localStorage.getItem('astrojit_token');
     fetch(`/api/library/books/${encodeURIComponent(book.id)}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       cache: 'no-store',
+      signal: controller.signal,
     })
       .then((res) => {
         if (!res.ok) throw new Error(res.status === 401 ? 'Please sign in to read portal books.' : `Failed to load book (${res.status})`);
@@ -53,19 +67,36 @@ export default function ProtectedBookReaderModal({ book, onClose }) {
         }).promise
       )
       .then((doc) => {
-        if (cancelled) return;
+        if (cancelled) {
+          doc.destroy?.().catch(() => {});
+          return;
+        }
+        loadedDocRef.current = doc;
         setPdfDoc(doc);
         setNumPages(doc.numPages);
         setLoading(false);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled || err?.name === 'AbortError') return;
         setError(err.message || 'Unable to open protected book.');
         setLoading(false);
       });
 
     return () => {
       cancelled = true;
+      controller.abort();
+      if (renderTaskRef.current) {
+        try { renderTaskRef.current.cancel(); } catch {}
+        renderTaskRef.current = null;
+      }
+      if (loadedDocRef.current) {
+        loadedDocRef.current.destroy?.().catch(() => {});
+        loadedDocRef.current = null;
+      }
+      if (canvasRef.current) {
+        canvasRef.current.width = 0;
+        canvasRef.current.height = 0;
+      }
     };
   }, [book?.id]);
 
@@ -170,7 +201,9 @@ export default function ProtectedBookReaderModal({ book, onClose }) {
       onContextMenu={(e) => e.preventDefault()}
       onCopy={(e) => e.preventDefault()}
       onDragStart={(e) => e.preventDefault()}
-      onMouseLeave={() => setShieldActive(true)}
+      onMouseLeave={() => {
+        if (!isMobileLite) setShieldActive(true);
+      }}
     >
       <style>{`@media print { body * { display: none !important; } }`}</style>
 
@@ -204,7 +237,7 @@ export default function ProtectedBookReaderModal({ book, onClose }) {
               <span className="text-xs font-mono text-stone-300 w-12 text-center">{Math.round(scale * 100)}%</span>
               <button
                 type="button"
-                onClick={() => setScale((s) => Math.min(2.2, Number((s + 0.15).toFixed(2))))}
+                onClick={() => setScale((s) => Math.min(maxScale, Number((s + 0.15).toFixed(2))))}
                 className="p-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 cursor-pointer"
                 title={tr('Zoom In', 'பெரிதாக்கு')}
               >

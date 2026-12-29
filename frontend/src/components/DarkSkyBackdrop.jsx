@@ -187,7 +187,12 @@ export default function DarkSkyBackdrop() {
     let nextMeteorAt = Date.now() + 3500;
 
     let tick = 0;
+    let isCleanedUp = false;
     const drawFrame = () => {
+      if (isCleanedUp || document.hidden) {
+        rafId = null;
+        return;
+      }
       tick++;
       ctx.clearRect(0, 0, width, height);
       const boost = starBoostRef.current;
@@ -283,11 +288,26 @@ export default function DarkSkyBackdrop() {
       }
     };
 
+    const onVisChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      } else if (!prefersReducedMotion && !isCleanedUp && !rafId) {
+        rafId = requestAnimationFrame(drawFrame);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
     drawFrame();
 
     return () => {
+      isCleanedUp = true;
+      document.removeEventListener('visibilitychange', onVisChange);
       window.removeEventListener('resize', resize);
       if (rafId) cancelAnimationFrame(rafId);
+      canvas.width = 0;
+      canvas.height = 0;
     };
   }, [isDark, isMobileLite]);
 

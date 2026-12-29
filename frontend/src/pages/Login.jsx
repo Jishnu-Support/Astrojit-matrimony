@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import {
   User,
@@ -60,6 +60,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   const [activeModuleCat, setActiveModuleCat] = useState('all');
   const pageRef = useRef(null);
   const lenisRef = useRef(null);
+  const isMobileLite = isConstrainedMobileBrowser();
 
   // Lenis Smooth Scroll + GSAP ScrollTrigger Choreography
   useEffect(() => {
@@ -792,6 +793,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   const activeRoleCtx = roleContext[selectedRole] || roleContext.astrologer;
 
   return (
+    <MotionConfig reducedMotion={isMobileLite ? 'always' : 'user'}>
     <div ref={pageRef} className="w-full relative z-10">
       {/* Festival Greeting Banner on Login / Home Screen */}
       <div className="mb-3 sm:mb-4">
@@ -947,7 +949,9 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
             {/* Brand Header with 3D Celestial Aura */}
             <div className="text-center space-y-1 flex flex-col items-center">
               <div className="relative group transition-all duration-300 hover:scale-[1.02]">
-                <div className="absolute -inset-3 bg-gradient-to-r from-amber-500/15 via-yellow-500/20 to-amber-600/15 rounded-full blur-xl opacity-80 group-hover:opacity-100 transition duration-700 pointer-events-none" />
+                {!isMobileLite && (
+                  <div className="absolute -inset-3 bg-gradient-to-r from-amber-500/15 via-yellow-500/20 to-amber-600/15 rounded-full blur-xl opacity-80 group-hover:opacity-100 transition duration-700 pointer-events-none" />
+                )}
                 <Logo size="sm" showTagline={false} className="relative z-10 drop-shadow-md" />
               </div>
               <h2 className="text-xs sm:text-sm font-bold tracking-tight text-slate-800 dark:text-stone-100 drop-shadow-xs">
@@ -1992,5 +1996,6 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
 
       {legalTab && <LegalPolicyModal initialTab={legalTab} roleScope={selectedRole} onClose={() => setLegalTab(null)} />}
     </div>
+    </MotionConfig>
   );
 }

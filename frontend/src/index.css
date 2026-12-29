@@ -2,13 +2,19 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
   body {
     background-color: #FBF8F1;
     color: #1E293B;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
     min-height: 100vh;
+    min-height: 100dvh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
   }
   html.dark body {
     background-color: #030816;
@@ -128,8 +134,10 @@ html[lang="kn"] aside button {
   }
 }
 
-/* iOS / touch mobile GPUs allocate large offscreen Metal backing textures for every backdrop-filter layer.
-   Disable backdrop-filter blur compositing on touch-primary devices (iPhone, iPad, Android) to prevent Safari WebContent OOM crashes. */
+/* iOS / touch mobile GPUs allocate large offscreen Metal backing textures for every backdrop-filter & large blur layer.
+   In Tailwind v4, LightningCSS can strip unprefixed backdrop-filter if ordered before -webkit-backdrop-filter,
+   so we override BOTH Tailwind's --tw-backdrop-blur variable AND -webkit-backdrop-filter / backdrop-filter
+   (in standard prefix-first order) for both touch media queries and JS-detected html.astrojit-mobile-lite. */
 @media screen and (hover: none) and (pointer: coarse) {
   html.dark [class*="dark:bg-[#251E1A]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
   html.dark [class*="dark:bg-[#201A17]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
@@ -140,13 +148,46 @@ html[lang="kn"] aside button {
   html.dark [class*="dark:bg-[#181412]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
   html.dark [class*="dark:bg-[#14100E]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page) {
     background-color: rgba(8, 15, 38, 0.94) !important;
-    backdrop-filter: none !important;
+    --tw-backdrop-blur: initial !important;
     -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
   [class*="backdrop-blur"] {
-    backdrop-filter: none !important;
+    --tw-backdrop-blur: initial !important;
     -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
+  [class*="blur-xl"],
+  [class*="blur-2xl"],
+  [class*="blur-3xl"] {
+    --tw-blur: initial !important;
+    filter: none !important;
+  }
+}
+
+html.astrojit-mobile-lite [class*="backdrop-blur"] {
+  --tw-backdrop-blur: initial !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.astrojit-mobile-lite [class*="blur-xl"],
+html.astrojit-mobile-lite [class*="blur-2xl"],
+html.astrojit-mobile-lite [class*="blur-3xl"] {
+  --tw-blur: initial !important;
+  filter: none !important;
+}
+html.astrojit-mobile-lite.dark [class*="dark:bg-[#251E1A]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+html.astrojit-mobile-lite.dark [class*="dark:bg-[#201A17]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+html.astrojit-mobile-lite.dark [class*="dark:bg-[#201A16]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+html.astrojit-mobile-lite.dark [class*="dark:bg-[#1F1815]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+html.astrojit-mobile-lite.dark [class*="dark:bg-[#1E1815]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+html.astrojit-mobile-lite.dark [class*="dark:bg-[#1C1613]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+html.astrojit-mobile-lite.dark [class*="dark:bg-[#181412]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page),
+html.astrojit-mobile-lite.dark [class*="dark:bg-[#14100E]"]:not(.print-page):not(.one-page-sheet):not(.a4-booklet-sheet):not(.a5-booklet-sheet):not(#astrojit-horoscope-1page) {
+  background-color: rgba(8, 15, 38, 0.94) !important;
+  --tw-backdrop-blur: initial !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /* Clean, universal print rules */
