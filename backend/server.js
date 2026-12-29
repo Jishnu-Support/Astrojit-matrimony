@@ -13,7 +13,7 @@ const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
-const { readDb, writeDb, getPgStatus, initDb } = require('./db');
+const { readDb, writeDb, getPgStatus, initDb, dbReadyPromise } = require('./db');
 const { getDailyPanchangam, calculateKundliMatch, calculateTamilPoruthams, evaluateChevvaiDosha, findMatchingNakshatrasForHoroscope } = require('./astroEngine');
 const {
   searchWorldCities,
@@ -74,6 +74,17 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json({ limit: '10mb' }));
+
+// Ensure PostgreSQL hydration completes before serving data-dependent /api/* requests on cold deploy startup
+let dbHydrated = false;
+Promise.resolve(dbReadyPromise).finally(() => { dbHydrated = true; });
+app.use('/api', (req, res, next) => {
+  if (dbHydrated || req.path === '/health' || req.path === '/version') return next();
+  Promise.race([
+    dbReadyPromise,
+    new Promise((resolve) => setTimeout(resolve, 10000)),
+  ]).finally(() => next());
+});
 
 // Lightweight async gzip compression for /api/* JSON payloads (> 1 KB) — cuts mobile 4G response sizes by ~75-85%
 const apiZlib = require('zlib');
@@ -257,6 +268,99 @@ function generateToken(user, role) {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
 }
 
+function buildAstrologerPublicBranding(astro) {
+  if (!astro) return null;
+  const ph = astro.pagerHeader && typeof astro.pagerHeader === 'object' ? astro.pagerHeader : {};
+  const mergedPagerHeader = {
+    invocation: ph.invocation || astro.invocation || '',
+    line1: ph.line1 || astro.brandLine1 || '',
+    line2: ph.line2 || astro.brandLine2 || '',
+    address1: ph.address1 || astro.address1 || '',
+    address2: ph.address2 || astro.address2 || '',
+    phoneEmail: ph.phoneEmail || astro.phoneEmail || '',
+    astrologerLogo: ph.astrologerLogo || astro.astrologerLogo || '',
+  };
+  const hasAnyPagerHeader = Boolean(
+    mergedPagerHeader.invocation ||
+    mergedPagerHeader.line1 ||
+    mergedPagerHeader.line2 ||
+    mergedPagerHeader.address1 ||
+    mergedPagerHeader.address2 ||
+    mergedPagerHeader.phoneEmail ||
+    mergedPagerHeader.astrologerLogo
+  );
+  return {
+    id: astro.id,
+    name: astro.name || '',
+    mobile: astro.mobile || '',
+    phone: astro.phone || astro.mobile || '',
+    email: astro.email || '',
+    city: astro.city || '',
+    state: astro.state || '',
+    address: astro.officeAddress || astro.address || '',
+    qualification: astro.qualification || astro.specialization || '',
+    referralCode: astro.referralCode || '',
+    pagerHeader: hasAnyPagerHeader ? mergedPagerHeader : null,
+  };
+}
+
+// Resolve authenticated astrologer safely: match exact id FIRST, then normalized mobile, then referralCode
+function findAstrologerForUser(db, reqUser) {
+  const list = Array.isArray(db?.astrologers) ? db.astrologers : [];
+  if (!reqUser) return null;
+  if (reqUser.id) {
+    const byId = list.find((a) => a && String(a.id) === String(reqUser.id));
+    if (byId) return byId;
+  }
+  const reqMob = clean10DigitMobile(reqUser.mobile || '');
+  if (reqMob) {
+    const byMob = list.find((a) => a && (a.mobile === reqUser.mobile || clean10DigitMobile(a.mobile) === reqMob));
+    if (byMob) return byMob;
+  }
+  if (reqUser.referralCode) {
+    const targetCode = String(reqUser.referralCode).trim().toUpperCase();
+    const byCode = list.find((a) => a?.referralCode && String(a.referralCode).trim().toUpperCase() === targetCode);
+    if (byCode) return byCode;
+  }
+  return null;
+}
+
+// Canonical client-to-astrologer ownership check (strictly aligned with Admin's buildReferredAstrologerInfo)
+function isClientOwnedByAstrologer(c, astro) {
+  if (!c || !astro) return false;
+  const astroIdStr = astro.id != null ? String(astro.id).trim() : '';
+  if (astroIdStr) {
+    const idMatches = [
+      c.registeredByAstrologerId,
+      c.referredByAstrologerId,
+      c.defaultAstrologerId,
+      c.astrologerId,
+    ].some((id) => id != null && String(id).trim() === astroIdStr);
+    if (idMatches) return true;
+  }
+  const astroCode = String(astro.referralCode || '').trim().toUpperCase();
+  if (astroCode && astroCode !== 'JIT' && astroCode !== 'ASTROJIT' && astroCode !== 'NONE') {
+    const codeMatches = [
+      c.astrologerReferralCode,
+      c.referredByCode,
+      c.referralCode,
+    ].some((code) => code && String(code).trim().toUpperCase() === astroCode);
+    if (codeMatches) return true;
+  }
+  return false;
+}
+
+// Strip passwordHash and any oversized data-URL / binary blobs (>64KB) from list rows so 150+ client payloads stay <50KB
+function sanitizeClientForList(client) {
+  const out = {};
+  for (const [k, v] of Object.entries(client || {})) {
+    if (k === 'passwordHash' || k === 'referredAstrologer' || k === 'pagerHeader') continue;
+    if (typeof v === 'string' && v.length > 65536 && v.startsWith('data:')) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 // Resolve a client's referred astrologer (for personalized letterhead branding).
 // Returns null if the client has no astrologer referral (or only generic/company codes),
 // so the frontend cleanly falls back to the official Astrojit default letterhead.
@@ -275,50 +379,19 @@ function buildReferredAstrologerInfo(db, client) {
     client.registeredByAstrologerId,
     client.defaultAstrologerId,
     client.astrologerId,
-  ].filter((id) => id && id !== 'admin-jit');
+  ]
+    .map((id) => (id != null ? String(id).trim() : ''))
+    .filter((id) => id && id !== 'admin-jit');
 
   const refAstro = (db.astrologers || []).find(
     (a) =>
-      (astroIdCandidates.length > 0 && astroIdCandidates.includes(a.id)) ||
+      (astroIdCandidates.length > 0 && astroIdCandidates.includes(String(a.id || '').trim())) ||
       (codeCandidates.length > 0 &&
         a.referralCode &&
         codeCandidates.includes(String(a.referralCode).trim().toUpperCase()))
   );
   if (!refAstro) return null;
-
-  const ph = refAstro.pagerHeader && typeof refAstro.pagerHeader === 'object' ? refAstro.pagerHeader : {};
-  const mergedPagerHeader = {
-    invocation: ph.invocation || refAstro.invocation || '',
-    line1: ph.line1 || refAstro.brandLine1 || '',
-    line2: ph.line2 || refAstro.brandLine2 || '',
-    address1: ph.address1 || refAstro.address1 || '',
-    address2: ph.address2 || refAstro.address2 || '',
-    phoneEmail: ph.phoneEmail || refAstro.phoneEmail || '',
-    astrologerLogo: ph.astrologerLogo || refAstro.astrologerLogo || '',
-  };
-  const hasAnyPagerHeader = Boolean(
-    mergedPagerHeader.invocation ||
-    mergedPagerHeader.line1 ||
-    mergedPagerHeader.line2 ||
-    mergedPagerHeader.address1 ||
-    mergedPagerHeader.address2 ||
-    mergedPagerHeader.phoneEmail ||
-    mergedPagerHeader.astrologerLogo
-  );
-
-  return {
-    id: refAstro.id,
-    name: refAstro.name || '',
-    mobile: refAstro.mobile || '',
-    phone: refAstro.phone || refAstro.mobile || '',
-    email: refAstro.email || '',
-    city: refAstro.city || '',
-    state: refAstro.state || '',
-    address: refAstro.officeAddress || refAstro.address || '',
-    qualification: refAstro.qualification || refAstro.specialization || '',
-    referralCode: refAstro.referralCode || '',
-    pagerHeader: hasAnyPagerHeader ? mergedPagerHeader : null,
-  };
+  return buildAstrologerPublicBranding(refAstro);
 }
 
 // Middleware to authenticate JWT
@@ -2926,16 +2999,7 @@ app.delete('/api/astrologer/client/:clientId', authenticate, (req, res) => {
     }
 
     const target = db.clients[targetIdx];
-    const isOwned =
-      req.user.role === 'company' ||
-      (astro && (
-        target.registeredByAstrologerId === astro.id ||
-        target.referredByAstrologerId === astro.id ||
-        target.defaultAstrologerId === astro.id ||
-        (astro.referralCode &&
-          target.astrologerReferralCode &&
-          target.astrologerReferralCode.toUpperCase() === astro.referralCode.toUpperCase())
-      ));
+    const isOwned = req.user.role === 'company' || isClientOwnedByAstrologer(target, astro);
 
     if (!isOwned) {
       return res.status(403).json({ error: 'You can only delete clients registered with your referral code.' });
@@ -3244,15 +3308,16 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
 
     const db = readDb();
     const isAstrologer = req.user && req.user.role === 'astrologer';
-    const currentAstro = isAstrologer
-      ? (db.astrologers || []).find((a) => a.id === req.user.id || a.mobile === req.user.mobile)
-      : null;
+    const currentAstro = isAstrologer ? findAstrologerForUser(db, req.user) : null;
 
     // Global Client ID lookup: if searching specifically by Client ID (CLI-XXXXXX),
     // display that particular client's details irrespective of which astrologer owns them.
     const compactQuery = rawQuery.replace(/[\s-]+/g, '').toLowerCase();
     const isClientIdQuery = /^cli\d{2,}$/i.test(compactQuery);
 
+    // Deduplicate referredAstrologer branding (including base64 logo) once per unique astrologer
+    // instead of copying it onto every single matching client row (prevents 50-200MB search responses!).
+    const astrologersById = {};
     const matchedClients = (db.clients || [])
       .filter((c) => {
         const cc = (c.clientCode || '').toLowerCase();
@@ -3265,14 +3330,7 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
         // DATA PRIVACY: For non-Client-ID searches (name, mobile, DOB, place),
         // ONLY return clients belonging to this astrologer!
         if (isAstrologer && currentAstro) {
-          const isOwnClient =
-            c.registeredByAstrologerId === currentAstro.id ||
-            c.referredByAstrologerId === currentAstro.id ||
-            c.defaultAstrologerId === currentAstro.id ||
-            (currentAstro.referralCode &&
-              c.astrologerReferralCode &&
-              c.astrologerReferralCode.toUpperCase() === currentAstro.referralCode.toUpperCase());
-          if (!isOwnClient) return false;
+          if (!isClientOwnedByAstrologer(c, currentAstro)) return false;
         }
         const m = (c.mobile || '').toLowerCase();
         const n = (c.name || '').toLowerCase();
@@ -3301,16 +3359,25 @@ app.get('/api/astrologer/search-client', authenticate, (req, res) => {
         return false;
       })
       .map((c) => {
-        const { passwordHash, ...safeData } = c;
+        const safeData = sanitizeClientForList(c);
+        const refAstro = buildReferredAstrologerInfo(db, c);
+        if (refAstro?.id && !astrologersById[refAstro.id]) {
+          // For an astrologer searching their own clients, avoid re-sending their own base64 logo (already in /api/auth/me)
+          const isOwnAstro = isAstrologer && currentAstro && String(refAstro.id) === String(currentAstro.id);
+          astrologersById[refAstro.id] = isOwnAstro && refAstro.pagerHeader
+            ? { ...refAstro, pagerHeader: { ...refAstro.pagerHeader, astrologerLogo: '' } }
+            : refAstro;
+        }
         return {
           ...safeData,
-          referredAstrologer: buildReferredAstrologerInfo(db, c),
+          referredAstrologerId: refAstro?.id || null,
         };
       });
 
     return res.json({
       query: rawQuery,
       count: matchedClients.length,
+      astrologersById,
       clients: matchedClients,
     });
   } catch (error) {
@@ -3381,50 +3448,41 @@ app.post('/api/astrologer/consultation-note', authenticate, (req, res) => {
 app.get('/api/astrologer/referred-clients', authenticate, (req, res) => {
   try {
     const db = readDb();
-    const astro = db.astrologers.find((a) => a.mobile === req.user.mobile || a.id === req.user.id);
+    const astro = findAstrologerForUser(db, req.user);
     if (!astro) {
       return res.status(404).json({ error: 'Astrologer not found' });
     }
 
+    // Build the astrologer's letterhead/branding ONCE at top level without re-sending heavy base64 logo
+    // (the authenticated astrologer already holds user.pagerHeader.astrologerLogo from /api/auth/me).
+    const fullAstroBranding = buildAstrologerPublicBranding(astro);
+    const astroBranding = fullAstroBranding
+      ? {
+          ...fullAstroBranding,
+          pagerHeader: fullAstroBranding.pagerHeader
+            ? { ...fullAstroBranding.pagerHeader, astrologerLogo: '' }
+            : null,
+        }
+      : null;
+
     const referredClients = (db.clients || [])
-      .filter((c) => {
-        return (
-          c.registeredByAstrologerId === astro.id ||
-          c.referredByAstrologerId === astro.id ||
-          c.defaultAstrologerId === astro.id ||
-          (astro.referralCode &&
-            c.astrologerReferralCode &&
-            c.astrologerReferralCode.toUpperCase() === astro.referralCode.toUpperCase())
-        );
-      })
+      .filter((c) => isClientOwnedByAstrologer(c, astro))
       .map((c) => {
         if (!c.clientCode) {
           c.clientCode = 'CLI-' + Math.floor(100000 + Math.random() * 900000);
         }
-        const { passwordHash, ...data } = c;
+        const safeData = sanitizeClientForList(c);
         return {
-          ...data,
+          ...safeData,
           clientCode: c.clientCode,
           plainInitialPassword: c.plainInitialPassword || 'Client@123',
-          referredAstrologer: {
-            id: astro.id,
-            name: astro.name || '',
-            mobile: astro.mobile || '',
-            phone: astro.phone || astro.mobile || '',
-            email: astro.email || '',
-            city: astro.city || '',
-            state: astro.state || '',
-            address: astro.officeAddress || astro.address || '',
-            qualification: astro.qualification || astro.specialization || '',
-            referralCode: astro.referralCode || '',
-            pagerHeader: astro.pagerHeader || null,
-          },
         };
       });
 
     return res.json({
       referralCode: astro.referralCode,
       totalReferred: referredClients.length,
+      astrologer: astroBranding,
       clients: referredClients,
     });
   } catch (error) {
@@ -4615,7 +4673,7 @@ app.get('/api/company/clients', authenticate, (req, res) => {
   const plans = ensureSubscriptionPlans(db);
   const planNameById = new Map(plans.map((p) => [p.id, p.name]));
   res.json(db.clients.map((c) => {
-    const { passwordHash, ...data } = c;
+    const data = sanitizeClientForList(c);
     const resolvedPlanName = (c.activePlanId && planNameById.get(c.activePlanId)) || c.subscriptionPlanName || '';
     const refAstro = buildReferredAstrologerInfo(db, c);
     return {

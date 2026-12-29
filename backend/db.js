@@ -480,14 +480,18 @@ function seedInitialData() {
   }
 }
 
-// Initial bootstrap
+// Initial bootstrap (export readiness promise so API routes wait for PostgreSQL hydration on cold boot)
 readDb();
-initDb().catch((e) => console.error('[DB] Initial bootstrap error:', e));
+const dbReadyPromise = initDb().catch((e) => {
+  console.error('[DB] Initial bootstrap error:', e);
+  return false;
+});
 
 module.exports = {
   readDb,
   writeDb,
   initDb,
+  dbReadyPromise,
   seedInitialData,
   pool,
   isPgConnected: () => isPgConnected,

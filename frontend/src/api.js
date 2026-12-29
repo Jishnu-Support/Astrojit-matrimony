@@ -300,8 +300,8 @@ export const API = {
 
     const reqPromise = (
       normRole === 'company'
-        ? apiRequest('/company/clients', 'GET', null, null, { timeoutMs: 12000 }).then((r) => (Array.isArray(r) ? r : []))
-        : apiRequest('/astrologer/referred-clients', 'GET', null, null, { timeoutMs: 12000 }).then((r) => (Array.isArray(r?.clients) ? r.clients : []))
+        ? apiRequest('/company/clients', 'GET', null, null, { timeoutMs: 15000 }).then((r) => (Array.isArray(r) ? r : []))
+        : API.getReferredClients().then((r) => (Array.isArray(r?.clients) ? r.clients : []))
     )
       .then((list) => {
         if ((localStorage.getItem('astrojit_token') || '') === tokenKey) {
@@ -331,10 +331,38 @@ export const API = {
     };
     return reqPromise;
   },
-  searchClients: (q, signal = undefined) =>
-    apiRequest(`/astrologer/search-client?q=${encodeURIComponent(q)}`, 'GET', null, null, { signal, timeoutMs: 12000 }),
+  searchClients: async (q, signal = undefined) => {
+    const res = await apiRequest(`/astrologer/search-client?q=${encodeURIComponent(q)}`, 'GET', null, null, { signal, timeoutMs: 15000 });
+    if (res && Array.isArray(res.clients) && res.astrologersById && typeof res.astrologersById === 'object') {
+      res.clients = res.clients.map((c) =>
+        c.referredAstrologer || !c.referredAstrologerId
+          ? c
+          : { ...c, referredAstrologer: res.astrologersById[c.referredAstrologerId] || null }
+      );
+    }
+    return res;
+  },
   saveConsultationNote: (data) => apiRequest('/astrologer/consultation-note', 'POST', data),
-  getReferredClients: () => apiRequest('/astrologer/referred-clients', 'GET'),
+  getReferredClients: async () => {
+    const res = await apiRequest('/astrologer/referred-clients', 'GET', null, null, { timeoutMs: 20000 });
+    if (res && Array.isArray(res.clients)) {
+      if (res.astrologer) {
+        res.clients = res.clients.map((c) => (c.referredAstrologer ? c : { ...c, referredAstrologer: res.astrologer }));
+      }
+      // Keep clientLookupCache warm so Previous Client Lookup searches 150+ clients instantaneously (<1ms)
+      const tokenKey = localStorage.getItem('astrojit_token') || '';
+      if (tokenKey && (localStorage.getItem('astrojit_role') || '') === 'astrologer') {
+        clientLookupCache = {
+          tokenKey,
+          role: 'astrologer',
+          clients: res.clients,
+          fetchedAt: Date.now(),
+          inflightPromise: null,
+        };
+      }
+    }
+    return res;
+  },
   updateClientByAstrologer: async (clientId, data) => {
     const res = await apiRequest(`/astrologer/client/${clientId}`, 'PUT', data);
     invalidateClientLookupCache();

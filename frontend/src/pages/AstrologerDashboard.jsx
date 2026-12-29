@@ -593,7 +593,10 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   const [referredCategoryFilter, setReferredCategoryFilter] = useState('all'); // 'all' | 'horoscope' | 'matchmaking'
   const [referredSearchQuery, setReferredSearchQuery] = useState('');
   const [referredGlobalMatches, setReferredGlobalMatches] = useState([]);
-  const [loadingReferred, setLoadingReferred] = useState(false);
+  const [loadingReferred, setLoadingReferred] = useState(true);
+  const [referredLoaded, setReferredLoaded] = useState(false);
+  const [referredError, setReferredError] = useState('');
+  const [referredVisibleCount, setReferredVisibleCount] = useState(50);
 
   // Global Client ID (CLI-...) lookup inside My Clients / Referrals search bar
   useEffect(() => {
@@ -626,16 +629,28 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   const loadReferredClients = useCallback(async () => {
     try {
       setLoadingReferred(true);
+      setReferredError('');
       const data = await API.getReferredClients();
-      if (data) {
-        setReferredData(data);
+      if (data && Array.isArray(data.clients)) {
+        const ownLogo = user?.pagerHeader?.astrologerLogo || '';
+        if (ownLogo && data.astrologer?.pagerHeader && !data.astrologer.pagerHeader.astrologerLogo) {
+          data.astrologer.pagerHeader.astrologerLogo = ownLogo;
+        }
+        setReferredData({
+          referralCode: data.referralCode || user?.referralCode || '',
+          totalReferred: typeof data.totalReferred === 'number' ? data.totalReferred : data.clients.length,
+          astrologer: data.astrologer || null,
+          clients: data.clients,
+        });
+        setReferredLoaded(true);
       }
     } catch (err) {
       console.error('Error loading astrologer referred data:', err);
+      setReferredError(err?.message || 'Unable to load your clients right now. Please tap Refresh to try again.');
     } finally {
       setLoadingReferred(false);
     }
-  }, []);
+  }, [user?.pagerHeader?.astrologerLogo, user?.referralCode]);
 
   // Edit Client Modal State for Referred Page
   const [editingClient, setEditingClient] = useState(null);
@@ -1577,7 +1592,7 @@ Shubham Bhavatu! 🙏`;
                 {t('referredCountLabel')}
               </span>
               <span className="text-sm sm:text-base font-black text-indigo-800 dark:text-indigo-300 mt-0.5 block">
-                {referredData.totalReferred}
+                {loadingReferred && !referredLoaded ? '…' : referredData.totalReferred}
               </span>
             </div>
           </div>
@@ -4517,7 +4532,25 @@ Shubham Bhavatu! 🙏`;
                   </div>
                 </div>
 
-                {filteredReferredClients.length === 0 ? (
+                {referredError && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-200">
+                    <span>⚠️ {referredError}</span>
+                    <button
+                      type="button"
+                      onClick={loadReferredClients}
+                      className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer"
+                    >
+                      {lang === 'ta' ? 'மீண்டும் முயற்சிக்க' : 'Retry'}
+                    </button>
+                  </div>
+                )}
+
+                {loadingReferred && referredData.clients.length === 0 ? (
+                  <div className="text-center py-10 text-indigo-700 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-2">
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>{lang === 'ta' ? 'வாடிக்கையாளர் பட்டியல் ஏற்றப்படுகிறது...' : 'Loading your clients...'}</span>
+                  </div>
+                ) : filteredReferredClients.length === 0 ? (
                   <div className="text-center py-10 text-slate-400 text-xs">
                     {referredSearchQuery
                       ? (lang === 'ta' ? 'பொருந்தும் வாடிக்கையாளர் கிடைக்கவில்லை.' : 'No matching client found.')
@@ -4538,7 +4571,7 @@ Shubham Bhavatu! 🙏`;
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                      {filteredReferredClients.map((cl) => {
+                      {filteredReferredClients.slice(0, referredVisibleCount).map((cl) => {
                         const cats = getClientCats(cl);
                         return (
                         <tr key={cl.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
@@ -4639,6 +4672,31 @@ Shubham Bhavatu! 🙏`;
                       })}
                 </tbody>
               </table>
+              {filteredReferredClients.length > referredVisibleCount && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 mt-2 border-t border-slate-100 dark:border-stone-800 text-xs">
+                  <span className="text-slate-500 dark:text-stone-400 font-medium">
+                    {lang === 'ta'
+                      ? `${filteredReferredClients.length} பேரில் ${Math.min(referredVisibleCount, filteredReferredClients.length)} வாடிக்கையாளர்கள் காட்டப்படுகிறார்கள்`
+                      : `Showing ${Math.min(referredVisibleCount, filteredReferredClients.length)} of ${filteredReferredClients.length} clients`}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setReferredVisibleCount((v) => v + 50)}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer transition-colors"
+                    >
+                      {lang === 'ta' ? '+50 மேலும் காட்டு' : 'Load 50 More'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReferredVisibleCount(filteredReferredClients.length)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-stone-800 hover:bg-slate-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 font-bold cursor-pointer transition-colors"
+                    >
+                      {lang === 'ta' ? `அனைத்தையும் காட்டு (${filteredReferredClients.length})` : `Show All (${filteredReferredClients.length})`}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
                 )}
               </div>
@@ -4902,10 +4960,41 @@ Shubham Bhavatu! 🙏`;
                           if (!file) return;
                           const reader = new FileReader();
                           reader.onload = (ev) => {
-                            setProfileForm(prev => ({
-                              ...prev,
-                              pagerHeader: { ...prev.pagerHeader, astrologerLogo: ev.target?.result || '' }
-                            }));
+                            const rawDataUrl = ev.target?.result || '';
+                            if (!rawDataUrl || typeof window === 'undefined') return;
+                            // Auto-resize letterhead logo to max 360x360 so DB & API stay ultra-fast (<40KB)
+                            const img = new window.Image();
+                            img.onload = () => {
+                              try {
+                                const maxDim = 360;
+                                const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                                const w = Math.max(1, Math.round(img.width * scale));
+                                const h = Math.max(1, Math.round(img.height * scale));
+                                const canvas = document.createElement('canvas');
+                                canvas.width = w;
+                                canvas.height = h;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(img, 0, 0, w, h);
+                                const compressed = canvas.toDataURL('image/webp', 0.86);
+                                const finalUrl = compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl;
+                                setProfileForm(prev => ({
+                                  ...prev,
+                                  pagerHeader: { ...prev.pagerHeader, astrologerLogo: finalUrl }
+                                }));
+                              } catch {
+                                setProfileForm(prev => ({
+                                  ...prev,
+                                  pagerHeader: { ...prev.pagerHeader, astrologerLogo: rawDataUrl }
+                                }));
+                              }
+                            };
+                            img.onerror = () => {
+                              setProfileForm(prev => ({
+                                ...prev,
+                                pagerHeader: { ...prev.pagerHeader, astrologerLogo: rawDataUrl }
+                              }));
+                            };
+                            img.src = rawDataUrl;
                           };
                           reader.readAsDataURL(file);
                         }}
