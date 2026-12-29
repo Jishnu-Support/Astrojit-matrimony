@@ -19,7 +19,6 @@ import {
   DIVISIONAL_CHART_DEFS,
   MAHADASHA_BHOGAN_VEDHAGAN_TABLE
 } from '../utils/thirukanithaEngine';
-import { COUNTRIES, GEO_DATA, lookupCoordinates } from '../data/geoCoordinates';
 import ShadbalaBarChart from './ShadbalaBarChart';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import VarshaPalanSection from './VarshaPalanSection';

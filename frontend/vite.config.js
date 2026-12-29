@@ -41,7 +41,7 @@ export default defineConfig(({ command }) => ({
             if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('pdfjs')) return 'vendor-pdf';
             return 'vendor-misc';
           }
-          if (id.includes('geoCoordinates') || id.includes('geoData')) return 'geo-data';
+          if (id.includes('geoCoordinates') || id.includes('geoCoreSeed') || id.includes('geoData')) return 'geo-data';
           if (id.includes('thirukanithaEngine')) return 'astro-engine';
         },
       },

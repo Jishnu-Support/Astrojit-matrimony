@@ -191,7 +191,7 @@ export const API = {
       const s = String(state || '').trim();
       const q = String(query || '').trim();
       const cacheKey = `${c}|${s}|${q.toLowerCase()}|${limit}`;
-      if (!signal && cache.has(cacheKey)) return cache.get(cacheKey);
+      if (!signal?.aborted && cache.has(cacheKey)) return cache.get(cacheKey);
       const qs = new URLSearchParams({ country: c, limit: String(limit) });
       if (s) qs.set('state', s);
       if (q) qs.set('q', q);

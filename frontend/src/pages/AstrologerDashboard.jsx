@@ -43,6 +43,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { TabLoader } from '../components/ModuleLoader';
 import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
 import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import { printElementById } from '../utils/printHelper';
@@ -94,12 +95,6 @@ const PujaShopPanel = lazyWithRetry(() => import('../components/PujaShopPanel'))
 const HoroscopePagerView = lazyWithRetry(() => import('../components/HoroscopePagerView'));
 const BirthDetailsIntakeCard = lazyWithRetry(() => import('../components/BirthDetailsIntakeCard'));
 const GlobalCitySearchInput = lazyWithRetry(() => import('../components/GlobalCitySearchInput'));
-
-const TabLoader = () => (
-  <div className="py-12 flex items-center justify-center text-xs font-bold text-indigo-700 dark:text-amber-400">
-    Loading module...
-  </div>
-);
 
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -748,16 +743,21 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   const [resolutionSuccessMsg, setResolutionSuccessMsg] = useState('');
 
   useEffect(() => {
-    async function loadInitial() {
-      try {
-        await loadReferredClients();
-        await loadMatchRequests();
-        await loadAppointments();
-      } catch (err) {
+    let active = true;
+    const timer = setTimeout(() => {
+      if (!active) return;
+      Promise.allSettled([
+        loadReferredClients(),
+        loadMatchRequests(),
+        loadAppointments(),
+      ]).catch((err) => {
         console.error('Error loading astrologer initial data:', err);
-      }
-    }
-    loadInitial();
+      });
+    }, 120);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [loadReferredClients]);
 
   // Real-time listener: Whenever any client is registered or saved across Horoscope/Search/Matchmaking, update immediately!

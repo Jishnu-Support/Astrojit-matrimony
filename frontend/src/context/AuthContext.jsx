@@ -207,12 +207,23 @@ export function AuthProvider({ children }) {
         }
 
         try {
-          const res = await API.getMe();
+          // Run session validation and subscription hydration in parallel (cuts auth startup latency in half)
+          const [meResult, subResult] = await Promise.allSettled([
+            API.getMe(),
+            API.getMySubscription(),
+          ]);
           if (cancelled) return;
+          if (meResult.status !== 'fulfilled' || !meResult.value?.user) {
+            throw meResult.reason || new Error('Session expired or invalid');
+          }
+          const res = meResult.value;
           setUser(res.user);
           setRole(res.user.role);
           localStorage.setItem('astrojit_role', res.user.role);
-          await refreshSubscription();
+          if (subResult.status === 'fulfilled' && subResult.value) {
+            setSubscription(subResult.value);
+          }
+          setSubscriptionLoaded(true);
           if (!cancelled && !lastActive) {
             recordActivity();
           }

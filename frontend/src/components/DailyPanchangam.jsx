@@ -593,23 +593,60 @@ export default function DailyPanchangam() {
     try { localStorage.setItem('astrojit_panchang_reckoning', next); } catch {}
   };
 
+  const [remoteCityHits, setRemoteCityHits] = useState([]);
+
+  useEffect(() => {
+    const q = cityQuery.trim();
+    if (!showCityPicker || q.length < 2) {
+      setRemoteCityHits([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      API.searchGlobalCities(q, 24, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted && Array.isArray(res?.cities)) {
+            setRemoteCityHits(res.cities);
+          }
+        })
+        .catch(() => {});
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [cityQuery, showCityPicker]);
+
   const citySuggestions = useMemo(() => {
     const q = cityQuery.trim().toLowerCase();
     if (!q) return QUICK_CITIES;
     const matches = [];
+    const seen = new Set();
+    const pushUnique = (item) => {
+      const key = `${String(item.name || '').toLowerCase()}|${String(item.state || '').toLowerCase()}|${String(item.country || '').toLowerCase()}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      matches.push(item);
+    };
     for (const [country, states] of Object.entries(GEO_DATA || {})) {
       for (const [stateName, cities] of Object.entries(states || {})) {
         for (const c of cities) {
           const nameLow = c.name.toLowerCase();
           if (nameLow.startsWith(q) || nameLow.includes(q)) {
-            matches.push({ ...c, state: stateName, country });
-            if (matches.length >= 24) return matches;
+            pushUnique({ ...c, state: stateName, country });
+            if (matches.length >= 24) break;
           }
         }
+        if (matches.length >= 24) break;
       }
+      if (matches.length >= 24) break;
+    }
+    for (const rc of remoteCityHits) {
+      pushUnique(rc);
+      if (matches.length >= 30) break;
     }
     return matches;
-  }, [cityQuery]);
+  }, [cityQuery, remoteCityHits]);
 
   const changeDateBy = (days) => {
     const [y, m, d] = selectedDate.split('-').map(Number);

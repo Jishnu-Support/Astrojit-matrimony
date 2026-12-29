@@ -3,7 +3,7 @@ import { Bell, Check, Sparkles, MessageCircle, ShieldCheck, Share2, Copy, Extern
 import { API } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
-import { renderLocalizedWhatsappTemplate } from '../utils/multiLangDict';
+import { renderLocalizedWhatsappTemplate } from '../utils/panchangAlertData';
 import Logo from './Logo';
 
 const MODAL_STRINGS = {

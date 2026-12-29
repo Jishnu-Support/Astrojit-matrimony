@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { API } from '../api';
 import { useLang } from '../i18n';
-import { renderLocalizedWhatsappTemplate } from '../utils/multiLangDict';
+import { renderLocalizedWhatsappTemplate } from '../utils/panchangAlertData';
 import DailyRasiPalanBroadcastPanel from './DailyRasiPalanBroadcastPanel';
 
 const LANGUAGES = [

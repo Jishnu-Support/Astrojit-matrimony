@@ -7,6 +7,7 @@ import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { printElementById } from '../utils/printHelper';
 import { StandardPrintLetterhead } from '../components/LetterheadBrandingModal';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { TabLoader } from '../components/ModuleLoader';
 import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
 import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import { useClientBirth } from '../context/ClientBirthContext';
@@ -32,12 +33,6 @@ const VastuShastramView = lazyWithRetry(() => import('../components/VastuShastra
 const ManaiyadiShastramView = lazyWithRetry(() => import('../components/ManaiyadiShastramView'));
 const PujaShopPanel = lazyWithRetry(() => import('../components/PujaShopPanel'));
 const BirthDetailsIntakeCard = lazyWithRetry(() => import('../components/BirthDetailsIntakeCard'));
-
-const TabLoader = () => (
-  <div className="py-12 flex items-center justify-center text-xs font-bold text-amber-800 dark:text-amber-400">
-    Loading module...
-  </div>
-);
 
 export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
   const { user, hasModuleAccess, upgradeTarget } = useAuth();

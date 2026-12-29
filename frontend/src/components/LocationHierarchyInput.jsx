@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Globe, MapPin, Building, CheckCircle2, AlertTriangle } from 'lucide-react';
-import { COUNTRIES, GEO_DATA, resolveExactCity } from '../data/geoCoordinates';
+import { COUNTRIES, GEO_DATA, resolveExactCity, rememberGeoCity } from '../data/geoCoordinates';
 import { API } from '../api';
 
 export default function LocationHierarchyInput({
@@ -48,16 +48,16 @@ export default function LocationHierarchyInput({
     return () => { active = false; };
   }, []);
 
-  // Load states for non-local countries (all other 237 countries worldwide)
+  // Load full state list for any country (instant local seed + backend merge for all 250 countries)
   useEffect(() => {
-    const localStates = Object.keys(GEO_DATA[country] || {});
-    if (!country || localStates.length > 0) {
+    if (!country) {
       setRemoteStates([]);
       setLoadingStates(false);
       return;
     }
+    const localStates = Object.keys(GEO_DATA[country] || {});
     let active = true;
-    setLoadingStates(true);
+    if (localStates.length === 0) setLoadingStates(true);
     API.getWorldStates(country)
       .then((st) => {
         if (active) setRemoteStates(Array.isArray(st) ? st : []);
@@ -71,21 +71,34 @@ export default function LocationHierarchyInput({
     return () => { active = false; };
   }, [country]);
 
-  // Available states for the selected country
+  // Available states for the selected country (instant local seed merged with full backend states)
   const availableStates = useMemo(() => {
     const local = Object.keys(GEO_DATA[country] || {});
-    const base = local.length > 0 ? local : remoteStates;
-    if (state && !base.includes(state) && base.length > 0) {
-      return [state, ...base];
+    const merged = [];
+    const seen = new Set();
+    for (const s of [...local, ...remoteStates]) {
+      const k = String(s || '').trim().toLowerCase();
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        merged.push(s);
+      }
     }
-    return base;
+    if (state && !seen.has(String(state).trim().toLowerCase())) {
+      return [state, ...merged];
+    }
+    return merged;
   }, [country, remoteStates, state]);
 
-  // Fetch cities for non-local countries/states on demand
+  // Fetch full cities for selected country/state on demand (merged with instant core seed)
   useEffect(() => {
     const localCities = GEO_DATA[country]?.[state] || [];
     const q = (cityInput || '').trim();
-    const needsRemote = country && (localCities.length === 0 || (showSuggestions && q.length >= 2 && !localCities.some(c => (c.name || '').toLowerCase().includes(q.toLowerCase()))));
+    const isFullLocalState = country === 'India' && state === 'Tamil Nadu';
+    const needsRemote =
+      country &&
+      (localCities.length === 0 ||
+        (!isFullLocalState && (showSuggestions || q.length >= 2)) ||
+        (showSuggestions && q.length >= 2 && !localCities.some(c => (c.name || '').toLowerCase().includes(q.toLowerCase()))));
     if (!needsRemote) {
       setRemoteStateCities([]);
       return;
@@ -201,10 +214,17 @@ export default function LocationHierarchyInput({
     const stateCities = GEO_DATA[country]?.[state] || [];
 
     if (query.length < 1) {
-      if (stateCities.length > 0) {
-        return stateCities.slice(0, 60);
+      const mergedEmpty = [];
+      const seenEmpty = new Set();
+      for (const c of [...stateCities, ...remoteStateCities]) {
+        const k = String(c.name || '').toLowerCase();
+        if (k && !seenEmpty.has(k)) {
+          seenEmpty.add(k);
+          mergedEmpty.push(c);
+          if (mergedEmpty.length >= 60) break;
+        }
       }
-      return remoteStateCities.slice(0, 40);
+      return mergedEmpty;
     }
 
     const merged = [];
@@ -216,12 +236,11 @@ export default function LocationHierarchyInput({
       merged.push(item);
     };
 
-    if (stateCities.length > 0) {
-      const startsInState = stateCities.filter(c => c.name.toLowerCase().startsWith(query));
-      const containsInState = stateCities.filter(c => !c.name.toLowerCase().startsWith(query) && c.name.toLowerCase().includes(query));
+    const combinedState = [...stateCities, ...remoteStateCities];
+    if (combinedState.length > 0) {
+      const startsInState = combinedState.filter(c => (c.name || '').toLowerCase().startsWith(query));
+      const containsInState = combinedState.filter(c => !(c.name || '').toLowerCase().startsWith(query) && (c.name || '').toLowerCase().includes(query));
       [...startsInState, ...containsInState].slice(0, 25).forEach(pushUnique);
-    } else {
-      remoteStateCities.slice(0, 25).forEach(pushUnique);
     }
 
     // Cross-state matches within the selected country
@@ -296,6 +315,7 @@ export default function LocationHierarchyInput({
     setCity(selectedCity);
     setCityInput(selectedCity);
     setLockedRemoteCity({ ...item, latDec: latNum, lonDec: lonNum, tz: tzVal });
+    rememberGeoCity({ ...item, name: selectedCity, state: nextState, country: nextCountry, latDec: latNum, lonDec: lonNum, tz: tzVal });
     setShowSuggestions(false);
 
     if (onLocationChange) {

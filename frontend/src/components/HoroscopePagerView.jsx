@@ -230,13 +230,41 @@ export default function HoroscopePagerView({ initialBirthData, astrologerProfile
     }
   };
 
-  const availableStates = useMemo(() => {
-    return Object.keys(GEO_DATA[selectedCountry] || {});
+  const [remoteStates, setRemoteStates] = useState([]);
+  const [remoteCities, setRemoteCities] = useState([]);
+
+  useEffect(() => {
+    if (!selectedCountry) return;
+    let active = true;
+    API.getWorldStates(selectedCountry)
+      .then((list) => { if (active && Array.isArray(list)) setRemoteStates(list); })
+      .catch(() => {});
+    return () => { active = false; };
   }, [selectedCountry]);
 
-  const availableCities = useMemo(() => {
-    return GEO_DATA[selectedCountry]?.[selectedState] || [];
+  useEffect(() => {
+    if (!selectedCountry || !selectedState) return;
+    const isFullLocal = selectedCountry === 'India' && selectedState === 'Tamil Nadu';
+    if (isFullLocal) { setRemoteCities([]); return; }
+    let active = true;
+    API.getWorldCities(selectedCountry, selectedState, '', 80)
+      .then((list) => { if (active && Array.isArray(list)) setRemoteCities(list); })
+      .catch(() => {});
+    return () => { active = false; };
   }, [selectedCountry, selectedState]);
+
+  const availableStates = useMemo(() => {
+    const local = Object.keys(GEO_DATA[selectedCountry] || {});
+    const seen = new Set(local.map((s) => s.toLowerCase()));
+    return [...local, ...remoteStates.filter((s) => !seen.has(String(s || '').toLowerCase()))];
+  }, [selectedCountry, remoteStates]);
+
+  const availableCities = useMemo(() => {
+    const local = GEO_DATA[selectedCountry]?.[selectedState] || [];
+    if (remoteCities.length === 0) return local;
+    const seen = new Set(local.map((c) => String(c.name || '').toLowerCase()));
+    return [...local, ...remoteCities.filter((c) => !seen.has(String(c.name || '').toLowerCase()))];
+  }, [selectedCountry, selectedState, remoteCities]);
 
   const filteredCities = useMemo(() => {
     if (!citySearch.trim()) return availableCities;
@@ -245,7 +273,7 @@ export default function HoroscopePagerView({ initialBirthData, astrologerProfile
   }, [availableCities, citySearch]);
 
   const applySelection = (cntry, st, cty) => {
-    const cityList = GEO_DATA[cntry]?.[st] || [];
+    const cityList = [...(GEO_DATA[cntry]?.[st] || []), ...remoteCities];
     const cityObj = cityList.find(c => c.name.toLowerCase() === cty.toLowerCase());
 
     let lat = 11.65;

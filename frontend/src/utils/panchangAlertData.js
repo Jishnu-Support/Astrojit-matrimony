@@ -12,6 +12,7 @@ import {
 } from './taraChandrabalam';
 import { NAK_TO_RASIS } from './nakshatraRasiMap';
 import { calculateThirukanithaHoroscope } from './thirukanithaEngine';
+import { localizePanchangValue } from './multiLangDict';
 
 const GANESHA_SLOKA = {
   en: `🕉️ *Om Sri Ganeshaya Namah*\n_Shuklambaradharam Vishnum_\n_Shashivarnam Chaturbhujam |_\n_Prasannavadanam Dhyayet_\n_Sarva Vighnopashantaye ||_`,
@@ -365,4 +366,59 @@ export function buildExtendedPanchangFields(panchang, lang = 'en', loc = (v) => 
     '{{dayGrahaHorai}}': dayGrahaHorai,
     '{{nightGrahaHorai}}': nightGrahaHorai,
   };
+}
+
+export function renderLocalizedWhatsappTemplate(tpl, panchang, lang = 'en') {
+  const isTa = lang === 'ta';
+  const loc = (v) => localizePanchangValue(v || '', lang);
+  const extended = buildExtendedPanchangFields(panchang, lang, loc);
+  const map = {
+    ...extended,
+    '{{date}}': loc(panchang?.formattedDate || new Date().toLocaleDateString()),
+    '{{tamilDate}}': isTa
+      ? (panchang?.tamilDate?.fullTa || panchang?.tamilDate?.fullEn || '')
+      : loc(panchang?.tamilDate?.fullEn || ''),
+    '{{city}}': loc(panchang?.city || 'Chennai'),
+    '{{vaara}}': loc(panchang?.vaar?.name || panchang?.weekday?.name || ''),
+    '{{vaaraLord}}': loc(panchang?.vaar?.lord || panchang?.weekday?.lord || ''),
+    '{{tithi}}': loc(panchang?.tithi?.name || ''),
+    '{{tithiEnd}}': panchang?.tithi?.endTime || '',
+    '{{paksha}}': loc(panchang?.tithi?.paksha || ''),
+    '{{nakshatra}}': loc(panchang?.nakshatra?.name || ''),
+    '{{nakshatraEnd}}': panchang?.nakshatra?.endTime || '',
+    '{{nakshatraLord}}': loc(panchang?.nakshatra?.lord || ''),
+    '{{yoga}}': loc(panchang?.yoga?.name || ''),
+    '{{karana}}': loc(panchang?.karana?.name || ''),
+    '{{amirthathiYogam}}': isTa
+      ? (panchang?.amirthathiYogam?.ta || panchang?.amirthathiYogam?.en || '')
+      : loc(panchang?.amirthathiYogam?.en || ''),
+    '{{nokkuNaal}}': isTa
+      ? (panchang?.nokkuNaal?.ta || panchang?.nokkuNaal?.en || '')
+      : loc(panchang?.nokkuNaal?.en || ''),
+    '{{soolam}}': isTa
+      ? (panchang?.soolam?.labelTa || panchang?.soolam?.labelEn || '')
+      : loc(panchang?.soolam?.labelEn || ''),
+    '{{nallaNeramMorning}}': panchang?.nallaNeram?.morning || '',
+    '{{nallaNeramEvening}}': panchang?.nallaNeram?.evening || '',
+    '{{gowriMorning}}': panchang?.gowriNallaNeram?.morning || '',
+    '{{gowriEvening}}': panchang?.gowriNallaNeram?.evening || '',
+    '{{abhijit}}': panchang?.timings?.abhijitMuhurat || '',
+    '{{brahmaMuhurat}}': panchang?.timings?.brahmaMuhurat || '',
+    '{{amritKalam}}': panchang?.timings?.amritKalam || '',
+    '{{rahu}}': panchang?.timings?.rahuKalam || panchang?.rahuKalam || '',
+    '{{yamagandam}}': panchang?.timings?.yamagandam || panchang?.yamagandam || '',
+    '{{kuligai}}': panchang?.timings?.gulikaKalam || panchang?.gulikaKalam || '',
+    '{{durMuhurtham}}': panchang?.timings?.durMuhurtham || panchang?.durMuhurtham || '',
+    '{{varjyam}}': loc(panchang?.timings?.varjyam || panchang?.varjyam || ''),
+    '{{sunrise}}': panchang?.sunMoonTimes?.sunrise || '',
+    '{{sunset}}': panchang?.sunMoonTimes?.sunset || '',
+    '{{moonrise}}': loc(panchang?.sunMoonTimes?.moonrise || ''),
+    '{{moonset}}': loc(panchang?.sunMoonTimes?.moonset || ''),
+    '{{url}}': 'https://astrojit.co.in/',
+  };
+  let out = String(tpl || '');
+  for (const [k, v] of Object.entries(map)) {
+    out = out.split(k).join(v);
+  }
+  return out;
 }

@@ -1,10 +1,11 @@
 /**
  * Geographic Database for Vedic Horoscope Ephemeris Calculations
- * Provides Countries -> States/Provinces -> Cities with exact Latitude, Longitude, and Timezone
- * Covers all 28 States of India + 8 Union Territories (4,470+ cities/towns) + International Astrology Centers (52,900+ cities total)
+ * Lightweight instant core seed (~1,290 Indian + global astrology hubs, ~17 KB gzipped)
+ * backed by the full 250-country / 148,000+ city `/api/geo/*` backend endpoints.
+ * Keeps frontend bundles lean (<20 KB instead of 5.6 MB) so modules open instantaneously.
  */
 
-import geoDataJson from './geoData.json';
+import geoCoreSeed from './geoCoreSeed.json';
 
 export const COUNTRIES = [
   {
@@ -87,7 +88,85 @@ export const COUNTRIES = [
   }
 ];
 
-export const GEO_DATA = geoDataJson;
+const DEFAULT_COUNTRY_TZ = {
+  'India': '+05:30',
+  'United States': '-05:00',
+  'United Kingdom': '+00:00',
+  'Canada': '-05:00',
+  'Australia': '+10:00',
+  'Singapore': '+08:00',
+  'Malaysia': '+08:00',
+  'United Arab Emirates': '+04:00',
+  'Sri Lanka': '+05:30',
+  'Germany': '+01:00',
+  'France': '+01:00',
+  'Switzerland': '+01:00',
+  'Japan': '+09:00',
+};
+
+function formatDms(dec, posDir, negDir) {
+  const num = Number(dec);
+  if (!Number.isFinite(num)) return '';
+  const dir = num >= 0 ? posDir : negDir;
+  const abs = Math.abs(num);
+  const deg = Math.floor(abs);
+  const min = Math.round((abs - deg) * 60);
+  const adjDeg = min === 60 ? deg + 1 : deg;
+  const adjMin = min === 60 ? 0 : min;
+  return `${String(adjDeg).padStart(2, '0')}° ${String(adjMin).padStart(2, '0')}' ${dir}`;
+}
+
+function expandCoreSeed(seed) {
+  const out = {};
+  for (const [country, states] of Object.entries(seed || {})) {
+    const defTz = DEFAULT_COUNTRY_TZ[country] || '+00:00';
+    const stOut = {};
+    for (const [state, rows] of Object.entries(states || {})) {
+      stOut[state] = (rows || []).map((row) => {
+        const [name, latDec, lonDec, tzOverride] = row;
+        return {
+          name,
+          latDec,
+          lonDec,
+          lat: formatDms(latDec, 'N', 'S'),
+          lon: formatDms(lonDec, 'E', 'W'),
+          tz: tzOverride || defTz,
+        };
+      });
+    }
+    out[country] = stOut;
+  }
+  return out;
+}
+
+export const GEO_DATA = expandCoreSeed(geoCoreSeed);
+
+/**
+ * Remember any city fetched from `/api/geo/*` in the in-memory session index so
+ * subsequent synchronous `lookupCoordinates()` / `resolveExactCity()` calls find it instantly.
+ */
+export function rememberGeoCity(cityObj) {
+  if (!cityObj || !cityObj.name) return;
+  const country = String(cityObj.country || 'India').trim();
+  const state = String(cityObj.otherState || cityObj.state || '').trim() || 'General';
+  const latDec = parseCoordinateToDec(cityObj.latDec !== undefined ? cityObj.latDec : cityObj.lat, NaN);
+  const lonDec = parseCoordinateToDec(cityObj.lonDec !== undefined ? cityObj.lonDec : cityObj.lon, NaN);
+  if (!Number.isFinite(latDec) || !Number.isFinite(lonDec)) return;
+  if (!GEO_DATA[country]) GEO_DATA[country] = {};
+  if (!GEO_DATA[country][state]) GEO_DATA[country][state] = [];
+  const list = GEO_DATA[country][state];
+  const low = String(cityObj.name).trim().toLowerCase();
+  if (!list.some((c) => (c.name || '').toLowerCase() === low)) {
+    list.push({
+      name: String(cityObj.name).trim(),
+      latDec,
+      lonDec,
+      lat: formatDms(latDec, 'N', 'S'),
+      lon: formatDms(lonDec, 'E', 'W'),
+      tz: cityObj.tz || DEFAULT_COUNTRY_TZ[country] || '+05:30',
+    });
+  }
+}
 
 export function parseCoordinateToDec(coord, fallback = 0) {
   if (typeof coord === 'number') return isNaN(coord) ? fallback : coord;
@@ -174,7 +253,7 @@ export function lookupCoordinates(arg1 = 'India', arg2 = 'Tamil Nadu', arg3 = 'H
 
   const stateData = GEO_DATA[country]?.[state];
   if (stateData) {
-    const cityObj = stateData.find(c => {
+    const cityObj = stateData.find((c) => {
       const cLow = c.name.toLowerCase();
       return cLow === cleanCity || cleanCity.includes(cLow) || cLow.includes(cleanCity);
     });
@@ -182,7 +261,7 @@ export function lookupCoordinates(arg1 = 'India', arg2 = 'Tamil Nadu', arg3 = 'H
       return {
         ...cityObj,
         latDec: parseCoordinateToDec(cityObj.latDec !== undefined ? cityObj.latDec : cityObj.lat, 12.725),
-        lonDec: parseCoordinateToDec(cityObj.lonDec !== undefined ? cityObj.lonDec : cityObj.lon, 77.825)
+        lonDec: parseCoordinateToDec(cityObj.lonDec !== undefined ? cityObj.lonDec : cityObj.lon, 77.825),
       };
     }
   }
@@ -191,7 +270,7 @@ export function lookupCoordinates(arg1 = 'India', arg2 = 'Tamil Nadu', arg3 = 'H
   const allStates = GEO_DATA[country];
   if (allStates) {
     for (const [stName, cities] of Object.entries(allStates)) {
-      const cityObj = cities.find(c => {
+      const cityObj = cities.find((c) => {
         const cLow = c.name.toLowerCase();
         return cLow === cleanCity || cleanCity.includes(cLow) || cLow.includes(cleanCity);
       });
@@ -200,7 +279,7 @@ export function lookupCoordinates(arg1 = 'India', arg2 = 'Tamil Nadu', arg3 = 'H
           ...cityObj,
           state: stName,
           latDec: parseCoordinateToDec(cityObj.latDec !== undefined ? cityObj.latDec : cityObj.lat, 12.725),
-          lonDec: parseCoordinateToDec(cityObj.lonDec !== undefined ? cityObj.lonDec : cityObj.lon, 77.825)
+          lonDec: parseCoordinateToDec(cityObj.lonDec !== undefined ? cityObj.lonDec : cityObj.lon, 77.825),
         };
       }
     }

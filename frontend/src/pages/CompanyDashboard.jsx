@@ -11,6 +11,7 @@ import { toEnglishName } from '../utils/transliterateToEnglish';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { TabLoader } from '../components/ModuleLoader';
 import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
 import {
   RevenuePayoutsPanel,
@@ -54,12 +55,6 @@ const WhatsappFormatPanel = lazyWithRetry(() => import('../components/WhatsappFo
 const CouponsReferralsPanel = lazyWithRetry(() => import('../components/CouponsReferralsPanel'));
 const FestivalGreetingsManagerPanel = lazyWithRetry(() => import('../components/FestivalGreetingsManagerPanel'));
 const LocationHierarchyInput = lazyWithRetry(() => import('../components/LocationHierarchyInput'));
-
-const TabLoader = () => (
-  <div className="py-12 flex items-center justify-center text-xs font-bold text-rose-700 dark:text-amber-400">
-    Loading module...
-  </div>
-);
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();

@@ -12,28 +12,24 @@ import GalaxyBackdrop from './components/GalaxyBackdrop';
 import DawnSkyBackdrop from './components/DawnSkyBackdrop';
 import { API } from './api';
 import { isChunkLoadError, triggerStaleChunkReload, lazyWithRetry } from './utils/lazyWithRetry';
+import { PageLoader } from './components/ModuleLoader';
 
-const Register = lazyWithRetry(() => import('./pages/Register'));
-const ClientDashboard = lazyWithRetry(() => import('./pages/ClientDashboard'));
-const AstrologerDashboard = lazyWithRetry(() => import('./pages/AstrologerDashboard'));
-const VendorDashboard = lazyWithRetry(() => import('./pages/VendorDashboard'));
-const CompanyDashboard = lazyWithRetry(() => import('./pages/CompanyDashboard'));
-const AstroJitMatrimonyPage = lazyWithRetry(() => import('./pages/AstroJitMatrimonyPage'));
+const loadRegister = () => import('./pages/Register');
+const loadClientDashboard = () => import('./pages/ClientDashboard');
+const loadAstrologerDashboard = () => import('./pages/AstrologerDashboard');
+const loadVendorDashboard = () => import('./pages/VendorDashboard');
+const loadCompanyDashboard = () => import('./pages/CompanyDashboard');
+const loadAstroJitMatrimonyPage = () => import('./pages/AstroJitMatrimonyPage');
+const loadDailyPanchangam = () => import('./components/DailyPanchangam');
+
+const Register = lazyWithRetry(loadRegister);
+const ClientDashboard = lazyWithRetry(loadClientDashboard);
+const AstrologerDashboard = lazyWithRetry(loadAstrologerDashboard);
+const VendorDashboard = lazyWithRetry(loadVendorDashboard);
+const CompanyDashboard = lazyWithRetry(loadCompanyDashboard);
+const AstroJitMatrimonyPage = lazyWithRetry(loadAstroJitMatrimonyPage);
 const ProfileModal = lazyWithRetry(() => import('./components/ProfileModal'));
 const SettingsModal = lazyWithRetry(() => import('./components/SettingsModal'));
-
-const PageLoader = () => (
-  <div className="min-h-[50vh] flex flex-col items-center justify-center py-12 px-6 text-[#0A1C3E] dark:text-amber-300">
-    <div className="rounded-2xl bg-white px-5 py-3 shadow-sm dark:shadow-lg ring-1 ring-amber-200/70 dark:ring-amber-400/30 mb-3">
-      <img
-        src="/astrojit-loading-banner.webp?v=4"
-        alt="Astrojit — Astrology • Consultation • Guidance"
-        className="w-[min(70vw,240px)] h-auto object-contain animate-pulse"
-      />
-    </div>
-    <span className="text-[11px] font-bold tracking-[0.16em] uppercase opacity-80">Loading...</span>
-  </div>
-);
 
 function AppContent() {
   const { user, role, loading } = useAuth();
@@ -53,6 +49,23 @@ function AppContent() {
     else if (role === 'astrologer') setActiveModule('panchangam');
     else if (role === 'vendor') setActiveModule('catalog');
     else setActiveModule('panchangam');
+  }, [role]);
+
+  // Preload the active role dashboard + default tab in parallel with auth verification so
+  // authenticated users skip sequential LOADING... -> Loading module... waterfalls.
+  useEffect(() => {
+    if (!role) return;
+    if (role === 'astrologer') {
+      loadAstrologerDashboard().catch(() => {});
+      loadDailyPanchangam().catch(() => {});
+    } else if (role === 'client') {
+      loadClientDashboard().catch(() => {});
+      loadDailyPanchangam().catch(() => {});
+    } else if (role === 'company') {
+      loadCompanyDashboard().catch(() => {});
+    } else if (role === 'vendor') {
+      loadVendorDashboard().catch(() => {});
+    }
   }, [role]);
 
   const [currentView, setCurrentView] = useState(() => {

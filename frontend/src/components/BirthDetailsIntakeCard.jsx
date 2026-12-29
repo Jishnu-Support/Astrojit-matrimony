@@ -28,7 +28,7 @@ import { useClientBirth, to24HourTime } from '../context/ClientBirthContext';
 import { API } from '../api';
 import ClientRegistrationReceiptModal from './ClientRegistrationReceiptModal';
 import GlobalCitySearchInput from './GlobalCitySearchInput';
-import { COUNTRIES, GEO_DATA, parseCoordinateToDec, lookupCoordinates, resolveExactCity } from '../data/geoCoordinates';
+import { COUNTRIES, GEO_DATA, parseCoordinateToDec, lookupCoordinates, resolveExactCity, rememberGeoCity } from '../data/geoCoordinates';
 import { clean10DigitMobile } from '../utils/phoneUtils';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
@@ -287,16 +287,16 @@ export default function BirthDetailsIntakeCard({
     return '05:30 UTC';
   };
 
-  // Load states for any of the 250 countries when not present in local 13-country GEO_DATA
+  // Load full state list for any of the 250 countries in background (instant local seed + full backend merge)
   useEffect(() => {
-    const localStates = Object.keys(GEO_DATA[currentCountry] || {});
-    if (!currentCountry || localStates.length > 0) {
+    if (!currentCountry) {
       setRemoteStates([]);
       setLoadingStates(false);
       return;
     }
+    const localStates = Object.keys(GEO_DATA[currentCountry] || {});
     let active = true;
-    setLoadingStates(true);
+    if (localStates.length === 0) setLoadingStates(true);
     API.getWorldStates(currentCountry)
       .then((states) => {
         if (active) setRemoteStates(Array.isArray(states) ? states : []);
@@ -310,17 +310,25 @@ export default function BirthDetailsIntakeCard({
     return () => { active = false; };
   }, [currentCountry]);
 
-  // Country, State, City cascading lists (local 13 countries instant + 237 more countries via backend)
+  // Country, State, City cascading lists (instant local seed merged with full backend states)
   const availableStates = useMemo(() => {
     const local = Object.keys(GEO_DATA[currentCountry] || {});
-    const base = local.length > 0 ? local : remoteStates;
-    if (currentState && !base.includes(currentState)) {
-      return [currentState, ...base];
+    const merged = [];
+    const seen = new Set();
+    for (const s of [...local, ...remoteStates]) {
+      const k = String(s || '').trim().toLowerCase();
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        merged.push(s);
+      }
     }
-    return base;
+    if (currentState && !seen.has(String(currentState).trim().toLowerCase())) {
+      return [currentState, ...merged];
+    }
+    return merged;
   }, [currentCountry, remoteStates, currentState]);
 
-  // Fetch cities from backend for non-local countries (or when local state has no match for typed query)
+  // Fetch full state city list from backend (instant local seed + live backend merge for all 148,000+ cities)
   useEffect(() => {
     if (!currentCountry) {
       setRemoteStateCities([]);
@@ -328,7 +336,11 @@ export default function BirthDetailsIntakeCard({
     }
     const localStateCities = GEO_DATA[currentCountry]?.[currentState] || [];
     const q = (cityInput || '').trim();
-    const needsRemote = localStateCities.length === 0 || (showCityDropdown && q.length >= 2 && !localStateCities.some(c => (c.name || '').toLowerCase().includes(q.toLowerCase())));
+    const isFullLocalState = currentCountry === 'India' && currentState === 'Tamil Nadu';
+    const needsRemote =
+      localStateCities.length === 0 ||
+      (!isFullLocalState && (showCityDropdown || q.length >= 2)) ||
+      (showCityDropdown && q.length >= 2 && !localStateCities.some(c => (c.name || '').toLowerCase().includes(q.toLowerCase())));
     if (!needsRemote) {
       setRemoteStateCities([]);
       setLoadingCities(false);
@@ -336,7 +348,7 @@ export default function BirthDetailsIntakeCard({
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      setLoadingCities(true);
+      if (localStateCities.length === 0) setLoadingCities(true);
       API.getWorldCities(currentCountry, currentState, q, 80, controller.signal)
         .then((cities) => {
           if (!controller.signal.aborted) {
@@ -383,18 +395,30 @@ export default function BirthDetailsIntakeCard({
 
   const availableCities = useMemo(() => {
     const local = GEO_DATA[currentCountry]?.[currentState] || [];
-    return local.length > 0 ? local : remoteStateCities;
+    if (remoteStateCities.length === 0) return local;
+    const seen = new Set(local.map((c) => String(c.name || '').toLowerCase()));
+    return [...local, ...remoteStateCities.filter((c) => !seen.has(String(c.name || '').toLowerCase()))];
   }, [currentCountry, currentState, remoteStateCities]);
 
   // 3-Tier City Suggestions inside City / Place:
-  // 1) Current Country + State -> 2) Other States in Same Country -> 3) Worldwide Matches (250 Countries)
+  // 1) Current Country + State (instant seed + full backend) -> 2) Other States in Same Country -> 3) Worldwide Matches (250 Countries)
   const citySuggestions = useMemo(() => {
     const q = (cityInput || '').trim().toLowerCase();
     const stateCities = GEO_DATA[currentCountry]?.[currentState] || [];
 
-    // Empty query: show cities in the currently selected Country & State
+    // Empty query: show merged cities in the currently selected Country & State
     if (!q) {
-      return (stateCities.length > 0 ? stateCities : remoteStateCities).slice(0, 40);
+      const mergedEmpty = [];
+      const seenEmpty = new Set();
+      for (const c of [...stateCities, ...remoteStateCities]) {
+        const k = String(c.name || '').toLowerCase();
+        if (k && !seenEmpty.has(k)) {
+          seenEmpty.add(k);
+          mergedEmpty.push(c);
+          if (mergedEmpty.length >= 60) break;
+        }
+      }
+      return mergedEmpty;
     }
 
     const merged = [];
@@ -406,13 +430,12 @@ export default function BirthDetailsIntakeCard({
       merged.push(item);
     };
 
-    // Tier 1: Matching cities in selected Country + State
-    if (stateCities.length > 0) {
-      const startsInState = stateCities.filter(c => (c.name || '').toLowerCase().startsWith(q));
-      const containsInState = stateCities.filter(c => !(c.name || '').toLowerCase().startsWith(q) && (c.name || '').toLowerCase().includes(q));
+    // Tier 1: Matching cities in selected Country + State (local seed + backend full list)
+    const combinedState = [...stateCities, ...remoteStateCities];
+    if (combinedState.length > 0) {
+      const startsInState = combinedState.filter(c => (c.name || '').toLowerCase().startsWith(q));
+      const containsInState = combinedState.filter(c => !(c.name || '').toLowerCase().startsWith(q) && (c.name || '').toLowerCase().includes(q));
       [...startsInState, ...containsInState].slice(0, 30).forEach(pushUnique);
-    } else {
-      remoteStateCities.slice(0, 30).forEach(pushUnique);
     }
 
     // Tier 2: Cross-state matches in selected Country (if user typed a city from another state)
@@ -815,6 +838,7 @@ export default function BirthDetailsIntakeCard({
     const latVal = c.latDec !== undefined ? c.latDec : c.lat;
     const lonVal = c.lonDec !== undefined ? c.lonDec : c.lon;
     const tzVal = formatTzForIntake(c.tz || c.tzLabel, c.utcOffset);
+    rememberGeoCity({ ...c, name: cityName, state: nextState, country: nextCountry, latDec: latVal, lonDec: lonVal });
 
     setCityInput(cityName);
     setShowCityDropdown(false);

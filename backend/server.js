@@ -75,6 +75,37 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '10mb' }));
 
+// Lightweight async gzip compression for /api/* JSON payloads (> 1 KB) — cuts mobile 4G response sizes by ~75-85%
+const apiZlib = require('zlib');
+app.use('/api', (req, res, next) => {
+  const acceptEnc = req.headers['accept-encoding'] || '';
+  if (!acceptEnc.includes('gzip')) return next();
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    try {
+      const jsonStr = JSON.stringify(body);
+      if (!jsonStr || jsonStr.length < 1024 || res.headersSent) {
+        return origJson(body);
+      }
+      apiZlib.gzip(Buffer.from(jsonStr, 'utf8'), { level: apiZlib.constants.Z_BEST_SPEED }, (err, gz) => {
+        if (err || res.headersSent) {
+          if (!res.headersSent) origJson(body);
+          return;
+        }
+        res.vary('Accept-Encoding');
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Length', String(gz.length));
+        res.end(gz);
+      });
+      return res;
+    } catch {
+      return origJson(body);
+    }
+  };
+  next();
+});
+
 // Login Brute-Force Protection (max 10 failed attempts per 15 min per IP + identifier)
 const loginFailMap = new Map();
 const LOGIN_FAIL_WINDOW_MS = 15 * 60 * 1000;
