@@ -1199,6 +1199,10 @@ export default function Vastu3DViewer({
     };
     const hasBorewell = !cadExtras?.utilitiesHidden?.borewell;
     const hasSump = !cadExtras?.utilitiesHidden?.sump;
+    const hasSeptic = !cadExtras?.utilitiesHidden?.septic;
+    const hasOht = !cadExtras?.utilitiesHidden?.oht;
+    const hasPortico = Boolean(portico) && !cadExtras?.utilitiesHidden?.portico;
+    const hasParking = Boolean(parking) && !cadExtras?.utilitiesHidden?.parking;
     if (isGroundOrStilt) {
       if (hasBorewell) {
         addCylinderProp(1.0, 1.2, boreX, boreY, 0x2563eb, 'BORE');
@@ -1212,14 +1216,15 @@ export default function Vastu3DViewer({
         sumpBox.castShadow = true;
         scene.add(sumpBox);
       }
-
-      const sepBox = new THREE.Mesh(
-        new THREE.BoxGeometry(4.5, 0.8, 3),
-        new THREE.MeshStandardMaterial({ color: 0xbe185d, roughness: 0.5 })
-      );
-      sepBox.position.set(toWX(sepX), 0.4, toWZ(sepY));
-      sepBox.castShadow = true;
-      scene.add(sepBox);
+      if (hasSeptic) {
+        const sepBox = new THREE.Mesh(
+          new THREE.BoxGeometry(4.5, 0.8, 3),
+          new THREE.MeshStandardMaterial({ color: 0xbe185d, roughness: 0.5 })
+        );
+        sepBox.position.set(toWX(sepX), 0.4, toWZ(sepY));
+        sepBox.castShadow = true;
+        scene.add(sepBox);
+      }
     }
 
     // Helper: Add Realistic 3D Stylized Car
@@ -1278,7 +1283,7 @@ export default function Vastu3DViewer({
 
     // Exact Portico & Parking from 2D cadExtras.siteBoxes (Ground/Stilt ONLY! Supports custom L/T/U polygons)
     const sbPortico = cadExtras?.siteBoxes?.portico;
-    if (portico && activeFloorPreset === 'ground') {
+    if (hasPortico && activeFloorPreset === 'ground') {
       const pW = sbPortico?.w ?? ((porticoSide === 'E' || porticoSide === 'W') ? Math.min(portico.breadth, Math.max(4, plotW - bOffX - buildW - 0.8)) : Math.min(portico.length, buildW - 2));
       const pD = sbPortico?.h ?? ((porticoSide === 'E' || porticoSide === 'W') ? Math.min(portico.length, buildH - 4) : Math.min(portico.breadth, 5));
       const pX = sbPortico?.x ?? (porticoSide === 'W' ? Math.max(0.5, bOffX - pW) : porticoSide === 'E' ? bOffX + buildW : bOffX + 2);
@@ -1333,7 +1338,7 @@ export default function Vastu3DViewer({
     }
 
     const sbParking = cadExtras?.siteBoxes?.parking;
-    if (parking && isGroundOrStilt) {
+    if (hasParking && isGroundOrStilt) {
       const pkW = sbParking?.w ?? Math.max(5, Math.min(parking.breadth, plotW - bOffX - buildW - 0.6));
       const pkD = sbParking?.h ?? Math.max(7, Math.min(parking.length, 10));
       const pkX = sbParking?.x ?? (parkingSide.includes('W') ? 0.8 : Math.min(plotW - pkW - 0.5, bOffX + buildW + 0.3));
@@ -1985,7 +1990,7 @@ export default function Vastu3DViewer({
     });
 
     // 5. Rooftop Overhead Water Tank (Exact OHT Position!)
-    if (isGroundOrStilt || activeFloorPreset === 'terrace') {
+    if (hasOht && (isGroundOrStilt || activeFloorPreset === 'terrace')) {
       const ohtTank = new THREE.Mesh(
         new THREE.CylinderGeometry(2.1, 2.1, 3.6, 20),
         new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.35 })
@@ -2002,7 +2007,7 @@ export default function Vastu3DViewer({
     }
 
     // Main Water Supply Riser: Bore -> Sump -> Strictly Orthogonal Along Exterior Setback Walls -> Vertical Riser to OHT!
-    if (show3DPlumb && isGroundOrStilt && (hasBorewell || hasSump)) {
+    if (show3DPlumb && isGroundOrStilt && hasOht && (hasBorewell || hasSump)) {
       const startX = hasSump ? sumpX : boreX;
       const startY = hasSump ? sumpY : boreY;
       const pStart = new THREE.Vector3(toWX(startX), 0.6, toWZ(startY));

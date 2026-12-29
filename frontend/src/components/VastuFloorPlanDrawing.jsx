@@ -331,7 +331,7 @@ export default function VastuFloorPlanDrawing({
       } else if ((ev.key === 'r' || ev.key === 'R') && !ev.ctrlKey && !ev.metaKey) {
         keyActionRef.current.rotate?.();
       } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
-        if (selectedItems.some((s) => s.kind !== 'sitebox')) {
+        if (selectedItems.length > 0) {
           ev.preventDefault();
           keyActionRef.current.del?.();
         }
@@ -503,10 +503,12 @@ export default function VastuFloorPlanDrawing({
   const selectedSubLineIds = selectedItems.filter((s) => s.kind === 'subline').map((s) => s.id);
   const selectedShapeIds = selectedItems.filter((s) => s.kind === 'shape').map((s) => s.id);
   const selectedSiteBoxIds = selectedItems.filter((s) => s.kind === 'sitebox').map((s) => s.id);
+  const selectedUtilityIds = selectedItems.filter((s) => s.kind === 'utility').map((s) => s.id);
 
   const selectedRoomId = selection?.kind === 'room' ? selection.id : null;
   const selectedOpeningId = selection?.kind === 'opening' ? selection.id : null;
   const selectedSiteBoxKey = selection?.kind === 'sitebox' ? selection.id : null;
+  const selectedUtilityKey = selection?.kind === 'utility' ? selection.id : null;
   const selectedPropId = selection?.kind === 'prop' ? selection.id : null;
   const selectedSubLineId = selection?.kind === 'subline' ? selection.id : null;
   const selectedShapeId = selection?.kind === 'shape' ? selection.id : null;
@@ -629,12 +631,30 @@ export default function VastuFloorPlanDrawing({
   const ohtDir = plan.utilities?.oht || 'SW';
   const hasBorewell = !cadExtras?.utilitiesHidden?.borewell;
   const hasSump = !cadExtras?.utilitiesHidden?.sump;
+  const hasSeptic = !cadExtras?.utilitiesHidden?.septic;
+  const hasOht = !cadExtras?.utilitiesHidden?.oht;
+  const hasDb = !cadExtras?.utilitiesHidden?.db;
+  const hasWaterNode = !cadExtras?.utilitiesHidden?.waterNode;
+  const hasDrainNode = !cadExtras?.utilitiesHidden?.drainNode;
+  const hasPortico = Boolean(portico) && !cadExtras?.utilitiesHidden?.portico;
+  const hasParking = Boolean(parking) && !cadExtras?.utilitiesHidden?.parking;
+  const hasExtStair = stairLocation === 'outside' && !cadExtras?.utilitiesHidden?.extStair;
   const setUtilityVisible = (utilKey, visible) => {
     onBeforeCommit?.();
     patchExtras((prev) => ({
       ...prev,
       utilitiesHidden: { ...(prev.utilitiesHidden || {}), [utilKey]: !visible },
     }));
+    if (utilKey === 'portico' || utilKey === 'parking') {
+      onUpdateSiteBox?.(utilKey, { visible });
+    }
+    if (!visible) {
+      setSelectedItems((prev) => prev.filter((s) => !(
+        (s.kind === 'utility' && s.id === utilKey) ||
+        (s.kind === 'sitebox' && s.id === utilKey)
+      )));
+      setHoverId((cur) => (cur === `util-${utilKey}` || cur === `sb-${utilKey}` ? null : cur));
+    }
   };
 
   const borePct = cadExtras?.utilitiesPos?.borewell || dirToPlotPct(boreDir);
@@ -774,9 +794,9 @@ export default function VastuFloorPlanDrawing({
     };
   };
 
-  const porticoRect = portico ? buildSiteBoxObj('portico', defPortPos, defPortW, defPortH, isTa ? 'போர்டிகோ' : 'PORTICO', pSide, '#FEF9C3', '#B45309') : null;
-  const parkingRect = parking ? buildSiteBoxObj('parking', defParkPos, defParkW, defParkH, isTa ? 'பார்க்கிங்' : 'PARKING', pkSide, '#E2E8F0', '#475569') : null;
-  const extStairRect = stairLocation === 'outside' ? buildSiteBoxObj('extStair', defStPos, defStW, defStH, isTa ? 'வெளிப் படி' : 'STAIRS', stSide, '#F1F5F9', '#1E293B') : null;
+  const porticoRect = hasPortico ? buildSiteBoxObj('portico', defPortPos, defPortW, defPortH, isTa ? 'போர்டிகோ' : 'PORTICO', pSide, '#FEF9C3', '#B45309') : null;
+  const parkingRect = hasParking ? buildSiteBoxObj('parking', defParkPos, defParkW, defParkH, isTa ? 'பார்க்கிங்' : 'PARKING', pkSide, '#E2E8F0', '#475569') : null;
+  const extStairRect = hasExtStair ? buildSiteBoxObj('extStair', defStPos, defStW, defStH, isTa ? 'வெளிப் படி' : 'STAIRS', stSide, '#F1F5F9', '#1E293B') : null;
 
   // Auto-split Portico, Parking & Stairs AND interior rooms mutually wherever they meet each other!
   const allSiteBoxes = [porticoRect, parkingRect, extStairRect].filter(Boolean);
@@ -1115,6 +1135,17 @@ export default function VastuFloorPlanDrawing({
   };
 
   const selectAllItems = () => {
+    const isGroundOrStilt = activeFloorPreset === 'ground' || activeFloorPreset === 'stilt';
+    const isElecVisible = showWiring && layers.electrical && (sheetMode === 'all' || sheetMode === 'electrical');
+    const isPlumbVisible = showWiring && layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing');
+    const visibleUtilities = [];
+    if (isGroundOrStilt && hasBorewell) visibleUtilities.push({ kind: 'utility', id: 'borewell' });
+    if (isGroundOrStilt && hasSump) visibleUtilities.push({ kind: 'utility', id: 'sump' });
+    if (isGroundOrStilt && hasSeptic) visibleUtilities.push({ kind: 'utility', id: 'septic' });
+    if ((activeFloorPreset === 'ground' || activeFloorPreset === 'terrace') && hasOht) visibleUtilities.push({ kind: 'utility', id: 'oht' });
+    if (isElecVisible && hasDb) visibleUtilities.push({ kind: 'utility', id: 'db' });
+    if (isPlumbVisible && hasWaterNode) visibleUtilities.push({ kind: 'utility', id: 'waterNode' });
+    if (isPlumbVisible && hasDrainNode) visibleUtilities.push({ kind: 'utility', id: 'drainNode' });
     const next = [
       ...resolvedRooms.map((r) => ({ kind: 'room', id: r.id })),
       ...activeColumns.map((c) => ({ kind: 'column', id: c.id })),
@@ -1122,6 +1153,7 @@ export default function VastuFloorPlanDrawing({
       ...propsList.map((pr) => ({ kind: 'prop', id: pr.id })),
       ...shapesList.map((sh) => ({ kind: 'shape', id: sh.id })),
       ...allSiteBoxes.map((sb) => ({ kind: 'sitebox', id: sb.key })),
+      ...visibleUtilities,
     ];
     setWholePlanMode(false);
     setPaintTool(null);
@@ -1765,7 +1797,8 @@ export default function VastuFloorPlanDrawing({
         };
       });
     }
-    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0 || selectedShapeIds.length > 0) {
+    const hideUtilKeys = [...new Set([...selectedSiteBoxIds, ...selectedUtilityIds])];
+    if (selectedColumnIds.length > 0 || selectedOpeningIds.length > 0 || selectedPropIds.length > 0 || selectedSubLineIds.length > 0 || selectedShapeIds.length > 0 || hideUtilKeys.length > 0) {
       const colSet = new Set(selectedColumnIds);
       const opSet = new Set(selectedOpeningIds);
       const prSet = new Set(selectedPropIds);
@@ -1778,14 +1811,60 @@ export default function VastuFloorPlanDrawing({
         ...(prSet.size > 0 ? { props: (prev.props || []).filter((pr) => !prSet.has(pr.id)) } : {}),
         ...(slSet.size > 0 ? { subLines: (prev.subLines || []).filter((sl) => !slSet.has(sl.id)) } : {}),
         ...(shSet.size > 0 ? { shapes: (prev.shapes || []).filter((sh) => !shSet.has(sh.id)) } : {}),
+        ...(hideUtilKeys.length > 0
+          ? {
+              utilitiesHidden: {
+                ...(prev.utilitiesHidden || {}),
+                ...Object.fromEntries(hideUtilKeys.map((k) => [k, true])),
+              },
+            }
+          : {}),
       }));
+      if (selectedSiteBoxIds.includes('portico')) onUpdateSiteBox?.('portico', { visible: false });
+      if (selectedSiteBoxIds.includes('parking')) onUpdateSiteBox?.('parking', { visible: false });
     }
     setSelectedItems([]);
   };
 
+  const handleUtilityPointerDown = (e, utilKey, dragPayload) => {
+    if (measureMode) return;
+    if (paintTool === 'eraser') {
+      e.preventDefault();
+      e.stopPropagation();
+      setUtilityVisible(utilKey, false);
+      return;
+    }
+    if (paintTool) {
+      startDrag(e, { type: 'paint-draw', shapeType: paintTool });
+      return;
+    }
+    const additive = e.shiftKey || multiSelectMode;
+    const alreadyIn = isItemSelected('utility', utilKey);
+    if (additive) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (alreadyIn) {
+        setSelectedItems((prev) => prev.filter((s) => !(s.kind === 'utility' && s.id === utilKey)));
+      } else {
+        setSelectedItems((prev) => [...prev, { kind: 'utility', id: utilKey }]);
+      }
+      return;
+    }
+    setSelection({ kind: 'utility', id: utilKey });
+    if (dragPayload) startDrag(e, dragPayload);
+    else e.stopPropagation();
+  };
+
   const handleItemPointerDown = (e, kind, id, singleDragPayload) => {
     if (measureMode) return;
-    if (paintTool === 'eraser') return;
+    if (paintTool === 'eraser') {
+      if (kind === 'sitebox') {
+        e.preventDefault();
+        e.stopPropagation();
+        setUtilityVisible(id, false);
+      }
+      return;
+    }
     if (paintTool) {
       startDrag(e, { type: 'paint-draw', shapeType: paintTool });
       return;
@@ -2818,6 +2897,22 @@ export default function VastuFloorPlanDrawing({
           const overlaps = (sb.x + sb.w) >= mx1 && sb.x <= mx2 && (sb.y + sb.h) >= my1 && sb.y <= my2;
           if (overlaps || ptInBox(sb.labelX, sb.labelY)) hits.push({ kind: 'sitebox', id: sb.key });
         });
+        const isGroundOrStiltMarq = activeFloorPreset === 'ground' || activeFloorPreset === 'stilt';
+        if (isGroundOrStiltMarq && hasBorewell && ptInBox(borePos.x, borePos.y)) hits.push({ kind: 'utility', id: 'borewell' });
+        if (isGroundOrStiltMarq && hasSump && ptInBox(sumpPos.x, sumpPos.y)) hits.push({ kind: 'utility', id: 'sump' });
+        if (isGroundOrStiltMarq && hasSeptic && ptInBox(septicPos.x, septicPos.y)) hits.push({ kind: 'utility', id: 'septic' });
+        if ((activeFloorPreset === 'ground' || activeFloorPreset === 'terrace') && hasOht) {
+          const oPt = toCanvasPt(ohtPos);
+          if (ptInBox(oPt.x, oPt.y)) hits.push({ kind: 'utility', id: 'oht' });
+        }
+        if (showWiring && layers.electrical && (sheetMode === 'all' || sheetMode === 'electrical') && hasDb) {
+          const dPt = toCanvasPt(dbPt);
+          if (ptInBox(dPt.x, dPt.y)) hits.push({ kind: 'utility', id: 'db' });
+        }
+        if (showWiring && layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing')) {
+          if (hasWaterNode && ptInBox(waterNodePt.x, waterNodePt.y)) hits.push({ kind: 'utility', id: 'waterNode' });
+          if (hasDrainNode && ptInBox(drainNodePt.x, drainNodePt.y)) hits.push({ kind: 'utility', id: 'drainNode' });
+        }
         if (dragState.additive && Array.isArray(dragState.prevSelected)) {
           const merged = [...dragState.prevSelected];
           hits.forEach((h) => {
@@ -2985,7 +3080,7 @@ export default function VastuFloorPlanDrawing({
           );
         })}
 
-        {/* 4 Corner Simultaneous W×H Resize Handles + Floating 90° Rotate Button when Selected */}
+        {/* 4 Corner Simultaneous W×H Resize Handles + Floating 90° Rotate & Red Delete Buttons */}
         {isSel && (
           <>
             {[
@@ -3006,15 +3101,38 @@ export default function VastuFloorPlanDrawing({
               />
             ))}
             <g
-              transform={`translate(${box.x + box.w / 2}, ${box.y - 11})`}
+              transform={`translate(${box.x + box.w / 2 - 9}, ${box.y - 11})`}
               style={{ cursor: 'pointer' }}
               onPointerDown={(e) => { e.stopPropagation(); transformSiteBox(box.key, 'cw'); }}
               onClick={(e) => e.stopPropagation()}
             >
+              <title>{isTa ? '90° திருப்பு' : 'Rotate 90° CW'}</title>
               <circle cx="0" cy="0" r="6.5" fill="#4F46E5" stroke="#FFFFFF" strokeWidth="1.2" />
               <text x="0" y="2.3" textAnchor="middle" fontSize="7.2" fontWeight="900" fill="#FFFFFF" pointerEvents="none">↻</text>
             </g>
+            <g
+              transform={`translate(${box.x + box.w / 2 + 9}, ${box.y - 11})`}
+              style={{ cursor: 'pointer' }}
+              onPointerDown={(e) => { e.stopPropagation(); setUtilityVisible(box.key, false); }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <title>{isTa ? `${box.label} நீக்கு (Tools → MEP-ல் மீண்டும் சேர்க்கலாம்)` : `Delete ${box.label} (re-add anytime from Tools → MEP)`}</title>
+              <circle cx="0" cy="0" r="6.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.2" />
+              <text x="0" y="2.5" textAnchor="middle" fontSize="8" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+            </g>
           </>
+        )}
+        {!isSel && hoverId === `sb-${box.key}` && (
+          <g
+            transform={`translate(${box.x + box.w - 4}, ${box.y + 4})`}
+            style={{ cursor: 'pointer' }}
+            onPointerDown={(e) => { e.stopPropagation(); setUtilityVisible(box.key, false); }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <title>{isTa ? `${box.label} நீக்கு` : `Delete ${box.label} (re-add anytime from Tools → MEP)`}</title>
+            <circle cx="0" cy="0" r="6.2" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.2" />
+            <text x="0" y="2.4" textAnchor="middle" fontSize="7.8" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+          </g>
         )}
       </g>
     );
@@ -3104,6 +3222,18 @@ export default function VastuFloorPlanDrawing({
     : null;
   const selectedMepId = selection?.kind === 'mep' ? selection.id : null;
   const selectedMepObj = selectedMepId ? allMepNodes.find((n) => n.id === selectedMepId) || null : null;
+  const UTILITY_META = {
+    borewell: { en: 'Borewell', ta: 'போர்வெல்', descEn: 'Water source marker (Ground/Stilt & 3D)', descTa: 'நிலத்தடி போர்வெல் குறியீடு', badge: boreDir, accent: 'bg-blue-50 border-blue-300 text-blue-900' },
+    sump: { en: 'Underground Sump', ta: 'தரைக்கீழ் சம்ப்', descEn: 'Underground water storage tank (2D & 3D)', descTa: 'தரைக்கீழ் நீர்த்தொட்டி (2D & 3D)', badge: sumpDir, accent: 'bg-sky-50 border-sky-300 text-sky-900' },
+    septic: { en: 'Septic Tank', ta: 'செப்டிக் டேங்க்', descEn: 'Underground septic tank (2D & 3D)', descTa: 'கழிவுநீர் தொட்டி (2D & 3D)', badge: septicDir, accent: 'bg-pink-50 border-pink-300 text-pink-900' },
+    oht: { en: 'Overhead Tank (OHT)', ta: 'மேல்நிலை நீர்த்தொட்டி (OHT)', descEn: 'Rooftop overhead water tank (2D & 3D)', descTa: 'மொட்டை மாடி நீர்த்தொட்டி (2D & 3D)', badge: ohtDir, accent: 'bg-violet-50 border-violet-300 text-violet-900' },
+    db: { en: 'Main Distribution Board (DB)', ta: 'மின் விநியோகப் பலகை (DB)', descEn: 'Main electrical panel & earthing point (⏚ E)', descTa: 'முதன்மை மின் பலகை மற்றும் எர்த்திங் (⏚ E)', badge: 'DB ⚡', accent: 'bg-orange-50 border-orange-300 text-orange-900' },
+    waterNode: { en: 'Water Routing Dot', ta: 'நீர் குழாய் முனை (நீலப் புள்ளி)', descEn: 'External water pipe routing waypoint (blue dot)', descTa: 'வெளிப்புற நீர் குழாய் வழித்தடப் புள்ளி', badge: 'Water', accent: 'bg-sky-50 border-sky-300 text-sky-900' },
+    drainNode: { en: 'Drain Routing Dot', ta: 'கழிவுநீர் முனை (பிங்க் புள்ளி)', descEn: 'External drain pipe routing waypoint (pink dot)', descTa: 'வெளிப்புற கழிவுநீர் வழித்தடப் புள்ளி', badge: 'Drain', accent: 'bg-fuchsia-50 border-fuchsia-300 text-fuchsia-900' },
+  };
+  const selectedUtilityObj = selectedUtilityKey && UTILITY_META[selectedUtilityKey]
+    ? { key: selectedUtilityKey, ...UTILITY_META[selectedUtilityKey] }
+    : null;
 
   const roadLabel = isTa ? 'சாலை (ROAD)' : 'ACCESS ROAD';
   const hasAnyCustom = resolvedRooms.some((r) => r.isCustom) || Object.keys(cadExtras?.siteBoxes || {}).length > 0 || Object.keys(cadExtras?.utilitiesPos || {}).length > 0 || Object.keys(cadExtras?.wiringNodes || {}).length > 0;
@@ -4256,43 +4386,66 @@ export default function VastuFloorPlanDrawing({
             )}
 
             {toolTab === 'mep' && (
-              <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-2 gap-1.5">
-                <button type="button" onClick={() => addSubLine('elec')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-orange-50 border border-orange-300 flex flex-col items-center gap-1 text-[10px] font-bold text-orange-900 cursor-pointer">
-                  <Zap className="w-4 h-4 text-orange-600" /><span>{isTa ? '+ வயர்' : '+ Sub-Wire'}</span>
-                </button>
-                <button type="button" onClick={() => addSubLine('water')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-blue-50 border border-blue-300 flex flex-col items-center gap-1 text-[10px] font-bold text-blue-900 cursor-pointer">
-                  <Droplets className="w-4 h-4 text-blue-600" /><span>{isTa ? '+ நீர்' : '+ Water'}</span>
-                </button>
-                <button type="button" onClick={() => addSubLine('drain')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-fuchsia-50 border border-fuchsia-300 flex flex-col items-center gap-1 text-[10px] font-bold text-fuchsia-900 cursor-pointer">
-                  <Plus className="w-4 h-4 text-fuchsia-700" /><span>{isTa ? '+ கழிவு' : '+ Drain'}</span>
-                </button>
-                <button type="button" onClick={() => setUtilityVisible('borewell', !hasBorewell)}
-                  className={`p-2 rounded-xl border flex flex-col items-center gap-1 text-[10px] font-bold cursor-pointer transition ${hasBorewell ? 'bg-blue-50 hover:bg-rose-50 border-blue-400 text-blue-900' : 'bg-white dark:bg-stone-950 hover:bg-blue-50 border-dashed border-blue-300 text-slate-600'}`}
-                  title={hasBorewell ? 'Click to remove Borewell from blueprint & 3D' : 'Click to add Borewell to blueprint & 3D'}>
-                  <Droplets className="w-4 h-4 text-blue-600" />
-                  <span>{hasBorewell ? (isTa ? '✓ போர்வெல் ×' : '✓ Borewell ×') : (isTa ? '+ போர்வெல்' : '+ Borewell')}</span>
-                </button>
-                <button type="button" onClick={() => setUtilityVisible('sump', !hasSump)}
-                  className={`p-2 rounded-xl border flex flex-col items-center gap-1 text-[10px] font-bold cursor-pointer transition ${hasSump ? 'bg-sky-50 hover:bg-rose-50 border-sky-400 text-sky-900' : 'bg-white dark:bg-stone-950 hover:bg-sky-50 border-dashed border-sky-300 text-slate-600'}`}
-                  title={hasSump ? 'Click to remove Underground Sump from blueprint & 3D' : 'Click to add Underground Sump to blueprint & 3D'}>
-                  <Square className="w-4 h-4 text-sky-600" />
-                  <span>{hasSump ? (isTa ? '✓ சம்ப் ×' : '✓ Sump ×') : (isTa ? '+ சம்ப்' : '+ Sump')}</span>
-                </button>
-                <button type="button" onClick={() => addProp('car')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-slate-100 border border-slate-300 flex flex-col items-center gap-1 text-[10px] font-bold text-slate-800 cursor-pointer">
-                  <Car className="w-4 h-4 text-slate-700" /><span>{isTa ? '+ கார்' : '+ Car'}</span>
-                </button>
-                <button type="button" onClick={() => addProp('bike')}
-                  className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-slate-100 border border-slate-300 flex flex-col items-center gap-1 text-[10px] font-bold text-slate-800 cursor-pointer">
-                  <Bike className="w-4 h-4 text-slate-600" /><span>{isTa ? '+ பைக்' : '+ Bike'}</span>
-                </button>
-                <button type="button" onClick={() => traceFileRef.current?.click()}
-                  className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 flex flex-col items-center gap-1 text-[10px] font-bold text-sky-900 cursor-pointer">
-                  <Upload className="w-4 h-4 text-sky-600" /><span>{isTa ? 'வரைபடம்' : 'Trace Plan'}</span>
-                </button>
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-2 gap-1.5">
+                  <button type="button" onClick={() => addSubLine('elec')}
+                    className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-orange-50 border border-orange-300 flex flex-col items-center gap-1 text-[10px] font-bold text-orange-900 cursor-pointer">
+                    <Zap className="w-4 h-4 text-orange-600" /><span>{isTa ? '+ வயர்' : '+ Sub-Wire'}</span>
+                  </button>
+                  <button type="button" onClick={() => addSubLine('water')}
+                    className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-blue-50 border border-blue-300 flex flex-col items-center gap-1 text-[10px] font-bold text-blue-900 cursor-pointer">
+                    <Droplets className="w-4 h-4 text-blue-600" /><span>{isTa ? '+ நீர்' : '+ Water'}</span>
+                  </button>
+                  <button type="button" onClick={() => addSubLine('drain')}
+                    className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-fuchsia-50 border border-fuchsia-300 flex flex-col items-center gap-1 text-[10px] font-bold text-fuchsia-900 cursor-pointer">
+                    <Plus className="w-4 h-4 text-fuchsia-700" /><span>{isTa ? '+ கழிவு' : '+ Drain'}</span>
+                  </button>
+                  <button type="button" onClick={() => addProp('car')}
+                    className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-slate-100 border border-slate-300 flex flex-col items-center gap-1 text-[10px] font-bold text-slate-800 cursor-pointer">
+                    <Car className="w-4 h-4 text-slate-700" /><span>{isTa ? '+ கார்' : '+ Car'}</span>
+                  </button>
+                  <button type="button" onClick={() => addProp('bike')}
+                    className="p-2 rounded-xl bg-white dark:bg-stone-950 hover:bg-slate-100 border border-slate-300 flex flex-col items-center gap-1 text-[10px] font-bold text-slate-800 cursor-pointer">
+                    <Bike className="w-4 h-4 text-slate-600" /><span>{isTa ? '+ பைக்' : '+ Bike'}</span>
+                  </button>
+                  <button type="button" onClick={() => traceFileRef.current?.click()}
+                    className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 flex flex-col items-center gap-1 text-[10px] font-bold text-sky-900 cursor-pointer">
+                    <Upload className="w-4 h-4 text-sky-600" /><span>{isTa ? 'வரைபடம்' : 'Trace Plan'}</span>
+                  </button>
+                </div>
+
+                {/* Toggle / Delete / Restore Site Utilities, Routing Dots & Site Boxes */}
+                <div className="pt-1.5 border-t border-stone-200 dark:border-stone-800 space-y-1">
+                  <div className="text-[8.5px] font-black uppercase text-slate-500 px-0.5">
+                    {isTa ? 'வசதிகள் & வெளிப்புற அமைப்பு (✓=நீக்கு / +=சேர்)' : 'Site Utilities & Boxes (Click to Toggle)'}
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-2 gap-1">
+                    {[
+                      { k: 'borewell', active: hasBorewell, en: 'Borewell', ta: 'போர்வெல்', onCls: 'bg-blue-50 hover:bg-rose-50 border-blue-400 text-blue-900', offCls: 'border-blue-300 text-slate-600' },
+                      { k: 'sump', active: hasSump, en: 'Sump', ta: 'சம்ப்', onCls: 'bg-sky-50 hover:bg-rose-50 border-sky-400 text-sky-900', offCls: 'border-sky-300 text-slate-600' },
+                      { k: 'septic', active: hasSeptic, en: 'Septic', ta: 'செப்டிக்', onCls: 'bg-pink-50 hover:bg-rose-50 border-pink-400 text-pink-900', offCls: 'border-pink-300 text-slate-600' },
+                      { k: 'oht', active: hasOht, en: 'OHT', ta: 'OHT', onCls: 'bg-violet-50 hover:bg-rose-50 border-violet-400 text-violet-900', offCls: 'border-violet-300 text-slate-600' },
+                      { k: 'db', active: hasDb, en: 'DB ⚡', ta: 'DB ⚡', onCls: 'bg-orange-50 hover:bg-rose-50 border-orange-400 text-orange-900', offCls: 'border-orange-300 text-slate-600' },
+                      { k: 'portico', active: hasPortico, en: 'Portico', ta: 'போர்டிகோ', onCls: 'bg-yellow-50 hover:bg-rose-50 border-amber-400 text-amber-900', offCls: 'border-amber-300 text-slate-600' },
+                      { k: 'parking', active: hasParking, en: 'Parking', ta: 'பார்க்கிங்', onCls: 'bg-slate-100 hover:bg-rose-50 border-slate-400 text-slate-900', offCls: 'border-slate-300 text-slate-600' },
+                      ...(stairLocation === 'outside'
+                        ? [{ k: 'extStair', active: hasExtStair, en: 'Ext Stairs', ta: 'வெளிப் படி', onCls: 'bg-slate-100 hover:bg-rose-50 border-slate-500 text-slate-900', offCls: 'border-slate-300 text-slate-600' }]
+                        : []),
+                      { k: 'waterNode', active: hasWaterNode, en: 'Water Dot', ta: 'நீர் புள்ளி', onCls: 'bg-sky-50 hover:bg-rose-50 border-sky-400 text-sky-900', offCls: 'border-sky-300 text-slate-600' },
+                      { k: 'drainNode', active: hasDrainNode, en: 'Drain Dot', ta: 'கழிவு புள்ளி', onCls: 'bg-fuchsia-50 hover:bg-rose-50 border-fuchsia-400 text-fuchsia-900', offCls: 'border-fuchsia-300 text-slate-600' },
+                    ].map((u) => (
+                      <button
+                        key={u.k}
+                        type="button"
+                        onClick={() => setUtilityVisible(u.k, !u.active)}
+                        className={`px-1.5 py-1.5 rounded-lg border text-[9px] font-bold cursor-pointer transition text-center truncate ${u.active ? u.onCls : `bg-white dark:bg-stone-950 border-dashed hover:bg-stone-50 ${u.offCls}`}`}
+                        title={u.active ? `Click to delete ${u.en} from blueprint & 3D` : `Click to add ${u.en} back to blueprint & 3D`}
+                      >
+                        {u.active ? `✓ ${isTa ? u.ta : u.en} ×` : `+ ${isTa ? u.ta : u.en}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -5518,7 +5671,9 @@ export default function VastuFloorPlanDrawing({
                 return (
                   <g key={`mep-elec-${ckt.roomId}`}>
                     {/* 1. Main Bus Conduit: DB -> Room Junction Box (JB) along walls (2.5/4mm²) */}
-                    <path d={ftPtsToSvgD(ckt.mainBusPath)} fill="none" stroke="#EA580C" strokeWidth={isElecSheet ? 1.7 : 1.25} strokeDasharray="5 2.5" opacity={isElecSheet ? 0.92 : 0.72} pointerEvents="none" />
+                    {hasDb && (
+                      <path d={ftPtsToSvgD(ckt.mainBusPath)} fill="none" stroke="#EA580C" strokeWidth={isElecSheet ? 1.7 : 1.25} strokeDasharray="5 2.5" opacity={isElecSheet ? 0.92 : 0.72} pointerEvents="none" />
+                    )}
                     {/* 2. Wall Feeder: JB -> Switch Board (SB) strictly along room walls */}
                     <path d={ftPtsToSvgD(ckt.jbToSbPath)} fill="none" stroke="#D97706" strokeWidth={isElecSheet ? 1.6 : 1.25} opacity="0.9" pointerEvents="none" />
                     {/* 3. Switch-to-Light Conduits: SB -> Wall Lights (1.5mm²) along room walls */}
@@ -5636,17 +5791,47 @@ export default function VastuFloorPlanDrawing({
                 );
               })}
 
-              {(activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (
+              {hasDb && (activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (
                 <g transform={`translate(${dbPt.x + 28}, ${dbPt.y})`} pointerEvents="none">
                   <circle cx="0" cy="0" r="7" fill="#ECFDF5" stroke="#059669" strokeWidth="1.2" />
                   <text x="0" y="2" textAnchor="middle" fontSize="5" fontWeight="900" fill="#065F46">⏚ E</text>
                 </g>
               )}
-              <g transform={`translate(${dbPt.x}, ${dbPt.y})`} style={{ cursor: 'move' }} onPointerDown={(e) => startDrag(e, { type: 'wiring-node', nodeKey: 'db' })}>
-                <title>Main Distribution Board (DB) — Drag to reposition</title>
-                <rect x="-22" y="-7.5" width="44" height="14" rx="3" fill="#EA580C" stroke="#FFFFFF" strokeWidth="1" />
-                <text x="0" y="2" textAnchor="middle" fontSize="6.3" fontWeight="900" fill="#FFFFFF" pointerEvents="none">DB ✥</text>
-              </g>
+              {hasDb && (
+                <g
+                  transform={`translate(${dbPt.x}, ${dbPt.y})`}
+                  onMouseEnter={() => setHoverId('util-db')}
+                  onMouseLeave={() => setHoverId((cur) => (cur === 'util-db' ? null : cur))}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <rect
+                    x="-26" y="-14" width="54" height="26" rx="5"
+                    fill="transparent" pointerEvents="all"
+                    style={{ cursor: paintTool === 'eraser' ? 'not-allowed' : 'move' }}
+                    onPointerDown={(e) => handleUtilityPointerDown(e, 'db', { type: 'wiring-node', nodeKey: 'db' })}
+                  >
+                    <title>Main Distribution Board (DB) — Drag to reposition, click × or press Del to delete</title>
+                  </rect>
+                  {(hoverId === 'util-db' || isItemSelected('utility', 'db') || dragState?.nodeKey === 'db') && (
+                    <rect x="-25" y="-10.5" width="50" height="20" rx="4" fill="none" stroke={isItemSelected('utility', 'db') ? '#4F46E5' : '#F59E0B'} strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" className="no-print" />
+                  )}
+                  <rect x="-22" y="-7.5" width="44" height="14" rx="3" fill="#EA580C" stroke="#FFFFFF" strokeWidth="1" pointerEvents="none" />
+                  <text x="0" y="2" textAnchor="middle" fontSize="6.3" fontWeight="900" fill="#FFFFFF" pointerEvents="none">DB ✥</text>
+                  {(hoverId === 'util-db' || isItemSelected('utility', 'db')) && (
+                    <g
+                      transform="translate(22, -8)"
+                      className="no-print"
+                      style={{ cursor: 'pointer' }}
+                      onPointerDown={(e) => { e.stopPropagation(); setUtilityVisible('db', false); }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <title>Delete DB & Earthing (re-add anytime from Tools → MEP)</title>
+                      <circle cx="0" cy="0" r="5.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1" />
+                      <text x="0" y="2.2" textAnchor="middle" fontSize="7" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+                    </g>
+                  )}
+                </g>
+              )}
             </g>
           )}
 
@@ -5717,26 +5902,58 @@ export default function VastuFloorPlanDrawing({
             </g>
           )}
 
-          {(activeFloorPreset === 'ground' || activeFloorPreset === 'terrace') && (
-            <g transform={`translate(${ohtPos.x}, ${ohtPos.y})`}>
-              <rect x="-26" y="-13" width="52" height="24" rx="5" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onMouseEnter={() => setHoverId('util-oht')} onMouseLeave={() => setHoverId(null)} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'oht' })} />
-              {(hoverId === 'util-oht' || dragState?.utilKey === 'oht') && <rect x="-25" y="-11" width="50" height="20" rx="4" fill="none" stroke="#F59E0B" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
+          {hasOht && (activeFloorPreset === 'ground' || activeFloorPreset === 'terrace') && (
+            <g
+              transform={`translate(${ohtPos.x}, ${ohtPos.y})`}
+              onMouseEnter={() => setHoverId('util-oht')}
+              onMouseLeave={() => setHoverId((cur) => (cur === 'util-oht' ? null : cur))}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <rect
+                x="-26" y="-14" width="54" height="26" rx="5"
+                fill="transparent" pointerEvents="all"
+                style={{ cursor: paintTool === 'eraser' ? 'not-allowed' : 'grab' }}
+                onPointerDown={(e) => handleUtilityPointerDown(e, 'oht', { type: 'utility-drag', utilKey: 'oht' })}
+              >
+                <title>Overhead Tank (OHT) — Drag to move, click × or press Del to delete</title>
+              </rect>
+              {(hoverId === 'util-oht' || isItemSelected('utility', 'oht') || dragState?.utilKey === 'oht') && (
+                <rect x="-25" y="-11" width="50" height="20" rx="4" fill="none" stroke={isItemSelected('utility', 'oht') ? '#4F46E5' : '#F59E0B'} strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" className="no-print" />
+              )}
               <rect x="-22" y="-8" width="44" height="14" rx="3" fill={ohtGood ? '#4C1D95' : '#B91C1C'} stroke="#FFFFFF" strokeWidth="1" pointerEvents="none" />
               <text x="0" y="1.8" textAnchor="middle" fontSize="6.3" fontWeight="800" fill="#EDE9FE" pointerEvents="none">{`OHT (${ohtDir})`}</text>
+              {(hoverId === 'util-oht' || isItemSelected('utility', 'oht')) && (
+                <g
+                  transform="translate(22, -8)"
+                  className="no-print"
+                  style={{ cursor: 'pointer' }}
+                  onPointerDown={(e) => { e.stopPropagation(); setUtilityVisible('oht', false); }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <title>Delete Overhead Tank (OHT) (re-add anytime from Tools → MEP)</title>
+                  <circle cx="0" cy="0" r="5.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1" />
+                  <text x="0" y="2.2" textAnchor="middle" fontSize="7" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+                </g>
+              )}
             </g>
           )}
 
           </g>
           {/* END ROTATABLE & MOVABLE WHOLE BUILDING GROUP */}
 
-          {/* FULL POLYGON PORTICO, PARKING & EXTERNAL STAIRS (L/T/U/Any Shape, Rotate, Flip, Lock & Multi-Select!) */}
+          {/* FULL POLYGON PORTICO, PARKING & EXTERNAL STAIRS (L/T/U/Any Shape, Rotate, Flip, Lock, Delete & Multi-Select!) */}
           {allSiteBoxes.map((sb) => {
             const isSel = isItemSelected('sitebox', sb.key);
             const selCol = isMultiSelected && isSel ? '#7C3AED' : '#D97706';
             const isPortico = sb.key === 'portico';
             const isStair = sb.key === 'extStair';
             return (
-              <g key={`sb-${sb.key}`} onClick={(e) => e.stopPropagation()}>
+              <g
+                key={`sb-${sb.key}`}
+                onClick={(e) => e.stopPropagation()}
+                onMouseEnter={() => setHoverId(`sb-${sb.key}`)}
+                onMouseLeave={() => setHoverId((cur) => (cur === `sb-${sb.key}` ? null : cur))}
+              >
                 <polygon
                   points={sb.polySvgPoints}
                   fill={sb.color}
@@ -5744,7 +5961,7 @@ export default function VastuFloorPlanDrawing({
                   stroke={isSel ? selCol : sb.border}
                   strokeWidth={isSel ? 2.5 : 1.6}
                   strokeDasharray={isStair ? (isMultiSelected && isSel ? '6 2.5' : undefined) : isPortico ? '4 2' : '5 3'}
-                  style={{ cursor: sb.locked ? 'not-allowed' : 'move' }}
+                  style={{ cursor: paintTool === 'eraser' ? 'not-allowed' : sb.locked ? 'not-allowed' : 'move' }}
                   onPointerDown={(e) => {
                     handleItemPointerDown(
                       e,
@@ -6182,16 +6399,22 @@ export default function VastuFloorPlanDrawing({
           {/* SITE-LEVEL PLUMBING + USER-ADDED SUB-WIRING, SUB-PLUMBING, FREEHAND 4.5"/9" WALLS & RCC BEAMS */}
           {(showWiring || subLines.some((s) => s.lineType === 'wall' || s.lineType === 'wall9' || s.lineType === 'beam')) && (
             <g>
-              {layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing') && (activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (hasBorewell || hasSump) && (
+              {layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing') && (activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && hasOht && (hasBorewell || hasSump) && (
                 <>
-                  {/* External 1" Rising Main: Borewell -> Sump -> OHT (adapts dynamically if Borewell or Sump is deleted!) */}
+                  {/* External 1" Rising Main: Borewell -> Sump -> OHT (adapts dynamically if Borewell, Sump, OHT or Water Dot is deleted!) */}
                   <path
                     d={
-                      hasBorewell && hasSump
-                        ? `M ${borePos.x} ${borePos.y} L ${sumpPos.x} ${sumpPos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y}`
-                        : hasBorewell
-                          ? `M ${borePos.x} ${borePos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y}`
-                          : `M ${sumpPos.x} ${sumpPos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y}`
+                      hasWaterNode
+                        ? (hasBorewell && hasSump
+                            ? `M ${borePos.x} ${borePos.y} L ${sumpPos.x} ${sumpPos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y}`
+                            : hasBorewell
+                              ? `M ${borePos.x} ${borePos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y}`
+                              : `M ${sumpPos.x} ${sumpPos.y} L ${waterNodePt.x} ${waterNodePt.y} L ${waterNodePt.x} ${ohtPos.y} L ${ohtPos.x} ${ohtPos.y}`)
+                        : (hasBorewell && hasSump
+                            ? `M ${borePos.x} ${borePos.y} L ${sumpPos.x} ${sumpPos.y} L ${ohtPos.x} ${sumpPos.y} L ${ohtPos.x} ${ohtPos.y}`
+                            : hasBorewell
+                              ? `M ${borePos.x} ${borePos.y} L ${ohtPos.x} ${borePos.y} L ${ohtPos.x} ${ohtPos.y}`
+                              : `M ${sumpPos.x} ${sumpPos.y} L ${ohtPos.x} ${sumpPos.y} L ${ohtPos.x} ${ohtPos.y}`)
                     }
                     fill="none" stroke="#0284C7" strokeWidth="1.5" strokeDasharray="4 3" opacity="0.86" pointerEvents="none"
                   />
@@ -6231,11 +6454,77 @@ export default function VastuFloorPlanDrawing({
                 );
               })}
 
-              {/* Site Plumbing Routing Waypoints */}
-              <g className="no-print">
-                <circle cx={waterNodePt.x} cy={waterNodePt.y} r="5.2" fill="#0284C7" stroke="#FFFFFF" strokeWidth="1.4" style={{ cursor: 'move' }} onPointerDown={(e) => startDrag(e, { type: 'wiring-node', nodeKey: 'waterNode' })} />
-                <circle cx={drainNodePt.x} cy={drainNodePt.y} r="5.2" fill="#BE185D" stroke="#FFFFFF" strokeWidth="1.4" style={{ cursor: 'move' }} onPointerDown={(e) => startDrag(e, { type: 'wiring-node', nodeKey: 'drainNode' })} />
-              </g>
+              {/* Site Plumbing Routing Waypoints (Deletable Blue & Pink Dots) */}
+              {layers.plumbing && (sheetMode === 'all' || sheetMode === 'plumbing') && (hasWaterNode || hasDrainNode) && (
+                <g className="no-print">
+                  {hasWaterNode && (
+                    <g
+                      transform={`translate(${waterNodePt.x}, ${waterNodePt.y})`}
+                      onMouseEnter={() => setHoverId('util-waterNode')}
+                      onMouseLeave={() => setHoverId((cur) => (cur === 'util-waterNode' ? null : cur))}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <circle
+                        cx="0" cy="0" r="14"
+                        fill="transparent" pointerEvents="all"
+                        style={{ cursor: paintTool === 'eraser' ? 'not-allowed' : 'move' }}
+                        onPointerDown={(e) => handleUtilityPointerDown(e, 'waterNode', { type: 'wiring-node', nodeKey: 'waterNode' })}
+                      >
+                        <title>Water Pipe Routing Dot (Blue) — Drag to route, click × or press Del to delete</title>
+                      </circle>
+                      {(hoverId === 'util-waterNode' || isItemSelected('utility', 'waterNode') || dragState?.nodeKey === 'waterNode') && (
+                        <circle cx="0" cy="0" r="9" fill="none" stroke={isItemSelected('utility', 'waterNode') ? '#4F46E5' : '#F59E0B'} strokeWidth="1.5" strokeDasharray="2.5 1.5" pointerEvents="none" />
+                      )}
+                      <circle cx="0" cy="0" r="5.2" fill="#0284C7" stroke="#FFFFFF" strokeWidth="1.4" pointerEvents="none" />
+                      {(hoverId === 'util-waterNode' || isItemSelected('utility', 'waterNode')) && (
+                        <g
+                          transform="translate(9, -9)"
+                          style={{ cursor: 'pointer' }}
+                          onPointerDown={(e) => { e.stopPropagation(); setUtilityVisible('waterNode', false); }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <title>Delete Water Routing Dot (re-add anytime from Tools → MEP)</title>
+                          <circle cx="0" cy="0" r="5.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1" />
+                          <text x="0" y="2.2" textAnchor="middle" fontSize="7" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+                        </g>
+                      )}
+                    </g>
+                  )}
+                  {hasDrainNode && (
+                    <g
+                      transform={`translate(${drainNodePt.x}, ${drainNodePt.y})`}
+                      onMouseEnter={() => setHoverId('util-drainNode')}
+                      onMouseLeave={() => setHoverId((cur) => (cur === 'util-drainNode' ? null : cur))}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <circle
+                        cx="0" cy="0" r="14"
+                        fill="transparent" pointerEvents="all"
+                        style={{ cursor: paintTool === 'eraser' ? 'not-allowed' : 'move' }}
+                        onPointerDown={(e) => handleUtilityPointerDown(e, 'drainNode', { type: 'wiring-node', nodeKey: 'drainNode' })}
+                      >
+                        <title>Drain Pipe Routing Dot (Pink) — Drag to route, click × or press Del to delete</title>
+                      </circle>
+                      {(hoverId === 'util-drainNode' || isItemSelected('utility', 'drainNode') || dragState?.nodeKey === 'drainNode') && (
+                        <circle cx="0" cy="0" r="9" fill="none" stroke={isItemSelected('utility', 'drainNode') ? '#4F46E5' : '#F59E0B'} strokeWidth="1.5" strokeDasharray="2.5 1.5" pointerEvents="none" />
+                      )}
+                      <circle cx="0" cy="0" r="5.2" fill="#BE185D" stroke="#FFFFFF" strokeWidth="1.4" pointerEvents="none" />
+                      {(hoverId === 'util-drainNode' || isItemSelected('utility', 'drainNode')) && (
+                        <g
+                          transform="translate(9, -9)"
+                          style={{ cursor: 'pointer' }}
+                          onPointerDown={(e) => { e.stopPropagation(); setUtilityVisible('drainNode', false); }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <title>Delete Drain Routing Dot (re-add anytime from Tools → MEP)</title>
+                          <circle cx="0" cy="0" r="5.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1" />
+                          <text x="0" y="2.2" textAnchor="middle" fontSize="7" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+                        </g>
+                      )}
+                    </g>
+                  )}
+                </g>
+              )}
             </g>
           )}
 
@@ -6243,13 +6532,27 @@ export default function VastuFloorPlanDrawing({
           {(activeFloorPreset === 'ground' || activeFloorPreset === 'stilt') && (
             <>
               {hasBorewell && (
-                <g transform={`translate(${borePos.x}, ${borePos.y})`} onMouseEnter={() => setHoverId('util-borewell')} onMouseLeave={() => setHoverId(null)}>
-                  <circle cx="0" cy="0" r="20" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'borewell' })} />
-                  {(hoverId === 'util-borewell' || dragState?.utilKey === 'borewell') && <circle cx="0" cy="0" r="18" fill="none" stroke="#D97706" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
+                <g
+                  transform={`translate(${borePos.x}, ${borePos.y})`}
+                  onMouseEnter={() => setHoverId('util-borewell')}
+                  onMouseLeave={() => setHoverId((cur) => (cur === 'util-borewell' ? null : cur))}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <circle
+                    cx="0" cy="0" r="20"
+                    fill="transparent" pointerEvents="all"
+                    style={{ cursor: paintTool === 'eraser' ? 'not-allowed' : 'grab' }}
+                    onPointerDown={(e) => handleUtilityPointerDown(e, 'borewell', { type: 'utility-drag', utilKey: 'borewell' })}
+                  >
+                    <title>Borewell — Drag to move, click × or press Del to delete</title>
+                  </circle>
+                  {(hoverId === 'util-borewell' || isItemSelected('utility', 'borewell') || dragState?.utilKey === 'borewell') && (
+                    <circle cx="0" cy="0" r="18" fill="none" stroke={isItemSelected('utility', 'borewell') ? '#4F46E5' : '#D97706'} strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" className="no-print" />
+                  )}
                   <circle cx="0" cy="0" r="14" fill={boreGood ? '#DBEAFE' : '#FEE2E2'} stroke={boreGood ? '#2563EB' : '#DC2626'} strokeWidth="1.8" pointerEvents="none" />
                   <text x="0" y="1.5" textAnchor="middle" fontSize="6" fontWeight="900" fill={boreGood ? '#1E40AF' : '#991B1B'} pointerEvents="none">BORE</text>
                   <text x="0" y="8" textAnchor="middle" fontSize="5.2" fontWeight="800" fill={boreGood ? '#1D4ED8' : '#B91C1C'} pointerEvents="none">{boreDir}</text>
-                  {hoverId === 'util-borewell' && (
+                  {(hoverId === 'util-borewell' || isItemSelected('utility', 'borewell')) && (
                     <g
                       transform="translate(13, -12)"
                       className="no-print"
@@ -6265,13 +6568,27 @@ export default function VastuFloorPlanDrawing({
                 </g>
               )}
               {hasSump && (
-                <g transform={`translate(${sumpPos.x}, ${sumpPos.y})`} onMouseEnter={() => setHoverId('util-sump')} onMouseLeave={() => setHoverId(null)}>
-                  <rect x="-24" y="-15" width="48" height="30" rx="5" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'sump' })} />
-                  {(hoverId === 'util-sump' || dragState?.utilKey === 'sump') && <rect x="-22" y="-13" width="44" height="26" rx="4.5" fill="none" stroke="#D97706" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
+                <g
+                  transform={`translate(${sumpPos.x}, ${sumpPos.y})`}
+                  onMouseEnter={() => setHoverId('util-sump')}
+                  onMouseLeave={() => setHoverId((cur) => (cur === 'util-sump' ? null : cur))}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <rect
+                    x="-24" y="-15" width="48" height="30" rx="5"
+                    fill="transparent" pointerEvents="all"
+                    style={{ cursor: paintTool === 'eraser' ? 'not-allowed' : 'grab' }}
+                    onPointerDown={(e) => handleUtilityPointerDown(e, 'sump', { type: 'utility-drag', utilKey: 'sump' })}
+                  >
+                    <title>Underground Sump — Drag to move, click × or press Del to delete</title>
+                  </rect>
+                  {(hoverId === 'util-sump' || isItemSelected('utility', 'sump') || dragState?.utilKey === 'sump') && (
+                    <rect x="-22" y="-13" width="44" height="26" rx="4.5" fill="none" stroke={isItemSelected('utility', 'sump') ? '#4F46E5' : '#D97706'} strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" className="no-print" />
+                  )}
                   <rect x="-18" y="-10" width="36" height="20" rx="4" fill={sumpGood ? '#E0F2FE' : '#FEE2E2'} stroke={sumpGood ? '#0284C7' : '#DC2626'} strokeWidth="1.6" pointerEvents="none" />
                   <text x="0" y="0.5" textAnchor="middle" fontSize="6" fontWeight="900" fill={sumpGood ? '#0369A1' : '#991B1B'} pointerEvents="none">SUMP</text>
                   <text x="0" y="7.5" textAnchor="middle" fontSize="5.2" fontWeight="800" fill={sumpGood ? '#0284C7' : '#B91C1C'} pointerEvents="none">{sumpDir}</text>
-                  {hoverId === 'util-sump' && (
+                  {(hoverId === 'util-sump' || isItemSelected('utility', 'sump')) && (
                     <g
                       transform="translate(18, -10)"
                       className="no-print"
@@ -6286,13 +6603,42 @@ export default function VastuFloorPlanDrawing({
                   )}
                 </g>
               )}
-              <g transform={`translate(${septicPos.x}, ${septicPos.y})`}>
-                <rect x="-24" y="-15" width="48" height="30" rx="5" fill="transparent" pointerEvents="all" style={{ cursor: 'grab' }} onMouseEnter={() => setHoverId('util-septic')} onMouseLeave={() => setHoverId(null)} onPointerDown={(e) => startDrag(e, { type: 'utility-drag', utilKey: 'septic' })} />
-                {(hoverId === 'util-septic' || dragState?.utilKey === 'septic') && <rect x="-22" y="-13" width="44" height="26" rx="4.5" fill="none" stroke="#D97706" strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" />}
-                <rect x="-19" y="-10" width="38" height="20" rx="3.5" fill={septicGood ? '#FCE7F3' : '#FEE2E2'} stroke={septicGood ? '#BE185D' : '#DC2626'} strokeWidth="1.5" pointerEvents="none" />
-                <text x="0" y="0.5" textAnchor="middle" fontSize="6" fontWeight="900" fill={septicGood ? '#9D174D' : '#991B1B'} pointerEvents="none">SEPTIC</text>
-                <text x="0" y="7.5" textAnchor="middle" fontSize="5.2" fontWeight="800" fill={septicGood ? '#BE185D' : '#B91C1C'} pointerEvents="none">{septicDir}</text>
-              </g>
+              {hasSeptic && (
+                <g
+                  transform={`translate(${septicPos.x}, ${septicPos.y})`}
+                  onMouseEnter={() => setHoverId('util-septic')}
+                  onMouseLeave={() => setHoverId((cur) => (cur === 'util-septic' ? null : cur))}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <rect
+                    x="-24" y="-15" width="48" height="30" rx="5"
+                    fill="transparent" pointerEvents="all"
+                    style={{ cursor: paintTool === 'eraser' ? 'not-allowed' : 'grab' }}
+                    onPointerDown={(e) => handleUtilityPointerDown(e, 'septic', { type: 'utility-drag', utilKey: 'septic' })}
+                  >
+                    <title>Septic Tank — Drag to move, click × or press Del to delete</title>
+                  </rect>
+                  {(hoverId === 'util-septic' || isItemSelected('utility', 'septic') || dragState?.utilKey === 'septic') && (
+                    <rect x="-22" y="-13" width="44" height="26" rx="4.5" fill="none" stroke={isItemSelected('utility', 'septic') ? '#4F46E5' : '#D97706'} strokeWidth="1.6" strokeDasharray="3 2" pointerEvents="none" className="no-print" />
+                  )}
+                  <rect x="-19" y="-10" width="38" height="20" rx="3.5" fill={septicGood ? '#FCE7F3' : '#FEE2E2'} stroke={septicGood ? '#BE185D' : '#DC2626'} strokeWidth="1.5" pointerEvents="none" />
+                  <text x="0" y="0.5" textAnchor="middle" fontSize="6" fontWeight="900" fill={septicGood ? '#9D174D' : '#991B1B'} pointerEvents="none">SEPTIC</text>
+                  <text x="0" y="7.5" textAnchor="middle" fontSize="5.2" fontWeight="800" fill={septicGood ? '#BE185D' : '#B91C1C'} pointerEvents="none">{septicDir}</text>
+                  {(hoverId === 'util-septic' || isItemSelected('utility', 'septic')) && (
+                    <g
+                      transform="translate(19, -10)"
+                      className="no-print"
+                      style={{ cursor: 'pointer' }}
+                      onPointerDown={(e) => { e.stopPropagation(); setUtilityVisible('septic', false); }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <title>Delete Septic Tank (re-add anytime from Tools → MEP)</title>
+                      <circle cx="0" cy="0" r="5.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1" />
+                      <text x="0" y="2.2" textAnchor="middle" fontSize="7" fontWeight="900" fill="#FFFFFF" pointerEvents="none">×</text>
+                    </g>
+                  )}
+                </g>
+              )}
             </>
           )}
 
@@ -6480,6 +6826,7 @@ export default function VastuFloorPlanDrawing({
                   <div className="flex flex-wrap gap-1 text-[9px] font-bold text-violet-800 dark:text-violet-300">
                     {selectedRoomIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedRoomIds.length} Rooms</span>}
                     {selectedSiteBoxIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedSiteBoxIds.length} Site</span>}
+                    {selectedUtilityIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedUtilityIds.length} Utilities</span>}
                     {selectedColumnIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedColumnIds.length} Pillars</span>}
                     {selectedOpeningIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedOpeningIds.length} Openings</span>}
                     {selectedPropIds.length > 0 && <span className="px-1.5 py-0.5 rounded bg-white/80 border border-violet-200">{selectedPropIds.length} Props</span>}
@@ -7361,6 +7708,48 @@ export default function VastuFloorPlanDrawing({
                     </label>
                   </div>
                 </div>
+
+                {/* Delete Portico / Parking / External Stairs */}
+                <button
+                  type="button"
+                  onClick={() => setUtilityVisible(selectedSiteBoxObj.key, false)}
+                  className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center justify-center gap-1 cursor-pointer shadow-2xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{isTa ? `${selectedSiteBoxObj.label} நீக்கு (Del)` : `Delete ${selectedSiteBoxObj.label} (Del)`}</span>
+                </button>
+              </div>
+            )}
+
+            {/* Selected SITE UTILITY / ROUTING DOT Inspector (Septic, OHT, DB, Borewell, Sump, Blue/Pink Dots) */}
+            {!isMultiSelected && selectedUtilityObj && (
+              <div className="space-y-2.5">
+                <div className={`p-2.5 rounded-lg border space-y-1 ${selectedUtilityObj.accent}`}>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-black">
+                      {isTa ? selectedUtilityObj.ta : selectedUtilityObj.en}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-white/80 text-[9px] font-black">
+                      {selectedUtilityObj.badge}
+                    </span>
+                  </div>
+                  <div className="text-[9.5px] opacity-85 leading-snug">
+                    {isTa ? selectedUtilityObj.descTa : selectedUtilityObj.descEn}
+                  </div>
+                </div>
+                <p className="text-[9.5px] text-slate-500 leading-snug">
+                  {isTa
+                    ? 'வரைபடத்தில் இழுத்து இடமாற்றலாம் அல்லது கீழே உள்ள நீக்கு / Delete அழுத்தி நீக்கலாம். Tools → MEP-ல் எப்போது வேண்டுமானாலும் மீண்டும் சேர்க்கலாம்.'
+                    : 'Drag directly on the blueprint to reposition, or delete below (press Del). You can restore it anytime from Tools → MEP.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setUtilityVisible(selectedUtilityObj.key, false)}
+                  className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center justify-center gap-1 cursor-pointer shadow-2xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{isTa ? 'நீக்கு (Del)' : `Delete ${selectedUtilityObj.en} (Del)`}</span>
+                </button>
               </div>
             )}
 

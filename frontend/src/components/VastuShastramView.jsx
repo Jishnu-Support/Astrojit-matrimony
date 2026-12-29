@@ -984,12 +984,14 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
     }
   };
 
-  const handleUpdateSiteBox = (boxKey, { length, breadth, side } = {}) => {
+  const handleUpdateSiteBox = (boxKey, { length, breadth, side, visible } = {}) => {
     if (boxKey === 'portico') {
+      if (typeof visible === 'boolean') setIncludePortico(visible);
       if (length) setPorticoLength(length);
       if (breadth) setPorticoBreadth(breadth);
       if (side) setPorticoSide(side);
     } else if (boxKey === 'parking') {
+      if (typeof visible === 'boolean') setIncludeParking(visible);
       if (length) setParkingLength(length);
       if (breadth) setParkingBreadth(breadth);
       if (side) setParkingSide(side);
@@ -2045,7 +2047,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
             <div className="p-2.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-amber-900 dark:text-amber-200 cursor-pointer">
-                  <input type="checkbox" checked={includePortico} onChange={(e) => { commitHistorySnapshot(); setIncludePortico(e.target.checked); }} className="accent-amber-600" />
+                  <input type="checkbox" checked={includePortico} onChange={(e) => { const checked = e.target.checked; commitHistorySnapshot(); setIncludePortico(checked); setCadExtras((prev) => ({ ...(prev || {}), utilitiesHidden: { ...(prev?.utilitiesHidden || {}), portico: !checked } })); }} className="accent-amber-600" />
                   <span>{isTa ? 'போர்டிகோ (Portico)' : 'Portico (Verandah)'}</span>
                 </label>
                 {includePortico && (
@@ -2089,7 +2091,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
             <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-stone-900/60 border border-slate-200/80 dark:border-stone-800 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-slate-800 dark:text-stone-200 cursor-pointer">
-                  <input type="checkbox" checked={includeParking} onChange={(e) => { commitHistorySnapshot(); setIncludeParking(e.target.checked); }} className="accent-slate-700" />
+                  <input type="checkbox" checked={includeParking} onChange={(e) => { const checked = e.target.checked; commitHistorySnapshot(); setIncludeParking(checked); setCadExtras((prev) => ({ ...(prev || {}), utilitiesHidden: { ...(prev?.utilitiesHidden || {}), parking: !checked } })); }} className="accent-slate-700" />
                   <span>{isTa ? 'பார்க்கிங் (Parking)' : 'Car / Bike Parking'}</span>
                 </label>
                 {includeParking && (
