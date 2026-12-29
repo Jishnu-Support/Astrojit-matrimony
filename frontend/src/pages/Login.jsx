@@ -1679,11 +1679,12 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
               return (
             <div className={gridClass}>
               {filteredPublicPlans.map((plan) => {
-                  const hasDiscount = Number(plan.originalPriceInr) > Number(plan.priceInr);
+                  const isPromoOnlyPlan = Boolean(plan.promoCodeOnly || plan.billingCycle === 'promo_code');
+                  const isPromoApplicable = Boolean(isPromoOnlyPlan || plan.promoCodeApplicable);
+                  const hasDiscount = !isPromoOnlyPlan && Number(plan.originalPriceInr) > Number(plan.priceInr);
                   const savePct = hasDiscount
                     ? Math.round(((plan.originalPriceInr - plan.priceInr) / plan.originalPriceInr) * 100)
                     : 0;
-                  const isPromoOnlyPeriod = Date.now() <= new Date('2026-12-31T23:59:59+05:30').getTime();
                   const formatUntilDate = (iso) => {
                     if (!iso) return tr('until 31st Dec', 'டிசம்பர் 31 வரை');
                     const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
@@ -1696,6 +1697,8 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                   const isFixedOrOneTime = (plan.validityMode === 'fixed_date' && plan.fixedExpiryDate) || plan.billingCycle === 'one_time';
                   const cycleText = isFixedOrOneTime
                     ? formatUntilDate(plan.fixedExpiryDate || '2026-12-31')
+                    : isPromoOnlyPlan
+                    ? tr('Promo Code Unlock', 'சலுகைக் குறியீடு')
                     : plan.billingCycle === 'yearly'
                     ? `/ ${tr('year', 'ஆண்டு')}`
                     : plan.billingCycle === 'quarterly'
@@ -1736,11 +1739,17 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                         </div>
 
                         <div className="flex items-baseline gap-2 pt-1 flex-wrap">
-                          <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
-                            {Number(plan.priceInr || 0) === 0
-                              ? tr('FREE', 'இலவசம்')
-                              : `₹${Number(plan.priceInr || 0).toLocaleString('en-IN')}`}
-                          </span>
+                          {isPromoOnlyPlan ? (
+                            <span className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-300">
+                              🎟️ {tr('Promo Code', 'சலுகைக் குறியீடு')}
+                            </span>
+                          ) : (
+                            <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-stone-50">
+                              {Number(plan.priceInr || 0) === 0
+                                ? tr('FREE', 'இலவசம்')
+                                : `₹${Number(plan.priceInr || 0).toLocaleString('en-IN')}`}
+                            </span>
+                          )}
                           <span className="text-xs text-slate-500 dark:text-stone-400 font-semibold">
                             {cycleText}
                           </span>
@@ -1756,11 +1765,15 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                           )}
                         </div>
 
-                        {isPromoOnlyPeriod && (
-                          <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-2 text-[11px] font-bold text-amber-900 dark:text-amber-300">
-                            🎟️ {tr('Use a Promo Code to unlock this pack for FREE!', 'சலுகைக் குறியீட்டை (Promo Code) பயன்படுத்தி இந்தத் திட்டத்தை இலவசமாகத் திறக்கலாம்!')}
+                        {isPromoOnlyPlan ? (
+                          <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/80 dark:border-emerald-700/60 px-3 py-2 text-[11px] font-bold text-emerald-900 dark:text-emerald-200">
+                            🎟️ {tr('No payment required — Unlock this pack with a valid Promo Code!', 'கட்டணம் தேவையில்லை — சரியான சலுகைக் குறியீட்டைப் பயன்படுத்தி இத்திட்டத்தைத் திறக்கலாம்!')}
                           </div>
-                        )}
+                        ) : isPromoApplicable ? (
+                          <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-2 text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                            🎟️ {tr('Promo Code Applicable on this pack', 'இத்திட்டத்தில் சலுகைக் குறியீடு (Promo Code) பொருந்தும்')}
+                          </div>
+                        ) : null}
 
                         <ul className="space-y-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-700 dark:text-stone-300">
                           {(plan.features || []).slice(0, 6).map((feat, fIdx) => (

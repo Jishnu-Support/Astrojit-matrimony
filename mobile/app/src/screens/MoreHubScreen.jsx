@@ -140,9 +140,19 @@ export default function MoreHubScreen({
                 <div key={plan.id || idx} className="app-card-warm p-4 flex items-center justify-between">
                   <div>
                     <div className="text-sm font-extrabold text-[#7A1A22]">{plan.name}</div>
-                    <div className="text-[11px] text-stone-600 mt-0.5">{plan.billingCycle || 'Monthly'} • {plan.role || 'All'}</div>
+                    <div className="text-[11px] text-stone-600 mt-0.5">
+                      {plan.promoCodeOnly || plan.billingCycle === 'promo_code'
+                        ? tr('Promo Code • No Payment', 'சலுகைக் குறியீடு • கட்டணமில்லை')
+                        : `${plan.billingCycle || 'Monthly'} • ${plan.targetRole || plan.role || 'All'}`}
+                    </div>
                   </div>
-                  <div className="text-lg font-black text-stone-900">₹{plan.priceInr ?? plan.price ?? 0}</div>
+                  <div className="text-sm font-black text-stone-900">
+                    {plan.promoCodeOnly || plan.billingCycle === 'promo_code'
+                      ? tr('Promo Code', 'குறியீடு')
+                      : Number(plan.priceInr ?? plan.price ?? 0) <= 0
+                      ? tr('FREE', 'இலவசம்')
+                      : `₹${plan.priceInr ?? plan.price ?? 0}`}
+                  </div>
                 </div>
               ))
             )}

@@ -205,7 +205,7 @@ export default function AdminPlanAssignModal({
                 >
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} — ₹{p.priceInr} / {p.billingCycle}{p.validityMode === 'fixed_date' && p.fixedExpiryDate ? ` (Till ${p.fixedExpiryDate})` : ''}
+                      {p.name} — {p.promoCodeOnly || p.billingCycle === 'promo_code' ? 'Promo Code (No Payment)' : `₹${p.priceInr} / ${p.billingCycle}`}{p.validityMode === 'fixed_date' && p.fixedExpiryDate ? ` (Till ${p.fixedExpiryDate})` : ''}
                     </option>
                   ))}
                 </select>

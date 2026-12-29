@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { CreditCard, Plus, Edit3, Trash2, CheckCircle2, XCircle, Save, X, Sparkles, Ban, Eye, EyeOff } from 'lucide-react';
+import { CreditCard, Plus, Edit3, Trash2, CheckCircle2, XCircle, Save, X, Sparkles, Ban, Eye, EyeOff, Tag } from 'lucide-react';
 import { API } from '../api';
 import { useLang } from '../i18n';
 import { PLATFORM_MODULES, buildDynamicModuleOptions } from '../data/platformModules';
@@ -55,6 +55,9 @@ const EMPTY_FORM = {
   originalPriceInr: '',
   badge: '',
   isTrial: false,
+  promoCodeApplicable: false,
+  promoCode: '',
+  promoCodeMaxUses: '0',
   validityMode: 'cycle',
   fixedExpiryDate: '',
   featuresText: '',
@@ -96,16 +99,20 @@ export default function SubscriptionPlansPanel() {
   };
 
   const openEditForm = (plan) => {
+    const isPromoPlan = Boolean(plan.promoCodeOnly || plan.billingCycle === 'promo_code');
     setEditingId(plan.id);
     setForm({
       name: plan.name || '',
       nameTa: plan.nameTa || '',
       targetRole: plan.targetRole || 'client',
-      billingCycle: plan.billingCycle || 'monthly',
-      priceInr: String(plan.priceInr ?? ''),
-      originalPriceInr: String(plan.originalPriceInr ?? ''),
+      billingCycle: isPromoPlan ? 'promo_code' : (plan.billingCycle || 'monthly'),
+      priceInr: isPromoPlan ? '0' : String(plan.priceInr ?? ''),
+      originalPriceInr: isPromoPlan ? '' : String(plan.originalPriceInr ?? ''),
       badge: plan.badge || '',
-      isTrial: Boolean(plan.isTrial || plan.billingCycle === 'trial'),
+      isTrial: isPromoPlan ? false : Boolean(plan.isTrial || plan.billingCycle === 'trial'),
+      promoCodeApplicable: isPromoPlan ? true : Boolean(plan.promoCodeApplicable),
+      promoCode: isPromoPlan ? String(plan.promoCode || '') : '',
+      promoCodeMaxUses: isPromoPlan ? String(plan.promoCodeMaxUses ?? 0) : '0',
       validityMode: plan.validityMode === 'fixed_date' ? 'fixed_date' : 'cycle',
       fixedExpiryDate: plan.fixedExpiryDate || '',
       featuresText: Array.isArray(plan.features) ? plan.features.join('\n') : '',
@@ -134,7 +141,13 @@ export default function SubscriptionPlansPanel() {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || form.priceInr === '') return;
+    const isPromoPlan = form.billingCycle === 'promo_code';
+    const cleanPromoCode = String(form.promoCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!form.name.trim() || (!isPromoPlan && form.priceInr === '')) return;
+    if (isPromoPlan && cleanPromoCode.length < 3) {
+      alert(tr('Please define a Promo Code (at least 3 letters/numbers) for this Promo Code pack.', 'இந்தத் திட்டத்திற்கு குறைந்தது 3 எழுத்துகள்/எண்கள் கொண்ட சலுகைக் குறியீட்டை உள்ளிடவும்.'));
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -142,10 +155,14 @@ export default function SubscriptionPlansPanel() {
         nameTa: form.nameTa.trim(),
         targetRole: form.targetRole,
         billingCycle: form.billingCycle,
-        priceInr: Number(form.priceInr),
-        originalPriceInr: Number(form.originalPriceInr) || 0,
+        priceInr: isPromoPlan ? 0 : Number(form.priceInr),
+        originalPriceInr: isPromoPlan ? 0 : (Number(form.originalPriceInr) || 0),
         badge: form.badge.trim(),
-        isTrial: Boolean(form.isTrial || form.billingCycle === 'trial'),
+        isTrial: isPromoPlan ? false : Boolean(form.isTrial || form.billingCycle === 'trial'),
+        promoCodeOnly: isPromoPlan,
+        promoCodeApplicable: isPromoPlan ? true : Boolean(form.promoCodeApplicable),
+        promoCode: isPromoPlan ? cleanPromoCode : '',
+        promoCodeMaxUses: isPromoPlan ? Math.max(0, parseInt(form.promoCodeMaxUses, 10) || 0) : 0,
         validityMode: form.validityMode === 'fixed_date' ? 'fixed_date' : 'cycle',
         fixedExpiryDate: form.validityMode === 'fixed_date' ? String(form.fixedExpiryDate || '').trim() : '',
         features: form.featuresText.split('\n').map((s) => s.trim()).filter(Boolean),
@@ -355,7 +372,17 @@ export default function SubscriptionPlansPanel() {
                 value={form.billingCycle}
                 onChange={(e) => {
                   const nextCycle = e.target.value;
-                  if (nextCycle === 'trial') {
+                  if (nextCycle === 'promo_code') {
+                    setForm({
+                      ...form,
+                      billingCycle: 'promo_code',
+                      isTrial: false,
+                      promoCodeApplicable: true,
+                      priceInr: '0',
+                      originalPriceInr: '',
+                      badge: form.badge || 'Promo Pack',
+                    });
+                  } else if (nextCycle === 'trial') {
                     setForm({
                       ...form,
                       billingCycle: 'trial',
@@ -366,44 +393,106 @@ export default function SubscriptionPlansPanel() {
                       fixedExpiryDate: form.fixedExpiryDate || '2026-12-31',
                     });
                   } else {
-                    setForm({ ...form, billingCycle: nextCycle, isTrial: false });
+                    setForm({
+                      ...form,
+                      billingCycle: nextCycle,
+                      isTrial: false,
+                      priceInr: form.billingCycle === 'promo_code' ? '' : form.priceInr,
+                    });
                   }
                 }}
                 className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-bold"
               >
-                <option value="trial">Trial (Free)</option>
-                <option value="monthly">Monthly</option>
-                <option value="quarterly">Quarterly</option>
-                <option value="yearly">Yearly</option>
-                <option value="one_time">One Time</option>
+                <option value="promo_code">{tr('Promo Code (No Payment)', 'சலுகைக் குறியீடு (கட்டணமில்லை)')}</option>
+                <option value="trial">{tr('Trial (Free)', 'சோதனை (இலவசம்)')}</option>
+                <option value="monthly">{tr('Monthly', 'மாதாந்திரம்')}</option>
+                <option value="quarterly">{tr('Quarterly', 'காலாண்டு')}</option>
+                <option value="yearly">{tr('Yearly', 'ஆண்டு')}</option>
+                <option value="one_time">{tr('One Time', 'ஒருமுறை')}</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block font-bold text-stone-600 dark:text-stone-400 mb-1">{tr('Price (₹)*', 'விலை (₹)*')}</label>
-                <input
-                  type="number"
-                  min="0"
-                  required
-                  value={form.priceInr}
-                  onChange={(e) => setForm({ ...form, priceInr: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono font-bold"
-                />
+            {form.billingCycle === 'promo_code' ? (
+              <div className="grid grid-cols-3 gap-2">
+                <div className="col-span-2">
+                  <label className="block font-bold text-emerald-800 dark:text-emerald-300 mb-1">
+                    {tr('Define Promo Code*', 'சலுகைக் குறியீடு (Promo Code)*')}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      required
+                      minLength={3}
+                      value={form.promoCode}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          promoCode: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
+                        })
+                      }
+                      placeholder="e.g. NEWYEAR2027"
+                      className="w-full px-3 py-2 rounded-xl border-2 border-emerald-400 dark:border-emerald-700 bg-emerald-50/50 dark:bg-stone-900 font-mono font-black uppercase text-emerald-950 dark:text-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const prefix = String(form.name || 'ASTRO').replace(/[^a-zA-Z]/g, '').slice(0, 4).toUpperCase() || 'ASTRO';
+                        const rand = Math.floor(1000 + Math.random() * 9000);
+                        setForm({ ...form, promoCode: `${prefix}${rand}` });
+                      }}
+                      className="px-2.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] hover:bg-emerald-100 cursor-pointer shrink-0"
+                      title={tr('Auto-generate promo code', 'தானாக உருவாக்கு')}
+                    >
+                      {tr('Auto', 'தானி')}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-bold text-stone-600 dark:text-stone-400 mb-1 truncate" title={tr('Max Uses (0 = Unlimited)', 'அதிகபட்ச பயன்பாடு (0 = வரம்பற்றது)')}>
+                    {tr('Max Uses (0=∞)', 'வரம்பு (0=∞)')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.promoCodeMaxUses}
+                    onChange={(e) => setForm({ ...form, promoCodeMaxUses: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono font-bold"
+                  />
+                </div>
+                <div className="col-span-3 text-[10.5px] font-semibold text-emerald-800 dark:text-emerald-300 leading-snug">
+                  🎟️ {tr(
+                    'No pricing / no payment required. Strict Match: This pack activates ONLY when the user enters this exact promo code.',
+                    'விலை / கட்டணம் தேவையில்லை. பயனர் இந்த சரியான சலுகைக் குறியீட்டை உள்ளிட்டால் மட்டுமே இந்தத் திட்டம் செயல்படும்.'
+                  )}
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-stone-600 dark:text-stone-400 mb-1">{tr('MRP (₹)', 'அசல் விலை (₹)')}</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={form.originalPriceInr}
-                  onChange={(e) => setForm({ ...form, originalPriceInr: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono"
-                />
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-stone-600 dark:text-stone-400 mb-1">{tr('Price (₹)*', 'விலை (₹)*')}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={form.priceInr}
+                    onChange={(e) => setForm({ ...form, priceInr: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-stone-600 dark:text-stone-400 mb-1">{tr('MRP (₹)', 'அசல் விலை (₹)')}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.originalPriceInr}
+                    onChange={(e) => setForm({ ...form, originalPriceInr: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono"
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
-          {/* Validity Mode: Standard Cycle vs Fixed Global Expiry Date */}
+          {/* Validity Mode: Standard Cycle vs Fixed Global Expiry Date & Promo Code Tick Box */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/50">
             <div>
               <label className="block font-bold text-amber-900 dark:text-amber-300 mb-1">
@@ -438,19 +527,49 @@ export default function SubscriptionPlansPanel() {
               </div>
             )}
 
-            <div className="flex items-center">
-              <label className="inline-flex items-center gap-2 font-bold text-stone-700 dark:text-stone-300 cursor-pointer">
+            <div className="flex flex-col justify-center gap-2">
+              {form.billingCycle !== 'promo_code' && (
+                <label className="inline-flex items-center gap-2 font-bold text-stone-700 dark:text-stone-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.isTrial)}
+                    onChange={(e) => setForm({
+                      ...form,
+                      isTrial: e.target.checked,
+                      priceInr: e.target.checked ? '0' : form.priceInr,
+                    })}
+                    className="w-4 h-4 accent-emerald-600 rounded"
+                  />
+                  <span>{tr('Mark as One-Time Trial Plan', 'ஒருமுறை இலவச சோதனைத் திட்டம்')}</span>
+                </label>
+              )}
+
+              <label
+                className={`inline-flex items-start gap-2 font-bold rounded-lg px-2.5 py-1.5 border transition-colors ${
+                  form.billingCycle === 'promo_code'
+                    ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200 cursor-not-allowed'
+                    : form.promoCodeApplicable
+                    ? 'bg-amber-100/80 dark:bg-amber-950/50 border-amber-400 dark:border-amber-700 text-[#7A1A22] dark:text-amber-200 cursor-pointer'
+                    : 'bg-white/80 dark:bg-stone-900/70 border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 cursor-pointer'
+                }`}
+              >
                 <input
                   type="checkbox"
-                  checked={Boolean(form.isTrial)}
-                  onChange={(e) => setForm({
-                    ...form,
-                    isTrial: e.target.checked,
-                    priceInr: e.target.checked ? '0' : form.priceInr,
-                  })}
-                  className="w-4 h-4 accent-emerald-600 rounded"
+                  checked={form.billingCycle === 'promo_code' ? true : Boolean(form.promoCodeApplicable)}
+                  disabled={form.billingCycle === 'promo_code'}
+                  onChange={(e) => setForm({ ...form, promoCodeApplicable: e.target.checked })}
+                  className="w-4 h-4 mt-0.5 accent-[#7A1A22] rounded shrink-0"
                 />
-                <span>{tr('Mark as One-Time Trial Plan', 'ஒருமுறை இலவச சோதனைத் திட்டம்')}</span>
+                <span className="leading-tight">
+                  <span className="block">{tr('Promo Code Applicable', 'சலுகைக் குறியீடு (Promo Code) பொருந்தும்')}</span>
+                  <span className="block text-[10px] font-medium opacity-80 mt-0.5">
+                    {form.billingCycle === 'promo_code'
+                      ? tr('Always enabled for Promo Code plans', 'சலுகைக் குறியீடு திட்டங்களுக்கு எப்போதும் செயலில்')
+                      : form.promoCodeApplicable
+                      ? tr('Users can apply promo codes on this plan', 'பயனர்கள் இத்திட்டத்தில் சலுகைக் குறியீட்டைப் பயன்படுத்தலாம்')
+                      : tr('Unticked: No promo code is applicable for this plan', 'டிக் செய்யவில்லை: சலுகைக் குறியீடு பொருந்தாது')}
+                  </span>
+                </span>
               </label>
             </div>
 
@@ -828,17 +947,55 @@ export default function SubscriptionPlansPanel() {
                 )}
 
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-2xl font-black text-[#7A1A22] dark:text-amber-300">
-                    {Number(plan.priceInr) === 0 ? tr('FREE', 'இலவசம்') : `₹${plan.priceInr}`}
-                  </span>
-                  {plan.originalPriceInr > plan.priceInr && (
-                    <span className="text-xs line-through text-stone-400">₹{plan.originalPriceInr}</span>
+                  {plan.promoCodeOnly || plan.billingCycle === 'promo_code' ? (
+                    <>
+                      <span className="inline-flex items-center gap-1.5 text-lg font-black text-emerald-700 dark:text-emerald-300">
+                        <Tag className="w-4 h-4" />
+                        <span>{tr('Promo Code', 'சலுகைக் குறியீடு')}</span>
+                      </span>
+                      <span className="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        {tr('No Payment Required', 'கட்டணம் தேவையில்லை')}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-2xl font-black text-[#7A1A22] dark:text-amber-300">
+                        {Number(plan.priceInr) === 0 ? tr('FREE', 'இலவசம்') : `₹${plan.priceInr}`}
+                      </span>
+                      {plan.originalPriceInr > plan.priceInr && (
+                        <span className="text-xs line-through text-stone-400">₹{plan.originalPriceInr}</span>
+                      )}
+                      <span className="text-xs font-semibold text-stone-500">
+                        {plan.validityMode === 'fixed_date' && plan.fixedExpiryDate
+                          ? tr(`Valid till ${plan.fixedExpiryDate}`, `${plan.fixedExpiryDate} வரை`)
+                          : plan.billingCycle === 'one_time'
+                          ? tr('/ One Time', '/ ஒருமுறை')
+                          : `/ ${plan.billingCycle}`}
+                      </span>
+                    </>
                   )}
-                  <span className="text-xs font-semibold text-stone-500">
-                    {(plan.validityMode === 'fixed_date' && plan.fixedExpiryDate) || plan.billingCycle === 'one_time'
-                      ? tr('until 31st Dec', 'டிசம்பர் 31 வரை')
-                      : `/ ${plan.billingCycle}`}
-                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {plan.promoCodeOnly || plan.billingCycle === 'promo_code' ? (
+                    <>
+                      <span className="inline-flex items-center gap-1 text-[10.5px] font-mono font-black px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border border-emerald-400/80 dark:border-emerald-700">
+                        <Tag className="w-3 h-3" />
+                        <span>{tr('Code:', 'குறியீடு:')} {plan.promoCode || tr('Not Set', 'அமைக்கப்படவில்லை')}</span>
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        {tr('Used:', 'பயன்பாடு:')} {plan.promoCodeUsedCount || 0} / {Number(plan.promoCodeMaxUses) > 0 ? plan.promoCodeMaxUses : '∞'}
+                      </span>
+                    </>
+                  ) : plan.promoCodeApplicable ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      <Tag className="w-3 h-3" />
+                      {tr('Promo Code Applicable ✓', 'சலுகைக் குறியீடு பொருந்தும் ✓')}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-200 dark:border-stone-700">
+                      {tr('Promo Code Not Applicable', 'சலுகைக் குறியீடு பொருந்தாது')}
+                    </span>
+                  )}
                 </div>
                 {plan.validityMode === 'fixed_date' && plan.fixedExpiryDate && (
                   <div className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200">

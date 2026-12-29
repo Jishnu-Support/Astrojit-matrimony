@@ -20,12 +20,23 @@ import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 
 const CYCLE_LABELS = {
+  promo_code: { en: 'promo code', ta: 'சலுகைக் குறியீடு' },
   trial: { en: 'trial', ta: 'சோதனை' },
   monthly: { en: 'month', ta: 'மாதம்' },
   quarterly: { en: 'quarter', ta: 'காலாண்டு' },
   yearly: { en: 'year', ta: 'ஆண்டு' },
   one_time: { en: 'one time', ta: 'ஒருமுறை' },
 };
+
+function isPromoCodeOnlyPlan(plan) {
+  return Boolean(plan && (plan.billingCycle === 'promo_code' || plan.promoCodeOnly === true));
+}
+
+function isPromoCodeApplicableForPlan(plan) {
+  if (!plan) return false;
+  if (isPromoCodeOnlyPlan(plan)) return true;
+  return Boolean(plan.promoCodeApplicable);
+}
 
 function formatFixedDateLabel(dateStr) {
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
@@ -164,8 +175,6 @@ export function SubscriptionGateCard({ moduleName, moduleKey, onOpenPlans }) {
   );
 }
 
-const PROMO_ONLY_UNTIL_MS = new Date('2026-12-31T23:59:59+05:30').getTime();
-
 function formatUntilShortDate(iso, isTa) {
   if (!iso) return isTa ? 'டிசம்பர் 31 வரை' : 'until 31st Dec';
   const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
@@ -180,7 +189,6 @@ export default function RoleSubscriptionPlans() {
   const { user, role, refreshSubscription, upgradeTarget, clearUpgradeTarget } = useAuth();
   const { lang, tr } = useLang();
   const isTa = lang === 'ta';
-  const isPromoOnlyMode = Date.now() <= PROMO_ONLY_UNTIL_MS;
 
   const [plans, setPlans] = useState([]);
   const [mySub, setMySub] = useState(null);
@@ -277,50 +285,101 @@ export default function RoleSubscriptionPlans() {
     })();
   }, [loadData, refreshSubscription]);
 
+  const anyPromoApplicablePlan = plans.some((p) => isPromoCodeApplicableForPlan(p));
+
   const handleApplyCoupon = async (e) => {
     e.preventDefault();
     if (!couponInput.trim()) return;
     setCheckingCoupon(true);
     setCouponErr('');
     try {
-      const samplePlanId = plans[0]?.id || '';
-      const res = await API.validateCoupon(couponInput.trim().toUpperCase(), samplePlanId);
+      if (!anyPromoApplicablePlan) {
+        setAppliedCoupon(null);
+        setCouponErr(tr('No active plans accept promo codes.', 'தற்போதைய திட்டங்களுக்கு சலுகைக் குறியீடு பொருந்தாது.'));
+        return;
+      }
+      // Pass empty planId so backend strictly checks plan-defined promo codes first, then general coupons
+      const res = await API.validateCoupon(couponInput.trim().toUpperCase(), '');
       if (res?.valid && res?.coupon) {
         setAppliedCoupon(res.coupon);
       }
     } catch (err) {
       setAppliedCoupon(null);
-      setCouponErr(err.message || tr('Invalid coupon code.', 'தவறான கூப்பன் குறியீடு.'));
+      setCouponErr(err.message || tr('Invalid promo code.', 'தவறான சலுகைக் குறியீடு.'));
     } finally {
       setCheckingCoupon(false);
     }
   };
 
   const computeCouponPrice = (plan) => {
+    if (isPromoCodeOnlyPlan(plan)) {
+      const exactPackMatch = Boolean(appliedCoupon && appliedCoupon.restrictedPlanId === plan.id);
+      return { orig: 0, final: 0, discount: 0, promoOnly: true, promoReady: exactPackMatch };
+    }
     const orig = Number(plan.priceInr || 0);
-    if (!appliedCoupon) return { orig, final: orig, discount: 0 };
+    if (!appliedCoupon || !isPromoCodeApplicableForPlan(plan)) {
+      return { orig, final: orig, discount: 0, promoOnly: false, promoReady: false };
+    }
+    // Pack-specific promo code must never discount unrelated paid plans
+    if (appliedCoupon.restrictedPlanId && appliedCoupon.restrictedPlanId !== plan.id) {
+      return { orig, final: orig, discount: 0, promoOnly: false, promoReady: false };
+    }
     if (appliedCoupon.targetRole !== 'all' && appliedCoupon.targetRole !== plan.targetRole) {
-      return { orig, final: orig, discount: 0 };
+      return { orig, final: orig, discount: 0, promoOnly: false, promoReady: false };
     }
     const disc =
       appliedCoupon.discountType === 'flat'
         ? Math.min(orig, Math.max(0, Number(appliedCoupon.discountValue || 0)))
         : Math.round((orig * Math.min(100, Math.max(0, Number(appliedCoupon.discountValue || 0)))) / 100);
-    return { orig, final: Math.max(0, orig - disc), discount: disc };
+    return { orig, final: Math.max(0, orig - disc), discount: disc, promoOnly: false, promoReady: true };
   };
 
   const handleActivate = async (plan) => {
-    setActivatingId(plan.id);
     setError('');
     setMessage('');
+    const promoOnly = isPromoCodeOnlyPlan(plan);
+    const promoAllowed = isPromoCodeApplicableForPlan(plan);
+    const matchingTopCoupon = promoOnly
+      ? (appliedCoupon && appliedCoupon.restrictedPlanId === plan.id ? appliedCoupon.code : '')
+      : promoAllowed &&
+        appliedCoupon &&
+        (!appliedCoupon.restrictedPlanId || appliedCoupon.restrictedPlanId === plan.id) &&
+        (appliedCoupon.targetRole === 'all' || appliedCoupon.targetRole === plan.targetRole)
+      ? appliedCoupon.code
+      : '';
+
+    // Promo-Code-Only plan without a pre-applied top-bar promo code:
+    // Open clean Promo Code Unlock modal directly (NO pricing & NO payment gateway session!)
+    if (promoOnly && !matchingTopCoupon) {
+      setCheckoutErr('');
+      setCheckoutReceipt(null);
+      setModalCouponInput('');
+      setModalCouponMsg('');
+      setCheckoutSession({
+        promoOnlyModal: true,
+        orderId: '',
+        plan,
+        planId: plan.id,
+        planName: plan.name,
+        planNameTa: plan.nameTa || plan.name,
+        billingCycle: 'promo_code',
+        originalAmountInr: 0,
+        discountInr: 0,
+        amountInr: 0,
+        appliedCouponCode: '',
+      });
+      return;
+    }
+
+    setActivatingId(plan.id);
     try {
       const returnUrl = `${window.location.origin}${window.location.pathname}`;
-      const res = await API.createSubscriptionHdfcCheckout(plan.id, appliedCoupon?.code || '', returnUrl);
+      const res = await API.createSubscriptionHdfcCheckout(plan.id, matchingTopCoupon, returnUrl);
 
       if (res?.freeActivated) {
         setMessage(
           tr(
-            `Successfully activated ${plan.name}${res?.appliedCouponCode ? ` with coupon ${res.appliedCouponCode}` : ''}! Your subscription is now active.`,
+            `Successfully activated ${plan.name}${res?.appliedCouponCode ? ` with promo code ${res.appliedCouponCode}` : ''}! Your subscription is now active.`,
             `${plan.nameTa || plan.name} திட்டம் வெற்றிகரமாக செயல்படுத்தப்பட்டது!`
           )
         );
@@ -329,7 +388,7 @@ export default function RoleSubscriptionPlans() {
         return;
       }
 
-      if (!isPromoOnlyMode && res?.paymentUrl && !res?.sandboxMock) {
+      if (res?.paymentUrl && !res?.sandboxMock) {
         // Redirect directly to live hosted payment gateway
         window.location.href = res.paymentUrl;
         return;
@@ -345,20 +404,21 @@ export default function RoleSubscriptionPlans() {
       setSelectedBank('State Bank of India');
       setCheckoutErr('');
       setCheckoutReceipt(null);
-      setModalCouponInput(appliedCoupon?.code || '');
+      setModalCouponInput(promoAllowed ? matchingTopCoupon : '');
       setModalCouponMsg('');
       setCheckoutSession({
         ...res,
+        promoOnlyModal: false,
         plan,
         planId: plan.id,
         planName: plan.name,
         planNameTa: plan.nameTa || plan.name,
         originalAmountInr: Number(plan.priceInr || res?.amountInr || 0),
         discountInr: Number(res?.discountInr || 0),
-        appliedCouponCode: res?.appliedCouponCode || appliedCoupon?.code || '',
+        appliedCouponCode: promoAllowed ? (res?.appliedCouponCode || matchingTopCoupon) : '',
       });
     } catch (err) {
-      setError(err.message || tr('Could not initiate payment checkout.', 'கட்டணத்தைத் தொடங்க முடியவில்லை.'));
+      setError(err.message || tr('Could not initiate plan activation.', 'திட்டத்தைத் தொடங்க முடியவில்லை.'));
     } finally {
       setActivatingId(null);
     }
@@ -367,15 +427,38 @@ export default function RoleSubscriptionPlans() {
   const handleApplyModalCoupon = async () => {
     const code = modalCouponInput.trim().toUpperCase();
     if (!code || !checkoutSession?.plan) return;
+    if (!isPromoCodeApplicableForPlan(checkoutSession.plan)) {
+      setCheckoutErr(tr('Promo codes are not applicable for this plan.', 'இந்தத் திட்டத்திற்கு சலுகைக் குறியீடு பொருந்தாது.'));
+      return;
+    }
     setModalCheckingCoupon(true);
     setCheckoutErr('');
     setModalCouponMsg('');
     try {
-      const res = await API.validateCoupon(code, checkoutSession.plan.targetRole || role);
+      const res = await API.validateCoupon(code, checkoutSession.plan.id);
       if (res?.valid && res?.coupon) {
         const c = res.coupon;
         setAppliedCoupon(c);
         setCouponInput(c.code);
+        if (isPromoCodeOnlyPlan(checkoutSession.plan)) {
+          setCheckoutSession((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  appliedCouponCode: c.code,
+                  discountInr: 0,
+                  amountInr: 0,
+                }
+              : prev
+          );
+          setModalCouponMsg(
+            tr(
+              `Promo code "${c.code}" verified! Click below to activate immediately (no payment required).`,
+              `"${c.code}" குறியீடு சரிபார்க்கப்பட்டது! கட்டணமின்றி உடனே செயல்படுத்த கீழே அழுத்தவும்.`
+            )
+          );
+          return;
+        }
         const orig = Number(checkoutSession.plan.priceInr || checkoutSession.originalAmountInr || 0);
         const disc =
           c.discountType === 'flat'
@@ -409,16 +492,17 @@ export default function RoleSubscriptionPlans() {
 
   const handleRedeemModalPromo = async () => {
     if (!checkoutSession?.plan) return;
-    const code = (checkoutSession.appliedCouponCode || modalCouponInput).trim().toUpperCase();
+    const isPromoOnly = isPromoCodeOnlyPlan(checkoutSession.plan);
+    const code = (modalCouponInput || checkoutSession.appliedCouponCode || '').trim().toUpperCase();
     if (!code) {
-      setCheckoutErr(tr('Please enter and apply a valid Promo Code to unlock this pack.', 'இந்தத் திட்டத்தைத் திறக்க சரியான சலுகைக் குறியீட்டை உள்ளிடவும்.'));
+      setCheckoutErr(tr('Please enter a valid Promo Code to unlock this plan.', 'இந்தத் திட்டத்தைத் திறக்க சரியான சலுகைக் குறியீட்டை உள்ளிடவும்.'));
       return;
     }
-    if (Number(checkoutSession.amountInr) > 0) {
+    if (!isPromoOnly && Number(checkoutSession.amountInr) > 0) {
       setCheckoutErr(
         tr(
-          'Online payment methods open after Dec 31st. Please apply a valid 100% Launch Promo Code to unlock this pack for FREE.',
-          'ஆன்லைன் கட்டண முறைகள் டிசம்பர் 31க்குப் பின் திறக்கும். இலவசமாகத் திறக்க 100% சலுகைக் குறியீட்டை உள்ளிடவும்.'
+          'Please complete payment or apply a 100% discount promo code to activate for free.',
+          'கட்டணம் செலுத்தவும் அல்லது 100% சலுகைக் குறியீட்டை உள்ளிடவும்.'
         )
       );
       return;
@@ -434,6 +518,7 @@ export default function RoleSubscriptionPlans() {
           transactionId: `PROMO_${code}`,
           planName: isTa ? (checkoutSession.planNameTa || checkoutSession.planName) : checkoutSession.planName,
           amountInr: 0,
+          promoOnly: isPromoOnly,
           methodSummary: `Promo Code (${code})`,
           paidAt: new Date().toLocaleString(isTa ? 'ta-IN' : 'en-IN'),
         });
@@ -813,7 +898,8 @@ export default function RoleSubscriptionPlans() {
           </div>
         )}
 
-        {/* Promo / Coupon Code Bar */}
+        {/* Promo / Coupon Code Bar — Shown only when at least one visible plan accepts promo codes */}
+        {anyPromoApplicablePlan && (
         <form onSubmit={handleApplyCoupon} className="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-slate-100 dark:border-stone-800">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-stone-300 shrink-0">
             <Tag className="w-3.5 h-3.5 text-amber-600" />
@@ -847,13 +933,16 @@ export default function RoleSubscriptionPlans() {
           </div>
           {appliedCoupon && (
             <span className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-lg">
-              ✓ {appliedCoupon.code} ({appliedCoupon.discountType === 'flat' ? `₹${appliedCoupon.discountValue}` : `${appliedCoupon.discountValue}%`} OFF)
+              {appliedCoupon.restrictedPlanName
+                ? `✓ ${appliedCoupon.code} (${tr(`Unlocks ${appliedCoupon.restrictedPlanName}`, `${appliedCoupon.restrictedPlanName} திட்டத்தைத் திறக்கும்`)})`
+                : `✓ ${appliedCoupon.code} (${appliedCoupon.discountType === 'flat' ? `₹${appliedCoupon.discountValue}` : `${appliedCoupon.discountValue}%`} OFF — ${tr('applicable plans only', 'பொருந்தும் திட்டங்களுக்கு மட்டும்')})`}
             </span>
           )}
           {couponErr && (
             <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">{couponErr}</span>
           )}
         </form>
+        )}
       </div>
 
       {/* Expired Subscription / Trial Notice */}
@@ -963,13 +1052,39 @@ export default function RoleSubscriptionPlans() {
                     )}
                   </div>
 
-                  {/* Price */}
+                  {/* Price / Promo Code Block */}
                   {(() => {
+                    const promoOnly = isPromoCodeOnlyPlan(plan);
+                    const promoAllowed = isPromoCodeApplicableForPlan(plan);
                     const cp = computeCouponPrice(plan);
                     const isFixedOrOneTime = (plan.validityMode === 'fixed_date' && plan.fixedExpiryDate) || plan.billingCycle === 'one_time';
                     const cycleLabel = isFixedOrOneTime
                       ? formatUntilShortDate(plan.fixedExpiryDate || '2026-12-31', isTa)
                       : `/ ${isTa ? cycle.ta : cycle.en}`;
+
+                    if (promoOnly) {
+                      return (
+                        <div className="space-y-2 pt-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="inline-flex items-center gap-1.5 text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-300">
+                              <Tag className="w-5 h-5" />
+                              <span>{tr('Promo Code', 'சலுகைக் குறியீடு')}</span>
+                            </span>
+                            {plan.validityMode === 'fixed_date' && plan.fixedExpiryDate && (
+                              <span className="text-xs text-slate-500 dark:text-stone-400 font-semibold">
+                                • {formatUntilShortDate(plan.fixedExpiryDate, isTa)}
+                              </span>
+                            )}
+                          </div>
+                          {!isCurrent && (
+                            <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/80 dark:border-emerald-700/60 px-3 py-2 text-[11px] font-bold text-emerald-900 dark:text-emerald-200">
+                              🎟️ {tr('No payment required — Enter a valid Promo Code to unlock this pack.', 'கட்டணம் தேவையில்லை — சரியான சலுகைக் குறியீட்டைப் பயன்படுத்தி இந்தத் திட்டத்தைத் திறக்கலாம்.')}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+
                     const activatedViaPromo = Boolean(
                       isCurrent &&
                       mySub?.lastPaidAmountInr !== null &&
@@ -1028,9 +1143,9 @@ export default function RoleSubscriptionPlans() {
                             </>
                           ) : null}
                         </div>
-                        {!isCurrent && isPromoOnlyMode && (
-                          <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-2 text-[11px] font-bold text-amber-900 dark:text-amber-300">
-                            🎟️ {tr('Use a Promo Code to unlock this pack for FREE!', 'சலுகைக் குறியீட்டை (Promo Code) பயன்படுத்தி இந்தத் திட்டத்தை இலவசமாகத் திறக்கலாம்!')}
+                        {!isCurrent && promoAllowed && (
+                          <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-1.5 text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                            🎟️ {tr('Promo Code Applicable on this plan', 'இத்திட்டத்தில் சலுகைக் குறியீடு (Promo Code) பொருந்தும்')}
                           </div>
                         )}
                       </div>
@@ -1110,29 +1225,39 @@ export default function RoleSubscriptionPlans() {
                         </button>
                       );
                     }
+                    const promoOnly = isPromoCodeOnlyPlan(plan);
+                    const cpBtn = computeCouponPrice(plan);
                     return (
                       <button
                         type="button"
                         disabled={activatingId === plan.id}
                         onClick={() => handleActivate(plan)}
                         className={`w-full py-2.5 rounded-xl font-black text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 ${
-                          plan.isTrial || plan.billingCycle === 'trial'
+                          promoOnly || plan.isTrial || plan.billingCycle === 'trial'
                             ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white'
                             : 'bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white'
                         }`}
                       >
-                        <Sparkles className={`w-3.5 h-3.5 ${activatingId === plan.id ? 'animate-spin' : ''}`} />
+                        {promoOnly ? (
+                          <Tag className={`w-3.5 h-3.5 ${activatingId === plan.id ? 'animate-spin' : ''}`} />
+                        ) : (
+                          <Sparkles className={`w-3.5 h-3.5 ${activatingId === plan.id ? 'animate-spin' : ''}`} />
+                        )}
                         <span>
                           {activatingId === plan.id
                             ? tr('Activating...', 'செயல்படுத்தப்படுகிறது...')
-                            : computeCouponPrice(plan).final <= 0
+                            : promoOnly
+                            ? cpBtn.promoReady && appliedCoupon?.code
+                              ? tr(`Unlock with ${appliedCoupon.code}`, `${appliedCoupon.code} மூலம் திறக்கவும்`)
+                              : tr('Unlock with Promo Code', 'சலுகைக் குறியீட்டால் திறக்கவும்')
+                            : cpBtn.final <= 0
                             ? tr(
                                 plan.isTrial || plan.billingCycle === 'trial' ? 'Activate Free Trial' : 'Activate Free Plan',
                                 plan.isTrial || plan.billingCycle === 'trial' ? 'இலவச சோதனையைத் தொடங்கு' : 'இலவச திட்டத்தை செயல்படுத்து'
                               )
                             : activePlanId
-                            ? tr(`Proceed to Pay ₹${computeCouponPrice(plan).final}`, `₹${computeCouponPrice(plan).final} செலுத்தி மாறுக`)
-                            : tr(`Proceed to Pay ₹${computeCouponPrice(plan).final}`, `₹${computeCouponPrice(plan).final} செலுத்தி தொடர்க`)}
+                            ? tr(`Proceed to Pay ₹${cpBtn.final}`, `₹${cpBtn.final} செலுத்தி மாறுக`)
+                            : tr(`Proceed to Pay ₹${cpBtn.final}`, `₹${cpBtn.final} செலுத்தி தொடர்க`)}
                         </span>
                       </button>
                     );
@@ -1207,19 +1332,28 @@ export default function RoleSubscriptionPlans() {
         </div>
       )}
 
-      {/* Clean, Professional Astrojit Secure Checkout Modal */}
-      {checkoutSession && (
+      {/* Clean, Professional Astrojit Checkout / Promo Code Unlock Modal */}
+      {checkoutSession && (() => {
+        const isModalPromoOnly = Boolean(checkoutSession.promoOnlyModal || isPromoCodeOnlyPlan(checkoutSession.plan));
+        const isModalPromoAllowed = isPromoCodeApplicableForPlan(checkoutSession.plan);
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl border border-amber-300/80 dark:border-stone-700 bg-white dark:bg-[#1E1815] shadow-2xl overflow-hidden">
             {/* Branded Royal Maroon & Gold Header */}
             <div className="px-5 py-4 bg-gradient-to-r from-[#7A1A22] to-[#5E1218] text-amber-50 flex items-center justify-between">
               <div>
                 <div className="text-sm font-black flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-amber-300" />
-                  <span>{tr('Astrojit Secure Checkout', 'ஆஸ்ட்ரோஜித் பாதுகாப்பான கட்டணம்')}</span>
+                  {isModalPromoOnly ? <Tag className="w-4 h-4 text-amber-300" /> : <ShieldCheck className="w-4 h-4 text-amber-300" />}
+                  <span>
+                    {isModalPromoOnly
+                      ? tr('Unlock Plan with Promo Code', 'சலுகைக் குறியீட்டால் திட்டத்தைத் திறக்கவும்')
+                      : tr('Astrojit Secure Checkout', 'ஆஸ்ட்ரோஜித் பாதுகாப்பான கட்டணம்')}
+                  </span>
                 </div>
                 <div className="text-[11px] text-amber-200/85 mt-0.5">
-                  {tr('256-bit SSL Encrypted • Instant Plan Activation', '256-bit SSL பாதுகாப்பு • உடனடி திட்டச் செயல்பாடு')}
+                  {isModalPromoOnly
+                    ? tr('No Payment Required • Instant Plan Activation', 'கட்டணம் தேவையில்லை • உடனடி திட்டச் செயல்பாடு')
+                    : tr('256-bit SSL Encrypted • Instant Plan Activation', '256-bit SSL பாதுகாப்பு • உடனடி திட்டச் செயல்பாடு')}
                 </div>
               </div>
               <button
@@ -1234,14 +1368,16 @@ export default function RoleSubscriptionPlans() {
 
             <div className="p-5 space-y-4 text-xs max-h-[78vh] overflow-y-auto">
               {checkoutReceipt ? (
-                /* Step 2: Payment Successful Digital Receipt */
+                /* Step 2: Activation / Payment Successful Digital Receipt */
                 <div className="space-y-4 py-2 text-center">
                   <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center border border-emerald-300 dark:border-emerald-700">
                     <CheckCircle2 className="w-7 h-7" />
                   </div>
                   <div>
                     <h4 className="text-base font-black text-stone-900 dark:text-stone-100">
-                      {tr('Payment Successful!', 'கட்டணம் வெற்றிகரமாக முடிந்தது!')}
+                      {checkoutReceipt.promoOnly
+                        ? tr('Plan Activated via Promo Code!', 'சலுகைக் குறியீட்டால் திட்டம் செயல்படுத்தப்பட்டது!')
+                        : tr('Payment Successful!', 'கட்டணம் வெற்றிகரமாக முடிந்தது!')}
                     </h4>
                     <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                       {tr('Your Astrojit subscription has been activated immediately.', 'உங்கள் ஆஸ்ட்ரோஜித் சந்தா உடனடியாகச் செயல்படுத்தப்பட்டது.')}
@@ -1249,7 +1385,7 @@ export default function RoleSubscriptionPlans() {
                   </div>
                   <div className="text-left space-y-1.5 bg-[#FAF6EE] dark:bg-stone-900/70 p-4 rounded-xl border border-amber-200/80 dark:border-stone-800">
                     <div className="flex justify-between">
-                      <span className="text-stone-500">{tr('Order ID', 'ஆர்டர் எண்')}</span>
+                      <span className="text-stone-500">{tr('Reference ID', 'குறிப்பு எண்')}</span>
                       <span className="font-mono font-bold text-stone-900 dark:text-stone-100">{checkoutReceipt.orderId}</span>
                     </div>
                     <div className="flex justify-between">
@@ -1257,36 +1393,40 @@ export default function RoleSubscriptionPlans() {
                       <span className="font-black text-[#7A1A22] dark:text-amber-300">{checkoutReceipt.planName}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-stone-500">{tr('Payment Method', 'கட்டண முறை')}</span>
+                      <span className="text-stone-500">{tr('Activation Method', 'செயல்படுத்திய முறை')}</span>
                       <span className="font-semibold text-stone-800 dark:text-stone-200">{checkoutReceipt.methodSummary}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-stone-500">{tr('Amount Paid', 'செலுத்திய தொகை')}</span>
-                      <span className="font-black text-emerald-700 dark:text-emerald-400">₹{checkoutReceipt.amountInr}</span>
-                    </div>
+                    {!checkoutReceipt.promoOnly && (
+                      <div className="flex justify-between">
+                        <span className="text-stone-500">{tr('Amount Paid', 'செலுத்திய தொகை')}</span>
+                        <span className="font-black text-emerald-700 dark:text-emerald-400">₹{checkoutReceipt.amountInr}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <span className="text-stone-500">{tr('Date & Time', 'தேதி & நேரம்')}</span>
                       <span className="text-stone-700 dark:text-stone-300">{checkoutReceipt.paidAt}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handlePrintReceipt({
-                          ...checkoutReceipt,
-                          billingCycle: checkoutSession?.billingCycle || 'monthly',
-                          originalAmountInr: checkoutSession?.originalAmountInr ?? checkoutReceipt.amountInr,
-                          discountInr: checkoutSession?.discountInr ?? 0,
-                          couponCode: checkoutSession?.appliedCouponCode || '',
-                          status: 'paid',
-                        })
-                      }
-                      className="flex-1 py-2.5 px-3 rounded-xl border border-[#7A1A22] text-[#7A1A22] dark:text-amber-300 dark:border-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-black cursor-pointer flex items-center justify-center gap-1.5"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>{tr('Print / Save Receipt', 'ரசீது அச்சிடு / PDF')}</span>
-                    </button>
+                    {!checkoutReceipt.promoOnly && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePrintReceipt({
+                            ...checkoutReceipt,
+                            billingCycle: checkoutSession?.billingCycle || 'monthly',
+                            originalAmountInr: checkoutSession?.originalAmountInr ?? checkoutReceipt.amountInr,
+                            discountInr: checkoutSession?.discountInr ?? 0,
+                            couponCode: checkoutSession?.appliedCouponCode || '',
+                            status: 'paid',
+                          })
+                        }
+                        className="flex-1 py-2.5 px-3 rounded-xl border border-[#7A1A22] text-[#7A1A22] dark:text-amber-300 dark:border-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-black cursor-pointer flex items-center justify-center gap-1.5"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>{tr('Print / Save Receipt', 'ரசீது அச்சிடு / PDF')}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1301,82 +1441,115 @@ export default function RoleSubscriptionPlans() {
                 </div>
               ) : (
                 <>
-                  {/* Order Summary */}
+                  {/* Order / Plan Summary */}
                   <div className="space-y-1.5 bg-[#FAF6EE] dark:bg-stone-900/70 p-3.5 rounded-xl border border-amber-200/80 dark:border-stone-800">
                     <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-400">
-                      {tr('Order Summary', 'ஆர்டர் சுருக்கம்')}
+                      {isModalPromoOnly ? tr('Promo Plan Summary', 'திட்ட சுருக்கம்') : tr('Order Summary', 'ஆர்டர் சுருக்கம்')}
                     </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-stone-500 dark:text-stone-400">{tr('Order Reference', 'ஆர்டர் எண்')}</span>
-                      <span className="font-mono text-[11px] font-bold text-stone-800 dark:text-stone-200">{checkoutSession.orderId}</span>
-                    </div>
+                    {!isModalPromoOnly && checkoutSession.orderId && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-stone-500 dark:text-stone-400">{tr('Order Reference', 'ஆர்டர் எண்')}</span>
+                        <span className="font-mono text-[11px] font-bold text-stone-800 dark:text-stone-200">{checkoutSession.orderId}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between items-center">
                       <span className="text-stone-500 dark:text-stone-400">{tr('Selected Plan', 'தேர்ந்தெடுத்த திட்டம்')}</span>
                       <span className="font-black text-stone-900 dark:text-amber-100">
                         {isTa ? (checkoutSession.planNameTa || checkoutSession.planName) : checkoutSession.planName}
                       </span>
                     </div>
-                    {checkoutSession.discountInr > 0 && (
-                      <div className="flex justify-between items-center text-emerald-700 dark:text-emerald-400">
-                        <span>{tr(`Promo Discount (${checkoutSession.appliedCouponCode})`, `கூப்பன் தள்ளுபடி (${checkoutSession.appliedCouponCode})`)}</span>
-                        <span className="font-bold">-₹{checkoutSession.discountInr}</span>
-                      </div>
+                    {isModalPromoOnly ? (
+                      <>
+                        {checkoutSession.plan?.validityMode === 'fixed_date' && checkoutSession.plan?.fixedExpiryDate && (
+                          <div className="flex justify-between items-center">
+                            <span className="text-stone-500 dark:text-stone-400">{tr('Valid Until', 'செல்லுபடியாகும் தேதி')}</span>
+                            <span className="font-bold text-stone-800 dark:text-stone-200">{formatFixedDateLabel(checkoutSession.plan.fixedExpiryDate)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between items-center pt-2 mt-1 border-t border-amber-300/60 dark:border-stone-700">
+                          <span className="text-sm font-black text-stone-900 dark:text-stone-100">{tr('Payment Required', 'கட்டணம்')}</span>
+                          <span className="text-sm font-black text-emerald-700 dark:text-emerald-400">
+                            {tr('No Payment Required', 'கட்டணம் தேவையில்லை')}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {checkoutSession.discountInr > 0 && (
+                          <div className="flex justify-between items-center text-emerald-700 dark:text-emerald-400">
+                            <span>{tr(`Promo Discount (${checkoutSession.appliedCouponCode})`, `கூப்பன் தள்ளுபடி (${checkoutSession.appliedCouponCode})`)}</span>
+                            <span className="font-bold">-₹{checkoutSession.discountInr}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between items-center pt-2 mt-1 border-t border-amber-300/60 dark:border-stone-700">
+                          <span className="text-sm font-black text-stone-900 dark:text-stone-100">{tr('Total Payable', 'மொத்தத் தொகை')}</span>
+                          <span className="text-lg font-black text-[#7A1A22] dark:text-amber-300">
+                            {Number(checkoutSession.amountInr) <= 0 ? tr('FREE', 'இலவசம்') : `₹${checkoutSession.amountInr}`}
+                          </span>
+                        </div>
+                      </>
                     )}
-                    <div className="flex justify-between items-center pt-2 mt-1 border-t border-amber-300/60 dark:border-stone-700">
-                      <span className="text-sm font-black text-stone-900 dark:text-stone-100">{tr('Total Payable', 'மொத்தத் தொகை')}</span>
-                      <span className="text-lg font-black text-[#7A1A22] dark:text-amber-300">
-                        {Number(checkoutSession.amountInr) <= 0 ? tr('FREE', 'இலவசம்') : `₹${checkoutSession.amountInr}`}
-                      </span>
-                    </div>
                   </div>
 
-                  {/* Promo / Coupon Code Redemption Box (Available in Checkout Modal) */}
-                  <div className="p-3.5 rounded-xl border border-amber-300/80 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/25 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-[11.5px] font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
-                        <Tag className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                        <span>{tr('Promo / Coupon Code', 'சலுகை / கூப்பன் குறியீடு')}</span>
-                      </label>
-                      {isPromoOnlyMode && (
-                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-                          {tr('Unlock for FREE until 31st Dec', 'டிசம்பர் 31 வரை இலவசம்')}
-                        </span>
+                  {/* Promo / Coupon Code Box — Rendered ONLY if Promo Code Applicable is enabled on this plan */}
+                  {isModalPromoAllowed && (
+                    <div className="p-3.5 rounded-xl border border-amber-300/80 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/25 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-[11.5px] font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
+                          <Tag className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>{tr('Promo / Coupon Code', 'சலுகை / கூப்பன் குறியீடு')}</span>
+                        </label>
+                        {isModalPromoOnly && (
+                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                            {tr('Required to Unlock', 'திறக்க அவசியம்')}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={modalCouponInput}
+                          onChange={(e) => {
+                            setModalCouponInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''));
+                            if (checkoutErr) setCheckoutErr('');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              if (isModalPromoOnly) handleRedeemModalPromo();
+                              else handleApplyModalCoupon();
+                            }
+                          }}
+                          placeholder={tr('ENTER PROMO CODE', 'சலுகைக் குறியீட்டை உள்ளிடவும்')}
+                          className="flex-1 px-3 py-2 rounded-xl border border-amber-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs font-mono font-bold uppercase text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                        />
+                        <button
+                          type="button"
+                          disabled={modalCheckingCoupon || !modalCouponInput.trim()}
+                          onClick={handleApplyModalCoupon}
+                          className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {modalCheckingCoupon ? tr('Checking...', 'சரிபார்க்கிறது...') : tr('Apply', 'பயன்படுத்து')}
+                        </button>
+                      </div>
+                      {modalCouponMsg && (
+                        <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                          ✓ {modalCouponMsg}
+                        </div>
+                      )}
+                      {isModalPromoOnly && !modalCouponMsg && (
+                        <p className="text-[10.5px] text-amber-900/80 dark:text-amber-200/80">
+                          {tr(
+                            'Enter your valid Promo Code above to activate this plan immediately — no payment required.',
+                            'கட்டணமின்றி இந்தத் திட்டத்தை உடனே செயல்படுத்த உங்கள் சரியான சலுகைக் குறியீட்டை மேலே உள்ளிடவும்.'
+                          )}
+                        </p>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={modalCouponInput}
-                        onChange={(e) => setModalCouponInput(e.target.value.toUpperCase())}
-                        placeholder={tr('E.G. LAUNCH20', 'எ.கா. LAUNCH20')}
-                        className="flex-1 px-3 py-2 rounded-xl border border-amber-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs font-mono font-bold uppercase text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                      />
-                      <button
-                        type="button"
-                        disabled={modalCheckingCoupon || !modalCouponInput.trim()}
-                        onClick={handleApplyModalCoupon}
-                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs cursor-pointer disabled:opacity-50 shrink-0"
-                      >
-                        {modalCheckingCoupon ? tr('Checking...', 'சரிபார்க்கிறது...') : tr('Apply', 'பயன்படுத்து')}
-                      </button>
-                    </div>
-                    {modalCouponMsg && (
-                      <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                        ✓ {modalCouponMsg}
-                      </div>
-                    )}
-                    {isPromoOnlyMode && !modalCouponMsg && (
-                      <p className="text-[10.5px] text-amber-900/80 dark:text-amber-200/80">
-                        {tr(
-                          'Enter your Astrojit Launch Promo Code above and click Apply to unlock this pack for FREE until 31st Dec 2026.',
-                          'டிசம்பர் 31, 2026 வரை இந்தத் திட்டத்தை இலவசமாகத் திறக்க உங்கள் சலுகைக் குறியீட்டை உள்ளிட்டு பயன்படுத்து என்பதை அழுத்தவும்.'
-                        )}
-                      </p>
-                    )}
-                  </div>
+                  )}
 
-                  {/* Payment Method Selector — Hidden until Dec 31st (Promo Code Only Period) */}
-                  {!isPromoOnlyMode && Number(checkoutSession.amountInr) > 0 && (
+                  {/* Payment Method Selector — NEVER shown for Promo-Code-Only plans or when total payable is ₹0 */}
+                  {!isModalPromoOnly && Number(checkoutSession.amountInr) > 0 && (
                   <div className="space-y-2.5">
                     <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
                       {tr('Choose Payment Method', 'கட்டண முறையைத் தேர்ந்தெடுக்கவும்')}
@@ -1579,8 +1752,8 @@ export default function RoleSubscriptionPlans() {
                   <div className="flex items-center justify-center gap-2 text-[10.5px] text-stone-500 dark:text-stone-400 bg-stone-50 dark:bg-stone-900/50 py-2 px-3 rounded-lg border border-stone-200/70 dark:border-stone-800">
                     <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
                     <span>
-                      {isPromoOnlyMode
-                        ? tr('Instant Promo Code Activation • Valid until 31st Dec 2026', 'உடனடி சலுகைக் குறியீடு செயல்பாடு • டிசம்பர் 31, 2026 வரை')
+                      {isModalPromoOnly
+                        ? tr('No Payment Required • Instant Promo Code Activation', 'கட்டணம் தேவையில்லை • உடனடி சலுகைக் குறியீடு செயல்பாடு')
                         : tr('100% Secure Payment • Instant Subscription Activation', '100% பாதுகாப்பான கட்டணம் • உடனடி சந்தா செயல்பாடு')}
                     </span>
                   </div>
@@ -1597,14 +1770,14 @@ export default function RoleSubscriptionPlans() {
                     <button
                       type="button"
                       disabled={verifyingOrder}
-                      onClick={isPromoOnlyMode || Number(checkoutSession.amountInr) <= 0 ? handleRedeemModalPromo : handleCompleteCheckout}
+                      onClick={isModalPromoOnly || Number(checkoutSession.amountInr) <= 0 ? handleRedeemModalPromo : handleCompleteCheckout}
                       className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#99222C] hover:from-[#5E1218] hover:to-[#7A1A22] text-amber-100 font-black cursor-pointer disabled:opacity-60 flex items-center justify-center gap-1.5 shadow-md"
                     >
                       <CheckCircle2 className="w-4 h-4 text-amber-300" />
                       <span>
                         {verifyingOrder
                           ? tr('Activating Plan...', 'திட்டம் செயல்படுத்தப்படுகிறது...')
-                          : isPromoOnlyMode || Number(checkoutSession.amountInr) <= 0
+                          : isModalPromoOnly || Number(checkoutSession.amountInr) <= 0
                           ? tr('Redeem Promo & Activate Plan', 'குறியீட்டைப் பயன்படுத்தி செயல்படுத்துக')
                           : tr(`Pay ₹${checkoutSession.amountInr} Securely`, `₹${checkoutSession.amountInr} பாதுகாப்பாக செலுத்துக`)}
                       </span>
@@ -1615,7 +1788,8 @@ export default function RoleSubscriptionPlans() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       <TabDisclaimer variant="subscription" />
     </div>

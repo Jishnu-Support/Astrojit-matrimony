@@ -8445,6 +8445,53 @@ function ensureSubscriptionPlans(db) {
 // - Paused (active === false && !disabled): hidden everywhere AND stops features immediately for users
 // - Disabled (active === false && disabled === true): hidden from website & other users, blocked for new subscriptions,
 //   but ALREADY-ACTIVATED users continue using features until their plan expires
+function normalizePromoCodeValue(raw) {
+  return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+}
+
+function isPromoCodeOnlyPlan(plan) {
+  return Boolean(plan && (plan.billingCycle === 'promo_code' || plan.promoCodeOnly === true));
+}
+
+function isPromoCodeApplicableForPlan(plan) {
+  if (!plan) return false;
+  if (isPromoCodeOnlyPlan(plan)) return true;
+  return Boolean(plan.promoCodeApplicable);
+}
+
+function sanitizePlanForResponse(p, includeSecretPromoCode = false) {
+  if (!p) return null;
+  const { promoCode, ...rest } = p;
+  const cleanCode = normalizePromoCodeValue(promoCode);
+  const promoOnly = isPromoCodeOnlyPlan(p);
+  const out = {
+    ...rest,
+    disabled: Boolean(p.disabled),
+    showOnWebsite: p.showOnWebsite !== false,
+    promoCodeOnly: promoOnly,
+    promoCodeApplicable: isPromoCodeApplicableForPlan(p),
+    hasDefinedPromoCode: Boolean(cleanCode),
+    promoCodeMaxUses: Math.max(0, parseInt(p.promoCodeMaxUses, 10) || 0),
+    promoCodeUsedCount: Math.max(0, parseInt(p.promoCodeUsedCount, 10) || 0),
+    entitlements: normalizeEntitlements(p.entitlements || {}, p.targetRole),
+  };
+  if (includeSecretPromoCode) {
+    out.promoCode = cleanCode;
+  }
+  return out;
+}
+
+function isCompanyRequestToken(req) {
+  try {
+    const authHeader = req.headers.authorization || '';
+    if (!authHeader.startsWith('Bearer ')) return false;
+    const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
+    return decoded && decoded.role === 'company';
+  } catch {
+    return false;
+  }
+}
+
 function isPlanUsableForExistingSubscriber(plan) {
   if (!plan) return false;
   if (plan.active !== false && !plan.disabled) return true;
@@ -8458,13 +8505,9 @@ function isPlanOpenForNewSubscription(plan) {
 app.get('/api/subscription-plans', (req, res) => {
   try {
     const db = readDb();
-    const plans = ensureSubscriptionPlans(db).map((p) => ({
-      ...p,
-      disabled: Boolean(p.disabled),
-      showOnWebsite: p.showOnWebsite !== false,
-      entitlements: normalizeEntitlements(p.entitlements || {}, p.targetRole)
-    }));
-    const includeInactive = req.query.all === '1';
+    const isAdminCaller = isCompanyRequestToken(req);
+    const plans = ensureSubscriptionPlans(db).map((p) => sanitizePlanForResponse(p, isAdminCaller));
+    const includeInactive = req.query.all === '1' && isAdminCaller;
     const websiteOnly = req.query.website === '1';
     let visible;
     if (includeInactive) {
@@ -8528,7 +8571,7 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
     const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
     const isExpired = Boolean(rawActivePlan && expMs && Date.now() > expMs);
 
-    const activePlan = isExpired ? null : rawActivePlan;
+    const activePlan = isExpired ? null : sanitizePlanForResponse(rawActivePlan, false);
     const entitlements = activePlan
       ? normalizeEntitlements(activePlan.entitlements || {}, activePlan.targetRole)
       : null;
@@ -8955,10 +8998,61 @@ function ensureCouponsAndReferralConfig(db) {
 
 function evaluateCouponForPlan(db, rawCode, plan, userRole) {
   ensureCouponsAndReferralConfig(db);
-  const code = String(rawCode || '').trim().toUpperCase();
-  if (!code) return { valid: false, error: 'Please enter a coupon code.' };
+  const code = normalizePromoCodeValue(rawCode);
+  if (!code) return { valid: false, error: 'Please enter a promo/coupon code.' };
+  if (plan && plan.id && !isPromoCodeApplicableForPlan(plan)) {
+    return { valid: false, error: `Promo codes are not applicable for "${plan.name || 'this plan'}".` };
+  }
+
+  // STRICT Promo-Code-Only Plan Validation:
+  // Activates ONLY when the exact promo code defined on this plan is entered!
+  if (plan && isPromoCodeOnlyPlan(plan)) {
+    const definedCode = normalizePromoCodeValue(plan.promoCode);
+    if (!definedCode) {
+      return { valid: false, error: `No promo code has been configured for "${plan.name}". Please contact Astrojit support.` };
+    }
+    const roleAllowed =
+      userRole === 'company' ||
+      plan.targetRole === userRole ||
+      (userRole === 'client' && plan.targetRole === 'matrimony');
+    if (!roleAllowed) {
+      return { valid: false, error: `This pack (${plan.name}) is for ${plan.targetRole} accounts.` };
+    }
+    if (plan.validityMode === 'fixed_date' && plan.fixedExpiryDate) {
+      const fixedEndMs = getFixedExpiryEndMs(plan.fixedExpiryDate);
+      if (fixedEndMs && Date.now() > fixedEndMs) {
+        return { valid: false, error: `This offer expired on ${plan.fixedExpiryDate}.` };
+      }
+    }
+    const maxUses = Math.max(0, parseInt(plan.promoCodeMaxUses, 10) || 0);
+    const usedCount = Math.max(0, parseInt(plan.promoCodeUsedCount, 10) || 0);
+    if (maxUses > 0 && usedCount >= maxUses) {
+      return { valid: false, error: `Promo code redemption limit has been reached for "${plan.name}".` };
+    }
+    if (code !== definedCode) {
+      return { valid: false, error: 'Invalid promo code. Please enter the exact promo code for this pack.' };
+    }
+    return {
+      valid: true,
+      planDefinedPromo: true,
+      promoUnlock: true,
+      coupon: {
+        code: definedCode,
+        discountType: 'percent',
+        discountValue: 100,
+        targetRole: plan.targetRole,
+        restrictedPlanId: plan.id,
+        restrictedPlanName: plan.name,
+        planDefined: true,
+      },
+      originalPriceInr: 0,
+      discountInr: 0,
+      finalPriceInr: 0,
+    };
+  }
+
   const coupon = db.coupons.find((c) => String(c.code || '').toUpperCase() === code);
-  if (!coupon) return { valid: false, error: `Coupon "${code}" not found.` };
+  if (!coupon) return { valid: false, error: `Promo/Coupon code "${code}" is invalid or not found.` };
   if (coupon.active === false) return { valid: false, error: `Coupon "${code}" is inactive.` };
   if (coupon.expiresAt) {
     const expDate = new Date(coupon.expiresAt);
@@ -8990,9 +9084,42 @@ app.post('/api/coupons/validate', authenticate, (req, res) => {
     const { code, planId } = req.body || {};
     const db = readDb();
     const plans = ensureSubscriptionPlans(db);
-    const plan = planId ? plans.find((p) => p.id === planId) : { priceInr: 0, targetRole: req.user.role };
-    if (planId && !plan) return res.status(404).json({ error: 'Plan not found' });
-    const result = evaluateCouponForPlan(db, code, plan, req.user.role);
+    if (planId) {
+      const plan = plans.find((p) => p.id === planId);
+      if (!plan) return res.status(404).json({ error: 'Plan not found' });
+      const result = evaluateCouponForPlan(db, code, plan, req.user.role);
+      if (!result.valid) return res.status(400).json({ error: result.error });
+      return res.json(result);
+    }
+
+    // Generic top-bar validation: check role-matching plans
+    const rolePlans = plans.filter(
+      (p) =>
+        isPlanOpenForNewSubscription(p) &&
+        (req.user.role === 'company' || p.targetRole === req.user.role || (req.user.role === 'client' && p.targetRole === 'matrimony'))
+    );
+    const cleanInput = normalizePromoCodeValue(code);
+    // 1. Check if the entered code exactly matches a Promo-Code-Only plan's defined promo code
+    const matchedPromoPlan = rolePlans.find(
+      (p) => isPromoCodeOnlyPlan(p) && normalizePromoCodeValue(p.promoCode) === cleanInput && cleanInput.length > 0
+    );
+    if (matchedPromoPlan) {
+      const result = evaluateCouponForPlan(db, code, matchedPromoPlan, req.user.role);
+      if (!result.valid) return res.status(400).json({ error: result.error });
+      return res.json(result);
+    }
+
+    // 2. Otherwise check regular plans where Promo Code Applicable tick box is enabled
+    const regularPromoPlan = rolePlans.find((p) => !isPromoCodeOnlyPlan(p) && isPromoCodeApplicableForPlan(p));
+    if (!regularPromoPlan) {
+      const hasAnyPromoOnly = rolePlans.some((p) => isPromoCodeOnlyPlan(p));
+      return res.status(400).json({
+        error: hasAnyPromoOnly
+          ? 'Invalid promo code. Please enter the exact promo code for the pack.'
+          : 'Promo codes are not applicable for any currently active plans.',
+      });
+    }
+    const result = evaluateCouponForPlan(db, code, regularPromoPlan, req.user.role);
     if (!result.valid) return res.status(400).json({ error: result.error });
     return res.json(result);
   } catch (err) {
@@ -9183,17 +9310,33 @@ function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '
   const account = list.find((u) => u.id === userId);
   if (!account) return { statusCode: 404, error: 'Account not found' };
 
-  let finalPriceInr = Number(plan.priceInr || 0);
+  const promoOnly = isPromoCodeOnlyPlan(plan);
+  let finalPriceInr = promoOnly ? 0 : Number(plan.priceInr || 0);
   let discountInr = 0;
   let appliedCouponCode = '';
-  if (couponCode && String(couponCode).trim()) {
+  const hasCouponInput = Boolean(couponCode && String(couponCode).trim());
+
+  // Promo-code-only plans require a valid promo code for self-activation (Super Admin manual assign passes paymentOrderId)
+  if (promoOnly && !hasCouponInput && !paymentOrderId) {
+    return { statusCode: 400, error: 'A valid Promo Code is required to activate this plan.' };
+  }
+
+  if (hasCouponInput) {
+    if (!isPromoCodeApplicableForPlan(plan) && !paymentOrderId) {
+      return { statusCode: 400, error: `Promo codes are not applicable for "${plan.name}".` };
+    }
     const check = evaluateCouponForPlan(db, couponCode, plan, userRole);
     if (check.valid) {
       discountInr = check.discountInr;
-      finalPriceInr = check.finalPriceInr;
+      finalPriceInr = promoOnly ? 0 : check.finalPriceInr;
       appliedCouponCode = check.coupon.code;
-      check.coupon.usedCount = Number(check.coupon.usedCount || 0) + 1;
-      check.coupon.updatedAt = new Date().toISOString();
+      if (check.planDefinedPromo) {
+        plan.promoCodeUsedCount = Number(plan.promoCodeUsedCount || 0) + 1;
+        plan.updatedAt = new Date().toISOString();
+      } else {
+        check.coupon.usedCount = Number(check.coupon.usedCount || 0) + 1;
+        check.coupon.updatedAt = new Date().toISOString();
+      }
     } else if (!paymentOrderId) {
       return { statusCode: 400, error: check.error };
     }
@@ -9292,7 +9435,7 @@ function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '
   return {
     message: `Activated ${plan.name}`,
     activePlanId: plan.id,
-    activePlan: { ...plan, entitlements: normalizeEntitlements(plan.entitlements || {}, plan.targetRole) },
+    activePlan: sanitizePlanForResponse(plan, false),
     subscriptionStartedAt: account.subscriptionStartedAt,
     subscriptionExpiresAt: account.subscriptionExpiresAt,
     finalPriceInr,
@@ -9323,11 +9466,40 @@ app.post('/api/subscriptions/hdfc/checkout', authenticate, async (req, res) => {
     const account = list.find((u) => u.id === req.user.id);
     if (!account) return res.status(404).json({ error: 'Account not found' });
 
-    const originalPriceInr = Number(plan.priceInr || 0);
+    const promoOnly = isPromoCodeOnlyPlan(plan);
+    const originalPriceInr = promoOnly ? 0 : Number(plan.priceInr || 0);
     let finalPriceInr = originalPriceInr;
     let discountInr = 0;
     let appliedCouponCode = '';
-    if (couponCode && String(couponCode).trim()) {
+    const hasCouponInput = Boolean(couponCode && String(couponCode).trim());
+
+    // Promo-Code-Only plan: NO pricing & NO payment required — strictly unlocked by a valid promo code
+    if (promoOnly) {
+      if (!hasCouponInput) {
+        return res.status(400).json({ error: 'A valid Promo Code is required to unlock this plan (no payment needed).' });
+      }
+      const check = evaluateCouponForPlan(db, couponCode, plan, req.user.role);
+      if (!check.valid) return res.status(400).json({ error: check.error });
+      const subRes = activateSubscriptionInDb(db, {
+        userId: req.user.id,
+        userRole: req.user.role,
+        planId: plan.id,
+        couponCode: check.coupon.code,
+      });
+      if (subRes.error) return res.status(subRes.statusCode || 400).json({ error: subRes.error });
+      writeDb(db);
+      return res.json({
+        freeActivated: true,
+        promoUnlocked: true,
+        paymentRequired: false,
+        ...subRes,
+      });
+    }
+
+    if (hasCouponInput) {
+      if (!isPromoCodeApplicableForPlan(plan)) {
+        return res.status(400).json({ error: `Promo codes are not applicable for "${plan.name}".` });
+      }
       const check = evaluateCouponForPlan(db, couponCode, plan, req.user.role);
       if (!check.valid) return res.status(400).json({ error: check.error });
       discountInr = check.discountInr;
@@ -9581,6 +9753,10 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
       disabled = false,
       showOnWebsite = true,
       isTrial = false,
+      promoCodeOnly = false,
+      promoCodeApplicable = false,
+      promoCode = '',
+      promoCodeMaxUses = 0,
       validityMode = 'cycle',
       fixedExpiryDate = ''
     } = req.body || {};
@@ -9588,8 +9764,16 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
     if (!name || !String(name).trim()) {
       return res.status(400).json({ error: 'Plan name is required' });
     }
-    const price = Number(priceInr);
-    if (!Number.isFinite(price) || price < 0) {
+    const cleanCycle = ['promo_code', 'trial', 'monthly', 'quarterly', 'yearly', 'one_time'].includes(billingCycle)
+      ? billingCycle
+      : 'monthly';
+    const isPromoPlan = cleanCycle === 'promo_code' || Boolean(promoCodeOnly);
+    const cleanPromoCode = isPromoPlan ? normalizePromoCodeValue(promoCode) : '';
+    if (isPromoPlan && cleanPromoCode.length < 3) {
+      return res.status(400).json({ error: 'Please define a Promo Code (at least 3 letters/numbers) for Promo Code plans.' });
+    }
+    const price = isPromoPlan ? 0 : Number(priceInr);
+    if (!isPromoPlan && (!Number.isFinite(price) || price < 0)) {
       return res.status(400).json({ error: 'Valid priceInr is required' });
     }
 
@@ -9605,11 +9789,16 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
       name: String(name).trim(),
       nameTa: String(nameTa || '').trim(),
       targetRole: ['client', 'astrologer', 'matrimony', 'vendor'].includes(targetRole) ? targetRole : 'client',
-      billingCycle: ['trial', 'monthly', 'quarterly', 'yearly', 'one_time'].includes(billingCycle) ? billingCycle : 'monthly',
-      priceInr: Number(price.toFixed(2)),
-      originalPriceInr: Number((Number(originalPriceInr) || 0).toFixed(2)),
+      billingCycle: isPromoPlan ? 'promo_code' : cleanCycle,
+      priceInr: isPromoPlan ? 0 : Number(price.toFixed(2)),
+      originalPriceInr: isPromoPlan ? 0 : Number((Number(originalPriceInr) || 0).toFixed(2)),
       badge: String(badge || '').trim(),
-      isTrial: Boolean(isTrial || billingCycle === 'trial'),
+      isTrial: isPromoPlan ? false : Boolean(isTrial || cleanCycle === 'trial'),
+      promoCodeOnly: isPromoPlan,
+      promoCodeApplicable: isPromoPlan ? true : Boolean(promoCodeApplicable),
+      promoCode: cleanPromoCode,
+      promoCodeMaxUses: isPromoPlan ? Math.max(0, parseInt(promoCodeMaxUses, 10) || 0) : 0,
+      promoCodeUsedCount: 0,
       validityMode: cleanValidityMode,
       fixedExpiryDate: cleanFixedExpiry,
       features: Array.isArray(features)
@@ -9632,7 +9821,7 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
       module: 'subscriptions',
       severity: 'success',
       targetId: newPlan.id,
-      summary: `Created subscription plan "${newPlan.name}" (₹${newPlan.priceInr}/${newPlan.billingCycle})`
+      summary: `Created subscription plan "${newPlan.name}" (${newPlan.promoCodeOnly ? 'Promo Code Only · No Payment' : `₹${newPlan.priceInr}/${newPlan.billingCycle}`}${newPlan.promoCodeApplicable ? ' • Promo Applicable' : ''})`
     }, db);
     writeDb(db);
     res.json({ plan: newPlan });
@@ -9661,7 +9850,26 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
     if (nextValidityMode === 'fixed_date' && !getFixedExpiryEndMs(nextFixedExpiry)) {
       return res.status(400).json({ error: 'Valid fixedExpiryDate (YYYY-MM-DD) is required for fixed validity plans.' });
     }
-    const nextCycle = body.billingCycle !== undefined ? body.billingCycle : curr.billingCycle;
+    const rawCycle = body.billingCycle !== undefined ? body.billingCycle : curr.billingCycle;
+    const nextCycle = ['promo_code', 'trial', 'monthly', 'quarterly', 'yearly', 'one_time'].includes(rawCycle)
+      ? rawCycle
+      : (curr.billingCycle || 'monthly');
+    const nextPromoOnly = nextCycle === 'promo_code' || (body.billingCycle === undefined && body.promoCodeOnly === true);
+    const nextPromoApplicable = nextPromoOnly
+      ? true
+      : (body.promoCodeApplicable !== undefined ? Boolean(body.promoCodeApplicable) : Boolean(curr.promoCodeApplicable));
+    const nextPromoCode = nextPromoOnly
+      ? normalizePromoCodeValue(body.promoCode !== undefined ? body.promoCode : curr.promoCode)
+      : '';
+    if (nextPromoOnly && body.promoCode !== undefined && nextPromoCode.length < 3) {
+      return res.status(400).json({ error: 'Please define a Promo Code (at least 3 letters/numbers) for Promo Code plans.' });
+    }
+    if (nextPromoOnly && !nextPromoCode) {
+      return res.status(400).json({ error: 'Please define a Promo Code (at least 3 letters/numbers) for Promo Code plans.' });
+    }
+    const nextPromoMaxUses = nextPromoOnly
+      ? Math.max(0, parseInt(body.promoCodeMaxUses !== undefined ? body.promoCodeMaxUses : (curr.promoCodeMaxUses || 0), 10) || 0)
+      : 0;
     let nextActive = body.active !== undefined ? Boolean(body.active) : curr.active !== false;
     let nextDisabled = body.disabled !== undefined ? Boolean(body.disabled) : Boolean(curr.disabled);
     if (body.disabled === true) {
@@ -9683,11 +9891,16 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
       name: body.name !== undefined ? String(body.name).trim() : curr.name,
       nameTa: body.nameTa !== undefined ? String(body.nameTa).trim() : curr.nameTa,
       targetRole: body.targetRole !== undefined ? body.targetRole : curr.targetRole,
-      billingCycle: nextCycle,
-      priceInr: body.priceInr !== undefined ? Number(Number(body.priceInr).toFixed(2)) : curr.priceInr,
-      originalPriceInr: body.originalPriceInr !== undefined ? Number((Number(body.originalPriceInr) || 0).toFixed(2)) : curr.originalPriceInr,
+      billingCycle: nextPromoOnly ? 'promo_code' : nextCycle,
+      priceInr: nextPromoOnly ? 0 : (body.priceInr !== undefined ? Number(Number(body.priceInr).toFixed(2)) : curr.priceInr),
+      originalPriceInr: nextPromoOnly ? 0 : (body.originalPriceInr !== undefined ? Number((Number(body.originalPriceInr) || 0).toFixed(2)) : curr.originalPriceInr),
       badge: body.badge !== undefined ? String(body.badge).trim() : curr.badge,
-      isTrial: body.isTrial !== undefined ? Boolean(body.isTrial) : Boolean(curr.isTrial || nextCycle === 'trial'),
+      isTrial: nextPromoOnly ? false : (body.isTrial !== undefined ? Boolean(body.isTrial) : Boolean(curr.isTrial || nextCycle === 'trial')),
+      promoCodeOnly: nextPromoOnly,
+      promoCodeApplicable: nextPromoApplicable,
+      promoCode: nextPromoCode,
+      promoCodeMaxUses: nextPromoMaxUses,
+      promoCodeUsedCount: Number(curr.promoCodeUsedCount || 0),
       validityMode: nextValidityMode,
       fixedExpiryDate: nextFixedExpiry,
       active: nextActive,
@@ -9713,7 +9926,7 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
       module: 'subscriptions',
       severity: 'info',
       targetId: updated.id,
-      summary: `Updated plan "${updated.name}" (₹${updated.priceInr}/${updated.billingCycle}, active=${updated.active})`
+      summary: `Updated plan "${updated.name}" (${updated.promoCodeOnly ? 'Promo Code Only' : `₹${updated.priceInr}/${updated.billingCycle}`}, promoApplicable=${updated.promoCodeApplicable}, active=${updated.active})`
     }, db);
     writeDb(db);
     res.json({ plan: updated });
