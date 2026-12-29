@@ -28,6 +28,50 @@ export const BLOOD_GROUP_OPTIONS = [
   { value: "Don't Know", en: "Don't Know", ta: 'தெரியாது', kn: 'ತಿಳಿದಿಲ್ಲ', hi: 'पता नहीं' },
 ];
 
+export const COMPLEXION_OPTIONS = [
+  { value: 'Very Fair', en: 'Very Fair', ta: 'மிக நல்ல நிறம்', kn: 'ಅತಿ ಬಿಳಿ', hi: 'बहुत गोरा' },
+  { value: 'Fair', en: 'Fair', ta: 'நல்ல நிறம்', kn: 'ಬಿಳಿ', hi: 'गोरा' },
+  { value: 'Fair / Wheatish', en: 'Fair / Wheatish', ta: 'நல்ல / கோதுமை நிறம்', kn: 'ಬಿಳಿ / ಗೋಧಿ ಬಣ್ಣ', hi: 'गोरा / गेहुँआ' },
+  { value: 'Wheatish', en: 'Wheatish', ta: 'கோதுமை நிறம்', kn: 'ಗೋಧಿ ಬಣ್ಣ', hi: 'गेहुँआ' },
+  { value: 'Wheatish Medium', en: 'Wheatish Medium', ta: 'மிதமான கோதுமை நிறம்', kn: 'ಮಧ್ಯಮ ಗೋಧಿ ಬಣ್ಣ', hi: 'मध्यम गेहुँआ' },
+  { value: 'Wheatish Brown', en: 'Wheatish Brown', ta: 'பழுப்பு கோதுமை நிறம்', kn: 'ಗೋಧಿ ಕಂದು', hi: 'गेहुँआ सांवला' },
+  { value: 'Medium / Dusky', en: 'Medium / Dusky', ta: 'மாநிறம்', kn: 'ಮಾನಿರ / ಶ್ಯಾಮ', hi: 'सांवला' },
+  { value: 'Dark', en: 'Dark', ta: 'கரும்நிறம்', kn: 'ಕಪ್ಪು', hi: 'गहरा सांवला' },
+  { value: 'Prefer not to say', en: 'Prefer not to say', ta: 'குறிப்பிட விரும்பவில்லை', kn: 'ಹೇಳಲು ಇಚ್ಛಿಸುವುದಿಲ್ಲ', hi: 'बताना नहीं चाहते' },
+];
+
+export const DIET_OPTIONS = [
+  { value: 'Vegetarian', en: 'Vegetarian', ta: 'சைவம்', kn: 'ಸಸ್ಯಾಹಾರಿ', hi: 'शाकाहारी' },
+  { value: 'Pure Vegetarian (No Onion / Garlic)', en: 'Pure Vegetarian (No Onion / Garlic)', ta: 'சுத்த சைவம் (வெங்காயம்/பூண்டு இல்லை)', kn: 'ಶುದ್ಧ ಸಸ್ಯಾಹಾರಿ (ಈರುಳ್ಳಿ/ಬೆಳ್ಳುಳ್ಳಿ ಇಲ್ಲ)', hi: 'शुद्ध शाकाहारी (बिना प्याज़/लहसुन)' },
+  { value: 'Eggetarian (Veg + Egg)', en: 'Eggetarian (Veg + Egg)', ta: 'சைவம் + முட்டை', kn: 'ಮೊಟ್ಟೆ ಸಸ್ಯಾಹಾರಿ', hi: 'अंडाहारी (शाकाहारी + अंडा)' },
+  { value: 'Non-Vegetarian', en: 'Non-Vegetarian', ta: 'அசைவம்', kn: 'ಮಾಂಸಾಹಾರಿ', hi: 'मांसाहारी' },
+  { value: 'Occasionally Non-Vegetarian', en: 'Occasionally Non-Vegetarian', ta: 'எப்போதாவது அசைவம்', kn: 'ಕೆಲವೊಮ್ಮೆ ಮಾಂಸಾಹಾರಿ', hi: 'कभी-कभी मांसाहारी' },
+  { value: 'Vegan', en: 'Vegan', ta: 'வீகன் (தாவர உணவு)', kn: 'ವೀಗನ್', hi: 'वीगन' },
+  { value: 'Jain Vegetarian', en: 'Jain Vegetarian', ta: 'ஜைன சைவம்', kn: 'ಜೈನ ಸಸ್ಯಾಹಾರಿ', hi: 'जैन शाकाहारी' },
+  { value: 'Pescatarian (Veg + Seafood)', en: 'Pescatarian (Veg + Seafood)', ta: 'சைவம் + கடல் உணவு', kn: 'ಸಸ್ಯಾಹಾರಿ + ಮೀನು', hi: 'शाकाहारी + समुद्री भोजन' },
+  { value: 'Halal Non-Vegetarian', en: 'Halal Non-Vegetarian', ta: 'ஹலால் அசைவம்', kn: 'ಹಲಾಲ್ ಮಾಂಸಾಹಾರಿ', hi: 'हलाल मांसाहारी' },
+];
+
+export const HABITS_OPTIONS = [
+  { value: 'Non-Smoker • Teetotaller', en: 'Non-Smoker • Teetotaller', ta: 'புகை & மது பழக்கமற்றவர்', kn: 'ಧೂಮಪಾನ ಮತ್ತು ಮದ್ಯಪಾನ ರಹಿತ', hi: 'धूम्रपान व मद्यपान रहित' },
+  { value: 'Strictly Sattvic (No Tea / Coffee / Alcohol / Smoking)', en: 'Strictly Sattvic (No Tea / Coffee / Alcohol / Smoking)', ta: 'முழு சாத்வீகம் (தேநீர்/காபி/புகை/மது இல்லை)', kn: 'ಪೂರ್ಣ ಸಾತ್ವಿಕ (ಚಹಾ/ಕಾಫಿ/ಧೂಮಪಾನ/ಮದ್ಯ ಇಲ್ಲ)', hi: 'पूर्ण सात्विक (चाय/कॉफी/धूम्रपान/मद्य नहीं)' },
+  { value: 'Non-Smoker • Social / Occasional Drinker', en: 'Non-Smoker • Social / Occasional Drinker', ta: 'புகையில்லை • எப்போதாவது மது', kn: 'ಧೂಮಪಾನ ಇಲ್ಲ • ಸಾಂದರ್ಭಿಕ ಮದ್ಯ', hi: 'धूम्रपान नहीं • कभी-कभी मद्य' },
+  { value: 'Non-Smoker • Regular Drinker', en: 'Non-Smoker • Regular Drinker', ta: 'புகையில்லை • மது பழக்கம் உண்டு', kn: 'ಧೂಮಪಾನ ಇಲ್ಲ • ಮದ್ಯಪಾನ', hi: 'धूम्रपान नहीं • मद्यपान' },
+  { value: 'Occasional Smoker • Teetotaller', en: 'Occasional Smoker • Teetotaller', ta: 'எப்போதாவது புகை • மது இல்லை', kn: 'ಸಾಂದರ್ಭಿಕ ಧೂಮಪಾನ • ಮದ್ಯ ಇಲ್ಲ', hi: 'कभी-कभी धूम्रपान • मद्य नहीं' },
+  { value: 'Occasional Smoker • Social Drinker', en: 'Occasional Smoker • Social Drinker', ta: 'எப்போதாவது புகை & மது', kn: 'ಸಾಂದರ್ಭಿಕ ಧೂಮಪಾನ & ಮದ್ಯ', hi: 'कभी-कभी धूम्रपान व मद्य' },
+  { value: 'Smoker & Drinker', en: 'Smoker & Drinker', ta: 'புகை & மது பழக்கம் உண்டு', kn: 'ಧೂಮಪಾನ & ಮದ್ಯಪಾನ', hi: 'धूम्रपान व मद्यपान' },
+  { value: 'Prefer not to say', en: 'Prefer not to say', ta: 'குறிப்பிட விரும்பவில்லை', kn: 'ಹೇಳಲು ಇಚ್ಛಿಸುವುದಿಲ್ಲ', hi: 'बताना नहीं चाहते' },
+];
+
+export const MARITAL_STATUS_OPTIONS = [
+  { value: 'Unmarried', en: 'Unmarried', ta: 'திருமணமாகாதவர்', kn: 'ಅವಿವಾಹಿತರು', hi: 'अविवाहित' },
+  { value: 'Never Married', en: 'Never Married', ta: 'முதல் திருமணம்', kn: 'ಮೊದಲ ವಿವಾಹ', hi: 'कभी विवाहित नहीं' },
+  { value: 'Divorced', en: 'Divorced', ta: 'விவாகரத்து பெற்றவர்', kn: 'ವಿಚ್ಛೇದಿತರು', hi: 'तलाकशुदा' },
+  { value: 'Awaiting Divorce', en: 'Awaiting Divorce', ta: 'விவாகரத்து நிலுவையில்', kn: 'ವಿಚ್ಛೇದನ ನಿರೀಕ್ಷೆಯಲ್ಲಿ', hi: 'तलाक प्रक्रियाधीन' },
+  { value: 'Widowed', en: 'Widowed', ta: 'துணையை இழந்தவர்', kn: 'ವಿಧವೆ / ವಿಧುರ', hi: 'विधवा / विधुर' },
+  { value: 'Annulled', en: 'Annulled', ta: 'திருமணம் ரத்து செய்யப்பட்டவர்', kn: 'ವಿವಾಹ ರದ್ದಾಗಿದೆ', hi: 'विवाह निरस्त' },
+];
+
 export const MOTHER_TONGUE_OPTIONS = [
   { value: 'Tamil', en: 'Tamil', ta: 'தமிழ்', kn: 'ತಮಿಳು', hi: 'तमिल' },
   { value: 'Telugu', en: 'Telugu', ta: 'தெலுங்கு', kn: 'ತೆಲುಗು', hi: 'तेलुगु' },
@@ -139,10 +183,106 @@ export const SUB_CASTE_BY_CASTE = {
   'Thevar / Mukkulathor': ['Kallar', 'Maravar', 'Agamudayar', 'Piramalai Kallar', 'Kondayankottai Maravar'],
   'Vishwakarma / Asari': ['Porkollar (Goldsmith)', 'Thatchar (Carpenter)', 'Karumar (Blacksmith)', 'Kannar (Brass)', 'Silpi (Sculptor)'],
   'Yadavar / Konar': ['Idayar', 'Konar', 'Golla', 'Yadava Naidu'],
+  'Naicker': ['Vanniyar Naicker', 'Balija Naicker', 'Kammavar Naicker', 'Tottiyan Naicker', 'Rajakambalam'],
+  'Udayar / Parkavakulam': ['Suruthiman', 'Nathaman', 'Malayaman'],
+  'Muthuraja / Mutharaiyar': ['Ambalakarar', 'Valaiyar', 'Servai', 'Palanikumar'],
+  'Saurashtra': ['Saurashtra Brahmin', 'Madurai Saurashtra', 'Thanjavur Saurashtra'],
+  'Arya Vysya': ['Gavara Komati', 'Kalinga Komati', 'Trivarnika'],
   'Devendra Kula Vellalar': ['Pallar', 'Kudumban', 'Pannadi', 'Kaladi', 'Vathiriyan'],
-  'Christian - RC / CSI / Protestant': ['Roman Catholic (RC)', 'CSI', 'Pentecostal', 'Protestant', 'Syrian Christian', 'Baptist'],
-  'Muslim - Sunni / Labbai / Rowther': ['Labbai', 'Rowther', 'Marakkayar', 'Deccani', 'Sunni', 'Shia'],
+  'Adi Dravidar': ['Paraiyar', 'Sambavar', 'Valluvar'],
+  'Arunthathiyar': ['Chakkiliyar', 'Madhari', 'Pagadai'],
+  'Brahmin - Madhwa / Smartha': ['Madhwa', 'Smartha', 'Havyaka', 'Hoysala Karnataka', 'Deshastha', 'Babburkamme', 'Badaganadu'],
+  'Vokkaliga / Gowda': ['Gangadikara', 'Morasu', 'Hallikar', 'Kunchitiga', 'Nonaba', 'Gowda'],
+  'Lingayat': ['Panchamasali', 'Banajiga', 'Jangama', 'Sadar', 'Gowda Lingayat', 'Veerashaiva'],
+  'Kuruba': ['Halu Kuruba', 'Hattikankana', 'Unnikankana'],
+  'Shetty / Bunt': ['Bunt', 'Nadavara', 'Balija Shetty', 'Padmashali'],
+  'Kamma': ['Kamma Naidu', 'Chowdary', 'Gampa Kamma', 'Illuvellani'],
+  'Kapu': ['Telaga', 'Balija', 'Ontari', 'Munnuru Kapu', 'Turpu Kapu'],
+  'Nair': ['Kiriyathil', 'Illathu', 'Swaroopathil', 'Menon', 'Pillai', 'Kurup', 'Panicker'],
+  'Ezhava': ['Thiyya', 'Chovan', 'Billava'],
+  'Jain - Digambar / Shwetambar': ['Digambar', 'Shwetambar', 'Terapanthi', 'Sthanakvasi', 'Oswal', 'Porwal', 'Agarwal Jain'],
+  'Sikh - Jat / Ramgarhia': ['Jat Sikh', 'Ramgarhia', 'Khatri Sikh', 'Arora Sikh', 'Gursikh', 'Ravidasia'],
+  'Christian - RC / CSI / Protestant': ['Roman Catholic (RC)', 'CSI', 'Pentecostal', 'Protestant', 'Syrian Christian', 'Baptist', 'Lutheran', 'Methodist'],
+  'Muslim - Sunni / Labbai / Rowther': ['Labbai', 'Rowther', 'Marakkayar', 'Deccani', 'Sunni', 'Shia', 'Mappila', 'Dawoodi Bohra'],
 };
+
+const RELIGION_SPECIFIC_CASTE_GROUPS = {
+  Christian: [
+    {
+      groupEn: 'Christian Denominations & Communities',
+      groupTa: 'கிறிஸ்தவ பிரிவுகள் & சமூகங்கள்',
+      items: [
+        { value: 'Christian - RC / CSI / Protestant', en: 'Christian (RC / CSI / Protestant)', ta: 'கிறிஸ்தவர் (RC / CSI)' },
+        { value: 'Roman Catholic (RC)', en: 'Roman Catholic (RC)', ta: 'ரோமன் கத்தோலிக்கர் (RC)' },
+        { value: 'CSI (Church of South India)', en: 'CSI (Church of South India)', ta: 'தென்னிந்திய திருச்சபை (CSI)' },
+        { value: 'Pentecostal / Born Again', en: 'Pentecostal / Born Again', ta: 'பெந்தெகொஸ்தே' },
+        { value: 'Syrian Christian / Orthodox', en: 'Syrian Christian / Orthodox', ta: 'சிரியன் கிறிஸ்தவர்' },
+        { value: 'Nadar', en: 'Christian Nadar', ta: 'கிறிஸ்தவ நாடார்' },
+        { value: 'Pillai / Vellalar', en: 'Christian Vellalar / Pillai', ta: 'கிறிஸ்தவ வேளாளர் / பிள்ளை' },
+        { value: 'Adi Dravidar', en: 'Christian Adi Dravidar', ta: 'கிறிஸ்தவ ஆதி திராவிடர்' },
+      ],
+    },
+  ],
+  Muslim: [
+    {
+      groupEn: 'Muslim Communities & Sects',
+      groupTa: 'இஸ்லாமிய சமூகங்கள் & பிரிவுகள்',
+      items: [
+        { value: 'Muslim - Sunni / Labbai / Rowther', en: 'Muslim (Sunni / Labbai / Rowther)', ta: 'இஸ்லாமியர் (லப்பை / ராவுத்தர்)' },
+        { value: 'Sunni', en: 'Sunni', ta: 'சுன்னி' },
+        { value: 'Shia', en: 'Shia', ta: 'ஷியா' },
+        { value: 'Labbai / Rowther / Marakkayar', en: 'Labbai / Rowther / Marakkayar', ta: 'லப்பை / ராவுத்தர் / மரைக்காயர்' },
+        { value: 'Deccani / Urdu Muslim', en: 'Deccani / Urdu Muslim', ta: 'தக்காணி / உருது முஸ்லிம்' },
+        { value: 'Mappila / Kerala Muslim', en: 'Mappila / Kerala Muslim', ta: 'மாப்பிள்ளை முஸ்லிம்' },
+        { value: 'Dawoodi Bohra / Khoja', en: 'Dawoodi Bohra / Khoja', ta: 'போரா / கோஜா' },
+      ],
+    },
+  ],
+  Jain: [
+    {
+      groupEn: 'Jain Communities',
+      groupTa: 'ஜைன சமூகங்கள்',
+      items: [
+        { value: 'Jain - Digambar / Shwetambar', en: 'Jain (Digambar / Shwetambar)', ta: 'ஜைனர் (திகம்பர் / ஸ்வேதாம்பர்)' },
+        { value: 'Tamil Jain (Nainar)', en: 'Tamil Jain (Nainar)', ta: 'தமிழ் சமணர் (நயினார்)' },
+        { value: 'Agarwal / Bania', en: 'Agarwal / Oswal / Bania', ta: 'அகர்வால் / ஓஸ்வால் / பனியா' },
+      ],
+    },
+  ],
+  Sikh: [
+    {
+      groupEn: 'Sikh Communities',
+      groupTa: 'சீக்கிய சமூகங்கள்',
+      items: [
+        { value: 'Sikh - Jat / Ramgarhia', en: 'Sikh (Jat / Ramgarhia / Khatri)', ta: 'சீக்கியர்' },
+        { value: 'Khatri / Arora', en: 'Khatri / Arora', ta: 'கத்ரி / அரோரா' },
+      ],
+    },
+  ],
+};
+
+export function getCasteGroupsForReligion(religion) {
+  const rel = String(religion || '').trim();
+  const specific = RELIGION_SPECIFIC_CASTE_GROUPS[rel];
+  if (!specific) return CASTE_GROUPS;
+  return [...specific, CASTE_GROUPS[CASTE_GROUPS.length - 1]];
+}
+
+export function resolveOptionLabel(value, options = [], lang = 'en') {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  const low = raw.toLowerCase();
+  const flat = [];
+  for (const item of options) {
+    if (item && Array.isArray(item.items)) {
+      for (const sub of item.items) flat.push(sub);
+    } else if (item != null) {
+      flat.push(item);
+    }
+  }
+  const hit = flat.find((o) => getOptionValue(o).toLowerCase() === low);
+  return hit ? getOptionLabel(hit, lang) : raw;
+}
 
 export const GENERIC_SUB_CASTE_OPTIONS = [
   'Not Applicable',

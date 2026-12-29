@@ -15,6 +15,22 @@ import { useAuth } from '../context/AuthContext';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
+import { SelectOrOther } from './MatrimonySelectControls';
+import {
+  HEIGHT_OPTIONS,
+  WEIGHT_OPTIONS,
+  COMPLEXION_OPTIONS,
+  BLOOD_GROUP_OPTIONS,
+  RELIGION_OPTIONS,
+  SUB_CASTE_BY_CASTE,
+  GENERIC_SUB_CASTE_OPTIONS,
+  DIET_OPTIONS,
+  HABITS_OPTIONS,
+  MARITAL_STATUS_OPTIONS,
+  QUALIFICATION_GROUPS,
+  getCasteGroupsForReligion,
+  resolveOptionLabel,
+} from '../utils/matrimonyOptions';
 
 const SOUTH_CELLS = [
   { row: 0, col: 0, rasi: 11 },
@@ -269,19 +285,21 @@ export default function MarriageBiodataBuilderModal({
 
   const [form, setForm] = useState({
     fullName: nativeName,
-    height: "5' 7\"",
+    height: "5'7\" (170 cm)",
     weight: '',
     bloodGroup: '',
-    complexion: isTa ? 'நல்ல நிறம்' : 'Fair / Wheatish',
+    complexion: 'Fair / Wheatish',
     motherTongue: isTa ? 'தமிழ்' : 'Tamil',
-    religionCaste: '',
+    religion: 'Hindu',
+    caste: '',
+    subCaste: '',
     gothram: '',
     kuladeivam: '',
-    diet: isTa ? 'சைவம்' : 'Vegetarian',
-    habits: isTa ? 'புகை & மது பழக்கமற்றவர்' : 'Non-Smoker • Teetotaller',
+    diet: 'Vegetarian',
+    habits: 'Non-Smoker • Teetotaller',
     hobbies: '',
     residenceStatus: '',
-    maritalStatus: isTa ? 'திருமணமாகாதவர்' : 'Unmarried',
+    maritalStatus: 'Unmarried',
     qualification: '',
     college: '',
     occupation: '',
@@ -307,6 +325,65 @@ export default function MarriageBiodataBuilderModal({
 
   const theme = THEMES[themeId] || THEMES.maroon;
   const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
+
+  const casteOptions = getCasteGroupsForReligion(form.religion);
+  const subCasteOptions = [
+    ...(SUB_CASTE_BY_CASTE[form.caste] || []),
+    ...GENERIC_SUB_CASTE_OPTIONS,
+  ];
+  const allSubCasteLookup = [
+    ...Object.values(SUB_CASTE_BY_CASTE).flat(),
+    ...GENERIC_SUB_CASTE_OPTIONS,
+  ];
+
+  // Localized display strings for A4 Preview & WhatsApp Share (preserves custom "Other" text verbatim)
+  const displayComplexion = resolveOptionLabel(form.complexion, COMPLEXION_OPTIONS, lang);
+  const displayWeight = resolveOptionLabel(form.weight, WEIGHT_OPTIONS, lang);
+  const displayBloodGroup = resolveOptionLabel(form.bloodGroup, BLOOD_GROUP_OPTIONS, lang);
+  const displayReligion = resolveOptionLabel(form.religion, RELIGION_OPTIONS, lang);
+  const displayCaste = resolveOptionLabel(form.caste, casteOptions, lang);
+  const displaySubCaste = resolveOptionLabel(form.subCaste, allSubCasteLookup, lang);
+  const displayDiet = resolveOptionLabel(form.diet, DIET_OPTIONS, lang);
+  const displayHabits = resolveOptionLabel(form.habits, HABITS_OPTIONS, lang);
+  const displayMaritalStatus = resolveOptionLabel(form.maritalStatus, MARITAL_STATUS_OPTIONS, lang);
+  const displayQualification = resolveOptionLabel(form.qualification, QUALIFICATION_GROUPS, lang);
+  const communitySummary = [displayReligion, displayCaste, displaySubCaste].filter(Boolean).join(' / ');
+  const casteSubCasteSummary = [displayCaste, displaySubCaste].filter(Boolean).join(' – ');
+
+  const selectClass =
+    'w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs text-slate-800 dark:text-stone-200';
+
+  const handleReligionChange = (val) => {
+    setForm((prev) => {
+      const nextGroups = getCasteGroupsForReligion(val);
+      const validCastes = new Set(
+        nextGroups.flatMap((g) => g.items.map((it) => String(it.value || it).toLowerCase()))
+      );
+      const keepCaste = prev.caste && validCastes.has(prev.caste.toLowerCase());
+      return {
+        ...prev,
+        religion: val,
+        caste: keepCaste ? prev.caste : '',
+        subCaste: keepCaste ? prev.subCaste : '',
+      };
+    });
+  };
+
+  const handleCasteChange = (val) => {
+    setForm((prev) => {
+      const allowedSubs = new Set(
+        [...(SUB_CASTE_BY_CASTE[val] || []), ...GENERIC_SUB_CASTE_OPTIONS].map((s) =>
+          String(s).toLowerCase()
+        )
+      );
+      const keepSub = prev.subCaste && allowedSubs.has(prev.subCaste.toLowerCase());
+      return {
+        ...prev,
+        caste: val,
+        subCaste: keepSub ? prev.subCaste : '',
+      };
+    });
+  };
 
   const handlePhotoUpload = (e) => {
     const file = e.target.files?.[0];
@@ -334,14 +411,19 @@ export default function MarriageBiodataBuilderModal({
       `📅 *${isTa ? 'பிறந்த தேதி / நேரம்' : 'DOB / Time'}:* ${formattedDob}${autoAge ? ` (${autoAge} yrs)` : ''} • ${birthTime}`,
       `📍 *${isTa ? 'பிறந்த இடம்' : 'Birth Place'}:* ${birthPlace}`,
       fullTamilDate ? `🗓️ *${isTa ? 'தமிழ் தேதி' : 'Tamil Date'}:* ${fullTamilDate}` : '',
-      form.height ? `📏 *${isTa ? 'உயரம் / எடை' : 'Height / Weight'}:* ${form.height}${form.weight ? ` • ${form.weight}` : ''}` : '',
-      form.bloodGroup ? `🩸 *${isTa ? 'இரத்த வகை' : 'Blood Group'}:* ${form.bloodGroup}` : '',
-      form.religionCaste ? `🕉️ *${isTa ? 'மதம் / சமூகம்' : 'Community'}:* ${form.religionCaste}` : '',
+      form.height || displayWeight || displayComplexion
+        ? `📏 *${isTa ? 'உயரம் / எடை / நிறம்' : 'Height / Weight / Colour'}:* ${[form.height, displayWeight, displayComplexion].filter(Boolean).join(' • ')}`
+        : '',
+      displayBloodGroup ? `🩸 *${isTa ? 'இரத்த வகை' : 'Blood Group'}:* ${displayBloodGroup}` : '',
+      displayReligion ? `🕉️ *${isTa ? 'மதம்' : 'Religion'}:* ${displayReligion}` : '',
+      casteSubCasteSummary ? `🏛️ *${isTa ? 'சமூகம் / உட்பிரிவு' : 'Caste / Sub-Caste'}:* ${casteSubCasteSummary}` : '',
       form.gothram ? `🙏 *${isTa ? 'கோத்திரம்' : 'Gothram'}:* ${form.gothram}` : '',
-      form.habits ? `🌿 *${isTa ? 'பழக்கவழக்கம்' : 'Lifestyle'}:* ${form.diet}${form.habits ? ` • ${form.habits}` : ''}` : '',
+      displayDiet || displayHabits
+        ? `🌿 *${isTa ? 'உணவு / பழக்கவழக்கம்' : 'Diet / Habits'}:* ${[displayDiet, displayHabits].filter(Boolean).join(' • ')}`
+        : '',
       form.residenceStatus ? `🌍 *${isTa ? 'வசிப்பிடம் / விசா' : 'Residence / Visa'}:* ${form.residenceStatus}` : '',
       form.hobbies ? `🎯 *${isTa ? 'பொழுதுபோக்கு' : 'Hobbies'}:* ${form.hobbies}` : '',
-      form.qualification ? `🎓 *${isTa ? 'கல்வி' : 'Education'}:* ${form.qualification}` : '',
+      displayQualification ? `🎓 *${isTa ? 'கல்வி' : 'Education'}:* ${displayQualification}` : '',
       form.occupation ? `💼 *${isTa ? 'தொழில்' : 'Profession'}:* ${form.occupation}${form.company ? `, ${form.company}` : ''}` : '',
       showIncome && form.annualIncome ? `💰 *${isTa ? 'வருமானம்' : 'Income'}:* ${form.annualIncome}` : '',
       '',
@@ -491,21 +573,163 @@ export default function MarriageBiodataBuilderModal({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <input type="text" value={form.fullName} onChange={(e) => setField('fullName', e.target.value)} placeholder={isTa ? 'முழு பெயர்' : 'Full Name'} className="col-span-2 px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.height} onChange={(e) => setField('height', e.target.value)} placeholder={isTa ? 'உயரம் (5\'7")' : 'Height (5\'7")'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.weight} onChange={(e) => setField('weight', e.target.value)} placeholder={isTa ? 'எடை (65 kg)' : 'Weight (e.g. 65 kg)'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.complexion} onChange={(e) => setField('complexion', e.target.value)} placeholder={isTa ? 'நிறம்' : 'Complexion'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <select value={form.bloodGroup} onChange={(e) => setField('bloodGroup', e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs">
-                  <option value="">{isTa ? 'இரத்த வகை (விருப்பம்)' : 'Blood Group (Optional)'}</option>
-                  {['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((bg) => (
-                    <option key={bg} value={bg}>{bg}</option>
-                  ))}
-                </select>
-                <input type="text" value={form.religionCaste} onChange={(e) => setField('religionCaste', e.target.value)} placeholder={isTa ? 'மதம் / சமூகம் / உட்பிரிவு' : 'Religion / Caste / Sub-Caste'} className="col-span-2 px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'உயரம்' : 'Height'}
+                  </label>
+                  <SelectOrOther
+                    value={form.height}
+                    onChange={(v) => setField('height', v)}
+                    options={HEIGHT_OPTIONS}
+                    lang={lang}
+                    placeholder={isTa ? 'உயரம் தேர்ந்தெடுக்க...' : 'Select Height...'}
+                    otherPlaceholder={isTa ? 'உயரம் (எ.கா: 5\'7")' : 'Enter height (e.g. 5\'7")'}
+                    className={selectClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'எடை' : 'Weight'}
+                  </label>
+                  <SelectOrOther
+                    value={form.weight}
+                    onChange={(v) => setField('weight', v)}
+                    options={WEIGHT_OPTIONS}
+                    lang={lang}
+                    placeholder={isTa ? 'எடை தேர்ந்தெடுக்க...' : 'Select Weight...'}
+                    otherPlaceholder={isTa ? 'எடை (எ.கா: 65 kg)' : 'Enter weight (e.g. 65 kg)'}
+                    className={selectClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'நிறம் (Colour)' : 'Colour / Complexion'}
+                  </label>
+                  <SelectOrOther
+                    value={form.complexion}
+                    onChange={(v) => setField('complexion', v)}
+                    options={COMPLEXION_OPTIONS}
+                    lang={lang}
+                    placeholder={isTa ? 'நிறம் தேர்ந்தெடுக்க...' : 'Select Colour...'}
+                    otherPlaceholder={isTa ? 'நிறம் குறிப்பிடுக' : 'Specify colour / complexion'}
+                    className={selectClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'இரத்த வகை' : 'Blood Group'}
+                  </label>
+                  <SelectOrOther
+                    value={form.bloodGroup}
+                    onChange={(v) => setField('bloodGroup', v)}
+                    options={BLOOD_GROUP_OPTIONS}
+                    lang={lang}
+                    allowOther={false}
+                    placeholder={isTa ? 'இரத்த வகை (விருப்பம்)' : 'Blood Group (Optional)'}
+                    className={selectClass}
+                  />
+                </div>
+
+                {/* Split Religion / Caste / Sub-Caste Select-from-List */}
+                <div className="col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                      {isTa ? 'மதம்' : 'Religion'}
+                    </label>
+                    <SelectOrOther
+                      value={form.religion}
+                      onChange={handleReligionChange}
+                      options={RELIGION_OPTIONS}
+                      lang={lang}
+                      placeholder={isTa ? 'மதம் தேர்வு...' : 'Select Religion...'}
+                      otherPlaceholder={isTa ? 'மதம் குறிப்பிடுக' : 'Specify religion'}
+                      className={selectClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                      {isTa ? 'சமூகம் (Caste)' : 'Caste'}
+                    </label>
+                    <SelectOrOther
+                      key={`caste-${RELIGION_OPTIONS.some((r) => r.value === form.religion) ? form.religion : 'custom'}`}
+                      value={form.caste}
+                      onChange={handleCasteChange}
+                      options={casteOptions}
+                      lang={lang}
+                      placeholder={isTa ? 'சமூகம் தேர்வு...' : 'Select Caste...'}
+                      otherPlaceholder={isTa ? 'சமூகம் குறிப்பிடுக' : 'Specify caste'}
+                      className={selectClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                      {isTa ? 'உட்பிரிவு (Sub-Caste)' : 'Sub-Caste'}
+                    </label>
+                    <SelectOrOther
+                      key={`subcaste-${SUB_CASTE_BY_CASTE[form.caste] ? form.caste : 'custom'}`}
+                      value={form.subCaste}
+                      onChange={(v) => setField('subCaste', v)}
+                      options={subCasteOptions}
+                      lang={lang}
+                      placeholder={isTa ? 'உட்பிரிவு தேர்வு...' : 'Select Sub-Caste...'}
+                      otherPlaceholder={isTa ? 'உட்பிரிவு குறிப்பிடுக' : 'Specify sub-caste'}
+                      className={selectClass}
+                    />
+                  </div>
+                </div>
+
                 <input type="text" value={form.gothram} onChange={(e) => setField('gothram', e.target.value)} placeholder={isTa ? 'கோத்திரம்' : 'Gothram'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
                 <input type="text" value={form.kuladeivam} onChange={(e) => setField('kuladeivam', e.target.value)} placeholder={isTa ? 'குலதெய்வம்' : 'Kuladeivam'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.diet} onChange={(e) => setField('diet', e.target.value)} placeholder={isTa ? 'உணவு பழக்கம்' : 'Diet (Veg / Non-Veg)'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.maritalStatus} onChange={(e) => setField('maritalStatus', e.target.value)} placeholder={isTa ? 'திருமண நிலை' : 'Marital Status'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.habits} onChange={(e) => setField('habits', e.target.value)} placeholder={isTa ? 'பழக்கவழக்கம் (புகை/மது)' : 'Habits (Non-Smoker / Teetotaller)'} className="col-span-2 px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'உணவு பழக்கம் (சைவம் / அசைவம்)' : 'Diet (Veg / Non-Veg)'}
+                  </label>
+                  <SelectOrOther
+                    value={form.diet}
+                    onChange={(v) => setField('diet', v)}
+                    options={DIET_OPTIONS}
+                    lang={lang}
+                    placeholder={isTa ? 'உணவு பழக்கம் தேர்வு...' : 'Select Diet...'}
+                    otherPlaceholder={isTa ? 'உணவு பழக்கம் குறிப்பிடுக' : 'Specify diet'}
+                    className={selectClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'திருமண நிலை' : 'Marital Status'}
+                  </label>
+                  <SelectOrOther
+                    value={form.maritalStatus}
+                    onChange={(v) => setField('maritalStatus', v)}
+                    options={MARITAL_STATUS_OPTIONS}
+                    lang={lang}
+                    placeholder={isTa ? 'திருமண நிலை தேர்வு...' : 'Select Marital Status...'}
+                    otherPlaceholder={isTa ? 'திருமண நிலை குறிப்பிடுக' : 'Specify marital status'}
+                    className={selectClass}
+                  />
+                </div>
+
+                <div className="col-span-2">
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'பழக்கவழக்கம் (புகை / மது)' : 'Habits (Smoking / Drinking)'}
+                  </label>
+                  <SelectOrOther
+                    value={form.habits}
+                    onChange={(v) => setField('habits', v)}
+                    options={HABITS_OPTIONS}
+                    lang={lang}
+                    placeholder={isTa ? 'பழக்கவழக்கம் தேர்வு...' : 'Select Habits...'}
+                    otherPlaceholder={isTa ? 'பழக்கவழக்கம் குறிப்பிடுக' : 'Specify habits'}
+                    className={selectClass}
+                  />
+                </div>
+
                 <input type="text" value={form.residenceStatus} onChange={(e) => setField('residenceStatus', e.target.value)} placeholder={isTa ? 'தற்போதைய வசிப்பிடம் / விசா (எ.கா: சென்னை / H1B USA)' : 'Residence / Visa / Citizenship (e.g. Chennai / H1B USA)'} className="col-span-2 px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
                 <input type="text" value={form.hobbies} onChange={(e) => setField('hobbies', e.target.value)} placeholder={isTa ? 'பொழுதுபோக்கு & ஆர்வங்கள் (இசை, பயணம், வாசிப்பு)' : 'Hobbies & Interests (e.g. Music, Travel, Reading)'} className="col-span-2 px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
               </div>
@@ -518,8 +742,26 @@ export default function MarriageBiodataBuilderModal({
                 <span>{isTa ? 'கல்வி & தொழில் விவரம்' : 'Education & Career'}</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <input type="text" value={form.qualification} onChange={(e) => setField('qualification', e.target.value)} placeholder={isTa ? 'கல்வித் தகுதி (B.E / MBA)' : 'Qualification (B.E / MBA)'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
-                <input type="text" value={form.college} onChange={(e) => setField('college', e.target.value)} placeholder={isTa ? 'கல்லூரி / பல்கலைக்கழகம்' : 'College / University'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'கல்வித் தகுதி' : 'Qualification'}
+                  </label>
+                  <SelectOrOther
+                    value={form.qualification}
+                    onChange={(v) => setField('qualification', v)}
+                    options={QUALIFICATION_GROUPS}
+                    lang={lang}
+                    placeholder={isTa ? 'கல்வித் தகுதி தேர்வு...' : 'Select Qualification...'}
+                    otherPlaceholder={isTa ? 'கல்வித் தகுதி (எ.கா: B.E / MBA)' : 'Specify qualification (e.g. B.E / MBA)'}
+                    className={selectClass}
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-stone-400 mb-0.5">
+                    {isTa ? 'கல்லூரி / பல்கலைக்கழகம்' : 'College / University'}
+                  </label>
+                  <input type="text" value={form.college} onChange={(e) => setField('college', e.target.value)} placeholder={isTa ? 'கல்லூரி / பல்கலைக்கழகம்' : 'College / University'} className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
+                </div>
                 <input type="text" value={form.occupation} onChange={(e) => setField('occupation', e.target.value)} placeholder={isTa ? 'பணி / பதவி' : 'Occupation / Role'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
                 <input type="text" value={form.company} onChange={(e) => setField('company', e.target.value)} placeholder={isTa ? 'நிறுவனம்' : 'Company / Organization'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
                 <input type="text" value={form.workLocation} onChange={(e) => setField('workLocation', e.target.value)} placeholder={isTa ? 'பணி இடம் (நகரம் / வெளிநாடு)' : 'Work Location'} className="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs" />
@@ -684,8 +926,8 @@ export default function MarriageBiodataBuilderModal({
                         genderLabel,
                         autoAge ? `${autoAge} ${isTa ? 'வயது' : 'Yrs'}` : '',
                         form.height,
-                        form.maritalStatus,
-                        form.religionCaste,
+                        displayMaritalStatus,
+                        communitySummary,
                       ]
                         .filter(Boolean)
                         .join('  •  ')}
@@ -727,19 +969,31 @@ export default function MarriageBiodataBuilderModal({
                           <td className="py-0.5 font-semibold text-slate-900">{birthPlace || '—'}</td>
                         </tr>
                         <tr>
-                          <td className="py-0.5 pr-2 font-bold text-slate-500">{isTa ? 'உயரம் / எடை' : 'Height / Weight'}</td>
-                          <td className="py-0.5 font-semibold text-slate-900">{[form.height, form.weight, form.complexion].filter(Boolean).join(' • ') || '—'}</td>
+                          <td className="py-0.5 pr-2 font-bold text-slate-500">{isTa ? 'உயரம் / எடை / நிறம்' : 'Height / Weight / Colour'}</td>
+                          <td className="py-0.5 font-semibold text-slate-900">{[form.height, displayWeight, displayComplexion].filter(Boolean).join(' • ') || '—'}</td>
                         </tr>
-                        {form.bloodGroup && (
+                        {displayBloodGroup && (
                           <tr>
                             <td className="py-0.5 pr-2 font-bold text-slate-500">{isTa ? 'இரத்த வகை' : 'Blood Group'}</td>
-                            <td className="py-0.5 font-bold text-rose-800">{form.bloodGroup}</td>
+                            <td className="py-0.5 font-bold text-rose-800">{displayBloodGroup}</td>
                           </tr>
                         )}
-                        {form.religionCaste && (
+                        {displayReligion && (
                           <tr>
-                            <td className="py-0.5 pr-2 font-bold text-slate-500">{isTa ? 'சமூகம்' : 'Community'}</td>
-                            <td className="py-0.5 font-semibold text-slate-900">{form.religionCaste}</td>
+                            <td className="py-0.5 pr-2 font-bold text-slate-500">{isTa ? 'மதம்' : 'Religion'}</td>
+                            <td className="py-0.5 font-semibold text-slate-900">{displayReligion}</td>
+                          </tr>
+                        )}
+                        {displayCaste && (
+                          <tr>
+                            <td className="py-0.5 pr-2 font-bold text-slate-500">{isTa ? 'சமூகம்' : 'Caste'}</td>
+                            <td className="py-0.5 font-semibold text-slate-900">{displayCaste}</td>
+                          </tr>
+                        )}
+                        {displaySubCaste && (
+                          <tr>
+                            <td className="py-0.5 pr-2 font-bold text-slate-500">{isTa ? 'உட்பிரிவு' : 'Sub-Caste'}</td>
+                            <td className="py-0.5 font-semibold text-slate-900">{displaySubCaste}</td>
                           </tr>
                         )}
                         {(form.gothram || form.kuladeivam) && (
@@ -750,12 +1004,12 @@ export default function MarriageBiodataBuilderModal({
                         )}
                         <tr>
                           <td className="py-0.5 pr-2 font-bold text-slate-500">{isTa ? 'மொழி / உணவு' : 'Tongue / Diet'}</td>
-                          <td className="py-0.5 font-semibold text-slate-900">{[form.motherTongue, form.diet].filter(Boolean).join(' • ')}</td>
+                          <td className="py-0.5 font-semibold text-slate-900">{[form.motherTongue, displayDiet].filter(Boolean).join(' • ')}</td>
                         </tr>
-                        {form.habits && (
+                        {displayHabits && (
                           <tr>
                             <td className="py-0.5 pr-2 font-bold text-slate-500">{isTa ? 'பழக்கவழக்கம்' : 'Habits'}</td>
-                            <td className="py-0.5 font-semibold text-slate-900">{form.habits}</td>
+                            <td className="py-0.5 font-semibold text-slate-900">{displayHabits}</td>
                           </tr>
                         )}
                         {form.residenceStatus && (
@@ -786,7 +1040,7 @@ export default function MarriageBiodataBuilderModal({
                       <tbody className="divide-y divide-stone-200/60">
                         <tr>
                           <td className="py-0.5 pr-2 font-bold text-slate-500 w-[38%]">{isTa ? 'கல்வித் தகுதி' : 'Qualification'}</td>
-                          <td className="py-0.5 font-semibold text-slate-900">{form.qualification || '—'}</td>
+                          <td className="py-0.5 font-semibold text-slate-900">{displayQualification || '—'}</td>
                         </tr>
                         {form.college && (
                           <tr>
