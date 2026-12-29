@@ -9,10 +9,12 @@ import {
   CheckCircle2,
   AlertTriangle,
   XCircle,
+  Lock,
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { SHORT_PLANET_KN, SHORT_RASI_KN } from '../utils/kannadaVedicLabels';
 import { useAuth } from '../context/AuthContext';
+import { API } from '../api';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
 import { lookupCoordinates } from '../data/geoCoordinates';
 import LocationHierarchyInput from './LocationHierarchyInput';
@@ -377,9 +379,10 @@ function getHoraLord(dateStr, timeStr) {
 
 export default function PrasannamView() {
   const { lang } = useLang();
-  const { user } = useAuth();
+  const { user, getFeatureQuota, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
   const tr = (en, ta) => (isTa ? ta : en);
+  const prasannaQuota = getFeatureQuota ? getFeatureQuota('module', 'prasannam') : { unlimited: true, limit: 0, used: 0, exhausted: false, fingerprints: [] };
 
   const initialDT = getCurrentDateTime();
   const defaultCity = user?.city || 'Chennai';
@@ -398,6 +401,45 @@ export default function PrasannamView() {
   const [lat, setLat] = useState(defaultCoords?.latDec || 13.0827);
   const [lon, setLon] = useState(defaultCoords?.lonDec || 80.2707);
   const [utcOffset, setUtcOffset] = useState(defaultCoords?.tz || 5.5);
+  const [unlockedPrasannaFps, setUnlockedPrasannaFps] = useState({});
+  const [prasannaQuotaErr, setPrasannaQuotaErr] = useState('');
+  const [consumingPrasanna, setConsumingPrasanna] = useState(false);
+
+  const normPrFp = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const currentPrasannaFp = [normPrFp(clientName || 'querent'), normPrFp(category), String(arudaNumber), normPrFp(date), normPrFp(time), normPrFp(city)].join('|');
+  const isPrasannaUnlocked =
+    prasannaQuota.unlimited ||
+    Boolean(unlockedPrasannaFps[currentPrasannaFp]) ||
+    (Boolean(currentPrasannaFp) && prasannaQuota.fingerprints.includes(currentPrasannaFp));
+
+  const handleCalculatePrasannam = async () => {
+    const clamped = Math.max(1, Math.min(108, parseInt(arudaNumber, 10) || 1));
+    setArudaNumber(clamped);
+    setPrasannaQuotaErr('');
+    if (user && !prasannaQuota.unlimited && !isPrasannaUnlocked) {
+      setConsumingPrasanna(true);
+      try {
+        const fp = [normPrFp(clientName || 'querent'), normPrFp(category), String(clamped), normPrFp(date), normPrFp(time), normPrFp(city)].join('|');
+        await API.consumeFeatureQuota({
+          category: 'module',
+          featureKey: 'prasannam',
+          fingerprint: fp,
+          summary: `${clientName || 'Querent'} • Aruda #${clamped} • ${date} ${time} (${city})`,
+        });
+        setUnlockedPrasannaFps((prev) => ({ ...prev, [fp]: true }));
+        window.dispatchEvent(new Event('astrojit-subscription-updated'));
+      } catch (err) {
+        setPrasannaQuotaErr(err?.message || tr('Monthly Prasannam limit reached on your plan. Please upgrade.', 'பிரசன்னம் மாதாந்திர வரம்பு முடிந்துவிட்டது.'));
+        return;
+      } finally {
+        setConsumingPrasanna(false);
+      }
+    }
+    setTimeout(() => {
+      const el = document.getElementById('printable-prasannam-report');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
 
   const captureNow = () => {
     const dt = getCurrentDateTime();
@@ -780,25 +822,59 @@ export default function PrasannamView() {
         />
 
         {/* Go / Calculate Prasannam CTA (#11) */}
-        <div className="flex justify-end pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          {!prasannaQuota.unlimited && (
+            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-black border ${
+              prasannaQuota.exhausted
+                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700'
+                : 'bg-amber-50 dark:bg-amber-950/40 text-[#7A1A22] dark:text-amber-300 border-amber-300 dark:border-amber-700'
+            }`}>
+              {tr('Prasannam Quota:', 'பிரசன்ன வரம்பு:')} {prasannaQuota.used}/{prasannaQuota.limit}
+            </span>
+          )}
           <button
             type="button"
-            onClick={() => {
-              const clamped = Math.max(1, Math.min(108, parseInt(arudaNumber, 10) || 1));
-              setArudaNumber(clamped);
-              const el = document.getElementById('printable-prasannam-report');
-              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#9E242E] hover:from-[#5E1219] hover:to-[#7A1A22] text-amber-100 text-xs font-black flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            disabled={consumingPrasanna}
+            onClick={handleCalculatePrasannam}
+            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#7A1A22] to-[#9E242E] hover:from-[#5E1219] hover:to-[#7A1A22] text-amber-100 text-xs font-black flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
           >
             <Sparkles className="w-4 h-4" />
-            <span>{tr('Go / Calculate Prasannam', 'பிரசன்னம் கணிக்கவும்')}</span>
+            <span>{consumingPrasanna ? tr('Verifying Quota...', 'சரிபார்க்கிறது...') : tr('Go / Calculate Prasannam', 'பிரசன்னம் கணிக்கவும்')}</span>
           </button>
         </div>
       </div>
 
+      {/* Quota Lock or Prompt Banner when Prasannam Monthly Limit is configured */}
+      {prasannaQuotaErr ? (
+        <div className="bg-white dark:bg-[#1E1815] border-2 border-rose-300 dark:border-rose-700/60 rounded-2xl p-6 text-center space-y-2.5">
+          <Lock className="w-8 h-8 text-rose-600 mx-auto" />
+          <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+            {tr('Monthly Prasannam Limit Reached', 'பிரசன்னம் மாதாந்திர வரம்பு முடிந்துவிட்டது')}
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-stone-400">{prasannaQuotaErr}</p>
+          {requestPlanUpgrade && (
+            <button
+              type="button"
+              onClick={() => requestPlanUpgrade('prasannam', tr('Prasannam (Jamakol)', 'பிரசன்னம்'))}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs cursor-pointer"
+            >
+              <span>{tr('View Upgrade Plan →', 'மேம்படுத்தல் திட்டங்களைக் காண்க →')}</span>
+            </button>
+          )}
+        </div>
+      ) : !isPrasannaUnlocked ? (
+        <div className="bg-amber-50/70 dark:bg-[#1E1815] border-2 border-dashed border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2">
+          <p className="text-xs font-bold text-[#7A1A22] dark:text-amber-300">
+            {tr(
+              `Enter your question, Aruda Number (1–108), date & place above, then click "Go / Calculate Prasannam" to generate the report (${prasannaQuota.used}/${prasannaQuota.limit} used this month).`,
+              `கேள்வி, ஆரூட எண் (1–108), தேதி & ஊர் ஆகியவற்றை உள்ளிட்டு "பிரசன்னம் கணிக்கவும்" என்பதை அழுத்தவும் (${prasannaQuota.used}/${prasannaQuota.limit} பயன்படுத்தப்பட்டது).`
+            )}
+          </p>
+        </div>
+      ) : null}
+
       {/* Printable & Screen Prasannam Results */}
-      {prasannaData && (
+      {prasannaData && isPrasannaUnlocked && (
         <div id="printable-prasannam-report" className="space-y-4">
           {/* Print Letterhead */}
           <div className="hidden print:block mb-2">

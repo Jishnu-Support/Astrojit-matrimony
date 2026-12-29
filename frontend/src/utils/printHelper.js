@@ -1,7 +1,7 @@
 import { API } from '../api';
 
 function detectPrintType(elementId = '', customTitle = '', explicitType = '') {
-  if (explicitType) return explicitType;
+  if (explicitType) return explicitType === 'babyNaming' ? 'numerology' : explicitType;
   const id = String(elementId || '').toLowerCase();
   const title = String(customTitle || '').toLowerCase();
   if (id.includes('multipage') || title.includes('halfa4_booklet') || title.includes('multipage')) return 'horoscopeMultiPage';
@@ -17,9 +17,8 @@ function detectPrintType(elementId = '', customTitle = '', explicitType = '') {
   if (id.includes('marriage-guidance') || title.includes('marriage_guidance')) return 'marriageGuidance';
   if (id.includes('vastu-shastram') || title.includes('vastu_shastram')) return 'vastu';
   if (id.includes('manaiyadi-shastram') || title.includes('manaiyadi')) return 'manaiyadi';
-  if (id.includes('numerology') || title.includes('numerology')) return 'numerology';
+  if (id.includes('numerology') || title.includes('numerology') || id.includes('baby-naming') || title.includes('baby_naming')) return 'numerology';
   if (id.includes('prasannam') || title.includes('prasannam')) return 'prasannam';
-  if (id.includes('baby-naming') || title.includes('baby_naming')) return 'babyNaming';
   if (id.includes('client-receipt-slip') || title.includes('registration_slip')) return 'registrationSlip';
   return '';
 }
@@ -38,6 +37,7 @@ export async function printElementById(elementId, customTitle = 'Astrojit_Docume
     const printType = detectPrintType(elementId, customTitle, options.printType);
     try {
       await API.consumePrintQuota(printType, customTitle);
+      try { window.dispatchEvent(new Event('astrojit-subscription-updated')); } catch {}
     } catch (err) {
       const msg = String(err?.message || '');
       // Only block printing on explicit subscription quota/plan errors; never block on network timeouts!

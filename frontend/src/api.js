@@ -329,6 +329,7 @@ export const API = {
   getMySubscription: () => apiRequest('/subscriptions/my', 'GET'),
   consumePrintQuota: (printType = '', documentTitle = '') => apiRequest('/subscriptions/consume-print', 'POST', { printType, documentTitle }),
   consumeHoroscopeQuota: (birthInfo = {}) => apiRequest('/subscriptions/consume-horoscope', 'POST', birthInfo),
+  consumeFeatureQuota: (payload = {}) => apiRequest('/subscriptions/consume-feature', 'POST', payload),
   trackActivity: (payload = {}) => apiRequest('/activity/track', 'POST', payload),
   logoutSession: (reason = 'manual') => apiRequest('/auth/logout', 'POST', { reason }),
   activateSubscription: (planId, couponCode = '') => apiRequest('/subscriptions/activate', 'POST', { planId, couponCode }),

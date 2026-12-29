@@ -4,6 +4,7 @@ import { useLang } from '../i18n';
 import { RASHIS_KN, translateChartTokenToKn, translateChartTitleToKn } from '../utils/kannadaVedicLabels';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { API } from '../api';
 import {
   PRESETS,
   RASHIS,
@@ -179,11 +180,12 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
   }, [initialData?.chartStyle]);
 
   const [activeChartKey, setActiveChartKey] = useState('D1');
-  const { user, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
+  const { user, hasSubFeatureAccess, getFeatureQuota, requestPlanUpgrade } = useAuth();
   const isChartAllowed = (key) => !hasSubFeatureAccess || hasSubFeatureAccess(`horoscope.chart.${key}`);
   const activeChartAllowed = isChartAllowed(activeChartKey);
 
   const SECTION_SUBKEY = {
+    2: 'horoscope.chart.D1',
     3: 'horoscope.planets',
     4: 'horoscope.dasha',
     5: 'horoscope.sripati',
@@ -205,49 +207,142 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
     21: 'horoscope.shodashavarga',
     22: 'horoscope.shodashavarga',
   };
-  const isSectionAllowed = (secNum) => {
+
+  // Individual Horoscope feature limit key per section (wired to plan.entitlements.horoscopeFeatureLimits)
+  const SECTION_LIMIT_KEY = {
+    2: 'divisionalCharts',
+    3: 'planets',
+    4: 'dasha',
+    5: 'sripati',
+    6: 'shadbala',
+    7: 'shodashavarga',
+    8: 'ashtakavarga',
+    9: 'gocharam',
+    10: 'hora',
+    11: 'upagrahas',
+    12: 'upagrahas',
+    13: 'friendships',
+    14: 'friendships',
+    15: 'panchaPakshi',
+    16: 'dasha',
+    17: 'friendships',
+    18: 'astroNumerology',
+    19: 'yogas',
+    20: 'dasha',
+    21: 'varshaPalan',
+    22: 'pariharam',
+  };
+
+  const normFpToken = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const personFingerprint = [
+    normFpToken(form.name),
+    normFpToken(form.dob),
+    normFpToken(form.dobTime),
+    normFpToken(form.city || form.placeName),
+  ].join('|');
+
+  const [unlockedHoroFeatures, setUnlockedHoroFeatures] = useState({});
+  const [quotaBlockedSections, setQuotaBlockedSections] = useState({});
+
+  const getSectionQuota = (secNum) => {
+    const lKey = SECTION_LIMIT_KEY[secNum];
+    if (!lKey || !getFeatureQuota) {
+      return { key: lKey || '', limit: 0, used: 0, remaining: null, unlimited: true, exhausted: false, fingerprints: [] };
+    }
+    return { key: lKey, ...getFeatureQuota('horoscope', lKey) };
+  };
+
+  const isSectionUnlockedForPerson = (secNum) => {
+    const q = getSectionQuota(secNum);
+    if (q.unlimited) return true;
+    const cacheKey = `${q.key}::${personFingerprint}`;
+    if (unlockedHoroFeatures[cacheKey]) return true;
+    if (personFingerprint && q.fingerprints.includes(personFingerprint)) return true;
+    return false;
+  };
+
+  const isSectionSubFeatureAllowed = (secNum) => {
     const k = SECTION_SUBKEY[secNum];
+    if (secNum === 2) return true; // Section 2 handles per-chart sub-feature locks internally
     return !k || !hasSubFeatureAccess || hasSubFeatureAccess(k);
   };
-  const renderLockedSection = (featureKey = 'horoscope', label = 'Horoscope Section') => (
-    <div className="p-5 border-t border-amber-900/10 dark:border-amber-500/15 bg-amber-50/50 dark:bg-[#1E1815] text-center space-y-2.5">
-      <Lock className="w-6 h-6 text-amber-600 mx-auto" />
-      <div className="text-xs sm:text-sm font-black text-slate-900 dark:text-stone-100">
-        {isTamil ? 'இந்தப் பிரிவு உங்கள் சந்தாத் திட்டத்தில் இல்லை' : 'This Section Requires a Plan Upgrade'}
+
+  const isSectionAllowed = (secNum) => {
+    if (!isSectionSubFeatureAllowed(secNum)) return false;
+    if (quotaBlockedSections[secNum]) return false;
+    const q = getSectionQuota(secNum);
+    if (!q.unlimited && !isSectionUnlockedForPerson(secNum)) return false;
+    return true;
+  };
+
+  const renderLockedSection = (featureKey = 'horoscope', label = 'Horoscope Section', customQuotaMsg = '') => {
+    const activeBlockedMsg = customQuotaMsg || Object.values(quotaBlockedSections).find(Boolean) || '';
+    const isQuotaLock = Boolean(customQuotaMsg || (activeBlockedMsg && featureKey === 'horoscope'));
+    return (
+      <div className="p-5 border-t border-amber-900/10 dark:border-amber-500/15 bg-amber-50/50 dark:bg-[#1E1815] text-center space-y-2.5">
+        <Lock className={`w-6 h-6 mx-auto ${isQuotaLock ? 'text-rose-600' : 'text-amber-600'}`} />
+        <div className="text-xs sm:text-sm font-black text-slate-900 dark:text-stone-100">
+          {isQuotaLock
+            ? (isTamil ? 'இந்த ஜாதகப் பிரிவின் மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Feature Limit Reached')
+            : (isTamil ? 'இந்தப் பிரிவு உங்கள் சந்தாத் திட்டத்தில் இல்லை' : 'This Section Requires a Plan Upgrade')}
+        </div>
+        <p className="text-[11px] text-slate-500 dark:text-stone-400">
+          {isQuotaLock
+            ? activeBlockedMsg
+            : (isTamil ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes this section.')}
+        </p>
+        {requestPlanUpgrade && (
+          <button
+            type="button"
+            onClick={() => requestPlanUpgrade(featureKey, label)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+          >
+            <span>{isTamil ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+          </button>
+        )}
       </div>
-      <p className="text-[11px] text-slate-500 dark:text-stone-400">
-        {isTamil ? 'சந்தாத் திட்டங்கள் பகுதியில் இந்த அம்சம் உள்ள திட்டத்திற்கு மாறவும்.' : 'Upgrade to a subscription plan that includes this section.'}
-      </p>
-      {requestPlanUpgrade && (
-        <button
-          type="button"
-          onClick={() => requestPlanUpgrade(featureKey, label)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
-        >
-          <span>{isTamil ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
-        </button>
-      )}
-    </div>
-  );
+    );
+  };
   const [dasavargaMode, setDasavargaMode] = useState('bala'); // 'bala' | 'rasi' | 'shodashavarga'
   const [expandedMdIndex, setExpandedMdIndex] = useState(0);
   const [expandedBhuktiKey, setExpandedBhuktiKey] = useState(null);
   const [selectedShodhanaPlanet, setSelectedShodhanaPlanet] = useState('sun');
   const [shadbalaDisplayMode, setShadbalaDisplayMode] = useState('both'); // 'both' | 'chart' | 'table'
 
-  const [openSections, setOpenSections] = useState(() => {
-    const isInitEmpty = !initialData?.name?.trim() || !initialData?.dob?.trim();
-    if (isInitEmpty) {
-      return {
-        1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false,
-        11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false, 21: false, 22: false
-      };
+  const buildInitialOpenSections = (empty) => {
+    const map = {};
+    for (let s = 1; s <= 22; s += 1) {
+      if (empty) {
+        map[s] = false;
+      } else {
+        const q = getSectionQuota(s);
+        // Keep quota-limited Horoscope features collapsed until the user explicitly opens that feature
+        map[s] = q.unlimited || isSectionUnlockedForPerson(s);
+      }
     }
-    return {
-      1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true,
-      11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true
-    };
-  });
+    return map;
+  };
+
+  const [openSections, setOpenSections] = useState(() =>
+    buildInitialOpenSections(!initialData?.name?.trim() || !initialData?.dob?.trim())
+  );
+
+  // Reset quota-limited sections to collapsed when switching to a different person so unviewed features aren't auto-charged
+  useEffect(() => {
+    if (!isBirthDetailsEmpty) {
+      setQuotaBlockedSections({});
+      setOpenSections((prev) => {
+        const next = { ...prev };
+        for (let s = 2; s <= 22; s += 1) {
+          const q = getSectionQuota(s);
+          if (!q.unlimited && !isSectionUnlockedForPerson(s)) {
+            next[s] = false;
+          }
+        }
+        return next;
+      });
+    }
+  }, [personFingerprint]);
 
   const notifyDetailsRequired = () => {
     const msg = isTamil
@@ -265,10 +360,42 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
     setTimeout(() => setPermissionNotice(null), 5000);
   };
 
-  const toggleSection = (secNum) => {
+  const unlockSectionQuotaIfNeeded = async (secNum) => {
+    const q = getSectionQuota(secNum);
+    if (!user || q.unlimited || !isSectionSubFeatureAllowed(secNum)) return true;
+    if (isSectionUnlockedForPerson(secNum)) {
+      setQuotaBlockedSections((prev) => ({ ...prev, [secNum]: '' }));
+      return true;
+    }
+    try {
+      await API.consumeFeatureQuota({
+        category: 'horoscope',
+        featureKey: q.key,
+        fingerprint: personFingerprint,
+        summary: `${form.name} • ${form.dob} (Section ${secNum})`,
+      });
+      const cacheKey = `${q.key}::${personFingerprint}`;
+      setUnlockedHoroFeatures((prev) => ({ ...prev, [cacheKey]: true }));
+      setQuotaBlockedSections((prev) => ({ ...prev, [secNum]: '' }));
+      window.dispatchEvent(new Event('astrojit-subscription-updated'));
+      return true;
+    } catch (err) {
+      const msg = err?.message || (isTamil
+        ? 'இந்த ஜாதகப் பிரிவின் மாதாந்திர வரம்பு முடிந்துவிட்டது.'
+        : 'Monthly limit reached for this Horoscope feature.');
+      setQuotaBlockedSections((prev) => ({ ...prev, [secNum]: msg }));
+      return false;
+    }
+  };
+
+  const toggleSection = async (secNum) => {
     if (isBirthDetailsEmpty) {
       notifyDetailsRequired();
       return;
+    }
+    const willOpen = !openSections[secNum];
+    if (willOpen) {
+      await unlockSectionQuotaIfNeeded(secNum);
     }
     setOpenSections(prev => ({ ...prev, [secNum]: !prev[secNum] }));
   };
@@ -278,18 +405,25 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
       notifyDetailsRequired();
       return;
     }
-    setOpenSections({ 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true });
+    // Expand all unlimited or already-unlocked sections without accidentally draining individual feature quotas
+    const next = {};
+    for (let s = 1; s <= 22; s += 1) {
+      const q = getSectionQuota(s);
+      next[s] = q.unlimited || isSectionUnlockedForPerson(s);
+    }
+    setOpenSections(next);
   };
 
   const collapseAllSections = () => {
     setOpenSections({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false, 10: false, 11: false, 12: false, 13: false, 14: false, 15: false, 16: false, 17: false, 18: false, 19: false, 20: false, 21: false, 22: false });
   };
 
-  const jumpToSection = (secNum) => {
+  const jumpToSection = async (secNum) => {
     if (isBirthDetailsEmpty) {
       notifyDetailsRequired();
       return;
     }
+    await unlockSectionQuotaIfNeeded(secNum);
     setOpenSections(prev => ({ ...prev, [secNum]: true }));
     setTimeout(() => {
       const el = document.getElementById(`horoscope-section-${secNum}`);
@@ -311,7 +445,7 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
         </div>
       );
     }
-    if (!isSectionAllowed(secNum)) {
+    if (!isSectionSubFeatureAllowed(secNum)) {
       return (
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700/60 px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs">
@@ -321,8 +455,25 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
         </div>
       );
     }
+    const secQuota = getSectionQuota(secNum);
+    const unlocked = isSectionUnlockedForPerson(secNum);
     return (
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
+        {!secQuota.unlimited && (
+          <span
+            className={`text-[10px] font-mono font-black px-2 py-0.5 rounded-md border flex items-center gap-1 print:hidden ${
+              secQuota.exhausted && !unlocked
+                ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700'
+                : unlocked
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                : 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700'
+            }`}
+            title={isTamil ? `மாதப் பயன்பாடு: ${secQuota.used} / ${secQuota.limit}` : `Monthly quota: ${secQuota.used} / ${secQuota.limit}`}
+          >
+            {secQuota.exhausted && !unlocked && <Lock className="w-2.5 h-2.5" />}
+            <span>{secQuota.used}/{secQuota.limit}</span>
+          </span>
+        )}
         {customBadge}
         <span className={`w-6 h-6 rounded-lg bg-amber-900/10 dark:bg-stone-800 text-[#7A1A22] dark:text-amber-200 flex items-center justify-center text-xs transition-transform duration-200 print:hidden ${openSections[secNum] ? 'rotate-180' : 'rotate-0'}`}>
           ▼
@@ -1131,7 +1282,8 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
           </button>
 
           {/* Collapsible Dropdown Content */}
-          {openSections[2] && (
+          {openSections[2] && !isSectionAllowed(2) && renderLockedSection('horoscope.chart.D1', isTamil ? 'வர்க்கச் சக்கரங்கள்' : 'Divisional Charts', quotaBlockedSections[2] || '')}
+          {openSections[2] && isSectionAllowed(2) && (
             <div className="p-4 sm:p-5 pt-0 border-t border-amber-900/10 dark:border-amber-500/15 space-y-4">
               {/* SECTION 2: South Indian Charts (Divisional, Bava Chart & Gocharam Grid Layout) */}
         <div className="bg-white/80 dark:bg-[#251E1A] p-4 sm:p-5 rounded-2xl border border-amber-900/15 dark:border-amber-500/20 shadow-xs space-y-4">

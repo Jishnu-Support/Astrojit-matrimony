@@ -38,14 +38,35 @@ const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0
 const SECONDS_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
 export default function BirthDetailsIntakeCard({
-  module = 'horoscope', // 'horoscope' | 'search' | 'matchmaking'
+  module = 'horoscope', // 'horoscope' | 'search' | 'matchmaking' | 'medical' | 'career' | 'business' | 'education' | 'marriage-guidance'
   onCalculate,
   hideClientLookup = false,
   onClientSaved
 }) {
   const { lang } = useLang();
-  const { user } = useAuth();
+  const { user, subscription, getFeatureQuota } = useAuth();
   const isTa = lang === 'ta';
+
+  const moduleQuotaInfo = (() => {
+    const mapMod = {
+      medical: { cat: 'module', key: 'medical' },
+      career: { cat: 'module', key: 'career' },
+      business: { cat: 'module', key: 'business' },
+      education: { cat: 'module', key: 'education' },
+      'marriage-guidance': { cat: 'module', key: 'marriageGuidance' },
+    };
+    if (mapMod[module] && getFeatureQuota) {
+      return getFeatureQuota(mapMod[module].cat, mapMod[module].key);
+    }
+    if (module === 'horoscope') {
+      const scrQ = getFeatureQuota ? getFeatureQuota('horoscope', 'screen') : null;
+      if (scrQ && !scrQ.unlimited) return scrQ;
+      const maxH = Number(subscription?.entitlements?.maxHoroscopesPerMonth || 0);
+      const usedH = Number(subscription?.usageThisMonth?.horoscopes || 0);
+      if (maxH > 0) return { limit: maxH, used: usedH, remaining: Math.max(0, maxH - usedH), unlimited: false, exhausted: usedH >= maxH };
+    }
+    return { limit: 0, used: 0, remaining: null, unlimited: true, exhausted: false };
+  })();
 
   const {
     clientData,
@@ -479,19 +500,46 @@ export default function BirthDetailsIntakeCard({
     await performClientSearch(searchQuery);
   };
 
-  const handleSelectClient = (c) => {
+  const handleSelectClient = async (c) => {
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
     setMatchingClients([]);
     setDuplicateMatch(null);
     selectClient(c);
-    window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: true, module } }));
-    window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: true, module } }));
-    window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: true, module } }));
     setShowDropdown(false);
     setIsSearching(false);
     setSearchQuery(`${c.name} (${c.clientCode || c.mobile || formatDobDDMMYYYY(c.dob, '')})`);
+
+    // Enforce module-specific monthly quota (Medical, 4 Guidances, Horoscope) even when selecting a saved client
+    const trackedMod = ['medical', 'career', 'business', 'education', 'marriage-guidance', 'horoscope'].includes(module);
+    if (user && trackedMod) {
+      try {
+        await API.consumeHoroscopeQuota({
+          name: (c.name || '').trim(),
+          dob: (c.dob || '').trim(),
+          dobTime: (c.dobTime || '').trim(),
+          dobPlace: (c.dobPlace || c.city || c.nativePlace || '').trim(),
+          module: module || 'horoscope',
+        });
+        window.dispatchEvent(new Event('astrojit-subscription-updated'));
+      } catch (err) {
+        const msg = err?.message || (isTa
+          ? 'இந்தப் பகுதியின் மாதாந்திர வரம்பு முடிந்துவிட்டது. தொடர உங்கள் சந்தா திட்டத்தை மேம்படுத்தவும்.'
+          : 'Monthly limit reached for this feature on your plan. Please upgrade to continue.');
+        window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: false, module } }));
+        window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
+        window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: false, module } }));
+        setActionFeedback({ type: 'error', message: msg });
+        alert(msg);
+        setTimeout(() => setActionFeedback(null), 5000);
+        return;
+      }
+    }
+
+    window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: true, module } }));
+    window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: true, module } }));
+    window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: true, module } }));
     setActionFeedback({
       type: 'success',
       message: isTa
@@ -1972,6 +2020,15 @@ Shubham Bhavatu! 🙏`;
                   ? (isTa ? 'திருமண வழிகாட்டல் கணிக்க' : 'Calculate Marriage Guidance')
                   : (isTa ? 'ஜாதகம் கணிக்க & பார்க்க' : 'Calculate & View Horoscope')}
               </span>
+              {!moduleQuotaInfo.unlimited && moduleQuotaInfo.limit > 0 && (
+                <span className={`ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-black ${
+                  moduleQuotaInfo.exhausted
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-black/20 text-amber-100'
+                }`}>
+                  {moduleQuotaInfo.used}/{moduleQuotaInfo.limit}
+                </span>
+              )}
             </button>
 
             {/* Button 2 FOR ASTROLOGER: Restrict duplicate if matched to existing registered person; otherwise Save/Update */}

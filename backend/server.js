@@ -8081,7 +8081,6 @@ const ALL_PLAN_MODULES = [
   'muhurtham',
   'prasannam',
   'numerology',
-  'baby-naming',
   'medical',
   'career',
   'business',
@@ -8114,7 +8113,6 @@ const ALL_PLAN_SUBFEATURES = [
   'muhurtham.marriage', 'muhurtham.grihapravesam', 'muhurtham.naming', 'muhurtham.vehicle', 'muhurtham.homam', 'muhurtham.tarachandra',
   'prasannam.jamakol', 'prasannam.print',
   'numerology.correction', 'numerology.child', 'numerology.vehicle', 'numerology.business', 'numerology.mobile_house', 'numerology.partner', 'numerology.forecast',
-  'baby-naming.birth', 'baby-naming.manual',
   'medical.prakriti', 'medical.dasha', 'medical.print',
   'career.suitability', 'career.d10', 'career.exams', 'career.timing', 'career.print',
   'business.structure', 'business.d10', 'business.credit_staff', 'business.timing', 'business.print',
@@ -8144,10 +8142,42 @@ const PRINT_LIMIT_KEYS = [
   { key: 'marriageBiodata', label: 'Marriage Biodata Print' },
   { key: 'vastu', label: 'Vastu Shastram Print' },
   { key: 'manaiyadi', label: 'Mana Adi Shastram Print' },
-  { key: 'numerology', label: 'Numerology Print' },
+  { key: 'numerology', label: 'Numerology & Baby Naming Print' },
   { key: 'prasannam', label: 'Prasannam / Jamakol Print' },
-  { key: 'babyNaming', label: 'Baby Naming Print' },
   { key: 'registrationSlip', label: 'Client Registration Slip' },
+];
+
+const FEATURE_LIMIT_KEYS = [
+  { key: 'medical', moduleId: 'medical', action: 'MEDICAL_ASTROLOGY_GENERATED', label: 'Medical Astrology' },
+  { key: 'career', moduleId: 'career', action: 'CAREER_GUIDANCE_GENERATED', label: 'Career Guidance (D10)' },
+  { key: 'business', moduleId: 'business', action: 'BUSINESS_GUIDANCE_GENERATED', label: 'Business Guidance' },
+  { key: 'education', moduleId: 'education', action: 'EDUCATION_GUIDANCE_GENERATED', label: 'Education Guidance (D24)' },
+  { key: 'marriageGuidance', moduleId: 'marriage-guidance', action: 'MARRIAGE_GUIDANCE_GENERATED', label: 'Marriage Guidance (D9)' },
+  { key: 'numerology', moduleId: 'numerology', action: 'NUMEROLOGY_GENERATED', label: 'Numerology & Baby Naming' },
+  { key: 'manaiyadi', moduleId: 'manaiyadi', action: 'MANAIYADI_GENERATED', label: 'Mana Adi Shastram' },
+  { key: 'prasannam', moduleId: 'prasannam', action: 'PRASANNAM_GENERATED', label: 'Prasannam (Jamakol)' },
+];
+
+const HOROSCOPE_FEATURE_LIMIT_KEYS = [
+  { key: 'screen', subKey: 'horoscope.screen', label: 'Horoscope Screen View' },
+  { key: 'onePagePrint', subKey: 'horoscope.onepage', label: '1-Page Patrika Print View' },
+  { key: 'bookletPrint', subKey: 'horoscope.booklet', label: 'Multi-Page Booklet Print View' },
+  { key: 'divisionalCharts', subKey: 'horoscope.chart.D1', label: 'Divisional Charts (D1–D60)' },
+  { key: 'planets', subKey: 'horoscope.planets', label: 'Planetary Positions Table' },
+  { key: 'dasha', subKey: 'horoscope.dasha', label: 'Vimshottari Dasha & Bhukti' },
+  { key: 'sripati', subKey: 'horoscope.sripati', label: 'Sripati Bhava Sphutam' },
+  { key: 'shadbala', subKey: 'horoscope.shadbala', label: 'Shadbala & Bhava Bala' },
+  { key: 'shodashavarga', subKey: 'horoscope.shodashavarga', label: 'Dasavarga / Shodashavarga' },
+  { key: 'ashtakavarga', subKey: 'horoscope.ashtakavarga', label: 'Ashtakavarga (337 Bindus)' },
+  { key: 'gocharam', subKey: 'horoscope.chart.Gocharam', label: 'Gocharam (Transit Analysis)' },
+  { key: 'hora', subKey: 'horoscope.hora', label: 'Planetary Hora (Orai)' },
+  { key: 'upagrahas', subKey: 'horoscope.shodashavarga', label: 'Upagrahas & Special Lagnas' },
+  { key: 'friendships', subKey: 'horoscope.shodashavarga', label: 'Friendships, Avasthas & Aspects' },
+  { key: 'panchaPakshi', subKey: 'horoscope.shodashavarga', label: 'Pancha Pakshi (Tamil Siddha)' },
+  { key: 'astroNumerology', subKey: 'numerology.correction', label: 'Horoscope Numerology (Sec 18)' },
+  { key: 'yogas', subKey: 'horoscope.shodashavarga', label: 'Jathaga Yogas (16 Yogas)' },
+  { key: 'varshaPalan', subKey: 'horoscope.shodashavarga', label: 'Varsha Palan (Tajika Annual)' },
+  { key: 'pariharam', subKey: 'horoscope.shodashavarga', label: 'Pariharam, Temple & Worship' },
 ];
 
 function normalizePrintLimits(raw = {}) {
@@ -8158,22 +8188,52 @@ function normalizePrintLimits(raw = {}) {
   return out;
 }
 
+function normalizeFeatureLimits(raw = {}) {
+  const out = {};
+  for (const item of FEATURE_LIMIT_KEYS) {
+    out[item.key] = Math.max(0, parseInt(raw?.[item.key], 10) || 0);
+  }
+  return out;
+}
+
+function normalizeHoroscopeFeatureLimits(raw = {}) {
+  const out = {};
+  for (const item of HOROSCOPE_FEATURE_LIMIT_KEYS) {
+    out[item.key] = Math.max(0, parseInt(raw?.[item.key], 10) || 0);
+  }
+  return out;
+}
+
 const VALID_MODULE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,39}$/i;
 const VALID_SUBFEATURE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,39}(\.[a-z0-9_-]{1,40})+$/i;
 
 function normalizeEntitlements(raw = {}, targetRole = 'client') {
   const defaultModules = targetRole === 'vendor' ? ['panchangam'] : ALL_PLAN_MODULES;
-  const mods = Array.isArray(raw.allowedModules)
-    ? Array.from(new Set(raw.allowedModules.map((m) => String(m || '').trim()).filter((m) => VALID_MODULE_SLUG_RE.test(m))))
-    : defaultModules;
+  const rawMods = Array.isArray(raw.allowedModules) ? raw.allowedModules : defaultModules;
+  const hadLegacyBabyNaming = rawMods.includes('baby-naming');
+  const mods = Array.from(
+    new Set(
+      rawMods
+        .map((m) => String(m || '').trim())
+        .filter((m) => m !== 'baby-naming' && VALID_MODULE_SLUG_RE.test(m))
+    )
+  );
+  if (hadLegacyBabyNaming && !mods.includes('numerology')) {
+    mods.push('numerology');
+  }
   const defaultSubsForMods = ALL_PLAN_SUBFEATURES.filter((sf) => mods.includes(sf.split('.')[0]));
-  const subs = Array.isArray(raw.allowedSubFeatures)
-    ? Array.from(new Set(
-        raw.allowedSubFeatures
-          .map((sf) => String(sf || '').trim())
-          .filter((sf) => VALID_SUBFEATURE_SLUG_RE.test(sf) && mods.includes(sf.split('.')[0]))
-      ))
-    : defaultSubsForMods;
+  const rawSubs = Array.isArray(raw.allowedSubFeatures) ? raw.allowedSubFeatures : defaultSubsForMods;
+  const hadLegacyBabySub = rawSubs.some((sf) => String(sf || '').startsWith('baby-naming.'));
+  const subs = Array.from(
+    new Set(
+      rawSubs
+        .map((sf) => String(sf || '').trim())
+        .filter((sf) => !sf.startsWith('baby-naming.') && VALID_SUBFEATURE_SLUG_RE.test(sf) && mods.includes(sf.split('.')[0]))
+    )
+  );
+  if ((hadLegacyBabyNaming || hadLegacyBabySub) && mods.includes('numerology') && !subs.includes('numerology.child')) {
+    subs.push('numerology.child');
+  }
   return {
     allowedModules: mods,
     allowedSubFeatures: subs,
@@ -8181,6 +8241,8 @@ function normalizeEntitlements(raw = {}, targetRole = 'client') {
     maxMatchesPerMonth: Math.max(0, parseInt(raw.maxMatchesPerMonth, 10) || 0),
     maxPrintsPerMonth: Math.max(0, parseInt(raw.maxPrintsPerMonth, 10) || 0),
     printLimits: normalizePrintLimits(raw.printLimits || {}),
+    featureLimits: normalizeFeatureLimits(raw.featureLimits || {}),
+    horoscopeFeatureLimits: normalizeHoroscopeFeatureLimits(raw.horoscopeFeatureLimits || {}),
     maxProductListings: Math.max(0, parseInt(raw.maxProductListings, 10) || 0),
     allowPdfExport: raw.allowPdfExport !== false,
     allowAiInsights: raw.allowAiInsights !== false,
@@ -8543,12 +8605,15 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
           maxHoroscopesPerMonth: 0,
           maxMatchesPerMonth: 0,
           maxPrintsPerMonth: 0,
+          printLimits: normalizePrintLimits({}),
+          featureLimits: normalizeFeatureLimits({}),
+          horoscopeFeatureLimits: normalizeHoroscopeFeatureLimits({}),
           canPrintA4: true,
           canExportPdf: true
         },
         subscriptionStartedAt: null,
         subscriptionExpiresAt: null,
-        usageThisMonth: { horoscopes: 0, matches: 0, prints: 0 }
+        usageThisMonth: { horoscopes: 0, matches: 0, prints: 0, printsByType: {}, features: {}, horoscopeFeatures: {}, featureFingerprints: {}, horoscopeFeatureFingerprints: {} }
       });
     }
     const db = readDb();
@@ -8581,6 +8646,11 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
       horoscopes: Number(rawUsage.horoscopes || 0),
       matches: Number(rawUsage.matches || 0),
       prints: Number(rawUsage.prints || 0),
+      printsByType: rawUsage.printsByType || {},
+      features: rawUsage.featureUsage || {},
+      horoscopeFeatures: rawUsage.horoscopeFeatureUsage || {},
+      featureFingerprints: rawUsage.featureFingerprints || {},
+      horoscopeFeatureFingerprints: rawUsage.horoscopeFeatureFingerprints || {},
     };
 
     res.json({
@@ -8605,7 +8675,9 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
 app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
   try {
     const db = readDb();
-    const rawType = String(req.body?.printType || '').trim();
+    const rawTypeInput = String(req.body?.printType || '').trim();
+    // Baby Naming is now consolidated under Numerology
+    const rawType = rawTypeInput === 'babyNaming' ? 'numerology' : rawTypeInput;
     const documentTitle = String(req.body?.documentTitle || '').trim().slice(0, 140);
     const matchedTypeDef = PRINT_LIMIT_KEYS.find((p) => p.key === rawType) || null;
     const typeLabel = matchedTypeDef?.label || rawType || 'Document Print';
@@ -8734,25 +8806,243 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
   }
 });
 
-// Enforce & consume 1 monthly horoscope quota with smart per-person deduplication (+ record in Activity Logs)
-app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
+// Shared helper: consume 1 monthly quota for a specific module feature OR individual Horoscope feature
+function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey = '', fingerprint = '', summary = '' }) {
   try {
     const db = readDb();
+    const isHoroFeat = category === 'horoscope';
+    const def = isHoroFeat
+      ? HOROSCOPE_FEATURE_LIMIT_KEYS.find((k) => k.key === featureKey)
+      : FEATURE_LIMIT_KEYS.find((k) => k.key === featureKey);
+
+    if (!def) {
+      return res.status(400).json({ allowed: false, error: `Unknown feature key: ${featureKey}` });
+    }
+
+    const actionName = isHoroFeat
+      ? `HOROSCOPE_FEATURE_${def.key.toUpperCase()}`
+      : (def.action || `${def.key.toUpperCase()}_GENERATED`);
+    const logMod = isHoroFeat ? 'horoscope' : (def.moduleId || 'horoscope');
+    const cleanSummary = String(summary || def.label).trim().slice(0, 160);
+
+    const recordFeatureLog = (actorName, actorRole, extra = '') => {
+      logActivity({
+        actorId: req.user.id,
+        actorName: actorName || req.user.name || req.user.mobile || 'User',
+        actorRole: actorRole || req.user.role,
+        action: actionName,
+        module: logMod,
+        severity: 'info',
+        targetId: def.key,
+        summary: `Used ${def.label}${cleanSummary && cleanSummary !== def.label ? ` — ${cleanSummary}` : ''}${extra ? ` (${extra})` : ''}`,
+        ip: req.ip,
+      }, db);
+      setImmediate(() => { try { writeDb(db); } catch {} });
+    };
+
+    if (req.user.role === 'company') {
+      recordFeatureLog(req.user.name || 'Super Admin', 'company');
+      return res.json({ allowed: true, unlimited: true, category, featureKey: def.key, used: 0, limit: 0, remaining: null });
+    }
+
+    const plans = ensureSubscriptionPlans(db);
+    const list = getUserCollectionByRole(db, req.user.role);
+    const account = list.find((u) => u.id === req.user.id);
+    if (!account) {
+      recordFeatureLog(req.user.name || req.user.mobile, req.user.role);
+      return res.json({ allowed: true, unlimited: true, category, featureKey: def.key, used: 0, limit: 0, remaining: null });
+    }
+
+    const rawActivePlan = account.activePlanId
+      ? plans.find((p) => p.id === account.activePlanId && isPlanUsableForExistingSubscriber(p)) || null
+      : null;
+
+    if (!rawActivePlan) {
+      recordFeatureLog(account.name || account.mobile, req.user.role);
+      return res.json({ allowed: true, unlimited: true, category, featureKey: def.key, used: 0, limit: 0, remaining: null });
+    }
+
+    let effectiveExpiresAt = account.subscriptionExpiresAt || null;
+    if (rawActivePlan.validityMode === 'fixed_date' && rawActivePlan.fixedExpiryDate) {
+      const fixedEndMs = getFixedExpiryEndMs(rawActivePlan.fixedExpiryDate);
+      if (fixedEndMs) effectiveExpiresAt = new Date(fixedEndMs).toISOString();
+    }
+    const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
+    if (expMs && Date.now() > expMs) {
+      return res.status(403).json({
+        allowed: false,
+        category,
+        featureKey: def.key,
+        error: `Your ${rawActivePlan.name} plan has expired. Please upgrade your subscription plan to use ${def.label}.`,
+      });
+    }
+
+    const ent = normalizeEntitlements(rawActivePlan.entitlements || {}, rawActivePlan.targetRole);
+    const reqModuleId = isHoroFeat ? 'horoscope' : def.moduleId;
+    if (reqModuleId && !ent.allowedModules.includes(reqModuleId)) {
+      return res.status(403).json({
+        allowed: false,
+        category,
+        featureKey: def.key,
+        error: `${def.label} is not included in your ${rawActivePlan.name} plan. Please upgrade.`,
+      });
+    }
+
+    const limit = isHoroFeat
+      ? Number(ent.horoscopeFeatureLimits?.[def.key] || 0)
+      : Number(ent.featureLimits?.[def.key] || 0);
+
+    const mKey = getCurrentMonthKey();
+    account.subscriptionUsage = account.subscriptionUsage || {};
+    const curUsage = account.subscriptionUsage[mKey] || {
+      horoscopes: 0,
+      matches: 0,
+      prints: 0,
+      printsByType: {},
+      horoscopeFingerprints: [],
+      featureUsage: {},
+      featureFingerprints: {},
+      horoscopeFeatureUsage: {},
+      horoscopeFeatureFingerprints: {},
+    };
+
+    const usageMapKey = isHoroFeat ? 'horoscopeFeatureUsage' : 'featureUsage';
+    const fpMapKey = isHoroFeat ? 'horoscopeFeatureFingerprints' : 'featureFingerprints';
+    const usageMap = { ...(curUsage[usageMapKey] || {}) };
+    const fpMap = { ...(curUsage[fpMapKey] || {}) };
+    const fps = Array.isArray(fpMap[def.key]) ? [...fpMap[def.key]] : [];
+    const currentUsed = Number(usageMap[def.key] || 0);
+    const cleanFp = String(fingerprint || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 180);
+
+    // Smart per-person / per-input deduplication: re-opening the exact same item this month does not double-deduct
+    if (cleanFp && fps.includes(cleanFp)) {
+      recordFeatureLog(account.name || account.mobile, req.user.role, 're-opened');
+      return res.json({
+        allowed: true,
+        alreadyCounted: true,
+        unlimited: limit === 0,
+        category,
+        featureKey: def.key,
+        label: def.label,
+        used: currentUsed,
+        limit,
+        remaining: limit > 0 ? Math.max(0, limit - currentUsed) : null,
+      });
+    }
+
+    if (limit > 0 && currentUsed >= limit) {
+      return res.status(403).json({
+        allowed: false,
+        category,
+        featureKey: def.key,
+        label: def.label,
+        used: currentUsed,
+        limit,
+        remaining: 0,
+        error: `Monthly ${def.label} limit (${limit}) reached on your ${rawActivePlan.name} plan. Please upgrade for more usage.`,
+      });
+    }
+
+    if (cleanFp) {
+      fps.push(cleanFp);
+      fpMap[def.key] = fps;
+    }
+    const nextUsed = currentUsed + 1;
+    usageMap[def.key] = nextUsed;
+
+    account.subscriptionUsage[mKey] = {
+      ...curUsage,
+      horoscopes: Number(curUsage.horoscopes || 0),
+      matches: Number(curUsage.matches || 0),
+      prints: Number(curUsage.prints || 0),
+      printsByType: curUsage.printsByType || {},
+      horoscopeFingerprints: Array.isArray(curUsage.horoscopeFingerprints) ? curUsage.horoscopeFingerprints : [],
+      featureUsage: isHoroFeat ? (curUsage.featureUsage || {}) : usageMap,
+      featureFingerprints: isHoroFeat ? (curUsage.featureFingerprints || {}) : fpMap,
+      horoscopeFeatureUsage: isHoroFeat ? usageMap : (curUsage.horoscopeFeatureUsage || {}),
+      horoscopeFeatureFingerprints: isHoroFeat ? fpMap : (curUsage.horoscopeFeatureFingerprints || {}),
+    };
+
+    logActivity({
+      actorId: account.id,
+      actorName: account.name || account.mobile || 'User',
+      actorRole: req.user.role,
+      action: actionName,
+      module: logMod,
+      severity: 'info',
+      targetId: def.key,
+      summary: `Used ${def.label}${cleanSummary && cleanSummary !== def.label ? ` — ${cleanSummary}` : ''} (Monthly #${nextUsed}${limit > 0 ? `/${limit}` : ''})`,
+      ip: req.ip,
+    }, db);
+    writeDb(db);
+
+    return res.json({
+      allowed: true,
+      alreadyCounted: false,
+      unlimited: limit === 0,
+      category,
+      featureKey: def.key,
+      label: def.label,
+      used: nextUsed,
+      limit,
+      remaining: limit > 0 ? Math.max(0, limit - nextUsed) : null,
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to verify feature quota' });
+  }
+}
+
+// Unified endpoint: enforce & consume 1 monthly quota for a specific module feature OR individual Horoscope feature
+app.post('/api/subscriptions/consume-feature', authenticate, (req, res) => {
+  const { category = 'module', featureKey = '', fingerprint = '', summary = '' } = req.body || {};
+  return consumeTrackedFeatureQuota(req, res, {
+    category: category === 'horoscope' ? 'horoscope' : 'module',
+    featureKey: String(featureKey || '').trim(),
+    fingerprint: String(fingerprint || '').trim(),
+    summary: String(summary || '').trim(),
+  });
+});
+
+// Enforce & consume 1 monthly horoscope / module quota with smart per-person deduplication (+ record in Activity Logs)
+app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
+  try {
     const { name, dob, dobTime, dobPlace, module: reqModule = 'horoscope' } = req.body || {};
     const modKey = String(reqModule || 'horoscope').trim().toLowerCase();
+    const norm = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const personSummary = [name || 'Client', dob ? `DOB: ${dob}` : '', dobTime || '', dobPlace || ''].filter(Boolean).join(' • ');
+    const personFingerprint = [norm(name), norm(dob), norm(dobTime), norm(dobPlace)].join('|');
+
+    // Route dedicated non-horoscope modules directly to their individual featureLimits!
+    const MODULE_TO_FEATURE_KEY = {
+      medical: 'medical',
+      career: 'career',
+      business: 'business',
+      education: 'education',
+      'marriage-guidance': 'marriageGuidance',
+      marriageguidance: 'marriageGuidance',
+      marriage_guidance: 'marriageGuidance',
+      numerology: 'numerology',
+      baby_naming: 'numerology',
+      'baby-naming': 'numerology',
+      manaiyadi: 'manaiyadi',
+      prasannam: 'prasannam',
+    };
+    if (MODULE_TO_FEATURE_KEY[modKey]) {
+      return consumeTrackedFeatureQuota(req, res, {
+        category: 'module',
+        featureKey: MODULE_TO_FEATURE_KEY[modKey],
+        fingerprint: personFingerprint,
+        summary: personSummary,
+      });
+    }
+
+    const db = readDb();
     const MOD_LABELS = {
       horoscope: { mod: 'horoscope', action: 'HOROSCOPE_GENERATED', label: 'Horoscope' },
-      career: { mod: 'guidance', action: 'CAREER_GUIDANCE_GENERATED', label: 'Career Guidance (D10)' },
-      business: { mod: 'guidance', action: 'BUSINESS_GUIDANCE_GENERATED', label: 'Business Guidance' },
-      education: { mod: 'guidance', action: 'EDUCATION_GUIDANCE_GENERATED', label: 'Education Guidance (D24)' },
-      medical: { mod: 'horoscope', action: 'MEDICAL_ASTROLOGY_GENERATED', label: 'Medical Astrology' },
-      numerology: { mod: 'horoscope', action: 'NUMEROLOGY_GENERATED', label: 'Numerology' },
-      prasannam: { mod: 'horoscope', action: 'PRASANNAM_GENERATED', label: 'Prasannam (Jamakol)' },
+      search: { mod: 'horoscope', action: 'HOROSCOPE_GENERATED', label: 'Horoscope' },
       panchangam: { mod: 'horoscope', action: 'PANCHANGAM_GENERATED', label: 'Panchangam / Muhurtham' },
-      baby_naming: { mod: 'horoscope', action: 'BABY_NAMING_GENERATED', label: 'Baby Naming' },
     };
     const modMeta = MOD_LABELS[modKey] || MOD_LABELS.horoscope;
-    const personSummary = [name || 'Client', dob ? `DOB: ${dob}` : '', dobTime || '', dobPlace || ''].filter(Boolean).join(' • ');
     const recordGenLog = (actorName, actorRole, extra = '') => {
       logActivity({
         actorId: req.user.id,
@@ -8818,23 +9108,40 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
       prints: 0,
       printsByType: {},
       horoscopeFingerprints: [],
+      featureUsage: {},
+      featureFingerprints: {},
+      horoscopeFeatureUsage: {},
+      horoscopeFeatureFingerprints: {},
     };
     const currentHoroscopes = Number(curUsage.horoscopes || 0);
     const fingerprints = Array.isArray(curUsage.horoscopeFingerprints) ? [...curUsage.horoscopeFingerprints] : [];
-
-    const norm = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const fingerprint = [norm(name), norm(dob), norm(dobTime), norm(dobPlace)].join('|');
+    const screenLimit = Number(ent.horoscopeFeatureLimits?.screen || 0);
+    const horoFeatUsage = { ...(curUsage.horoscopeFeatureUsage || {}) };
+    const horoFeatFps = { ...(curUsage.horoscopeFeatureFingerprints || {}) };
+    const screenUsed = Number(horoFeatUsage.screen || 0);
+    const screenFps = Array.isArray(horoFeatFps.screen) ? [...horoFeatFps.screen] : [];
 
     // Re-opening or switching tabs for an already-counted person does NOT deduct again
-    if (fingerprint && fingerprints.includes(fingerprint)) {
+    if (personFingerprint && fingerprints.includes(personFingerprint)) {
       recordGenLog(account.name || account.mobile, req.user.role, 're-opened');
       return res.json({
         allowed: true,
         alreadyCounted: true,
-        unlimited: ent.maxHoroscopesPerMonth === 0,
-        used: currentHoroscopes,
-        limit: ent.maxHoroscopesPerMonth,
-        remaining: ent.maxHoroscopesPerMonth > 0 ? Math.max(0, ent.maxHoroscopesPerMonth - currentHoroscopes) : null,
+        unlimited: ent.maxHoroscopesPerMonth === 0 && screenLimit === 0,
+        used: screenLimit > 0 ? screenUsed : currentHoroscopes,
+        limit: screenLimit > 0 ? screenLimit : ent.maxHoroscopesPerMonth,
+        remaining: screenLimit > 0
+          ? Math.max(0, screenLimit - screenUsed)
+          : (ent.maxHoroscopesPerMonth > 0 ? Math.max(0, ent.maxHoroscopesPerMonth - currentHoroscopes) : null),
+      });
+    }
+
+    if (screenLimit > 0 && screenUsed >= screenLimit) {
+      return res.status(403).json({
+        allowed: false,
+        used: screenUsed,
+        limit: screenLimit,
+        error: `Monthly Horoscope Screen View limit (${screenLimit}) reached on your ${rawActivePlan.name} plan. Please upgrade for more horoscopes.`,
       });
     }
 
@@ -8847,11 +9154,15 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
       });
     }
 
-    if (fingerprint) {
-      fingerprints.push(fingerprint);
+    if (personFingerprint) {
+      fingerprints.push(personFingerprint);
+      if (!screenFps.includes(personFingerprint)) screenFps.push(personFingerprint);
     }
 
     const nextUsed = currentHoroscopes + 1;
+    const nextScreenUsed = screenUsed + 1;
+    horoFeatUsage.screen = nextScreenUsed;
+    horoFeatFps.screen = screenFps;
     account.subscriptionUsage[mKey] = {
       ...curUsage,
       horoscopes: nextUsed,
@@ -8859,6 +9170,8 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
       prints: Number(curUsage.prints || 0),
       printsByType: curUsage.printsByType || {},
       horoscopeFingerprints: fingerprints,
+      horoscopeFeatureUsage: horoFeatUsage,
+      horoscopeFeatureFingerprints: horoFeatFps,
     };
     logActivity({
       actorId: account.id,
@@ -8873,13 +9186,15 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
     }, db);
     writeDb(db);
 
+    const effLimit = screenLimit > 0 ? screenLimit : ent.maxHoroscopesPerMonth;
+    const effUsed = screenLimit > 0 ? nextScreenUsed : nextUsed;
     return res.json({
       allowed: true,
       alreadyCounted: false,
-      unlimited: ent.maxHoroscopesPerMonth === 0,
-      used: nextUsed,
-      limit: ent.maxHoroscopesPerMonth,
-      remaining: ent.maxHoroscopesPerMonth > 0 ? Math.max(0, ent.maxHoroscopesPerMonth - nextUsed) : null,
+      unlimited: effLimit === 0,
+      used: effUsed,
+      limit: effLimit,
+      remaining: effLimit > 0 ? Math.max(0, effLimit - effUsed) : null,
     });
   } catch {
     return res.status(500).json({ error: 'Failed to verify horoscope quota' });

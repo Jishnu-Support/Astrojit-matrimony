@@ -22,13 +22,55 @@ const PRINT_LIMIT_FIELDS = [
   { key: 'marriageBiodata', en: 'Marriage Biodata Print', ta: 'திருமண பயோடேட்டா அச்சு' },
   { key: 'vastu', en: 'Vastu Shastram Print', ta: 'வாஸ்து சாஸ்திர அச்சு' },
   { key: 'manaiyadi', en: 'Mana Adi Shastram Print', ta: 'மனையடி சாஸ்திர அச்சு' },
-  { key: 'numerology', en: 'Numerology Print', ta: 'எண் கணித அச்சு' },
+  { key: 'numerology', en: 'Numerology & Baby Naming Print', ta: 'எண் கணிதம் & குழந்தை பெயர் அச்சு' },
   { key: 'prasannam', en: 'Prasannam / Jamakol Print', ta: 'பிரசன்ன அச்சு' },
-  { key: 'babyNaming', en: 'Baby Naming Print', ta: 'குழந்தை பெயர் அச்சு' },
   { key: 'registrationSlip', en: 'Client Registration Slip', ta: 'வாடிக்கையாளர் பதிவு சீட்டு' },
 ];
 
+const FEATURE_LIMIT_FIELDS = [
+  { key: 'medical', en: 'Medical Astrology', ta: 'மருத்துவ ஜோதிடம்' },
+  { key: 'career', en: 'Career Guidance (D10)', ta: 'தொழில் வழிகாட்டுதல் (D10)' },
+  { key: 'business', en: 'Business Guidance', ta: 'வியாபார வழிகாட்டுதல்' },
+  { key: 'education', en: 'Education Guidance (D24)', ta: 'கல்வி வழிகாட்டுதல் (D24)' },
+  { key: 'marriageGuidance', en: 'Marriage Guidance (D9)', ta: 'திருமண வழிகாட்டுதல் (D9)' },
+  { key: 'numerology', en: 'Numerology & Baby Naming', ta: 'எண் கணிதம் & குழந்தை பெயர்' },
+  { key: 'manaiyadi', en: 'Mana Adi Shastram', ta: 'மனையடி சாஸ்திரம்' },
+  { key: 'prasannam', en: 'Prasannam (Jamakol)', ta: 'பிரசன்னம் (ஜாமக்கோள்)' },
+];
+
+const HOROSCOPE_FEATURE_LIMIT_FIELDS = [
+  { key: 'screen', en: 'Horoscope Screen View', ta: 'ஜாதக திரைப் பார்வை' },
+  { key: 'onePagePrint', en: '1-Page Patrika View', ta: '1-பக்க ஜாதக அச்சு பார்வை' },
+  { key: 'bookletPrint', en: 'Multi-Page Booklet View', ta: 'பல-பக்க புத்தக பார்வை' },
+  { key: 'divisionalCharts', en: 'Divisional Charts (D1–D60)', ta: 'வர்க்கச் சக்கரங்கள் (D1–D60)' },
+  { key: 'planets', en: 'Planetary Positions', ta: 'கிரக நிலை அட்டவணை' },
+  { key: 'dasha', en: 'Vimshottari Dasha & Bhukti', ta: 'விம்சோத்தரி தசா-புக்தி' },
+  { key: 'sripati', en: 'Sripati Bhava Sphutam', ta: 'ஸ்ரீபதி பாவ ஸ்புடம்' },
+  { key: 'shadbala', en: 'Shadbala & Bhava Bala', ta: 'ஷட்பலம் & பாவக பலம்' },
+  { key: 'shodashavarga', en: 'Dasavarga / Shodashavarga', ta: 'தசவர்க்கம் / ஷோடசவர்க்கம்' },
+  { key: 'ashtakavarga', en: 'Ashtakavarga (337 Bindus)', ta: 'அஷ்டகவர்க்கம் (337 பரல்கள்)' },
+  { key: 'gocharam', en: 'Gocharam (Transit)', ta: 'கோச்சாரப் பலன்கள்' },
+  { key: 'hora', en: 'Planetary Hora (Orai)', ta: 'ஹோரை கணிதம்' },
+  { key: 'upagrahas', en: 'Upagrahas & Special Lagnas', ta: 'உபகிரகங்கள் & சிறப்பு லக்னங்கள்' },
+  { key: 'friendships', en: 'Friendships, Avasthas & Aspects', ta: 'கிரக நட்பு, அவஸ்தை & பார்வைகள்' },
+  { key: 'panchaPakshi', en: 'Pancha Pakshi (Siddha)', ta: 'பஞ்ச பட்சி விபரம்' },
+  { key: 'astroNumerology', en: 'Horoscope Numerology (Sec 18)', ta: 'ஜாதக எண் கணிதம் (பிரிவு 18)' },
+  { key: 'yogas', en: 'Jathaga Yogas (16 Yogas)', ta: 'ஜாதக யோகங்கள்' },
+  { key: 'varshaPalan', en: 'Varsha Palan (Tajika Annual)', ta: 'வருஷ பலன் (தாஜிகம்)' },
+  { key: 'pariharam', en: 'Pariharam & Temples', ta: 'பரிகாரம் & ஆலய வழிபாடு' },
+];
+
 const DEFAULT_PRINT_LIMITS = PRINT_LIMIT_FIELDS.reduce((acc, f) => {
+  acc[f.key] = 0;
+  return acc;
+}, {});
+
+const DEFAULT_FEATURE_LIMITS = FEATURE_LIMIT_FIELDS.reduce((acc, f) => {
+  acc[f.key] = 0;
+  return acc;
+}, {});
+
+const DEFAULT_HOROSCOPE_FEATURE_LIMITS = HOROSCOPE_FEATURE_LIMIT_FIELDS.reduce((acc, f) => {
   acc[f.key] = 0;
   return acc;
 }, {});
@@ -40,6 +82,8 @@ const DEFAULT_ENTITLEMENTS = {
   maxMatchesPerMonth: 0,
   maxPrintsPerMonth: 0,
   printLimits: { ...DEFAULT_PRINT_LIMITS },
+  featureLimits: { ...DEFAULT_FEATURE_LIMITS },
+  horoscopeFeatureLimits: { ...DEFAULT_HOROSCOPE_FEATURE_LIMITS },
   maxProductListings: 0,
   allowPdfExport: true,
   allowAiInsights: true,
@@ -126,6 +170,14 @@ export default function SubscriptionPlansPanel() {
           ...DEFAULT_PRINT_LIMITS,
           ...(plan.entitlements?.printLimits || {}),
         },
+        featureLimits: {
+          ...DEFAULT_FEATURE_LIMITS,
+          ...(plan.entitlements?.featureLimits || {}),
+        },
+        horoscopeFeatureLimits: {
+          ...DEFAULT_HOROSCOPE_FEATURE_LIMITS,
+          ...(plan.entitlements?.horoscopeFeatureLimits || {}),
+        },
         allowedModules: Array.isArray(plan.entitlements?.allowedModules)
           ? plan.entitlements.allowedModules
           : DEFAULT_ENTITLEMENTS.allowedModules,
@@ -174,6 +226,14 @@ export default function SubscriptionPlansPanel() {
           maxPrintsPerMonth: Math.max(0, parseInt(form.entitlements?.maxPrintsPerMonth, 10) || 0),
           printLimits: PRINT_LIMIT_FIELDS.reduce((acc, f) => {
             acc[f.key] = Math.max(0, parseInt(form.entitlements?.printLimits?.[f.key], 10) || 0);
+            return acc;
+          }, {}),
+          featureLimits: FEATURE_LIMIT_FIELDS.reduce((acc, f) => {
+            acc[f.key] = Math.max(0, parseInt(form.entitlements?.featureLimits?.[f.key], 10) || 0);
+            return acc;
+          }, {}),
+          horoscopeFeatureLimits: HOROSCOPE_FEATURE_LIMIT_FIELDS.reduce((acc, f) => {
+            acc[f.key] = Math.max(0, parseInt(form.entitlements?.horoscopeFeatureLimits?.[f.key], 10) || 0);
             return acc;
           }, {}),
           maxProductListings: Math.max(0, parseInt(form.entitlements?.maxProductListings, 10) || 0),
@@ -762,6 +822,98 @@ export default function SubscriptionPlansPanel() {
               </div>
             </div>
 
+            {/* Monthly Usage Limits for Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam */}
+            <div className="p-3 rounded-xl bg-emerald-50/55 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/50 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                  {tr(
+                    'Monthly Usage Limits — Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam (0 = Unlimited)',
+                    'மாதப் பயன்பாட்டு வரம்புகள் — மருத்துவம், 4 வழிகாட்டுதல், எண் கணிதம், மனையடி & பிரசன்னம் (0 = வரம்பற்றது)'
+                  )}
+                </div>
+                <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  {tr('Baby Naming is included under Numerology', 'குழந்தை பெயர் சூட்டல் எண் கணிதத்தில் இணைக்கப்பட்டுள்ளது')}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {FEATURE_LIMIT_FIELDS.map((ff) => (
+                  <div key={ff.key}>
+                    <label className="block text-[10.5px] font-bold text-stone-700 dark:text-stone-300 mb-0.5 truncate" title={isTa ? ff.ta : ff.en}>
+                      {isTa ? ff.ta : ff.en}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.entitlements?.featureLimits?.[ff.key] ?? 0}
+                      onChange={(e) => setForm({
+                        ...form,
+                        entitlements: {
+                          ...form.entitlements,
+                          featureLimits: {
+                            ...DEFAULT_FEATURE_LIMITS,
+                            ...(form.entitlements?.featureLimits || {}),
+                            [ff.key]: e.target.value,
+                          },
+                        },
+                      })}
+                      className="w-full px-2.5 py-1 rounded-lg border border-emerald-300/80 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Individual Monthly Limits for Horoscope Specific Features */}
+            <div className="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/50 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900 dark:text-indigo-300">
+                  {tr(
+                    'Individual Horoscope Feature Monthly Limits (0 = Unlimited — wired to each specific Horoscope section)',
+                    'ஜாதகத் தனிப்பட்ட அம்சங்களுக்கான மாத வரம்புகள் (0 = வரம்பற்றது)'
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setForm({
+                    ...form,
+                    entitlements: {
+                      ...form.entitlements,
+                      horoscopeFeatureLimits: { ...DEFAULT_HOROSCOPE_FEATURE_LIMITS },
+                    },
+                  })}
+                  className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-300 hover:bg-indigo-200 cursor-pointer"
+                >
+                  {tr('Reset All to 0 (Unlimited)', 'அனைத்தையும் 0 ஆக்கு')}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                {HOROSCOPE_FEATURE_LIMIT_FIELDS.map((hf) => (
+                  <div key={hf.key}>
+                    <label className="block text-[10.5px] font-bold text-stone-700 dark:text-stone-300 mb-0.5 truncate" title={isTa ? hf.ta : hf.en}>
+                      {isTa ? hf.ta : hf.en}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.entitlements?.horoscopeFeatureLimits?.[hf.key] ?? 0}
+                      onChange={(e) => setForm({
+                        ...form,
+                        entitlements: {
+                          ...form.entitlements,
+                          horoscopeFeatureLimits: {
+                            ...DEFAULT_HOROSCOPE_FEATURE_LIMITS,
+                            ...(form.entitlements?.horoscopeFeatureLimits || {}),
+                            [hf.key]: e.target.value,
+                          },
+                        },
+                      })}
+                      className="w-full px-2.5 py-1 rounded-lg border border-indigo-300/80 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {/* Separate Monthly Print Limits per Document Type */}
             <div className="p-3 rounded-xl bg-amber-50/50 dark:bg-stone-900/60 border border-amber-200/80 dark:border-stone-700 space-y-2">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-300">
@@ -934,6 +1086,16 @@ export default function SubscriptionPlansPanel() {
                     <span><strong>{tr('Matches:', 'பொருத்தம்:')}</strong> {plan.entitlements.maxMatchesPerMonth || '∞'}</span>
                     <span><strong>{tr('Charts:', 'ஜாதகம்:')}</strong> {plan.entitlements.maxHoroscopesPerMonth || '∞'}</span>
                     <span><strong>{tr('Prints:', 'அச்சு:')}</strong> {plan.entitlements.maxPrintsPerMonth || '∞'}</span>
+                    {FEATURE_LIMIT_FIELDS.filter((ff) => Number(plan.entitlements?.featureLimits?.[ff.key] || 0) > 0).map((ff) => (
+                      <span key={`feat-${ff.key}`} className="text-emerald-800 dark:text-emerald-300">
+                        <strong>{isTa ? ff.ta : ff.en}:</strong> {plan.entitlements.featureLimits[ff.key]}/mo
+                      </span>
+                    ))}
+                    {HOROSCOPE_FEATURE_LIMIT_FIELDS.filter((hf) => Number(plan.entitlements?.horoscopeFeatureLimits?.[hf.key] || 0) > 0).map((hf) => (
+                      <span key={`horo-${hf.key}`} className="text-indigo-800 dark:text-indigo-300">
+                        <strong>{isTa ? hf.ta : hf.en}:</strong> {plan.entitlements.horoscopeFeatureLimits[hf.key]}/mo
+                      </span>
+                    ))}
                     {PRINT_LIMIT_FIELDS.filter((pf) => Number(plan.entitlements?.printLimits?.[pf.key] || 0) > 0).map((pf) => (
                       <span key={pf.key} className="text-amber-800 dark:text-amber-300">
                         <strong>{isTa ? pf.ta : pf.en}:</strong> {plan.entitlements.printLimits[pf.key]}

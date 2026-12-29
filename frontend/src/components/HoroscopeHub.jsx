@@ -13,6 +13,7 @@ import {
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
 import { useClientBirth } from '../context/ClientBirthContext';
+import { API } from '../api';
 import ThirukanithaHoroscopeView from './ThirukanithaHoroscopeView';
 import BirthDetailsIntakeCard from './BirthDetailsIntakeCard';
 import HoroscopeA4PatrikaPrint from './HoroscopeA4PatrikaPrint';
@@ -25,17 +26,21 @@ export default function HoroscopeHub({
   onClientSaved
 }) {
   const { lang } = useLang();
-  const { user, subscription, hasSubFeatureAccess, requestPlanUpgrade } = useAuth();
+  const { user, subscription, hasSubFeatureAccess, getFeatureQuota, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
   const allowPdfExport = subscription?.entitlements?.allowPdfExport !== false;
   const allowScreen = !hasSubFeatureAccess || hasSubFeatureAccess('horoscope.screen');
   const allowOnePage = allowPdfExport && (!hasSubFeatureAccess || hasSubFeatureAccess('horoscope.onepage'));
   const allowBooklet = allowPdfExport && (!hasSubFeatureAccess || hasSubFeatureAccess('horoscope.booklet'));
+  const onePageQuota = getFeatureQuota ? getFeatureQuota('horoscope', 'onePagePrint') : { unlimited: true, limit: 0, used: 0, fingerprints: [] };
+  const bookletQuota = getFeatureQuota ? getFeatureQuota('horoscope', 'bookletPrint') : { unlimited: true, limit: 0, used: 0, fingerprints: [] };
 
   // Toggle Mode: 'screen' (Horoscope Screen View) | 'print' (Horoscope Print)
   const [horoscopeMode, setHoroscopeMode] = useState('screen');
   // Print Sub-Mode: 'onepage' (A4 1-Pager) | 'multipage' (Half A4 / A5 Multi-Pager)
   const [printFormat, setPrintFormat] = useState('onepage');
+  const [printQuotaBlocked, setPrintQuotaBlocked] = useState({ onepage: '', multipage: '' });
+  const [unlockedPrintViews, setUnlockedPrintViews] = useState({});
 
   // Client view should not have the previous client search bar; astrologer portal requires it
   const shouldHideLookup = Boolean(hideClientLookup || user?.role === 'client');
@@ -49,6 +54,53 @@ export default function HoroscopeHub({
     selectClient,
     refreshCalculations
   } = useClientBirth();
+
+  const normFp = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const activePersonFp = [
+    normFp(activeBirthData?.name),
+    normFp(activeBirthData?.dob),
+    normFp(activeBirthData?.dobTime),
+    normFp(activeBirthData?.city || activeBirthData?.placeName),
+  ].join('|');
+
+  const ensurePrintViewQuota = async (targetFormat) => {
+    const featureKey = targetFormat === 'onepage' ? 'onePagePrint' : 'bookletPrint';
+    const quota = targetFormat === 'onepage' ? onePageQuota : bookletQuota;
+    if (!user || quota.unlimited || !activeBirthData?.name?.trim() || !activeBirthData?.dob?.trim()) {
+      setPrintQuotaBlocked((prev) => ({ ...prev, [targetFormat]: '' }));
+      return true;
+    }
+    const cacheKey = `${featureKey}::${activePersonFp}`;
+    if (unlockedPrintViews[cacheKey] || (activePersonFp && quota.fingerprints.includes(activePersonFp))) {
+      setPrintQuotaBlocked((prev) => ({ ...prev, [targetFormat]: '' }));
+      return true;
+    }
+    try {
+      await API.consumeFeatureQuota({
+        category: 'horoscope',
+        featureKey,
+        fingerprint: activePersonFp,
+        summary: `${activeBirthData.name} • ${activeBirthData.dob}`,
+      });
+      setUnlockedPrintViews((prev) => ({ ...prev, [cacheKey]: true }));
+      setPrintQuotaBlocked((prev) => ({ ...prev, [targetFormat]: '' }));
+      window.dispatchEvent(new Event('astrojit-subscription-updated'));
+      return true;
+    } catch (err) {
+      const msg = err?.message || (isTa
+        ? 'இந்த அச்சுப் பார்வைக்கான மாதாந்திர வரம்பு முடிந்துவிட்டது.'
+        : 'Monthly limit reached for this Horoscope print view.');
+      setPrintQuotaBlocked((prev) => ({ ...prev, [targetFormat]: msg }));
+      return false;
+    }
+  };
+
+  const openPrintMode = (fmt = printFormat) => {
+    refreshCalculations();
+    setPrintFormat(fmt);
+    setHoroscopeMode('print');
+    ensurePrintViewQuota(fmt);
+  };
 
   // Sync state if initialClient prop is passed from outside
   useEffect(() => {
@@ -98,10 +150,7 @@ export default function HoroscopeHub({
 
             <button
               type="button"
-              onClick={() => {
-                refreshCalculations();
-                setHoroscopeMode('print');
-              }}
+              onClick={() => openPrintMode(printFormat)}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 horoscopeMode === 'print'
                   ? 'bg-gradient-to-r from-[#7A1A22] to-[#99222C] text-amber-100 shadow-sm'
@@ -157,10 +206,7 @@ export default function HoroscopeHub({
               initialData={activeBirthData}
               initialHoroscope={calculatedHoroscope}
               onClose={onClose}
-              onSwitchToPrint={() => {
-                refreshCalculations();
-                setHoroscopeMode('print');
-              }}
+              onSwitchToPrint={() => openPrintMode(printFormat)}
             />
           </div>
         </>
@@ -175,7 +221,10 @@ export default function HoroscopeHub({
             <div className="inline-flex flex-wrap items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900/80 rounded-xl border border-stone-200 dark:border-stone-800 max-w-full">
               <button
                 type="button"
-                onClick={() => setPrintFormat('onepage')}
+                onClick={() => {
+                  setPrintFormat('onepage');
+                  ensurePrintViewQuota('onepage');
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   printFormat === 'onepage'
                     ? 'bg-gradient-to-r from-[#7A1A22] to-[#99222C] text-amber-100 shadow-xs'
@@ -184,11 +233,19 @@ export default function HoroscopeHub({
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>{isTa ? '1-பக்க ஜாதகம் (A4)' : '1-Page Patrika (A4)'}</span>
+                {!onePageQuota.unlimited && (
+                  <span className="text-[10px] font-mono font-black px-1.5 py-0.2 rounded bg-black/20">
+                    {onePageQuota.used}/{onePageQuota.limit}
+                  </span>
+                )}
                 {!allowOnePage && <Lock className="w-3 h-3 text-amber-400" />}
               </button>
               <button
                 type="button"
-                onClick={() => setPrintFormat('multipage')}
+                onClick={() => {
+                  setPrintFormat('multipage');
+                  ensurePrintViewQuota('multipage');
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   printFormat === 'multipage'
                     ? 'bg-gradient-to-r from-[#7A1A22] to-[#99222C] text-amber-100 shadow-xs'
@@ -197,12 +254,39 @@ export default function HoroscopeHub({
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>{isTa ? 'பலபக்க புத்தகம் (Half A4 / A5)' : 'Multi-Page Booklet (Half A4 / A5)'}</span>
+                {!bookletQuota.unlimited && (
+                  <span className="text-[10px] font-mono font-black px-1.5 py-0.2 rounded bg-black/20">
+                    {bookletQuota.used}/{bookletQuota.limit}
+                  </span>
+                )}
                 {!allowBooklet && <Lock className="w-3 h-3 text-amber-400" />}
               </button>
             </div>
           </div>
 
-          {((printFormat === 'onepage' && !allowOnePage) || (printFormat === 'multipage' && !allowBooklet)) ? (
+          {((printFormat === 'onepage' && printQuotaBlocked.onepage) || (printFormat === 'multipage' && printQuotaBlocked.multipage)) ? (
+            <div className="bg-white dark:bg-[#1E1815] border-2 border-rose-300 dark:border-rose-700/60 rounded-2xl p-6 text-center space-y-2.5">
+              <Lock className="w-8 h-8 text-rose-600 mx-auto" />
+              <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+                {isTa ? 'மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Feature Limit Reached'}
+              </h4>
+              <p className="text-xs text-slate-600 dark:text-stone-400">
+                {printFormat === 'onepage' ? printQuotaBlocked.onepage : printQuotaBlocked.multipage}
+              </p>
+              {requestPlanUpgrade && (
+                <button
+                  type="button"
+                  onClick={() => requestPlanUpgrade(
+                    printFormat === 'onepage' ? 'horoscope.onepage' : 'horoscope.booklet',
+                    printFormat === 'onepage' ? (isTa ? '1-பக்க ஜாதகம் (A4)' : '1-Page Patrika (A4)') : (isTa ? 'பலபக்க புத்தகம் (Half A4)' : 'Multi-Page Booklet')
+                  )}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+                >
+                  <span>{isTa ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+                </button>
+              )}
+            </div>
+          ) : ((printFormat === 'onepage' && !allowOnePage) || (printFormat === 'multipage' && !allowBooklet)) ? (
             <div className="bg-white dark:bg-[#1E1815] border-2 border-amber-300 dark:border-amber-700/60 rounded-2xl p-6 text-center space-y-2.5">
               <Lock className="w-8 h-8 text-amber-600 mx-auto" />
               <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">

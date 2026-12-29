@@ -112,6 +112,32 @@ export function AuthProvider({ children }) {
     return allowedSubs.includes(subFeatureId);
   }, [role, subscription, subscriptionLoaded, hasModuleAccess]);
 
+  const getFeatureQuota = useCallback((category = 'module', featureKey = '') => {
+    if (!featureKey || role === 'company' || role === 'vendor' || subscription?.fullAccess) {
+      return { limit: 0, used: 0, remaining: null, unlimited: true, exhausted: false, fingerprints: [] };
+    }
+    const isHoro = category === 'horoscope';
+    const limit = isHoro
+      ? Number(subscription?.entitlements?.horoscopeFeatureLimits?.[featureKey] || 0)
+      : Number(subscription?.entitlements?.featureLimits?.[featureKey] || 0);
+    const used = isHoro
+      ? Number(subscription?.usageThisMonth?.horoscopeFeatures?.[featureKey] || 0)
+      : Number(subscription?.usageThisMonth?.features?.[featureKey] || 0);
+    const fingerprints = isHoro
+      ? (subscription?.usageThisMonth?.horoscopeFeatureFingerprints?.[featureKey] || [])
+      : (subscription?.usageThisMonth?.featureFingerprints?.[featureKey] || []);
+    const unlimited = limit <= 0;
+    const remaining = unlimited ? null : Math.max(0, limit - used);
+    return {
+      limit,
+      used,
+      remaining,
+      unlimited,
+      exhausted: !unlimited && used >= limit,
+      fingerprints: Array.isArray(fingerprints) ? fingerprints : [],
+    };
+  }, [role, subscription]);
+
   const logout = useCallback((isTimeout = false) => {
     const existingToken = localStorage.getItem('astrojit_token');
     if (existingToken) {
@@ -248,14 +274,19 @@ export function AuthProvider({ children }) {
       checkInactivity();
       if (role === 'astrologer' || role === 'client') refreshSubscription();
     };
+    const handleSubUpdated = () => {
+      refreshSubscription();
+    };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('focus', handleFocusSub);
+    window.addEventListener('astrojit-subscription-updated', handleSubUpdated);
 
     return () => {
       ACTIVITY_EVENTS.forEach((ev) => window.removeEventListener(ev, handleUserActivity));
       clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', handleFocusSub);
+      window.removeEventListener('astrojit-subscription-updated', handleSubUpdated);
     };
   }, [token, user, role, logout, recordActivity, refreshSubscription]);
 
@@ -339,6 +370,7 @@ export function AuthProvider({ children }) {
         refreshSubscription,
         hasModuleAccess,
         hasSubFeatureAccess,
+        getFeatureQuota,
         upgradeTarget,
         requestPlanUpgrade,
         clearUpgradeTarget,

@@ -1162,7 +1162,7 @@ export default function RoleSubscriptionPlans() {
                     ))}
                   </ul>
 
-                  {/* Entitlements Chips — strictly Horoscopes & Matches only */}
+                  {/* Entitlements Chips */}
                   {(() => {
                     const horoscopeLimit =
                       Number(ent.maxHoroscopesPerMonth || 0) ||
@@ -1171,6 +1171,16 @@ export default function RoleSubscriptionPlans() {
                     const matchLimit =
                       Number(ent.maxMatchesPerMonth || 0) ||
                       Number(ent.printLimits?.matchmaking || 0);
+                    const extraLimits = [
+                      { k: 'medical', en: 'Medical', ta: 'மருத்துவம்' },
+                      { k: 'career', en: 'Career', ta: 'தொழில்' },
+                      { k: 'business', en: 'Business', ta: 'வியாபாரம்' },
+                      { k: 'education', en: 'Education', ta: 'கல்வி' },
+                      { k: 'marriageGuidance', en: 'Marriage', ta: 'திருமணம்' },
+                      { k: 'numerology', en: 'Numerology', ta: 'எண் கணிதம்' },
+                      { k: 'manaiyadi', en: 'Mana Adi', ta: 'மனையடி' },
+                      { k: 'prasannam', en: 'Prasannam', ta: 'பிரசன்னம்' },
+                    ].filter((it) => Number(ent.featureLimits?.[it.k] || 0) > 0);
                     return (
                       <div className="flex flex-wrap gap-1.5 pt-2">
                         <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-stone-800 text-[10.5px] font-bold text-slate-700 dark:text-stone-300">
@@ -1183,6 +1193,11 @@ export default function RoleSubscriptionPlans() {
                             ? `${matchLimit} ${tr('Matches', 'பொருத்தங்கள்')}`
                             : tr('Unlimited Matches', 'வரம்பற்ற பொருத்தம்')}
                         </span>
+                        {extraLimits.map((it) => (
+                          <span key={it.k} className="px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-[10.5px] font-bold text-emerald-800 dark:text-emerald-300">
+                            {ent.featureLimits[it.k]} {isTa ? it.ta : it.en}/mo
+                          </span>
+                        ))}
                       </div>
                     );
                   })()}

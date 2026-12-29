@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   Ruler, Sparkles, CheckCircle2, ShieldAlert, Printer, Share2,
-  DoorOpen, Layers, Search, Award, Wand2
+  DoorOpen, Layers, Search, Award, Wand2, Lock
 } from 'lucide-react';
 import { NAKSHATRAS } from '../utils/thirukanithaEngine';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../utils/vastuManaiyadiEngine';
 import { printElementById } from '../utils/printHelper';
 import { useAuth } from '../context/AuthContext';
+import { API } from '../api';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
 
 const TITLE_I18N = {
@@ -25,9 +26,10 @@ const TITLE_I18N = {
 };
 
 export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en', onNavigate }) {
-  const { user } = useAuth();
+  const { user, getFeatureQuota, requestPlanUpgrade } = useAuth();
   const isTa = lang === 'ta';
   const letterhead = useMemo(() => getInitialLetterhead(user, isTa, birthData), [user, isTa, birthData?.referredAstrologer]);
+  const manaiyadiQuota = getFeatureQuota ? getFeatureQuota('module', 'manaiyadi') : { unlimited: true, limit: 0, used: 0, exhausted: false, fingerprints: [] };
 
   const shared = useMemo(() => readSharedPropertyDetails(), []);
   const defaultNak = horoscope?.planets?.find((p) => p.id === 'moon')?.nakshatraIndex ?? horoscope?.summary?.nakshatraIndex ?? 0;
@@ -42,6 +44,40 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
   const [windows, setWindows] = useState(() => Number(shared?.windows) || 6);
   const [steps, setSteps] = useState(() => Number(shared?.steps) || 17);
   const [tableFilter, setTableFilter] = useState('good'); // 'all' | 'good' | 'avoid'
+  const [unlockedManaiyadiFps, setUnlockedManaiyadiFps] = useState({});
+  const [manaiyadiQuotaErr, setManaiyadiQuotaErr] = useState('');
+  const [consumingManaiyadi, setConsumingManaiyadi] = useState(false);
+
+  const currentManaiyadiFp = [
+    String(clientName || 'owner').trim().toLowerCase(),
+    `${lengthFt}x${lengthIn}`,
+    `${breadthFt}x${breadthIn}`,
+    String(ownerNakIdx),
+  ].join('|');
+  const isManaiyadiUnlocked =
+    manaiyadiQuota.unlimited ||
+    Boolean(unlockedManaiyadiFps[currentManaiyadiFp]) ||
+    (Boolean(currentManaiyadiFp) && manaiyadiQuota.fingerprints.includes(currentManaiyadiFp));
+
+  const handleUnlockManaiyadi = async () => {
+    setManaiyadiQuotaErr('');
+    if (!user || manaiyadiQuota.unlimited || isManaiyadiUnlocked) return;
+    setConsumingManaiyadi(true);
+    try {
+      await API.consumeFeatureQuota({
+        category: 'module',
+        featureKey: 'manaiyadi',
+        fingerprint: currentManaiyadiFp,
+        summary: `${clientName || 'Owner'} • ${lengthFt}'${lengthIn}" × ${breadthFt}'${breadthIn}"`,
+      });
+      setUnlockedManaiyadiFps((prev) => ({ ...prev, [currentManaiyadiFp]: true }));
+      window.dispatchEvent(new Event('astrojit-subscription-updated'));
+    } catch (err) {
+      setManaiyadiQuotaErr(err?.message || (isTa ? 'மனையடி சாஸ்திர மாதாந்திர வரம்பு முடிந்துவிட்டது.' : 'Monthly Mana Adi Shastram limit reached on your plan. Please upgrade.'));
+    } finally {
+      setConsumingManaiyadi(false);
+    }
+  };
 
   // Continuously sync Mana Adi details to shared bridge so Vastu Shastram reflects every change automatically
   useEffect(() => {
@@ -299,9 +335,64 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
             />
           </div>
         </div>
+
+        {!manaiyadiQuota.unlimited && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-200/70 dark:border-stone-700">
+            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-black border ${
+              manaiyadiQuota.exhausted
+                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700'
+                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+            }`}>
+              {isTa ? 'மனையடி வரம்பு:' : 'Mana Adi Quota:'} {manaiyadiQuota.used}/{manaiyadiQuota.limit}
+            </span>
+            <button
+              type="button"
+              disabled={consumingManaiyadi}
+              onClick={handleUnlockManaiyadi}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-700 to-[#0F2340] hover:from-emerald-800 hover:to-[#081529] text-amber-100 text-xs font-black inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>
+                {consumingManaiyadi
+                  ? (isTa ? 'சரிபார்க்கிறது...' : 'Verifying Quota...')
+                  : isManaiyadiUnlocked
+                  ? (isTa ? 'கணிக்கப்பட்டது ✓' : 'Calculated ✓')
+                  : (isTa ? 'மனையடி சாஸ்திரம் கணிக்கவும்' : 'Calculate Mana Adi Shastram')}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
+      {manaiyadiQuotaErr ? (
+        <div className="bg-white dark:bg-[#1E1815] border-2 border-rose-300 dark:border-rose-700/60 rounded-2xl p-6 text-center space-y-2.5">
+          <Lock className="w-8 h-8 text-rose-600 mx-auto" />
+          <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
+            {isTa ? 'மனையடி சாஸ்திர மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Mana Adi Shastram Limit Reached'}
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-stone-400">{manaiyadiQuotaErr}</p>
+          {requestPlanUpgrade && (
+            <button
+              type="button"
+              onClick={() => requestPlanUpgrade('manaiyadi', isTa ? 'மனையடி சாஸ்திரம்' : 'Mana Adi Shastram')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs cursor-pointer"
+            >
+              <span>{isTa ? 'மேம்படுத்தல் திட்டங்களைக் காண்க →' : 'View Upgrade Plan →'}</span>
+            </button>
+          )}
+        </div>
+      ) : !isManaiyadiUnlocked ? (
+        <div className="bg-emerald-50/70 dark:bg-[#1E1815] border-2 border-dashed border-emerald-300 dark:border-emerald-700/60 rounded-2xl p-6 text-center space-y-2">
+          <p className="text-xs font-bold text-emerald-900 dark:text-emerald-300">
+            {isTa
+              ? `நீளம், அகலம் & நட்சத்திரத்தை உள்ளிட்டு மேலே உள்ள "மனையடி சாஸ்திரம் கணிக்கவும்" பொத்தானை அழுத்தவும் (${manaiyadiQuota.used}/${manaiyadiQuota.limit} பயன்படுத்தப்பட்டது).`
+              : `Enter plot dimensions & owner Nakshatra above, then click "Calculate Mana Adi Shastram" to view the full 20-Fold Aayadi report (${manaiyadiQuota.used}/${manaiyadiQuota.limit} used this month).`}
+          </p>
+        </div>
+      ) : null}
+
       {/* PRINTABLE MANAIYADI & AAYADI DOSSIER */}
+      {isManaiyadiUnlocked && (
       <div id="printable-manaiyadi-shastram" className="space-y-4 print:space-y-3 text-xs">
         <style>{`
           @media print {
@@ -601,6 +692,7 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
