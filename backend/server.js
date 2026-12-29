@@ -4509,6 +4509,74 @@ app.delete('/api/company/admins/:id', authenticate, (req, res) => {
   }
 });
 
+function applyClientAstrologerAssignment(db, client, targetAstro, actorUser, note = '') {
+  const prevInfo = buildReferredAstrologerInfo(db, client);
+  const prevId = prevInfo?.id || client.referredByAstrologerId || client.registeredByAstrologerId || client.defaultAstrologerId || null;
+  const prevName = prevInfo?.name || client.referredByAstrologerName || (prevId ? 'Unknown Astrologer' : 'Direct');
+  const prevCode = prevInfo?.referralCode || client.astrologerReferralCode || '';
+  const nowIso = new Date().toISOString();
+  const cleanNote = String(note || '').trim().slice(0, 300);
+  const actorName = actorUser?.name || actorUser?.username || 'Admin';
+  const actorRole = actorUser?.adminLevel === 'super_admin' ? 'super_admin' : 'admin';
+
+  const targetId = targetAstro ? targetAstro.id : null;
+  const targetRef = targetAstro ? String(targetAstro.referralCode || '').trim().toUpperCase() : '';
+  const targetName = targetAstro ? (targetAstro.name || '') : 'Direct';
+
+  const unchanged =
+    (prevId || null) === (targetId || null) &&
+    String(prevCode || '').trim().toUpperCase() === targetRef;
+
+  if (targetAstro) {
+    client.astrologerReferralCode = targetRef;
+    client.referredByCode = targetRef;
+    client.referredByAstrologerId = targetAstro.id;
+    client.registeredByAstrologerId = targetAstro.id;
+    client.defaultAstrologerId = targetAstro.id;
+    client.astrologerId = targetAstro.id;
+    client.referredByAstrologerName = targetAstro.name || '';
+    if (client.referralCode && String(client.referralCode).trim().toUpperCase() !== targetRef) {
+      delete client.referralCode;
+    }
+  } else {
+    client.astrologerReferralCode = '';
+    client.referredByCode = '';
+    delete client.referralCode;
+    client.referredByAstrologerId = null;
+    client.registeredByAstrologerId = null;
+    client.defaultAstrologerId = null;
+    client.astrologerId = null;
+    client.referredByAstrologerName = '';
+  }
+
+  client.reassignedAt = nowIso;
+  client.reassignedBy = actorName;
+  client.reassignedById = actorUser?.id || null;
+  if (!Array.isArray(client.assignmentHistory)) client.assignmentHistory = [];
+  client.assignmentHistory.push({
+    fromAstrologerId: prevId,
+    fromAstrologerName: prevName,
+    fromReferralCode: prevCode,
+    toAstrologerId: targetId,
+    toAstrologerName: targetName,
+    toReferralCode: targetRef,
+    assignedBy: actorName,
+    assignedByRole: actorRole,
+    assignedAt: nowIso,
+    ...(cleanNote ? { note: cleanNote } : {}),
+  });
+  if (client.assignmentHistory.length > 25) {
+    client.assignmentHistory = client.assignmentHistory.slice(-25);
+  }
+
+  return {
+    unchanged,
+    wasDirect: !prevId && !prevCode,
+    from: { id: prevId, name: prevName, referralCode: prevCode },
+    to: { id: targetId, name: targetName, referralCode: targetRef },
+  };
+}
+
 app.get('/api/company/clients', authenticate, (req, res) => {
   const authCtx = requireCompanyAccess(req, res);
   if (!authCtx) return;
@@ -4518,7 +4586,14 @@ app.get('/api/company/clients', authenticate, (req, res) => {
   res.json(db.clients.map((c) => {
     const { passwordHash, ...data } = c;
     const resolvedPlanName = (c.activePlanId && planNameById.get(c.activePlanId)) || c.subscriptionPlanName || '';
-    return { ...data, subscriptionPlanName: resolvedPlanName };
+    const refAstro = buildReferredAstrologerInfo(db, c);
+    return {
+      ...data,
+      subscriptionPlanName: resolvedPlanName,
+      assignedAstrologerId: refAstro?.id || null,
+      assignedAstrologerName: refAstro?.name || '',
+      astrologerReferralCode: refAstro?.referralCode || data.astrologerReferralCode || '',
+    };
   }));
 });
 
@@ -4607,8 +4682,10 @@ app.post('/api/company/clients', authenticate, (req, res) => {
       ...(matchedAdminRefAstro
         ? {
             referredByAstrologerId: matchedAdminRefAstro.id,
+            registeredByAstrologerId: matchedAdminRefAstro.id,
             referredByAstrologerName: matchedAdminRefAstro.name || '',
             defaultAstrologerId: matchedAdminRefAstro.id,
+            astrologerId: matchedAdminRefAstro.id,
           }
         : {}),
       registeredBySuperAdmin: true,
@@ -4649,6 +4726,172 @@ app.post('/api/company/clients', authenticate, (req, res) => {
   } catch (error) {
     console.error('Super Admin create client error:', error);
     return res.status(500).json({ error: 'Failed to register client' });
+  }
+});
+
+// Company Admin & Super Admin: Assign or Reassign a single client to a specific Astrologer (or unassign back to Direct)
+app.patch('/api/company/clients/:id/assign-astrologer', authenticate, (req, res) => {
+  try {
+    const authCtx = requireCompanyAccess(req, res);
+    if (!authCtx) return;
+    const { db, admin } = authCtx;
+    const { id } = req.params;
+    const { astrologerId, note = '' } = req.body || {};
+
+    const client = (db.clients || []).find(
+      (c) => c.id === id || (c.clientCode && c.clientCode === id) || c.mobile === id
+    );
+    if (!client) {
+      return res.status(404).json({ error: 'Client not found.' });
+    }
+
+    const rawTarget = String(astrologerId ?? '').trim();
+    const isDirectTarget = !rawTarget || rawTarget.toLowerCase() === 'direct' || rawTarget.toLowerCase() === 'none';
+    let targetAstro = null;
+    if (!isDirectTarget) {
+      const upperTarget = rawTarget.toUpperCase();
+      targetAstro = (db.astrologers || []).find(
+        (a) => a.id === rawTarget || (a.referralCode && String(a.referralCode).trim().toUpperCase() === upperTarget)
+      );
+      if (!targetAstro) {
+        return res.status(404).json({ error: 'Selected astrologer not found.' });
+      }
+    }
+
+    const actor = admin || req.user;
+    const result = applyClientAstrologerAssignment(db, client, targetAstro, actor, note);
+
+    const actionType = !targetAstro
+      ? 'UNASSIGN_CLIENT_ASTROLOGER'
+      : result.wasDirect
+        ? 'ASSIGN_CLIENT_ASTROLOGER'
+        : 'REASSIGN_CLIENT_ASTROLOGER';
+
+    logActivity({
+      actorId: req.user.id,
+      actorName: actor?.name || actor?.username || 'Admin',
+      actorRole: req.user.role,
+      action: actionType,
+      module: 'admin',
+      severity: 'info',
+      targetId: client.id,
+      summary: `${!targetAstro ? 'Unassigned' : result.wasDirect ? 'Assigned' : 'Reassigned'} client ${client.name} (${client.clientCode || client.mobile}) from ${result.from.name}${result.from.referralCode ? ` (${result.from.referralCode})` : ''} → ${result.to.name}${result.to.referralCode ? ` (${result.to.referralCode})` : ''}${note ? ` • Note: ${String(note).trim()}` : ''}`,
+      ip: req.ip,
+    }, db);
+
+    writeDb(db);
+
+    const { passwordHash: _, ...safeClient } = client;
+    return res.json({
+      message: targetAstro
+        ? `${result.wasDirect ? 'Assigned' : 'Reassigned'} ${client.name} to ${targetAstro.name} (${targetAstro.referralCode || targetAstro.id})`
+        : `Moved ${client.name} back to Direct (No Astrologer)`,
+      client: {
+        ...safeClient,
+        assignedAstrologerId: targetAstro?.id || null,
+        assignedAstrologerName: targetAstro?.name || '',
+      },
+      from: result.from,
+      to: result.to,
+    });
+  } catch (error) {
+    console.error('Assign client astrologer error:', error);
+    return res.status(500).json({ error: 'Failed to assign client to astrologer.' });
+  }
+});
+
+// Company Admin & Super Admin: Bulk Assign / Reassign multiple clients to a specific Astrologer (or Direct)
+app.post('/api/company/clients/bulk-assign-astrologer', authenticate, (req, res) => {
+  try {
+    const authCtx = requireCompanyAccess(req, res);
+    if (!authCtx) return;
+    const { db, admin } = authCtx;
+    const { clientIds, astrologerId, note = '' } = req.body || {};
+
+    if (!Array.isArray(clientIds) || clientIds.length === 0) {
+      return res.status(400).json({ error: 'Please select at least one client to assign.' });
+    }
+
+    const uniqueIds = Array.from(new Set(clientIds.map((x) => String(x || '').trim()).filter(Boolean)));
+    if (uniqueIds.length === 0) {
+      return res.status(400).json({ error: 'No valid client IDs provided.' });
+    }
+
+    const rawTarget = String(astrologerId ?? '').trim();
+    const isDirectTarget = !rawTarget || rawTarget.toLowerCase() === 'direct' || rawTarget.toLowerCase() === 'none';
+    let targetAstro = null;
+    if (!isDirectTarget) {
+      const upperTarget = rawTarget.toUpperCase();
+      targetAstro = (db.astrologers || []).find(
+        (a) => a.id === rawTarget || (a.referralCode && String(a.referralCode).trim().toUpperCase() === upperTarget)
+      );
+      if (!targetAstro) {
+        return res.status(404).json({ error: 'Selected astrologer not found.' });
+      }
+    }
+
+    const actor = admin || req.user;
+    let updatedCount = 0;
+    let assignedFromDirectCount = 0;
+    let reassignedCount = 0;
+    let unchangedCount = 0;
+    const notFoundIds = [];
+    const sampleNames = [];
+
+    for (const cid of uniqueIds) {
+      const client = (db.clients || []).find(
+        (c) => c.id === cid || (c.clientCode && c.clientCode === cid) || c.mobile === cid
+      );
+      if (!client) {
+        notFoundIds.push(cid);
+        continue;
+      }
+      const resItem = applyClientAstrologerAssignment(db, client, targetAstro, actor, note);
+      if (resItem.unchanged) {
+        unchangedCount += 1;
+      } else {
+        updatedCount += 1;
+        if (resItem.wasDirect) assignedFromDirectCount += 1;
+        else reassignedCount += 1;
+        if (sampleNames.length < 5) sampleNames.push(client.name || client.clientCode || client.id);
+      }
+    }
+
+    const targetLabel = targetAstro
+      ? `${targetAstro.name}${targetAstro.referralCode ? ` (${targetAstro.referralCode})` : ''}`
+      : 'Direct (No Astrologer)';
+
+    if (updatedCount > 0) {
+      logActivity({
+        actorId: req.user.id,
+        actorName: actor?.name || actor?.username || 'Admin',
+        actorRole: req.user.role,
+        action: 'BULK_ASSIGN_CLIENTS_ASTROLOGER',
+        module: 'admin',
+        severity: 'info',
+        targetId: targetAstro?.id || 'direct',
+        summary: `Bulk mapped ${updatedCount} client(s) (${assignedFromDirectCount} direct assigned, ${reassignedCount} reassigned) → ${targetLabel}${sampleNames.length ? ` [${sampleNames.join(', ')}${updatedCount > sampleNames.length ? ', ...' : ''}]` : ''}${note ? ` • Note: ${String(note).trim()}` : ''}`,
+        ip: req.ip,
+      }, db);
+      writeDb(db);
+    }
+
+    return res.json({
+      message: updatedCount > 0
+        ? `Successfully mapped ${updatedCount} client(s) to ${targetLabel}${unchangedCount > 0 ? ` (${unchangedCount} already assigned)` : ''}.`
+        : `All ${unchangedCount} selected client(s) were already mapped to ${targetLabel}.`,
+      updatedCount,
+      assignedFromDirectCount,
+      reassignedCount,
+      unchangedCount,
+      notFoundIds,
+      targetAstrologer: targetAstro
+        ? { id: targetAstro.id, name: targetAstro.name, referralCode: targetAstro.referralCode || '' }
+        : { id: null, name: 'Direct', referralCode: '' },
+    });
+  } catch (error) {
+    console.error('Bulk assign clients error:', error);
+    return res.status(500).json({ error: 'Failed to bulk assign clients.' });
   }
 });
 
@@ -4720,8 +4963,13 @@ app.get('/api/company/astrologers', authenticate, (req, res) => {
   const planNameById = new Map(plans.map((p) => [p.id, p.name]));
   const safeAstros = db.astrologers.map((a) => {
     const { passwordHash, ...data } = a;
+    const astroRef = String(a.referralCode || '').trim().toUpperCase();
     const referredCount = db.clients.filter(
-      (c) => (c.astrologerReferralCode || '').toUpperCase() === (a.referralCode || '').toUpperCase()
+      (c) =>
+        (astroRef && String(c.astrologerReferralCode || '').trim().toUpperCase() === astroRef) ||
+        c.referredByAstrologerId === a.id ||
+        c.registeredByAstrologerId === a.id ||
+        c.defaultAstrologerId === a.id
     ).length;
     const resolvedPlanName = (a.activePlanId && planNameById.get(a.activePlanId)) || a.subscriptionPlanName || '';
     return { ...data, referredClientsCount: referredCount, subscriptionPlanName: resolvedPlanName };

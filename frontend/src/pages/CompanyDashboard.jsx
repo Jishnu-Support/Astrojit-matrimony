@@ -3,7 +3,7 @@ import {
   Shield, Users, Compass, Store, ShoppingBag, FileText, Search, Sparkles,
   Building2, UserCheck, CheckCircle2, Heart, ShieldCheck, Trash2, Eye, X,
   Filter, Phone, MapPin, Briefcase, GraduationCap, Calendar, Award, Download,
-  UserPlus, Key, Lock, Unlock, Crown, Edit3, Copy, Check, Share2, RefreshCw, AlertTriangle, Wallet
+  UserPlus, Key, Lock, Unlock, Crown, Edit3, Copy, Check, Share2, RefreshCw, AlertTriangle, Wallet, ArrowLeftRight
 } from 'lucide-react';
 import { API } from '../api';
 import { formatDobDDMMYYYY, formatTime12Hour } from '../utils/dateUtils';
@@ -194,6 +194,107 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [clientProfile, setClientProfile] = useState(null);
   const [clientNotes, setClientNotes] = useState([]);
   const [loadingClient, setLoadingClient] = useState(false);
+
+  // Client-to-Astrologer Mapping (Single Assign/Reassign & Bulk Selection — Admin & Super Admin)
+  const [selectedClientIds, setSelectedClientIds] = useState([]);
+  const [assignModalState, setAssignModalState] = useState(null); // null | { mode: 'single', client } | { mode: 'bulk', clients: [...] }
+  const [assignTargetAstroId, setAssignTargetAstroId] = useState('');
+  const [assignAstroSearch, setAssignAstroSearch] = useState('');
+  const [assignNote, setAssignNote] = useState('');
+  const [assignSubmitting, setAssignSubmitting] = useState(false);
+  const [assignModalError, setAssignModalError] = useState('');
+  const [assignFeedback, setAssignFeedback] = useState(null); // { type: 'success' | 'error', text: string }
+
+  const resolveClientMappedAstroId = (cl) => {
+    if (!cl) return '';
+    if (cl.assignedAstrologerId) return cl.assignedAstrologerId;
+    const idCand = cl.referredByAstrologerId || cl.registeredByAstrologerId || cl.defaultAstrologerId || cl.astrologerId;
+    if (idCand && idCand !== 'admin-jit') {
+      const matched = astrologers.find((a) => a.id === idCand);
+      if (matched) return matched.id;
+    }
+    const code = String(cl.astrologerReferralCode || '').trim().toUpperCase();
+    if (code) {
+      const matchedByCode = astrologers.find((a) => String(a.referralCode || '').trim().toUpperCase() === code);
+      if (matchedByCode) return matchedByCode.id;
+    }
+    return '';
+  };
+
+  const toggleSelectClientId = (cid) => {
+    if (!cid) return;
+    setSelectedClientIds((prev) => (prev.includes(cid) ? prev.filter((id) => id !== cid) : [...prev, cid]));
+  };
+
+  const openSingleAssignModal = (clientObj) => {
+    if (!clientObj) return;
+    const currentId = resolveClientMappedAstroId(clientObj);
+    setAssignModalState({ mode: 'single', client: clientObj });
+    setAssignTargetAstroId(currentId || 'direct');
+    setAssignAstroSearch('');
+    setAssignNote('');
+    setAssignModalError('');
+  };
+
+  const openBulkAssignModal = (clientList) => {
+    if (!Array.isArray(clientList) || clientList.length === 0) return;
+    setAssignModalState({ mode: 'bulk', clients: clientList });
+    setAssignTargetAstroId('');
+    setAssignAstroSearch('');
+    setAssignNote('');
+    setAssignModalError('');
+  };
+
+  const handleSubmitClientAssignment = async () => {
+    if (!assignModalState) return;
+    if (!assignTargetAstroId) {
+      setAssignModalError(tr('Please select a target astrologer or Direct from the list.', 'பட்டியலிலிருந்து ஒரு ஜோதிடர் அல்லது நேரடி என்பதைத் தேர்ந்தெடுக்கவும்.'));
+      return;
+    }
+    setAssignSubmitting(true);
+    setAssignModalError('');
+    try {
+      const targetPayload = assignTargetAstroId === 'direct' ? 'direct' : assignTargetAstroId;
+      let resMsg = '';
+      if (assignModalState.mode === 'single') {
+        const targetClient = assignModalState.client;
+        const cid = targetClient.id || targetClient.clientCode || targetClient.mobile;
+        const res = await API.assignCompanyClientAstrologer(cid, {
+          astrologerId: targetPayload,
+          note: assignNote.trim(),
+        });
+        resMsg = res?.message || tr('Client mapped successfully.', 'வாடிக்கையாளர் வெற்றிகரமாக இணைக்கப்பட்டார்.');
+      } else {
+        const ids = assignModalState.clients.map((c) => c.id || c.clientCode || c.mobile).filter(Boolean);
+        const res = await API.bulkAssignCompanyClientsAstrologer({
+          clientIds: ids,
+          astrologerId: targetPayload,
+          note: assignNote.trim(),
+        });
+        resMsg = res?.message || tr(`Mapped ${ids.length} clients successfully.`, `${ids.length} வாடிக்கையாளர்கள் வெற்றிகரமாக இணைக்கப்பட்டனர்.`);
+        setSelectedClientIds([]);
+      }
+
+      const [freshClients, freshAstros] = await Promise.all([
+        API.getCompanyClients(),
+        API.getCompanyAstrologers(),
+      ]);
+      setClients(freshClients);
+      setAstrologers(freshAstros);
+
+      if (assignModalState.mode === 'single' && clientProfile && (clientProfile.id === assignModalState.client.id || clientProfile.mobile === assignModalState.client.mobile)) {
+        const updatedMatch = (freshClients || []).find((x) => x.id === assignModalState.client.id || x.mobile === assignModalState.client.mobile);
+        if (updatedMatch) setClientProfile((prev) => ({ ...(prev || {}), ...updatedMatch }));
+      }
+
+      setAssignModalState(null);
+      setAssignFeedback({ type: 'success', text: resMsg });
+    } catch (err) {
+      setAssignModalError(err?.message || tr('Failed to update client assignment.', 'வாடிக்கையாளர் இணைப்பை மாற்ற முடியவில்லை.'));
+    } finally {
+      setAssignSubmitting(false);
+    }
+  };
 
   const [brandingForm, setBrandingForm] = useState({
     companyName: 'AstroJit',
@@ -1214,19 +1315,42 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
             <div className="space-y-4">
               {selectedClientMobile ? (
                 <div className="space-y-4">
-                  <div className="flex justify-between items-center bg-white dark:bg-[#1E1815] p-3 rounded-xl border border-slate-200 dark:border-stone-700 shadow-2xs">
+                  <div className="flex flex-wrap justify-between items-center gap-2 bg-white dark:bg-[#1E1815] p-3 rounded-xl border border-slate-200 dark:border-stone-700 shadow-2xs">
                     <span className="text-xs text-slate-700 dark:text-stone-300">
                       Company Inspection: <strong className="text-amber-800 dark:text-amber-300">{clientProfile?.name} ({selectedClientMobile})</strong>
+                      {clientProfile && (
+                        <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                          {clientProfile.assignedAstrologerName || clientProfile.astrologerReferralCode
+                            ? `${clientProfile.assignedAstrologerName ? `${toEnglishName(clientProfile.assignedAstrologerName)} • ` : ''}${clientProfile.astrologerReferralCode || ''}`
+                            : tr('Direct Client', 'நேரடி வாடிக்கையாளர்')}
+                        </span>
+                      )}
                     </span>
-                    <button
-                      onClick={() => {
-                        setSelectedClientMobile(null);
-                        setClientProfile(null);
-                      }}
-                      className="text-xs font-bold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
-                    >
-                      ← Back to clients list
-                    </button>
+                    <div className="flex items-center gap-2.5">
+                      {clientProfile && (
+                        <button
+                          type="button"
+                          onClick={() => openSingleAssignModal(clientProfile)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-600 hover:text-white text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700/60 transition-colors cursor-pointer"
+                        >
+                          <ArrowLeftRight className="w-3.5 h-3.5" />
+                          <span>
+                            {resolveClientMappedAstroId(clientProfile)
+                              ? tr('Reassign Astrologer', 'ஜோதிடர் மாற்று')
+                              : tr('Assign Astrologer', 'ஜோதிடர் இணை')}
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setSelectedClientMobile(null);
+                          setClientProfile(null);
+                        }}
+                        className="text-xs font-bold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                      >
+                        ← Back to clients list
+                      </button>
+                    </div>
                   </div>
 
                   {loadingClient ? (
@@ -1390,13 +1514,16 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     const matchedClients = clients.filter((cl) => {
                       if (clientCategoryFilter !== 'all' && !getCats(cl).includes(clientCategoryFilter)) return false;
                       if (clientGenderFilter !== 'all' && (cl.gender || '').toLowerCase() !== clientGenderFilter) return false;
-                      if (clientReferralFilter === 'direct' && cl.astrologerReferralCode) return false;
-                      if (clientReferralFilter === 'referred' && !cl.astrologerReferralCode) return false;
+                      const mappedAstroId = resolveClientMappedAstroId(cl);
+                      const isMappedClient = Boolean(mappedAstroId || cl.astrologerReferralCode);
+                      if (clientReferralFilter === 'direct' && isMappedClient) return false;
+                      if (clientReferralFilter === 'referred' && !isMappedClient) return false;
                       if (
                         clientReferralFilter !== 'all' &&
                         clientReferralFilter !== 'direct' &&
                         clientReferralFilter !== 'referred' &&
-                        cl.astrologerReferralCode !== clientReferralFilter
+                        cl.astrologerReferralCode !== clientReferralFilter &&
+                        mappedAstroId !== clientReferralFilter
                       ) return false;
 
                       if (clientPlanFilter !== 'all') {
@@ -1662,149 +1789,295 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           </div>
                         </div>
 
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-left text-xs">
-                            <thead>
-                              <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
-                                <th className="py-2 px-2.5 whitespace-nowrap">{tr('Client ID', 'வாடிக்கையாளர் எண்')}</th>
-                                <th className="py-2 px-2.5">{tr('Name', 'பெயர்')}</th>
-                                <th className="py-2 px-2.5">{tr('Category', 'வகை')}</th>
-                                <th className="py-2 px-2.5">{tr('Mobile', 'மொபைல்')}</th>
-                                <th className="py-2 px-2.5">{tr('Parents', 'பெற்றோர்')}</th>
-                                <th className="py-2 px-2.5 whitespace-nowrap">{tr('Birth Date & Time', 'பிறந்த தேதி & நேரம்')}</th>
-                                <th className="py-2 px-2.5">{tr('Birth Place', 'பிறந்த இடம்')}</th>
-                                <th className="py-2 px-2.5">{tr('Referral', 'பரிந்துரை')}</th>
-                                <th className="py-2 px-2.5 whitespace-nowrap">{tr('Plan Activated', 'செயலில் உள்ள திட்டம்')}</th>
-                                <th className="py-2 px-2.5 text-right">{tr('Action', 'செயல்')}</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                              {filteredClients.length === 0 ? (
-                                <tr>
-                                  <td colSpan="10" className="py-8 text-center text-slate-400 font-medium">
-                                    <div>{tr('No registered clients match the active search/filters.', 'தேர்வு செய்த வடிகட்டிகளுக்கு பொருந்தும் வாடிக்கையாளர்கள் இல்லை.')}</div>
-                                    {activeFilterCount > 0 && (
+                        {/* Live Assignment Feedback Banner */}
+                        {assignFeedback && (
+                          <div className={`mb-3 px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+                            assignFeedback.type === 'error'
+                              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                              : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                          }`}>
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="w-4 h-4 shrink-0" />
+                              <span>{assignFeedback.text}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setAssignFeedback(null)}
+                              className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                              aria-label="Dismiss notification"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Bulk Selection Action Bar (Admin & Super Admin) */}
+                        {(() => {
+                          const clientByIdMap = new Map(clients.map((cl) => [cl.id, cl]));
+                          const validSelectedClients = selectedClientIds.map((id) => clientByIdMap.get(id)).filter(Boolean);
+                          const filteredIds = filteredClients.map((cl) => cl.id).filter(Boolean);
+                          const selectedFilteredCount = filteredIds.filter((id) => selectedClientIds.includes(id)).length;
+                          const allFilteredSelected = filteredIds.length > 0 && selectedFilteredCount === filteredIds.length;
+                          const directSelectedCount = validSelectedClients.filter((cl) => !resolveClientMappedAstroId(cl) && !cl.astrologerReferralCode).length;
+                          const mappedSelectedCount = validSelectedClients.length - directSelectedCount;
+
+                          return (
+                            <>
+                              {validSelectedClients.length > 0 && (
+                                <div className="mb-3 p-3 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/45 border border-indigo-200 dark:border-indigo-800/70 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
+                                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold">
+                                      <Users className="w-3.5 h-3.5" />
+                                      <span>{validSelectedClients.length} {tr('Selected', 'தேர்வு')}</span>
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-indigo-900 dark:text-indigo-200">
+                                      {directSelectedCount > 0 && `${directSelectedCount} ${tr('Direct', 'நேரடி')}`}
+                                      {directSelectedCount > 0 && mappedSelectedCount > 0 && ' • '}
+                                      {mappedSelectedCount > 0 && `${mappedSelectedCount} ${tr('Assigned', 'இணைக்கப்பட்டவை')}`}
+                                    </span>
+                                    {!allFilteredSelected && filteredIds.length > validSelectedClients.length && (
                                       <button
                                         type="button"
-                                        onClick={resetClientFilters}
-                                        className="mt-2 px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:underline cursor-pointer"
+                                        onClick={() => setSelectedClientIds(Array.from(new Set([...selectedClientIds, ...filteredIds])))}
+                                        className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
                                       >
-                                        {tr('Clear all filters', 'வடிகட்டிகளை நீக்கு')}
+                                        {tr(`Select all ${filteredIds.length} filtered`, `வடிகட்டிய ${filteredIds.length} அனைத்தையும் தேர்வு செய்`)}
                                       </button>
                                     )}
-                                  </td>
-                                </tr>
-                              ) : filteredClients.map((c) => {
-                                const cats = getCats(c);
-                                const engName = toEnglishName(c.name);
-                                const engFather = c.fatherName ? toEnglishName(c.fatherName) : '-';
-                                const engMother = c.motherName ? toEnglishName(c.motherName) : '-';
-                                const displayClientId = c.clientCode || c.id || '—';
-                                const planName = c.subscriptionPlanName || '';
-                                const isPlanExpired = Boolean(c.subscriptionExpiresAt && new Date(c.subscriptionExpiresAt).getTime() < Date.now());
-                                return (
-                                  <tr key={c.id} className="hover:bg-amber-50/40 dark:hover:bg-stone-800/70">
-                                    <td className="py-2.5 px-2.5 whitespace-nowrap">
-                                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border border-slate-200 dark:border-stone-700">
-                                        {displayClientId}
-                                      </span>
-                                    </td>
-                                    <td
-                                      className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100 notranslate"
-                                      data-no-translate="true"
-                                      translate="no"
-                                      title={c.name !== engName ? `${engName} (${c.name})` : engName}
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => openBulkAssignModal(validSelectedClients)}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
                                     >
-                                      {engName}
-                                    </td>
-                                    <td className="py-2.5 px-2.5">
-                                      <div className="flex flex-wrap gap-1">
-                                        {cats.includes('horoscope') && (
-                                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50">
-                                            {tr('Horoscope', 'ஜாதகம்')}
-                                          </span>
-                                        )}
-                                        {cats.includes('matchmaking') && (
-                                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50">
-                                            {tr('Match Making', 'திருமணப் பொருத்தம்')}
-                                          </span>
-                                        )}
-                                      </div>
-                                    </td>
-                                    <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">
-                                      {c.mobile || <span className="text-slate-400 font-sans font-normal">—</span>}
-                                    </td>
-                                    <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 notranslate" data-no-translate="true" translate="no">
-                                      {engFather} / {engMother}
-                                    </td>
-                                    <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300 whitespace-nowrap">{formatDobDDMMYYYY(c.dob)} @ {formatTime12Hour(c.dobTime)}</td>
-                                    <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{c.dobPlace}</td>
-                                    <td className="py-2.5 px-2.5">
-                                      {c.astrologerReferralCode ? (
-                                        <span className="text-indigo-700 dark:text-indigo-400 font-bold bg-indigo-50 dark:bg-indigo-950/35 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800/50 text-[10px] whitespace-nowrap">
-                                          {c.astrologerReferralCode}
-                                        </span>
-                                      ) : (
-                                        <span className="text-slate-400">Direct</span>
-                                      )}
-                                    </td>
-                                    <td className="py-2.5 px-2.5 whitespace-nowrap">
-                                      {planName ? (
-                                        <div className="flex flex-col gap-0.5">
-                                          <span className={`inline-flex items-center gap-1 w-fit text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                            isPlanExpired
-                                              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                          }`}>
-                                            👑 {planName}{isPlanExpired ? ` (${tr('Expired', 'காலாவதி')})` : ''}
-                                          </span>
-                                          {c.subscriptionExpiresAt && (
-                                            <span className="text-[9px] text-slate-500 dark:text-stone-400 font-medium pl-1">
-                                              {tr('Exp', 'முடிவு')}: {formatDobDDMMYYYY(c.subscriptionExpiresAt)}
-                                            </span>
+                                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                                      <span>{tr('Assign / Reassign Selected', 'தேர்வு செய்தவர்களை ஜோதிடருக்கு இணை / மாற்று')}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedClientIds([])}
+                                      className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-stone-900 hover:bg-slate-100 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-200 border border-slate-300 dark:border-stone-700 text-xs font-bold cursor-pointer"
+                                    >
+                                      {tr('Clear', 'அழி')}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs">
+                                  <thead>
+                                    <tr className="border-b border-slate-200 dark:border-stone-700 text-slate-500 dark:text-stone-400 font-semibold">
+                                      <th className="py-2 pl-2.5 pr-1.5 w-8">
+                                        <input
+                                          type="checkbox"
+                                          aria-label={tr('Select all filtered clients', 'அனைத்து வாடிக்கையாளர்களையும் தேர்வு செய்')}
+                                          checked={allFilteredSelected}
+                                          ref={(el) => {
+                                            if (el) el.indeterminate = selectedFilteredCount > 0 && !allFilteredSelected;
+                                          }}
+                                          onChange={(e) => {
+                                            if (e.target.checked) {
+                                              setSelectedClientIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+                                            } else {
+                                              const filteredSet = new Set(filteredIds);
+                                              setSelectedClientIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+                                            }
+                                          }}
+                                          className="w-3.5 h-3.5 rounded accent-indigo-600 cursor-pointer align-middle"
+                                        />
+                                      </th>
+                                      <th className="py-2 px-2.5 whitespace-nowrap">{tr('Client ID', 'வாடிக்கையாளர் எண்')}</th>
+                                      <th className="py-2 px-2.5">{tr('Name', 'பெயர்')}</th>
+                                      <th className="py-2 px-2.5">{tr('Category', 'வகை')}</th>
+                                      <th className="py-2 px-2.5">{tr('Mobile', 'மொபைல்')}</th>
+                                      <th className="py-2 px-2.5">{tr('Parents', 'பெற்றோர்')}</th>
+                                      <th className="py-2 px-2.5 whitespace-nowrap">{tr('Birth Date & Time', 'பிறந்த தேதி & நேரம்')}</th>
+                                      <th className="py-2 px-2.5">{tr('Birth Place', 'பிறந்த இடம்')}</th>
+                                      <th className="py-2 px-2.5">{tr('Astrologer / Referral', 'ஜோதிடர் / பரிந்துரை')}</th>
+                                      <th className="py-2 px-2.5 whitespace-nowrap">{tr('Plan Activated', 'செயலில் உள்ள திட்டம்')}</th>
+                                      <th className="py-2 px-2.5 text-right">{tr('Action', 'செயல்')}</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
+                                    {filteredClients.length === 0 ? (
+                                      <tr>
+                                        <td colSpan="11" className="py-8 text-center text-slate-400 font-medium">
+                                          <div>{tr('No registered clients match the active search/filters.', 'தேர்வு செய்த வடிகட்டிகளுக்கு பொருந்தும் வாடிக்கையாளர்கள் இல்லை.')}</div>
+                                          {activeFilterCount > 0 && (
+                                            <button
+                                              type="button"
+                                              onClick={resetClientFilters}
+                                              className="mt-2 px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:underline cursor-pointer"
+                                            >
+                                              {tr('Clear all filters', 'வடிகட்டிகளை நீக்கு')}
+                                            </button>
                                           )}
-                                        </div>
-                                      ) : (
-                                        <span className="text-[10px] text-slate-400 dark:text-stone-500 font-medium">
-                                          {tr('No Active Plan', 'திட்டம் இல்லை')}
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="py-2.5 px-2.5 text-right">
-                                      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                                        <button
-                                          onClick={() => handleInspectClient(c.id || c.clientCode || c.mobile, c)}
-                                          className="bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-500 hover:text-slate-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
+                                        </td>
+                                      </tr>
+                                    ) : filteredClients.map((c) => {
+                                      const cats = getCats(c);
+                                      const engName = toEnglishName(c.name);
+                                      const engFather = c.fatherName ? toEnglishName(c.fatherName) : '-';
+                                      const engMother = c.motherName ? toEnglishName(c.motherName) : '-';
+                                      const displayClientId = c.clientCode || c.id || '—';
+                                      const planName = c.subscriptionPlanName || '';
+                                      const isPlanExpired = Boolean(c.subscriptionExpiresAt && new Date(c.subscriptionExpiresAt).getTime() < Date.now());
+                                      const isChecked = selectedClientIds.includes(c.id);
+                                      const mappedAstroId = resolveClientMappedAstroId(c);
+                                      const mappedAstroObj = mappedAstroId ? astrologers.find((a) => a.id === mappedAstroId) : null;
+                                      const mappedAstroName = mappedAstroObj
+                                        ? toEnglishName(mappedAstroObj.name)
+                                        : c.assignedAstrologerName
+                                          ? toEnglishName(c.assignedAstrologerName)
+                                          : (c.astrologerReferralCode ? astroNameByRef.get(String(c.astrologerReferralCode).toUpperCase()) || '' : '');
+                                      const isAssigned = Boolean(mappedAstroId || c.astrologerReferralCode);
+
+                                      return (
+                                        <tr
+                                          key={c.id}
+                                          className={isChecked
+                                            ? 'bg-indigo-50/70 dark:bg-indigo-950/30 hover:bg-indigo-50 dark:hover:bg-indigo-950/45'
+                                            : 'hover:bg-amber-50/40 dark:hover:bg-stone-800/70'}
                                         >
-                                          {tr('Inspect Profile', 'விவரம் பார்')}
-                                        </button>
-                                        {isSuperAdmin && (
-                                          <button
-                                            type="button"
-                                            onClick={() => setPlanAssignTarget({ user: c, role: 'client' })}
-                                            className="bg-emerald-50 dark:bg-emerald-950/35 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
-                                            title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
+                                          <td className="py-2.5 pl-2.5 pr-1.5">
+                                            <input
+                                              type="checkbox"
+                                              aria-label={`Select ${engName}`}
+                                              checked={isChecked}
+                                              onChange={() => toggleSelectClientId(c.id)}
+                                              className="w-3.5 h-3.5 rounded accent-indigo-600 cursor-pointer align-middle"
+                                            />
+                                          </td>
+                                          <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                            <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border border-slate-200 dark:border-stone-700">
+                                              {displayClientId}
+                                            </span>
+                                          </td>
+                                          <td
+                                            className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-stone-100 notranslate"
+                                            data-no-translate="true"
+                                            translate="no"
+                                            title={c.name !== engName ? `${engName} (${c.name})` : engName}
                                           >
-                                            👑 {tr('Plan', 'திட்டம்')}
-                                          </button>
-                                        )}
-                                        {isSuperAdmin && (
-                                          <button
-                                            onClick={() => handleDeleteClient(c.id || c.mobile, engName)}
-                                            className="bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700/60 text-xs px-2 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
-                                            title={tr('Delete Client', 'வாடிக்கையாளரை நீக்கு')}
-                                          >
-                                            {tr('Delete', 'நீக்கு')}
-                                          </button>
-                                        )}
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
+                                            {engName}
+                                          </td>
+                                          <td className="py-2.5 px-2.5">
+                                            <div className="flex flex-wrap gap-1">
+                                              {cats.includes('horoscope') && (
+                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50">
+                                                  {tr('Horoscope', 'ஜாதகம்')}
+                                                </span>
+                                              )}
+                                              {cats.includes('matchmaking') && (
+                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50">
+                                                  {tr('Match Making', 'திருமணப் பொருத்தம்')}
+                                                </span>
+                                              )}
+                                            </div>
+                                          </td>
+                                          <td className="py-2.5 px-2.5 font-mono text-amber-800 dark:text-amber-300 font-bold">
+                                            {c.mobile || <span className="text-slate-400 font-sans font-normal">—</span>}
+                                          </td>
+                                          <td className="py-2.5 px-2.5 text-slate-600 dark:text-stone-400 notranslate" data-no-translate="true" translate="no">
+                                            {engFather} / {engMother}
+                                          </td>
+                                          <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300 whitespace-nowrap">{formatDobDDMMYYYY(c.dob)} @ {formatTime12Hour(c.dobTime)}</td>
+                                          <td className="py-2.5 px-2.5 text-slate-700 dark:text-stone-300">{c.dobPlace}</td>
+                                          <td className="py-2.5 px-2.5">
+                                            {isAssigned ? (
+                                              <div className="flex flex-col gap-0.5">
+                                                <span className="w-fit text-indigo-700 dark:text-indigo-300 font-bold bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800/50 text-[10px] whitespace-nowrap">
+                                                  {c.astrologerReferralCode || mappedAstroObj?.referralCode || tr('Mapped', 'இணைப்பு')}
+                                                </span>
+                                                {mappedAstroName && (
+                                                  <span className="text-[10px] font-semibold text-slate-700 dark:text-stone-300 truncate max-w-[140px]" title={mappedAstroName}>
+                                                    {mappedAstroName}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            ) : (
+                                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-stone-800 text-slate-500 dark:text-stone-400 border border-slate-200 dark:border-stone-700">
+                                                {tr('Direct', 'நேரடி')}
+                                              </span>
+                                            )}
+                                          </td>
+                                          <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                            {planName ? (
+                                              <div className="flex flex-col gap-0.5">
+                                                <span className={`inline-flex items-center gap-1 w-fit text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                                  isPlanExpired
+                                                    ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                                    : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                                }`}>
+                                                  👑 {planName}{isPlanExpired ? ` (${tr('Expired', 'காலாவதி')})` : ''}
+                                                </span>
+                                                {c.subscriptionExpiresAt && (
+                                                  <span className="text-[9px] text-slate-500 dark:text-stone-400 font-medium pl-1">
+                                                    {tr('Exp', 'முடிவு')}: {formatDobDDMMYYYY(c.subscriptionExpiresAt)}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            ) : (
+                                              <span className="text-[10px] text-slate-400 dark:text-stone-500 font-medium">
+                                                {tr('No Active Plan', 'திட்டம் இல்லை')}
+                                              </span>
+                                            )}
+                                          </td>
+                                          <td className="py-2.5 px-2.5 text-right">
+                                            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                              <button
+                                                type="button"
+                                                onClick={() => openSingleAssignModal(c)}
+                                                className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                                                  isAssigned
+                                                    ? 'bg-violet-50 dark:bg-violet-950/35 hover:bg-violet-600 hover:text-white text-violet-700 dark:text-violet-300 border-violet-300 dark:border-violet-700/60'
+                                                    : 'bg-indigo-50 dark:bg-indigo-950/35 hover:bg-indigo-600 hover:text-white text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700/60'
+                                                }`}
+                                                title={isAssigned
+                                                  ? tr('Reassign client to another astrologer or Direct', 'வேறு ஜோதிடருக்கு மாற்று அல்லது நேரடி ஆக்கு')
+                                                  : tr('Assign direct client to an astrologer', 'நேரடி வாடிக்கையாளரை ஜோதிடருக்கு இணை')}
+                                              >
+                                                <ArrowLeftRight className="w-3 h-3" />
+                                                <span>{isAssigned ? tr('Reassign', 'மாற்று') : tr('Assign', 'இணை')}</span>
+                                              </button>
+                                              <button
+                                                onClick={() => handleInspectClient(c.id || c.clientCode || c.mobile, c)}
+                                                className="bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-500 hover:text-slate-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
+                                              >
+                                                {tr('Inspect Profile', 'விவரம் பார்')}
+                                              </button>
+                                              {isSuperAdmin && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setPlanAssignTarget({ user: c, role: 'client' })}
+                                                  className="bg-emerald-50 dark:bg-emerald-950/35 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
+                                                  title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
+                                                >
+                                                  👑 {tr('Plan', 'திட்டம்')}
+                                                </button>
+                                              )}
+                                              {isSuperAdmin && (
+                                                <button
+                                                  onClick={() => handleDeleteClient(c.id || c.mobile, engName)}
+                                                  className="bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700/60 text-xs px-2 py-1 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
+                                                  title={tr('Delete Client', 'வாடிக்கையாளரை நீக்கு')}
+                                                >
+                                                  {tr('Delete', 'நீக்கு')}
+                                                </button>
+                                              )}
+                                            </div>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </>
                     );
                   })()}
@@ -4473,6 +4746,337 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
               }}
             />
           )}
+
+          {/* MODAL: ASSIGN / REASSIGN CLIENT(S) TO ASTROLOGER (Admin & Super Admin) */}
+          {assignModalState && (() => {
+            const isBulk = assignModalState.mode === 'bulk';
+            const singleClient = !isBulk ? assignModalState.client : null;
+            const currentSingleAstroId = singleClient ? (resolveClientMappedAstroId(singleClient) || 'direct') : null;
+            const currentSingleAstroObj = currentSingleAstroId && currentSingleAstroId !== 'direct'
+              ? astrologers.find((a) => a.id === currentSingleAstroId)
+              : null;
+            const searchQ = assignAstroSearch.trim().toLowerCase();
+            const sortedFilteredAstros = astrologers
+              .slice()
+              .sort((a, b) => toEnglishName(a.name).localeCompare(toEnglishName(b.name)))
+              .filter((a) => {
+                if (!searchQ) return true;
+                const hay = `${a.name || ''} ${toEnglishName(a.name)} ${a.referralCode || ''} ${a.mobile || ''} ${a.city || ''} ${a.state || ''} ${a.contactPerson || ''}`.toLowerCase();
+                return hay.includes(searchQ);
+              });
+
+            const bulkDirectCount = isBulk
+              ? assignModalState.clients.filter((cl) => !resolveClientMappedAstroId(cl) && !cl.astrologerReferralCode).length
+              : 0;
+            const bulkAssignedCount = isBulk ? assignModalState.clients.length - bulkDirectCount : 0;
+            const isUnchangedSingle = !isBulk && assignTargetAstroId === currentSingleAstroId;
+            const targetAstroPreview = assignTargetAstroId && assignTargetAstroId !== 'direct'
+              ? astrologers.find((a) => a.id === assignTargetAstroId)
+              : null;
+
+            return (
+              <div
+                className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+                onClick={() => { if (!assignSubmitting) setAssignModalState(null); }}
+              >
+                <div
+                  className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden text-xs"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Modal Header */}
+                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-stone-800 bg-gradient-to-r from-indigo-50 via-violet-50 to-amber-50/70 dark:from-indigo-950/50 dark:via-violet-950/40 dark:to-stone-900 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <ArrowLeftRight className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-black text-slate-900 dark:text-stone-100 text-sm truncate">
+                          {isBulk
+                            ? tr(`Bulk Assign / Reassign (${assignModalState.clients.length} Clients)`, `மொத்த ஜோதிடர் இணைப்பு (${assignModalState.clients.length} வாடிக்கையாளர்கள்)`)
+                            : currentSingleAstroId === 'direct'
+                              ? tr('Assign Client to Astrologer', 'வாடிக்கையாளரை ஜோதிடருக்கு இணை')
+                              : tr('Reassign Client Astrologer', 'வாடிக்கையாளரின் ஜோதிடரை மாற்று')}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-stone-400">
+                          {tr('Select an astrologer from the list below or move back to Direct.', 'கீழே உள்ள பட்டியலிலிருந்து ஜோதிடரைத் தேர்ந்தெடுக்கவும் அல்லது நேரடி ஆக்கவும்.')}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={assignSubmitting}
+                      onClick={() => setAssignModalState(null)}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-stone-400 dark:hover:text-stone-100 hover:bg-white/70 dark:hover:bg-stone-800 cursor-pointer"
+                      aria-label="Close modal"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Modal Body */}
+                  <div className="p-5 space-y-4 max-h-[78vh] overflow-y-auto">
+                    {assignModalError && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                        <span>{assignModalError}</span>
+                      </div>
+                    )}
+
+                    {/* Target Client(s) Summary */}
+                    {isBulk ? (
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-800 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-slate-800 dark:text-stone-200">
+                            {tr('Selected Clients:', 'தேர்வு செய்த வாடிக்கையாளர்கள்:')} {assignModalState.clients.length}
+                          </span>
+                          <div className="flex items-center gap-1.5 text-[10.5px] font-bold">
+                            {bulkDirectCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-stone-800 text-slate-700 dark:text-stone-300">
+                                {bulkDirectCount} {tr('Direct', 'நேரடி')}
+                              </span>
+                            )}
+                            {bulkAssignedCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300">
+                                {bulkAssignedCount} {tr('Already Mapped', 'இணைக்கப்பட்டவை')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
+                          {assignModalState.clients.slice(0, 12).map((cl) => (
+                            <span
+                              key={cl.id}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 text-[10.5px] font-semibold text-slate-700 dark:text-stone-200"
+                            >
+                              <span>{toEnglishName(cl.name)}</span>
+                              <span className="text-[9.5px] font-mono text-slate-400">
+                                ({cl.astrologerReferralCode || 'Direct'})
+                              </span>
+                            </span>
+                          ))}
+                          {assignModalState.clients.length > 12 && (
+                            <span className="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-[10.5px] font-bold">
+                              +{assignModalState.clients.length - 12} {tr('more', 'மேலும்')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="font-black text-slate-900 dark:text-stone-100 text-sm">
+                            {toEnglishName(singleClient.name)}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-stone-400 font-mono">
+                            {singleClient.clientCode || singleClient.id} {singleClient.mobile ? `• ${singleClient.mobile}` : ''}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="block text-[9.5px] font-bold uppercase text-slate-400">
+                            {tr('Currently Mapped To', 'தற்போதைய ஜோதிடர்')}
+                          </span>
+                          {currentSingleAstroObj ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 font-bold text-[11px]">
+                              <span>{toEnglishName(currentSingleAstroObj.name)}</span>
+                              {currentSingleAstroObj.referralCode && (
+                                <span className="font-mono text-[10px]">({currentSingleAstroObj.referralCode})</span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-stone-800 text-slate-700 dark:text-stone-300 font-bold text-[11px]">
+                              {tr('Direct (No Astrologer)', 'நேரடி (ஜோதிடர் இல்லை)')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Searchable Select-from-List Astrologer Picker */}
+                    <div className="space-y-2">
+                      <label className="block font-bold text-slate-700 dark:text-stone-200">
+                        {tr('Select Target Astrologer (Select from List)', 'இலக்கு ஜோதிடரைப் பட்டியலிலிருந்து தேர்ந்தெடுக்கவும்')} *
+                      </label>
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={assignAstroSearch}
+                          onChange={(e) => setAssignAstroSearch(e.target.value)}
+                          placeholder={tr('Search astrologer by name, referral code, city, mobile...', 'ஜோதிடர் பெயர், குறியீடு, நகரம், மொபைல் தேடவும்...')}
+                          className="w-full pl-8 pr-8 py-2 rounded-xl border border-slate-300 dark:border-stone-700 bg-slate-50 dark:bg-[#1A1513] text-slate-900 dark:text-stone-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                        />
+                        {assignAstroSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setAssignAstroSearch('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="border border-slate-200 dark:border-stone-700 rounded-xl overflow-hidden bg-white dark:bg-[#181311]">
+                        <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800">
+                          {/* Option 0: Unassign -> Direct */}
+                          {(!searchQ || 'direct unassign no astrologer'.includes(searchQ)) && (
+                            <button
+                              type="button"
+                              onClick={() => setAssignTargetAstroId('direct')}
+                              className={`w-full px-3 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                assignTargetAstroId === 'direct'
+                                  ? 'bg-amber-50 dark:bg-amber-950/40'
+                                  : 'hover:bg-slate-50 dark:hover:bg-stone-900/70'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                  assignTargetAstroId === 'direct'
+                                    ? 'border-amber-600 bg-amber-600 text-white'
+                                    : 'border-slate-300 dark:border-stone-600'
+                                }`}>
+                                  {assignTargetAstroId === 'direct' && <Check className="w-2.5 h-2.5" />}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-900 dark:text-stone-100">
+                                    {tr('Direct — Unassign (No Astrologer)', 'நேரடி — ஜோதிடர் நீக்கு')}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500 dark:text-stone-400">
+                                    {tr('Removes astrologer mapping & uses official Astrojit default letterhead', 'ஜோதிடர் இணைப்பை நீக்கி Astrojit இயல்புநிலை லெட்டர்ஹெட்டைப் பயன்படுத்தும்')}
+                                  </div>
+                                </div>
+                              </div>
+                              {!isBulk && currentSingleAstroId === 'direct' && (
+                                <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-200 dark:bg-stone-800 text-slate-600 dark:text-stone-300 shrink-0">
+                                  {tr('Current', 'தற்போதைய')}
+                                </span>
+                              )}
+                            </button>
+                          )}
+
+                          {/* Registered Astrologers List */}
+                          {sortedFilteredAstros.length === 0 ? (
+                            <div className="py-6 px-3 text-center text-slate-400">
+                              {tr('No astrologers match your search.', 'தேடலுக்கு பொருந்தும் ஜோதிடர்கள் இல்லை.')}
+                            </div>
+                          ) : sortedFilteredAstros.map((astro) => {
+                            const isPicked = assignTargetAstroId === astro.id;
+                            const isCurrent = !isBulk && currentSingleAstroId === astro.id;
+                            return (
+                              <button
+                                key={astro.id}
+                                type="button"
+                                onClick={() => setAssignTargetAstroId(astro.id)}
+                                className={`w-full px-3 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  isPicked
+                                    ? 'bg-indigo-50 dark:bg-indigo-950/45'
+                                    : 'hover:bg-slate-50 dark:hover:bg-stone-900/70'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                    isPicked
+                                      ? 'border-indigo-600 bg-indigo-600 text-white'
+                                      : 'border-slate-300 dark:border-stone-600'
+                                  }`}>
+                                    {isPicked && <Check className="w-2.5 h-2.5" />}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="font-bold text-slate-900 dark:text-stone-100 truncate">
+                                        {toEnglishName(astro.name)}
+                                      </span>
+                                      {astro.referralCode && (
+                                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300">
+                                          {astro.referralCode}
+                                        </span>
+                                      )}
+                                      {isCurrent && (
+                                        <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+                                          {tr('Current', 'தற்போதைய')}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[10px] text-slate-500 dark:text-stone-400 truncate">
+                                      {[astro.city, astro.state, astro.mobile].filter(Boolean).join(' • ') || tr('Registered Astrologer', 'பதிவு பெற்ற ஜோதிடர்')}
+                                    </div>
+                                  </div>
+                                </div>
+                                <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 text-[10px] font-bold shrink-0">
+                                  {astro.referredClientsCount ?? 0} {tr('clients', 'வாடிக்கையாளர்')}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Optional Assignment Reason / Audit Note */}
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-stone-300 mb-1">
+                        {tr('Assignment Note / Reason (Optional — Saved to Activity Logs)', 'காரணம் / குறிப்பு (விருப்பம் — செயல்பாட்டு பதிவில் சேமிக்கப்படும்)')}
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={250}
+                        value={assignNote}
+                        onChange={(e) => setAssignNote(e.target.value)}
+                        placeholder={tr('e.g. Regional reassignment / Client consultation transfer', 'எ.கா: பகுதி வாரியான மாற்றம் / ஆலோசனை மாற்றம்')}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-stone-700 bg-slate-50 dark:bg-[#1A1513] text-slate-900 dark:text-stone-100 text-xs"
+                      />
+                    </div>
+
+                    {/* Preview Impact Banner */}
+                    {assignTargetAstroId && !isUnchangedSingle && (
+                      <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 text-[11px] text-emerald-900 dark:text-emerald-200 font-medium">
+                        {assignTargetAstroId === 'direct'
+                          ? tr(
+                              `Will unassign ${isBulk ? `${assignModalState.clients.length} client(s)` : toEnglishName(singleClient.name)} back to Direct (Astrojit default letterhead).`,
+                              `${isBulk ? `${assignModalState.clients.length} வாடிக்கையாளர்கள்` : toEnglishName(singleClient.name)} நேரடி வாடிக்கையாளராக மாற்றப்படுவார்.`
+                            )
+                          : tr(
+                              `Will map ${isBulk ? `${assignModalState.clients.length} client(s)` : toEnglishName(singleClient.name)} → ${toEnglishName(targetAstroPreview?.name || '')}${targetAstroPreview?.referralCode ? ` (${targetAstroPreview.referralCode})` : ''}. Their portal list, search & print letterhead will sync immediately.`,
+                              `${isBulk ? `${assignModalState.clients.length} வாடிக்கையாளர்கள்` : toEnglishName(singleClient.name)} → ${toEnglishName(targetAstroPreview?.name || '')} உடன் உடனடியாக இணைக்கப்படுவார்.`
+                            )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Modal Footer */}
+                  <div className="px-5 py-3.5 border-t border-slate-200 dark:border-stone-800 bg-slate-50/80 dark:bg-stone-900/60 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={assignSubmitting}
+                      onClick={() => setAssignModalState(null)}
+                      className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-slate-700 dark:text-stone-200 font-bold cursor-pointer"
+                    >
+                      {tr('Cancel', 'ரத்து')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={assignSubmitting || !assignTargetAstroId || isUnchangedSingle}
+                      onClick={handleSubmitClientAssignment}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                      <span>
+                        {assignSubmitting
+                          ? tr('Saving...', 'சேமிக்கிறது...')
+                          : isBulk
+                            ? tr(`Apply to ${assignModalState.clients.length} Clients`, `${assignModalState.clients.length} வாடிக்கையாளர்களுக்குப் பயன்படுத்து`)
+                            : assignTargetAstroId === 'direct'
+                              ? tr('Move to Direct', 'நேரடி ஆக்கு')
+                              : currentSingleAstroId === 'direct'
+                                ? tr('Confirm Assign', 'இணைப்பை உறுதிசெய்')
+                                : tr('Confirm Reassign', 'மாற்றத்தை உறுதிசெய்')}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
         </Suspense>
       )}

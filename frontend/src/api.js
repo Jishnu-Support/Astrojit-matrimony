@@ -205,6 +205,10 @@ export const API = {
   deleteCompanyAdmin: (id) => apiRequest(`/company/admins/${id}`, 'DELETE'),
   getCompanyClients: () => apiRequest('/company/clients', 'GET'),
   createCompanyClient: (data) => apiRequest('/company/clients', 'POST', data),
+  assignCompanyClientAstrologer: (clientId, data) =>
+    apiRequest(`/company/clients/${encodeURIComponent(clientId)}/assign-astrologer`, 'PATCH', data),
+  bulkAssignCompanyClientsAstrologer: (data) =>
+    apiRequest('/company/clients/bulk-assign-astrologer', 'POST', data),
   deleteCompanyClient: (id) => apiRequest(`/company/clients/${id}`, 'DELETE'),
   purgeAllCompanyData: () => apiRequest('/company/purge-all-data', 'POST'),
   getCompanyAstrologers: () => apiRequest('/company/astrologers', 'GET'),
