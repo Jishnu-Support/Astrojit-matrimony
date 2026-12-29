@@ -6601,6 +6601,12 @@ app.post('/api/matrimony/check-compatibility', (req, res) => {
       shashtashtagamAnalysis: kundliMatch.shashtashtagamAnalysis || null,
       guruAnalysis: kundliMatch.guruAnalysis || null,
       chandranAnalysis: kundliMatch.chandranAnalysis || null,
+      puthrasthanamAnalysis: kundliMatch.puthrasthanamAnalysis || null,
+      pakshaAnalysis: kundliMatch.pakshaAnalysis || null,
+      marsVenusAnalysis: kundliMatch.marsVenusAnalysis || null,
+      matchingNakshatrasAnalysis: kundliMatch.matchingNakshatrasAnalysis || null,
+      gujaDashaAnalysis: kundliMatch.gujaDashaAnalysis || null,
+      fullMatchReport: kundliMatch,
       overallVerdict,
       overallColor,
     });

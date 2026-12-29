@@ -23,9 +23,15 @@ const ProfileModal = lazyWithRetry(() => import('./components/ProfileModal'));
 const SettingsModal = lazyWithRetry(() => import('./components/SettingsModal'));
 
 const PageLoader = () => (
-  <div className="min-h-[50vh] flex flex-col items-center justify-center py-12 text-amber-800 dark:text-amber-400">
-    <Logo size="md" showTagline={false} className="animate-pulse mb-2" />
-    <span className="text-xs font-bold tracking-wider uppercase">Loading...</span>
+  <div className="min-h-[50vh] flex flex-col items-center justify-center py-12 px-6 text-[#0A1C3E] dark:text-amber-300">
+    <div className="rounded-2xl bg-white px-5 py-3 shadow-sm dark:shadow-lg ring-1 ring-amber-200/70 dark:ring-amber-400/30 mb-3">
+      <img
+        src="/astrojit-loading-banner.webp?v=4"
+        alt="Astrojit — Astrology • Consultation • Guidance"
+        className="w-[min(70vw,240px)] h-auto object-contain animate-pulse"
+      />
+    </div>
+    <span className="text-[11px] font-bold tracking-[0.16em] uppercase opacity-80">Loading...</span>
   </div>
 );
 
@@ -194,11 +200,23 @@ function AppContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FBF8F1] dark:bg-transparent relative flex flex-col items-center justify-center text-slate-700 dark:text-slate-300">
+      <div className="min-h-screen bg-white dark:bg-[#030816] relative flex flex-col items-center justify-center p-6 text-[#0A1C3E] dark:text-amber-300">
         <DarkSkyBackdrop />
         <div className="relative z-10 flex flex-col items-center">
-          <Logo size="lg" showTagline={false} className="animate-pulse mb-3" />
-          <p className="text-xs text-amber-800 dark:text-amber-400 font-bold tracking-wider uppercase">Loading Astrojit...</p>
+          <div className="rounded-3xl bg-white px-6 py-4 dark:shadow-2xl dark:ring-1 dark:ring-amber-400/35 mb-5">
+            <img
+              src="/astrojit-loading-banner.webp?v=4"
+              alt="Astrojit — Astrology • Consultation • Guidance"
+              className="w-[min(84vw,360px)] h-auto object-contain"
+              loading="eager"
+            />
+          </div>
+          <div className="w-[168px] h-[3px] rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden mb-3">
+            <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#0A1C3E] via-[#D4A017] to-[#0A1C3E] dark:from-amber-400 dark:via-yellow-200 dark:to-amber-400 animate-pulse" />
+          </div>
+          <p className="text-[11px] font-bold tracking-[0.16em] uppercase text-[#0A1C3E]/80 dark:text-amber-300/90">
+            Loading Astrojit...
+          </p>
         </div>
       </div>
     );

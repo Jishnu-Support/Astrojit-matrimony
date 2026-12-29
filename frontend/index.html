@@ -18,14 +18,16 @@
     <link rel="canonical" href="https://astrojit.co.in/" />
 
     <!-- PWA & Mobile App Meta -->
-    <meta name="theme-color" content="#7A1A22" />
+    <meta name="theme-color" content="#0A1C3E" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Astrojit" />
-    <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" type="image/webp" href="/astrojit-emblem.webp" />
-    <link rel="apple-touch-icon" href="/astrojit-emblem.png" />
+    <link rel="manifest" href="/manifest.json?v=4" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=4" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4" />
+    <link rel="shortcut icon" href="/favicon.ico?v=4" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4" />
 
     <!-- Open Graph / WhatsApp / Facebook Link Preview -->
     <meta property="og:type" content="website" />
@@ -36,8 +38,8 @@
       property="og:description"
       content="Live Thirukanitha Daily Panchangam, D1–D60 Horoscopes, Branded A4 &amp; Booklet PDF Print, Marriage Match Making, Muhurtham, Numerology, Medical Astrology &amp; Google Meet Consultations."
     />
-    <meta property="og:image" content="https://astrojit.co.in/astrojit-horizontal.png" />
-    <meta property="og:image:alt" content="Astrojit Vedic Astrology Platform" />
+    <meta property="og:image" content="https://astrojit.co.in/astrojit-loading-banner.png" />
+    <meta property="og:image:alt" content="Astrojit — Astrology • Consultation • Guidance" />
     <meta property="og:locale" content="en_IN" />
 
     <!-- Twitter / X Card -->
@@ -47,7 +49,7 @@
       name="twitter:description"
       content="Complete Thirukanitha Horoscope, Marriage Match Making, Daily Panchangam, Muhurtham, Numerology &amp; Google Meet Consultations in 6 Indian languages."
     />
-    <meta name="twitter:image" content="https://astrojit.co.in/astrojit-horizontal.png" />
+    <meta name="twitter:image" content="https://astrojit.co.in/astrojit-loading-banner.png" />
 
     <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">
@@ -70,9 +72,22 @@
   </head>
   <body class="bg-[#FBF8F1] text-slate-800 min-h-screen">
     <div id="root">
-      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#FBF8F1;color:#7A1A22;font-family:system-ui,sans-serif;">
-        <img src="/astrojit-emblem.webp" alt="AstroJit" style="width:56px;height:56px;margin-bottom:10px;opacity:0.9;" />
-        <div style="font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;">Loading Astrojit...</div>
+      <style>
+        @keyframes aj-splash-slide {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(250%); }
+        }
+      </style>
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#FFFFFF;color:#0A1C3E;font-family:system-ui,-apple-system,sans-serif;">
+        <img
+          src="/astrojit-loading-banner.webp?v=4"
+          alt="Astrojit — Astrology • Consultation • Guidance"
+          style="width:min(84vw,360px);height:auto;object-fit:contain;margin-bottom:20px;"
+        />
+        <div style="width:168px;height:3px;border-radius:999px;background:#E5E7EB;overflow:hidden;margin-bottom:12px;">
+          <div style="width:45%;height:100%;border-radius:999px;background:linear-gradient(90deg,#0A1C3E,#D4A017,#0A1C3E);animation:aj-splash-slide 1.25s ease-in-out infinite;"></div>
+        </div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#0A1C3E;opacity:0.78;">Loading Astrojit...</div>
       </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>

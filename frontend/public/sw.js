@@ -1,6 +1,14 @@
 // Astrojit Lightweight PWA Service Worker (Safe static icon/manifest caching only; never blocks page navigation or Vite chunks)
-const CACHE_NAME = 'astrojit-pwa-v3';
-const PRECACHE_URLS = ['/manifest.json', '/astrojit-emblem.webp', '/astrojit-emblem.png'];
+const CACHE_NAME = 'astrojit-pwa-v4';
+const PRECACHE_URLS = [
+  '/manifest.json?v=4',
+  '/pwa-icon-192.png?v=4',
+  '/pwa-icon-512.png?v=4',
+  '/pwa-icon-maskable-192.png?v=4',
+  '/pwa-icon-maskable-512.png?v=4',
+  '/apple-touch-icon.png?v=4',
+  '/astrojit-loading-banner.webp?v=4',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

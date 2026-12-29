@@ -14,6 +14,7 @@ import { lookupCoordinates } from '../data/geoCoordinates';
 import { NAK_TO_RASIS } from '../utils/nakshatraRasiMap';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import MarriageBiodataModal from './MarriageBiodataModal';
+import MatrimonyFullComparisonModal from './MatrimonyFullComparisonModal';
 import AdBannerSlot from './AdBannerSlot';
 import AstrologerConsultationModal from './AstrologerConsultationModal';
 import GlobalCitySearchInput from './GlobalCitySearchInput';
@@ -1126,6 +1127,8 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
       loading: true,
       result: null,
       candidate: girl,
+      boyProfile: boy,
+      girlProfile: girl,
     });
 
     try {
@@ -1143,6 +1146,8 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
         loading: false,
         result: data,
         candidate: girl,
+        boyProfile: enrichedBoy,
+        girlProfile: enrichedGirl,
       });
     } catch (err) {
       console.error('Two-profile compatibility error:', err);
@@ -1211,16 +1216,19 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
       return;
     }
 
+    const boy = isCandidateBride ? myProfile : candidate;
+    const girl = isCandidateBride ? candidate : myProfile;
+
     setCompatibilityModal({
       isOpen: true,
       loading: true,
       result: null,
       candidate,
+      boyProfile: boy,
+      girlProfile: girl,
     });
 
     try {
-      const boy = isCandidateBride ? myProfile : candidate;
-      const girl = isCandidateBride ? candidate : myProfile;
       const enrichedBoy = enrichProfileForMatch(boy);
       const enrichedGirl = enrichProfileForMatch(girl);
 
@@ -1236,6 +1244,8 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
         loading: false,
         result: data,
         candidate,
+        boyProfile: enrichedBoy,
+        girlProfile: enrichedGirl,
       });
     } catch (err) {
       console.error('Compatibility error:', err);
@@ -4761,336 +4771,41 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
       })()}
 
       {/* ========================================================================= */}
-      {/* MODAL: LIVE VEDIC COMPATIBILITY MODAL (36 GUNAS & 10 PORUTHAMS) */}
+      {/* MODAL: FULL MATRIMONY COMPARISON & 14-REPORT VEDIC MATCH SUITE            */}
       {/* ========================================================================= */}
-      {compatibilityModal.isOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#1E1815] border border-rose-200 dark:border-rose-800/50 rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-            {/* Modal Header */}
-            <div className="bg-gradient-to-r from-rose-600 via-pink-600 to-amber-600 text-white p-5 relative">
-              <button
-                onClick={() => setCompatibilityModal(prev => ({ ...prev, isOpen: false }))}
-                className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-widest bg-white/20 px-2.5 py-0.5 rounded-full">
-                  {tr('AUTHENTIC THIRUKANITHA HOROSCOPE MATCH', 'திருக்கணித முறைப்படி துல்லிய ஜாதகப் பொருத்தம்', 'ತಿರುಕಣಿತ ನಿಖರ ಜಾತಕ ಹೊಂದಾಣಿಕೆ', 'थिरुकणिता सटीक कुंडली मिलान')}
-                </span>
-              </div>
-              <h3 className="text-xl font-black mt-1">
-                {tr('Vedic Kundli & 10 Poruthams Compatibility', 'அஷ்டகூட 36 குணங்கள் & 10 பொருத்தங்கள் ஆய்வு', 'ವೈದಿಕ ಜಾತಕ ಮತ್ತು 10 ಹೊಂದಾಣಿಕೆಗಳ ವಿಶ್ಲೇಷಣೆ', 'वैदिक कुंडली एवं 10 पोरुथम मिलान')}
-              </h3>
-              <p className="text-xs text-rose-50 mt-1">
-                {tr(
-                  'Deep astrological mutual alignment based on Thirukanitha ephemeris and Maharishi Parashara rules.',
-                  'திருக்கணிதப் பஞ்சாங்கம் மற்றும் பராசர முனிவர் விதிகளின்படி கணிக்கப்பட்ட பொருத்தம்.',
-                  'ತಿರುಕಣಿತ ಪದ್ಧತಿಯಂತೆ ಗ್ರಹಗಳ ಹೊಂದಾಣಿಕೆ ವಿಶ್ಲೇಷಣೆ.',
-                  'थिरुकणिता पंचांग एवं पराशर सिद्धांत पर आधारित प्रामाणिक विश्लेषण।'
-                )}
-              </p>
-            </div>
-
-            {/* Modal Content */}
-            <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs text-slate-700 dark:text-stone-300">
-              {compatibilityModal.loading ? (
-                <div className="py-12 text-center space-y-3">
-                  <Sparkles className="w-10 h-10 text-rose-600 animate-spin mx-auto" />
-                  <p className="text-sm font-bold text-slate-800 dark:text-stone-200">
-                    {tr('Computing 36 Gunas Ashtakoota, 10 Tamil Poruthams & Chevvai Dosha...', '10 பொருத்தங்கள் மற்றும் 36 குணங்கள் கணக்கிடப்படுகின்றன...', '10 ಹೊಂದಾಣಿಕೆಗಳು ಮತ್ತು 36 ಗುಣಗಳನ್ನು ಲೆಕ್ಕಹಾಕಲಾಗುತ್ತಿದೆ...', '10 पोरुथम एवं 36 गुणों की गणना जारी है...')}
-                  </p>
-                </div>
-              ) : compatibilityModal.result ? (
-                <div className="space-y-4">
-                  {/* Candidates Comparison Ribbon */}
-                  <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-stone-900/70 border border-slate-200 dark:border-stone-700 rounded-2xl">
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-black uppercase text-indigo-700 dark:text-indigo-400 bg-indigo-100 dark:bg-indigo-900/45 px-2 py-0.5 rounded-full">
-                        {tr('Groom', 'மணமகன்', 'ವರ', 'वर')}
-                      </span>
-                      <h4 className="font-bold text-slate-900 dark:text-stone-100 text-sm mt-1">{compatibilityModal.result.boy.name}</h4>
-                      <p className="text-[11px] text-slate-600 dark:text-stone-400">
-                        {formatNakshatra(compatibilityModal.result.boy.nakshatra, lang)} • {formatRasi(compatibilityModal.result.boy.rasi, lang)}
-                      </p>
-                    </div>
-
-                    <div className="space-y-1 text-right">
-                      <span className="text-[10px] font-black uppercase text-pink-700 bg-pink-100 dark:bg-pink-900/40 px-2 py-0.5 rounded-full">
-                        {tr('Bride', 'மணமகள்', 'ವಧು', 'वधू')}
-                      </span>
-                      <h4 className="font-bold text-slate-900 dark:text-stone-100 text-sm mt-1">{compatibilityModal.result.girl.name}</h4>
-                      <p className="text-[11px] text-slate-600 dark:text-stone-400">
-                        {formatNakshatra(compatibilityModal.result.girl.nakshatra, lang)} • {formatRasi(compatibilityModal.result.girl.rasi, lang)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Overall Verdict Badge */}
-                  <div className={`p-4 rounded-2xl border text-center space-y-1 ${compatibilityModal.result.overallColor}`}>
-                    <span className="text-[10px] font-black uppercase tracking-widest">
-                      {tr('OVERALL ASTROLOGICAL VERDICT', 'ஒட்டுமொத்த ஜோதிடப் பொருத்த முடிவு', 'ಒಟ್ಟಾರೆ ಜ್ಯೋತಿಷ್ಯ ತೀರ್ಪು', 'समग्र ज्योतिषीय मिलान निर्णय')}
-                    </span>
-                    <h4 className="text-lg font-black">
-                      {lang === 'ta' && compatibilityModal.result.tamilPoruthams?.verdictTamil
-                        ? compatibilityModal.result.tamilPoruthams.verdictTamil
-                        : compatibilityModal.result.overallVerdict}
-                    </h4>
-                  </div>
-
-                  {/* Dual Score Badges */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3.5 bg-indigo-50 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800/50 rounded-2xl text-center space-y-1">
-                      <span className="text-[10px] font-bold uppercase text-indigo-900 dark:text-indigo-300">
-                        {tr('36 Gunas Ashtakoota', '36 குணங்கள் அஷ்டகூடம்', '36 ಗುಣಗಳ ಅಷ್ಟಕೂಟ', '36 गुण अष्टकूट')}
-                      </span>
-                      <div className="text-2xl font-black text-indigo-700 dark:text-indigo-400">
-                        {compatibilityModal.result.ashtakoota?.totalScore} / 36
-                      </div>
-                      <p className="text-[10px] text-indigo-800 dark:text-indigo-300 font-semibold">
-                        {compatibilityModal.result.ashtakoota?.percentage}% {tr('Compatibility', 'பொருத்தம்', 'ಹೊಂದಾಣಿಕೆ', 'समानता')}
-                      </p>
-                    </div>
-
-                    <div className="p-3.5 bg-pink-50 dark:bg-pink-950/30 border border-pink-200 rounded-2xl text-center space-y-1">
-                      <span className="text-[10px] font-bold uppercase text-pink-900">
-                        {tr('10 Vedic Poruthams', '10 வைதீகப் பொருத்தங்கள்', '10 ವೈದಿಕ ಹೊಂದಾಣಿಕೆಗಳು', '10 वैदिक पोरुथम')}
-                      </span>
-                      <div className="text-2xl font-black text-pink-700">
-                        {compatibilityModal.result.tamilPoruthams?.totalPoints} / {compatibilityModal.result.tamilPoruthams?.maxPossible}
-                      </div>
-                      <p className="text-[10px] text-pink-800 font-semibold">
-                        {lang === 'ta' ? compatibilityModal.result.tamilPoruthams?.verdictTamil : compatibilityModal.result.tamilPoruthams?.verdict}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Comprehensive Dosha Analysis Section (Chevvai + Rahu-Ketu + Dasa Sandhi + Rajju/Vedhai) */}
-                  <div className="space-y-2.5">
-                    <h4 className="font-bold text-slate-900 dark:text-stone-100 text-xs flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-amber-600" />
-                      {tr('Complete Dosha Analysis (Chevvai, Rahu-Ketu & Dasa Sandhi):', 'முழு தோஷ ஆய்வு (செவ்வாய், ராகு-கேது & தசா சந்தி):', 'ಸಂಪೂರ್ಣ ದೋಷ ವಿಶ್ಲೇಷಣೆ:', 'संपूर्ण दोष विश्लेषण:')}
-                    </h4>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                      {/* 1. Chevvai (Manglik) Dosha Card */}
-                      <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-2xl space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-extrabold text-amber-900 dark:text-amber-300">
-                            🔥 {tr('Chevvai (Mars) Dosha', 'செவ்வாய் தோஷம்')}
-                          </span>
-                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                            compatibilityModal.result.chevvaiDoshaMatch?.isCompatible !== false
-                              ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300'
-                              : 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300'
-                          }`}>
-                            {compatibilityModal.result.chevvaiDoshaMatch?.isCompatible !== false ? tr('Compatible', 'பொருத்தம்') : tr('Caution', 'கவனம்')}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-800 dark:text-stone-200 font-bold leading-snug">
-                          {lang === 'ta'
-                            ? compatibilityModal.result.chevvaiDoshaMatch?.verdictTamil
-                            : compatibilityModal.result.chevvaiDoshaMatch?.verdict}
-                        </p>
-                        <div className="grid grid-cols-2 gap-1.5 pt-1 text-[10px] text-slate-600 dark:text-stone-400">
-                          <div className="bg-white/70 dark:bg-stone-900/60 px-2 py-1 rounded-lg">
-                            <span className="font-bold block text-indigo-700 dark:text-indigo-300">{tr('Groom', 'மணமகன்')}:</span>
-                            <span>{lang === 'ta' ? (compatibilityModal.result.chevvaiDoshaMatch?.boyDosha?.verdictTamil || compatibilityModal.result.chevvaiDoshaMatch?.boyDosha?.doshaLevel) : (compatibilityModal.result.chevvaiDoshaMatch?.boyDosha?.verdict || compatibilityModal.result.chevvaiDoshaMatch?.boyDosha?.doshaLevel || 'Checked')}</span>
-                          </div>
-                          <div className="bg-white/70 dark:bg-stone-900/60 px-2 py-1 rounded-lg">
-                            <span className="font-bold block text-pink-700 dark:text-pink-300">{tr('Bride', 'மணமகள்')}:</span>
-                            <span>{lang === 'ta' ? (compatibilityModal.result.chevvaiDoshaMatch?.girlDosha?.verdictTamil || compatibilityModal.result.chevvaiDoshaMatch?.girlDosha?.doshaLevel) : (compatibilityModal.result.chevvaiDoshaMatch?.girlDosha?.verdict || compatibilityModal.result.chevvaiDoshaMatch?.girlDosha?.doshaLevel || 'Checked')}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 2. Rahu-Ketu Sarpa Dosha Card */}
-                      {compatibilityModal.result.rahuKetuAnalysis && (
-                        <div className="p-3 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/50 rounded-2xl space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-purple-900 dark:text-purple-300">
-                              🐍 {tr('Rahu–Ketu Sarpa Dosha', 'ராகு-கேது சர்ப்ப தோஷம்')}
-                            </span>
-                            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                              compatibilityModal.result.rahuKetuAnalysis.doshaSamyam?.isCompatible
-                                ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300'
-                                : 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300'
-                            }`}>
-                              {compatibilityModal.result.rahuKetuAnalysis.doshaSamyam?.isCompatible ? tr('Balanced', 'சமநிலை') : tr('Remedy Advised', 'பரிகாரம்')}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-800 dark:text-stone-200 font-bold leading-snug">
-                            {lang === 'ta'
-                              ? (compatibilityModal.result.rahuKetuAnalysis.doshaSamyam?.verdictTamil || compatibilityModal.result.rahuKetuAnalysis.doshaSamyam?.verdict)
-                              : compatibilityModal.result.rahuKetuAnalysis.doshaSamyam?.verdict}
-                          </p>
-                          {compatibilityModal.result.rahuKetuAnalysis.doshaSamyam?.summary && (
-                            <p className="text-[10px] text-slate-600 dark:text-stone-400 leading-snug">
-                              {compatibilityModal.result.rahuKetuAnalysis.doshaSamyam.summary}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {/* 3. Dasa Sandhi Analysis Card */}
-                      {compatibilityModal.result.dasaSandhiAnalysis && (
-                        <div className="p-3 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/50 rounded-2xl space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-sky-900 dark:text-sky-300">
-                              ⏳ {tr('Dasa Sandhi Check', 'தசா சந்தி ஆய்வு')}
-                            </span>
-                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/80 dark:bg-stone-900/70 text-sky-800 dark:text-sky-300">
-                              {lang === 'ta'
-                                ? (compatibilityModal.result.dasaSandhiAnalysis.statusLabelTa || compatibilityModal.result.dasaSandhiAnalysis.overallStatus)
-                                : (compatibilityModal.result.dasaSandhiAnalysis.statusLabelEn || compatibilityModal.result.dasaSandhiAnalysis.overallStatus)}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-slate-700 dark:text-stone-300 leading-snug">
-                            {lang === 'ta'
-                              ? (compatibilityModal.result.dasaSandhiAnalysis.verdictTa || compatibilityModal.result.dasaSandhiAnalysis.verdictEn)
-                              : compatibilityModal.result.dasaSandhiAnalysis.verdictEn}
-                          </p>
-                        </div>
-                      )}
-
-                      {/* 4. Rajju & Vedhai Critical Check Card */}
-                      {(compatibilityModal.result.tamilPoruthams?.rajjuAnalysis || compatibilityModal.result.tamilPoruthams?.vedhaAnalysis) && (
-                        <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-2xl space-y-1">
-                          <span className="font-extrabold text-rose-900 dark:text-rose-300 block">
-                            🛡️ {tr('Rajju & Vedhai Critical Check', 'ரஜ்ஜு & வேதை முக்கிய ஆய்வு')}
-                          </span>
-                          {compatibilityModal.result.tamilPoruthams?.rajjuAnalysis && (
-                            <p className="text-[10px] text-slate-700 dark:text-stone-300">
-                              <strong>{tr('Rajju:', 'ரஜ்ஜு:')}</strong>{' '}
-                              {typeof compatibilityModal.result.tamilPoruthams.rajjuAnalysis === 'string'
-                                ? compatibilityModal.result.tamilPoruthams.rajjuAnalysis
-                                : (compatibilityModal.result.tamilPoruthams.rajjuAnalysis.verdict || compatibilityModal.result.tamilPoruthams.rajjuAnalysis.status || 'Checked')}
-                            </p>
-                          )}
-                          {compatibilityModal.result.tamilPoruthams?.vedhaAnalysis && (
-                            <p className="text-[10px] text-slate-700 dark:text-stone-300">
-                              <strong>{tr('Vedhai:', 'வேதை:')}</strong>{' '}
-                              {typeof compatibilityModal.result.tamilPoruthams.vedhaAnalysis === 'string'
-                                ? compatibilityModal.result.tamilPoruthams.vedhaAnalysis
-                                : (compatibilityModal.result.tamilPoruthams.vedhaAnalysis.verdict || compatibilityModal.result.tamilPoruthams.vedhaAnalysis.status || 'Checked')}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 10 Poruthams Breakdown Table */}
-                  <div className="space-y-2">
-                    <h4 className="font-bold text-slate-900 dark:text-stone-100 text-xs">
-                      {tr('Primary 10 Poruthams Breakdown:', '10 முக்கியப் பொருத்தங்கள் விவரம்:', 'ಪ್ರಮುಖ 10 ಹೊಂದಾಣಿಕೆಗಳ ವಿವರ:', 'मुख्य 10 पोरुथम विवरण:')}
-                    </h4>
-                    <div className="border border-slate-200 dark:border-stone-700 rounded-2xl overflow-hidden">
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[340px] text-left text-[11px]">
-                        <thead className="bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 font-bold border-b border-slate-200 dark:border-stone-700">
-                          <tr>
-                            <th className="p-2">{tr('Porutham', 'பொருத்தம்', 'ಹೊಂದಾಣಿಕೆ', 'पोरुथम')}</th>
-                            <th className="p-2">{tr('Significance', 'முக்கியத்துவம்', 'ಮಹತ್ವ', 'महत्व')}</th>
-                            <th className="p-2 text-right">{tr('Status', 'நிலை', 'ಸ್ಥಿತಿ', 'स्थिति')}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                          {(compatibilityModal.result.tamilPoruthams?.poruthams || []).slice(0, 10).map((pt, idx) => {
-                            const statusStyle =
-                              pt.status === 'Uttamam'
-                                ? 'bg-emerald-100 dark:bg-emerald-900/45 text-emerald-800 dark:text-emerald-300'
-                                : pt.status === 'Madhyamam'
-                                ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300'
-                                : 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300';
-                            const sigText = lang === 'ta'
-                              ? (pt.significanceTamil || pt.rule || pt.significance || '—')
-                              : (pt.significance || '—');
-                            return (
-                              <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-stone-800">
-                                <td className="p-2 font-bold text-slate-800 dark:text-stone-200 whitespace-nowrap">
-                                  {lang === 'ta' ? (pt.nameTamil || pt.tamilName || pt.name) : pt.name}
-                                </td>
-                                <td className="p-2 text-slate-600 dark:text-stone-400 text-[10px]">
-                                  {sigText}
-                                </td>
-                                <td className="p-2 text-right whitespace-nowrap">
-                                  <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${statusStyle}`}>
-                                    {lang === 'ta' ? (pt.statusTamil || pt.status) : pt.status}
-                                  </span>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Ashtakoota 8-Koota (36 Gunas) Breakdown Table */}
-                  {(compatibilityModal.result.ashtakoota?.kootas || compatibilityModal.result.ashtakoota?.categories || []).length > 0 && (
-                    <div className="space-y-2">
-                      <h4 className="font-bold text-slate-900 dark:text-stone-100 text-xs">
-                        {tr('Ashtakoota 36-Guna Breakdown:', 'அஷ்டகூடம் 36 குணங்கள் விவரம்:', 'ಅಷ್ಟಕೂಟ 36 ಗುಣಗಳ ವಿವರ:', 'अष्टकूट 36 गुण विवरण:')}
-                      </h4>
-                      <div className="border border-slate-200 dark:border-stone-700 rounded-2xl overflow-hidden">
-                        <div className="overflow-x-auto">
-                          <table className="w-full min-w-[340px] text-left text-[11px]">
-                            <thead className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 font-bold border-b border-indigo-200/70 dark:border-indigo-800/50">
-                              <tr>
-                                <th className="p-2">{tr('Koota', 'கூடம்')}</th>
-                                <th className="p-2">{tr('Area', 'பிரிவு')}</th>
-                                <th className="p-2 text-right">{tr('Points', 'மதிப்பெண்')}</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
-                              {(compatibilityModal.result.ashtakoota?.kootas || compatibilityModal.result.ashtakoota?.categories || []).map((k, idx) => (
-                                <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-stone-800">
-                                  <td className="p-2 font-bold text-slate-800 dark:text-stone-200">{k.name || k.koota}</td>
-                                  <td className="p-2 text-slate-600 dark:text-stone-400 text-[10px]">{k.desc || k.description || k.area || k.significance || '—'}</td>
-                                  <td className="p-2 text-right font-black text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
-                                    {k.obtained ?? k.score ?? k.points ?? 0} / {k.total ?? k.maxScore ?? k.max ?? 0}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : null}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 bg-slate-50 dark:bg-stone-900/70 border-t border-slate-200 dark:border-stone-700 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2">
-              <button
-                onClick={() => {
-                  setConsultationModal({
-                    isOpen: true,
-                    candidate: compatibilityModal.candidate,
-                    result: compatibilityModal.result,
-                  });
-                }}
-                className="px-4 py-2.5 bg-gradient-to-r from-indigo-700 via-indigo-800 to-amber-700 hover:from-indigo-800 hover:to-amber-800 text-white font-black rounded-xl text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20 transition-all"
-              >
-                <span>🌟</span>
-                <span>{tr('Request Astrologer Review on this Alliance', 'ஜோதிடர் விரிவான ஆய்வு கோரல்', 'ಜ್ಯೋತಿಷಿ ವಿಮರ್ಶೆ ಕೋರಿ', 'ज्योतिषी समीक्षा का अनुरोध करें')}</span>
-              </button>
-
-              <button
-                onClick={() => setCompatibilityModal(prev => ({ ...prev, isOpen: false }))}
-                className="px-4 py-2 bg-slate-800 text-white font-bold rounded-xl text-xs cursor-pointer"
-              >
-                {tr('Close Report', 'அறிக்கையை மூடுக', 'ವರದಿ ಮುಚ್ಚಿ', 'रिपोर्ट बंद करें')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {compatibilityModal.isOpen && (() => {
+        const cand = compatibilityModal.candidate;
+        const candId = cand?.matrimonyId || cand?.id;
+        const isShortlistedNow = Boolean(
+          candId && shortlists.some((s) => (typeof s === 'string' ? s === candId : (s.profileId === candId || s.id === candId || s.matrimonyId === candId)))
+        );
+        const interestAlreadySent = Boolean(
+          candId && interests.some((i) => i.toProfileId === candId && (i.direction === 'sent' || i.fromUserId === user?.id))
+        );
+        return (
+          <MatrimonyFullComparisonModal
+            isOpen={compatibilityModal.isOpen}
+            loading={compatibilityModal.loading}
+            result={compatibilityModal.result}
+            boyProfile={compatibilityModal.boyProfile}
+            girlProfile={compatibilityModal.girlProfile}
+            candidate={cand}
+            isShortlisted={isShortlistedNow}
+            interestSent={interestAlreadySent}
+            onClose={() => setCompatibilityModal((prev) => ({ ...prev, isOpen: false }))}
+            onSendInterest={(prof) => handleSendInterest(prof?.matrimonyId || prof?.id)}
+            onToggleShortlist={(prof) => handleToggleShortlist(prof?.matrimonyId || prof?.id)}
+            onUnlockContact={(prof) => handleUnlockContact(prof)}
+            onBookConsultation={(prof, res) => {
+              setConsultationModal({
+                isOpen: true,
+                candidate: prof,
+                result: res,
+              });
+            }}
+          />
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* MODAL: ADD NEW FAMILY MEMBER MODAL */}
@@ -5399,7 +5114,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                 }`}
               >
                 <HeartHandshake className="w-4 h-4" />
-                <span>{tr('Match Poruthams & Dosha', 'பொருத்தம் & தோஷ ஆய்வு')}</span>
+                <span>{tr('Compare & Match Full Report', 'முழு ஒப்பீடு & பொருத்த ஆய்வு')}</span>
               </button>
               <button
                 type="button"
