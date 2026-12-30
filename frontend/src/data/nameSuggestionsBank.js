@@ -12,8 +12,10 @@ import {
   AUSPICIOUS_COMPOUNDS,
   analyzeChaldeanText,
   computeDobNumbers,
+  computeLoShuGrid,
+  getCompatibilityWithDob,
 } from '../utils/numerologyEngine.js';
-import { evaluateNumberWithAstro } from '../utils/astroNumerologyEngine.js';
+import { evaluateNumberWithAstro, matchNameToNakshatraSyllables } from '../utils/astroNumerologyEngine.js';
 
 export const CAUTION_COMPOUNDS = new Set([
   11, 12, 13, 16, 18, 22, 26, 28, 29, 35, 38, 43, 44, 48, 52, 58, 62, 68,
@@ -343,17 +345,161 @@ function isStrictlyAuspicious(res, hasDob) {
   return true;
 }
 
+function deterministicTieScore(seedStr = '', name = '') {
+  const input = `${seedStr}|${String(name || '').toLowerCase()}`;
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 800) / 100; // 0.00 .. 7.99 — breaks flat ties deterministically per native
+}
+
+function buildStrictTargetContext(dob = '', astroProfile = null, cleanBase = '') {
+  const dobInfo = computeDobNumbers(dob);
+  const loShu = dobInfo.valid ? computeLoShuGrid(dob) : null;
+  const missingSet = new Set(loShu?.missing || []);
+  const hasAstro = Boolean(astroProfile?.valid);
+  const astroAvoidSet = new Set(hasAstro ? (astroProfile.chartAvoidNums || []) : []);
+
+  let strictTargetNums = [];
+  let strictAllowedSet = null;
+  let dual96Nums = [];
+  let good82Nums = [];
+
+  if (dobInfo.valid) {
+    for (let n = 1; n <= 9; n++) {
+      const c = getCompatibilityWithDob(n, dobInfo);
+      if (c.score >= 96) dual96Nums.push(n);
+      if (c.score >= 80) good82Nums.push(n);
+    }
+    const byLoShu = (a, b) => (missingSet.has(b) ? 1 : 0) - (missingSet.has(a) ? 1 : 0);
+    dual96Nums.sort(byLoShu);
+    good82Nums.sort(byLoShu);
+  }
+
+  if (hasAstro) {
+    strictTargetNums = Array.isArray(astroProfile.strictTargetNums) && astroProfile.strictTargetNums.length > 0
+      ? [...astroProfile.strictTargetNums]
+      : (good82Nums.filter((n) => !astroAvoidSet.has(n)));
+    strictAllowedSet = new Set(strictTargetNums);
+  } else if (dobInfo.valid) {
+    strictTargetNums = dual96Nums.length > 0 ? dual96Nums : good82Nums;
+    strictAllowedSet = new Set(good82Nums);
+  }
+
+  const missingRemedyNums = strictTargetNums.filter((n) => missingSet.has(n));
+  const seedKey = [
+    dob || '',
+    dobInfo.birthNum || '',
+    dobInfo.lifePathNum || '',
+    hasAstro ? astroProfile.lagnaRasi : '',
+    hasAstro ? astroProfile.moonNak : '',
+    hasAstro ? astroProfile.moonPada : '',
+    hasAstro ? astroProfile.yogiNum : '',
+    cleanBase.toLowerCase(),
+  ].join('|');
+
+  return {
+    dobInfo,
+    missingSet,
+    hasAstro,
+    astroAvoidSet,
+    strictTargetNums,
+    strictAllowedSet,
+    dual96Set: new Set(dual96Nums),
+    good82Set: new Set(good82Nums),
+    missingRemedyNums,
+    seedKey,
+  };
+}
+
+function computeCandidateRankScore({
+  res,
+  isRoyalCompound,
+  withInitialRes,
+  astroCheck,
+  astroProfile,
+  nakMatch,
+  ctx,
+  sameStartBonus = 0,
+  name = '',
+  hasSpacePenalty = false,
+}) {
+  const dobScore = ctx.dobInfo.valid
+    ? (res.compat.score >= 96 ? 96 : res.compat.score >= 80 ? 68 : 40)
+    : 75;
+
+  let astroScoreWeight = 0;
+  let yogiBonus = 0;
+  let dashaBonus = 0;
+  if (ctx.hasAstro && astroProfile?.numberMatrix?.[res.single]) {
+    const entry = astroProfile.numberMatrix[res.single];
+    astroScoreWeight = Math.round((entry.astroScore || 0) * 0.65);
+    if (astroProfile.yogiNum === res.single) yogiBonus = 18;
+    if (astroProfile.mdNum === res.single) dashaBonus = 10;
+    else if (astroProfile.bhNum === res.single) dashaBonus = 5;
+  } else if (astroCheck?.tier === 'double_match') {
+    astroScoreWeight = 22;
+  }
+
+  const nakBonus = nakMatch?.matchType === 'pada' ? 24 : nakMatch?.matchType === 'star' ? 10 : 0;
+  const loShuBonus = ctx.missingSet.has(res.single) ? 12 : 0;
+  const royalBonus = isRoyalCompound ? 14 : 3;
+  let initBonus = 0;
+  if (withInitialRes) {
+    if (CAUTION_COMPOUNDS.has(withInitialRes.compound)) initBonus = -12;
+    else if (withInitialRes.compat.score >= 80 && (!ctx.hasAstro || !ctx.astroAvoidSet.has(withInitialRes.single))) initBonus = 10;
+  }
+  const tie = deterministicTieScore(ctx.seedKey, name);
+
+  return dobScore
+    + astroScoreWeight
+    + yogiBonus
+    + dashaBonus
+    + nakBonus
+    + loShuBonus
+    + royalBonus
+    + initBonus
+    + sameStartBonus
+    + tie
+    - (hasSpacePenalty ? 2 : 0);
+}
+
+function pickTopBalanced(sortedList, limit = 3) {
+  if (sortedList.length <= limit) return sortedList;
+  const picked = [];
+  const usedSingles = new Set();
+  for (const item of sortedList) {
+    if (picked.length >= limit) break;
+    if (!usedSingles.has(item.single)) {
+      picked.push(item);
+      usedSingles.add(item.single);
+    }
+  }
+  if (picked.length < limit) {
+    const pickedNames = new Set(picked.map((x) => x.name.toLowerCase()));
+    for (const item of sortedList) {
+      if (picked.length >= limit) break;
+      if (!pickedNames.has(item.name.toLowerCase())) {
+        picked.push(item);
+        pickedNames.add(item.name.toLowerCase());
+      }
+    }
+  }
+  return picked;
+}
+
 /**
  * Generate ONLY meaningful, pronounceable spelling corrections & dignified prefix/suffix combos.
- * Strictly filters out Caution compounds and <80% Unfavorable/Friction matches!
+ * Strictly filters out Caution compounds, <80% DOB friction, and Horoscope Avoid numbers.
  */
-export function generateMeaningfulSpellingFixes(rawName = '', dob = '', gender = 'all', system = 'chaldean', initial = '', astroProfile = null) {
+export function generateMeaningfulSpellingFixes(rawName = '', dob = '', gender = 'male', system = 'chaldean', initial = '', astroProfile = null) {
   const trimmed = String(rawName || '').trim();
   if (!trimmed || trimmed.length < 2) return [];
 
-  const dobInfo = computeDobNumbers(dob);
-  const hasAstro = Boolean(astroProfile?.valid);
-  const astroAvoidSet = new Set(hasAstro ? (astroProfile.chartAvoidNums || []) : []);
+  const normGender = gender === 'female' ? 'female' : gender === 'male' ? 'male' : 'all';
+  const ctx = buildStrictTargetContext(dob, astroProfile, trimmed);
   const words = trimmed.split(/\s+/);
   const primary = words[0];
   const rest = words.slice(1).join(' ');
@@ -400,13 +546,11 @@ export function generateMeaningfulSpellingFixes(rawName = '', dob = '', gender =
       if (primary[0] && primary[0] === primary[0].toUpperCase() && nextWord[0]) {
         nextWord = nextWord[0].toUpperCase() + nextWord.slice(1);
       }
-      // Avoid ending in raw double consonant unless natural (ll/nn/ss)
       if (/([^lns])\1$/i.test(nextWord)) continue;
       pushCand(`${nextWord}${suffix}`, enNote, taNote);
     }
   }
 
-  // Gentle trailing 'h' only when word ends in a/i/u (e.g. Meera -> Meerah? Wait - natural for Sara->Sarah, Tara->Tarah, Nila->Nilah)
   if (/[aiu]$/i.test(primary) && !/h$/i.test(primary)) {
     pushCand(`${primary}h${suffix}`, 'Graceful silent-H harmonic lift', 'அமைதியான H எழுத்து சமநிலை');
   }
@@ -414,7 +558,7 @@ export function generateMeaningfulSpellingFixes(rawName = '', dob = '', gender =
     pushCand(`${primary}a${suffix}`, 'Auspicious vowel extension', 'சுப உயிரெழுத்து நீட்டிப்பு');
   }
 
-  // 2. Respectful Vedic Prefix & Second-Name Combos (keeps original spelling 100% intact!)
+  // 2. Respectful Vedic Prefix & Second-Name Combos (strictly gender-matched!)
   const combos = [
     [`Sri ${trimmed}`, 'Auspicious Vedic prefix (preserves exact spelling)', 'சுப "ஸ்ரீ" முன்னொட்டு (அசல் பெயர் மாறாமல்)'],
     [`Sree ${trimmed}`, 'Lakshmi vibration prefix (preserves exact spelling)', 'சுப "ஸ்ரீ" முன்னொட்டு (அசல் பெயர் மாறாமல்)'],
@@ -422,14 +566,14 @@ export function generateMeaningfulSpellingFixes(rawName = '', dob = '', gender =
     [`${trimmed} Sri`, 'Auspicious Sri harmonic suffix', 'சுப "ஸ்ரீ" பின்னொட்டு'],
     [`${trimmed} Sree`, 'Prosperous Sree harmonic suffix', 'வளமான "ஸ்ரீ" பின்னொட்டு'],
   ];
-  if (gender !== 'male') {
+  if (normGender !== 'male') {
     combos.push(
       [`${trimmed} Devi`, 'Dignified classical female suffix', 'மங்களகரமான "தேவி" பின்னொட்டு'],
       [`${trimmed} Priya`, 'Graceful female harmonic suffix', 'இனிய "பிரியா" பின்னொட்டு'],
       [`${trimmed} Shree`, 'Abundance & grace suffix', 'செல்வ வள "ஸ்ரீ" பின்னொட்டு'],
     );
   }
-  if (gender !== 'female') {
+  if (normGender !== 'female') {
     combos.push(
       [`${trimmed} Raj`, 'Royal leadership harmonic suffix', 'தலைமைப் பண்பு "ராஜ்" பின்னொட்டு'],
       [`${trimmed} Dev`, 'Divine masculine harmonic suffix', 'தெய்வீக "தேவ்" பின்னொட்டு'],
@@ -438,94 +582,157 @@ export function generateMeaningfulSpellingFixes(rawName = '', dob = '', gender =
   }
 
   for (const [comboName, enNote, taNote] of combos) {
-    // Only add combos if user didn't already include that word
     if (trimmed.toLowerCase().includes(comboName.replace(trimmed, '').trim().toLowerCase())) continue;
     pushCand(comboName, enNote, taNote);
   }
 
-  const evaluated = [];
+  const strictEvaluated = [];
+  const fallbackEvaluated = [];
   for (const item of candidateList) {
     const res = analyzeChaldeanText(item.name, dob, system);
-    if (!isStrictlyAuspicious(res, dobInfo.valid)) continue;
-    if (hasAstro && astroAvoidSet.has(res.single)) continue;
+    if (!isStrictlyAuspicious(res, ctx.dobInfo.valid)) continue;
+    if (ctx.hasAstro && ctx.astroAvoidSet.has(res.single)) continue;
+
     const isRoyalCompound = AUSPICIOUS_COMPOUNDS.has(res.compound);
     const withInitialRes = iniClean ? analyzeChaldeanText(`${iniClean} ${item.name}`, dob, system) : null;
-    const initBonus = withInitialRes && !CAUTION_COMPOUNDS.has(withInitialRes.compound) && withInitialRes.compat.score >= 80 ? 8 : 0;
-    const astroCheck = hasAstro ? evaluateNumberWithAstro(res.single, res.compat, astroProfile) : null;
-    const astroBonus = astroCheck?.tier === 'double_match' ? 18 : astroCheck?.tier === 'astro_strong' ? 10 : astroCheck?.tier === 'supportive' ? 6 : 0;
-    evaluated.push({
+    const astroCheck = ctx.hasAstro ? evaluateNumberWithAstro(res.single, res.compat, astroProfile) : null;
+    const nakMatch = ctx.hasAstro ? matchNameToNakshatraSyllables(item.name, astroProfile) : null;
+    const fillsLoShu = ctx.missingSet.has(res.single);
+
+    const record = {
       ...item,
       style: 'spelling',
-      gender: gender === 'all' ? 'unisex' : gender,
+      gender: normGender === 'all' ? 'unisex' : normGender,
       ...res,
       isRoyalCompound,
       withInitialRes,
       astroCheck,
-      rankScore: res.compat.score + (isRoyalCompound ? 16 : 4) + initBonus + astroBonus - (item.name.includes(' ') ? 2 : 0),
-    });
+      nakMatch,
+      fillsLoShu,
+      rankScore: computeCandidateRankScore({
+        res,
+        isRoyalCompound,
+        withInitialRes,
+        astroCheck,
+        astroProfile,
+        nakMatch,
+        ctx,
+        name: item.name,
+        hasSpacePenalty: item.name.includes(' '),
+      }),
+    };
+
+    if (!ctx.hasAstro || !ctx.strictAllowedSet || ctx.strictAllowedSet.size === 0 || ctx.strictAllowedSet.has(res.single)) {
+      strictEvaluated.push(record);
+    } else {
+      fallbackEvaluated.push(record);
+    }
   }
 
-  return evaluated.sort((a, b) => b.rankScore - a.rankScore).slice(0, 12);
+  const chosen = strictEvaluated.length > 0 ? strictEvaluated : fallbackEvaluated;
+  return chosen.sort((a, b) => b.rankScore - a.rankScore).slice(0, 12);
 }
 
 /**
  * Master 5-Category Auspicious Name Recommendation Engine.
- * Supports style filter ('all' | 'spelling' | 'tamil' | 'sanskrit' | 'stylish' | 'english'),
- * gender filter ('all' | 'male' | 'female'), optional starting-letter matching,
- * Chaldean/Pythagorean live scoring, With-Initial scoring, and Astro-Numerology (D1 Horoscope) ranking.
+ * Strictly follows Gender, DOB (Birth # + Life Path # + Lo Shu missing digits),
+ * and D1 Horoscope (Strict Double-Match planets, exact astroScore, Yogi, Running Dasha,
+ * and Janma Nakshatra Pada syllables) so every native gets genuinely personalized suggestions.
  */
 export function getMultiStyleNameRecommendations({
   baseName = '',
   dob = '',
   system = 'chaldean',
   style = 'all',
-  gender = 'all',
+  gender = 'male',
   matchStartLetter = false,
   initial = '',
   astroProfile = null,
 }) {
-  const dobInfo = computeDobNumbers(dob);
-  const hasAstro = Boolean(astroProfile?.valid);
-  const astroAvoidSet = new Set(hasAstro ? (astroProfile.chartAvoidNums || []) : []);
+  const normGender = gender === 'female' ? 'female' : gender === 'male' ? 'male' : 'all';
   const cleanBase = String(baseName || '').trim();
+  const baseFirstWord = cleanBase.split(/\s+/)[0]?.toLowerCase() || '';
   const baseFirstChar = cleanBase.match(/[A-Za-z]/)?.[0]?.toUpperCase() || '';
   const iniClean = String(initial || '').trim();
+  const ctx = buildStrictTargetContext(dob, astroProfile, cleanBase);
 
-  // 1. Meaningful Spelling Fixes (strictly auspicious + horoscope-filtered when synced)
+  // 1. Meaningful Spelling Fixes (strictly gender-matched + DOB & Horoscope filtered)
   const spellingFixes = cleanBase
-    ? generateMeaningfulSpellingFixes(cleanBase, dob, gender, system, iniClean, astroProfile)
+    ? generateMeaningfulSpellingFixes(cleanBase, dob, normGender, system, iniClean, astroProfile)
     : [];
 
-  // 2. Curated Multi-Style Bank (Tamil, Sanskrit, Stylish, English — strictly auspicious!)
+  // 2. Curated Multi-Style Bank (Tamil, Sanskrit, Stylish, English)
   const evaluatePool = (styleFilter) => {
-    const list = [];
+    const strictMatches = [];
+    const broaderMatches = [];
+
     for (const item of MULTI_STYLE_NAME_BANK) {
       if (styleFilter !== 'all' && item.style !== styleFilter) continue;
-      if (gender !== 'all' && item.gender !== gender) continue;
-      if (cleanBase && item.name.toLowerCase() === cleanBase.toLowerCase()) continue;
+      if (normGender !== 'all' && item.gender !== normGender) continue;
+      if (cleanBase && (item.name.toLowerCase() === cleanBase.toLowerCase() || (baseFirstWord && item.name.toLowerCase() === baseFirstWord))) continue;
       if (matchStartLetter && baseFirstChar && !item.name.toUpperCase().startsWith(baseFirstChar)) continue;
 
       const res = analyzeChaldeanText(item.name, dob, system);
-      if (!isStrictlyAuspicious(res, dobInfo.valid)) continue;
-      if (hasAstro && astroAvoidSet.has(res.single)) continue;
+      if (!isStrictlyAuspicious(res, ctx.dobInfo.valid)) continue;
+      if (ctx.hasAstro && ctx.astroAvoidSet.has(res.single)) continue;
 
       const isRoyalCompound = AUSPICIOUS_COMPOUNDS.has(res.compound);
       const sameStartBonus = baseFirstChar && item.name.toUpperCase().startsWith(baseFirstChar) ? 6 : 0;
       const withInitialRes = iniClean ? analyzeChaldeanText(`${iniClean} ${item.name}`, dob, system) : null;
-      const initBonus = withInitialRes && !CAUTION_COMPOUNDS.has(withInitialRes.compound) && withInitialRes.compat.score >= 80 ? 8 : 0;
-      const astroCheck = hasAstro ? evaluateNumberWithAstro(res.single, res.compat, astroProfile) : null;
-      const astroBonus = astroCheck?.tier === 'double_match' ? 18 : astroCheck?.tier === 'astro_strong' ? 10 : astroCheck?.tier === 'supportive' ? 6 : 0;
+      const astroCheck = ctx.hasAstro ? evaluateNumberWithAstro(res.single, res.compat, astroProfile) : null;
+      const nakMatch = ctx.hasAstro ? matchNameToNakshatraSyllables(item.name, astroProfile) : null;
+      const fillsLoShu = ctx.missingSet.has(res.single);
 
-      list.push({
+      const record = {
         ...item,
         ...res,
         isRoyalCompound,
         withInitialRes,
         astroCheck,
-        rankScore: res.compat.score + (isRoyalCompound ? 16 : 4) + sameStartBonus + initBonus + astroBonus,
-      });
+        nakMatch,
+        fillsLoShu,
+        rankScore: computeCandidateRankScore({
+          res,
+          isRoyalCompound,
+          withInitialRes,
+          astroCheck,
+          astroProfile,
+          nakMatch,
+          ctx,
+          sameStartBonus,
+          name: item.name,
+        }),
+      };
+
+      if (ctx.hasAstro) {
+        // Strict Horoscope Gate: MUST be in strictTargetNums (Double-Match power/supportive planets)
+        if (!ctx.strictAllowedSet || ctx.strictAllowedSet.size === 0 || ctx.strictAllowedSet.has(res.single)) {
+          strictMatches.push(record);
+        } else {
+          broaderMatches.push(record);
+        }
+      } else if (ctx.dobInfo.valid && ctx.dual96Set.size >= 2) {
+        // Strict DOB Dual-Harmony Gate: strongly prioritize 96% dual-friendly numbers
+        if (ctx.dual96Set.has(res.single)) {
+          strictMatches.push(record);
+        } else {
+          broaderMatches.push(record);
+        }
+      } else {
+        strictMatches.push(record);
+      }
     }
-    return list.sort((a, b) => b.rankScore - a.rankScore);
+
+    strictMatches.sort((a, b) => b.rankScore - a.rankScore);
+    broaderMatches.sort((a, b) => b.rankScore - a.rankScore);
+
+    if (ctx.hasAstro) {
+      return strictMatches.length > 0 ? strictMatches : broaderMatches;
+    }
+    if (strictMatches.length >= 3) {
+      return strictMatches;
+    }
+    return [...strictMatches, ...broaderMatches];
   };
 
   const tamilList = evaluatePool('tamil');
@@ -541,13 +748,12 @@ export function getMultiStyleNameRecommendations({
     english: englishList.length,
   };
 
-  // Balanced curated showcase — top 3 from each available category
   const pickedAll = [
     ...spellingFixes.slice(0, 3),
-    ...tamilList.slice(0, 3),
-    ...sanskritList.slice(0, 3),
-    ...stylishList.slice(0, 3),
-    ...englishList.slice(0, 3),
+    ...pickTopBalanced(tamilList, 3),
+    ...pickTopBalanced(sanskritList, 3),
+    ...pickTopBalanced(stylishList, 3),
+    ...pickTopBalanced(englishList, 3),
   ];
   const seenAll = new Set();
   const allBestItems = pickedAll.filter((it) => {
@@ -572,10 +778,30 @@ export function getMultiStyleNameRecommendations({
     items = allBestItems;
   }
 
+  const activeCriteria = {
+    gender: normGender,
+    dobValid: ctx.dobInfo.valid,
+    birthNum: ctx.dobInfo.birthNum || null,
+    lifePathNum: ctx.dobInfo.lifePathNum || null,
+    hasAstro: ctx.hasAstro,
+    lagnaEn: ctx.hasAstro ? astroProfile.lagnaEn : '',
+    lagnaTa: ctx.hasAstro ? astroProfile.lagnaTa : '',
+    yogiNum: ctx.hasAstro ? astroProfile.yogiNum : null,
+    yogiEn: ctx.hasAstro ? astroProfile.yogiEn : '',
+    yogiTa: ctx.hasAstro ? astroProfile.yogiTa : '',
+    nakshatraEn: ctx.hasAstro ? astroProfile.nakshatraEn : '',
+    nakshatraTa: ctx.hasAstro ? astroProfile.nakshatraTa : '',
+    padaSyllableEn: ctx.hasAstro ? astroProfile.padaSyllableEn : '',
+    padaSyllableTa: ctx.hasAstro ? astroProfile.padaSyllableTa : '',
+    targetNums: ctx.strictTargetNums,
+    missingRemedyNums: ctx.missingRemedyNums,
+  };
+
   return {
     items,
     counts: { ...counts, all: allBestItems.length },
     totalPoolCount: counts.spelling + counts.tamil + counts.sanskrit + counts.stylish + counts.english,
     baseFirstChar,
+    activeCriteria,
   };
 }

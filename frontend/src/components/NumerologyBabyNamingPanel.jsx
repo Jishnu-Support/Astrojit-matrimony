@@ -1015,25 +1015,11 @@ export default function NumerologyBabyNamingPanel({
                         : 'border-stone-200 dark:border-stone-700 hover:border-amber-400 dark:hover:border-amber-500 bg-[#FFFDF7] dark:bg-stone-900/60'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300 truncate">
-                          {s.name}
-                        </span>
-                        <span className={`px-1.5 py-0.5 rounded border text-[9px] font-black shrink-0 ${sm.badgeClass}`}>
-                          {isTa ? sm.ta : sm.en}
-                        </span>
-                        {s.gender && (
-                          <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
-                            s.gender === 'boy'
-                              ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
-                              : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                          }`}>
-                            {s.gender === 'boy' ? (isTa ? 'ஆண்' : 'Boy') : (isTa ? 'பெண்' : 'Girl')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <span data-no-translate="true" translate="no" className="notranslate font-black text-sm text-[#7A1A22] dark:text-amber-300 leading-snug break-words whitespace-normal">
+                        {s.name}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0 pt-0.5">
                         <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-bold ${TONE_BADGE[s.compat.tone]}`}>
                           {s.compound}/{s.single}{dob ? ` • ${s.compat.score}%` : ''}
                         </span>
@@ -1056,17 +1042,29 @@ export default function NumerologyBabyNamingPanel({
                         )}
                       </div>
                     </div>
-                    <div className="text-[11px] text-stone-600 dark:text-stone-400 flex items-center justify-between gap-1">
-                      <span className="truncate print:whitespace-normal print:overflow-visible print:text-clip">{isTa ? s.meaningTa : s.meaningEn}</span>
+                    <div className="text-[11px] text-stone-600 dark:text-stone-400 flex items-start justify-between gap-2">
+                      <span className="leading-snug break-words whitespace-normal">{isTa ? s.meaningTa : s.meaningEn}</span>
                       <span className="text-[10px] font-semibold text-stone-500 shrink-0">
                         {isTa ? s.planet?.ta : s.planet?.en}
                       </span>
                     </div>
-                    {s.astroCheck && AstroBadge && (
-                      <div className="pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                      <span className={`px-1.5 py-0.5 rounded border text-[9px] font-black shrink-0 ${sm.badgeClass}`}>
+                        {isTa ? sm.ta : sm.en}
+                      </span>
+                      {s.gender && (
+                        <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                          s.gender === 'boy'
+                            ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
+                            : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                        }`}>
+                          {s.gender === 'boy' ? (isTa ? 'ஆண்' : 'Boy') : (isTa ? 'பெண்' : 'Girl')}
+                        </span>
+                      )}
+                      {s.astroCheck && AstroBadge && (
                         <AstroBadge precomputed={s.astroCheck} isTa={isTa} compact />
-                      </div>
-                    )}
+                      )}
+                    </div>
                     {s.withInitialRes && (
                       <div className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 pt-0.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between">
                         <span>{isTa ? `${babyInitial.trim()} உடன்:` : `With ${babyInitial.trim()}:`}</span>

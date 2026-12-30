@@ -49,6 +49,117 @@ const SIGN_RULERS = [
   'jupiter', // 11 Pisces
 ];
 
+// Classical 27 Nakshatras x 4 Padas starting syllables (Namakshar)
+export const NAKSHATRA_PADA_SYLLABLES_EN = [
+  ['Chu', 'Che', 'Cho', 'La'],   // 0 Ashwini
+  ['Li', 'Lu', 'Le', 'Lo'],      // 1 Bharani
+  ['A', 'I', 'U', 'E'],          // 2 Krittika
+  ['O', 'Va', 'Vi', 'Vu'],       // 3 Rohini
+  ['Ve', 'Vo', 'Ka', 'Ki'],      // 4 Mrigashira
+  ['Ku', 'Gha', 'Ng', 'Chha'],   // 5 Ardra
+  ['Ke', 'Ko', 'Ha', 'Hi'],      // 6 Punarvasu
+  ['Hu', 'He', 'Ho', 'Da'],      // 7 Pushya
+  ['Di', 'Du', 'De', 'Do'],      // 8 Ashlesha
+  ['Ma', 'Mi', 'Mu', 'Me'],      // 9 Magha
+  ['Mo', 'Ta', 'Ti', 'Tu'],      // 10 Purva Phalguni
+  ['Te', 'To', 'Pa', 'Pi'],      // 11 Uttara Phalguni
+  ['Pu', 'Sha', 'Na', 'Tha'],    // 12 Hasta
+  ['Pe', 'Po', 'Ra', 'Ri'],      // 13 Chitra
+  ['Ru', 'Re', 'Ro', 'Ta'],      // 14 Swati
+  ['Ti', 'Tu', 'Te', 'To'],      // 15 Vishakha
+  ['Na', 'Ni', 'Nu', 'Ne'],      // 16 Anuradha
+  ['No', 'Ya', 'Yi', 'Yu'],      // 17 Jyeshtha
+  ['Ye', 'Yo', 'Bha', 'Bhi'],    // 18 Mula
+  ['Bhu', 'Dha', 'Pha', 'Dha'],  // 19 Purva Ashadha
+  ['Bhe', 'Bho', 'Ja', 'Ji'],    // 20 Uttara Ashadha
+  ['Ju', 'Je', 'Jo', 'Gha'],     // 21 Shravana
+  ['Ga', 'Gi', 'Gu', 'Ge'],      // 22 Dhanishta
+  ['Go', 'Sa', 'Si', 'Su'],      // 23 Shatabhisha
+  ['Se', 'So', 'Da', 'Di'],      // 24 Purva Bhadrapada
+  ['Du', 'Tha', 'Jha', 'Da'],    // 25 Uttara Bhadrapada
+  ['De', 'Do', 'Cha', 'Chi'],    // 26 Revati
+];
+
+export const NAKSHATRA_PADA_SYLLABLES_TA = [
+  ['சு', 'சே', 'சோ', 'லா'],
+  ['லி', 'லு', 'லே', 'லோ'],
+  ['அ', 'இ', 'உ', 'எ'],
+  ['ஓ', 'வா', 'வி', 'வு'],
+  ['வே', 'வோ', 'கா', 'கி'],
+  ['கு', 'க', 'ஞ', 'ச'],
+  ['கே', 'கோ', 'ஹா', 'ஹி'],
+  ['ஹு', 'ஹே', 'ஹோ', 'டா'],
+  ['டி', 'டு', 'டே', 'டோ'],
+  ['மா', 'மி', 'மு', 'மே'],
+  ['மோ', 'டா', 'டி', 'டு'],
+  ['டே', 'டோ', 'பா', 'பி'],
+  ['பு', 'ஷ', 'ண', 'ட'],
+  ['பே', 'போ', 'ரா', 'ரி'],
+  ['ரு', 'ரே', 'ரோ', 'தா'],
+  ['தி', 'து', 'தே', 'தோ'],
+  ['நா', 'நி', 'நு', 'நே'],
+  ['நோ', 'யா', 'யி', 'யு'],
+  ['யே', 'யோ', 'பா', 'பி'],
+  ['பு', 'தா', 'பா', 'டா'],
+  ['பே', 'போ', 'ஜா', 'ஜி'],
+  ['ஜு', 'ஜே', 'ஜோ', 'க'],
+  ['கா', 'கி', 'கு', 'கே'],
+  ['கோ', 'சா', 'சி', 'சு'],
+  ['சே', 'சோ', 'தா', 'தி'],
+  ['து', 'தா', 'ஜா', 'தா'],
+  ['தே', 'தோ', 'சா', 'சி'],
+];
+
+function buildSyllablePrefixes(syl = '') {
+  const s = String(syl || '').toLowerCase().trim();
+  if (!s) return [];
+  const out = new Set([s]);
+  if (s.startsWith('chh')) out.add('ch' + s.slice(3));
+  if (s.startsWith('ch')) out.add('c' + s.slice(2));
+  if (s.startsWith('sh')) out.add('s' + s.slice(2));
+  if (s.startsWith('bh')) out.add('b' + s.slice(2));
+  if (s.startsWith('dh')) out.add('d' + s.slice(2));
+  if (s.startsWith('th')) out.add('t' + s.slice(2));
+  if (s.startsWith('gh')) out.add('g' + s.slice(2));
+  if (s.startsWith('jh')) out.add('j' + s.slice(2));
+  if (s.startsWith('ph')) { out.add('p' + s.slice(2)); out.add('f' + s.slice(2)); }
+  if (s.startsWith('v')) out.add('w' + s.slice(1));
+  if (s === 'a') { out.add('aa'); }
+  if (s === 'i') { out.add('ee'); out.add('y'); }
+  if (s === 'u') { out.add('oo'); }
+  if (s.endsWith('i') && s.length >= 2) out.add(s.slice(0, -1) + 'ee');
+  if (s.endsWith('u') && s.length >= 2) out.add(s.slice(0, -1) + 'oo');
+  return [...out];
+}
+
+/**
+ * Check if a candidate name starts with the native's exact Birth Nakshatra Pada syllable (or star syllable).
+ */
+export function matchNameToNakshatraSyllables(rawName = '', astroProfile = null) {
+  if (!rawName || !astroProfile?.valid) return null;
+  const clean = String(rawName || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  if (!clean) return null;
+
+  const padaSylEn = astroProfile.padaSyllableEn || '';
+  const padaSylTa = astroProfile.padaSyllableTa || '';
+  if (padaSylEn) {
+    const prefixes = buildSyllablePrefixes(padaSylEn);
+    if (prefixes.some((p) => clean.startsWith(p))) {
+      return { matchType: 'pada', syllableEn: padaSylEn, syllableTa: padaSylTa };
+    }
+  }
+
+  const allEn = astroProfile.starSyllablesEn || [];
+  const allTa = astroProfile.starSyllablesTa || [];
+  for (let i = 0; i < allEn.length; i++) {
+    const prefixes = buildSyllablePrefixes(allEn[i]);
+    if (prefixes.some((p) => clean.startsWith(p))) {
+      return { matchType: 'star', syllableEn: allEn[i], syllableTa: allTa[i] || allEn[i] };
+    }
+  }
+  return null;
+}
+
 function normalizePlanetNameToId(raw = '') {
   const s = String(raw || '').toLowerCase().trim();
   if (!s) return null;
@@ -264,7 +375,7 @@ export function computeAstroNumerologyProfile({
 
     const doubleMatchNums = numberRows
       .filter((r) => r.isDoubleMatch)
-      .sort((a, b) => (b.astroScore + b.dobCompat.score) - (a.astroScore + a.dobCompat.score))
+      .sort((a, b) => (b.astroScore * 1.5 + b.dobCompat.score) - (a.astroScore * 1.5 + a.dobCompat.score))
       .map((r) => r.num);
 
     const astroPowerNums = numberRows
@@ -272,10 +383,23 @@ export function computeAstroNumerologyProfile({
       .sort((a, b) => b.astroScore - a.astroScore)
       .map((r) => r.num);
 
+    const astroSupportiveNums = numberRows
+      .filter((r) => r.astroStatus === 'power' || r.astroStatus === 'supportive')
+      .sort((a, b) => (b.astroScore * 1.5 + b.dobCompat.score) - (a.astroScore * 1.5 + a.dobCompat.score))
+      .map((r) => r.num);
+
     const chartAvoidNums = numberRows
       .filter((r) => r.astroStatus === 'avoid')
       .sort((a, b) => a.astroScore - b.astroScore)
       .map((r) => r.num);
+
+    const strictTargetNums = doubleMatchNums.length > 0 ? doubleMatchNums : astroSupportiveNums;
+    const strictModeTier = doubleMatchNums.length > 0 ? 'double_match' : 'astro_supportive';
+    const starSyllablesEn = NAKSHATRA_PADA_SYLLABLES_EN[moonNak] || [];
+    const starSyllablesTa = NAKSHATRA_PADA_SYLLABLES_TA[moonNak] || [];
+    const padaIdx = Math.max(0, Math.min(3, (Number(moonPada) || 1) - 1));
+    const padaSyllableEn = starSyllablesEn[padaIdx] || '';
+    const padaSyllableTa = starSyllablesTa[padaIdx] || '';
 
     return {
       valid: true,
@@ -288,8 +412,16 @@ export function computeAstroNumerologyProfile({
       moonRasi,
       moonRasiEn: RASHIS[moonRasi]?.en || '—',
       moonRasiTa: RASHIS[moonRasi]?.ta || '—',
+      moonNak,
+      moonPada,
+      nakshatraNameEn: NAKSHATRAS[moonNak]?.en || '—',
+      nakshatraNameTa: NAKSHATRAS[moonNak]?.ta || '—',
       nakshatraEn: `${NAKSHATRAS[moonNak]?.en || '—'} (Pada ${moonPada})`,
       nakshatraTa: `${NAKSHATRAS[moonNak]?.ta || '—'} (${moonPada}-ம் பாதம்)`,
+      padaSyllableEn,
+      padaSyllableTa,
+      starSyllablesEn,
+      starSyllablesTa,
       yogiNum: yogiId ? PLANET_ID_TO_NUM[yogiId] : null,
       yogiEn: yogiAvayogi.yogiEn || '—',
       yogiTa: yogiAvayogi.yogiTa || '—',
@@ -304,6 +436,9 @@ export function computeAstroNumerologyProfile({
       numberRows,
       doubleMatchNums,
       astroPowerNums,
+      astroSupportiveNums,
+      strictTargetNums,
+      strictModeTier,
       chartAvoidNums,
     };
   } catch {
