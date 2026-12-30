@@ -10,6 +10,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useLang } from '../i18n';
 import Logo from './Logo';
 import LegalPolicyModal from './LegalPolicyModal';
+import { prefetchModule } from '../utils/modulePrefetch';
 
 export default function Sidebar({
   isMobileOpen,
@@ -222,6 +223,9 @@ export default function Sidebar({
                   <button
                     key={mod.id}
                     onClick={() => handleModuleClick(mod)}
+                    onMouseEnter={() => prefetchModule(mod.id)}
+                    onFocus={() => prefetchModule(mod.id)}
+                    onTouchStart={() => prefetchModule(mod.id)}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold transition-all cursor-pointer relative group text-left ${
                       isSelected
                         ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/20'

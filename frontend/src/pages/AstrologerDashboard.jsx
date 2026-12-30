@@ -44,6 +44,7 @@ import { useLang } from '../i18n';
 import { API } from '../api';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { TabLoader } from '../components/ModuleLoader';
+import { prefetchModule } from '../utils/modulePrefetch';
 import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
 import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import { printElementById } from '../utils/printHelper';
@@ -115,15 +116,9 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
   const [internalTab, setInternalTab] = useState('panchangam');
   const activeTab = propTab || internalTab;
   const setActiveTab = (tab) => {
-    refreshCalculations();
     setInternalTab(tab);
     if (onTabChange) onTabChange(tab);
   };
-
-  // Re-run calculations whenever the active tab changes (e.g. shuffling between pagers/tabs)
-  useEffect(() => {
-    refreshCalculations();
-  }, [activeTab, refreshCalculations]);
 
   // Redirect to Subscription Plans whenever a locked feature requests an upgrade
   useEffect(() => {
@@ -1602,6 +1597,8 @@ Shubham Bhavatu! 🙏`;
         <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-100 dark:border-stone-800 overflow-x-auto touch-pan-x no-scrollbar whitespace-nowrap">
           <button
             onClick={() => setActiveTab('panchangam')}
+            onMouseEnter={() => prefetchModule('panchangam')}
+            onTouchStart={() => prefetchModule('panchangam')}
             className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'panchangam'
                 ? 'bg-amber-600 text-white shadow-xs'
@@ -1612,6 +1609,8 @@ Shubham Bhavatu! 🙏`;
           </button>
           <button
             onClick={() => setActiveTab('horoscope')}
+            onMouseEnter={() => prefetchModule('horoscope')}
+            onTouchStart={() => prefetchModule('horoscope')}
             className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'horoscope' || activeTab === 'thirukanitha' || activeTab === 'horoscope_pagers' || activeTab === 'pager'
                 ? 'bg-indigo-600 text-white shadow-xs'

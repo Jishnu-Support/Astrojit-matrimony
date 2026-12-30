@@ -13,6 +13,7 @@ import DawnSkyBackdrop from './components/DawnSkyBackdrop';
 import { API } from './api';
 import { isChunkLoadError, triggerStaleChunkReload, lazyWithRetry } from './utils/lazyWithRetry';
 import { PageLoader } from './components/ModuleLoader';
+import { startIdleModulePrefetch } from './utils/modulePrefetch';
 
 const loadRegister = () => import('./pages/Register');
 const loadClientDashboard = () => import('./pages/ClientDashboard');
@@ -72,6 +73,12 @@ function AppContent() {
     return window.location.hash.includes('matrimony') ? 'matrimony' : 'astrology';
   });
   const [matrimonyPublicEnabled, setMatrimonyPublicEnabled] = useState(false);
+
+  // Gently warm top sidebar modules in idle time once authenticated so switching tabs is instantaneous
+  useEffect(() => {
+    if (!user || !role) return;
+    startIdleModulePrefetch(role);
+  }, [user?.id, role]);
 
   // Reset auth view to login whenever the user logs out (manual or auto session timeout)
   useEffect(() => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import TabDisclaimer from './TabDisclaimer';
 import {
   Sparkles,
@@ -14,10 +14,15 @@ import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
 import { useClientBirth } from '../context/ClientBirthContext';
 import { API } from '../api';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { TabLoader } from './ModuleLoader';
 import ThirukanithaHoroscopeView from './ThirukanithaHoroscopeView';
 import BirthDetailsIntakeCard from './BirthDetailsIntakeCard';
-import HoroscopeA4PatrikaPrint from './HoroscopeA4PatrikaPrint';
-import HoroscopeMultiPagePrint from './HoroscopeMultiPagePrint';
+
+const loadA4PatrikaPrint = () => import('./HoroscopeA4PatrikaPrint');
+const loadMultiPagePrint = () => import('./HoroscopeMultiPagePrint');
+const HoroscopeA4PatrikaPrint = lazyWithRetry(loadA4PatrikaPrint);
+const HoroscopeMultiPagePrint = lazyWithRetry(loadMultiPagePrint);
 
 export default function HoroscopeHub({
   initialClient = null,
@@ -151,6 +156,8 @@ export default function HoroscopeHub({
             <button
               type="button"
               onClick={() => openPrintMode(printFormat)}
+              onMouseEnter={() => { loadA4PatrikaPrint().catch(() => {}); loadMultiPagePrint().catch(() => {}); }}
+              onTouchStart={() => { loadA4PatrikaPrint().catch(() => {}); loadMultiPagePrint().catch(() => {}); }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 horoscopeMode === 'print'
                   ? 'bg-gradient-to-r from-[#7A1A22] to-[#99222C] text-amber-100 shadow-sm'
@@ -324,20 +331,24 @@ export default function HoroscopeHub({
               </button>
             </div>
           ) : printFormat === 'onepage' ? (
-            <HoroscopeA4PatrikaPrint
-              key={`print-a4-${calcKey}`}
-              birthData={activeBirthData}
-              horoscopeData={calculatedHoroscope}
-              onSwitchToScreen={() => setHoroscopeMode('screen')}
-            />
+            <Suspense fallback={<TabLoader message={isTa ? '1-பக்க ஜாதக அச்சு ஏற்றப்படுகிறது...' : 'Loading 1-Page Print layout...'} />}>
+              <HoroscopeA4PatrikaPrint
+                key={`print-a4-${calcKey}`}
+                birthData={activeBirthData}
+                horoscopeData={calculatedHoroscope}
+                onSwitchToScreen={() => setHoroscopeMode('screen')}
+              />
+            </Suspense>
           ) : (
-            <HoroscopeMultiPagePrint
-              key={`print-a5-${calcKey}`}
-              birthData={activeBirthData}
-              horoscopeData={calculatedHoroscope}
-              onSwitchToScreen={() => setHoroscopeMode('screen')}
-              onSwitchToOnePage={() => setPrintFormat('onepage')}
-            />
+            <Suspense fallback={<TabLoader message={isTa ? 'பலபக்க ஜாதக புத்தகம் ஏற்றப்படுகிறது...' : 'Loading Multi-Page Booklet...'} />}>
+              <HoroscopeMultiPagePrint
+                key={`print-a5-${calcKey}`}
+                birthData={activeBirthData}
+                horoscopeData={calculatedHoroscope}
+                onSwitchToScreen={() => setHoroscopeMode('screen')}
+                onSwitchToOnePage={() => setPrintFormat('onepage')}
+              />
+            </Suspense>
           )}
         </div>
       )}

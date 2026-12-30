@@ -23,7 +23,7 @@ import ShadbalaBarChart from './ShadbalaBarChart';
 import NorthIndianChartGrid from './NorthIndianChartGrid';
 import VarshaPalanSection from './VarshaPalanSection';
 import PariharamSection from './PariharamSection';
-import { BHUKTI_PHALAM_MAP } from './HoroscopeMultiPagePrint';
+import { BHUKTI_PHALAM_MAP } from '../data/bhuktiPhalamMap';
 import { StandardPrintLetterhead } from './LetterheadBrandingModal';
 
 // South Indian Chart Fixed Sign Layout (4x4 Grid)

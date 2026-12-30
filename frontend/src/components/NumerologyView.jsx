@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, Suspense } from 'react';
 import TabDisclaimer from './TabDisclaimer';
 import {
   Baby, Car, Briefcase, Hash, Printer, Sparkles, Plus, Trash2,
@@ -13,7 +13,8 @@ import { API } from '../api';
 import { printElementById } from '../utils/printHelper';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { GuidancePrintStyle, GuidancePrintHeader, GuidancePrintFooter } from './GuidancePrintHeader';
-import NumerologyBabyNamingPanel from './NumerologyBabyNamingPanel';
+import { lazyWithRetry, importWithRetry } from '../utils/lazyWithRetry';
+import { TabLoader } from './ModuleLoader';
 import LocationHierarchyInput from './LocationHierarchyInput';
 import { lookupCoordinates } from '../data/geoCoordinates';
 import { RASHIS } from '../utils/thirukanithaEngine';
@@ -22,14 +23,13 @@ import {
   evaluateNumberWithAstro,
 } from '../utils/astroNumerologyEngine';
 import {
-  VEDIC_BABY_NAMING_27,
-  computeBabyBirthProfile,
-  getRasiIdxForNakshatraPada,
-} from '../data/babyNamingData';
-import {
   NAME_STYLE_META,
   getMultiStyleNameRecommendations,
 } from '../data/nameSuggestionsBank';
+
+const loadBabyNamingPanel = () => import('./NumerologyBabyNamingPanel');
+const loadBabyNamingData = () => importWithRetry(() => import('../data/babyNamingData'));
+const NumerologyBabyNamingPanel = lazyWithRetry(loadBabyNamingPanel);
 import {
   CHALDEAN_QUICK_ADJUSTERS,
   PYTHAGOREAN_QUICK_ADJUSTERS,
@@ -1106,9 +1106,20 @@ export default function NumerologyView({ initialTab = 'correction' }) {
     }
   };
 
+  const [babyMod, setBabyMod] = useState(null);
+
+  useEffect(() => {
+    if (subTab !== 'child' || babyMod) return;
+    let active = true;
+    loadBabyNamingData()
+      .then((m) => { if (active && m) setBabyMod(m); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [subTab, babyMod]);
+
   const childBirthProfile = useMemo(() => {
-    if (babyMode !== 'birth' || !childDob || !childDobTime || !childCity.trim()) return null;
-    return computeBabyBirthProfile({
+    if (babyMode !== 'birth' || !childDob || !childDobTime || !childCity.trim() || !babyMod?.computeBabyBirthProfile) return null;
+    return babyMod.computeBabyBirthProfile({
       dob: childDob,
       dobTime: childDobTime,
       lat: Number(childLat) || 13.0827,
@@ -1116,7 +1127,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       utcOffset: Number.isFinite(Number(childUtcOffset)) ? Number(childUtcOffset) : 5.5,
       placeName: childCity.trim(),
     });
-  }, [babyMode, childDob, childDobTime, childLat, childLon, childUtcOffset, childCity]);
+  }, [babyMode, childDob, childDobTime, childLat, childLon, childUtcOffset, childCity, babyMod]);
 
   // Vehicle Numerology State
   const [ownerDob, setOwnerDob] = useState('');
@@ -1268,8 +1279,9 @@ export default function NumerologyView({ initialTab = 'correction' }) {
   const activeBabyNakIdx = babyMode === 'birth' && childBirthProfile ? childBirthProfile.nakIdx : Math.max(0, childManualNakIdx);
   const activeBabyPada = babyMode === 'birth' && childBirthProfile ? childBirthProfile.pada : childManualPada;
   const activeBabyHasVedic = (babyMode === 'birth' && Boolean(childBirthProfile)) || (babyMode === 'manual' && childManualNakIdx >= 0);
-  const selectedBabyNakObj = VEDIC_BABY_NAMING_27[activeBabyNakIdx] || VEDIC_BABY_NAMING_27[0];
-  const selectedBabyPadaObj = selectedBabyNakObj.padas[activeBabyPada - 1] || selectedBabyNakObj.padas[0];
+  const fallbackNakObj = { en: '', ta: '', padas: [{ en: '', ta: '' }] };
+  const selectedBabyNakObj = babyMod?.VEDIC_BABY_NAMING_27?.[activeBabyNakIdx] || babyMod?.VEDIC_BABY_NAMING_27?.[0] || fallbackNakObj;
+  const selectedBabyPadaObj = selectedBabyNakObj.padas?.[activeBabyPada - 1] || selectedBabyNakObj.padas?.[0] || { en: '', ta: '' };
   const childAnalysis = useMemo(() => analyzeChaldeanText(childName, childDob, numSystem), [childName, childDob, numSystem]);
 
   const vehicleAnalysis = useMemo(
@@ -1507,7 +1519,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       const bl = fmtBirthLife(childDob);
       const rasiIdx = babyMode === 'birth' && childBirthProfile
         ? childBirthProfile.rasiIdx
-        : getRasiIdxForNakshatraPada(activeBabyNakIdx, activeBabyPada);
+        : (babyMod?.getRasiIdxForNakshatraPada ? babyMod.getRasiIdxForNakshatraPada(activeBabyNakIdx, activeBabyPada) : 0);
       const rasiName = (isTa ? RASHIS[rasiIdx]?.ta : RASHIS[rasiIdx]?.en) || '—';
       const lagnaName = childBirthProfile ? ((isTa ? RASHIS[childBirthProfile.lagnaIdx]?.ta : RASHIS[childBirthProfile.lagnaIdx]?.en) || '—') : '—';
       const nakDisplay = activeBabyHasVedic
@@ -1735,7 +1747,9 @@ export default function NumerologyView({ initialTab = 'correction' }) {
       }
     } else if (subTab === 'child') {
       if (activeBabyHasVedic) {
-        const rasiIdx = babyMode === 'birth' && childBirthProfile ? childBirthProfile.rasiIdx : getRasiIdxForNakshatraPada(activeBabyNakIdx, activeBabyPada);
+        const rasiIdx = babyMode === 'birth' && childBirthProfile
+          ? childBirthProfile.rasiIdx
+          : (babyMod?.getRasiIdxForNakshatraPada ? babyMod.getRasiIdxForNakshatraPada(activeBabyNakIdx, activeBabyPada) : 0);
         lines.push(`${isTa ? 'நட்சத்திரம்' : 'Nakshatra'}: *${isTa ? selectedBabyNakObj.ta : selectedBabyNakObj.en}* (${isTa ? `${activeBabyPada}-ம் பாதம்` : `Pada ${activeBabyPada}`})`);
         lines.push(`${isTa ? 'ராசி' : 'Rasi'}: ${isTa ? RASHIS[rasiIdx]?.ta : RASHIS[rasiIdx]?.en}`);
         lines.push(`${isTa ? 'நாம எழுத்து' : 'Starting Syllable'}: *${selectedBabyPadaObj.en} (${selectedBabyPadaObj.ta})*`);
@@ -2081,6 +2095,18 @@ export default function NumerologyView({ initialTab = 'correction' }) {
               key={tab.id}
               type="button"
               onClick={() => setSubTab(tab.id)}
+              onMouseEnter={() => {
+                if (tab.id === 'child') {
+                  loadBabyNamingPanel().catch(() => {});
+                  if (!babyMod) loadBabyNamingData().then((m) => { if (m) setBabyMod(m); }).catch(() => {});
+                }
+              }}
+              onTouchStart={() => {
+                if (tab.id === 'child') {
+                  loadBabyNamingPanel().catch(() => {});
+                  if (!babyMod) loadBabyNamingData().then((m) => { if (m) setBabyMod(m); }).catch(() => {});
+                }
+              }}
               className={`text-left p-3 rounded-2xl border transition-all cursor-pointer flex items-start gap-2.5 ${
                 active
                   ? 'bg-[#7A1A22] text-amber-100 border-[#7A1A22] shadow-md'
@@ -2971,7 +2997,8 @@ export default function NumerologyView({ initialTab = 'correction' }) {
         {/* 2. VEDIC BABY NAMING (NAMAKARANAM) & NUMEROLOGY                   */}
         {/* ================================================================= */}
         {subTab === 'child' && (
-          <NumerologyBabyNamingPanel
+          <Suspense fallback={<TabLoader message={isTa ? 'குழந்தை பெயர் பகுதி ஏற்றப்படுகிறது...' : 'Loading Baby Naming...'} />}>
+            <NumerologyBabyNamingPanel
             lang={lang}
             isTa={isTa}
             numSystem={numSystem}
@@ -3027,6 +3054,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
             AstroBadge={AstroBadge}
             BreakdownChips={BreakdownChips}
           />
+          </Suspense>
         )}
 
         {/* ================================================================= */}
