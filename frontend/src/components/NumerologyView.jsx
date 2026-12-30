@@ -288,11 +288,11 @@ function DobAndLoShuPanel({ dob, isTa, defaultGender = 'male', astroProfile = nu
           </div>
 
           {/* Expandable 1–9 Planetary Suitability Table */}
-          <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showAstroMatrix ? 'print:hidden' : ''}`}>
+          <div className={`num-panel-card num-avoid-split rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showAstroMatrix ? 'print:hidden' : ''}`}>
             <button
               type="button"
               onClick={() => setShowAstroMatrix((v) => !v)}
-              className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+              className="num-section-bar allow-print w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
             >
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4" />
@@ -390,7 +390,7 @@ function DobAndLoShuPanel({ dob, isTa, defaultGender = 'male', astroProfile = nu
           <button
             type="button"
             onClick={() => setShowLucky((v) => !v)}
-            className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+            className="num-section-bar allow-print w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
               <CalendarCheck className="w-4 h-4" />
@@ -441,11 +441,11 @@ function DobAndLoShuPanel({ dob, isTa, defaultGender = 'male', astroProfile = nu
       )}
 
       {/* Lo Shu Grid Toggle & Panel */}
-      <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showLoShu ? 'print:hidden' : 'num-allow-split'}`}>
+      <div className={`num-panel-card num-avoid-split rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showLoShu ? 'print:hidden' : ''}`}>
         <button
           type="button"
           onClick={() => setShowLoShu((v) => !v)}
-          className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+          className="num-section-bar allow-print w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
         >
           <span className="flex items-center gap-1.5">
             <Grid3X3 className="w-4 h-4" />
@@ -457,7 +457,7 @@ function DobAndLoShuPanel({ dob, isTa, defaultGender = 'male', astroProfile = nu
         {showLoShu && loShu.valid && (
           <div className="num-loshu-body p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start print:p-2">
             {/* 3x3 Lo Shu Grid */}
-            <div className="num-loshu-col-grid lg:col-span-3 flex flex-col items-center">
+            <div className="num-loshu-col-grid lg:col-span-3 flex flex-col items-center break-inside-avoid">
               <div className="num-loshu-grid grid grid-cols-3 gap-1.5 w-48">
                 {gridOrder.map((num) => {
                   const count = loShu.counts[num] || 0;
@@ -526,11 +526,11 @@ function DobAndLoShuPanel({ dob, isTa, defaultGender = 'male', astroProfile = nu
       </div>
 
       {/* 9-Year Personal Forecast Toggle & Table */}
-      <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showForecast ? 'print:hidden' : ''}`}>
+      <div className={`num-panel-card num-avoid-split rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showForecast ? 'print:hidden' : ''}`}>
         <button
           type="button"
           onClick={() => setShowForecast((v) => !v)}
-          className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+          className="num-section-bar allow-print w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
         >
           <span className="flex items-center gap-1.5">
             <CalendarRange className="w-4 h-4" />
@@ -572,11 +572,11 @@ function DobAndLoShuPanel({ dob, isTa, defaultGender = 'male', astroProfile = nu
 
       {/* Kua / Gua Number & Lucky Directions */}
       {kuaInfo && (
-        <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showKua ? 'print:hidden' : ''}`}>
+        <div className={`num-panel-card num-avoid-split rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showKua ? 'print:hidden' : ''}`}>
           <button
             type="button"
             onClick={() => setShowKua((v) => !v)}
-            className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+            className="num-section-bar allow-print w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
               <Compass className="w-4 h-4" />
@@ -635,11 +635,11 @@ function DobAndLoShuPanel({ dob, isTa, defaultGender = 'male', astroProfile = nu
 
       {/* 4 Pinnacle Cycles & 4 Challenge Numbers */}
       {pinnacles.length > 0 && (
-        <div className={`num-panel-card rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showPinnacles ? 'print:hidden' : ''}`}>
+        <div className={`num-panel-card num-avoid-split rounded-xl border border-amber-900/15 dark:border-amber-500/20 bg-[#FFFDF7] dark:bg-[#1A1512] overflow-hidden print:overflow-visible ${!showPinnacles ? 'print:hidden' : ''}`}>
           <button
             type="button"
             onClick={() => setShowPinnacles((v) => !v)}
-            className="num-section-bar w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
+            className="num-section-bar allow-print w-full px-3.5 py-2 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between text-xs font-black text-[#7A1A22] dark:text-amber-300 cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
               <Award className="w-4 h-4" />
@@ -2151,24 +2151,104 @@ export default function NumerologyView({ initialTab = 'correction' }) {
             #printable-numerology .rounded-xl.num-allow-split,
             #printable-numerology .rounded-2xl.num-allow-split,
             #printable-numerology .num-allow-split {
+              border: none !important;
+              padding: 0 !important;
+              margin-bottom: 0 !important;
+              background: transparent !important;
+              box-shadow: none !important;
+              overflow: visible !important;
               break-inside: auto !important;
               page-break-inside: auto !important;
             }
-            #printable-numerology .num-avoid-split {
+            #printable-numerology .num-allow-split > .num-section-bar {
+              border: 1px solid #000000 !important;
+              border-bottom: none !important;
+              break-after: avoid !important;
+              page-break-after: avoid !important;
+            }
+            #printable-numerology .num-allow-split-hdr {
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+              break-after: avoid !important;
+              page-break-after: avoid !important;
+              border-bottom: 1.5px solid #000000 !important;
+              padding-bottom: 3px !important;
+              margin-bottom: 5px !important;
+            }
+            #printable-numerology .num-avoid-split,
+            #printable-numerology .num-panel-card:not(.num-allow-split) {
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+              overflow: visible !important;
+            }
+            #printable-numerology .num-avoid-split table,
+            #printable-numerology .num-panel-card:not(.num-allow-split) table {
               break-inside: avoid !important;
               page-break-inside: avoid !important;
             }
-            #printable-numerology .rounded-xl {
+            #printable-numerology .overflow-x-auto {
+              overflow: visible !important;
+            }
+            #printable-numerology button.num-section-bar.allow-print {
+              display: flex !important;
+              align-items: center !important;
+              justify-content: space-between !important;
+              text-align: left !important;
+              width: 100% !important;
+              border: none !important;
+              border-bottom: 1px solid #000000 !important;
+              box-sizing: border-box !important;
+            }
+            #printable-numerology td button.allow-print {
+              display: inline !important;
+              background: transparent !important;
+              border: none !important;
+              padding: 0 !important;
+              margin: 0 !important;
+              color: #7A1A22 !important;
+              font-weight: 900 !important;
+              text-align: left !important;
+              font-family: inherit !important;
+              font-size: inherit !important;
+            }
+            #printable-numerology button.num-pill-btn.allow-print {
+              display: inline-flex !important;
+              align-items: center !important;
+              gap: 3px !important;
+              border: 1px solid #374151 !important;
+              border-radius: 2px !important;
+              background: #F9FAFB !important;
+              color: #111827 !important;
+              padding: 2px 5px !important;
+              font-weight: 700 !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            #printable-numerology .num-kpi-4 > button.allow-print {
+              display: block !important;
+              width: 100% !important;
+              text-align: left !important;
+            }
+            #printable-numerology .rounded-xl:not(.num-allow-split):not(.num-panel-card) {
               padding: 5px 7px !important;
               margin-bottom: 0 !important;
               border: 1px solid #374151 !important;
               border-radius: 2px !important;
             }
-            #printable-numerology .rounded-2xl:not(.num-print-flow) {
+            #printable-numerology .rounded-2xl:not(.num-print-flow):not(.num-allow-split):not(.num-panel-card):not(.num-matrix-card) {
               padding: 6px 8px !important;
               margin-bottom: 0 !important;
               border: 1px solid #000000 !important;
               border-radius: 2px !important;
+            }
+            #printable-numerology .num-panel-card:not(.num-allow-split),
+            #printable-numerology .num-matrix-card {
+              padding: 0 !important;
+              margin-bottom: 0 !important;
+              border: 1px solid #374151 !important;
+              border-radius: 2px !important;
+              background: #FFFFFF !important;
+              box-shadow: none !important;
             }
             #printable-numerology .num-kpi-5 {
               display: grid !important;
@@ -2188,18 +2268,26 @@ export default function NumerologyView({ initialTab = 'correction' }) {
               gap: 8px 10px !important;
               padding: 6px 7px !important;
               align-items: start !important;
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
             }
             #printable-numerology .num-loshu-col-grid {
               grid-column: 1 / 2 !important;
               justify-self: center !important;
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
             }
             #printable-numerology .num-loshu-col-planes {
               grid-column: 2 / 3 !important;
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
             }
             #printable-numerology .num-loshu-col-remedies {
               grid-column: 1 / -1 !important;
               border-top: 1px dashed #9CA3AF !important;
               padding-top: 5px !important;
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
             }
             #printable-numerology .num-plane-row {
               padding: 2px 5px !important;
@@ -2255,6 +2343,14 @@ export default function NumerologyView({ initialTab = 'correction' }) {
             #printable-numerology .num-grid-4 {
               display: grid !important;
               grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+              gap: 5px !important;
+            }
+            #printable-numerology .num-grid-4 > div {
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+              margin-bottom: 0 !important;
+            }
+            #printable-numerology .num-matrix-card .num-grid-4 {
               gap: 0 !important;
             }
             #printable-numerology .num-kpi-4 {
@@ -2333,6 +2429,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
               width: 100% !important;
               border-collapse: collapse !important;
               font-size: 9px !important;
+              margin: 0 !important;
             }
             #printable-numerology table thead {
               display: table-header-group !important;
@@ -2340,6 +2437,9 @@ export default function NumerologyView({ initialTab = 'correction' }) {
             #printable-numerology table tr {
               break-inside: avoid !important;
               page-break-inside: avoid !important;
+            }
+            #printable-numerology .num-panel-card:not(.num-allow-split) table thead tr:first-child th {
+              border-top: none !important;
             }
             #printable-numerology table th {
               background: #F3F4F6 !important;
@@ -2563,7 +2663,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
               {/* Before vs After Comparison */}
               {(corrOriginal.trim() || corrEdited.trim()) ? (
                 <div className="space-y-3">
-                  <div className="num-compare-grid grid grid-cols-1 md:grid-cols-11 gap-3 items-stretch">
+                  <div className="num-compare-grid num-avoid-split grid grid-cols-1 md:grid-cols-11 gap-3 items-stretch">
                     {/* Original Card */}
                     <div className="md:col-span-5 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/80 dark:bg-stone-900/50 p-4 space-y-2">
                       <div className="text-[11px] font-black uppercase text-stone-500">{isTa ? 'அசல் பெயர் (Before)' : 'Original Name (Before)'}</div>
@@ -2642,7 +2742,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                   )}
 
                   {/* Interactive Letter Value Bar + System-Accurate Quick Append Tweaks */}
-                  <div className="rounded-xl border border-amber-200 dark:border-amber-800/50 bg-[#FFFDF7] dark:bg-[#1E1714] p-3.5 space-y-2.5">
+                  <div className="num-avoid-split rounded-xl border border-amber-200 dark:border-amber-800/50 bg-[#FFFDF7] dark:bg-[#1E1714] p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
                         <span className="print:hidden">
@@ -2670,7 +2770,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                   </div>
 
                   {/* Target Auspicious Compound Numbers */}
-                  <div className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/40 p-3.5 space-y-2">
+                  <div className="num-avoid-split rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/40 p-3.5 space-y-2">
                     <div className="text-xs font-black text-[#7A1A22] dark:text-amber-300">
                       {isTa ? 'உகந்த கூட்டு எண்கள்' : 'Favorable Target Compound Numbers'}
                     </div>
@@ -2697,7 +2797,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
 
                   {/* Name Check Shortlist Comparison Table */}
                   {corrShortlistRows.length > 0 && (
-                    <div className="num-panel-card num-allow-split rounded-xl border border-rose-300/80 dark:border-rose-800/60 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-xs">
+                    <div className={`num-panel-card ${corrShortlistRows.length <= 10 ? 'num-avoid-split' : 'num-allow-split'} rounded-xl border border-rose-300/80 dark:border-rose-800/60 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-xs`}>
                       <div className="num-section-bar px-3.5 py-2 bg-rose-50/80 dark:bg-rose-950/30 border-b border-rose-200/80 dark:border-rose-800/50 flex items-center justify-between gap-2">
                         <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
                           <Heart className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
@@ -2731,7 +2831,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                               return (
                                 <tr key={row.name} className="hover:bg-amber-50/40 dark:hover:bg-stone-900/40">
                                   <td className="py-1.5 px-2.5 font-black text-[#7A1A22] dark:text-amber-300">
-                                    <button type="button" onClick={() => setCorrEdited(row.name)} className="hover:underline cursor-pointer text-left">
+                                    <button type="button" onClick={() => setCorrEdited(row.name)} className="allow-print hover:underline cursor-pointer text-left">
                                       <span data-no-translate="true" translate="no" className="notranslate">{row.name}</span>
                                     </button>
                                   </td>
@@ -2789,7 +2889,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
               {/* 5-CATEGORY MULTI-STYLE AUSPICIOUS NAME ENGINE (Spelling Fixes, Tamil, Sanskrit, Stylish, English) */}
               {(corrDob || corrOriginal.trim() || corrEdited.trim()) && (
                 <div className="num-allow-split rounded-xl border border-emerald-300/80 dark:border-emerald-700/60 bg-emerald-50/35 dark:bg-emerald-950/15 p-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="num-allow-split-hdr flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
                         <Sparkles className="w-4 h-4 text-amber-600" />
@@ -3198,8 +3298,8 @@ export default function NumerologyView({ initialTab = 'correction' }) {
 
             {/* Recommended Auspicious 4-Digit Numbers (only when Owner DOB is entered) */}
             {vehicleAnalysis.dobInfo?.valid && (
-              <div className="num-allow-split rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm">
-                <h2 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-2">
+              <div className={`${vehicleAnalysis.sampleEndings.length <= 4 ? 'num-avoid-split' : 'num-allow-split'} rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3 sm:p-4 space-y-3 shadow-sm`}>
+                <h2 className="num-allow-split-hdr text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-2">
                   <Sparkles className="w-4 h-4" />
                   <span>{isTa ? 'பிறந்த தேதிக்கேற்ற அதிர்ஷ்ட வாகன எண்கள்' : 'Recommended Lucky 4-Digit Vehicle Endings'}</span>
                 </h2>
@@ -3224,7 +3324,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                               const prefix = existing.replace(/\s*\d{1,4}$/, '').trim();
                               setVehiclePlate(prefix ? `${prefix} ${num}` : `TN 09 AB ${num}`);
                             }}
-                            className="px-2 py-1 rounded-md bg-amber-100/80 dark:bg-amber-950/50 text-[#7A1A22] dark:text-amber-200 font-mono text-xs font-bold hover:bg-amber-200 cursor-pointer"
+                            className="allow-print num-pill-btn px-2 py-1 rounded-md bg-amber-100/80 dark:bg-amber-950/50 text-[#7A1A22] dark:text-amber-200 font-mono text-xs font-bold hover:bg-amber-200 cursor-pointer"
                           >
                             {num}
                           </button>
@@ -3347,7 +3447,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
               <DobAndLoShuPanel dob={bizDob} isTa={isTa} defaultGender={selectedGender} astroProfile={globalAstroProfile} />
 
               {fullBizTitle ? (
-                <div className="rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-4 space-y-3">
+                <div className="num-avoid-split rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-bold uppercase tracking-wider text-stone-500">
@@ -3393,7 +3493,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                             key={opt.name}
                             type="button"
                             onClick={() => { setBizName(opt.name); setBizSuffix(''); }}
-                            className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs font-bold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 cursor-pointer"
+                            className="allow-print num-pill-btn px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs font-bold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 cursor-pointer"
                           >
                             <span data-no-translate="true" translate="no" className="notranslate">{opt.name}</span> <span className="font-mono">({opt.compound}/{opt.single})</span>
                           </button>
@@ -3410,7 +3510,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
             </div>
 
             {bizComparison.length > 0 && (
-              <div className="num-panel-card rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm">
+              <div className={`num-panel-card ${bizComparison.length <= 10 ? 'num-avoid-split' : 'num-allow-split'} rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm`}>
                 <div className="num-section-bar px-4 py-3 bg-[#FAF3E0] dark:bg-[#241B17] border-b border-amber-200 dark:border-amber-800/40 font-black text-sm text-[#7A1A22] dark:text-amber-300">
                   {isTa ? 'வணிகப் பெயர் ஒப்பீட்டு அட்டவணை' : 'Business Title Spelling Comparison'}
                 </div>
@@ -3559,7 +3659,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {/* Mobile Analysis Card */}
-                <div className="rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-3.5 space-y-2.5">
+                <div className="num-avoid-split rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
                       <Smartphone className="w-4 h-4" />
@@ -3662,7 +3762,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                 </div>
 
                 {/* House / Door Analysis Card */}
-                <div className="rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-3.5 space-y-2.5">
+                <div className="num-avoid-split rounded-xl border border-amber-300 dark:border-amber-700/50 bg-[#FFFDF7] dark:bg-[#221A16] p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-xs font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
                       <Home className="w-4 h-4" />

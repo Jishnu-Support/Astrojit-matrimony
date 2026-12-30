@@ -582,7 +582,7 @@ export default function NumerologyBabyNamingPanel({
                     type={mode === 'manual' ? 'button' : undefined}
                     onClick={mode === 'manual' ? () => setManualPada(pObj.pada) : undefined}
                     className={`rounded-xl px-3 py-2 border text-left transition-all ${
-                      mode === 'manual' ? 'cursor-pointer' : ''
+                      mode === 'manual' ? 'allow-print cursor-pointer' : ''
                     } ${
                       isSel
                         ? 'bn-pada-active bg-[#7A1A22] text-white border-[#7A1A22] font-black shadow-2xs'
@@ -759,7 +759,7 @@ export default function NumerologyBabyNamingPanel({
                     key={opt.name}
                     type="button"
                     onClick={() => setBabyName(opt.name)}
-                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs font-bold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 cursor-pointer"
+                    className="allow-print num-pill-btn px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs font-bold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 cursor-pointer"
                   >
                     {opt.astroCheck?.tier === 'double_match' ? '★ ' : ''}
                     <span data-no-translate="true" translate="no" className="notranslate">{opt.name}</span>{' '}
@@ -774,7 +774,7 @@ export default function NumerologyBabyNamingPanel({
 
       {/* 3B. BABY NAME SHORTLIST & FAMILY COMPARISON TABLE */}
       {shortlistRows.length > 0 && (
-        <div className="num-panel-card num-allow-split rounded-2xl border border-rose-300/80 dark:border-rose-800/60 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm">
+        <div className={`num-panel-card ${shortlistRows.length <= 10 ? 'num-avoid-split' : 'num-allow-split'} rounded-2xl border border-rose-300/80 dark:border-rose-800/60 bg-white dark:bg-[#1A1512] overflow-hidden print:overflow-visible shadow-sm`}>
           <div className="num-section-bar px-3.5 py-2.5 bg-rose-50/80 dark:bg-rose-950/30 border-b border-rose-200/80 dark:border-rose-800/50 flex items-center justify-between gap-2">
             <span className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex items-center gap-1.5">
               <Heart className="w-4 h-4 text-rose-600 fill-rose-600" />
@@ -808,7 +808,7 @@ export default function NumerologyBabyNamingPanel({
                       <button
                         type="button"
                         onClick={() => setBabyName(row.name)}
-                        className="hover:underline cursor-pointer text-left"
+                        className="allow-print hover:underline cursor-pointer text-left"
                       >
                         <span data-no-translate="true" translate="no" className="notranslate">{row.name}</span>
                       </button>
@@ -877,7 +877,7 @@ export default function NumerologyBabyNamingPanel({
       {/* 4. AUTHENTIC 108-PADA CURATED BABY NAMES (RANKED BY DOB NUMEROLOGY) */}
       {hasVedicResult && (
         <div className="num-allow-split rounded-2xl border border-amber-900/15 dark:border-amber-500/20 bg-white dark:bg-[#1A1512] p-3.5 sm:p-4 space-y-3 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="num-allow-split-hdr flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-xs sm:text-sm font-black text-[#7A1A22] dark:text-amber-300 flex flex-wrap items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
@@ -1057,7 +1057,7 @@ export default function NumerologyBabyNamingPanel({
                       </div>
                     </div>
                     <div className="text-[11px] text-stone-600 dark:text-stone-400 flex items-center justify-between gap-1">
-                      <span className="truncate">{isTa ? s.meaningTa : s.meaningEn}</span>
+                      <span className="truncate print:whitespace-normal print:overflow-visible print:text-clip">{isTa ? s.meaningTa : s.meaningEn}</span>
                       <span className="text-[10px] font-semibold text-stone-500 shrink-0">
                         {isTa ? s.planet?.ta : s.planet?.en}
                       </span>
