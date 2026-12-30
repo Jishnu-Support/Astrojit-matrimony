@@ -104,6 +104,7 @@ const EMPTY_FORM = {
   promoCodeMaxUses: '0',
   validityMode: 'cycle',
   fixedExpiryDate: '',
+  quotaPeriodMode: 'whole_pack',
   featuresText: '',
   active: true,
   disabled: false,
@@ -120,6 +121,7 @@ export default function SubscriptionPlansPanel() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null); // 'new' | plan.id | null
+  const [editingPlanMeta, setEditingPlanMeta] = useState({ createdAt: '', origFixedExpiryDate: '' });
   const [form, setForm] = useState(EMPTY_FORM);
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusMsg, setStatusMsg] = useState('');
@@ -138,6 +140,7 @@ export default function SubscriptionPlansPanel() {
 
   const openNewForm = () => {
     setEditingId('new');
+    setEditingPlanMeta({ createdAt: '', origFixedExpiryDate: '' });
     setForm(EMPTY_FORM);
     setStatusMsg('');
   };
@@ -145,6 +148,10 @@ export default function SubscriptionPlansPanel() {
   const openEditForm = (plan) => {
     const isPromoPlan = Boolean(plan.promoCodeOnly || plan.billingCycle === 'promo_code');
     setEditingId(plan.id);
+    setEditingPlanMeta({
+      createdAt: plan.createdAt || '',
+      origFixedExpiryDate: plan.fixedExpiryDate || '',
+    });
     setForm({
       name: plan.name || '',
       nameTa: plan.nameTa || '',
@@ -159,6 +166,7 @@ export default function SubscriptionPlansPanel() {
       promoCodeMaxUses: isPromoPlan ? String(plan.promoCodeMaxUses ?? 0) : '0',
       validityMode: plan.validityMode === 'fixed_date' ? 'fixed_date' : 'cycle',
       fixedExpiryDate: plan.fixedExpiryDate || '',
+      quotaPeriodMode: plan.quotaPeriodMode === 'per_month' ? 'per_month' : 'whole_pack',
       featuresText: Array.isArray(plan.features) ? plan.features.join('\n') : '',
       active: plan.active !== false && !plan.disabled,
       disabled: Boolean(plan.disabled),
@@ -191,6 +199,29 @@ export default function SubscriptionPlansPanel() {
     setStatusMsg('');
   };
 
+  const isFormMultiMonth = useMemo(() => {
+    if (form.validityMode === 'fixed_date' && form.fixedExpiryDate) {
+      const endMs = new Date(`${String(form.fixedExpiryDate).trim()}T23:59:59+05:30`).getTime();
+      if (Number.isFinite(endMs)) {
+        // When editing an existing fixed_date plan whose expiry date wasn't changed, measure from original createdAt (matches backend!)
+        const unchangedExisting =
+          editingId &&
+          editingId !== 'new' &&
+          editingPlanMeta.createdAt &&
+          String(form.fixedExpiryDate).trim() === String(editingPlanMeta.origFixedExpiryDate || '').trim();
+        const createdMs = unchangedExisting ? new Date(editingPlanMeta.createdAt).getTime() : NaN;
+        const startMs = Number.isFinite(createdMs) ? createdMs : Date.now();
+        return (endMs - startMs) > 31.5 * 24 * 60 * 60 * 1000;
+      }
+    }
+    return form.billingCycle === 'quarterly' || form.billingCycle === 'yearly';
+  }, [form.billingCycle, form.validityMode, form.fixedExpiryDate, editingId, editingPlanMeta]);
+
+  const effectiveQuotaPeriodMode = isFormMultiMonth
+    ? (form.quotaPeriodMode === 'per_month' ? 'per_month' : 'whole_pack')
+    : 'whole_pack';
+  const isPerMonthForm = effectiveQuotaPeriodMode === 'per_month';
+
   const handleSave = async (e) => {
     e.preventDefault();
     const isPromoPlan = form.billingCycle === 'promo_code';
@@ -217,6 +248,7 @@ export default function SubscriptionPlansPanel() {
         promoCodeMaxUses: isPromoPlan ? Math.max(0, parseInt(form.promoCodeMaxUses, 10) || 0) : 0,
         validityMode: form.validityMode === 'fixed_date' ? 'fixed_date' : 'cycle',
         fixedExpiryDate: form.validityMode === 'fixed_date' ? String(form.fixedExpiryDate || '').trim() : '',
+        quotaPeriodMode: effectiveQuotaPeriodMode,
         features: form.featuresText.split('\n').map((s) => s.trim()).filter(Boolean),
         entitlements: {
           allowedModules: form.entitlements?.allowedModules || DEFAULT_ENTITLEMENTS.allowedModules,
@@ -771,10 +803,83 @@ export default function SubscriptionPlansPanel() {
               </div>
             </div>
 
+            {/* Quota Limit Basis: Whole Pack (automatic for <= 1 month) vs Per Month / Whole Pack choice (for > 1 month packs) */}
+            {isFormMultiMonth ? (
+              <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/60 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-950 dark:text-sky-200">
+                    {tr(
+                      'Multi-Month Pack Limit Basis — Apply limits Per Month or for Whole Pack?',
+                      'பல-மாத தொகுப்பு வரம்பு முறை — மாதம் தோறும் அல்லது முழு தொகுப்பிற்கா?'
+                    )}
+                  </span>
+                  <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                    {tr('Pack duration > 1 month', 'தொகுப்பு காலம் 1 மாதத்திற்கு மேல்')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, quotaPeriodMode: 'whole_pack' })}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      effectiveQuotaPeriodMode === 'whole_pack'
+                        ? 'bg-[#7A1A22] text-amber-50 border-[#7A1A22] shadow-xs'
+                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-sky-200 dark:border-stone-700 hover:border-sky-400'
+                    }`}
+                  >
+                    <div className="font-black text-xs">
+                      {effectiveQuotaPeriodMode === 'whole_pack' ? '● ' : '○ '}
+                      {tr('Whole Pack (Combined Pool)', 'முழு தொகுப்பு (மொத்த வரம்பு)')}
+                    </div>
+                    <div className={`text-[10px] mt-0.5 ${effectiveQuotaPeriodMode === 'whole_pack' ? 'text-amber-100/90' : 'text-stone-500 dark:text-stone-400'}`}>
+                      {tr(
+                        'All limits below apply as one shared total across the entire pack duration (no monthly reset).',
+                        'கீழே உள்ள வரம்புகள் முழு தொகுப்பு காலத்திற்கும் சேர்த்து ஒரே மொத்த வரம்பாக செயல்படும்.'
+                      )}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, quotaPeriodMode: 'per_month' })}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      effectiveQuotaPeriodMode === 'per_month'
+                        ? 'bg-[#7A1A22] text-amber-50 border-[#7A1A22] shadow-xs'
+                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-sky-200 dark:border-stone-700 hover:border-sky-400'
+                    }`}
+                  >
+                    <div className="font-black text-xs">
+                      {effectiveQuotaPeriodMode === 'per_month' ? '● ' : '○ '}
+                      {tr('Per Month (Rolling Pack Month — IST)', 'மாதம் தோறும் (தொகுப்பு மாத சுழற்சி — IST)')}
+                    </div>
+                    <div className={`text-[10px] mt-0.5 ${effectiveQuotaPeriodMode === 'per_month' ? 'text-amber-100/90' : 'text-stone-500 dark:text-stone-400'}`}>
+                      {tr(
+                        'Limits refresh each rolling month anchored to the user’s activation date (12:00 AM IST).',
+                        'பயனர் செயல்படுத்திய தேதியிலிருந்து ஒவ்வொரு தொகுப்பு மாதத்திற்கும் (நள்ளிரவு 12:00 IST) வரம்பு புதுப்பிக்கப்படும்.'
+                      )}
+                    </div>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/50 text-[11px] font-bold text-amber-950 dark:text-amber-200 flex items-center justify-between gap-2">
+                <span>
+                  {tr(
+                    'Pack-Based Limits Active: Since pack duration is ≤ 1 month, all limits below apply strictly to the Whole Pack (no mid-pack calendar reset).',
+                    'தொகுப்பு வரம்பு முறை: இந்தத் திட்டம் ≤ 1 மாதம் என்பதால் கீழே உள்ள அனைத்து வரம்புகளும் முழு தொகுப்பிற்கும் நேரடியாகப் பொருந்தும்.'
+                  )}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-900/60 text-[10px] font-black shrink-0">
+                  {tr('Whole Pack', 'முழு தொகுப்பு')}
+                </span>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
-                  {tr('Max Horoscopes / Month (0 = Unlimited)', 'மாத ஜாதக வரம்பு (0 = வரம்பற்றது)')}
+                  {isPerMonthForm
+                    ? tr('Max Horoscopes / Month (0 = Unlimited)', 'மாத ஜாதக வரம்பு (0 = வரம்பற்றது)')
+                    : tr('Max Horoscopes / Pack (0 = Unlimited)', 'தொகுப்பு ஜாதக வரம்பு (0 = வரம்பற்றது)')}
                 </label>
                 <input
                   type="number"
@@ -786,7 +891,9 @@ export default function SubscriptionPlansPanel() {
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
-                  {tr('Max Matchmaking / Month (0 = Unlimited)', 'மாத பொருத்த வரம்பு (0 = வரம்பற்றது)')}
+                  {isPerMonthForm
+                    ? tr('Max Matchmaking / Month (0 = Unlimited)', 'மாத பொருத்த வரம்பு (0 = வரம்பற்றது)')
+                    : tr('Max Matchmaking / Pack (0 = Unlimited)', 'தொகுப்பு பொருத்த வரம்பு (0 = வரம்பற்றது)')}
                 </label>
                 <input
                   type="number"
@@ -798,7 +905,9 @@ export default function SubscriptionPlansPanel() {
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
-                  {tr('Total Prints Cap / Month (0 = Unlimited)', 'மொத்த மாத அச்சு வரம்பு (0 = வரம்பற்றது)')}
+                  {isPerMonthForm
+                    ? tr('Total Prints Cap / Month (0 = Unlimited)', 'மொத்த மாத அச்சு வரம்பு (0 = வரம்பற்றது)')
+                    : tr('Total Prints Cap / Pack (0 = Unlimited)', 'மொத்த தொகுப்பு அச்சு வரம்பு (0 = வரம்பற்றது)')}
                 </label>
                 <input
                   type="number"
@@ -822,14 +931,19 @@ export default function SubscriptionPlansPanel() {
               </div>
             </div>
 
-            {/* Monthly Usage Limits for Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam */}
+            {/* Usage Limits for Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam */}
             <div className="p-3 rounded-xl bg-emerald-50/55 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/50 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                  {tr(
-                    'Monthly Usage Limits — Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam (0 = Unlimited)',
-                    'மாதப் பயன்பாட்டு வரம்புகள் — மருத்துவம், 4 வழிகாட்டுதல், எண் கணிதம், மனையடி & பிரசன்னம் (0 = வரம்பற்றது)'
-                  )}
+                  {isPerMonthForm
+                    ? tr(
+                        'Monthly Usage Limits — Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam (0 = Unlimited)',
+                        'மாதப் பயன்பாட்டு வரம்புகள் — மருத்துவம், 4 வழிகாட்டுதல், எண் கணிதம், மனையடி & பிரசன்னம் (0 = வரம்பற்றது)'
+                      )
+                    : tr(
+                        'Whole-Pack Usage Limits — Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam (0 = Unlimited)',
+                        'தொகுப்பு பயன்பாட்டு வரம்புகள் — மருத்துவம், 4 வழிகாட்டுதல், எண் கணிதம், மனையடி & பிரசன்னம் (0 = வரம்பற்றது)'
+                      )}
                 </div>
                 <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
                   {tr('Baby Naming is included under Numerology', 'குழந்தை பெயர் சூட்டல் எண் கணிதத்தில் இணைக்கப்பட்டுள்ளது')}
@@ -863,14 +977,19 @@ export default function SubscriptionPlansPanel() {
               </div>
             </div>
 
-            {/* Individual Monthly Limits for Horoscope Specific Features */}
+            {/* Individual Limits for Horoscope Specific Features */}
             <div className="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/50 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900 dark:text-indigo-300">
-                  {tr(
-                    'Individual Horoscope Feature Monthly Limits (0 = Unlimited — wired to each specific Horoscope section)',
-                    'ஜாதகத் தனிப்பட்ட அம்சங்களுக்கான மாத வரம்புகள் (0 = வரம்பற்றது)'
-                  )}
+                  {isPerMonthForm
+                    ? tr(
+                        'Individual Horoscope Feature Monthly Limits (0 = Unlimited — wired to each specific Horoscope section)',
+                        'ஜாதகத் தனிப்பட்ட அம்சங்களுக்கான மாத வரம்புகள் (0 = வரம்பற்றது)'
+                      )
+                    : tr(
+                        'Individual Horoscope Feature Pack Limits (0 = Unlimited — wired to each specific Horoscope section)',
+                        'ஜாதகத் தனிப்பட்ட அம்சங்களுக்கான தொகுப்பு வரம்புகள் (0 = வரம்பற்றது)'
+                      )}
                 </div>
                 <button
                   type="button"
@@ -914,10 +1033,12 @@ export default function SubscriptionPlansPanel() {
               </div>
             </div>
 
-            {/* Separate Monthly Print Limits per Document Type */}
+            {/* Separate Print Limits per Document Type */}
             <div className="p-3 rounded-xl bg-amber-50/50 dark:bg-stone-900/60 border border-amber-200/80 dark:border-stone-700 space-y-2">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-300">
-                {tr('Separate Monthly Print Limits by Report Type (0 = Unlimited)', 'ஒவ்வொரு அச்சு வகைக்குமான தனித்தனி மாத வரம்பு (0 = வரம்பற்றது)')}
+                {isPerMonthForm
+                  ? tr('Separate Monthly Print Limits by Report Type (0 = Unlimited)', 'ஒவ்வொரு அச்சு வகைக்குமான தனித்தனி மாத வரம்பு (0 = வரம்பற்றது)')
+                  : tr('Separate Pack Print Limits by Report Type (0 = Unlimited)', 'ஒவ்வொரு அச்சு வகைக்குமான தனித்தனி தொகுப்பு வரம்பு (0 = வரம்பற்றது)')}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
                 {PRINT_LIMIT_FIELDS.map((pf) => (
@@ -1079,26 +1200,33 @@ export default function SubscriptionPlansPanel() {
                     </span>
                   </div>
                 </div>
-                {plan.entitlements && (
+                {plan.entitlements && (() => {
+                  const unitTag = plan.quotaPeriodMode === 'per_month' ? tr('/mo', '/மாதம்') : tr('/pack', '/தொகுப்பு');
+                  return (
                   <div className="text-[10px] text-stone-600 dark:text-stone-400 bg-amber-50/60 dark:bg-stone-900/60 border border-amber-200/70 dark:border-stone-800 rounded-lg px-2 py-1 flex flex-wrap gap-x-2 gap-y-0.5">
+                    <span className="text-sky-800 dark:text-sky-300 font-bold">
+                      {plan.quotaPeriodMode === 'per_month'
+                        ? tr('Basis: Per Month', 'முறை: மாதம் தோறும்')
+                        : tr('Basis: Whole Pack', 'முறை: முழு தொகுப்பு')}
+                    </span>
                     <span><strong>{tr('Modules:', 'பகுதிகள்:')}</strong> {plan.entitlements.allowedModules?.length ?? 14}</span>
                     <span><strong>{tr('Sub-Sections:', 'உட்பிரிவுகள்:')}</strong> {plan.entitlements.allowedSubFeatures?.length ?? ALL_SUBFEATURE_IDS.length}</span>
-                    <span><strong>{tr('Matches:', 'பொருத்தம்:')}</strong> {plan.entitlements.maxMatchesPerMonth || '∞'}</span>
-                    <span><strong>{tr('Charts:', 'ஜாதகம்:')}</strong> {plan.entitlements.maxHoroscopesPerMonth || '∞'}</span>
-                    <span><strong>{tr('Prints:', 'அச்சு:')}</strong> {plan.entitlements.maxPrintsPerMonth || '∞'}</span>
+                    <span><strong>{tr('Matches:', 'பொருத்தம்:')}</strong> {plan.entitlements.maxMatchesPerMonth ? `${plan.entitlements.maxMatchesPerMonth}${unitTag}` : '∞'}</span>
+                    <span><strong>{tr('Charts:', 'ஜாதகம்:')}</strong> {plan.entitlements.maxHoroscopesPerMonth ? `${plan.entitlements.maxHoroscopesPerMonth}${unitTag}` : '∞'}</span>
+                    <span><strong>{tr('Prints:', 'அச்சு:')}</strong> {plan.entitlements.maxPrintsPerMonth ? `${plan.entitlements.maxPrintsPerMonth}${unitTag}` : '∞'}</span>
                     {FEATURE_LIMIT_FIELDS.filter((ff) => Number(plan.entitlements?.featureLimits?.[ff.key] || 0) > 0).map((ff) => (
                       <span key={`feat-${ff.key}`} className="text-emerald-800 dark:text-emerald-300">
-                        <strong>{isTa ? ff.ta : ff.en}:</strong> {plan.entitlements.featureLimits[ff.key]}/mo
+                        <strong>{isTa ? ff.ta : ff.en}:</strong> {plan.entitlements.featureLimits[ff.key]}{unitTag}
                       </span>
                     ))}
                     {HOROSCOPE_FEATURE_LIMIT_FIELDS.filter((hf) => Number(plan.entitlements?.horoscopeFeatureLimits?.[hf.key] || 0) > 0).map((hf) => (
                       <span key={`horo-${hf.key}`} className="text-indigo-800 dark:text-indigo-300">
-                        <strong>{isTa ? hf.ta : hf.en}:</strong> {plan.entitlements.horoscopeFeatureLimits[hf.key]}/mo
+                        <strong>{isTa ? hf.ta : hf.en}:</strong> {plan.entitlements.horoscopeFeatureLimits[hf.key]}{unitTag}
                       </span>
                     ))}
                     {PRINT_LIMIT_FIELDS.filter((pf) => Number(plan.entitlements?.printLimits?.[pf.key] || 0) > 0).map((pf) => (
                       <span key={pf.key} className="text-amber-800 dark:text-amber-300">
-                        <strong>{isTa ? pf.ta : pf.en}:</strong> {plan.entitlements.printLimits[pf.key]}
+                        <strong>{isTa ? pf.ta : pf.en}:</strong> {plan.entitlements.printLimits[pf.key]}{unitTag}
                       </span>
                     ))}
                     {plan.targetRole === 'vendor' && (
@@ -1106,7 +1234,8 @@ export default function SubscriptionPlansPanel() {
                     )}
                     <span><strong>PDF:</strong> {plan.entitlements.allowPdfExport !== false ? '✓' : '✗'}</span>
                   </div>
-                )}
+                  );
+                })()}
 
                 <div className="flex flex-wrap items-baseline gap-2">
                   {plan.promoCodeOnly || plan.billingCycle === 'promo_code' ? (

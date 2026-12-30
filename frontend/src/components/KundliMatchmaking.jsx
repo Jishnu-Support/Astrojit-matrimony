@@ -604,6 +604,7 @@ export default function KundliMatchmaking({ savedClients = null }) {
     try {
       const res = await API.calculateMatchSelf(enrichForMatch(boy), enrichForMatch(girl));
       setSelfResult(res);
+      try { window.dispatchEvent(new Event('astrojit-subscription-updated')); } catch {}
       API.trackActivity({
         module: 'matchmaking',
         action: 'MATCHMAKING_GENERATED',

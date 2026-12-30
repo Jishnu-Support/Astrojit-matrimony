@@ -113,8 +113,19 @@ export function AuthProvider({ children }) {
   }, [role, subscription, subscriptionLoaded, hasModuleAccess]);
 
   const getFeatureQuota = useCallback((category = 'module', featureKey = '') => {
+    const qp = subscription?.quotaPeriod || null;
+    const periodMode = qp?.mode || (subscription?.activePlan?.quotaPeriodMode === 'per_month' ? 'per_month' : 'whole_pack');
+    const periodMeta = {
+      periodMode,
+      isPerMonth: periodMode === 'per_month',
+      periodLabelEn: qp?.labelEn || (periodMode === 'per_month' ? 'This Month' : 'Whole Pack'),
+      periodLabelTa: qp?.labelTa || (periodMode === 'per_month' ? 'இந்த மாதம்' : 'முழு தொகுப்பு'),
+      unitSuffixEn: qp?.unitSuffixEn || (periodMode === 'per_month' ? '/ mo' : '/ pack'),
+      unitSuffixTa: qp?.unitSuffixTa || (periodMode === 'per_month' ? '/ மாதம்' : '/ தொகுப்பு'),
+      resetsAt: qp?.resetsAt || null,
+    };
     if (!featureKey || role === 'company' || role === 'vendor' || subscription?.fullAccess) {
-      return { limit: 0, used: 0, remaining: null, unlimited: true, exhausted: false, fingerprints: [] };
+      return { limit: 0, used: 0, remaining: null, unlimited: true, exhausted: false, fingerprints: [], ...periodMeta };
     }
     const isHoro = category === 'horoscope';
     const limit = isHoro
@@ -135,6 +146,7 @@ export function AuthProvider({ children }) {
       unlimited,
       exhausted: !unlimited && used >= limit,
       fingerprints: Array.isArray(fingerprints) ? fingerprints : [],
+      ...periodMeta,
     };
   }, [role, subscription]);
 

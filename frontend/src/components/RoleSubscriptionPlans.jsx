@@ -844,14 +844,53 @@ export default function RoleSubscriptionPlans() {
                     {tr(`Valid until ${expiresStr}`, `செல்லுபடியாகும் தேதி: ${expiresStr}`)}
                   </span>
                 )}
-                {mySub?.usageThisMonth && (
-                  <span>
-                    {tr(
-                      `This Month: ${mySub.usageThisMonth.horoscopes || 0} Horoscopes • ${mySub.usageThisMonth.matches || 0} Matches`,
-                      `இந்த மாதம்: ${mySub.usageThisMonth.horoscopes || 0} ஜாதகங்கள் • ${mySub.usageThisMonth.matches || 0} பொருத்தங்கள்`
-                    )}
-                  </span>
-                )}
+                {mySub?.usageThisMonth && (() => {
+                  const qp = mySub.quotaPeriod;
+                  const ent = mySub.entitlements || {};
+                  const u = mySub.usageThisMonth;
+                  const isMonthlyMode = qp?.mode === 'per_month';
+                  const periodPrefixEn = isMonthlyMode ? (qp?.labelEn || 'This Month') : 'This Pack';
+                  const periodPrefixTa = isMonthlyMode ? (qp?.labelTa || 'இந்த மாதம்') : 'இந்தத் தொகுப்பு';
+                  const resetDateStr = isMonthlyMode && qp?.resetsAt
+                    ? new Date(qp.resetsAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' })
+                    : '';
+                  const scrL = Number(ent.horoscopeFeatureLimits?.screen || 0);
+                  const maxH = Number(ent.maxHoroscopesPerMonth || 0);
+                  const horoCap = scrL > 0 && maxH > 0 ? Math.min(scrL, maxH) : (scrL || maxH);
+                  const matchCap = Number(ent.maxMatchesPerMonth || 0);
+                  const printCap = Number(ent.maxPrintsPerMonth || 0);
+                  const cappedMods = [
+                    { k: 'medical', en: 'Medical', ta: 'மருத்துவம்' },
+                    { k: 'career', en: 'Career', ta: 'தொழில்' },
+                    { k: 'business', en: 'Business', ta: 'வியாபாரம்' },
+                    { k: 'education', en: 'Education', ta: 'கல்வி' },
+                    { k: 'marriageGuidance', en: 'Marriage', ta: 'திருமணம்' },
+                    { k: 'numerology', en: 'Numerology', ta: 'எண் கணிதம்' },
+                    { k: 'manaiyadi', en: 'Mana Adi', ta: 'மனையடி' },
+                    { k: 'prasannam', en: 'Prasannam', ta: 'பிரசன்னம்' },
+                  ].filter((m) => Number(ent.featureLimits?.[m.k] || 0) > 0);
+                  const fmtPair = (used, cap) => (cap > 0 ? `${used}/${cap}` : `${used}`);
+                  return (
+                    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span>
+                        {tr(
+                          `${periodPrefixEn}: ${fmtPair(u.horoscopes || 0, horoCap)} Horoscopes • ${fmtPair(u.matches || 0, matchCap)} Matches • ${fmtPair(u.prints || 0, printCap)} Prints`,
+                          `${periodPrefixTa}: ${fmtPair(u.horoscopes || 0, horoCap)} ஜாதகம் • ${fmtPair(u.matches || 0, matchCap)} பொருத்தம் • ${fmtPair(u.prints || 0, printCap)} அச்சு`
+                        )}
+                      </span>
+                      {cappedMods.map((m) => (
+                        <span key={m.k} className="text-[10.5px] font-bold text-emerald-800 dark:text-emerald-300">
+                          • {isTa ? m.ta : m.en}: {Number(u.features?.[m.k] || 0)}/{ent.featureLimits[m.k]}
+                        </span>
+                      ))}
+                      {resetDateStr && (
+                        <span className="text-[10.5px] font-semibold text-amber-800 dark:text-amber-300">
+                          ({tr(`Resets ${resetDateStr}`, `${resetDateStr} புதுப்பிக்கப்படும்`)})
+                        </span>
+                      )}
+                    </span>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1164,8 +1203,10 @@ export default function RoleSubscriptionPlans() {
 
                   {/* Entitlements Chips */}
                   {(() => {
+                    const scrLimit = Number(ent.horoscopeFeatureLimits?.screen || 0);
+                    const maxH = Number(ent.maxHoroscopesPerMonth || 0);
                     const horoscopeLimit =
-                      Number(ent.maxHoroscopesPerMonth || 0) ||
+                      (scrLimit > 0 && maxH > 0 ? Math.min(scrLimit, maxH) : (scrLimit || maxH)) ||
                       Number(ent.printLimits?.horoscopeOnePage || 0) ||
                       Number(ent.printLimits?.horoscopeMultiPage || 0);
                     const matchLimit =
@@ -1181,21 +1222,22 @@ export default function RoleSubscriptionPlans() {
                       { k: 'manaiyadi', en: 'Mana Adi', ta: 'மனையடி' },
                       { k: 'prasannam', en: 'Prasannam', ta: 'பிரசன்னம்' },
                     ].filter((it) => Number(ent.featureLimits?.[it.k] || 0) > 0);
+                    const unitLabel = plan.quotaPeriodMode === 'per_month' ? tr('/mo', '/மாதம்') : tr('/pack', '/தொகுப்பு');
                     return (
                       <div className="flex flex-wrap gap-1.5 pt-2">
                         <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-stone-800 text-[10.5px] font-bold text-slate-700 dark:text-stone-300">
                           {horoscopeLimit > 0
-                            ? `${horoscopeLimit} ${tr('Horoscopes', 'ஜாதகங்கள்')}`
+                            ? `${horoscopeLimit} ${tr('Horoscopes', 'ஜாதகங்கள்')}${unitLabel}`
                             : tr('Unlimited Horoscopes', 'வரம்பற்ற ஜாதகம்')}
                         </span>
                         <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-stone-800 text-[10.5px] font-bold text-slate-700 dark:text-stone-300">
                           {matchLimit > 0
-                            ? `${matchLimit} ${tr('Matches', 'பொருத்தங்கள்')}`
+                            ? `${matchLimit} ${tr('Matches', 'பொருத்தங்கள்')}${unitLabel}`
                             : tr('Unlimited Matches', 'வரம்பற்ற பொருத்தம்')}
                         </span>
                         {extraLimits.map((it) => (
                           <span key={it.k} className="px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-[10.5px] font-bold text-emerald-800 dark:text-emerald-300">
-                            {ent.featureLimits[it.k]} {isTa ? it.ta : it.en}/mo
+                            {ent.featureLimits[it.k]} {isTa ? it.ta : it.en}{unitLabel}
                           </span>
                         ))}
                       </div>

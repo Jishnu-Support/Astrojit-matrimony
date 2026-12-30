@@ -3034,12 +3034,33 @@ app.delete('/api/astrologer/client/:clientId', authenticate, (req, res) => {
 // 3. ASHTAKOOTA MATCHMAKING & ASTROLOGER REVIEW WORKFLOW
 // --------------------------------------------------------------------------
 
-// Direct calculation (open for internal/backward compatibility)
+// Direct calculation (enforces pack/monthly matchmaking quota for authenticated subscribers; keeps public compatibility)
 app.post('/api/matchmaking', (req, res) => {
   try {
     const { boy, girl } = req.body;
     if (!boy || !girl) {
       return res.status(400).json({ error: 'Both Boy and Girl birth details are required.' });
+    }
+
+    const authHeader = req.headers.authorization || '';
+    if (authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
+        if (decoded && decoded.role && decoded.role !== 'company') {
+          const db = readDb();
+          const quotaCheck = enforceAndConsumeMatchQuota({ user: decoded }, db, boy, girl, { requireSubscription: false });
+          if (!quotaCheck.allowed) {
+            return res.status(quotaCheck.statusCode || 403).json({
+              error: quotaCheck.error || 'Matchmaking limit reached on your plan.',
+              used: quotaCheck.used,
+              limit: quotaCheck.limit,
+              quotaPeriod: quotaCheck.quotaPeriod,
+            });
+          }
+        }
+      } catch {
+        // Ignore invalid optional token on backward-compatible route
+      }
     }
 
     const matchReport = calculateKundliMatch(boy, girl);
@@ -3121,47 +3142,20 @@ app.post('/api/matchmaking/subscribe', authenticate, (req, res) => {
 // Client / Astrologer: Calculate match for subscribed users only (Super Admin has unlimited access)
 app.post('/api/matchmaking/calculate-self', authenticate, (req, res) => {
   try {
-    const db = readDb();
-    let activeAccount = null;
-    const isCompanyAdmin = req.user.role === 'company';
-    if (!isCompanyAdmin) {
-      const list = getUserCollectionByRole(db, req.user.role);
-      activeAccount = list.find((u) => u.id === req.user.id || u.mobile === req.user.mobile);
-      const isExpired = Boolean(activeAccount?.subscriptionExpiresAt && new Date(activeAccount.subscriptionExpiresAt).getTime() < Date.now());
-      if ((req.user.role === 'client' || req.user.role === 'astrologer') && (!activeAccount || isExpired || (!activeAccount.isMatchmakingSubscribed && !activeAccount.activePlanId))) {
-        return res.status(403).json({
-          error: isExpired
-            ? 'Your subscription plan has expired. Please renew a plan to continue.'
-            : 'Active subscription required for instant matching. Please subscribe to a plan to continue.',
-        });
-      }
-      if (activeAccount?.activePlanId) {
-        const plans = ensureSubscriptionPlans(db);
-        const plan = plans.find((p) => p.id === activeAccount.activePlanId && isPlanUsableForExistingSubscriber(p));
-        if (plan) {
-          const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
-          if (!ent.allowedModules.includes('matchmaking')) {
-            return res.status(403).json({ error: `Your current plan (${plan.name}) does not include Matchmaking.` });
-          }
-          if (ent.maxMatchesPerMonth > 0) {
-            const mKey = getCurrentMonthKey();
-            activeAccount.subscriptionUsage = activeAccount.subscriptionUsage || {};
-            activeAccount.subscriptionUsage[mKey] = activeAccount.subscriptionUsage[mKey] || { horoscopes: 0, matches: 0 };
-            if (activeAccount.subscriptionUsage[mKey].matches >= ent.maxMatchesPerMonth) {
-              return res.status(403).json({
-                error: `Monthly Matchmaking limit (${ent.maxMatchesPerMonth}) reached on your ${plan.name} plan.`
-              });
-            }
-            activeAccount.subscriptionUsage[mKey].matches += 1;
-            writeDb(db);
-          }
-        }
-      }
-    }
-
     const { boy, girl } = req.body;
     if (!boy || !girl) {
       return res.status(400).json({ error: 'Both Boy and Girl coordinates are required.' });
+    }
+
+    const db = readDb();
+    const quotaCheck = enforceAndConsumeMatchQuota(req, db, boy, girl, { requireSubscription: true });
+    if (!quotaCheck.allowed) {
+      return res.status(quotaCheck.statusCode || 403).json({
+        error: quotaCheck.error || 'Matchmaking limit reached on your plan.',
+        used: quotaCheck.used,
+        limit: quotaCheck.limit,
+        quotaPeriod: quotaCheck.quotaPeriod,
+      });
     }
 
     const matchReport = calculateKundliMatch(boy, girl);
@@ -8594,9 +8588,414 @@ function getUserCollectionByRole(db, role) {
   return db.clients || [];
 }
 
-function getCurrentMonthKey() {
-  const now = new Date();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const ONE_MONTH_MAX_MS = 31.5 * 24 * 60 * 60 * 1000;
+const IST_SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function getIstDateParts(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  const ms = Number.isFinite(d.getTime()) ? d.getTime() : Date.now();
+  const shifted = new Date(ms + IST_OFFSET_MS);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth(), // 0-indexed
+    day: shifted.getUTCDate(),
+    hour: shifted.getUTCHours(),
+    minute: shifted.getUTCMinutes(),
+    second: shifted.getUTCSeconds(),
+  };
+}
+
+// IST calendar month key (resets at 12:00 AM IST on the 1st, NOT 05:30 AM IST UTC)
+function getCurrentMonthKey(dateInput = new Date()) {
+  const p = getIstDateParts(dateInput);
+  return `${p.year}-${String(p.month + 1).padStart(2, '0')}`;
+}
+
+function getFixedExpiryEndMs(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr).trim())) return null;
+  const ms = new Date(`${String(dateStr).trim()}T23:59:59+05:30`).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+// Adds N calendar months to an anchor date in IST and returns 00:00:00 IST on that anniversary day
+function addIstMonthsMidnight(baseDateInput, monthsToAdd) {
+  const p = getIstDateParts(baseDateInput);
+  const totalMonths = p.year * 12 + p.month + monthsToAdd;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(p.day, daysInTargetMonth);
+  const utcMidnightOfIstDay = Date.UTC(targetYear, targetMonth, clampedDay, 0, 0, 0, 0) - IST_OFFSET_MS;
+  return new Date(utcMidnightOfIstDay);
+}
+
+function formatIstShortDate(isoOrDate) {
+  if (!isoOrDate) return '';
+  const p = getIstDateParts(isoOrDate);
+  return `${p.day} ${IST_SHORT_MONTHS[p.month] || ''}`;
+}
+
+function normQuotaText(v) {
+  return String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function canonicalizeQuotaDob(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const iso = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (iso) {
+    return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+  }
+  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  return normQuotaText(s);
+}
+
+function canonicalizeQuotaTime24(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (!s) return '';
+  const m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+  if (!m) return normQuotaText(s);
+  let hh = parseInt(m[1], 10);
+  const mm = m[2];
+  const mer = (m[3] || '').toUpperCase();
+  if (mer === 'AM') {
+    if (hh === 12) hh = 0;
+  } else if (mer === 'PM') {
+    if (hh < 12) hh += 12;
+  }
+  if (!Number.isFinite(hh) || hh < 0 || hh > 23) return normQuotaText(s);
+  return `${String(hh).padStart(2, '0')}:${mm}`;
+}
+
+function canonicalizeQuotaPlace(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const primaryCity = s.split(',')[0] || s;
+  return normQuotaText(primaryCity);
+}
+
+function buildCanonicalPersonFingerprint({ name = '', dob = '', dobTime = '', dobPlace = '' } = {}) {
+  return [
+    normQuotaText(name),
+    canonicalizeQuotaDob(dob),
+    canonicalizeQuotaTime24(dobTime),
+    canonicalizeQuotaPlace(dobPlace),
+  ].join('|');
+}
+
+function canonicalizePersonFingerprintString(rawFp = '') {
+  const str = String(rawFp || '').trim();
+  if (!str) return '';
+  const parts = str.split('|');
+  if (parts.length === 4) {
+    return buildCanonicalPersonFingerprint({
+      name: parts[0],
+      dob: parts[1],
+      dobTime: parts[2],
+      dobPlace: parts[3],
+    });
+  }
+  return normQuotaText(str).slice(0, 180);
+}
+
+function buildCanonicalPairFingerprint(boy = {}, girl = {}) {
+  const boyKey = [
+    normQuotaText(boy?.name),
+    canonicalizeQuotaDob(boy?.dob),
+    canonicalizeQuotaTime24(boy?.dobTime || boy?.time || ''),
+    normQuotaText(boy?.starNakshatra || boy?.nakshatra || ''),
+  ].join(':');
+  const girlKey = [
+    normQuotaText(girl?.name),
+    canonicalizeQuotaDob(girl?.dob),
+    canonicalizeQuotaTime24(girl?.dobTime || girl?.time || ''),
+    normQuotaText(girl?.starNakshatra || girl?.nakshatra || ''),
+  ].join(':');
+  return [boyKey, girlKey].join('|');
+}
+
+// Returns true ONLY when the plan duration spans more than 1 month (~31.5 days)
+function isMultiMonthPlan(plan, referenceStartMs = null) {
+  if (!plan) return false;
+  if (plan.validityMode === 'fixed_date' && plan.fixedExpiryDate) {
+    const endMs = getFixedExpiryEndMs(plan.fixedExpiryDate);
+    if (!endMs) return plan.billingCycle === 'quarterly' || plan.billingCycle === 'yearly';
+    const createdMs = plan.createdAt ? new Date(plan.createdAt).getTime() : NaN;
+    const startMs = Number.isFinite(referenceStartMs)
+      ? referenceStartMs
+      : (Number.isFinite(createdMs) ? createdMs : Date.now());
+    return (endMs - startMs) > ONE_MONTH_MAX_MS;
+  }
+  return plan.billingCycle === 'quarterly' || plan.billingCycle === 'yearly';
+}
+
+// Resolve effective quota period mode for a plan:
+// - Plans <= 1 month ALWAYS act as 'whole_pack' (no calendar mid-pack double-quota reset)
+// - Multi-month plans (> 1 month) honor admin choice: 'whole_pack' OR 'per_month'
+function resolvePlanQuotaPeriodMode(plan, referenceStartMs = null) {
+  if (!plan) return 'whole_pack';
+  if (!isMultiMonthPlan(plan, referenceStartMs)) return 'whole_pack';
+  if (plan.quotaPeriodMode === 'whole_pack') return 'whole_pack';
+  if (plan.quotaPeriodMode === 'per_month') return 'per_month';
+  // Legacy multi-month plans created before quotaPeriodMode existed default to 'per_month'
+  return 'per_month';
+}
+
+function createEmptyUsageBucket() {
+  return {
+    horoscopes: 0,
+    matches: 0,
+    prints: 0,
+    printsByType: {},
+    horoscopeFingerprints: [],
+    matchFingerprints: [],
+    featureUsage: {},
+    featureFingerprints: {},
+    horoscopeFeatureUsage: {},
+    horoscopeFeatureFingerprints: {},
+  };
+}
+
+// Resolve active usage bucket & pack period metadata for an account + plan
+function resolveAccountQuotaContext(account, plan, nowInput = new Date()) {
+  const now = nowInput instanceof Date ? nowInput : new Date(nowInput);
+  const nowMs = now.getTime();
+  let effectiveExpiresAt = account?.subscriptionExpiresAt || null;
+  if (plan?.validityMode === 'fixed_date' && plan?.fixedExpiryDate) {
+    const fixedEndMs = getFixedExpiryEndMs(plan.fixedExpiryDate);
+    if (fixedEndMs) effectiveExpiresAt = new Date(fixedEndMs).toISOString();
+  }
+  const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
+  const startedMs = account?.subscriptionStartedAt ? new Date(account.subscriptionStartedAt).getTime() : null;
+
+  // If the actual active pack window (e.g. admin customDays override <= 31d) is <= 1 month, keep it whole_pack
+  const activeSpanMs = (Number.isFinite(expMs) && Number.isFinite(startedMs)) ? (expMs - startedMs) : null;
+  let mode = resolvePlanQuotaPeriodMode(plan);
+  if (activeSpanMs !== null && activeSpanMs <= ONE_MONTH_MAX_MS) {
+    mode = 'whole_pack';
+  }
+
+  const fallbackStartTag = Number.isFinite(startedMs)
+    ? (() => {
+        const sp = getIstDateParts(startedMs);
+        return `${sp.year}-${String(sp.month + 1).padStart(2, '0')}-${String(sp.day).padStart(2, '0')}`;
+      })()
+    : getCurrentMonthKey(now);
+  const cycleId = account?.subscriptionCycleId || `legacy_${plan?.id || account?.activePlanId || 'plan'}_${fallbackStartTag}`;
+
+  let bucketKey = `pack:${cycleId}`;
+  let periodIndex = 1;
+  let periodStartsAt = Number.isFinite(startedMs) ? new Date(startedMs).toISOString() : null;
+  let periodEndsAt = effectiveExpiresAt || null;
+  let resetsAt = null;
+  let labelEn = 'Whole Pack';
+  let labelTa = 'முழு தொகுப்பு';
+  let shortPrefixEn = 'Pack';
+  let shortPrefixTa = 'தொகுப்பு';
+  let unitSuffixEn = '/ pack';
+  let unitSuffixTa = '/ தொகுப்பு';
+
+  if (mode === 'per_month') {
+    const anchorDate = Number.isFinite(startedMs) ? new Date(startedMs) : now;
+    let idx = 0;
+    let nextReset = addIstMonthsMidnight(anchorDate, 1);
+    while (idx < 120 && nowMs >= nextReset.getTime()) {
+      idx += 1;
+      nextReset = addIstMonthsMidnight(anchorDate, idx + 1);
+    }
+    periodIndex = idx + 1;
+    bucketKey = `pack:${cycleId}:m${periodIndex}`;
+    periodStartsAt = (idx === 0 ? anchorDate : addIstMonthsMidnight(anchorDate, idx)).toISOString();
+    const nextResetMs = nextReset.getTime();
+    if (Number.isFinite(expMs) && nextResetMs >= expMs) {
+      periodEndsAt = new Date(expMs).toISOString();
+      resetsAt = null; // Final month of the pack
+    } else {
+      periodEndsAt = nextReset.toISOString();
+      resetsAt = nextReset.toISOString();
+    }
+    labelEn = `Pack Month ${periodIndex}`;
+    labelTa = `தொகுப்பு மாதம் ${periodIndex}`;
+    shortPrefixEn = 'Monthly';
+    shortPrefixTa = 'மாதாந்திர';
+    unitSuffixEn = '/ mo';
+    unitSuffixTa = '/ மாதம்';
+  }
+
+  // Read existing usage (with seamless legacy YYYY-MM fallback ONLY for pre-existing accounts without subscriptionCycleId)
+  const usageMap = account?.subscriptionUsage || {};
+  let raw = usageMap[bucketKey];
+  if (!raw && !account?.subscriptionCycleId) {
+    const legacyIstKey = getCurrentMonthKey(now);
+    const legacyUtcKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    raw = usageMap[legacyIstKey] || usageMap[legacyUtcKey] || null;
+  }
+  const curUsage = {
+    ...createEmptyUsageBucket(),
+    ...(raw || {}),
+    printsByType: { ...(raw?.printsByType || {}) },
+    horoscopeFingerprints: Array.isArray(raw?.horoscopeFingerprints) ? [...raw.horoscopeFingerprints] : [],
+    matchFingerprints: Array.isArray(raw?.matchFingerprints) ? [...raw.matchFingerprints] : [],
+    featureUsage: { ...(raw?.featureUsage || {}) },
+    featureFingerprints: { ...(raw?.featureFingerprints || {}) },
+    horoscopeFeatureUsage: { ...(raw?.horoscopeFeatureUsage || {}) },
+    horoscopeFeatureFingerprints: { ...(raw?.horoscopeFeatureFingerprints || {}) },
+  };
+
+  const resetSuffixEn = resetsAt ? ` (resets ${formatIstShortDate(resetsAt)})` : '';
+
+  return {
+    mode,
+    isMultiMonth: isMultiMonthPlan(plan),
+    cycleId,
+    bucketKey,
+    periodIndex,
+    periodStartsAt,
+    periodEndsAt,
+    effectiveExpiresAt,
+    expMs,
+    isExpired: Boolean(plan && Number.isFinite(expMs) && nowMs > expMs),
+    resetsAt,
+    resetSuffixEn,
+    labelEn,
+    labelTa,
+    shortPrefixEn,
+    shortPrefixTa,
+    unitSuffixEn,
+    unitSuffixTa,
+    curUsage,
+    quotaPeriod: {
+      mode,
+      isMultiMonth: isMultiMonthPlan(plan),
+      bucketKey,
+      periodIndex,
+      periodStartsAt,
+      periodEndsAt,
+      resetsAt,
+      labelEn,
+      labelTa,
+      shortPrefixEn,
+      shortPrefixTa,
+      unitSuffixEn,
+      unitSuffixTa,
+    },
+  };
+}
+
+// Shared helper: Enforce & consume 1 Matchmaking quota (with Boy+Girl pair deduplication & pack-based period)
+function enforceAndConsumeMatchQuota(req, db, boy = {}, girl = {}, { requireSubscription = false } = {}) {
+  const user = req.user;
+  if (!user || user.role === 'company') {
+    return { allowed: true, unlimited: true };
+  }
+  const list = getUserCollectionByRole(db, user.role);
+  const account = list.find((u) => u.id === user.id || u.mobile === user.mobile);
+  if (!account) {
+    return {
+      allowed: false,
+      statusCode: 403,
+      error: 'Account not found or inactive. Please sign in with an active subscription plan.',
+    };
+  }
+
+  const plans = ensureSubscriptionPlans(db);
+  const plan = account.activePlanId
+    ? plans.find((p) => p.id === account.activePlanId && isPlanUsableForExistingSubscriber(p)) || null
+    : null;
+
+  if (account.activePlanId && !plan) {
+    return {
+      allowed: false,
+      statusCode: 403,
+      error: 'Your subscription plan is currently paused or unavailable. Please renew or upgrade to continue.',
+    };
+  }
+
+  if (!plan) {
+    const isExp = Boolean(account.subscriptionExpiresAt && new Date(account.subscriptionExpiresAt).getTime() < Date.now());
+    const hasLegacyClientFlag = user.role === 'client' && Boolean(account.isMatchmakingSubscribed) && !isExp;
+    if (requireSubscription || !hasLegacyClientFlag) {
+      return {
+        allowed: false,
+        statusCode: 403,
+        error: isExp
+          ? 'Your subscription plan has expired. Please renew a plan to continue.'
+          : 'Active subscription plan required for matchmaking calculations. Please subscribe to a plan to continue.',
+      };
+    }
+    return { allowed: true, unlimited: true };
+  }
+
+  const ctx = resolveAccountQuotaContext(account, plan);
+  if (ctx.isExpired) {
+    return {
+      allowed: false,
+      statusCode: 403,
+      error: `Your ${plan.name} plan has expired. Please renew or upgrade to calculate matchmaking.`,
+    };
+  }
+
+  const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
+  if (!ent.allowedModules.includes('matchmaking')) {
+    return {
+      allowed: false,
+      statusCode: 403,
+      error: `Your current plan (${plan.name}) does not include Matchmaking.`,
+    };
+  }
+
+  const limit = Number(ent.maxMatchesPerMonth || 0);
+  const curUsage = ctx.curUsage;
+  const currentMatches = Number(curUsage.matches || 0);
+  const matchFps = Array.isArray(curUsage.matchFingerprints) ? [...curUsage.matchFingerprints] : [];
+  const pairFp = buildCanonicalPairFingerprint(boy, girl);
+
+  if (pairFp && matchFps.includes(pairFp)) {
+    return {
+      allowed: true,
+      alreadyCounted: true,
+      unlimited: limit === 0,
+      used: currentMatches,
+      limit,
+      remaining: limit > 0 ? Math.max(0, limit - currentMatches) : null,
+      quotaPeriod: ctx.quotaPeriod,
+    };
+  }
+
+  if (limit > 0 && currentMatches >= limit) {
+    return {
+      allowed: false,
+      statusCode: 403,
+      used: currentMatches,
+      limit,
+      quotaPeriod: ctx.quotaPeriod,
+      error: `${ctx.shortPrefixEn} Matchmaking limit (${limit}) reached on your ${plan.name} plan${ctx.resetSuffixEn}. Please upgrade for more matches.`,
+    };
+  }
+
+  if (pairFp) matchFps.push(pairFp);
+  const nextMatches = currentMatches + 1;
+  account.subscriptionUsage = account.subscriptionUsage || {};
+  account.subscriptionUsage[ctx.bucketKey] = {
+    ...curUsage,
+    matches: nextMatches,
+    matchFingerprints: matchFps,
+  };
+  writeDb(db);
+
+  return {
+    allowed: true,
+    alreadyCounted: false,
+    unlimited: limit === 0,
+    used: nextMatches,
+    limit,
+    remaining: limit > 0 ? Math.max(0, limit - nextMatches) : null,
+    quotaPeriod: ctx.quotaPeriod,
+  };
 }
 
 function ensureSubscriptionPlans(db) {
@@ -8863,6 +9262,7 @@ function sanitizePlanForResponse(p, includeSecretPromoCode = false) {
   const { promoCode, ...rest } = p;
   const cleanCode = normalizePromoCodeValue(promoCode);
   const promoOnly = isPromoCodeOnlyPlan(p);
+  const multiMonth = isMultiMonthPlan(p);
   const out = {
     ...rest,
     disabled: Boolean(p.disabled),
@@ -8872,6 +9272,8 @@ function sanitizePlanForResponse(p, includeSecretPromoCode = false) {
     hasDefinedPromoCode: Boolean(cleanCode),
     promoCodeMaxUses: Math.max(0, parseInt(p.promoCodeMaxUses, 10) || 0),
     promoCodeUsedCount: Math.max(0, parseInt(p.promoCodeUsedCount, 10) || 0),
+    isMultiMonth: multiMonth,
+    quotaPeriodMode: resolvePlanQuotaPeriodMode(p),
     entitlements: normalizeEntitlements(p.entitlements || {}, p.targetRole),
   };
   if (includeSecretPromoCode) {
@@ -8922,20 +9324,14 @@ app.get('/api/subscription-plans', (req, res) => {
   }
 });
 
-function getFixedExpiryEndMs(dateStr) {
-  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr).trim())) return null;
-  const ms = new Date(`${String(dateStr).trim()}T23:59:59+05:30`).getTime();
-  return Number.isFinite(ms) ? ms : null;
-}
-
-// Authenticated user: Get active subscription plan, entitlements & monthly usage
+// Authenticated user: Get active subscription plan, entitlements & pack/period usage
 app.get('/api/subscriptions/my', authenticate, (req, res) => {
   try {
     if (req.user.role === 'company') {
       return res.json({
         activePlanId: 'super-admin-unlimited',
         fullAccess: true,
-        activePlan: { id: 'super-admin-unlimited', name: 'Admin & Super Admin Unlimited', targetRole: 'company' },
+        activePlan: { id: 'super-admin-unlimited', name: 'Admin & Super Admin Unlimited', targetRole: 'company', quotaPeriodMode: 'whole_pack', isMultiMonth: false },
         entitlements: {
           allowedModules: ALL_PLAN_MODULES,
           allowedSubFeatures: ALL_PLAN_SUBFEATURES,
@@ -8950,6 +9346,7 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
         },
         subscriptionStartedAt: null,
         subscriptionExpiresAt: null,
+        quotaPeriod: { mode: 'whole_pack', isMultiMonth: false, periodIndex: 1, resetsAt: null, labelEn: 'Unlimited', labelTa: 'வரம்பற்றது', shortPrefixEn: 'Pack', shortPrefixTa: 'தொகுப்பு', unitSuffixEn: '/ pack', unitSuffixTa: '/ தொகுப்பு' },
         usageThisMonth: { horoscopes: 0, matches: 0, prints: 0, printsByType: {}, features: {}, horoscopeFeatures: {}, featureFingerprints: {}, horoscopeFeatureFingerprints: {} }
       });
     }
@@ -8963,22 +9360,15 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
       ? plans.find((p) => p.id === account.activePlanId && isPlanUsableForExistingSubscriber(p)) || null
       : null;
 
-    // Strict Fixed-Date & Expiry Enforcement:
-    // If plan uses fixed_date (e.g., 2026-12-31), it stops working after that date for ALL users irrespective of activation date.
-    let effectiveExpiresAt = account.subscriptionExpiresAt || null;
-    if (rawActivePlan?.validityMode === 'fixed_date' && rawActivePlan?.fixedExpiryDate) {
-      const fixedEndMs = getFixedExpiryEndMs(rawActivePlan.fixedExpiryDate);
-      if (fixedEndMs) effectiveExpiresAt = new Date(fixedEndMs).toISOString();
-    }
-    const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
-    const isExpired = Boolean(rawActivePlan && expMs && Date.now() > expMs);
+    const qCtx = resolveAccountQuotaContext(account, rawActivePlan);
+    const effectiveExpiresAt = qCtx.effectiveExpiresAt;
+    const isExpired = qCtx.isExpired;
 
     const activePlan = isExpired ? null : sanitizePlanForResponse(rawActivePlan, false);
     const entitlements = activePlan
       ? normalizeEntitlements(activePlan.entitlements || {}, activePlan.targetRole)
       : null;
-    const monthKey = getCurrentMonthKey();
-    const rawUsage = (account.subscriptionUsage && account.subscriptionUsage[monthKey]) || {};
+    const rawUsage = qCtx.curUsage || {};
     const usage = {
       horoscopes: Number(rawUsage.horoscopes || 0),
       matches: Number(rawUsage.matches || 0),
@@ -9001,6 +9391,7 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
       subscriptionExpiresAt: effectiveExpiresAt,
       lastPaidAmountInr: account.lastPaidAmountInr !== undefined ? Number(account.lastPaidAmountInr) : null,
       lastAppliedCoupon: account.lastAppliedCoupon || null,
+      quotaPeriod: activePlan ? qCtx.quotaPeriod : null,
       usageThisMonth: usage
     });
   } catch {
@@ -9050,17 +9441,21 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
       : null;
 
     if (!rawActivePlan) {
-      recordPrintLog(account.name || account.mobile, req.user.role);
-      return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+      const FREE_PRINT_TYPES = new Set(['panchangam', 'registrationSlip']);
+      if (FREE_PRINT_TYPES.has(rawType)) {
+        recordPrintLog(account.name || account.mobile, req.user.role);
+        return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+      }
+      return res.status(403).json({
+        allowed: false,
+        error: account.activePlanId
+          ? 'Your subscription plan is currently paused or unavailable. Please renew or upgrade to print.'
+          : 'Active subscription plan required to print this report. Please subscribe to a plan.',
+      });
     }
 
-    let effectiveExpiresAt = account.subscriptionExpiresAt || null;
-    if (rawActivePlan.validityMode === 'fixed_date' && rawActivePlan.fixedExpiryDate) {
-      const fixedEndMs = getFixedExpiryEndMs(rawActivePlan.fixedExpiryDate);
-      if (fixedEndMs) effectiveExpiresAt = new Date(fixedEndMs).toISOString();
-    }
-    const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
-    if (expMs && Date.now() > expMs) {
+    const qCtx = resolveAccountQuotaContext(account, rawActivePlan);
+    if (qCtx.isExpired) {
       return res.status(403).json({
         allowed: false,
         error: `Your ${rawActivePlan.name} plan has expired. Please upgrade your subscription plan to print.`,
@@ -9075,9 +9470,8 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
       });
     }
 
-    const mKey = getCurrentMonthKey();
     account.subscriptionUsage = account.subscriptionUsage || {};
-    const curUsage = account.subscriptionUsage[mKey] || { horoscopes: 0, matches: 0, prints: 0, printsByType: {} };
+    const curUsage = qCtx.curUsage;
     const currentPrints = Number(curUsage.prints || 0);
     const printsByType = { ...(curUsage.printsByType || {}) };
     const typeKey = matchedTypeDef ? matchedTypeDef.key : '';
@@ -9090,7 +9484,8 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
         printType: typeKey,
         used: currentTypePrints,
         limit: typeLimit,
-        error: `Monthly ${matchedTypeDef.label} limit (${typeLimit}) reached on your ${rawActivePlan.name} plan. Please upgrade for more prints.`,
+        quotaPeriod: qCtx.quotaPeriod,
+        error: `${qCtx.shortPrefixEn} ${matchedTypeDef.label} limit (${typeLimit}) reached on your ${rawActivePlan.name} plan${qCtx.resetSuffixEn}. Please upgrade for more prints.`,
       });
     }
 
@@ -9099,7 +9494,8 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
         allowed: false,
         used: currentPrints,
         limit: ent.maxPrintsPerMonth,
-        error: `Total Monthly Print limit (${ent.maxPrintsPerMonth}) reached on your ${rawActivePlan.name} plan. Please upgrade for more prints.`,
+        quotaPeriod: qCtx.quotaPeriod,
+        error: `Total ${qCtx.shortPrefixEn} Print limit (${ent.maxPrintsPerMonth}) reached on your ${rawActivePlan.name} plan${qCtx.resetSuffixEn}. Please upgrade for more prints.`,
       });
     }
 
@@ -9107,7 +9503,7 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
       printsByType[typeKey] = currentTypePrints + 1;
     }
 
-    account.subscriptionUsage[mKey] = {
+    account.subscriptionUsage[qCtx.bucketKey] = {
       ...curUsage,
       horoscopes: Number(curUsage.horoscopes || 0),
       matches: Number(curUsage.matches || 0),
@@ -9122,7 +9518,7 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
       module: 'prints',
       severity: 'info',
       targetId: typeKey || 'general',
-      summary: `Printed ${typeLabel}${documentTitle ? ` — ${documentTitle}` : ''} (Monthly print #${currentPrints + 1})`,
+      summary: `Printed ${typeLabel}${documentTitle ? ` — ${documentTitle}` : ''} (${qCtx.labelEn} print #${currentPrints + 1})`,
       ip: req.ip,
     }, db);
     writeDb(db);
@@ -9134,6 +9530,7 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
       typeUsed: typeKey ? printsByType[typeKey] : currentPrints + 1,
       typeLimit,
       limit: ent.maxPrintsPerMonth,
+      quotaPeriod: qCtx.quotaPeriod,
       remaining: typeLimit > 0
         ? Math.max(0, typeLimit - printsByType[typeKey])
         : (ent.maxPrintsPerMonth > 0 ? Math.max(0, ent.maxPrintsPerMonth - (currentPrints + 1)) : null),
@@ -9195,17 +9592,18 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
       : null;
 
     if (!rawActivePlan) {
-      recordFeatureLog(account.name || account.mobile, req.user.role);
-      return res.json({ allowed: true, unlimited: true, category, featureKey: def.key, used: 0, limit: 0, remaining: null });
+      return res.status(403).json({
+        allowed: false,
+        category,
+        featureKey: def.key,
+        error: account.activePlanId
+          ? `Your subscription plan is currently paused or unavailable. Please renew or upgrade to use ${def.label}.`
+          : `Active subscription plan required to use ${def.label}. Please subscribe to a plan.`,
+      });
     }
 
-    let effectiveExpiresAt = account.subscriptionExpiresAt || null;
-    if (rawActivePlan.validityMode === 'fixed_date' && rawActivePlan.fixedExpiryDate) {
-      const fixedEndMs = getFixedExpiryEndMs(rawActivePlan.fixedExpiryDate);
-      if (fixedEndMs) effectiveExpiresAt = new Date(fixedEndMs).toISOString();
-    }
-    const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
-    if (expMs && Date.now() > expMs) {
+    const qCtx = resolveAccountQuotaContext(account, rawActivePlan);
+    if (qCtx.isExpired) {
       return res.status(403).json({
         allowed: false,
         category,
@@ -9229,19 +9627,8 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
       ? Number(ent.horoscopeFeatureLimits?.[def.key] || 0)
       : Number(ent.featureLimits?.[def.key] || 0);
 
-    const mKey = getCurrentMonthKey();
     account.subscriptionUsage = account.subscriptionUsage || {};
-    const curUsage = account.subscriptionUsage[mKey] || {
-      horoscopes: 0,
-      matches: 0,
-      prints: 0,
-      printsByType: {},
-      horoscopeFingerprints: [],
-      featureUsage: {},
-      featureFingerprints: {},
-      horoscopeFeatureUsage: {},
-      horoscopeFeatureFingerprints: {},
-    };
+    const curUsage = qCtx.curUsage;
 
     const usageMapKey = isHoroFeat ? 'horoscopeFeatureUsage' : 'featureUsage';
     const fpMapKey = isHoroFeat ? 'horoscopeFeatureFingerprints' : 'featureFingerprints';
@@ -9249,9 +9636,12 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
     const fpMap = { ...(curUsage[fpMapKey] || {}) };
     const fps = Array.isArray(fpMap[def.key]) ? [...fpMap[def.key]] : [];
     const currentUsed = Number(usageMap[def.key] || 0);
-    const cleanFp = String(fingerprint || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 180);
+    const PERSON_FP_MODULES = new Set(['medical', 'career', 'business', 'education', 'marriageGuidance']);
+    const cleanFp = (isHoroFeat || PERSON_FP_MODULES.has(def.key))
+      ? canonicalizePersonFingerprintString(fingerprint).slice(0, 180)
+      : normQuotaText(fingerprint).slice(0, 180);
 
-    // Smart per-person / per-input deduplication: re-opening the exact same item this month does not double-deduct
+    // Smart per-person / per-input deduplication within the active pack/period bucket
     if (cleanFp && fps.includes(cleanFp)) {
       recordFeatureLog(account.name || account.mobile, req.user.role, 're-opened');
       return res.json({
@@ -9263,6 +9653,7 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
         label: def.label,
         used: currentUsed,
         limit,
+        quotaPeriod: qCtx.quotaPeriod,
         remaining: limit > 0 ? Math.max(0, limit - currentUsed) : null,
       });
     }
@@ -9276,7 +9667,8 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
         used: currentUsed,
         limit,
         remaining: 0,
-        error: `Monthly ${def.label} limit (${limit}) reached on your ${rawActivePlan.name} plan. Please upgrade for more usage.`,
+        quotaPeriod: qCtx.quotaPeriod,
+        error: `${qCtx.shortPrefixEn} ${def.label} limit (${limit}) reached on your ${rawActivePlan.name} plan${qCtx.resetSuffixEn}. Please upgrade for more usage.`,
       });
     }
 
@@ -9287,7 +9679,7 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
     const nextUsed = currentUsed + 1;
     usageMap[def.key] = nextUsed;
 
-    account.subscriptionUsage[mKey] = {
+    account.subscriptionUsage[qCtx.bucketKey] = {
       ...curUsage,
       horoscopes: Number(curUsage.horoscopes || 0),
       matches: Number(curUsage.matches || 0),
@@ -9308,7 +9700,7 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
       module: logMod,
       severity: 'info',
       targetId: def.key,
-      summary: `Used ${def.label}${cleanSummary && cleanSummary !== def.label ? ` — ${cleanSummary}` : ''} (Monthly #${nextUsed}${limit > 0 ? `/${limit}` : ''})`,
+      summary: `Used ${def.label}${cleanSummary && cleanSummary !== def.label ? ` — ${cleanSummary}` : ''} (${qCtx.labelEn} #${nextUsed}${limit > 0 ? `/${limit}` : ''})`,
       ip: req.ip,
     }, db);
     writeDb(db);
@@ -9322,6 +9714,7 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
       label: def.label,
       used: nextUsed,
       limit,
+      quotaPeriod: qCtx.quotaPeriod,
       remaining: limit > 0 ? Math.max(0, limit - nextUsed) : null,
     });
   } catch {
@@ -9345,9 +9738,8 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
   try {
     const { name, dob, dobTime, dobPlace, module: reqModule = 'horoscope' } = req.body || {};
     const modKey = String(reqModule || 'horoscope').trim().toLowerCase();
-    const norm = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const personSummary = [name || 'Client', dob ? `DOB: ${dob}` : '', dobTime || '', dobPlace || ''].filter(Boolean).join(' • ');
-    const personFingerprint = [norm(name), norm(dob), norm(dobTime), norm(dobPlace)].join('|');
+    const personFingerprint = buildCanonicalPersonFingerprint({ name, dob, dobTime, dobPlace });
 
     // Route dedicated non-horoscope modules directly to their individual featureLimits!
     const MODULE_TO_FEATURE_KEY = {
@@ -9412,17 +9804,16 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
       : null;
 
     if (!rawActivePlan) {
-      recordGenLog(account.name || account.mobile, req.user.role);
-      return res.json({ allowed: true, unlimited: true, used: 0, limit: 0 });
+      return res.status(403).json({
+        allowed: false,
+        error: account.activePlanId
+          ? 'Your subscription plan is currently paused or unavailable. Please renew or upgrade to generate horoscopes.'
+          : 'Active subscription plan required to generate horoscopes. Please subscribe to a plan.',
+      });
     }
 
-    let effectiveExpiresAt = account.subscriptionExpiresAt || null;
-    if (rawActivePlan.validityMode === 'fixed_date' && rawActivePlan.fixedExpiryDate) {
-      const fixedEndMs = getFixedExpiryEndMs(rawActivePlan.fixedExpiryDate);
-      if (fixedEndMs) effectiveExpiresAt = new Date(fixedEndMs).toISOString();
-    }
-    const expMs = effectiveExpiresAt ? new Date(effectiveExpiresAt).getTime() : null;
-    if (expMs && Date.now() > expMs) {
+    const qCtx = resolveAccountQuotaContext(account, rawActivePlan);
+    if (qCtx.isExpired) {
       return res.status(403).json({
         allowed: false,
         error: `Your ${rawActivePlan.name} plan has expired. Please upgrade your subscription plan to generate horoscopes.`,
@@ -9437,19 +9828,8 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
       });
     }
 
-    const mKey = getCurrentMonthKey();
     account.subscriptionUsage = account.subscriptionUsage || {};
-    const curUsage = account.subscriptionUsage[mKey] || {
-      horoscopes: 0,
-      matches: 0,
-      prints: 0,
-      printsByType: {},
-      horoscopeFingerprints: [],
-      featureUsage: {},
-      featureFingerprints: {},
-      horoscopeFeatureUsage: {},
-      horoscopeFeatureFingerprints: {},
-    };
+    const curUsage = qCtx.curUsage;
     const currentHoroscopes = Number(curUsage.horoscopes || 0);
     const fingerprints = Array.isArray(curUsage.horoscopeFingerprints) ? [...curUsage.horoscopeFingerprints] : [];
     const screenLimit = Number(ent.horoscopeFeatureLimits?.screen || 0);
@@ -9458,18 +9838,27 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
     const screenUsed = Number(horoFeatUsage.screen || 0);
     const screenFps = Array.isArray(horoFeatFps.screen) ? [...horoFeatFps.screen] : [];
 
-    // Re-opening or switching tabs for an already-counted person does NOT deduct again
+    const pickEffectiveHoroscopeCap = (maxH, curH, scrL, curS) => {
+      if (scrL > 0 && maxH > 0) {
+        return scrL <= maxH ? { limit: scrL, used: curS } : { limit: maxH, used: curH };
+      }
+      if (scrL > 0) return { limit: scrL, used: curS };
+      if (maxH > 0) return { limit: maxH, used: curH };
+      return { limit: 0, used: curH };
+    };
+
+    // Re-opening or switching tabs for an already-counted person in this pack/period does NOT deduct again
     if (personFingerprint && fingerprints.includes(personFingerprint)) {
       recordGenLog(account.name || account.mobile, req.user.role, 're-opened');
+      const eff = pickEffectiveHoroscopeCap(ent.maxHoroscopesPerMonth, currentHoroscopes, screenLimit, screenUsed);
       return res.json({
         allowed: true,
         alreadyCounted: true,
-        unlimited: ent.maxHoroscopesPerMonth === 0 && screenLimit === 0,
-        used: screenLimit > 0 ? screenUsed : currentHoroscopes,
-        limit: screenLimit > 0 ? screenLimit : ent.maxHoroscopesPerMonth,
-        remaining: screenLimit > 0
-          ? Math.max(0, screenLimit - screenUsed)
-          : (ent.maxHoroscopesPerMonth > 0 ? Math.max(0, ent.maxHoroscopesPerMonth - currentHoroscopes) : null),
+        unlimited: eff.limit === 0,
+        used: eff.used,
+        limit: eff.limit,
+        quotaPeriod: qCtx.quotaPeriod,
+        remaining: eff.limit > 0 ? Math.max(0, eff.limit - eff.used) : null,
       });
     }
 
@@ -9478,7 +9867,8 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
         allowed: false,
         used: screenUsed,
         limit: screenLimit,
-        error: `Monthly Horoscope Screen View limit (${screenLimit}) reached on your ${rawActivePlan.name} plan. Please upgrade for more horoscopes.`,
+        quotaPeriod: qCtx.quotaPeriod,
+        error: `${qCtx.shortPrefixEn} Horoscope Screen View limit (${screenLimit}) reached on your ${rawActivePlan.name} plan${qCtx.resetSuffixEn}. Please upgrade for more horoscopes.`,
       });
     }
 
@@ -9487,7 +9877,8 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
         allowed: false,
         used: currentHoroscopes,
         limit: ent.maxHoroscopesPerMonth,
-        error: `Monthly Horoscope limit (${ent.maxHoroscopesPerMonth}) reached on your ${rawActivePlan.name} plan. Please upgrade for more horoscopes.`,
+        quotaPeriod: qCtx.quotaPeriod,
+        error: `${qCtx.shortPrefixEn} Horoscope limit (${ent.maxHoroscopesPerMonth}) reached on your ${rawActivePlan.name} plan${qCtx.resetSuffixEn}. Please upgrade for more horoscopes.`,
       });
     }
 
@@ -9500,7 +9891,7 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
     const nextScreenUsed = screenUsed + 1;
     horoFeatUsage.screen = nextScreenUsed;
     horoFeatFps.screen = screenFps;
-    account.subscriptionUsage[mKey] = {
+    account.subscriptionUsage[qCtx.bucketKey] = {
       ...curUsage,
       horoscopes: nextUsed,
       matches: Number(curUsage.matches || 0),
@@ -9518,20 +9909,20 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
       module: modMeta.mod,
       severity: 'info',
       targetId: String(name || dob || modKey).slice(0, 80),
-      summary: `Generated ${modMeta.label} for ${personSummary} (Monthly #${nextUsed})`,
+      summary: `Generated ${modMeta.label} for ${personSummary} (${qCtx.labelEn} #${nextUsed})`,
       ip: req.ip,
     }, db);
     writeDb(db);
 
-    const effLimit = screenLimit > 0 ? screenLimit : ent.maxHoroscopesPerMonth;
-    const effUsed = screenLimit > 0 ? nextScreenUsed : nextUsed;
+    const eff = pickEffectiveHoroscopeCap(ent.maxHoroscopesPerMonth, nextUsed, screenLimit, nextScreenUsed);
     return res.json({
       allowed: true,
       alreadyCounted: false,
-      unlimited: effLimit === 0,
-      used: effUsed,
-      limit: effLimit,
-      remaining: effLimit > 0 ? Math.max(0, effLimit - effUsed) : null,
+      unlimited: eff.limit === 0,
+      used: eff.used,
+      limit: eff.limit,
+      quotaPeriod: qCtx.quotaPeriod,
+      remaining: eff.limit > 0 ? Math.max(0, eff.limit - eff.used) : null,
     });
   } catch {
     return res.status(500).json({ error: 'Failed to verify horoscope quota' });
@@ -10031,6 +10422,7 @@ function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '
 
   account.activePlanId = plan.id;
   account.subscriptionPlanName = plan.name;
+  account.subscriptionCycleId = `pack_${plan.id}_${now.getTime()}_${uuidv4().slice(0, 4)}`;
   account.subscriptionStartedAt = now.toISOString();
   account.subscriptionExpiresAt = exp.toISOString();
   account.lastPaidAmountInr = finalPriceInr;
@@ -10365,6 +10757,7 @@ app.post('/api/company/subscriptions/revoke', authenticate, (req, res) => {
     const prevPlanId = account.activePlanId || 'none';
     account.activePlanId = null;
     account.subscriptionPlanName = '';
+    account.subscriptionCycleId = null;
     account.subscriptionExpiresAt = null;
     account.subscriptionStartedAt = null;
     if (cleanRole === 'client') account.isMatchmakingSubscribed = false;
@@ -10555,6 +10948,7 @@ app.post('/api/company/subscriptions/bulk-revoke', authenticate, (req, res) => {
       }
       account.activePlanId = null;
       account.subscriptionPlanName = '';
+      account.subscriptionCycleId = null;
       account.subscriptionExpiresAt = null;
       account.subscriptionStartedAt = null;
       if (cleanRole === 'client') account.isMatchmakingSubscribed = false;
@@ -10614,7 +11008,8 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
       promoCode = '',
       promoCodeMaxUses = 0,
       validityMode = 'cycle',
-      fixedExpiryDate = ''
+      fixedExpiryDate = '',
+      quotaPeriodMode = 'whole_pack'
     } = req.body || {};
 
     if (!name || !String(name).trim()) {
@@ -10640,12 +11035,23 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
     }
 
     const now = new Date().toISOString();
+    const candidateBilling = isPromoPlan ? 'promo_code' : cleanCycle;
+    const candidateMultiMonth = isMultiMonthPlan({
+      billingCycle: candidateBilling,
+      validityMode: cleanValidityMode,
+      fixedExpiryDate: cleanFixedExpiry,
+      createdAt: now,
+    });
+    const cleanQuotaPeriodMode = candidateMultiMonth
+      ? (quotaPeriodMode === 'per_month' ? 'per_month' : 'whole_pack')
+      : 'whole_pack';
+
     const newPlan = {
       id: `plan-${uuidv4().slice(0, 8)}`,
       name: String(name).trim(),
       nameTa: String(nameTa || '').trim(),
       targetRole: ['client', 'astrologer', 'matrimony', 'vendor'].includes(targetRole) ? targetRole : 'client',
-      billingCycle: isPromoPlan ? 'promo_code' : cleanCycle,
+      billingCycle: candidateBilling,
       priceInr: isPromoPlan ? 0 : Number(price.toFixed(2)),
       originalPriceInr: isPromoPlan ? 0 : Number((Number(originalPriceInr) || 0).toFixed(2)),
       badge: String(badge || '').trim(),
@@ -10657,6 +11063,7 @@ app.post('/api/company/subscription-plans', authenticate, (req, res) => {
       promoCodeUsedCount: 0,
       validityMode: cleanValidityMode,
       fixedExpiryDate: cleanFixedExpiry,
+      quotaPeriodMode: cleanQuotaPeriodMode,
       features: Array.isArray(features)
         ? features.map((f) => String(f).trim()).filter(Boolean)
         : String(features || '').split('\n').map((f) => f.trim()).filter(Boolean),
@@ -10742,12 +11149,28 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
     const nextShowOnWebsite = body.showOnWebsite !== undefined
       ? Boolean(body.showOnWebsite)
       : (curr.showOnWebsite !== false);
+    const nextFinalCycle = nextPromoOnly ? 'promo_code' : nextCycle;
+    const expiryEdited = (body.validityMode !== undefined && body.validityMode !== curr.validityMode) ||
+      (body.fixedExpiryDate !== undefined && String(body.fixedExpiryDate || '').trim() !== String(curr.fixedExpiryDate || '').trim());
+    const nextIsMultiMonth = isMultiMonthPlan(
+      {
+        billingCycle: nextFinalCycle,
+        validityMode: nextValidityMode,
+        fixedExpiryDate: nextFixedExpiry,
+        createdAt: curr.createdAt || new Date().toISOString(),
+      },
+      expiryEdited ? Date.now() : null
+    );
+    const rawQuotaMode = body.quotaPeriodMode !== undefined ? body.quotaPeriodMode : curr.quotaPeriodMode;
+    const nextQuotaPeriodMode = nextIsMultiMonth
+      ? (rawQuotaMode === 'per_month' ? 'per_month' : 'whole_pack')
+      : 'whole_pack';
     const updated = {
       ...curr,
       name: body.name !== undefined ? String(body.name).trim() : curr.name,
       nameTa: body.nameTa !== undefined ? String(body.nameTa).trim() : curr.nameTa,
       targetRole: body.targetRole !== undefined ? body.targetRole : curr.targetRole,
-      billingCycle: nextPromoOnly ? 'promo_code' : nextCycle,
+      billingCycle: nextFinalCycle,
       priceInr: nextPromoOnly ? 0 : (body.priceInr !== undefined ? Number(Number(body.priceInr).toFixed(2)) : curr.priceInr),
       originalPriceInr: nextPromoOnly ? 0 : (body.originalPriceInr !== undefined ? Number((Number(body.originalPriceInr) || 0).toFixed(2)) : curr.originalPriceInr),
       badge: body.badge !== undefined ? String(body.badge).trim() : curr.badge,
@@ -10759,6 +11182,7 @@ app.patch('/api/company/subscription-plans/:id', authenticate, (req, res) => {
       promoCodeUsedCount: Number(curr.promoCodeUsedCount || 0),
       validityMode: nextValidityMode,
       fixedExpiryDate: nextFixedExpiry,
+      quotaPeriodMode: nextQuotaPeriodMode,
       active: nextActive,
       disabled: nextDisabled,
       showOnWebsite: nextShowOnWebsite,

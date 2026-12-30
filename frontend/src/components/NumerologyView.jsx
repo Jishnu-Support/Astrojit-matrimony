@@ -713,19 +713,26 @@ export default function NumerologyView({ initialTab = 'correction' }) {
     (Boolean(activeNumSessionKey) &&
       (Boolean(unlockedNumSessions[activeNumSessionKey]) || numQuota.fingerprints.includes(activeNumSessionKey)));
 
+  const resetNumSessionForNewClient = () => {
+    setActiveNumSessionKey('');
+    setNumSessionRef('');
+    setNumQuotaErr('');
+  };
+
   const handleUnlockNumerologySession = async (customLabel = '') => {
     setNumQuotaErr('');
-    if (!user || numQuota.unlimited) return;
+    if (!user || numQuota.unlimited) return true;
     const rawLabel = String(customLabel || numSessionRef || selectedClient?.name || user?.name || '').trim();
     if (!rawLabel) {
       setNumQuotaErr(isTa ? 'தொடர பெயர் அல்லது குறிப்பை உள்ளிடவும்.' : 'Please enter a Client Name / Reference to start this Numerology check.');
-      return;
+      return false;
     }
-    const fp = `${subTab}|${rawLabel.toLowerCase().replace(/\s+/g, ' ')}`;
+    // Client-based fingerprint (one unlocked client covers all 6 Numerology sub-tabs without double-charging)
+    const fp = rawLabel.toLowerCase().replace(/\s+/g, ' ');
     if (unlockedNumSessions[fp] || numQuota.fingerprints.includes(fp)) {
       setActiveNumSessionKey(fp);
       setUnlockedNumSessions((prev) => ({ ...prev, [fp]: true }));
-      return;
+      return true;
     }
     setConsumingNumQuota(true);
     try {
@@ -733,13 +740,18 @@ export default function NumerologyView({ initialTab = 'correction' }) {
         category: 'module',
         featureKey: 'numerology',
         fingerprint: fp,
-        summary: `${subTab.toUpperCase()} — ${rawLabel}`,
+        summary: `NUMEROLOGY — ${rawLabel}`,
       });
       setActiveNumSessionKey(fp);
       setUnlockedNumSessions((prev) => ({ ...prev, [fp]: true }));
       window.dispatchEvent(new Event('astrojit-subscription-updated'));
+      return true;
     } catch (err) {
-      setNumQuotaErr(err?.message || (isTa ? 'எண் கணித மாதாந்திர வரம்பு முடிந்துவிட்டது.' : 'Monthly Numerology & Baby Naming limit reached on your plan. Please upgrade.'));
+      const fallbackMsg = numQuota.isPerMonth
+        ? (isTa ? 'எண் கணித மாதாந்திர வரம்பு முடிந்துவிட்டது.' : 'Monthly Numerology & Baby Naming limit reached on your plan. Please upgrade.')
+        : (isTa ? 'எண் கணித தொகுப்பு வரம்பு முடிந்துவிட்டது.' : 'Pack Numerology & Baby Naming limit reached on your plan. Please upgrade.');
+      setNumQuotaErr(err?.message || fallbackMsg);
+      return false;
     } finally {
       setConsumingNumQuota(false);
     }
@@ -835,11 +847,28 @@ export default function NumerologyView({ initialTab = 'correction' }) {
     return merged.slice(0, 12);
   }, [referredClients, globalClientMatches, clientSearch]);
 
-  const handleSelectReferredClient = (client) => {
+  const handleSelectReferredClient = async (client) => {
     if (!client) return;
+    setShowClientDropdown(false);
+
+    // If Numerology has a quota cap, verify/unlock quota for this specific client BEFORE populating their details
+    const cDobRaw = client.dob ? String(client.dob).slice(0, 10) : '';
+    const clientRefLabel = [client.name || client.clientCode || client.mobile || '', cDobRaw].filter(Boolean).join(' • ');
+    if (user && !numQuota.unlimited && clientRefLabel) {
+      const ok = await handleUnlockNumerologySession(clientRefLabel);
+      if (!ok) {
+        alert(
+          numQuota.isPerMonth
+            ? (isTa ? 'எண் கணித மாதாந்திர வரம்பு முடிந்துவிட்டது. தொடர சந்தா திட்டத்தை மேம்படுத்தவும்.' : 'Monthly Numerology & Baby Naming limit reached on your plan. Please upgrade.')
+            : (isTa ? 'எண் கணித தொகுப்பு வரம்பு முடிந்துவிட்டது. தொடர சந்தா திட்டத்தை மேம்படுத்தவும்.' : 'Pack Numerology & Baby Naming limit reached on your plan. Please upgrade.')
+        );
+        return;
+      }
+      setNumSessionRef(clientRefLabel);
+    }
+
     setSelectedClient(client);
     setClientSearch(`${client.name || ''}${client.mobile ? ` (${client.mobile})` : ''}`);
-    setShowClientDropdown(false);
 
     const cDob = client.dob ? String(client.dob).slice(0, 10) : '';
     const cName = client.name || '';
@@ -1876,13 +1905,17 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                   ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700'
                   : 'bg-amber-50 dark:bg-amber-950/40 text-[#7A1A22] dark:text-amber-300 border-amber-300 dark:border-amber-700'
               }`}
-              title={isTa ? 'எண் கணிதம் & குழந்தை பெயர் மாதாந்திர வரம்பு' : 'Monthly Numerology & Baby Naming Quota'}
+              title={
+                numQuota.isPerMonth
+                  ? (isTa ? 'எண் கணிதம் & குழந்தை பெயர் மாதாந்திர வரம்பு' : 'Monthly Numerology & Baby Naming Quota')
+                  : (isTa ? 'எண் கணிதம் & குழந்தை பெயர் தொகுப்பு வரம்பு' : 'Pack Numerology & Baby Naming Quota')
+              }
             >
               <span>{isTa ? 'வரம்பு:' : 'Quota:'} {numQuota.used}/{numQuota.limit}</span>
               {isCurrentNumSessionUnlocked && (
                 <button
                   type="button"
-                  onClick={() => { setActiveNumSessionKey(''); setNumSessionRef(''); setNumQuotaErr(''); }}
+                  onClick={resetNumSessionForNewClient}
                   className="ml-1 px-1.5 py-0.5 rounded bg-white/80 dark:bg-stone-800 text-[10px] font-sans font-bold text-stone-700 dark:text-stone-200 hover:bg-amber-100 cursor-pointer"
                 >
                   {isTa ? '+ புதியது' : '+ New Check'}
@@ -1990,6 +2023,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     setClientSearch('');
                     setSelectedClient(null);
                     setShowClientDropdown(false);
+                    resetNumSessionForNewClient();
                   }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
                 >
@@ -2490,17 +2524,27 @@ export default function NumerologyView({ initialTab = 'correction' }) {
             </div>
             <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-stone-100">
               {numQuota.exhausted
-                ? (isTa ? 'எண் கணிதம் & குழந்தை பெயர் மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Numerology & Baby Naming Limit Reached')
+                ? (numQuota.isPerMonth
+                    ? (isTa ? 'எண் கணிதம் & குழந்தை பெயர் மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Numerology & Baby Naming Limit Reached')
+                    : (isTa ? 'எண் கணிதம் & குழந்தை பெயர் தொகுப்பு வரம்பு முடிந்துவிட்டது' : 'Pack Numerology & Baby Naming Limit Reached'))
                 : (isTa ? 'எண் கணித ஆய்வைத் தொடங்கவும்' : 'Start Numerology & Baby Naming Check')}
             </h4>
             <p className="text-xs text-slate-600 dark:text-stone-400">
               {numQuota.exhausted
-                ? (numQuotaErr || (isTa
-                    ? `உங்கள் சந்தாவின் மாதாந்திர வரம்பு (${numQuota.limit}) முடிந்துவிட்டது. தொடர திட்டத்தை மேம்படுத்தவும்.`
-                    : `You have used all ${numQuota.used}/${numQuota.limit} monthly Numerology & Baby Naming checks on your plan. Please upgrade to continue.`))
-                : (isTa
-                    ? `உங்கள் திட்டத்தில் மாதம் ${numQuota.limit} ஆய்வுகள் உள்ளன (${numQuota.used}/${numQuota.limit} பயன்படுத்தப்பட்டது). 1 ஆய்வைத் திறக்க பெயர் அல்லது குறிப்பை உள்ளிடவும்.`
-                    : `Your plan includes ${numQuota.limit} Numerology & Baby Naming checks per month (${numQuota.used}/${numQuota.limit} used). Enter a Client Name or Reference to unlock 1 full analysis session.`)}
+                ? (numQuotaErr || (numQuota.isPerMonth
+                    ? (isTa
+                        ? `உங்கள் சந்தாவின் மாதாந்திர வரம்பு (${numQuota.limit}) முடிந்துவிட்டது. தொடர திட்டத்தை மேம்படுத்தவும்.`
+                        : `You have used all ${numQuota.used}/${numQuota.limit} monthly Numerology & Baby Naming checks on your plan. Please upgrade to continue.`)
+                    : (isTa
+                        ? `உங்கள் தொகுப்பின் வரம்பு (${numQuota.limit}) முடிந்துவிட்டது. தொடர திட்டத்தை மேம்படுத்தவும்.`
+                        : `You have used all ${numQuota.used}/${numQuota.limit} Numerology & Baby Naming checks in this pack. Please upgrade to continue.`)))
+                : (numQuota.isPerMonth
+                    ? (isTa
+                        ? `உங்கள் திட்டத்தில் மாதம் ${numQuota.limit} ஆய்வுகள் உள்ளன (${numQuota.used}/${numQuota.limit} பயன்படுத்தப்பட்டது). 1 ஆய்வைத் திறக்க பெயர் அல்லது குறிப்பை உள்ளிடவும்.`
+                        : `Your plan includes ${numQuota.limit} Numerology & Baby Naming checks per month (${numQuota.used}/${numQuota.limit} used). Enter a Client Name or Reference to unlock 1 full analysis session.`)
+                    : (isTa
+                        ? `உங்கள் தொகுப்பில் மொத்தம் ${numQuota.limit} ஆய்வுகள் உள்ளன (${numQuota.used}/${numQuota.limit} பயன்படுத்தப்பட்டது). 1 ஆய்வைத் திறக்க பெயர் அல்லது குறிப்பை உள்ளிடவும்.`
+                        : `Your pack includes ${numQuota.limit} Numerology & Baby Naming checks (${numQuota.used}/${numQuota.limit} used). Enter a Client Name or Reference to unlock 1 full analysis session.`))}
             </p>
             {!numQuota.exhausted ? (
               <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1 max-w-md mx-auto">
@@ -2590,6 +2634,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                       setAstroLon('');
                       setSelectedClient(null);
                       setClientSearch('');
+                      resetNumSessionForNewClient();
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100/90 dark:bg-amber-900/40 text-xs font-bold text-[#7A1A22] dark:text-amber-300 hover:bg-amber-200 cursor-pointer"
                   >
@@ -3148,6 +3193,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
               setBabyShortlist([]);
               setSelectedClient(null);
               setClientSearch('');
+              resetNumSessionForNewClient();
             }}
             DobAndLoShuPanel={DobAndLoShuPanel}
             VerdictBadge={VerdictBadge}
@@ -3179,6 +3225,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     setAstroLon('');
                     setSelectedClient(null);
                     setClientSearch('');
+                    resetNumSessionForNewClient();
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100/90 dark:bg-amber-900/40 text-xs font-bold text-[#7A1A22] dark:text-amber-300 hover:bg-amber-200 cursor-pointer"
                 >
@@ -3362,6 +3409,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     setAstroLon('');
                     setSelectedClient(null);
                     setClientSearch('');
+                    resetNumSessionForNewClient();
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100/90 dark:bg-amber-900/40 text-xs font-bold text-[#7A1A22] dark:text-amber-300 hover:bg-amber-200 cursor-pointer"
                 >
@@ -3593,6 +3641,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     setAstroLon('');
                     setSelectedClient(null);
                     setClientSearch('');
+                    resetNumSessionForNewClient();
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100/90 dark:bg-amber-900/40 text-xs font-bold text-[#7A1A22] dark:text-amber-300 hover:bg-amber-200 cursor-pointer"
                 >
@@ -3825,6 +3874,7 @@ export default function NumerologyView({ initialTab = 'correction' }) {
                     setPartnerBDob('');
                     setSelectedClient(null);
                     setClientSearch('');
+                    resetNumSessionForNewClient();
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100/90 dark:bg-amber-900/40 text-xs font-bold text-[#7A1A22] dark:text-amber-300 hover:bg-amber-200 cursor-pointer"
                 >

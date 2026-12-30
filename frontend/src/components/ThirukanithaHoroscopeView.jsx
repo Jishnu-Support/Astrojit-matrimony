@@ -5,6 +5,7 @@ import { RASHIS_KN, translateChartTokenToKn, translateChartTitleToKn } from '../
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { API } from '../api';
+import { buildCanonicalPersonFingerprint } from '../utils/quotaFingerprint';
 import {
   PRESETS,
   RASHIS,
@@ -232,13 +233,12 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
     22: 'pariharam',
   };
 
-  const normFpToken = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  const personFingerprint = [
-    normFpToken(form.name),
-    normFpToken(form.dob),
-    normFpToken(form.dobTime),
-    normFpToken(form.city || form.placeName),
-  ].join('|');
+  const personFingerprint = buildCanonicalPersonFingerprint({
+    name: form.name,
+    dob: form.dob,
+    dobTime: form.dobTime,
+    dobPlace: form.city || form.placeName,
+  });
 
   const [unlockedHoroFeatures, setUnlockedHoroFeatures] = useState({});
   const [quotaBlockedSections, setQuotaBlockedSections] = useState({});
@@ -282,7 +282,7 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
         <Lock className={`w-6 h-6 mx-auto ${isQuotaLock ? 'text-rose-600' : 'text-amber-600'}`} />
         <div className="text-xs sm:text-sm font-black text-slate-900 dark:text-stone-100">
           {isQuotaLock
-            ? (isTamil ? 'இந்த ஜாதகப் பிரிவின் மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Feature Limit Reached')
+            ? (isTamil ? 'இந்த ஜாதகப் பிரிவின் வரம்பு முடிந்துவிட்டது' : 'Feature Quota Limit Reached')
             : (isTamil ? 'இந்தப் பிரிவு உங்கள் சந்தாத் திட்டத்தில் இல்லை' : 'This Section Requires a Plan Upgrade')}
         </div>
         <p className="text-[11px] text-slate-500 dark:text-stone-400">
@@ -379,9 +379,9 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
       window.dispatchEvent(new Event('astrojit-subscription-updated'));
       return true;
     } catch (err) {
-      const msg = err?.message || (isTamil
-        ? 'இந்த ஜாதகப் பிரிவின் மாதாந்திர வரம்பு முடிந்துவிட்டது.'
-        : 'Monthly limit reached for this Horoscope feature.');
+      const msg = err?.message || (q.isPerMonth
+        ? (isTamil ? 'இந்த ஜாதகப் பிரிவின் மாதாந்திர வரம்பு முடிந்துவிட்டது.' : 'Monthly limit reached for this Horoscope feature.')
+        : (isTamil ? 'இந்த ஜாதகப் பிரிவின் தொகுப்பு வரம்பு முடிந்துவிட்டது.' : 'Pack limit reached for this Horoscope feature.'));
       setQuotaBlockedSections((prev) => ({ ...prev, [secNum]: msg }));
       return false;
     }
@@ -467,7 +467,9 @@ export default function ThirukanithaHoroscopeView({ initialData, initialHoroscop
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
                 : 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700'
             }`}
-            title={isTamil ? `மாதப் பயன்பாடு: ${secQuota.used} / ${secQuota.limit}` : `Monthly quota: ${secQuota.used} / ${secQuota.limit}`}
+            title={isTamil
+              ? `${secQuota.periodLabelTa}: ${secQuota.used} / ${secQuota.limit}`
+              : `${secQuota.periodLabelEn} quota: ${secQuota.used} / ${secQuota.limit}`}
           >
             {secQuota.exhausted && !unlocked && <Lock className="w-2.5 h-2.5" />}
             <span>{secQuota.used}/{secQuota.limit}</span>

@@ -717,10 +717,17 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     setPrintingMatchId(req.id);
     try {
       let report = req.matchReport;
-      if (!report) {
+      if (req.boy && req.girl) {
         try {
-          report = await API.calculateMatch(req.boy, req.girl);
+          const freshReport = await API.calculateMatch(req.boy, req.girl);
+          if (freshReport) report = freshReport;
+          try { window.dispatchEvent(new Event('astrojit-subscription-updated')); } catch {}
         } catch (e) {
+          const msg = String(e?.message || '');
+          if (/limit|quota|expired|subscription|plan|403/i.test(msg)) {
+            alert(msg || (lang === 'ta' ? 'பொருத்தக் கணக்கீட்டு வரம்பு முடிந்துவிட்டது.' : 'Matchmaking quota limit reached on your plan.'));
+            return;
+          }
           console.error('Could not compute match report for print:', e);
         }
       }
@@ -854,10 +861,17 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
 
   const handleOpenReview = async (req) => {
     let report = req.matchReport;
-    if (!report) {
+    if (req.boy && req.girl) {
       try {
-        report = await API.calculateMatch(req.boy, req.girl);
+        const freshReport = await API.calculateMatch(req.boy, req.girl);
+        if (freshReport) report = freshReport;
+        try { window.dispatchEvent(new Event('astrojit-subscription-updated')); } catch {}
       } catch (e) {
+        const msg = String(e?.message || '');
+        if (/limit|quota|expired|subscription|plan|403/i.test(msg)) {
+          alert(msg || (lang === 'ta' ? 'பொருத்தக் கணக்கீட்டு வரம்பு முடிந்துவிட்டது.' : 'Matchmaking quota limit reached on your plan.'));
+          return;
+        }
         console.error('Could not precompute match report:', e);
       }
     }
@@ -1245,6 +1259,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
 
       const report = await API.calculateMatch(boyData, girlData);
       setActiveClientMatchReport(report);
+      try { window.dispatchEvent(new Event('astrojit-subscription-updated')); } catch {}
       expandAllMatchSections();
     } catch (err) {
       alert((lang === 'ta' ? 'பொருத்தம் கணக்கிட முடியவில்லை: ' : 'Failed to calculate matchmaking: ') + err.message);

@@ -1705,8 +1705,10 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                     ? `/ ${tr('quarter', 'காலாண்டு')}`
                     : `/ ${tr('month', 'மாதம்')}`;
                   const ent = plan.entitlements || {};
+                  const scrLimit = Number(ent.horoscopeFeatureLimits?.screen || 0);
+                  const maxH = Number(ent.maxHoroscopesPerMonth || 0);
                   const horoscopeLimit =
-                    Number(ent.maxHoroscopesPerMonth || 0) ||
+                    (scrLimit > 0 && maxH > 0 ? Math.min(scrLimit, maxH) : (scrLimit || maxH)) ||
                     Number(ent.printLimits?.horoscopeOnePage || 0) ||
                     Number(ent.printLimits?.horoscopeMultiPage || 0);
                   const matchLimit =
@@ -1785,16 +1787,23 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                         </ul>
 
                         <div className="flex flex-wrap gap-1.5 pt-1">
-                          <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10.5px] font-bold text-slate-700 dark:text-stone-300">
-                            {horoscopeLimit > 0
-                              ? `${horoscopeLimit} ${tr('Horoscopes', 'ஜாதகங்கள்')}`
-                              : tr('Unlimited Horoscopes', 'வரம்பற்ற ஜாதகம்')}
-                          </span>
-                          <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10.5px] font-bold text-slate-700 dark:text-stone-300">
-                            {matchLimit > 0
-                              ? `${matchLimit} ${tr('Matches', 'பொருத்தங்கள்')}`
-                              : tr('Unlimited Matches', 'வரம்பற்ற பொருத்தம்')}
-                          </span>
+                          {(() => {
+                            const unitTag = plan.quotaPeriodMode === 'per_month' ? tr('/mo', '/மாதம்') : tr('/pack', '/தொகுப்பு');
+                            return (
+                              <>
+                                <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10.5px] font-bold text-slate-700 dark:text-stone-300">
+                                  {horoscopeLimit > 0
+                                    ? `${horoscopeLimit} ${tr('Horoscopes', 'ஜாதகங்கள்')}${unitTag}`
+                                    : tr('Unlimited Horoscopes', 'வரம்பற்ற ஜாதகம்')}
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10.5px] font-bold text-slate-700 dark:text-stone-300">
+                                  {matchLimit > 0
+                                    ? `${matchLimit} ${tr('Matches', 'பொருத்தங்கள்')}${unitTag}`
+                                    : tr('Unlimited Matches', 'வரம்பற்ற பொருத்தம்')}
+                                </span>
+                              </>
+                            );
+                          })()}
                         </div>
                       </div>
 

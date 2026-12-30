@@ -73,7 +73,12 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
       setUnlockedManaiyadiFps((prev) => ({ ...prev, [currentManaiyadiFp]: true }));
       window.dispatchEvent(new Event('astrojit-subscription-updated'));
     } catch (err) {
-      setManaiyadiQuotaErr(err?.message || (isTa ? 'மனையடி சாஸ்திர மாதாந்திர வரம்பு முடிந்துவிட்டது.' : 'Monthly Mana Adi Shastram limit reached on your plan. Please upgrade.'));
+      setManaiyadiQuotaErr(
+        err?.message ||
+          (manaiyadiQuota.isPerMonth
+            ? (isTa ? 'மனையடி சாஸ்திர மாதாந்திர வரம்பு முடிந்துவிட்டது.' : 'Monthly Mana Adi Shastram limit reached on your plan. Please upgrade.')
+            : (isTa ? 'மனையடி சாஸ்திர தொகுப்பு வரம்பு முடிந்துவிட்டது.' : 'Pack Mana Adi Shastram limit reached on your plan. Please upgrade.'))
+      );
     } finally {
       setConsumingManaiyadi(false);
     }
@@ -368,7 +373,9 @@ export default function ManaiyadiShastramView({ horoscope, birthData, lang = 'en
         <div className="bg-white dark:bg-[#1E1815] border-2 border-rose-300 dark:border-rose-700/60 rounded-2xl p-6 text-center space-y-2.5">
           <Lock className="w-8 h-8 text-rose-600 mx-auto" />
           <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
-            {isTa ? 'மனையடி சாஸ்திர மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Mana Adi Shastram Limit Reached'}
+            {manaiyadiQuota.isPerMonth
+              ? (isTa ? 'மனையடி சாஸ்திர மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Mana Adi Shastram Limit Reached')
+              : (isTa ? 'மனையடி சாஸ்திர தொகுப்பு வரம்பு முடிந்துவிட்டது' : 'Pack Mana Adi Shastram Limit Reached')}
           </h4>
           <p className="text-xs text-slate-600 dark:text-stone-400">{manaiyadiQuotaErr}</p>
           {requestPlanUpgrade && (

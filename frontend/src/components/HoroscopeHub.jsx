@@ -14,6 +14,7 @@ import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
 import { useClientBirth } from '../context/ClientBirthContext';
 import { API } from '../api';
+import { buildCanonicalPersonFingerprint } from '../utils/quotaFingerprint';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { TabLoader } from './ModuleLoader';
 import ThirukanithaHoroscopeView from './ThirukanithaHoroscopeView';
@@ -60,13 +61,12 @@ export default function HoroscopeHub({
     refreshCalculations
   } = useClientBirth();
 
-  const normFp = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  const activePersonFp = [
-    normFp(activeBirthData?.name),
-    normFp(activeBirthData?.dob),
-    normFp(activeBirthData?.dobTime),
-    normFp(activeBirthData?.city || activeBirthData?.placeName),
-  ].join('|');
+  const activePersonFp = buildCanonicalPersonFingerprint({
+    name: activeBirthData?.name,
+    dob: activeBirthData?.dob,
+    dobTime: activeBirthData?.dobTime,
+    dobPlace: activeBirthData?.city || activeBirthData?.placeName,
+  });
 
   const ensurePrintViewQuota = async (targetFormat) => {
     const featureKey = targetFormat === 'onepage' ? 'onePagePrint' : 'bookletPrint';
@@ -92,9 +92,9 @@ export default function HoroscopeHub({
       window.dispatchEvent(new Event('astrojit-subscription-updated'));
       return true;
     } catch (err) {
-      const msg = err?.message || (isTa
-        ? 'இந்த அச்சுப் பார்வைக்கான மாதாந்திர வரம்பு முடிந்துவிட்டது.'
-        : 'Monthly limit reached for this Horoscope print view.');
+      const msg = err?.message || (quota.isPerMonth
+        ? (isTa ? 'இந்த அச்சுப் பார்வைக்கான மாதாந்திர வரம்பு முடிந்துவிட்டது.' : 'Monthly limit reached for this Horoscope print view.')
+        : (isTa ? 'இந்த அச்சுப் பார்வைக்கான தொகுப்பு வரம்பு முடிந்துவிட்டது.' : 'Pack limit reached for this Horoscope print view.'));
       setPrintQuotaBlocked((prev) => ({ ...prev, [targetFormat]: msg }));
       return false;
     }
@@ -275,7 +275,9 @@ export default function HoroscopeHub({
             <div className="bg-white dark:bg-[#1E1815] border-2 border-rose-300 dark:border-rose-700/60 rounded-2xl p-6 text-center space-y-2.5">
               <Lock className="w-8 h-8 text-rose-600 mx-auto" />
               <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
-                {isTa ? 'மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Feature Limit Reached'}
+                {(printFormat === 'onepage' ? onePageQuota : bookletQuota).isPerMonth
+                  ? (isTa ? 'மாதாந்திர வரம்பு முடிந்துவிட்டது' : 'Monthly Feature Limit Reached')
+                  : (isTa ? 'தொகுப்பு வரம்பு முடிந்துவிட்டது' : 'Pack Feature Limit Reached')}
               </h4>
               <p className="text-xs text-slate-600 dark:text-stone-400">
                 {printFormat === 'onepage' ? printQuotaBlocked.onepage : printQuotaBlocked.multipage}

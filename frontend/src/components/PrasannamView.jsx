@@ -429,7 +429,12 @@ export default function PrasannamView() {
         setUnlockedPrasannaFps((prev) => ({ ...prev, [fp]: true }));
         window.dispatchEvent(new Event('astrojit-subscription-updated'));
       } catch (err) {
-        setPrasannaQuotaErr(err?.message || tr('Monthly Prasannam limit reached on your plan. Please upgrade.', 'பிரசன்னம் மாதாந்திர வரம்பு முடிந்துவிட்டது.'));
+        setPrasannaQuotaErr(
+          err?.message ||
+            (prasannaQuota.isPerMonth
+              ? tr('Monthly Prasannam limit reached on your plan. Please upgrade.', 'பிரசன்னம் மாதாந்திர வரம்பு முடிந்துவிட்டது.')
+              : tr('Pack Prasannam limit reached on your plan. Please upgrade.', 'பிரசன்னம் தொகுப்பு வரம்பு முடிந்துவிட்டது.'))
+        );
         return;
       } finally {
         setConsumingPrasanna(false);
@@ -849,7 +854,9 @@ export default function PrasannamView() {
         <div className="bg-white dark:bg-[#1E1815] border-2 border-rose-300 dark:border-rose-700/60 rounded-2xl p-6 text-center space-y-2.5">
           <Lock className="w-8 h-8 text-rose-600 mx-auto" />
           <h4 className="text-sm font-black text-slate-900 dark:text-stone-100">
-            {tr('Monthly Prasannam Limit Reached', 'பிரசன்னம் மாதாந்திர வரம்பு முடிந்துவிட்டது')}
+            {prasannaQuota.isPerMonth
+              ? tr('Monthly Prasannam Limit Reached', 'பிரசன்னம் மாதாந்திர வரம்பு முடிந்துவிட்டது')
+              : tr('Pack Prasannam Limit Reached', 'பிரசன்னம் தொகுப்பு வரம்பு முடிந்துவிட்டது')}
           </h4>
           <p className="text-xs text-slate-600 dark:text-stone-400">{prasannaQuotaErr}</p>
           {requestPlanUpgrade && (

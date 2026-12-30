@@ -58,12 +58,19 @@ export default function BirthDetailsIntakeCard({
     if (mapMod[module] && getFeatureQuota) {
       return getFeatureQuota(mapMod[module].cat, mapMod[module].key);
     }
-    if (module === 'horoscope') {
+    if (module === 'horoscope' || module === 'search') {
       const scrQ = getFeatureQuota ? getFeatureQuota('horoscope', 'screen') : null;
-      if (scrQ && !scrQ.unlimited) return scrQ;
       const maxH = Number(subscription?.entitlements?.maxHoroscopesPerMonth || 0);
       const usedH = Number(subscription?.usageThisMonth?.horoscopes || 0);
-      if (maxH > 0) return { limit: maxH, used: usedH, remaining: Math.max(0, maxH - usedH), unlimited: false, exhausted: usedH >= maxH };
+      const isPerMonth = subscription?.quotaPeriod?.mode === 'per_month';
+      const hasScr = Boolean(scrQ && !scrQ.unlimited && scrQ.limit > 0);
+      if (hasScr && maxH > 0) {
+        return scrQ.limit <= maxH
+          ? scrQ
+          : { limit: maxH, used: usedH, remaining: Math.max(0, maxH - usedH), unlimited: false, exhausted: usedH >= maxH, isPerMonth };
+      }
+      if (hasScr) return scrQ;
+      if (maxH > 0) return { limit: maxH, used: usedH, remaining: Math.max(0, maxH - usedH), unlimited: false, exhausted: usedH >= maxH, isPerMonth };
     }
     return { limit: 0, used: 0, remaining: null, unlimited: true, exhausted: false };
   })();
@@ -650,15 +657,11 @@ export default function BirthDetailsIntakeCard({
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
-    setMatchingClients([]);
-    setDuplicateMatch(null);
-    selectClient(c);
     setShowDropdown(false);
     setIsSearching(false);
-    setSearchQuery(`${c.name} (${c.clientCode || c.mobile || formatDobDDMMYYYY(c.dob, '')})`);
 
-    // Enforce module-specific monthly quota (Medical, 4 Guidances, Horoscope) even when selecting a saved client
-    const trackedMod = ['medical', 'career', 'business', 'education', 'marriage-guidance', 'horoscope'].includes(module);
+    // Enforce module-specific quota BEFORE loading client into Horoscope/Guidance state (including 'search' history tab)
+    const trackedMod = ['medical', 'career', 'business', 'education', 'marriage-guidance', 'horoscope', 'search'].includes(module);
     if (user && trackedMod) {
       try {
         await API.consumeHoroscopeQuota({
@@ -670,9 +673,13 @@ export default function BirthDetailsIntakeCard({
         });
         window.dispatchEvent(new Event('astrojit-subscription-updated'));
       } catch (err) {
-        const msg = err?.message || (isTa
-          ? 'இந்தப் பகுதியின் மாதாந்திர வரம்பு முடிந்துவிட்டது. தொடர உங்கள் சந்தா திட்டத்தை மேம்படுத்தவும்.'
-          : 'Monthly limit reached for this feature on your plan. Please upgrade to continue.');
+        const msg = err?.message || (moduleQuotaInfo?.isPerMonth
+          ? (isTa
+              ? 'இந்தப் பகுதியின் மாதாந்திர வரம்பு முடிந்துவிட்டது. தொடர உங்கள் சந்தா திட்டத்தை மேம்படுத்தவும்.'
+              : 'Monthly limit reached for this feature on your plan. Please upgrade to continue.')
+          : (isTa
+              ? 'இந்தப் பகுதியின் தொகுப்பு வரம்பு முடிந்துவிட்டது. தொடர உங்கள் சந்தா திட்டத்தை மேம்படுத்தவும்.'
+              : 'Pack limit reached for this feature on your plan. Please upgrade to continue.'));
         window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: false, module } }));
         window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
         window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: false, module } }));
@@ -682,6 +689,11 @@ export default function BirthDetailsIntakeCard({
         return;
       }
     }
+
+    setMatchingClients([]);
+    setDuplicateMatch(null);
+    selectClient(c);
+    setSearchQuery(`${c.name} (${c.clientCode || c.mobile || formatDobDDMMYYYY(c.dob, '')})`);
 
     window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: true, module } }));
     window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: true, module } }));
@@ -963,9 +975,13 @@ export default function BirthDetailsIntakeCard({
         });
         window.dispatchEvent(new Event('astrojit-subscription-updated'));
       } catch (err) {
-        const msg = err?.message || (isTa
-          ? 'மாதாந்திர ஜாதக வரம்பு முடிந்துவிட்டது. தொடர உங்கள் சந்தா திட்டத்தை மேம்படுத்தவும்.'
-          : 'Monthly Horoscope limit reached on your plan. Please upgrade to continue.');
+        const msg = err?.message || (moduleQuotaInfo?.isPerMonth
+          ? (isTa
+              ? 'மாதாந்திர ஜாதக வரம்பு முடிந்துவிட்டது. தொடர உங்கள் சந்தா திட்டத்தை மேம்படுத்தவும்.'
+              : 'Monthly Horoscope limit reached on your plan. Please upgrade to continue.')
+          : (isTa
+              ? 'தொகுப்பு ஜாதக வரம்பு முடிந்துவிட்டது. தொடர உங்கள் சந்தா திட்டத்தை மேம்படுத்தவும்.'
+              : 'Pack Horoscope limit reached on your plan. Please upgrade to continue.'));
         setActionFeedback({ type: 'error', message: msg });
         alert(msg);
         setTimeout(() => setActionFeedback(null), 5000);
