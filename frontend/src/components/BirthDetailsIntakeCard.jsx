@@ -20,7 +20,8 @@ import {
   EyeOff,
   UserPlus,
   Compass,
-  AlertTriangle
+  AlertTriangle,
+  Heart
 } from 'lucide-react';
 import { useLang } from '../i18n';
 import { useAuth } from '../context/AuthContext';
@@ -32,6 +33,7 @@ import { COUNTRIES, GEO_DATA, parseCoordinateToDec, lookupCoordinates, resolveEx
 import { clean10DigitMobile } from '../utils/phoneUtils';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import { calculateThirukanithaHoroscope, RASHIS, NAKSHATRAS } from '../utils/thirukanithaEngine';
+import { calculateExactAge, isMaritalStatusEligible, normalizeMaritalStatus } from '../utils/maritalStatusRules';
 
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -1050,6 +1052,9 @@ export default function BirthDetailsIntakeCard({
         dobPlace: placeStr,
         city: placeStr,
         gender: clientData.gender || 'male',
+        maritalStatus: isMaritalStatusEligible(dobStr, clientData.gender || 'male')
+          ? normalizeMaritalStatus(clientData.maritalStatus)
+          : '',
         fatherName: clientData.father?.trim() || '',
         motherName: clientData.mother?.trim() || '',
         nativePlace: clientData.nativePlace?.trim() || placeStr,
@@ -1207,6 +1212,9 @@ Shubham Bhavatu! 🙏`;
         dobPlace: placeStr,
         city: placeStr,
         gender: clientData.gender || 'male',
+        maritalStatus: isMaritalStatusEligible(dobStr, clientData.gender || 'male')
+          ? normalizeMaritalStatus(clientData.maritalStatus)
+          : '',
         fatherName: clientData.father?.trim() || '',
         motherName: clientData.mother?.trim() || '',
         nativePlace: clientData.nativePlace?.trim() || placeStr,
@@ -1322,6 +1330,9 @@ Shubham Bhavatu! 🙏`;
         dobPlace: placeStr,
         city: placeStr,
         gender: clientData.gender || 'male',
+        maritalStatus: isMaritalStatusEligible(dobStr, clientData.gender || 'male')
+          ? normalizeMaritalStatus(clientData.maritalStatus)
+          : '',
         fatherName: clientData.father?.trim() || '',
         motherName: clientData.mother?.trim() || '',
         nativePlace: clientData.nativePlace?.trim() || placeStr,
@@ -1371,6 +1382,9 @@ Shubham Bhavatu! 🙏`;
   };
 
   const hasValidMobile = Boolean(clean10DigitMobile(clientData.mobile)?.length === 10);
+  const exactAge = calculateExactAge(clientData.dob);
+  const showMaritalStatusField = isMaritalStatusEligible(clientData.dob, clientData.gender || 'male');
+  const currentMaritalStatus = showMaritalStatusField ? normalizeMaritalStatus(clientData.maritalStatus) : '';
 
   return (
     <div id="birth-intake-card" className="bg-white/95 dark:bg-[#251E1A] p-4 sm:p-6 rounded-2xl border border-amber-900/15 dark:border-amber-500/20 shadow-xs space-y-4 text-xs">
@@ -1601,7 +1615,11 @@ Shubham Bhavatu! 🙏`;
                   window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
                   window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: false, module } }));
                 }
-                updateField('dob', e.target.value);
+                const nextDob = e.target.value;
+                updateFields({
+                  dob: nextDob,
+                  ...(isMaritalStatusEligible(nextDob, clientData.gender || 'male') ? {} : { maritalStatus: '' }),
+                });
               }}
               required
               className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#7A1A22] dark:focus:border-amber-500"
@@ -1657,8 +1675,8 @@ Shubham Bhavatu! 🙏`;
           </div>
         </div>
 
-        {/* ROW 1.5: Gender & Chart Format (South Indian Box / North Indian Diamond) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-amber-50/60 dark:bg-stone-900/60 p-2.5 rounded-xl border border-amber-900/10 dark:border-amber-500/15">
+        {/* ROW 1.5: Gender, Optional Marital Status (Female 18–60 / Male 21–60) & Chart Format */}
+        <div className={`grid grid-cols-1 ${showMaritalStatusField ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3 bg-amber-50/60 dark:bg-stone-900/60 p-2.5 rounded-xl border border-amber-900/10 dark:border-amber-500/15`}>
           {/* Gender Selector */}
           <div>
             <label className="block font-bold mb-1 opacity-90 text-stone-800 dark:text-stone-200">
@@ -1668,7 +1686,10 @@ Shubham Bhavatu! 🙏`;
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => updateField('gender', 'male')}
+                onClick={() => updateFields({
+                  gender: 'male',
+                  ...(isMaritalStatusEligible(clientData.dob, 'male') ? {} : { maritalStatus: '' }),
+                })}
                 className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   (clientData.gender || 'male') === 'male'
                     ? 'bg-[#7A1A22] text-amber-100 shadow-xs'
@@ -1680,7 +1701,10 @@ Shubham Bhavatu! 🙏`;
               </button>
               <button
                 type="button"
-                onClick={() => updateField('gender', 'female')}
+                onClick={() => updateFields({
+                  gender: 'female',
+                  ...(isMaritalStatusEligible(clientData.dob, 'female') ? {} : { maritalStatus: '' }),
+                })}
                 className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   clientData.gender === 'female'
                     ? 'bg-[#7A1A22] text-amber-100 shadow-xs'
@@ -1692,6 +1716,52 @@ Shubham Bhavatu! 🙏`;
               </button>
             </div>
           </div>
+
+          {/* Marital Status (Shown ONLY for Female 18–60 and Male 21–60; Optional) */}
+          {showMaritalStatusField && (
+            <div>
+              <label className="block font-bold mb-1 opacity-90 text-stone-800 dark:text-stone-200 flex items-center justify-between gap-1">
+                <span>
+                  <Heart className="w-3.5 h-3.5 inline mr-1 text-rose-600 dark:text-rose-400" />
+                  {isTa ? 'திருமண நிலை' : 'Marital Status'}
+                  <span className="ml-1 text-[10px] font-semibold text-stone-500 dark:text-stone-400">
+                    ({isTa ? 'விருப்பம்' : 'Optional'})
+                  </span>
+                </span>
+                {exactAge !== null && (
+                  <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                    {isTa ? `${exactAge} வயது` : `${exactAge} yrs`}
+                  </span>
+                )}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => updateField('maritalStatus', currentMaritalStatus === 'unmarried' ? '' : 'unmarried')}
+                  className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                    currentMaritalStatus === 'unmarried'
+                      ? 'bg-emerald-700 text-white shadow-xs'
+                      : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700 hover:bg-stone-50'
+                  }`}
+                  title={isTa ? 'மேட்ரிமோனி தானியங்கு நிரப்புதலுக்கு தகுதியானவர்' : 'Eligible for Matrimony autofill (tap again to clear)'}
+                >
+                  <span>{isTa ? 'திருமணமாகாதவர்' : 'Unmarried'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateField('maritalStatus', currentMaritalStatus === 'married' ? '' : 'married')}
+                  className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                    currentMaritalStatus === 'married'
+                      ? 'bg-slate-700 text-white shadow-xs'
+                      : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700 hover:bg-stone-50'
+                  }`}
+                  title={isTa ? 'திருமணமானவர் (மேட்ரிமோனி பட்டியலில் வராது)' : 'Married (excluded from Matrimony autofill; tap again to clear)'}
+                >
+                  <span>{isTa ? 'திருமணமானவர்' : 'Married'}</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Chart Format / Style (South Indian / North Indian) */}
           <div>
@@ -2066,7 +2136,7 @@ Shubham Bhavatu! 🙏`;
               accent="amber"
               showCoordBadge={false}
               lang={lang}
-              inputClassName="bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border-stone-300 dark:border-stone-700"
+              inputClassName="w-full bg-[#FAF6EF] dark:bg-[#1A1513] text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 rounded-xl pl-3 pr-8 py-2 text-xs font-semibold focus:outline-none focus:border-[#7A1A22] dark:focus:border-amber-500"
             />
           </div>
 

@@ -2446,6 +2446,7 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
       fatherName = '',
       motherName = '',
       gender = 'male',
+      maritalStatus = '',
       dob,
       dobTime,
       dobPlace,
@@ -2483,6 +2484,7 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
     const resolvedTime = (dobTime || dobTime12 || req.body.time || '12:00:00').trim();
     const resolvedTime12 = (dobTime12 || dobTime || '12:00:00 PM').trim();
     const resolvedPlace = (typeof dobPlace === 'string' ? dobPlace : (dobPlace?.name || city || req.body.place || nativePlace || 'Salem')).trim();
+    const resolvedMaritalStatus = sanitizeClientMaritalStatus(maritalStatus, resolvedDob, gender);
     const cleanPassword = (initialPassword || password || req.body.password || 'Client@123').trim();
     const salt = bcrypt.genSaltSync(8);
     const passwordHash = bcrypt.hashSync(cleanPassword, salt);
@@ -2550,6 +2552,7 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
       client.fatherName = fatherName.trim();
       client.motherName = motherName.trim();
       client.gender = gender;
+      client.maritalStatus = resolvedMaritalStatus;
       client.dob = resolvedDob;
       client.dobTime = resolvedTime;
       client.dobPlace = resolvedPlace;
@@ -2593,6 +2596,7 @@ app.post('/api/astrologer/register-client', authenticate, (req, res) => {
         fatherName: fatherName.trim(),
         motherName: motherName.trim(),
         gender,
+        maritalStatus: resolvedMaritalStatus,
         dob: resolvedDob,
         dobTime: resolvedTime,
         dobPlace: resolvedPlace,
@@ -2825,6 +2829,7 @@ app.put('/api/astrologer/client/:clientId', authenticate, (req, res) => {
       motherName,
       nativePlace,
       gender,
+      maritalStatus,
       dob,
       dobTime,
       dobTime12,
@@ -2898,6 +2903,10 @@ app.put('/api/astrologer/client/:clientId', authenticate, (req, res) => {
     if (nativePlace !== undefined) client.nativePlace = (nativePlace || '').trim();
     if (gender !== undefined) client.gender = gender;
     if (dob !== undefined) client.dob = dob.trim();
+    if (maritalStatus !== undefined || dob !== undefined || gender !== undefined) {
+      const candidateStatus = maritalStatus !== undefined ? maritalStatus : client.maritalStatus;
+      client.maritalStatus = sanitizeClientMaritalStatus(candidateStatus, client.dob || nextDob, client.gender || nextGender);
+    }
     if (dobTime !== undefined) client.dobTime = dobTime.trim();
     if (dobTime12 !== undefined) client.dobTime12 = dobTime12.trim();
     if (dobPlace !== undefined) client.dobPlace = (typeof dobPlace === 'string' ? dobPlace : (dobPlace?.name || '')).trim();
@@ -5763,18 +5772,122 @@ app.put('/api/company/branding', authenticate, (req, res) => {
 // 9. VEDIC MATRIMONY SYSTEM
 // --------------------------------------------------------------------------
 
+// Exact IST Age & Marital Status Eligibility Helpers (no Math.max(18) clamping!)
+// Rules: Female eligible 18 <= age <= 60; Male eligible 21 <= age <= 60; > 60 ineligible for both.
+function calculateExactAgeServer(dobString) {
+  if (!dobString) return null;
+  const raw = String(dobString).trim();
+  let y = 0;
+  let m = 0;
+  let d = 0;
+  const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (iso) {
+    y = parseInt(iso[1], 10);
+    m = parseInt(iso[2], 10);
+    d = parseInt(iso[3], 10);
+  } else if (dmy) {
+    d = parseInt(dmy[1], 10);
+    m = parseInt(dmy[2], 10);
+    y = parseInt(dmy[3], 10);
+  } else {
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return null;
+    y = parsed.getFullYear();
+    m = parsed.getMonth() + 1;
+    d = parsed.getDate();
+  }
+  if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  let age = istNow.getUTCFullYear() - y;
+  const todayM = istNow.getUTCMonth() + 1;
+  const todayD = istNow.getUTCDate();
+  if (todayM < m || (todayM === m && todayD < d)) {
+    age -= 1;
+  }
+  if (age < 0 || age > 130) return null;
+  return age;
+}
+
+function isFemaleGenderServer(gender) {
+  const g = String(gender || '').trim().toLowerCase();
+  return g === 'female' || g === 'f' || g === 'bride' || g === 'woman' || g === 'girl';
+}
+
+function normalizeClientMaritalStatus(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return '';
+  if (s === 'unmarried' || s === 'never married' || s === 'single') return 'unmarried';
+  if (s === 'married') return 'married';
+  return '';
+}
+
+function isMaritalStatusAgeEligibleServer(dobString, gender = 'male') {
+  const age = calculateExactAgeServer(dobString);
+  if (age === null || age > 60) return false;
+  const minAge = isFemaleGenderServer(gender) ? 18 : 21;
+  return age >= minAge;
+}
+
+function sanitizeClientMaritalStatus(raw, dobString, gender = 'male') {
+  if (!isMaritalStatusAgeEligibleServer(dobString, gender)) return '';
+  return normalizeClientMaritalStatus(raw);
+}
+
+function isUnmarriedMatrimonyEligibleClient(client) {
+  if (!client) return false;
+  if (normalizeClientMaritalStatus(client.maritalStatus) !== 'unmarried') return false;
+  return isMaritalStatusAgeEligibleServer(client.dob, client.gender || client.profileType || 'male');
+}
+
+function formatMatrimonyAutofillClientPayload(c) {
+  const exactAge = calculateExactAgeServer(c.dob);
+  const rawPlace = c.dobPlace || c.city || '';
+  const cityStr = c.city || (rawPlace ? String(rawPlace).split(',')[0].trim() : '');
+  const isFemale = isFemaleGenderServer(c.gender || c.profileType);
+  return {
+    id: c.id,
+    clientCode: c.clientCode || '',
+    name: c.name || '',
+    mobile: c.mobile || '',
+    email: c.email || '',
+    gender: isFemale ? 'Bride' : 'Groom',
+    rawGender: isFemale ? 'female' : 'male',
+    dob: c.dob || '',
+    age: exactAge !== null ? exactAge : (c.age || ''),
+    dobTime: c.dobTime || c.dobTime12 || '',
+    dobTime12: c.dobTime12 || c.dobTime || '',
+    dobPlace: rawPlace,
+    city: cityStr,
+    state: c.state || '',
+    country: c.country || 'India',
+    nativePlace: c.nativePlace || cityStr || rawPlace,
+    currentResidence: c.currentResidence || cityStr || rawPlace,
+    lat: c.lat ?? c.latitude ?? '',
+    lon: c.lon ?? c.longitude ?? '',
+    utcOffset: c.utcOffset || '',
+    fatherName: c.fatherName || '',
+    motherName: c.motherName || '',
+    caste: c.caste || '',
+    subCaste: c.subCaste || '',
+    gotra: c.gotra || '',
+    kulam: c.kulam || '',
+    religion: c.religion || 'Hindu',
+    motherTongue: c.motherTongue || '',
+    maritalStatus: 'Never Married',
+    rawMaritalStatus: normalizeClientMaritalStatus(c.maritalStatus),
+    highestEducation: c.highestEducation || c.education || '',
+    occupation: c.occupation || '',
+    annualIncome: c.annualIncome || '',
+    horoscope: c.horoscope || c.astrologicalSnapshot || null,
+  };
+}
+
 // Helper for Matrimony Age Calculation
 function calculateMatrimonyAge(dobString) {
-  if (!dobString) return null;
-  const birth = new Date(dobString);
-  if (isNaN(birth.getTime())) return null;
-  const today = new Date();
-  let age = today.getFullYear() - birth.getFullYear();
-  const m = today.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
-    age--;
-  }
-  return Math.max(18, age);
+  const exact = calculateExactAgeServer(dobString);
+  if (exact === null) return null;
+  return Math.max(18, exact);
 }
 
 // Helper for Matrimony Completeness Score
@@ -6125,13 +6238,18 @@ app.get('/api/matrimony/autofill-sources', authenticate, (req, res) => {
 
     let clientData = null;
     if (client) {
+      const exactAge = calculateExactAgeServer(client.dob);
+      const rawStatus = normalizeClientMaritalStatus(client.maritalStatus);
+      const isSelfEligible = isUnmarriedMatrimonyEligibleClient(client);
       clientData = {
         id: client.id,
+        clientCode: client.clientCode || '',
         name: client.name,
         gender: (client.gender === 'female' || client.profileType === 'Bride') ? 'Bride' : 'Groom',
         dob: client.dob || '',
-        age: client.dob ? calculateMatrimonyAge(client.dob) : (client.age || ''),
-        dobTime: client.dobTime || '',
+        age: exactAge !== null ? exactAge : (client.age || ''),
+        dobTime: client.dobTime || client.dobTime12 || '',
+        dobTime12: client.dobTime12 || client.dobTime || '',
         dobPlace: client.dobPlace || client.city || '',
         country: client.country || 'India',
         state: client.state || '',
@@ -6148,9 +6266,12 @@ app.get('/api/matrimony/autofill-sources', authenticate, (req, res) => {
         caste: client.caste || '',
         subCaste: client.subCaste || '',
         gotra: client.gotra || '',
+        kulam: client.kulam || '',
         religion: client.religion || 'Hindu',
         motherTongue: client.motherTongue || '',
-        maritalStatus: client.maritalStatus || 'Never Married',
+        maritalStatus: rawStatus === 'married' ? 'Married' : 'Never Married',
+        rawMaritalStatus: rawStatus,
+        isMatrimonyEligible: isSelfEligible,
         highestEducation: client.highestEducation || client.education || '',
         occupation: client.occupation || '',
         annualIncome: client.annualIncome || '',
@@ -6158,51 +6279,31 @@ app.get('/api/matrimony/autofill-sources', authenticate, (req, res) => {
       };
     }
 
-    // Scope family members to caller's account (company sees all)
+    // Scope family members to caller's account (company sees all), excluding married members
     const familyMembers = (db.familyMembers || [])
-      .filter((fm) => isCompany || fm.clientId === req.user.id || fm.ownerId === req.user.id)
+      .filter((fm) => (isCompany || fm.clientId === req.user.id || fm.ownerId === req.user.id)
+        && normalizeClientMaritalStatus(fm.maritalStatus) !== 'married')
       .map((fm) => ({
         ...fm,
-        age: fm.age || calculateMatrimonyAge(fm.dob),
+        age: calculateExactAgeServer(fm.dob) ?? fm.age ?? '',
         horoscope: fm.horoscope || null,
       }));
 
     // Only expose client directory to Company Admins or Astrologers (scoped to astrologer's own clients)
+    // STRICT RULE: ONLY clients explicitly marked 'unmarried' AND within eligible age (18–60 Female, 21–60 Male)
     let visibleClients = [];
     if (isCompany) {
       visibleClients = db.clients || [];
     } else if (isAstrologer) {
-      const currentAstro = (db.astrologers || []).find((a) => a.id === req.user.id || a.mobile === req.user.mobile);
+      const currentAstro = findAstrologerForUser(db, req.user);
       if (currentAstro) {
-        visibleClients = (db.clients || []).filter((c) => (
-          c.registeredByAstrologerId === currentAstro.id ||
-          c.referredByAstrologerId === currentAstro.id ||
-          c.defaultAstrologerId === currentAstro.id ||
-          (currentAstro.referralCode && c.astrologerReferralCode &&
-            c.astrologerReferralCode.toUpperCase() === currentAstro.referralCode.toUpperCase())
-        ));
+        visibleClients = (db.clients || []).filter((c) => isClientOwnedByAstrologer(c, currentAstro));
       }
     }
 
-    const clientsList = visibleClients.map((c) => ({
-      id: c.id,
-      name: c.name,
-      mobile: c.mobile,
-      gender: (c.gender === 'female' || c.profileType === 'Bride') ? 'Bride' : 'Groom',
-      dob: c.dob,
-      dobTime: c.dobTime,
-      dobPlace: c.dobPlace || c.city,
-      lat: c.lat ?? c.latitude,
-      lon: c.lon ?? c.longitude,
-      utcOffset: c.utcOffset,
-      state: c.state || '',
-      country: c.country || '',
-      fatherName: c.fatherName,
-      motherName: c.motherName,
-      caste: c.caste,
-      gotra: c.gotra,
-      religion: c.religion,
-    }));
+    const clientsList = visibleClients
+      .filter((c) => isUnmarriedMatrimonyEligibleClient(c))
+      .map((c) => formatMatrimonyAutofillClientPayload(c));
 
     res.json({
       client: clientData,
@@ -6212,6 +6313,88 @@ app.get('/api/matrimony/autofill-sources', authenticate, (req, res) => {
   } catch (error) {
     console.error('autofill-sources error:', error);
     res.status(500).json({ error: 'Failed to retrieve autofill sources' });
+  }
+});
+
+// Matrimony Client ID Lookup: Enter a Client ID (CLI-XXXXXX) to find and 1-click autofill
+// STRICT RULE: Only clients explicitly marked 'unmarried' & within age 18–60 (F) / 21–60 (M) are eligible.
+app.get('/api/matrimony/client-lookup', authenticate, (req, res) => {
+  try {
+    const rawQuery = String(req.query.clientId || req.query.code || req.query.q || '').trim();
+    if (!rawQuery) {
+      return res.status(400).json({ found: false, eligible: false, error: 'Please enter a Client ID (e.g. CLI-123456).' });
+    }
+
+    const compactQuery = rawQuery.replace(/[\s-]+/g, '').toLowerCase();
+    const db = readDb();
+
+    // Exact or compact match on clientCode (preferred) or internal id
+    const match = (db.clients || []).find((c) => {
+      const ccCompact = String(c.clientCode || '').replace(/[\s-]+/g, '').toLowerCase();
+      const idCompact = String(c.id || '').replace(/[\s-]+/g, '').toLowerCase();
+      return (ccCompact && ccCompact === compactQuery) || (idCompact && idCompact === compactQuery);
+    });
+
+    if (!match) {
+      return res.status(404).json({
+        found: false,
+        eligible: false,
+        reason: 'not_found',
+        error: `No client found with Client ID "${rawQuery}".`,
+      });
+    }
+
+    const rawStatus = normalizeClientMaritalStatus(match.maritalStatus);
+    const exactAge = calculateExactAgeServer(match.dob);
+    const isFemale = isFemaleGenderServer(match.gender || match.profileType);
+    const minAge = isFemale ? 18 : 21;
+
+    if (rawStatus === 'married') {
+      return res.json({
+        found: true,
+        eligible: false,
+        reason: 'married',
+        clientCode: match.clientCode || '',
+        name: match.name || '',
+        error: `Client ${match.clientCode || rawQuery} (${match.name}) is marked as Married and cannot be autofilled in Matrimony.`,
+      });
+    }
+
+    if (exactAge === null || exactAge < minAge || exactAge > 60) {
+      const reasonMsg = exactAge !== null && exactAge > 60
+        ? `Client ${match.clientCode || rawQuery} (${match.name}, age ${exactAge}) is above 60 years and is not eligible for Matrimony autofill.`
+        : `Client ${match.clientCode || rawQuery} (${match.name}${exactAge !== null ? `, age ${exactAge}` : ''}) does not meet the age eligibility (${isFemale ? '18–60 Female' : '21–60 Male'}) for Matrimony autofill.`;
+      return res.json({
+        found: true,
+        eligible: false,
+        reason: 'age_ineligible',
+        clientCode: match.clientCode || '',
+        name: match.name || '',
+        age: exactAge,
+        error: reasonMsg,
+      });
+    }
+
+    if (rawStatus !== 'unmarried') {
+      return res.json({
+        found: true,
+        eligible: false,
+        reason: 'not_marked_unmarried',
+        clientCode: match.clientCode || '',
+        name: match.name || '',
+        age: exactAge,
+        error: `Client ${match.clientCode || rawQuery} (${match.name}) is not marked as Unmarried in Horoscope Birth Details. Please update Marital Status to Unmarried first.`,
+      });
+    }
+
+    return res.json({
+      found: true,
+      eligible: true,
+      client: formatMatrimonyAutofillClientPayload(match),
+    });
+  } catch (error) {
+    console.error('matrimony client-lookup error:', error);
+    res.status(500).json({ found: false, eligible: false, error: 'Failed to look up Client ID.' });
   }
 });
 
@@ -6461,6 +6644,8 @@ app.post('/api/matrimony/register-profile', authenticate, (req, res) => {
       ...(Number.isFinite(Number(body.lon)) ? { lon: Number(body.lon) } : {}),
       ...(Number.isFinite(Number(body.utcOffset)) ? { utcOffset: Number(body.utcOffset) } : {}),
       clientId: req.user?.id || body.clientId || '',
+      linkedClientId: body.linkedClientId || '',
+      linkedClientCode: body.linkedClientCode || '',
       userId: req.user?.id || body.userId || '',
       createdByMobile: req.user?.mobile || body.mobile || '',
       horoscopeDocUrl: body.horoscopeDocUrl || '',

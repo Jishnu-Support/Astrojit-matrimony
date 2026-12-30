@@ -375,6 +375,21 @@ export default function GlobalCitySearchInput({
   const metaRegion = [state || selectedMeta?.state, country || selectedMeta?.country].filter(Boolean).join(', ');
   const isVerifiedCoord = Boolean(selectedMeta || coordLocked) && Boolean(String(value || '').trim()) && Number.isFinite(effectiveLat) && Number.isFinite(effectiveLon);
 
+  const resolvedInputClass = (() => {
+    const baseDefault = `w-full pl-3 pr-8 py-2 bg-white dark:bg-[#1E1815] text-slate-900 dark:text-stone-100 border ${accentStyles.border} rounded-xl text-sm font-medium outline-none transition-colors placeholder:text-slate-400`;
+    if (!inputClassName || !String(inputClassName).trim()) return baseDefault;
+    const custom = String(inputClassName).trim();
+    const safeguards = [];
+    if (!/\bw-/.test(custom)) safeguards.push('w-full');
+    if (!/(^|\s)border(\s|$)/.test(custom)) safeguards.push('border');
+    if (!/\brounded/.test(custom)) safeguards.push('rounded-xl');
+    if (!/\b(px-|pl-|p-)/.test(custom)) safeguards.push('pl-3');
+    if (!/\b(pr-|px-|p-)/.test(custom)) safeguards.push('pr-8');
+    if (!/\b(py-|pt-|pb-|p-)/.test(custom)) safeguards.push('py-2');
+    if (!/\boutline-/.test(custom)) safeguards.push('outline-none');
+    return `${safeguards.join(' ')} ${custom}`.trim();
+  })();
+
   return (
     <div className="relative" ref={boxRef}>
       <div className="relative">
@@ -393,10 +408,7 @@ export default function GlobalCitySearchInput({
           placeholder={placeholder}
           required={required}
           autoComplete="off"
-          className={
-            inputClassName ||
-            `w-full pl-3 pr-8 py-2 bg-white dark:bg-[#1E1815] text-slate-900 dark:text-stone-100 border ${accentStyles.border} rounded-xl text-sm font-medium outline-none transition-colors placeholder:text-slate-400`
-          }
+          className={resolvedInputClass}
         />
 
         <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">

@@ -50,6 +50,7 @@ import { useClientBirth, to24HourTime, parse12HourTime } from '../context/Client
 import { DEFAULT_LETTERHEAD_TA, DEFAULT_LETTERHEAD_EN, EMPTY_LETTERHEAD, getInitialLetterhead, hasLetterheadDetails } from '../components/LetterheadBrandingModal';
 import { calculateThirukanithaHoroscope, NAKSHATRAS, RASHIS } from '../utils/thirukanithaEngine';
 import { clean10DigitMobile } from '../utils/phoneUtils';
+import { isMaritalStatusEligible, normalizeMaritalStatus } from '../utils/maritalStatusRules';
 import { MultiSelectChips, SelectOrOther } from '../components/MatrimonySelectControls';
 import {
   ASTROLOGER_SPECIALIZATION_OPTIONS,
@@ -652,6 +653,7 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
     motherName: '',
     nativePlace: '',
     gender: 'male',
+    maritalStatus: '',
     dob: '',
     dobTime: '',
     dobPlace: '',
@@ -1413,6 +1415,9 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
       motherName: cl.motherName || cl.mother || '',
       nativePlace: cl.nativePlace || '',
       gender: cl.gender || 'male',
+      maritalStatus: isMaritalStatusEligible(cl.dob, cl.gender || 'male')
+        ? normalizeMaritalStatus(cl.maritalStatus)
+        : '',
       dob: cl.dob || '',
       dobTime: cl.dobTime || '',
       dobPlace: cl.dobPlace || cl.city || '',
@@ -1433,8 +1438,12 @@ export default function AstrologerDashboard({ activeTab: propTab, onTabChange })
 
     setSavingEditClient(true);
     try {
+      const sanitizedMaritalStatus = isMaritalStatusEligible(editClientForm.dob, editClientForm.gender || 'male')
+        ? normalizeMaritalStatus(editClientForm.maritalStatus)
+        : '';
       const res = await API.updateClientByAstrologer(editingClient.id || editingClient.clientCode, {
         ...editClientForm,
+        maritalStatus: sanitizedMaritalStatus,
         mobile: cleanMobile || '',
       });
 
@@ -5432,13 +5441,40 @@ Shubham Bhavatu! 🙏`;
                   </label>
                   <select
                     value={editClientForm.gender}
-                    onChange={(e) => setEditClientForm({ ...editClientForm, gender: e.target.value })}
+                    onChange={(e) => {
+                      const nextGender = e.target.value;
+                      setEditClientForm({
+                        ...editClientForm,
+                        gender: nextGender,
+                        maritalStatus: isMaritalStatusEligible(editClientForm.dob, nextGender)
+                          ? editClientForm.maritalStatus
+                          : '',
+                      });
+                    }}
                     className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] border border-stone-300 dark:border-stone-600 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-bold focus:outline-none cursor-pointer"
                   >
                     <option value="male">{lang === 'ta' ? 'ஆண் (Male)' : 'Male'}</option>
                     <option value="female">{lang === 'ta' ? 'பெண் (Female)' : 'Female'}</option>
                   </select>
                 </div>
+
+                {/* Optional Marital Status (Female 18–60 / Male 21–60 only) */}
+                {isMaritalStatusEligible(editClientForm.dob, editClientForm.gender || 'male') && (
+                  <div>
+                    <label className="block font-bold text-stone-800 dark:text-stone-200 mb-1">
+                      {lang === 'ta' ? 'திருமண நிலை (விருப்பம்)' : 'Marital Status (Optional)'}
+                    </label>
+                    <select
+                      value={normalizeMaritalStatus(editClientForm.maritalStatus)}
+                      onChange={(e) => setEditClientForm({ ...editClientForm, maritalStatus: e.target.value })}
+                      className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] border border-stone-300 dark:border-stone-600 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-bold focus:outline-none cursor-pointer"
+                    >
+                      <option value="">{lang === 'ta' ? '-- குறிப்பிடவில்லை --' : '-- Not Specified --'}</option>
+                      <option value="unmarried">{lang === 'ta' ? 'திருமணமாகாதவர் (Unmarried)' : 'Unmarried'}</option>
+                      <option value="married">{lang === 'ta' ? 'திருமணமானவர் (Married)' : 'Married'}</option>
+                    </select>
+                  </div>
+                )}
 
                 {/* Native Place */}
                 <div>
@@ -5467,7 +5503,14 @@ Shubham Bhavatu! 🙏`;
                     value={editClientForm.dob}
                     onChange={(e) => {
                       if (isFutureDob(e.target.value)) return;
-                      setEditClientForm({ ...editClientForm, dob: e.target.value });
+                      const nextDob = e.target.value;
+                      setEditClientForm({
+                        ...editClientForm,
+                        dob: nextDob,
+                        maritalStatus: isMaritalStatusEligible(nextDob, editClientForm.gender || 'male')
+                          ? editClientForm.maritalStatus
+                          : '',
+                      });
                     }}
                     className="w-full bg-[#FAF6EF] dark:bg-[#1A1513] border border-stone-300 dark:border-stone-600 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-bold focus:outline-none"
                   />

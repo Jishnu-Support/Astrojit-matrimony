@@ -53,6 +53,7 @@ import {
   getOptionValue,
 } from '../utils/matrimonyOptions';
 import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
+import { calculateExactAge, isUnmarriedMatrimonyEligible } from '../utils/maritalStatusRules';
 
 const NAKSHATRA_OPTIONS = [
   'Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra',
@@ -72,6 +73,20 @@ const RASI_OPTIONS = [
  * Accurately calculate Vedic Thirukanitha Ephemeris details from Astrojit profile
  * Returns empty values if profile has no DOB/Birth Time (strictly NO demo data)
  */
+function parseUtcOffsetHours(val, fallback = 5.5) {
+  if (val === '' || val == null) return fallback;
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  const s = String(val).trim();
+  const num = Number(s);
+  if (Number.isFinite(num)) return num;
+  const m = s.match(/([+-])?\s*(\d{1,2}):(\d{2})/);
+  if (m) {
+    const sign = m[1] === '-' ? -1 : 1;
+    return sign * (parseInt(m[2], 10) + parseInt(m[3], 10) / 60);
+  }
+  return fallback;
+}
+
 export function getHoroscopeDetailsFromProfile(p) {
   if (!p || !p.dob || !p.dobTime) {
     return {
@@ -90,12 +105,12 @@ export function getHoroscopeDetailsFromProfile(p) {
     const horo = calculateThirukanithaHoroscope({
       name: p.name || 'Native',
       dob: p.dob,
-      dobTime: p.dobTime,
+      dobTime: formatTimeForInput(p.dobTime) || p.dobTime,
       placeName: p.dobPlace || p.birthPlace || p.city || 'Salem',
       city: p.city || p.dobPlace || p.birthPlace || 'Salem',
       lat: latVal !== '' && latVal != null && Number.isFinite(Number(latVal)) ? Number(latVal) : 11.6643,
       lon: lonVal !== '' && lonVal != null && Number.isFinite(Number(lonVal)) ? Number(lonVal) : 78.1460,
-      utcOffset: tzVal !== '' && tzVal != null && Number.isFinite(Number(tzVal)) ? Number(tzVal) : 5.5,
+      utcOffset: parseUtcOffsetHours(tzVal, 5.5),
     });
 
     if (horo && horo.summary) {
@@ -137,34 +152,28 @@ export function getHoroscopeDetailsFromProfile(p) {
 export function formatTimeForInput(val) {
   if (!val) return '';
   const str = String(val).trim();
-  const m24 = str.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
-  if (m24) {
-    return `${m24[1].padStart(2, '0')}:${m24[2]}`;
-  }
-  const m12 = str.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
+  // Match 12-hour with optional seconds: e.g. "05:15:00 PM" or "5:15 AM"
+  const m12 = str.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)$/i);
   if (m12) {
     let h = parseInt(m12[1], 10);
     const m = m12[2];
-    const isPm = (m12[3] || '').toLowerCase() === 'pm';
-    const isAm = (m12[3] || '').toLowerCase() === 'am';
+    const isPm = m12[4].toLowerCase() === 'pm';
+    const isAm = m12[4].toLowerCase() === 'am';
     if (isPm && h < 12) h += 12;
     if (isAm && h === 12) h = 0;
     return `${String(h).padStart(2, '0')}:${m}`;
+  }
+  // Match 24-hour with optional seconds: e.g. "09:30:00" or "9:30"
+  const m24 = str.match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+  if (m24) {
+    return `${m24[1].padStart(2, '0')}:${m24[2]}`;
   }
   return str;
 }
 
 export function calculateAgeFromDob(dob) {
-  if (!dob) return '';
-  const birth = new Date(dob);
-  if (isNaN(birth.getTime())) return '';
-  const today = new Date();
-  let age = today.getFullYear() - birth.getFullYear();
-  const m = today.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
-    age--;
-  }
-  return Math.max(18, age);
+  const exact = calculateExactAge(dob);
+  return exact === null ? '' : exact;
 }
 
 export default function MatrimonyPortal({ isModal = false, onClose, defaultTab = 'browse', hideHeroBanner = false }) {
@@ -195,7 +204,11 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
   const [myOwnProfile, setMyOwnProfile] = useState(null);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [autofillSources, setAutofillSources] = useState(null);
-  const [selectedPersonId, setSelectedPersonId] = useState('client-self');
+  const [selectedPersonId, setSelectedPersonId] = useState(user?.role === 'client' ? 'client-self' : '');
+  const [clientIdLookupQuery, setClientIdLookupQuery] = useState('');
+  const [clientIdLookupLoading, setClientIdLookupLoading] = useState(false);
+  const [clientIdLookupResult, setClientIdLookupResult] = useState(null);
+  const [clientIdLookupError, setClientIdLookupError] = useState('');
   const [interests, setInterests] = useState([]);
   const [shortlists, setShortlists] = useState([]);
   const [interestBusyId, setInterestBusyId] = useState(null);
@@ -263,6 +276,10 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
 
   // 12-section Registration Form State
   const [formData, setFormData] = useState({
+    // Optional link to Horoscope Client record
+    linkedClientId: '',
+    linkedClientCode: '',
+
     // 1. Basic Profile Information
     profileCreatedBy: 'Self',
     profileType: 'Groom',
@@ -429,15 +446,9 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
   // Calculate age automatically whenever DOB changes
   useEffect(() => {
     if (formData.dob) {
-      const birth = new Date(formData.dob);
-      if (!isNaN(birth.getTime())) {
-        const today = new Date();
-        let calculatedAge = today.getFullYear() - birth.getFullYear();
-        const m = today.getMonth() - birth.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
-          calculatedAge--;
-        }
-        setFormData(prev => ({ ...prev, age: Math.max(18, calculatedAge) }));
+      const exactAge = calculateExactAge(formData.dob);
+      if (exactAge !== null) {
+        setFormData(prev => ({ ...prev, age: exactAge }));
       }
     }
   }, [formData.dob]);
@@ -552,115 +563,234 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
     return () => window.removeEventListener('astrojit-matrimony-updated', onUpdated);
   }, []);
 
+  // Apply a resolved Astrojit client record directly into the 10-Step Matrimony Registration Wizard
+  const applyClientRecordToWizard = (c, isSelf = false) => {
+    if (!c) return;
+    setActiveTab('register');
+
+    const horoDetails = getHoroscopeDetailsFromProfile(c);
+    const targetDob = c.dob || (isSelf ? user?.dob : '') || '';
+    const calculatedAge = calculateExactAge(targetDob) ?? (c.age || '');
+    const birthTimeVal = formatTimeForInput(c.dobTime || c.dobTime12 || c.birthTime || (isSelf ? user?.dobTime : '') || '');
+    const birthPlaceStr = c.dobPlace || c.city || (isSelf ? (user?.dobPlace || user?.city) : '') || '';
+    const cityStr = c.city || (birthPlaceStr ? birthPlaceStr.split(',')[0].trim() : '') || (isSelf ? user?.city : '') || '';
+    const stateStr = c.state || (birthPlaceStr && birthPlaceStr.includes(',') ? birthPlaceStr.split(',')[1].trim() : '') || (isSelf ? user?.state : '') || 'Tamil Nadu';
+    const countryStr = c.country || (isSelf ? user?.country : '') || 'India';
+    const isBride = (
+      c.gender === 'female' ||
+      c.gender === 'Female' ||
+      c.rawGender === 'female' ||
+      c.gender === 'Bride' ||
+      c.profileType === 'Bride'
+    );
+    const resolvedLat = c.lat ?? c.latitude;
+    const resolvedLon = c.lon ?? c.longitude;
+    const hasCoords = resolvedLat !== '' && resolvedLat != null && resolvedLon !== '' && resolvedLon != null
+      && Number.isFinite(Number(resolvedLat)) && Number.isFinite(Number(resolvedLon));
+    const resolvedTz = parseUtcOffsetHours(c.utcOffset, 5.5);
+
+    const numAge = Number(calculatedAge);
+    const smartPartnerAgeMin = Number.isFinite(numAge) && numAge >= 18
+      ? String(isBride ? Math.max(21, numAge) : Math.max(18, numAge - 5))
+      : '';
+    const smartPartnerAgeMax = Number.isFinite(numAge) && numAge >= 18
+      ? String(isBride ? Math.min(60, numAge + 6) : Math.min(60, numAge))
+      : '';
+
+    const cleanClientMobile = c.mobile || (isSelf ? user?.mobile : '') || '';
+    const resolvedName = c.name || (isSelf ? user?.name : '') || '';
+    const resolvedReligion = c.religion || (isSelf ? user?.religion : '') || 'Hindu';
+    const resolvedMotherTongue = c.motherTongue || (lang === 'ta' ? 'Tamil' : lang === 'kn' ? 'Kannada' : lang === 'hi' ? 'Hindi' : 'Tamil');
+    const resolvedDashaBalance = c.horoscope?.dashaBalance || '';
+
+    setFormData(prev => ({
+      ...prev,
+      linkedClientId: c.id || '',
+      linkedClientCode: c.clientCode || '',
+
+      // 1. Basic Profile Information
+      profileCreatedBy: isSelf ? 'Self' : 'Astrologer / Manager',
+      profileType: isBride ? 'Bride' : 'Groom',
+      name: resolvedName,
+      gender: isBride ? 'Female' : 'Male',
+      dob: targetDob,
+      age: calculatedAge,
+      maritalStatus: 'Never Married',
+      motherTongue: resolvedMotherTongue,
+      physicalStatus: c.physicalStatus || prev.physicalStatus || 'Normal',
+
+      // 2. Personal & Lifestyle
+      religion: resolvedReligion,
+      caste: c.caste || (isSelf ? user?.caste : '') || '',
+      subCaste: c.subCaste || (isSelf ? user?.subCaste : '') || '',
+      gotra: c.gotra || (isSelf ? user?.gotra : '') || '',
+      kulam: c.kulam || (isSelf ? user?.kulam : '') || '',
+
+      // 3. Religious & Horoscope (Live-Computed Thirukanitha)
+      starNakshatra: horoDetails.starNakshatra || c.horoscope?.nakshatra || '',
+      rasiMoonSign: horoDetails.rasiMoonSign || c.horoscope?.rasi || c.horoscope?.moonSign || '',
+      lagnamAscendant: horoDetails.lagnamAscendant || c.horoscope?.lagna || '',
+      padam: horoDetails.padam || c.horoscope?.pada || '',
+      dashaBalanceAtBirth: resolvedDashaBalance || prev.dashaBalanceAtBirth || '',
+      manglikDosha: horoDetails.manglikDosha || c.horoscope?.chevvaiDosha || 'No Chevvai Dosha',
+      birthTime: birthTimeVal,
+      birthPlace: birthPlaceStr,
+      birthState: stateStr,
+      birthCountry: countryStr,
+      lat: hasCoords ? Number(resolvedLat) : '',
+      lon: hasCoords ? Number(resolvedLon) : '',
+      utcOffset: resolvedTz,
+      coordLocked: hasCoords,
+      horoscopeMatchingPreference: 'Must Match',
+
+      // 4. Education & Career
+      highestEducation: c.highestEducation || c.education || (isSelf ? (user?.highestEducation || user?.education) : '') || '',
+      degree: c.degree || c.highestEducation || c.education || '',
+      occupation: c.occupation || (isSelf ? user?.occupation : '') || '',
+      jobTitle: c.jobTitle || c.occupation || (isSelf ? user?.occupation : '') || '',
+      annualIncome: c.annualIncome || (isSelf ? user?.annualIncome : '') || '',
+      workLocationCity: cityStr,
+      workLocationState: stateStr,
+      workLocationCountry: countryStr,
+
+      // 5. Family Background
+      fatherName: c.fatherName || (isSelf ? user?.fatherName : '') || '',
+      motherName: c.motherName || (isSelf ? user?.motherName : '') || '',
+      nativePlace: c.nativePlace || cityStr || birthPlaceStr || '',
+
+      // 6. Location Details
+      country: countryStr,
+      state: stateStr,
+      city: cityStr,
+      district: c.district || cityStr || '',
+      currentResidence: c.currentResidence || cityStr || birthPlaceStr || '',
+      citizenship: countryStr === 'India' ? 'Indian' : (prev.citizenship || 'Indian'),
+      residentialStatus: 'Citizen',
+
+      // 7. Partner Preference Smart Defaults
+      partnerAgeMin: smartPartnerAgeMin || prev.partnerAgeMin || '',
+      partnerAgeMax: smartPartnerAgeMax || prev.partnerAgeMax || '',
+      partnerReligion: resolvedReligion,
+      partnerMotherTongue: resolvedMotherTongue,
+      partnerLocationCountry: countryStr,
+
+      // 8. Contact Information
+      mobile: cleanClientMobile,
+      whatsappNumber: c.whatsappNumber || cleanClientMobile,
+      loginMobile: cleanClientMobile || safeUserMobile,
+      email: c.email || (isSelf ? user?.email : '') || '',
+      contactPerson: resolvedName,
+      contactPersonRelation: isSelf ? 'Self' : 'Astrologer / Manager',
+      preferredContactMethod: 'WhatsApp & Direct Call',
+      contactVisibility: 'Public',
+
+      // 9. Security & Account
+      profileVisibility: 'Public',
+      termsAccepted: true,
+      privacyAccepted: true,
+    }));
+
+    const starLabel = horoDetails.starNakshatra || c.horoscope?.nakshatra;
+    const rasiLabel = horoDetails.rasiMoonSign || c.horoscope?.rasi || c.horoscope?.moonSign;
+    const codeTag = c.clientCode ? ` [${c.clientCode}]` : '';
+    setAutofillSuccessMsg(
+      tr(
+        `Autofilled Astrojit profile for ${resolvedName}${codeTag}!${starLabel ? ` Star: ${starLabel}, Rasi: ${rasiLabel}.` : ''}`,
+        `${resolvedName}${codeTag} அவர்களின் Astrojit விவரங்கள் தானாக நிரப்பப்பட்டன!${starLabel ? ` நட்சத்திரம்: ${starLabel}, ராசி: ${rasiLabel}.` : ''}`,
+        `${resolvedName}${codeTag} ವಿವರಗಳನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಭರ್ತಿ ಮಾಡಲಾಗಿದೆ!`,
+        `${resolvedName}${codeTag} के विवरण सफलतापूर्वक स्वतः भर दिए गए हैं!`
+      )
+    );
+    setTimeout(() => setAutofillSuccessMsg(''), 7000);
+  };
+
+  // Search a specific Unmarried client by Client ID (CLI-XXXXXX) for Matrimony Autofill
+  const handleLookupClientById = async (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    const raw = String(clientIdLookupQuery || '').trim();
+    if (!raw) {
+      setClientIdLookupResult(null);
+      setClientIdLookupError(
+        tr(
+          'Please enter a Client ID (e.g. CLI-123456).',
+          'தயவுசெய்து Client ID உள்ளிடவும் (எ.கா. CLI-123456).'
+        )
+      );
+      return;
+    }
+
+    setClientIdLookupLoading(true);
+    setClientIdLookupError('');
+    setClientIdLookupResult(null);
+    try {
+      const res = await API.lookupMatrimonyClientById(raw);
+      if (res?.eligible && res?.client) {
+        setClientIdLookupResult(res.client);
+        setClientIdLookupError('');
+      } else {
+        setClientIdLookupResult(null);
+        const reason = res?.reason;
+        if (reason === 'married') {
+          setClientIdLookupError(
+            tr(
+              res.error || `Client ${res.clientCode || raw} is marked as Married and is not eligible for Matrimony autofill.`,
+              `வாடிக்கையாளர் ${res.clientCode || raw} (${res.name || ''}) திருமணமானவர் எனக் குறிக்கப்பட்டுள்ளதால் மேட்ரிமோனி தானியங்கு நிரப்புதலில் தோன்றாது.`
+            )
+          );
+        } else if (reason === 'not_marked_unmarried') {
+          setClientIdLookupError(
+            tr(
+              res.error || `Client ${res.clientCode || raw} is not marked as Unmarried yet. Set Marital Status to Unmarried in Horoscope Birth Details first.`,
+              `வாடிக்கையாளர் ${res.clientCode || raw} (${res.name || ''}) இன்னும் "திருமணமாகாதவர்" எனக் குறிக்கப்படவில்லை. ஜாதகப் பிறப்பு விவரங்களில் திருமண நிலையை "திருமணமாகாதவர்" என மாற்றிய பின் முயற்சிக்கவும்.`
+            )
+          );
+        } else if (reason === 'age_ineligible') {
+          setClientIdLookupError(
+            tr(
+              res.error || `Client ${res.clientCode || raw} is outside the eligible age range (Female 18–60, Male 21–60).`,
+              `வாடிக்கையாளர் ${res.clientCode || raw} (${res.name || ''}) மேட்ரிமோனி வயது வரம்பிற்குள் (பெண் 18–60, ஆண் 21–60) இல்லை.`
+            )
+          );
+        } else {
+          setClientIdLookupError(res?.error || tr(`No eligible unmarried client found for "${raw}".`, `"${raw}" க்கு தகுதியான திருமணமாகாத வாடிக்கையாளர் கிடைக்கவில்லை.`));
+        }
+      }
+    } catch (err) {
+      setClientIdLookupResult(null);
+      setClientIdLookupError(
+        err?.message || tr(`No client found with Client ID "${raw}".`, `"${raw}" என்ற Client ID கொண்ட வாடிக்கையாளர் கிடைக்கவில்லை.`)
+      );
+    } finally {
+      setClientIdLookupLoading(false);
+    }
+  };
+
   // Handle Person Selection & 1-Click Autofill from Astrojit profile
   const handleAutofillPerson = (personId) => {
     setSelectedPersonId(personId);
+    if (!personId) return;
     setActiveTab('register');
 
     const isSelf = personId === 'client-self';
-    const foundClient = !isSelf && (autofillSources?.clientsList || []).find(cl => cl.id === personId);
+    const foundClient = !isSelf && (
+      (autofillSources?.clientsList || []).find(cl => cl.id === personId)
+      || (clientIdLookupResult && clientIdLookupResult.id === personId ? clientIdLookupResult : null)
+    );
     const fm = !isSelf && !foundClient && (autofillSources?.familyMembers || []).find(m => m.id === personId);
 
     const c = isSelf ? (autofillSources?.client || user) : (foundClient || null);
 
     if (c) {
-      const horoDetails = getHoroscopeDetailsFromProfile(c);
-      const targetDob = c.dob || user?.dob || '';
-      const calculatedAge = c.age || calculateAgeFromDob(targetDob) || '';
-      const birthTimeVal = formatTimeForInput(c.dobTime || c.birthTime || user?.dobTime || '');
-      const birthPlaceStr = c.dobPlace || c.city || user?.dobPlace || user?.city || '';
-      const cityStr = c.city || user?.city || (birthPlaceStr ? birthPlaceStr.split(',')[0].trim() : '');
-      const stateStr = c.state || user?.state || (birthPlaceStr && birthPlaceStr.includes(',') ? birthPlaceStr.split(',')[1].trim() : 'Tamil Nadu');
-      const countryStr = c.country || user?.country || 'India';
-      const isBride = (c.gender === 'female' || c.gender === 'Female' || c.profileType === 'Bride');
-
-      setFormData(prev => ({
-        ...prev,
-        // 1. Basic Profile Information
-        profileCreatedBy: isSelf ? 'Self' : 'Astrologer / Manager',
-        profileType: isBride ? 'Bride' : 'Groom',
-        name: c.name || user?.name || prev.name || '',
-        gender: isBride ? 'Female' : 'Male',
-        dob: targetDob || prev.dob || '',
-        age: calculatedAge || prev.age || '',
-        maritalStatus: c.maritalStatus || prev.maritalStatus || 'Never Married',
-        motherTongue: c.motherTongue || prev.motherTongue || (lang === 'ta' ? 'Tamil' : lang === 'kn' ? 'Kannada' : lang === 'hi' ? 'Hindi' : 'Tamil'),
-        physicalStatus: c.physicalStatus || prev.physicalStatus || 'Normal',
-
-        // 2. Personal & Lifestyle
-        religion: c.religion || user?.religion || prev.religion || 'Hindu',
-        caste: c.caste || user?.caste || prev.caste || '',
-        subCaste: c.subCaste || user?.subCaste || prev.subCaste || '',
-        gotra: c.gotra || user?.gotra || prev.gotra || '',
-        kulam: c.kulam || user?.kulam || prev.kulam || '',
-
-        // 3. Religious & Horoscope
-        starNakshatra: horoDetails.starNakshatra || c.horoscope?.nakshatra || prev.starNakshatra || '',
-        rasiMoonSign: horoDetails.rasiMoonSign || c.horoscope?.rasi || prev.rasiMoonSign || '',
-        lagnamAscendant: horoDetails.lagnamAscendant || c.horoscope?.lagna || prev.lagnamAscendant || '',
-        padam: horoDetails.padam || c.horoscope?.pada || prev.padam || '',
-        manglikDosha: horoDetails.manglikDosha || c.horoscope?.chevvaiDosha || prev.manglikDosha || 'No Chevvai Dosha',
-        birthTime: birthTimeVal || prev.birthTime || '',
-        birthPlace: birthPlaceStr || prev.birthPlace || '',
-        birthState: stateStr || prev.birthState || '',
-        birthCountry: countryStr || prev.birthCountry || '',
-        lat: Number.isFinite(Number(c.lat ?? c.latitude)) ? Number(c.lat ?? c.latitude) : prev.lat,
-        lon: Number.isFinite(Number(c.lon ?? c.longitude)) ? Number(c.lon ?? c.longitude) : prev.lon,
-        utcOffset: Number.isFinite(Number(c.utcOffset)) ? Number(c.utcOffset) : (prev.utcOffset ?? 5.5),
-        coordLocked: Boolean(Number.isFinite(Number(c.lat ?? c.latitude)) && Number.isFinite(Number(c.lon ?? c.longitude))),
-        horoscopeMatchingPreference: 'Must Match',
-
-        // 4. Education & Career
-        highestEducation: c.highestEducation || c.education || user?.highestEducation || user?.education || prev.highestEducation || '',
-        degree: c.degree || c.highestEducation || c.education || prev.degree || '',
-        occupation: c.occupation || user?.occupation || prev.occupation || '',
-        jobTitle: c.jobTitle || c.occupation || user?.occupation || prev.jobTitle || '',
-        annualIncome: c.annualIncome || user?.annualIncome || prev.annualIncome || '',
-        workLocationCity: cityStr || prev.workLocationCity || '',
-        workLocationState: stateStr || prev.workLocationState || '',
-        workLocationCountry: countryStr || prev.workLocationCountry || 'India',
-
-        // 5. Family Background
-        fatherName: c.fatherName || user?.fatherName || prev.fatherName || '',
-        motherName: c.motherName || user?.motherName || prev.motherName || '',
-        nativePlace: c.nativePlace || cityStr || birthPlaceStr || prev.nativePlace || '',
-
-        // 6. Location Details
-        country: countryStr,
-        state: stateStr,
-        city: cityStr,
-        district: c.district || cityStr || prev.district || '',
-        currentResidence: c.currentResidence || cityStr || birthPlaceStr || prev.currentResidence || '',
-        citizenship: 'Indian',
-        residentialStatus: 'Citizen',
-
-        // 7. Contact Information
-        mobile: c.mobile || user?.mobile || prev.mobile || '',
-        whatsappNumber: c.whatsappNumber || c.mobile || user?.mobile || prev.whatsappNumber || '',
-        loginMobile: c.mobile || user?.mobile || prev.loginMobile || '',
-        email: c.email || user?.email || prev.email || '',
-        contactPerson: `${c.name || user?.name || prev.contactPerson || ''}`,
-        contactPersonRelation: isSelf ? 'Self' : 'Astrologer / Manager',
-        preferredContactMethod: 'WhatsApp & Direct Call',
-        contactVisibility: 'Public',
-
-        // 8. Security & Account
-        profileVisibility: 'Public',
-        termsAccepted: true,
-        privacyAccepted: true,
-      }));
-
-      const starLabel = horoDetails.starNakshatra || c.horoscope?.nakshatra;
-      const rasiLabel = horoDetails.rasiMoonSign || c.horoscope?.rasi;
-      setAutofillSuccessMsg(
-        tr(
-          `Successfully gathered Astrojit details for ${c.name}!${starLabel ? ` Star: ${starLabel}, Rasi: ${rasiLabel}.` : ''}`,
-          `Astrojit சுயவிவரத்திலிருந்து ${c.name} அவர்களின் விவரங்கள் வெற்றிகரமாக நிரப்பப்பட்டன!${starLabel ? ` நட்சத்திரம்: ${starLabel}, ராசி: ${rasiLabel}.` : ''}`,
-          `Astrojit ಪ್ರೊಫೈಲ್‌ನಿಂದ ${c.name} ವಿವರಗಳನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಭರ್ತಿ ಮಾಡಲಾಗಿದೆ!`,
-          `Astrojit प्रोफाइल से ${c.name} के संबंधित विवरण सफलतापूर्वक भर दिए गए हैं!`
-        )
-      );
-      setTimeout(() => setAutofillSuccessMsg(''), 6000);
+      if (isSelf && user?.role === 'client' && c.rawMaritalStatus && c.rawMaritalStatus !== 'unmarried') {
+        setClientIdLookupError(
+          tr(
+            'Your profile is marked as Married or not eligible for Matrimony autofill.',
+            'உங்கள் சுயவிவரம் திருமணமானவர் எனக் குறிக்கப்பட்டுள்ளதால் மேட்ரிமோனி தானியங்கு நிரப்புதலுக்கு தகுதியில்லை.'
+          )
+        );
+        return;
+      }
+      applyClientRecordToWizard(c, isSelf);
       return;
     }
 
@@ -1883,27 +2013,39 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                 </p>
               </div>
 
-              {/* Person Selector Dropdown & Autofill Action */}
-              <div className="flex items-center gap-2 bg-rose-50/70 dark:bg-rose-950/30 p-2 rounded-2xl border border-rose-200 dark:border-rose-800/50">
-                <div className="flex flex-col text-xs">
+              {/* Person Selector Dropdown (Unmarried Only) & Autofill Action */}
+              <div className="flex flex-wrap items-center gap-2 bg-rose-50/70 dark:bg-rose-950/30 p-2 rounded-2xl border border-rose-200 dark:border-rose-800/50">
+                <div className="flex flex-col text-xs min-w-[210px]">
                   <span className="text-[10px] font-bold text-rose-900 dark:text-rose-300 uppercase">
-                    {tr('REGISTER PROFILE FOR:', 'வரன் பதிவு யாருக்கு:', 'ಪ್ರೊಫೈಲ್ ನೋಂದಣಿ ಯಾರಿಗೆ:', 'प्रोफाइल पंजीकरण किसके लिए:')}
+                    {tr('UNMARRIED PROFILES AUTOFILL:', 'திருமணமாகாத வரன் தானியங்கு தேர்வு:', 'ಅವಿವಾಹಿತ ಪ್ರೊಫೈಲ್ ಸ್ವಯಂ ಭರ್ತಿ:', 'अविवाहित प्रोफाइल स्वतः भरें:')}
                   </span>
                   <select
                     value={selectedPersonId}
                     onChange={(e) => handleAutofillPerson(e.target.value)}
                     className="bg-white dark:bg-[#1E1815] border border-rose-200 dark:border-rose-800/50 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-stone-200 focus:outline-hidden"
                   >
-                    <option value="client-self">
-                      {user?.name || tr('Primary Account', 'முதன்மை கணக்கு')} ({tr('Self', 'சுய விவரம்', 'ಸ್ವತಃ', 'स्वयं')})
-                    </option>
-                    {(autofillSources?.clientsList || []).filter(cl => cl.id !== user?.id && cl.mobile !== user?.mobile).length > 0 && (
-                      <optgroup label={tr('Registered Astrojit Clients', 'பதிவுசெய்த பயனர்கள்', 'ನೋಂದಾಯಿತ ಕ್ಲೈಂಟ್‌ಗಳು', 'पंजीकृत सदस्य')}>
+                    {user?.role === 'client' ? (
+                      autofillSources?.client?.isMatrimonyEligible !== false ? (
+                        <option value="client-self">
+                          {user?.name || tr('Primary Account', 'முதன்மை கணக்கு')} ({tr('Self', 'சுய விவரம்', 'ಸ್ವತಃ', 'स्वयं')})
+                        </option>
+                      ) : (
+                        <option value="">
+                          {tr('-- Select Eligible Unmarried Profile --', '-- தகுதியான திருமணமாகாத சுயவிவரம் தேர்வு --')}
+                        </option>
+                      )
+                    ) : (
+                      <option value="">
+                        {tr('-- Select Unmarried Client --', '-- திருமணமாகாத வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும் --')}
+                      </option>
+                    )}
+                    {(autofillSources?.clientsList || []).filter(cl => cl.id !== user?.id && cl.mobile !== user?.mobile && isUnmarriedMatrimonyEligible(cl)).length > 0 && (
+                      <optgroup label={tr('Unmarried Astrojit Clients (18–60 F / 21–60 M)', 'திருமணமாகாத வாடிக்கையாளர்கள் (பெண் 18–60 / ஆண் 21–60)')}>
                         {(autofillSources.clientsList || [])
-                          .filter(cl => cl.id !== user?.id && cl.mobile !== user?.mobile)
+                          .filter(cl => cl.id !== user?.id && cl.mobile !== user?.mobile && isUnmarriedMatrimonyEligible(cl))
                           .map((cl) => (
                             <option key={cl.id} value={cl.id}>
-                              {cl.name} ({cl.gender === 'Bride' ? tr('Bride', 'மணமகள்') : tr('Groom', 'மணமகன்')} • {cl.mobile})
+                              {cl.clientCode ? `${cl.clientCode} — ` : ''}{cl.name} ({cl.gender === 'Bride' ? tr('Bride', 'மணமகள்') : tr('Groom', 'மணமகன்')}{cl.age ? ` • ${cl.age}y` : ''}{cl.mobile ? ` • ${cl.mobile}` : ''})
                             </option>
                           ))}
                       </optgroup>
@@ -1926,13 +2068,167 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                 <button
                   type="button"
                   onClick={() => handleAutofillPerson(selectedPersonId)}
-                  className="px-3 py-2 bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1 shadow-sm hover:brightness-105 transition-all cursor-pointer shrink-0"
+                  disabled={!selectedPersonId}
+                  className="px-3 py-2 bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1 shadow-sm hover:brightness-105 transition-all cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                   title={tr('Autofill details and calculate horoscope', 'தானியங்கு நிரப்புதல் மற்றும் ஜாதகம் கணக்கிடுதல்', 'ಸ್ವಯಂ ಭರ್ತಿ', 'स्वतः भरें')}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   {tr('1-Click Autofill', 'தானியங்கு நிரப்புதல்', 'ಸ್ವಯಂಚಾಲಿತ ಭರ್ತಿ', '1-क्लिक स्वतः भरें')}
                 </button>
               </div>
+            </div>
+
+            {/* Client ID Lookup Bar (Enter Horoscope Client ID CLI-XXXXXX -> Click Profile to Autofill) */}
+            <div className="bg-gradient-to-r from-amber-50/80 via-rose-50/50 to-amber-50/70 dark:from-stone-900/80 dark:via-rose-950/25 dark:to-stone-900/80 border border-amber-300/80 dark:border-amber-700/50 rounded-2xl p-3 space-y-2.5">
+              <form onSubmit={handleLookupClientById} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-900 dark:text-amber-300 shrink-0">
+                  <Search className="w-3.5 h-3.5 text-rose-600 dark:text-amber-400" />
+                  <span>{tr('Autofill by Client ID:', 'Client ID மூலம் நிரப்புக:')}</span>
+                </div>
+                <div className="flex-1 flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={clientIdLookupQuery}
+                    onChange={(e) => {
+                      setClientIdLookupQuery(e.target.value);
+                      if (clientIdLookupError) setClientIdLookupError('');
+                    }}
+                    placeholder={tr('Enter Client ID (e.g., CLI-482910) — Unmarried profiles only...', 'Client ID உள்ளிடவும் (எ.கா. CLI-482910) — திருமணமாகாத சுயவிவரம் மட்டும்...')}
+                    className="flex-1 bg-white dark:bg-[#1A1513] border border-amber-300 dark:border-stone-600 rounded-xl px-3 py-1.5 text-xs font-bold font-mono text-slate-900 dark:text-stone-100 focus:outline-hidden focus:border-rose-500"
+                  />
+                  {clientIdLookupQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClientIdLookupQuery('');
+                        setClientIdLookupResult(null);
+                        setClientIdLookupError('');
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 cursor-pointer"
+                      title={tr('Clear', 'அழி')}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={clientIdLookupLoading || !clientIdLookupQuery.trim()}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#7A1A22] hover:bg-[#5C1017] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>{clientIdLookupLoading ? tr('Finding...', 'தேடுகிறது...') : tr('Find Client', 'தேடு')}</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Ineligible / Not Found Feedback */}
+              {clientIdLookupError && (
+                <div className="flex items-start gap-2 text-xs font-semibold text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl px-3 py-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <span>{clientIdLookupError}</span>
+                </div>
+              )}
+
+              {/* Matched Specific Unmarried Client Profile Card — Click to Autofill */}
+              {clientIdLookupResult && (() => {
+                const cl = clientIdLookupResult;
+                const previewHoro = getHoroscopeDetailsFromProfile(cl);
+                const starTxt = previewHoro.starNakshatra || cl.horoscope?.nakshatra || '';
+                const rasiTxt = previewHoro.rasiMoonSign || cl.horoscope?.rasi || cl.horoscope?.moonSign || '';
+                const isClBride = cl.gender === 'Bride' || cl.rawGender === 'female';
+                return (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      setSelectedPersonId(cl.id);
+                      applyClientRecordToWizard(cl, false);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedPersonId(cl.id);
+                        applyClientRecordToWizard(cl, false);
+                      }
+                    }}
+                    className="group bg-white dark:bg-[#1E1815] border-2 border-emerald-400 dark:border-emerald-600 hover:border-rose-500 dark:hover:border-amber-400 rounded-2xl p-3 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {cl.clientCode && (
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 font-mono text-[11px] font-black">
+                            {cl.clientCode}
+                          </span>
+                        )}
+                        <span className="text-sm font-black text-slate-900 dark:text-stone-100 truncate">
+                          {cl.name}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          isClBride
+                            ? 'bg-pink-100 dark:bg-pink-900/40 text-pink-800 dark:text-pink-300'
+                            : 'bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300'
+                        }`}>
+                          {isClBride ? tr('Bride', 'மணமகள்') : tr('Groom', 'மணமகன்')}
+                        </span>
+                        {cl.age && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 text-[10px] font-bold">
+                            {cl.age} {tr('yrs', 'வயது')}
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-black">
+                          ✓ {tr('Unmarried', 'திருமணமாகாதவர்')}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 dark:text-stone-300 font-medium">
+                        {cl.dob && (
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-amber-600" />
+                            {formatDobDDMMYYYY(cl.dob)}
+                          </span>
+                        )}
+                        {cl.dobTime && (
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-indigo-500" />
+                            {cl.dobTime12 || cl.dobTime}
+                          </span>
+                        )}
+                        {(cl.dobPlace || cl.city) && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-rose-500" />
+                            {cl.dobPlace || cl.city}{cl.state ? `, ${cl.state}` : ''}
+                          </span>
+                        )}
+                        {starTxt && (
+                          <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300 font-bold">
+                            <Star className="w-3 h-3" />
+                            {starTxt}{rasiTxt ? ` • ${rasiTxt}` : ''}
+                          </span>
+                        )}
+                        {cl.mobile && (
+                          <span className="inline-flex items-center gap-1 font-mono">
+                            <Phone className="w-3 h-3 text-emerald-600" />
+                            {cl.mobile}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedPersonId(cl.id);
+                        applyClientRecordToWizard(cl, false);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black shadow-sm flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{tr('Click to Autofill Profile', 'விவரங்களைத் தானாக நிரப்புக')}</span>
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Stepper Wizard Progress Indicators */}

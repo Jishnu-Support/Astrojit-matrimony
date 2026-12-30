@@ -434,6 +434,7 @@ export const API = {
     return apiRequest(`/matrimony/my-profile${q ? `?${q}` : ''}`, 'GET');
   },
   getMatrimonyAutofillSources: (clientId) => apiRequest(clientId ? `/matrimony/autofill-sources?clientId=${clientId}` : '/matrimony/autofill-sources', 'GET'),
+  lookupMatrimonyClientById: (clientId) => apiRequest(`/matrimony/client-lookup?clientId=${encodeURIComponent(String(clientId || '').trim())}`, 'GET'),
   getFamilyMembers: () => apiRequest('/matrimony/family-members', 'GET'),
   addFamilyMember: (data) => apiRequest('/matrimony/family-members', 'POST', data),
   getMatrimonyProfiles: (params = {}) => {

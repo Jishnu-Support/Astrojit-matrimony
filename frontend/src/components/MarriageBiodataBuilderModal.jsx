@@ -777,7 +777,7 @@ export default function MarriageBiodataBuilderModal({
                     accent="rose"
                     showCoordBadge={false}
                     lang={lang}
-                    inputClassName="rounded-lg border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs py-1.5"
+                    inputClassName="w-full pl-2.5 pr-8 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 text-xs focus:outline-none"
                   />
                 </div>
                 <div>
@@ -813,7 +813,7 @@ export default function MarriageBiodataBuilderModal({
                     accent="rose"
                     showCoordBadge={false}
                     lang={lang}
-                    inputClassName="rounded-lg border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs py-1.5"
+                    inputClassName="w-full pl-2.5 pr-8 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 text-xs focus:outline-none"
                   />
                 </div>
                 <div>

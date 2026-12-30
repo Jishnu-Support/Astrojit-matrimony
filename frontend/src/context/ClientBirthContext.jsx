@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useCall
 import { parseCoordinateToDec } from '../utils/mobilePerf';
 import { importWithRetry } from '../utils/lazyWithRetry';
 import { useAuth } from './AuthContext';
+import { normalizeMaritalStatus, isMaritalStatusEligible } from '../utils/maritalStatusRules';
 
 // Cached lazy-loaded modules with automatic deploy-safe retry & stale-chunk recovery
 let _cachedGeoMod = null;
@@ -73,6 +74,7 @@ const DEFAULT_CLIENT_DATA = {
   nativePlace: '',
   mobile: '',
   gender: 'male',
+  maritalStatus: '', // '' | 'unmarried' | 'married' (asked only for Female 18–60 & Male 21–60)
   chartStyle: 'south', // 'south' (South Indian Box) | 'north' (North Indian Diamond)
   selectedClient: null
 };
@@ -275,6 +277,9 @@ export function ClientBirthProvider({ children }) {
       nativePlace: clientData.nativePlace?.trim() || '',
       mobile: clientData.mobile?.trim() || '',
       gender: clientData.gender || 'male',
+      maritalStatus: isMaritalStatusEligible(clientData.dob, clientData.gender || 'male')
+        ? normalizeMaritalStatus(clientData.maritalStatus)
+        : '',
       chartStyle: clientData.chartStyle || 'south',
       clientId: clientData.selectedClient?.id || null,
       clientCode: clientData.selectedClient?.clientCode || null,
@@ -359,6 +364,9 @@ export function ClientBirthProvider({ children }) {
       nativePlace: client.nativePlace || '',
       mobile: client.mobile || '',
       gender: client.gender || 'male',
+      maritalStatus: isMaritalStatusEligible(client.dob, client.gender || 'male')
+        ? normalizeMaritalStatus(client.maritalStatus)
+        : '',
       chartStyle: client.chartStyle || 'south',
       selectedClient: client
     });
@@ -382,6 +390,7 @@ export function ClientBirthProvider({ children }) {
       nativePlace: '',
       mobile: '',
       gender: 'male',
+      maritalStatus: '',
       chartStyle: 'south',
       selectedClient: null
     });
