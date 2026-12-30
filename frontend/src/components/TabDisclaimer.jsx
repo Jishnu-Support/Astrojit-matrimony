@@ -23,6 +23,10 @@ const DISCLAIMERS = {
     en: 'Medical Disclaimer: Vedic Medical Astrology insights are strictly for traditional spiritual awareness and educational reference — NOT a substitute for professional medical diagnosis, advice, or treatment. Always consult a licensed physician for health concerns.',
     ta: 'மருத்துவப் பொறுப்புத் துறப்பு: மருத்துவ ஜோதிடக் குறிப்புகள் பாரம்பரிய ஆன்மீக விழிப்புணர்விற்காக மட்டுமே — இவை தகுதியான மருத்துவரின் பரிசோதனை அல்லது சிகிச்சைக்கு மாற்றாகாது. உடல்நலக் குறைபாடுகளுக்கு எப்போதும் பதிவுபெற்ற மருத்துவரை அணுகவும்.',
   },
+  finance: {
+    en: 'Financial & SEBI Disclaimer: Vedic Finance & Investment Guidance is computed mathematically via Thirukanitha (Lahiri Ayanamsha) strictly for traditional astrological timing, risk-temperament awareness, and educational reference — NOT SEBI-registered investment advice, stock tips, or guaranteed market returns. Investments in equity markets and mutual funds are subject to market risks; always consult a SEBI-registered financial adviser before making investment decisions.',
+    ta: 'நிதி & SEBI பொறுப்புத் துறப்பு: வேத நிதி & முதலீட்டு வழிகாட்டுதல் திருக்கணித (லஹிரி) கணிப்புகளின் அடிப்படையில் பாரம்பரிய கால நிர்ணயம் மற்றும் தனிநபர் அபாய விழிப்புணர்விற்காக மட்டுமே வழங்கப்படுகிறது — இது SEBI பதிவுபெற்ற முதலீட்டு ஆலோசனையோ, பங்கு பரிந்துரையோ அல்லது லாப உத்தரவாதமோ அல்ல. பங்குச் சந்தை & மியூச்சுவல் ஃபண்ட் முதலீடுகள் சந்தை அபாயங்களுக்கு உட்பட்டவை; முதலீட்டு முடிவுகளுக்கு எப்போதும் தகுதியான நிதி ஆலோசகரை அணுகவும்.',
+  },
   prasannam: {
     en: 'Disclaimer: Jamakol, Prashna, Pancha Pakshi, and Gocharam calculations are generated from live Thirukanitha planetary positions for traditional spiritual guidance only.',
     ta: 'பொறுப்புத் துறப்பு: ஜாமக்கோள், பிரசன்னம், பஞ்ச பட்சி மற்றும் கோச்சாரக் கணக்கீடுகள் நேரடி திருக்கணித கிரக நிலைகளின் அடிப்படையில் பாரம்பரிய ஆன்மீக வழிகாட்டுதலுக்காக மட்டுமே வழங்கப்படுகின்றன.',

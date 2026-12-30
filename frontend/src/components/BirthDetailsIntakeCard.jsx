@@ -54,6 +54,7 @@ export default function BirthDetailsIntakeCard({
       medical: { cat: 'module', key: 'medical' },
       career: { cat: 'module', key: 'career' },
       business: { cat: 'module', key: 'business' },
+      finance: { cat: 'module', key: 'finance' },
       education: { cat: 'module', key: 'education' },
       'marriage-guidance': { cat: 'module', key: 'marriageGuidance' },
     };
@@ -1581,7 +1582,7 @@ Shubham Bhavatu! 🙏`;
               type="text"
               value={clientData.name}
               onChange={e => {
-                if (['career', 'business', 'education', 'marriage-guidance'].includes(module)) {
+                if (['career', 'business', 'finance', 'education', 'marriage-guidance'].includes(module)) {
                   window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
                   window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: false, module } }));
                 }
@@ -1611,7 +1612,7 @@ Shubham Bhavatu! 🙏`;
                 if (module === 'medical') {
                   window.dispatchEvent(new CustomEvent('astrojit:medical-calculated', { detail: { ready: false, module } }));
                 }
-                if (['career', 'business', 'education', 'marriage-guidance'].includes(module)) {
+                if (['career', 'business', 'finance', 'education', 'marriage-guidance'].includes(module)) {
                   window.dispatchEvent(new CustomEvent('astrojit:career-calculated', { detail: { ready: false, module } }));
                   window.dispatchEvent(new CustomEvent('astrojit:guidance-calculated', { detail: { ready: false, module } }));
                 }
@@ -2258,6 +2259,8 @@ Shubham Bhavatu! 🙏`;
                   ? (isTa ? 'தொழில் வழிகாட்டல் கணிக்க' : 'Calculate Career Guidance')
                   : module === 'business'
                   ? (isTa ? 'வணிக வழிகாட்டல் கணிக்க' : 'Calculate Business Guidance')
+                  : module === 'finance'
+                  ? (isTa ? 'நிதி & முதலீட்டு வழிகாட்டல் கணிக்க' : 'Calculate Finance Guidance')
                   : module === 'education'
                   ? (isTa ? 'கல்வி வழிகாட்டல் கணிக்க' : 'Calculate Education Guidance')
                   : module === 'marriage-guidance'

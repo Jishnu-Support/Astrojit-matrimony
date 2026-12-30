@@ -13,6 +13,7 @@ function detectPrintType(elementId = '', customTitle = '', explicitType = '') {
   if (id.includes('medical-astrology') || title.includes('medical_astrology')) return 'medical';
   if (id.includes('career-guidance') || title.includes('career_guidance')) return 'career';
   if (id.includes('business-guidance') || title.includes('business_guidance')) return 'business';
+  if (id.includes('finance-guidance') || title.includes('finance_guidance') || title.includes('finance_investment')) return 'finance';
   if (id.includes('education-guidance') || title.includes('education_guidance')) return 'education';
   if (id.includes('marriage-guidance') || title.includes('marriage_guidance')) return 'marriageGuidance';
   if (id.includes('vastu-shastram') || title.includes('vastu_shastram')) return 'vastu';

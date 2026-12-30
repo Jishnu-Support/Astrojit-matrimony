@@ -23,6 +23,7 @@ import MedicalAstrologyView from '../components/MedicalAstrologyView';
 import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
 import CareerGuidanceView from '../components/CareerGuidanceView';
 import BusinessGuidanceView from '../components/BusinessGuidanceView';
+import FinanceGuidanceView from '../components/FinanceGuidanceView';
 import EducationGuidanceView from '../components/EducationGuidanceView';
 import MarriageGuidanceView from '../components/MarriageGuidanceView';
 import VastuShastramView from '../components/VastuShastramView';
@@ -522,6 +523,21 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
             onCalculate={() => refreshCalculations()}
           />
           <BusinessGuidanceView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {/* Tab: Finance & Investment Guidance */}
+      {activeTab === 'finance' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="finance"
+            onCalculate={() => refreshCalculations()}
+          />
+          <FinanceGuidanceView
             horoscope={calculatedHoroscope}
             birthData={activeBirthData}
             lang={lang}

@@ -96,6 +96,12 @@ const PERIOD_TEMPLATES = {
     { startAge: 19, endAge: 23, labelEn: 'Undergraduate College & Core Degree (Age 19–23)', labelTa: 'இளங்கலை கல்லூரிப் பட்டப்படிப்பு (வயது 19–23)' },
     { startAge: 23, endAge: 30, labelEn: 'Post-Graduation, Research / Abroad MS (Age 23–30)', labelTa: 'முதுகலை, ஆராய்ச்சி / வெளிநாட்டுக் கல்வி (வயது 23–30)' },
   ],
+  finance: [
+    { startAge: 21, endAge: 30, labelEn: 'Savings Foundation & Early SIP Habit (Age 21–30)', labelTa: 'சேமிப்பு அடித்தளம் & ஆரம்ப SIP பழக்கம் (வயது 21–30)' },
+    { startAge: 30, endAge: 42, labelEn: 'Equity Compounding & Asset Acquisition (Age 30–42)', labelTa: 'பங்கு கூட்டு வளர்ச்சி & சொத்து சேர்க்கை (வயது 30–42)' },
+    { startAge: 42, endAge: 55, labelEn: 'Peak Corpus Expansion & Diversification (Age 42–55)', labelTa: 'உச்ச செல்வ வளர்ச்சி & பல்வகை முதலீடு (வயது 42–55)' },
+    { startAge: 55, endAge: 90, labelEn: 'Capital Preservation, Pension & Passive Yield (Age 55+)', labelTa: 'மூலதனப் பாதுகாப்பு & நிலையான வருமானம் (வயது 55+)' },
+  ],
 };
 
 function parseYear(dateStr) {
@@ -108,12 +114,13 @@ function parseYear(dateStr) {
 }
 
 export default function GuidanceExtrasPanel({
-  mode = 'career', // 'career' | 'business' | 'education'
+  mode = 'career', // 'career' | 'business' | 'education' | 'finance'
   horoscope,
   birthData,
   keyPlanetId = 'mercury',
   favorableLords = [],
   startNumber = 8,
+  hideTransit = false,
   isTa = false,
 }) {
   const data = useMemo(() => {
@@ -182,6 +189,16 @@ export default function GuidanceExtrasPanel({
         saniWarnEn: `${isSadeSati ? 'Sade Sati' : isAshtamaSani ? 'Ashtama Sani' : `Saturn in ${saniHouse}H`} — Avoid procrastination; consistent daily study beats last-minute cramming.`,
         saniWarnTa: `${isSadeSati ? 'ஏழரைச் சனி' : isAshtamaSani ? 'அஷ்டம சனி' : `ராசிக்கு ${saniHouse}-ம் இட சனி`} — தாமதத்தைத் தவிர்த்து தினசரி சிறிது சிறிதாகப் படித்தால் நிச்சய வெற்றி கிட்டும்.`,
       },
+      finance: {
+        guruGoodEn: `Guru Bala Active (${guruHouse}H from Moon) — Auspicious year for stepping up Mutual Fund SIPs, long-term equity & Gold accumulation.`,
+        guruGoodTa: `குரு பலம் உள்ளது (ராசிக்கு ${guruHouse}-ம் இடம்) — SIP உயர்வு, நீண்டகால பங்கு & தங்க முதலீட்டிற்கு மிகவும் சாதகமான ஆண்டு.`,
+        guruWarnEn: `Jupiter in ${guruHouse}H from Moon — Prefer staggered SIP accumulation and debt/gold balance over large lump sums.`,
+        guruWarnTa: `ராசிக்கு ${guruHouse}-ம் இடத்தில் குரு — மொத்த முதலீட்டைத் தவிர்த்து சீரான SIP & தங்க/டெப்ட் சமநிலையைப் பின்பற்றவும்.`,
+        saniGoodEn: `Saturn in ${saniHouse}H from Moon — Rewards disciplined long-term compounding, fixed assets & steady dividends.`,
+        saniGoodTa: `ராசிக்கு ${saniHouse}-ம் இடத்தில் சனி — பொறுமையான நீண்டகால கூட்டு வளர்ச்சி & சொத்து சேர்க்கைக்குச் சாதகமான காலம்.`,
+        saniWarnEn: `${isSadeSati ? 'Sade Sati' : isAshtamaSani ? 'Ashtama Sani' : `Saturn in ${saniHouse}H`} — Protect principal; strictly avoid F&O leverage and borrowed capital.`,
+        saniWarnTa: `${isSadeSati ? 'ஏழரைச் சனி' : isAshtamaSani ? 'அஷ்டம சனி' : `ராசிக்கு ${saniHouse}-ம் இட சனி`} — மூலதனப் பாதுகாப்பு முக்கியம்; F&O மற்றும் கடன் முதலீட்டைத் தவிர்க்கவும்.`,
+      },
     }[mode];
 
     // 2. Period-Wise Life-Phase Analysis mapped to real Vimshottari Mahadasha timeline
@@ -230,22 +247,30 @@ export default function GuidanceExtrasPanel({
               ? 'High-Rise Phase — Favorable Dasha rulers accelerate promotions, recognition & income.'
               : mode === 'business'
               ? 'High-Profit Expansion Phase — Strong planetary support for scaling, assets & cash-flow.'
+              : mode === 'finance'
+              ? 'High-Compounding Wealth Phase — Wealth-friendly Dasha rulers amplify SIPs, equity & asset growth.'
               : 'Peak Academic Phase — Strong planetary backing for top marks, admissions & honors.')
           : (mode === 'career'
               ? 'Consolidation & Skill-Building Phase — Focus on expertise, certifications & steady progress.'
               : mode === 'business'
               ? 'Foundation & Capital-Discipline Phase — Build systems, control costs & avoid over-leverage.'
+              : mode === 'finance'
+              ? 'Capital-Discipline & Accumulation Phase — Stick to automated SIPs, Gold & safe debt allocation.'
               : 'Steady Effort Phase — Disciplined daily study & mentorship ensure consistent academic growth.'),
         verdictTa: hasFav
           ? (mode === 'career'
               ? 'உயர்வு தரும் காலம் — சாதகமான தசா அதிபதிகள் பதவி உயர்வு & வருமான வளர்ச்சியைத் தருவார்கள்.'
               : mode === 'business'
               ? 'லாப விரிவாக்கக் காலம் — வணிக வளர்ச்சி, சொத்து சேர்க்கை & வருமானத்திற்கு மிகச் சாதகம்.'
+              : mode === 'finance'
+              ? 'உச்ச செல்வ வளர்ச்சிக் காலம் — சாதகமான தசைகள் SIP, பங்கு & சொத்து மதிப்பைப் பெருக்கும்.'
               : 'சிறந்த கல்வி உயர்வுக் காலம் — உயர்ந்த மதிப்பெண், நல்ல கல்லூரி சேர்க்கை & வெற்றி கிட்டும்.')
           : (mode === 'career'
               ? 'திறன் மேம்பாட்டுக் காலம் — அனுபவம், புதிய திறன்கள் & சீரான வளர்ச்சியில் கவனம் செலுத்தவும்.'
               : mode === 'business'
               ? 'அடித்தள & செலவுக் கட்டுப்பாட்டுக் காலம் — அமைப்பை வலுப்படுத்தி பாதுகாப்பாகச் செயல்படவும்.'
+              : mode === 'finance'
+              ? 'மூலதனப் பாதுகாப்பு & சேமிப்புக் காலம் — தானியங்கு SIP, தங்கம் & பாதுகாப்பான சேமிப்பில் கவனம் செலுத்தவும்.'
               : 'சீரான உழைப்புக் காலம் — ஒழுங்கான திருப்புதலும் வழிகாட்டுதலும் நல்ல முன்னேற்றம் தரும்.'),
       };
     });
@@ -256,22 +281,30 @@ export default function GuidanceExtrasPanel({
           ? `Rahu in ${rahuHouse}H / Ketu in ${ketuHouse}H — Unlocks bold career leaps, MNC/foreign opportunities & rapid visibility.`
           : mode === 'business'
           ? `Rahu in ${rahuHouse}H / Ketu in ${ketuHouse}H — Accelerates digital marketing, unconventional deals & revenue breakthroughs.`
+          : mode === 'finance'
+          ? `Rahu in ${rahuHouse}H / Ketu in ${ketuHouse}H — Supports tech/global ETF diversification & bold long-term themes (keep strict cap).`
           : `Rahu in ${rahuHouse}H / Ketu in ${ketuHouse}H — Sharpens competitive-exam edge, tech learning & foreign admission luck.`)
       : (mode === 'career'
           ? `Rahu in ${rahuHouse}H / Ketu in ${ketuHouse}H — Avoid impulsive job switches or office rumors; verify offers carefully.`
           : mode === 'business'
           ? `Rahu in ${rahuHouse}H / Ketu in ${ketuHouse}H — Double-check vendor contracts & avoid speculative shortcuts.`
+          : mode === 'finance'
+          ? `Rahu in ${rahuHouse}H / Ketu in ${ketuHouse}H — Strictly avoid hot stock tips, F&O speculation & unregulated apps.`
           : `Rahu in ${rahuHouse}H / Ketu in ${ketuHouse}H — Stay alert against phone/social-media distractions during exam prep.`);
     const rahuNoteTa = rahuFavorable
       ? (mode === 'career'
           ? `ராகு ${rahuHouse}-ம் இடம் / கேது ${ketuHouse}-ம் இடம் — வெளிநாட்டு/MNC வாய்ப்புகள் & விரைவான தொழில் முன்னேற்றம் தரும்.`
           : mode === 'business'
           ? `ராகு ${rahuHouse}-ம் இடம் / கேது ${ketuHouse}-ம் இடம் — டிஜிட்டல் வளர்ச்சி, புதிய ஒப்பந்தங்கள் & வருமான உயர்வுக்கு சாதகம்.`
+          : mode === 'finance'
+          ? `ராகு ${rahuHouse}-ம் இடம் / கேது ${ketuHouse}-ம் இடம் — டெக் & சர்வதேச ETF பல்வகை முதலீட்டிற்கு வரம்புடன் சாதகம்.`
           : `ராகு ${rahuHouse}-ம் இடம் / கேது ${ketuHouse}-ம் இடம் — போட்டித் தேர்வு வெற்றி, தொழில்நுட்பக் கல்வி & வெளிநாட்டு வாய்ப்புக்கு சாதகம்.`)
       : (mode === 'career'
           ? `ராகு ${rahuHouse}-ம் இடம் / கேது ${ketuHouse}-ம் இடம் — அவசர வேலை மாற்றம் & பணியிட வதந்திகளைத் தவிர்த்து நிதானமாக முடிவெடுக்கவும்.`
           : mode === 'business'
           ? `ராகு ${rahuHouse}-ம் இடம் / கேது ${ketuHouse}-ம் இடம் — ஒப்பந்தங்களை கவனமாகப் பரிசீலித்து பாதுகாப்பான முதலீடு செய்யவும்.`
+          : mode === 'finance'
+          ? `ராகு ${rahuHouse}-ம் இடம் / கேது ${ketuHouse}-ம் இடம் — உறுதிப்படுத்தப்படாத டிப்ஸ், F&O மற்றும் அவசர ஊக முதலீடுகளைத் தவிர்க்கவும்.`
           : `ராகு ${rahuHouse}-ம் இடம் / கேது ${ketuHouse}-ம் இடம் — தேர்வு நேரத்தில் மொபைல் கவனச்சிதறலைத் தவிர்த்து ஒழுங்காகப் படிக்கவும்.`);
 
     return {
@@ -297,12 +330,13 @@ export default function GuidanceExtrasPanel({
   if (!data) return null;
 
   const nTransit = startNumber;
-  const nPeriod = startNumber + 1;
-  const nGem = startNumber + 2;
+  const nPeriod = hideTransit ? startNumber : startNumber + 1;
+  const nGem = hideTransit ? startNumber + 1 : startNumber + 2;
 
   return (
     <div className="space-y-4">
       {/* LIVE JUPITER, SATURN & RAHU-KETU TRANSIT (GOCHARAM) IMPACT */}
+      {!hideTransit && (
       <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 break-inside-avoid">
         <h4 className="font-black text-sm text-slate-900 dark:text-stone-100 flex items-center gap-2 border-b border-slate-100 dark:border-stone-800 pb-2">
           <Orbit className="w-4 h-4 text-amber-600" />
@@ -375,6 +409,7 @@ export default function GuidanceExtrasPanel({
           </div>
         </div>
       </div>
+      )}
 
       {/* PERIOD-WISE LIFE-PHASE ANALYSIS */}
       <div className="bg-white dark:bg-[#1E1815] border border-slate-200 dark:border-stone-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 break-inside-avoid">

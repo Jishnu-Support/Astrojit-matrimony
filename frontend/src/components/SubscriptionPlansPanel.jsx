@@ -17,6 +17,7 @@ const PRINT_LIMIT_FIELDS = [
   { key: 'medical', en: 'Medical Astrology Print', ta: 'மருத்துவ ஜோதிட அச்சு' },
   { key: 'career', en: 'Career Guidance Print', ta: 'தொழில் வழிகாட்டுதல் அச்சு' },
   { key: 'business', en: 'Business Guidance Print', ta: 'வியாபார வழிகாட்டுதல் அச்சு' },
+  { key: 'finance', en: 'Finance & Investment Print', ta: 'நிதி & முதலீட்டு அச்சு' },
   { key: 'education', en: 'Education Guidance Print', ta: 'கல்வி வழிகாட்டுதல் அச்சு' },
   { key: 'marriageGuidance', en: 'Marriage Guidance Print', ta: 'திருமண வழிகாட்டுதல் அச்சு' },
   { key: 'marriageBiodata', en: 'Marriage Biodata Print', ta: 'திருமண பயோடேட்டா அச்சு' },
@@ -31,6 +32,7 @@ const FEATURE_LIMIT_FIELDS = [
   { key: 'medical', en: 'Medical Astrology', ta: 'மருத்துவ ஜோதிடம்' },
   { key: 'career', en: 'Career Guidance (D10)', ta: 'தொழில் வழிகாட்டுதல் (D10)' },
   { key: 'business', en: 'Business Guidance', ta: 'வியாபார வழிகாட்டுதல்' },
+  { key: 'finance', en: 'Finance & Investment Guidance', ta: 'நிதி & முதலீட்டு வழிகாட்டுதல்' },
   { key: 'education', en: 'Education Guidance (D24)', ta: 'கல்வி வழிகாட்டுதல் (D24)' },
   { key: 'marriageGuidance', en: 'Marriage Guidance (D9)', ta: 'திருமண வழிகாட்டுதல் (D9)' },
   { key: 'numerology', en: 'Numerology & Baby Naming', ta: 'எண் கணிதம் & குழந்தை பெயர்' },
@@ -931,18 +933,18 @@ export default function SubscriptionPlansPanel() {
               </div>
             </div>
 
-            {/* Usage Limits for Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam */}
+            {/* Usage Limits for Medical, 5 Guidances, Numerology, Mana Adi Shastram & Prasannam */}
             <div className="p-3 rounded-xl bg-emerald-50/55 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/50 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
                   {isPerMonthForm
                     ? tr(
-                        'Monthly Usage Limits — Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam (0 = Unlimited)',
-                        'மாதப் பயன்பாட்டு வரம்புகள் — மருத்துவம், 4 வழிகாட்டுதல், எண் கணிதம், மனையடி & பிரசன்னம் (0 = வரம்பற்றது)'
+                        'Monthly Usage Limits — Medical, 5 Guidances, Numerology, Mana Adi Shastram & Prasannam (0 = Unlimited)',
+                        'மாதப் பயன்பாட்டு வரம்புகள் — மருத்துவம், 5 வழிகாட்டுதல், எண் கணிதம், மனையடி & பிரசன்னம் (0 = வரம்பற்றது)'
                       )
                     : tr(
-                        'Whole-Pack Usage Limits — Medical, 4 Guidances, Numerology, Mana Adi Shastram & Prasannam (0 = Unlimited)',
-                        'தொகுப்பு பயன்பாட்டு வரம்புகள் — மருத்துவம், 4 வழிகாட்டுதல், எண் கணிதம், மனையடி & பிரசன்னம் (0 = வரம்பற்றது)'
+                        'Whole-Pack Usage Limits — Medical, 5 Guidances, Numerology, Mana Adi Shastram & Prasannam (0 = Unlimited)',
+                        'தொகுப்பு பயன்பாட்டு வரம்புகள் — மருத்துவம், 5 வழிகாட்டுதல், எண் கணிதம், மனையடி & பிரசன்னம் (0 = வரம்பற்றது)'
                       )}
                 </div>
                 <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">

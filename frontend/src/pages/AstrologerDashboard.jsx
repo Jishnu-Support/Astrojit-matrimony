@@ -84,6 +84,7 @@ import HoroscopeHub from '../components/HoroscopeHub';
 import MedicalAstrologyView from '../components/MedicalAstrologyView';
 import CareerGuidanceView from '../components/CareerGuidanceView';
 import BusinessGuidanceView from '../components/BusinessGuidanceView';
+import FinanceGuidanceView from '../components/FinanceGuidanceView';
 import EducationGuidanceView from '../components/EducationGuidanceView';
 import MarriageGuidanceView from '../components/MarriageGuidanceView';
 import VastuShastramView from '../components/VastuShastramView';
@@ -2493,6 +2494,22 @@ Shubham Bhavatu! 🙏`;
             onClientSaved={loadReferredClients}
           />
           <BusinessGuidanceView
+            horoscope={calculatedHoroscope}
+            birthData={activeBirthData}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {/* TAB: Finance & Investment Guidance (D2 Hora, Share Market, Mutual Funds & Timing) */}
+      {activeTab === 'finance' && (
+        <div className="space-y-4 sm:space-y-6">
+          <BirthDetailsIntakeCard
+            module="finance"
+            onCalculate={() => refreshCalculations()}
+            onClientSaved={loadReferredClients}
+          />
+          <FinanceGuidanceView
             horoscope={calculatedHoroscope}
             birthData={activeBirthData}
             lang={lang}

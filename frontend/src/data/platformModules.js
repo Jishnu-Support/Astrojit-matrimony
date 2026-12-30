@@ -154,6 +154,18 @@ export const PLATFORM_MODULES = [
     ],
   },
   {
+    id: 'finance',
+    en: 'Finance & Investment Guidance (D2 Hora & Timing)',
+    ta: 'நிதி & முதலீட்டு வழிகாட்டுதல் (D2 ஹோரை & காலம்)',
+    subs: [
+      { id: 'finance.suitability', en: '6-Instrument Suitability (Mutual Funds, Equity, F&O, Gold, FD, Property)', ta: '6-வகை முதலீட்டுப் பொருத்தம் (SIP, பங்கு, தங்கம், FD & சொத்து)' },
+      { id: 'finance.d2_d4', en: 'D1, D2 Hora & D4 Chaturthamsa Wealth Charts & Houses', ta: 'D1, D2 ஹோரை & D4 சதுர்த்தாம்ச செல்வ கட்டங்கள்' },
+      { id: 'finance.sectors', en: 'Favorable Share Market Sectors & Portfolio Risk Split', ta: 'பங்குச் சந்தை துறைகள் & சொத்துப் பகிர்வு வழிகாட்டி' },
+      { id: 'finance.timing', en: '3-Layer Investment Timing (Dasha, Transit, 14-Day Calendar & Market Hours)', ta: '3-அடுக்கு முதலீட்டு காலம் (தசை, கோச்சாரம், 14-நாள் & சந்தை ஹோரை)' },
+      { id: 'finance.print', en: 'Finance & Investment A4 Print Report', ta: 'நிதி & முதலீட்டு வழிகாட்டுதல் A4 அச்சு' },
+    ],
+  },
+  {
     id: 'education',
     en: 'Education Guidance (D24 Siddhamsa)',
     ta: 'கல்வி வழிகாட்டுதல் (D24 சித்தாம்சம்)',

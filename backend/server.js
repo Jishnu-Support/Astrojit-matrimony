@@ -8600,6 +8600,7 @@ const ALL_PLAN_MODULES = [
   'medical',
   'career',
   'business',
+  'finance',
   'education',
   'marriage-guidance',
   'vastu',
@@ -8632,6 +8633,7 @@ const ALL_PLAN_SUBFEATURES = [
   'medical.prakriti', 'medical.dasha', 'medical.print',
   'career.suitability', 'career.d10', 'career.exams', 'career.timing', 'career.print',
   'business.structure', 'business.d10', 'business.credit_staff', 'business.timing', 'business.print',
+  'finance.suitability', 'finance.d2_d4', 'finance.sectors', 'finance.timing', 'finance.print',
   'education.streams', 'education.d24', 'education.exams', 'education.timing', 'education.print',
   'marriage-guidance.readiness', 'marriage-guidance.timing', 'marriage-guidance.love_arranged', 'marriage-guidance.spouse', 'marriage-guidance.dosha_remedy', 'marriage-guidance.print', 'marriage-guidance.biodata',
   'vastu.mandala', 'vastu.audit', 'vastu.personal', 'vastu.days', 'vastu.print',
@@ -8653,6 +8655,7 @@ const PRINT_LIMIT_KEYS = [
   { key: 'medical', label: 'Medical Astrology Print' },
   { key: 'career', label: 'Career Guidance Print' },
   { key: 'business', label: 'Business Guidance Print' },
+  { key: 'finance', label: 'Finance & Investment Print' },
   { key: 'education', label: 'Education Guidance Print' },
   { key: 'marriageGuidance', label: 'Marriage Guidance Print' },
   { key: 'marriageBiodata', label: 'Marriage Biodata Print' },
@@ -8667,6 +8670,7 @@ const FEATURE_LIMIT_KEYS = [
   { key: 'medical', moduleId: 'medical', action: 'MEDICAL_ASTROLOGY_GENERATED', label: 'Medical Astrology' },
   { key: 'career', moduleId: 'career', action: 'CAREER_GUIDANCE_GENERATED', label: 'Career Guidance (D10)' },
   { key: 'business', moduleId: 'business', action: 'BUSINESS_GUIDANCE_GENERATED', label: 'Business Guidance' },
+  { key: 'finance', moduleId: 'finance', action: 'FINANCE_GUIDANCE_GENERATED', label: 'Finance & Investment Guidance' },
   { key: 'education', moduleId: 'education', action: 'EDUCATION_GUIDANCE_GENERATED', label: 'Education Guidance (D24)' },
   { key: 'marriageGuidance', moduleId: 'marriage-guidance', action: 'MARRIAGE_GUIDANCE_GENERATED', label: 'Marriage Guidance (D9)' },
   { key: 'numerology', moduleId: 'numerology', action: 'NUMEROLOGY_GENERATED', label: 'Numerology & Baby Naming' },
@@ -9418,6 +9422,26 @@ function ensureSubscriptionPlans(db) {
       });
       changed = true;
     }
+    // One-time migration: grant new Finance & Investment Guidance module to existing plans that already include Business Guidance
+    const FINANCE_SUBS = ['finance.suitability', 'finance.d2_d4', 'finance.sectors', 'finance.timing', 'finance.print'];
+    for (const p of db.subscriptionPlans) {
+      if (p && !p._financeMigrated) {
+        if (Array.isArray(p.entitlements?.allowedModules) && p.entitlements.allowedModules.includes('business')) {
+          if (!p.entitlements.allowedModules.includes('finance')) {
+            p.entitlements.allowedModules.push('finance');
+          }
+          if (Array.isArray(p.entitlements.allowedSubFeatures)) {
+            for (const sf of FINANCE_SUBS) {
+              if (!p.entitlements.allowedSubFeatures.includes(sf)) {
+                p.entitlements.allowedSubFeatures.push(sf);
+              }
+            }
+          }
+        }
+        p._financeMigrated = true;
+        changed = true;
+      }
+    }
     if (changed) writeDb(db);
   }
   return db.subscriptionPlans;
@@ -9821,7 +9845,7 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
     const fpMap = { ...(curUsage[fpMapKey] || {}) };
     const fps = Array.isArray(fpMap[def.key]) ? [...fpMap[def.key]] : [];
     const currentUsed = Number(usageMap[def.key] || 0);
-    const PERSON_FP_MODULES = new Set(['medical', 'career', 'business', 'education', 'marriageGuidance']);
+    const PERSON_FP_MODULES = new Set(['medical', 'career', 'business', 'finance', 'education', 'marriageGuidance']);
     const cleanFp = (isHoroFeat || PERSON_FP_MODULES.has(def.key))
       ? canonicalizePersonFingerprintString(fingerprint).slice(0, 180)
       : normQuotaText(fingerprint).slice(0, 180);
@@ -9931,6 +9955,7 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
       medical: 'medical',
       career: 'career',
       business: 'business',
+      finance: 'finance',
       education: 'education',
       'marriage-guidance': 'marriageGuidance',
       marriageguidance: 'marriageGuidance',

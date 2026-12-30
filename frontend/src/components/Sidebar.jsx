@@ -3,7 +3,7 @@ import {
   Calendar, FileText, Heart, ShoppingBag, Clock, Shield, Users,
   Store, Compass, Settings, User, LogOut, ChevronLeft, ChevronRight,
   Sparkles, CheckCircle2, HeartHandshake, Search, Layers, X, Globe,
-  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, MessageCircle, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope, Briefcase, Building2, GraduationCap, IndianRupee, Database, Lock, Tag, Home, Ruler
+  ShieldCheck, Moon, Sun, ArrowRight, BookOpen, MessageSquare, MessageCircle, Activity, Megaphone, Baby, Hash, CreditCard, Stethoscope, Briefcase, Building2, GraduationCap, IndianRupee, Database, Lock, Tag, Home, Ruler, TrendingUp
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -64,6 +64,7 @@ export default function Sidebar({
           { id: 'medical', label: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'), icon: Stethoscope, badge: 'NEW' },
           { id: 'career', label: tr('Career Guidance', 'தொழில் வழிகாட்டுதல்'), icon: Briefcase, badge: 'NEW' },
           { id: 'business', label: tr('Business Guidance', 'வியாபார வழிகாட்டுதல்'), icon: Building2, badge: 'NEW' },
+          { id: 'finance', label: tr('Finance & Investment', 'நிதி & முதலீடு'), icon: TrendingUp, badge: 'NEW' },
           { id: 'education', label: tr('Education Guidance', 'கல்வி வழிகாட்டுதல்'), icon: GraduationCap, badge: 'NEW' },
           { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்', 'ವಿವಾಹ ಮಾರ್ಗದರ್ಶನ'), icon: Heart, badge: 'NEW' },
           { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்', 'ವಾಸ್ತು ಶಾಸ್ತ್ರ'), icon: Home, badge: 'NEW' },
@@ -102,6 +103,7 @@ export default function Sidebar({
           { id: 'medical', label: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'), icon: Stethoscope, badge: 'NEW' },
           { id: 'career', label: tr('Career Guidance', 'தொழில் வழிகாட்டுதல்'), icon: Briefcase, badge: 'NEW' },
           { id: 'business', label: tr('Business Guidance', 'வியாபார வழிகாட்டுதல்'), icon: Building2, badge: 'NEW' },
+          { id: 'finance', label: tr('Finance & Investment', 'நிதி & முதலீடு'), icon: TrendingUp, badge: 'NEW' },
           { id: 'education', label: tr('Education Guidance', 'கல்வி வழிகாட்டுதல்'), icon: GraduationCap, badge: 'NEW' },
           { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்', 'ವಿವಾಹ ಮಾರ್ಗದರ್ಶನ'), icon: Heart, badge: 'NEW' },
           { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்', 'ವಾಸ್ತು ಶಾಸ್ತ್ರ'), icon: Home, badge: 'NEW' },
@@ -131,6 +133,7 @@ export default function Sidebar({
           { id: 'medical', label: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'), icon: Stethoscope, badge: 'NEW' },
           { id: 'career', label: tr('Career Guidance', 'தொழில் வழிகாட்டுதல்'), icon: Briefcase, badge: 'NEW' },
           { id: 'business', label: tr('Business Guidance', 'வியாபார வழிகாட்டுதல்'), icon: Building2, badge: 'NEW' },
+          { id: 'finance', label: tr('Finance & Investment', 'நிதி & முதலீடு'), icon: TrendingUp, badge: 'NEW' },
           { id: 'education', label: tr('Education Guidance', 'கல்வி வழிகாட்டுதல்'), icon: GraduationCap, badge: 'NEW' },
           { id: 'marriage-guidance', label: tr('Marriage Guidance', 'திருமண வழிகாட்டுதல்', 'ವಿವಾಹ ಮಾರ್ಗದರ್ಶನ'), icon: Heart, badge: 'NEW' },
           { id: 'vastu', label: tr('Vastu Shastram', 'வாஸ்து சாஸ்திரம்', 'ವಾಸ್ತು ಶಾಸ್ತ್ರ'), icon: Home, badge: 'NEW' },
