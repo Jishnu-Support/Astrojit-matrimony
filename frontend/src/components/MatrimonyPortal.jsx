@@ -2013,11 +2013,11 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                 </p>
               </div>
 
-              {/* Person Selector Dropdown (Unmarried Only) & Autofill Action */}
+              {/* Person Selector Dropdown (backend filters to unmarried eligible profiles) & Autofill Action */}
               <div className="flex flex-wrap items-center gap-2 bg-rose-50/70 dark:bg-rose-950/30 p-2 rounded-2xl border border-rose-200 dark:border-rose-800/50">
                 <div className="flex flex-col text-xs min-w-[210px]">
                   <span className="text-[10px] font-bold text-rose-900 dark:text-rose-300 uppercase">
-                    {tr('UNMARRIED PROFILES AUTOFILL:', 'திருமணமாகாத வரன் தானியங்கு தேர்வு:', 'ಅವಿವಾಹಿತ ಪ್ರೊಫೈಲ್ ಸ್ವಯಂ ಭರ್ತಿ:', 'अविवाहित प्रोफाइल स्वतः भरें:')}
+                    {tr('SELECT CLIENT:', 'வாடிக்கையாளர் தேர்வு:', 'ಕ್ಲೈಂಟ್ ಆಯ್ಕೆಮಾಡಿ:', 'क्लाइंट चुनें:')}
                   </span>
                   <select
                     value={selectedPersonId}
@@ -2031,16 +2031,16 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                         </option>
                       ) : (
                         <option value="">
-                          {tr('-- Select Eligible Unmarried Profile --', '-- தகுதியான திருமணமாகாத சுயவிவரம் தேர்வு --')}
+                          {tr('-- Select Client --', '-- வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும் --', '-- ಕ್ಲೈಂಟ್ ಆಯ್ಕೆಮಾಡಿ --', '-- क्लाइंट चुनें --')}
                         </option>
                       )
                     ) : (
                       <option value="">
-                        {tr('-- Select Unmarried Client --', '-- திருமணமாகாத வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும் --')}
+                        {tr('-- Select Client --', '-- வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும் --', '-- ಕ್ಲೈಂಟ್ ಆಯ್ಕೆಮಾಡಿ --', '-- क्लाइंट चुनें --')}
                       </option>
                     )}
                     {(autofillSources?.clientsList || []).filter(cl => cl.id !== user?.id && cl.mobile !== user?.mobile && isUnmarriedMatrimonyEligible(cl)).length > 0 && (
-                      <optgroup label={tr('Unmarried Astrojit Clients (18–60 F / 21–60 M)', 'திருமணமாகாத வாடிக்கையாளர்கள் (பெண் 18–60 / ஆண் 21–60)')}>
+                      <optgroup label={tr('Astrojit Clients', 'ஆஸ்ட்ரோஜித் வாடிக்கையாளர்கள்', 'ಆಸ್ಟ್ರೋಜಿತ್ ಕ್ಲೈಂಟ್‌ಗಳು', 'एस्ट्रोजिट क्लाइंट्स')}>
                         {(autofillSources.clientsList || [])
                           .filter(cl => cl.id !== user?.id && cl.mobile !== user?.mobile && isUnmarriedMatrimonyEligible(cl))
                           .map((cl) => (
@@ -2093,7 +2093,7 @@ export default function MatrimonyPortal({ isModal = false, onClose, defaultTab =
                       setClientIdLookupQuery(e.target.value);
                       if (clientIdLookupError) setClientIdLookupError('');
                     }}
-                    placeholder={tr('Enter Client ID (e.g., CLI-482910) — Unmarried profiles only...', 'Client ID உள்ளிடவும் (எ.கா. CLI-482910) — திருமணமாகாத சுயவிவரம் மட்டும்...')}
+                    placeholder={tr('Enter Client ID (e.g., CLI-482910)...', 'Client ID உள்ளிடவும் (எ.கா. CLI-482910)...', 'ಕ್ಲೈಂಟ್ ID ನಮೂದಿಸಿ (ಉದಾ. CLI-482910)...', 'क्लाइंट ID दर्ज करें (जैसे CLI-482910)...')}
                     className="flex-1 bg-white dark:bg-[#1A1513] border border-amber-300 dark:border-stone-600 rounded-xl px-3 py-1.5 text-xs font-bold font-mono text-slate-900 dark:text-stone-100 focus:outline-hidden focus:border-rose-500"
                   />
                   {clientIdLookupQuery && (
