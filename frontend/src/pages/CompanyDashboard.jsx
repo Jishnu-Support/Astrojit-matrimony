@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Shield, Users, Compass, Store, ShoppingBag, FileText, Search, Sparkles,
   Building2, UserCheck, CheckCircle2, Heart, ShieldCheck, Trash2, Eye, X,
@@ -10,8 +10,6 @@ import { formatDobDDMMYYYY, formatTime12Hour } from '../utils/dateUtils';
 import { toEnglishName } from '../utils/transliterateToEnglish';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
-import { lazyWithRetry } from '../utils/lazyWithRetry';
-import { TabLoader } from '../components/ModuleLoader';
 import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
 import {
   RevenuePayoutsPanel,
@@ -27,34 +25,32 @@ import {
   ASTROLOGER_LANGUAGE_OPTIONS,
   ASTROLOGER_EXPERIENCE_OPTIONS,
 } from '../utils/matrimonyOptions';
-
-const HoroscopeHub = lazyWithRetry(() => import('../components/HoroscopeHub'));
-const FeedbackDesk = lazyWithRetry(() => import('../components/FeedbackDesk'));
-const ActivityLogsPanel = lazyWithRetry(() => import('../components/ActivityLogsPanel'));
-const AdManagerPanel = lazyWithRetry(() => import('../components/AdManagerPanel'));
-const NumerologyView = lazyWithRetry(() => import('../components/NumerologyView'));
-const SubscriptionPlansPanel = lazyWithRetry(() => import('../components/SubscriptionPlansPanel'));
-const DailyPanchangam = lazyWithRetry(() => import('../components/DailyPanchangam'));
-const DailyRasiPalanView = lazyWithRetry(() => import('../components/DailyRasiPalanView'));
-const KundliMatchmaking = lazyWithRetry(() => import('../components/KundliMatchmaking'));
-const PanchangamMuhurthamSheet = lazyWithRetry(() => import('../components/PanchangamMuhurthamSheet'));
-const PrasannamView = lazyWithRetry(() => import('../components/PrasannamView'));
-const BabyNamingView = lazyWithRetry(() => import('../components/BabyNamingView'));
-const MedicalAstrologyView = lazyWithRetry(() => import('../components/MedicalAstrologyView'));
-const CareerGuidanceView = lazyWithRetry(() => import('../components/CareerGuidanceView'));
-const BusinessGuidanceView = lazyWithRetry(() => import('../components/BusinessGuidanceView'));
-const EducationGuidanceView = lazyWithRetry(() => import('../components/EducationGuidanceView'));
-const MarriageGuidanceView = lazyWithRetry(() => import('../components/MarriageGuidanceView'));
-const VastuShastramView = lazyWithRetry(() => import('../components/VastuShastramView'));
-const ManaiyadiShastramView = lazyWithRetry(() => import('../components/ManaiyadiShastramView'));
-const MatrimonySuperAdminSuite = lazyWithRetry(() => import('../components/MatrimonySuperAdminSuite'));
-const AdminPlanAssignModal = lazyWithRetry(() => import('../components/AdminPlanAssignModal'));
-const BirthDetailsIntakeCard = lazyWithRetry(() => import('../components/BirthDetailsIntakeCard'));
-const AstrologyLibrary = lazyWithRetry(() => import('../components/AstrologyLibrary'));
-const WhatsappFormatPanel = lazyWithRetry(() => import('../components/WhatsappFormatPanel'));
-const CouponsReferralsPanel = lazyWithRetry(() => import('../components/CouponsReferralsPanel'));
-const FestivalGreetingsManagerPanel = lazyWithRetry(() => import('../components/FestivalGreetingsManagerPanel'));
-const LocationHierarchyInput = lazyWithRetry(() => import('../components/LocationHierarchyInput'));
+import HoroscopeHub from '../components/HoroscopeHub';
+import FeedbackDesk from '../components/FeedbackDesk';
+import ActivityLogsPanel from '../components/ActivityLogsPanel';
+import AdManagerPanel from '../components/AdManagerPanel';
+import NumerologyView from '../components/NumerologyView';
+import SubscriptionPlansPanel from '../components/SubscriptionPlansPanel';
+import DailyPanchangam from '../components/DailyPanchangam';
+import DailyRasiPalanView from '../components/DailyRasiPalanView';
+import KundliMatchmaking from '../components/KundliMatchmaking';
+import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
+import PrasannamView from '../components/PrasannamView';
+import MedicalAstrologyView from '../components/MedicalAstrologyView';
+import CareerGuidanceView from '../components/CareerGuidanceView';
+import BusinessGuidanceView from '../components/BusinessGuidanceView';
+import EducationGuidanceView from '../components/EducationGuidanceView';
+import MarriageGuidanceView from '../components/MarriageGuidanceView';
+import VastuShastramView from '../components/VastuShastramView';
+import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
+import MatrimonySuperAdminSuite from '../components/MatrimonySuperAdminSuite';
+import AdminPlanAssignModal from '../components/AdminPlanAssignModal';
+import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
+import AstrologyLibrary from '../components/AstrologyLibrary';
+import WhatsappFormatPanel from '../components/WhatsappFormatPanel';
+import CouponsReferralsPanel from '../components/CouponsReferralsPanel';
+import FestivalGreetingsManagerPanel from '../components/FestivalGreetingsManagerPanel';
+import LocationHierarchyInput from '../components/LocationHierarchyInput';
 
 export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const { user } = useAuth();
@@ -966,7 +962,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
           <p className="text-slate-500 dark:text-stone-400 text-xs">Aggregating platform data...</p>
         </div>
       ) : (
-        <Suspense fallback={<TabLoader />}>
+        <>
           {activeTab === 'overview' && overview && (
             <div className="space-y-4 sm:space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -4633,33 +4629,31 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           />
                         </div>
 
-                        <Suspense fallback={<div className="text-[11px] text-slate-400 py-2">Loading locations...</div>}>
-                          <LocationHierarchyInput
-                            labelCountry={tr('Country', 'நாடு')}
-                            labelState={tr('State / Province', 'மாநிலம்')}
-                            labelCity={tr('City / Town', 'நகரம் / ஊர்')}
-                            cityPlaceholder={tr('Select or search city (e.g. Hosur, Chennai)...', 'நகரத்தைத் தேர்ந்தெடுக்கவும்...')}
-                            country={registerForm.country}
-                            setCountry={(v) => setRegisterForm((prev) => ({ ...prev, country: v }))}
-                            state={registerForm.state}
-                            setState={(v) => setRegisterForm((prev) => ({ ...prev, state: v }))}
-                            city={registerForm.city}
-                            setCity={(v) => setRegisterForm((prev) => ({ ...prev, city: v }))}
-                            onLocationChange={(loc) => {
-                              setRegisterForm((prev) => ({
-                                ...prev,
-                                country: loc.country ?? prev.country,
-                                state: loc.state ?? prev.state,
-                                city: loc.city ?? prev.city,
-                                lat: loc.lat ?? prev.lat,
-                                lon: loc.lon ?? prev.lon,
-                              }));
-                            }}
-                            required={false}
-                            showCoordBadge={false}
-                            theme="amber"
-                          />
-                        </Suspense>
+                        <LocationHierarchyInput
+                          labelCountry={tr('Country', 'நாடு')}
+                          labelState={tr('State / Province', 'மாநிலம்')}
+                          labelCity={tr('City / Town', 'நகரம் / ஊர்')}
+                          cityPlaceholder={tr('Select or search city (e.g. Hosur, Chennai)...', 'நகரத்தைத் தேர்ந்தெடுக்கவும்...')}
+                          country={registerForm.country}
+                          setCountry={(v) => setRegisterForm((prev) => ({ ...prev, country: v }))}
+                          state={registerForm.state}
+                          setState={(v) => setRegisterForm((prev) => ({ ...prev, state: v }))}
+                          city={registerForm.city}
+                          setCity={(v) => setRegisterForm((prev) => ({ ...prev, city: v }))}
+                          onLocationChange={(loc) => {
+                            setRegisterForm((prev) => ({
+                              ...prev,
+                              country: loc.country ?? prev.country,
+                              state: loc.state ?? prev.state,
+                              city: loc.city ?? prev.city,
+                              lat: loc.lat ?? prev.lat,
+                              lon: loc.lon ?? prev.lon,
+                            }));
+                          }}
+                          required={false}
+                          showCoordBadge={false}
+                          theme="amber"
+                        />
 
                         <div>
                           <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">
@@ -4797,33 +4791,31 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                           </div>
                         </div>
 
-                        <Suspense fallback={<div className="text-[11px] text-slate-400 py-2">Loading locations...</div>}>
-                          <LocationHierarchyInput
-                            labelCountry={tr('Birth Country', 'பிறந்த நாடு')}
-                            labelState={tr('State / Province', 'மாநிலம்')}
-                            labelCity={tr('Birth Place / City', 'பிறந்த இடம் / நகரம்')}
-                            cityPlaceholder={tr('Select or search birth city (e.g. Salem, Hosur)...', 'பிறந்த நகரத்தைத் தேர்ந்தெடுக்கவும்...')}
-                            country={registerForm.country}
-                            setCountry={(v) => setRegisterForm((prev) => ({ ...prev, country: v }))}
-                            state={registerForm.state}
-                            setState={(v) => setRegisterForm((prev) => ({ ...prev, state: v }))}
-                            city={registerForm.dobPlace || registerForm.city}
-                            setCity={(v) => setRegisterForm((prev) => ({ ...prev, dobPlace: v, city: v }))}
-                            onLocationChange={(loc) => {
-                              setRegisterForm((prev) => ({
-                                ...prev,
-                                country: loc.country ?? prev.country,
-                                state: loc.state ?? prev.state,
-                                city: loc.city ?? prev.city,
-                                dobPlace: loc.city ?? prev.dobPlace,
-                                lat: loc.lat ?? prev.lat,
-                                lon: loc.lon ?? prev.lon,
-                              }));
-                            }}
-                            required={false}
-                            theme="amber"
-                          />
-                        </Suspense>
+                        <LocationHierarchyInput
+                          labelCountry={tr('Birth Country', 'பிறந்த நாடு')}
+                          labelState={tr('State / Province', 'மாநிலம்')}
+                          labelCity={tr('Birth Place / City', 'பிறந்த இடம் / நகரம்')}
+                          cityPlaceholder={tr('Select or search birth city (e.g. Salem, Hosur)...', 'பிறந்த நகரத்தைத் தேர்ந்தெடுக்கவும்...')}
+                          country={registerForm.country}
+                          setCountry={(v) => setRegisterForm((prev) => ({ ...prev, country: v }))}
+                          state={registerForm.state}
+                          setState={(v) => setRegisterForm((prev) => ({ ...prev, state: v }))}
+                          city={registerForm.dobPlace || registerForm.city}
+                          setCity={(v) => setRegisterForm((prev) => ({ ...prev, dobPlace: v, city: v }))}
+                          onLocationChange={(loc) => {
+                            setRegisterForm((prev) => ({
+                              ...prev,
+                              country: loc.country ?? prev.country,
+                              state: loc.state ?? prev.state,
+                              city: loc.city ?? prev.city,
+                              dobPlace: loc.city ?? prev.dobPlace,
+                              lat: loc.lat ?? prev.lat,
+                              lon: loc.lon ?? prev.lon,
+                            }));
+                          }}
+                          required={false}
+                          theme="amber"
+                        />
 
                         <div>
                           <label className="block font-bold mb-1 text-slate-700 dark:text-stone-300">Astrologer Referral (Optional)</label>
@@ -5221,7 +5213,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
             );
           })()}
 
-        </Suspense>
+        </>
       )}
     </div>
   );

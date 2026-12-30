@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { formatDobDDMMYYYY, getTodayIsoLocal, isFutureDob } from '../utils/dateUtils';
 import {
   User,
@@ -42,9 +42,6 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { API } from '../api';
-import { lazyWithRetry } from '../utils/lazyWithRetry';
-import { TabLoader } from '../components/ModuleLoader';
-import { prefetchModule } from '../utils/modulePrefetch';
 import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
 import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import { printElementById } from '../utils/printHelper';
@@ -59,43 +56,41 @@ import {
   ASTROLOGER_LANGUAGE_OPTIONS,
   ASTROLOGER_EXPERIENCE_OPTIONS,
 } from '../utils/matrimonyOptions';
-
-const ClientRegistrationReceiptModal = lazyWithRetry(() => import('../components/ClientRegistrationReceiptModal'));
-const TamilPoruthamCard = lazyWithRetry(() => import('../components/TamilPoruthamCard'));
-const GujaDashaChart = lazyWithRetry(() => import('../components/GujaDashaChart'));
-const RahuKetuChart = lazyWithRetry(() => import('../components/RahuKetuChart'));
-const PuthrasthanamChart = lazyWithRetry(() => import('../components/PuthrasthanamChart'));
-const PakshaMatchCard = lazyWithRetry(() => import('../components/PakshaMatchCard'));
-const MarsVenusMatchCard = lazyWithRetry(() => import('../components/MarsVenusMatchCard'));
-const ShashtashtagamMatchCard = lazyWithRetry(() => import('../components/ShashtashtagamMatchCard'));
-const ChandranMatchCard = lazyWithRetry(() => import('../components/ChandranMatchCard'));
-const PaavasamyamMatchCard = lazyWithRetry(() => import('../components/PaavasamyamMatchCard'));
-const VainasigamMatchCard = lazyWithRetry(() => import('../components/VainasigamMatchCard'));
-const PanchangamMuhurthamSheet = lazyWithRetry(() => import('../components/PanchangamMuhurthamSheet'));
-const DailyPanchangam = lazyWithRetry(() => import('../components/DailyPanchangam'));
-const DailyRasiPalanView = lazyWithRetry(() => import('../components/DailyRasiPalanView'));
-const AstrologyLibrary = lazyWithRetry(() => import('../components/AstrologyLibrary'));
-const FeedbackDesk = lazyWithRetry(() => import('../components/FeedbackDesk'));
-const PrasannamView = lazyWithRetry(() => import('../components/PrasannamView'));
-const BabyNamingView = lazyWithRetry(() => import('../components/BabyNamingView'));
-const NumerologyView = lazyWithRetry(() => import('../components/NumerologyView'));
-const MatchmakingRequestA4Print = lazyWithRetry(() => import('../components/MatchmakingRequestA4Print'));
-const ConsultationRoomModal = lazyWithRetry(() => import('../components/ConsultationRoomModal'));
-const GuruMatchCard = lazyWithRetry(() => import('../components/GuruMatchCard'));
-const DasaSandhiMatchCard = lazyWithRetry(() => import('../components/DasaSandhiMatchCard'));
-const MatchingNakshatrasCard = lazyWithRetry(() => import('../components/MatchingNakshatrasCard'));
-const HoroscopeHub = lazyWithRetry(() => import('../components/HoroscopeHub'));
-const MedicalAstrologyView = lazyWithRetry(() => import('../components/MedicalAstrologyView'));
-const CareerGuidanceView = lazyWithRetry(() => import('../components/CareerGuidanceView'));
-const BusinessGuidanceView = lazyWithRetry(() => import('../components/BusinessGuidanceView'));
-const EducationGuidanceView = lazyWithRetry(() => import('../components/EducationGuidanceView'));
-const MarriageGuidanceView = lazyWithRetry(() => import('../components/MarriageGuidanceView'));
-const VastuShastramView = lazyWithRetry(() => import('../components/VastuShastramView'));
-const ManaiyadiShastramView = lazyWithRetry(() => import('../components/ManaiyadiShastramView'));
-const PujaShopPanel = lazyWithRetry(() => import('../components/PujaShopPanel'));
-const HoroscopePagerView = lazyWithRetry(() => import('../components/HoroscopePagerView'));
-const BirthDetailsIntakeCard = lazyWithRetry(() => import('../components/BirthDetailsIntakeCard'));
-const GlobalCitySearchInput = lazyWithRetry(() => import('../components/GlobalCitySearchInput'));
+import ClientRegistrationReceiptModal from '../components/ClientRegistrationReceiptModal';
+import TamilPoruthamCard from '../components/TamilPoruthamCard';
+import GujaDashaChart from '../components/GujaDashaChart';
+import RahuKetuChart from '../components/RahuKetuChart';
+import PuthrasthanamChart from '../components/PuthrasthanamChart';
+import PakshaMatchCard from '../components/PakshaMatchCard';
+import MarsVenusMatchCard from '../components/MarsVenusMatchCard';
+import ShashtashtagamMatchCard from '../components/ShashtashtagamMatchCard';
+import ChandranMatchCard from '../components/ChandranMatchCard';
+import PaavasamyamMatchCard from '../components/PaavasamyamMatchCard';
+import VainasigamMatchCard from '../components/VainasigamMatchCard';
+import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
+import DailyPanchangam from '../components/DailyPanchangam';
+import DailyRasiPalanView from '../components/DailyRasiPalanView';
+import AstrologyLibrary from '../components/AstrologyLibrary';
+import FeedbackDesk from '../components/FeedbackDesk';
+import PrasannamView from '../components/PrasannamView';
+import NumerologyView from '../components/NumerologyView';
+import MatchmakingRequestA4Print from '../components/MatchmakingRequestA4Print';
+import ConsultationRoomModal from '../components/ConsultationRoomModal';
+import GuruMatchCard from '../components/GuruMatchCard';
+import DasaSandhiMatchCard from '../components/DasaSandhiMatchCard';
+import MatchingNakshatrasCard from '../components/MatchingNakshatrasCard';
+import HoroscopeHub from '../components/HoroscopeHub';
+import MedicalAstrologyView from '../components/MedicalAstrologyView';
+import CareerGuidanceView from '../components/CareerGuidanceView';
+import BusinessGuidanceView from '../components/BusinessGuidanceView';
+import EducationGuidanceView from '../components/EducationGuidanceView';
+import MarriageGuidanceView from '../components/MarriageGuidanceView';
+import VastuShastramView from '../components/VastuShastramView';
+import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
+import PujaShopPanel from '../components/PujaShopPanel';
+import HoroscopePagerView from '../components/HoroscopePagerView';
+import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
+import GlobalCitySearchInput from '../components/GlobalCitySearchInput';
 
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -1612,8 +1607,6 @@ Shubham Bhavatu! 🙏`;
         <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-100 dark:border-stone-800 overflow-x-auto touch-pan-x no-scrollbar whitespace-nowrap">
           <button
             onClick={() => setActiveTab('panchangam')}
-            onMouseEnter={() => prefetchModule('panchangam')}
-            onTouchStart={() => prefetchModule('panchangam')}
             className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'panchangam'
                 ? 'bg-amber-600 text-white shadow-xs'
@@ -1624,8 +1617,6 @@ Shubham Bhavatu! 🙏`;
           </button>
           <button
             onClick={() => setActiveTab('horoscope')}
-            onMouseEnter={() => prefetchModule('horoscope')}
-            onTouchStart={() => prefetchModule('horoscope')}
             className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'horoscope' || activeTab === 'thirukanitha' || activeTab === 'horoscope_pagers' || activeTab === 'pager'
                 ? 'bg-indigo-600 text-white shadow-xs'
@@ -1741,7 +1732,7 @@ Shubham Bhavatu! 🙏`;
       {hasModuleAccess && !hasModuleAccess(activeTab) ? (
         <SubscriptionGateCard moduleName={activeTab} onOpenPlans={() => setActiveTab('subscriptions')} />
       ) : (
-        <Suspense fallback={<TabLoader />}>
+        <>
       {/* TAB 0: Consultations & Client Appointments */}
       {activeTab === 'appointments' && (
         <div className="space-y-4 sm:space-y-6">
@@ -4757,7 +4748,7 @@ Shubham Bhavatu! 🙏`;
 
       {/* TAB: Puja & Spiritual Shop */}
       {(activeTab === 'shop' || activeTab === 'marketplace') && <PujaShopPanel />}
-        </Suspense>
+        </>
       )}
 
       {/* TAB 4: Astrologer Profile & 1-Pager Letterhead Branding Settings */}
@@ -5454,17 +5445,15 @@ Shubham Bhavatu! 🙏`;
                   <label className="block font-bold text-stone-800 dark:text-stone-200 mb-1">
                     {lang === 'ta' ? 'சொந்த ஊர்' : 'Native Place'}
                   </label>
-                  <Suspense fallback={<div className="text-[11px] text-slate-400 py-2">Loading cities...</div>}>
-                    <GlobalCitySearchInput
-                      value={editClientForm.nativePlace}
-                      onChangeText={(txt) => setEditClientForm({ ...editClientForm, nativePlace: txt })}
-                      onSelectCity={(c) => setEditClientForm({ ...editClientForm, nativePlace: c.name })}
-                      placeholder={lang === 'ta' ? 'சொந்த ஊரைத் தேர்ந்தெடுக்கவும்...' : 'Select or search native place...'}
-                      accent="amber"
-                      showCoordBadge={false}
-                      lang={lang}
-                    />
-                  </Suspense>
+                  <GlobalCitySearchInput
+                    value={editClientForm.nativePlace}
+                    onChangeText={(txt) => setEditClientForm({ ...editClientForm, nativePlace: txt })}
+                    onSelectCity={(c) => setEditClientForm({ ...editClientForm, nativePlace: c.name })}
+                    placeholder={lang === 'ta' ? 'சொந்த ஊரைத் தேர்ந்தெடுக்கவும்...' : 'Select or search native place...'}
+                    accent="amber"
+                    showCoordBadge={false}
+                    lang={lang}
+                  />
                 </div>
 
                 {/* DOB */}
@@ -5503,25 +5492,23 @@ Shubham Bhavatu! 🙏`;
                   <label className="block font-bold text-stone-800 dark:text-stone-200 mb-1">
                     {lang === 'ta' ? 'பிறந்த இடம்' : 'Birth Place / City'}
                   </label>
-                  <Suspense fallback={<div className="text-[11px] text-slate-400 py-2">Loading cities...</div>}>
-                    <GlobalCitySearchInput
-                      value={editClientForm.dobPlace}
-                      lat={editClientForm.lat}
-                      lon={editClientForm.lon}
-                      onChangeText={(txt) => setEditClientForm({ ...editClientForm, dobPlace: txt })}
-                      onSelectCity={(c) =>
-                        setEditClientForm({
-                          ...editClientForm,
-                          dobPlace: c.name,
-                          lat: c.lat,
-                          lon: c.lon,
-                        })
-                      }
-                      placeholder={lang === 'ta' ? 'பிறந்த நகரத்தைத் தேர்ந்தெடுக்கவும் (எ.கா. Hosur, Chennai)...' : 'Select or search birth city (e.g. Hosur, Chennai, London)...'}
-                      accent="amber"
-                      lang={lang}
-                    />
-                  </Suspense>
+                  <GlobalCitySearchInput
+                    value={editClientForm.dobPlace}
+                    lat={editClientForm.lat}
+                    lon={editClientForm.lon}
+                    onChangeText={(txt) => setEditClientForm({ ...editClientForm, dobPlace: txt })}
+                    onSelectCity={(c) =>
+                      setEditClientForm({
+                        ...editClientForm,
+                        dobPlace: c.name,
+                        lat: c.lat,
+                        lon: c.lon,
+                      })
+                    }
+                    placeholder={lang === 'ta' ? 'பிறந்த நகரத்தைத் தேர்ந்தெடுக்கவும் (எ.கா. Hosur, Chennai)...' : 'Select or search birth city (e.g. Hosur, Chennai, London)...'}
+                    accent="amber"
+                    lang={lang}
+                  />
                 </div>
 
                 {/* Father's Name */}
@@ -5589,22 +5576,20 @@ Shubham Bhavatu! 🙏`;
       )}
 
       {/* Official Client Registration Acknowledgement Receipt Modal */}
-      <Suspense fallback={null}>
-        {selectedReceiptForModal && (
-          <ClientRegistrationReceiptModal
-            receipt={selectedReceiptForModal}
-            onClose={() => setSelectedReceiptForModal(null)}
-          />
-        )}
-        {activeConsultationRoom && (
-          <ConsultationRoomModal
-            appointment={activeConsultationRoom}
-            currentUser={user}
-            lang={lang}
-            onClose={() => setActiveConsultationRoom(null)}
-          />
-        )}
-      </Suspense>
+      {selectedReceiptForModal && (
+        <ClientRegistrationReceiptModal
+          receipt={selectedReceiptForModal}
+          onClose={() => setSelectedReceiptForModal(null)}
+        />
+      )}
+      {activeConsultationRoom && (
+        <ConsultationRoomModal
+          appointment={activeConsultationRoom}
+          currentUser={user}
+          lang={lang}
+          onClose={() => setActiveConsultationRoom(null)}
+        />
+      )}
     </div>
   );
 }

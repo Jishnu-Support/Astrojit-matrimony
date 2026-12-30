@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Calendar, User, Sparkles, ShoppingBag, Heart, Clock, Video, Phone, ShieldCheck, MessageSquare, Building2, MapPin, CheckCircle2, FileText, Lock, Printer, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
@@ -6,33 +6,29 @@ import { API } from '../api';
 import { formatDobDDMMYYYY } from '../utils/dateUtils';
 import { printElementById } from '../utils/printHelper';
 import { StandardPrintLetterhead } from '../components/LetterheadBrandingModal';
-import { lazyWithRetry } from '../utils/lazyWithRetry';
-import { TabLoader } from '../components/ModuleLoader';
 import RoleSubscriptionPlans, { SubscriptionGateCard, SubscriptionStatusBanner } from '../components/RoleSubscriptionPlans';
 import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
 import { useClientBirth } from '../context/ClientBirthContext';
-
-const DailyPanchangam = lazyWithRetry(() => import('../components/DailyPanchangam'));
-const DailyRasiPalanView = lazyWithRetry(() => import('../components/DailyRasiPalanView'));
-const KundliMatchmaking = lazyWithRetry(() => import('../components/KundliMatchmaking'));
-const SlotBookingModal = lazyWithRetry(() => import('../components/SlotBookingModal'));
-const HoroscopeHub = lazyWithRetry(() => import('../components/HoroscopeHub'));
-const ConsultationRoomModal = lazyWithRetry(() => import('../components/ConsultationRoomModal'));
-const AstrologyLibrary = lazyWithRetry(() => import('../components/AstrologyLibrary'));
-const FeedbackDesk = lazyWithRetry(() => import('../components/FeedbackDesk'));
-const PrasannamView = lazyWithRetry(() => import('../components/PrasannamView'));
-const BabyNamingView = lazyWithRetry(() => import('../components/BabyNamingView'));
-const NumerologyView = lazyWithRetry(() => import('../components/NumerologyView'));
-const MedicalAstrologyView = lazyWithRetry(() => import('../components/MedicalAstrologyView'));
-const PanchangamMuhurthamSheet = lazyWithRetry(() => import('../components/PanchangamMuhurthamSheet'));
-const CareerGuidanceView = lazyWithRetry(() => import('../components/CareerGuidanceView'));
-const BusinessGuidanceView = lazyWithRetry(() => import('../components/BusinessGuidanceView'));
-const EducationGuidanceView = lazyWithRetry(() => import('../components/EducationGuidanceView'));
-const MarriageGuidanceView = lazyWithRetry(() => import('../components/MarriageGuidanceView'));
-const VastuShastramView = lazyWithRetry(() => import('../components/VastuShastramView'));
-const ManaiyadiShastramView = lazyWithRetry(() => import('../components/ManaiyadiShastramView'));
-const PujaShopPanel = lazyWithRetry(() => import('../components/PujaShopPanel'));
-const BirthDetailsIntakeCard = lazyWithRetry(() => import('../components/BirthDetailsIntakeCard'));
+import DailyPanchangam from '../components/DailyPanchangam';
+import DailyRasiPalanView from '../components/DailyRasiPalanView';
+import KundliMatchmaking from '../components/KundliMatchmaking';
+import SlotBookingModal from '../components/SlotBookingModal';
+import HoroscopeHub from '../components/HoroscopeHub';
+import ConsultationRoomModal from '../components/ConsultationRoomModal';
+import AstrologyLibrary from '../components/AstrologyLibrary';
+import FeedbackDesk from '../components/FeedbackDesk';
+import PrasannamView from '../components/PrasannamView';
+import NumerologyView from '../components/NumerologyView';
+import MedicalAstrologyView from '../components/MedicalAstrologyView';
+import PanchangamMuhurthamSheet from '../components/PanchangamMuhurthamSheet';
+import CareerGuidanceView from '../components/CareerGuidanceView';
+import BusinessGuidanceView from '../components/BusinessGuidanceView';
+import EducationGuidanceView from '../components/EducationGuidanceView';
+import MarriageGuidanceView from '../components/MarriageGuidanceView';
+import VastuShastramView from '../components/VastuShastramView';
+import ManaiyadiShastramView from '../components/ManaiyadiShastramView';
+import PujaShopPanel from '../components/PujaShopPanel';
+import BirthDetailsIntakeCard from '../components/BirthDetailsIntakeCard';
 
 export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
   const { user, hasModuleAccess, upgradeTarget } = useAuth();
@@ -439,7 +435,7 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
       {hasModuleAccess && !hasModuleAccess(activeTab) ? (
         <SubscriptionGateCard moduleName={activeTab} onOpenPlans={() => setActiveTab('subscriptions')} />
       ) : (
-        <Suspense fallback={<TabLoader />}>
+        <>
       {/* Tab 1: Daily Panchangam */}
       {activeTab === 'panchangam' && <DailyPanchangam />}
 
@@ -920,28 +916,26 @@ export default function ClientDashboard({ activeTab: propTab, onTabChange }) {
           </div>
         </div>
       )}
-        </Suspense>
+        </>
       )}
 
-      <Suspense fallback={null}>
-        {showBookingModal && (
-          <SlotBookingModal
-            isOpen={showBookingModal}
-            onClose={() => {
-              setShowBookingModal(false);
-              fetchAppointments();
-            }}
-          />
-        )}
-        {activeConsultationRoom && (
-          <ConsultationRoomModal
-            appointment={activeConsultationRoom}
-            currentUser={user}
-            lang={lang}
-            onClose={() => setActiveConsultationRoom(null)}
-          />
-        )}
-      </Suspense>
+      {showBookingModal && (
+        <SlotBookingModal
+          isOpen={showBookingModal}
+          onClose={() => {
+            setShowBookingModal(false);
+            fetchAppointments();
+          }}
+        />
+      )}
+      {activeConsultationRoom && (
+        <ConsultationRoomModal
+          appointment={activeConsultationRoom}
+          currentUser={user}
+          lang={lang}
+          onClose={() => setActiveConsultationRoom(null)}
+        />
+      )}
     </div>
   );
 }

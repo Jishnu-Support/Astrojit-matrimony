@@ -1,4 +1,4 @@
-import React, { useState, useMemo, Suspense } from 'react';
+import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X, Sparkles, Users, CheckCircle2, Compass, HeartHandshake, Printer, Share2,
@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
-import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { printElementById } from '../utils/printHelper';
 import { StandardPrintLetterhead } from './LetterheadBrandingModal';
 import { getMatrimonyPhoto, handleMatrimonyPhotoError } from '../utils/matrimonyPhoto';
@@ -20,21 +19,19 @@ import {
   buildProfileComparisonSections,
   computeHoroscopeForProfile,
 } from '../utils/matrimonyComparisonEngine';
-
-// Lazy-load the exact 14 Marriage Match Making analyzer cards so modal boot stays fast
-const TamilPoruthamCard = lazyWithRetry(() => import('./TamilPoruthamCard'));
-const GujaDashaChart = lazyWithRetry(() => import('./GujaDashaChart'));
-const RahuKetuChart = lazyWithRetry(() => import('./RahuKetuChart'));
-const PuthrasthanamChart = lazyWithRetry(() => import('./PuthrasthanamChart'));
-const PakshaMatchCard = lazyWithRetry(() => import('./PakshaMatchCard'));
-const MarsVenusMatchCard = lazyWithRetry(() => import('./MarsVenusMatchCard'));
-const ShashtashtagamMatchCard = lazyWithRetry(() => import('./ShashtashtagamMatchCard'));
-const ChandranMatchCard = lazyWithRetry(() => import('./ChandranMatchCard'));
-const GuruMatchCard = lazyWithRetry(() => import('./GuruMatchCard'));
-const DasaSandhiMatchCard = lazyWithRetry(() => import('./DasaSandhiMatchCard'));
-const MatchingNakshatrasCard = lazyWithRetry(() => import('./MatchingNakshatrasCard'));
-const PaavasamyamMatchCard = lazyWithRetry(() => import('./PaavasamyamMatchCard'));
-const VainasigamMatchCard = lazyWithRetry(() => import('./VainasigamMatchCard'));
+import TamilPoruthamCard from './TamilPoruthamCard';
+import GujaDashaChart from './GujaDashaChart';
+import RahuKetuChart from './RahuKetuChart';
+import PuthrasthanamChart from './PuthrasthanamChart';
+import PakshaMatchCard from './PakshaMatchCard';
+import MarsVenusMatchCard from './MarsVenusMatchCard';
+import ShashtashtagamMatchCard from './ShashtashtagamMatchCard';
+import ChandranMatchCard from './ChandranMatchCard';
+import GuruMatchCard from './GuruMatchCard';
+import DasaSandhiMatchCard from './DasaSandhiMatchCard';
+import MatchingNakshatrasCard from './MatchingNakshatrasCard';
+import PaavasamyamMatchCard from './PaavasamyamMatchCard';
+import VainasigamMatchCard from './VainasigamMatchCard';
 
 const SOUTH_CELLS = [
   { row: 0, col: 0, rasi: 11, en: 'Pis', ta: 'மீனம்' },
@@ -185,12 +182,6 @@ function StatusPill({ status, isTa }) {
     </span>
   );
 }
-
-const ReportLoader = () => (
-  <div className="py-8 text-center text-xs font-bold text-rose-700 dark:text-amber-300 flex items-center justify-center gap-2">
-    <Sparkles className="w-4 h-4 animate-spin" /> Loading Vedic analysis...
-  </div>
-);
 
 export default function MatrimonyFullComparisonModal({
   isOpen,
@@ -918,17 +909,15 @@ export default function MatrimonyFullComparisonModal({
                     })}
                   </div>
 
-                  <Suspense fallback={<ReportLoader />}>
-                    {reportSection === 'all' ? (
-                      <div className="space-y-4">
-                        {DEEP_REPORTS.map((r) => (
-                          <div key={r.id}>{renderDeepReportCard(r.id)}</div>
-                        ))}
-                      </div>
-                    ) : (
-                      renderDeepReportCard(reportSection)
-                    )}
-                  </Suspense>
+                  {reportSection === 'all' ? (
+                    <div className="space-y-4">
+                      {DEEP_REPORTS.map((r) => (
+                        <div key={r.id}>{renderDeepReportCard(r.id)}</div>
+                      ))}
+                    </div>
+                  ) : (
+                    renderDeepReportCard(reportSection)
+                  )}
                 </div>
               )}
 

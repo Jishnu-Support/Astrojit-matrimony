@@ -13,7 +13,6 @@ import DawnSkyBackdrop from './components/DawnSkyBackdrop';
 import { API } from './api';
 import { isChunkLoadError, triggerStaleChunkReload, lazyWithRetry } from './utils/lazyWithRetry';
 import { PageLoader } from './components/ModuleLoader';
-import { startIdleModulePrefetch } from './utils/modulePrefetch';
 
 const loadRegister = () => import('./pages/Register');
 const loadClientDashboard = () => import('./pages/ClientDashboard');
@@ -21,7 +20,6 @@ const loadAstrologerDashboard = () => import('./pages/AstrologerDashboard');
 const loadVendorDashboard = () => import('./pages/VendorDashboard');
 const loadCompanyDashboard = () => import('./pages/CompanyDashboard');
 const loadAstroJitMatrimonyPage = () => import('./pages/AstroJitMatrimonyPage');
-const loadDailyPanchangam = () => import('./components/DailyPanchangam');
 
 const Register = lazyWithRetry(loadRegister);
 const ClientDashboard = lazyWithRetry(loadClientDashboard);
@@ -52,16 +50,14 @@ function AppContent() {
     else setActiveModule('panchangam');
   }, [role]);
 
-  // Preload the active role dashboard + default tab in parallel with auth verification so
-  // authenticated users skip sequential LOADING... -> Loading module... waterfalls.
+  // Preload the active role dashboard in parallel with auth verification so
+  // authenticated users open their dashboard immediately.
   useEffect(() => {
     if (!role) return;
     if (role === 'astrologer') {
       loadAstrologerDashboard().catch(() => {});
-      loadDailyPanchangam().catch(() => {});
     } else if (role === 'client') {
       loadClientDashboard().catch(() => {});
-      loadDailyPanchangam().catch(() => {});
     } else if (role === 'company') {
       loadCompanyDashboard().catch(() => {});
     } else if (role === 'vendor') {
@@ -73,12 +69,6 @@ function AppContent() {
     return window.location.hash.includes('matrimony') ? 'matrimony' : 'astrology';
   });
   const [matrimonyPublicEnabled, setMatrimonyPublicEnabled] = useState(false);
-
-  // Gently warm top sidebar modules in idle time once authenticated so switching tabs is instantaneous
-  useEffect(() => {
-    if (!user || !role) return;
-    startIdleModulePrefetch(role);
-  }, [user?.id, role]);
 
   // Reset auth view to login whenever the user logs out (manual or auto session timeout)
   useEffect(() => {
