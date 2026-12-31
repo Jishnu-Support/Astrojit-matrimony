@@ -12072,6 +12072,463 @@ function setNoStoreHeaders(res) {
 }
 
 // Lightweight build-version endpoint so open tabs & PWA shortcuts detect new deploys cleanly
+// --------------------------------------------------------------------------
+// WEBSITE ASTROLOGER FEEDBACK ABOUT ASTROJIT PLATFORM (COMMENTS / VIDEO / AUDIO)
+// Each entry carries Astrologer Profile Photo, Name, Studio/Title, Definable Bio,
+// Star Rating (1-5), and Feedback (Comment, Video, or Audio).
+// Editable by BOTH Company Admins & Super Admins (`requireCompanyAccess`)
+// --------------------------------------------------------------------------
+const WEBSITE_MEDIA_DIR = path.join(__dirname, 'uploads', 'website_media');
+if (!fs.existsSync(WEBSITE_MEDIA_DIR)) {
+  fs.mkdirSync(WEBSITE_MEDIA_DIR, { recursive: true });
+}
+
+function ensureAstrologerPlatformFeedbackData(db) {
+  if (!Array.isArray(db.astrologerPlatformFeedback)) db.astrologerPlatformFeedback = [];
+  if (!db.websiteMediaBlobs || typeof db.websiteMediaBlobs !== 'object' || Array.isArray(db.websiteMediaBlobs)) {
+    db.websiteMediaBlobs = {};
+  }
+  return {
+    items: db.astrologerPlatformFeedback,
+    mediaBlobs: db.websiteMediaBlobs,
+  };
+}
+
+function sanitizeStringList(val, maxItems = 12, maxLen = 60) {
+  const arr = Array.isArray(val)
+    ? val
+    : typeof val === 'string'
+    ? val.split(',')
+    : [];
+  return Array.from(
+    new Set(
+      arr
+        .map((s) => String(s || '').trim().slice(0, maxLen))
+        .filter(Boolean)
+    )
+  ).slice(0, maxItems);
+}
+
+function sanitizeRating(val, fallback = 5) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.min(5, Math.max(1, n)) * 10) / 10;
+}
+
+function sanitizeShowcaseMediaUrl(val, maxLen = 2000000) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (s.startsWith('data:image/') || s.startsWith('data:audio/')) {
+    return s.length <= maxLen ? s : '';
+  }
+  if (s.startsWith('/api/') || s.startsWith('https://') || s.startsWith('http://')) {
+    return s.slice(0, 2000);
+  }
+  return '';
+}
+
+function buildAstrologerFeedbackResponse(itemsList, { publicOnly = false } = {}) {
+  const filtered = (publicOnly
+    ? itemsList.filter((item) => item && item.published !== false)
+    : [...itemsList]
+  ).sort((a, b) => {
+    const featDiff = (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
+    if (featDiff !== 0) return featDiff;
+    const ordDiff = (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0);
+    if (ordDiff !== 0) return ordDiff;
+    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+  });
+
+  const commentCount = filtered.filter((f) => f.mediaType === 'comment').length;
+  const videoCount = filtered.filter((f) => f.mediaType === 'video').length;
+  const audioCount = filtered.filter((f) => f.mediaType === 'audio').length;
+  const averageRating =
+    filtered.length > 0
+      ? Math.round(
+          (filtered.reduce((acc, f) => acc + sanitizeRating(f.rating, 5), 0) / filtered.length) * 10
+        ) / 10
+      : 5.0;
+
+  return {
+    feedback: filtered,
+    summary: {
+      total: filtered.length,
+      commentCount,
+      videoCount,
+      audioCount,
+      averageRating,
+    },
+  };
+}
+
+// Public read endpoint for Astrologer Feedback About Astrojit (no login required)
+app.get('/api/public/astrologer-feedback', (req, res) => {
+  try {
+    const db = readDb();
+    const { items } = ensureAstrologerPlatformFeedbackData(db);
+    return res.json(buildAstrologerFeedbackResponse(items, { publicOnly: true }));
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to load astrologer feedback: ' + err.message });
+  }
+});
+
+// Public streaming endpoint for uploaded Website Feedback Videos & Audios (supports HTTP 206 seeking + DB fallback)
+app.get('/api/public/website-media/:filename', (req, res) => {
+  try {
+    const safeName = path.basename(req.params.filename || '');
+    if (!safeName || safeName.includes('..')) {
+      return res.status(400).json({ error: 'Invalid media filename' });
+    }
+    const ext = path.extname(safeName).toLowerCase();
+    const MIME_MAP = {
+      '.mp4': 'video/mp4',
+      '.webm': 'video/webm',
+      '.mov': 'video/quicktime',
+      '.m4v': 'video/mp4',
+      '.ogv': 'video/ogg',
+      '.mp3': 'audio/mpeg',
+      '.wav': 'audio/wav',
+      '.m4a': 'audio/mp4',
+      '.aac': 'audio/aac',
+      '.ogg': 'audio/ogg',
+      '.opus': 'audio/ogg',
+    };
+    const filePath = path.join(WEBSITE_MEDIA_DIR, safeName);
+    const range = req.headers.range;
+
+    if (fs.existsSync(filePath)) {
+      const stat = fs.statSync(filePath);
+      const fileSize = stat.size;
+      const mime = MIME_MAP[ext] || 'application/octet-stream';
+      if (range) {
+        const parts = range.replace(/bytes=/, '').split('-');
+        const start = parseInt(parts[0], 10);
+        const end = parts[1] ? Math.min(parseInt(parts[1], 10), fileSize - 1) : fileSize - 1;
+        if (!Number.isFinite(start) || start < 0 || start >= fileSize) {
+          return res.status(416).send('Requested range not satisfiable');
+        }
+        res.writeHead(206, {
+          'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': end - start + 1,
+          'Content-Type': mime,
+          'Cache-Control': 'public, max-age=604800',
+        });
+        return fs.createReadStream(filePath, { start, end }).pipe(res);
+      }
+      res.writeHead(200, {
+        'Content-Length': fileSize,
+        'Content-Type': mime,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'public, max-age=604800',
+      });
+      return fs.createReadStream(filePath).pipe(res);
+    }
+
+    // Fallback to DB blob (survives Render ephemeral disk resets for audio & compact clips!)
+    const db = readDb();
+    const { mediaBlobs } = ensureAstrologerPlatformFeedbackData(db);
+    const entry = mediaBlobs[safeName];
+    if (!entry || !entry.base64) {
+      return res.status(404).json({ error: 'Media file not found' });
+    }
+    const buf = Buffer.from(entry.base64, 'base64');
+    const mime = entry.mimeType || MIME_MAP[ext] || 'application/octet-stream';
+    const fileSize = buf.length;
+    if (range) {
+      const parts = range.replace(/bytes=/, '').split('-');
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? Math.min(parseInt(parts[1], 10), fileSize - 1) : fileSize - 1;
+      if (!Number.isFinite(start) || start < 0 || start >= fileSize) {
+        return res.status(416).send('Requested range not satisfiable');
+      }
+      res.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': end - start + 1,
+        'Content-Type': mime,
+        'Cache-Control': 'public, max-age=604800',
+      });
+      return res.end(buf.subarray(start, end + 1));
+    }
+    res.writeHead(200, {
+      'Content-Length': fileSize,
+      'Content-Type': mime,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'public, max-age=604800',
+    });
+    return res.end(buf);
+  } catch {
+    return res.status(500).json({ error: 'Failed to stream media file' });
+  }
+});
+
+// Admin & Super Admin: Upload Video or Audio file for Website Feedback
+app.post(
+  '/api/company/website-media/upload',
+  authenticate,
+  express.raw({ type: ['video/*', 'audio/*', 'application/octet-stream'], limit: '100mb' }),
+  (req, res) => {
+    const authCtx = requireCompanyAccess(req, res);
+    if (!authCtx) return;
+    try {
+      const { db } = authCtx;
+      const buf = req.body;
+      if (!Buffer.isBuffer(buf) || buf.length === 0) {
+        return res.status(400).json({ error: 'Empty media file' });
+      }
+      const origName = decodeURIComponent(String(req.headers['x-filename'] || 'media.mp4')).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const reqKind = String(req.headers['x-media-kind'] || '').toLowerCase();
+      const contentType = String(req.headers['content-type'] || '').toLowerCase();
+      const ext = path.extname(origName).toLowerCase();
+
+      const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus']);
+      const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.m4v', '.ogv']);
+      const isAudio = reqKind === 'audio' || contentType.startsWith('audio/') || AUDIO_EXTS.has(ext);
+      const safeExt = isAudio
+        ? (AUDIO_EXTS.has(ext) || ext === '.webm' ? ext : '.mp3')
+        : (VIDEO_EXTS.has(ext) ? ext : '.mp4');
+
+      const storedName = `wm_${isAudio ? 'aud' : 'vid'}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}${safeExt}`;
+      fs.writeFileSync(path.join(WEBSITE_MEDIA_DIR, storedName), buf);
+
+      // Persist clips <= 3 MB directly inside DB too so audio/short clips survive Render redeploys!
+      const persistedInDb = buf.length <= 3 * 1024 * 1024;
+      if (persistedInDb) {
+        const { mediaBlobs } = ensureAstrologerPlatformFeedbackData(db);
+        mediaBlobs[storedName] = {
+          mimeType: contentType && contentType !== 'application/octet-stream'
+            ? contentType
+            : (isAudio ? 'audio/mpeg' : 'video/mp4'),
+          sizeBytes: buf.length,
+          base64: buf.toString('base64'),
+          uploadedAt: new Date().toISOString(),
+        };
+        writeDb(db);
+      }
+
+      return res.status(201).json({
+        mediaUrl: `/api/public/website-media/${storedName}`,
+        filename: storedName,
+        kind: isAudio ? 'audio' : 'video',
+        sizeBytes: buf.length,
+        persistedInDb,
+      });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to upload media: ' + err.message });
+    }
+  }
+);
+
+// Admin & Super Admin: Fetch all Astrologer Feedback items + Registered Astrologers picker list
+app.get('/api/company/astrologer-feedback', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  try {
+    const { db } = authCtx;
+    const { items } = ensureAstrologerPlatformFeedbackData(db);
+    const resp = buildAstrologerFeedbackResponse(items, { publicOnly: false });
+    const registeredAstrologers = (db.astrologers || []).map((a) => ({
+      id: a.id,
+      name: a.name || '',
+      mobile: a.mobile || '',
+      city: a.city || '',
+      state: a.state || '',
+      experience: a.experience || '',
+      languages: Array.isArray(a.languages) ? a.languages : sanitizeStringList(a.languages),
+      specializations: Array.isArray(a.specializations) ? a.specializations : sanitizeStringList(a.specializations),
+      bio: a.bio || '',
+      rating: a.rating || 5.0,
+      logoUrl: a.logoUrl || '',
+      verified: a.verified !== false,
+    }));
+    return res.json({
+      ...resp,
+      registeredAstrologers,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to load astrologer feedback manager: ' + err.message });
+  }
+});
+
+// Admin & Super Admin: Create Astrologer Feedback About Platform (Comment / Video / Audio + Astrologer Profile)
+app.post('/api/company/astrologer-feedback', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    const { items } = ensureAstrologerPlatformFeedbackData(db);
+    const b = req.body || {};
+    const mediaType = ['comment', 'video', 'audio'].includes(String(b.mediaType || '').toLowerCase())
+      ? String(b.mediaType).toLowerCase()
+      : 'comment';
+    const astrologerName = String(b.astrologerName || '').trim().slice(0, 120);
+    if (!astrologerName) return res.status(400).json({ error: 'Astrologer name is required.' });
+
+    const feedbackEn = String(b.feedbackEn || '').trim().slice(0, 1500);
+    const feedbackTa = String(b.feedbackTa || '').trim().slice(0, 1500);
+    const mediaUrl = sanitizeShowcaseMediaUrl(b.mediaUrl, 4000000);
+    if (mediaType === 'comment' && !feedbackEn && !feedbackTa) {
+      return res.status(400).json({ error: 'Please enter the astrologer feedback comment.' });
+    }
+    if ((mediaType === 'video' || mediaType === 'audio') && !mediaUrl) {
+      return res.status(400).json({ error: `Please upload a ${mediaType} file or paste a valid ${mediaType} URL.` });
+    }
+
+    const now = new Date().toISOString();
+    const record = {
+      id: `af-${uuidv4().slice(0, 8)}`,
+      linkedAstrologerId: b.linkedAstrologerId ? String(b.linkedAstrologerId).trim() : null,
+      astrologerName,
+      astrologerNameTa: String(b.astrologerNameTa || '').trim().slice(0, 120),
+      studioTitle: String(b.studioTitle || '').trim().slice(0, 140),
+      studioTitleTa: String(b.studioTitleTa || '').trim().slice(0, 140),
+      photoUrl: sanitizeShowcaseMediaUrl(b.photoUrl, 1500000),
+      astrologerBioEn: String(b.astrologerBioEn || '').trim().slice(0, 1200),
+      astrologerBioTa: String(b.astrologerBioTa || '').trim().slice(0, 1200),
+      experience: String(b.experience || '').trim().slice(0, 60),
+      city: String(b.city || '').trim().slice(0, 100),
+      languages: sanitizeStringList(b.languages, 8, 40),
+      specializations: sanitizeStringList(b.specializations, 10, 60),
+      verified: b.verified !== false,
+      rating: sanitizeRating(b.rating, 5),
+      mediaType,
+      feedbackEn,
+      feedbackTa,
+      mediaUrl,
+      thumbnailUrl: sanitizeShowcaseMediaUrl(b.thumbnailUrl, 1000000),
+      durationLabel: String(b.durationLabel || '').trim().slice(0, 20),
+      featured: Boolean(b.featured),
+      published: b.published !== false,
+      sortOrder: Number.isFinite(Number(b.sortOrder)) ? Number(b.sortOrder) : items.length,
+      createdAt: now,
+      updatedAt: now,
+      updatedBy: admin.name || admin.username || 'Admin',
+    };
+
+    items.unshift(record);
+    logActivity({
+      actorId: admin.id,
+      actorName: admin.name || admin.username || 'Admin',
+      actorRole: 'company',
+      action: 'astrologer_platform_feedback_created',
+      module: 'astrologer_feedback',
+      severity: 'success',
+      targetId: record.id,
+      summary: `${admin.adminLevel === 'admin' ? 'Admin' : 'Super Admin'} added astrologer ${mediaType} feedback from "${record.astrologerName}" (${record.rating}★)`,
+    }, db);
+    writeDb(db);
+    return res.status(201).json({ success: true, item: record });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to create astrologer feedback: ' + err.message });
+  }
+});
+
+// Admin & Super Admin: Update Astrologer Feedback About Platform
+app.put('/api/company/astrologer-feedback/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    const { items } = ensureAstrologerPlatformFeedbackData(db);
+    const idx = items.findIndex((f) => f.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Astrologer feedback item not found.' });
+
+    const curr = items[idx];
+    const b = req.body || {};
+    const mediaType = b.mediaType !== undefined && ['comment', 'video', 'audio'].includes(String(b.mediaType).toLowerCase())
+      ? String(b.mediaType).toLowerCase()
+      : curr.mediaType;
+    const astrologerName = b.astrologerName !== undefined ? String(b.astrologerName || '').trim().slice(0, 120) : curr.astrologerName;
+    if (!astrologerName) return res.status(400).json({ error: 'Astrologer name is required.' });
+
+    const updated = {
+      ...curr,
+      linkedAstrologerId: b.linkedAstrologerId !== undefined ? (b.linkedAstrologerId ? String(b.linkedAstrologerId).trim() : null) : curr.linkedAstrologerId,
+      astrologerName,
+      astrologerNameTa: b.astrologerNameTa !== undefined ? String(b.astrologerNameTa || '').trim().slice(0, 120) : curr.astrologerNameTa,
+      studioTitle: b.studioTitle !== undefined ? String(b.studioTitle || '').trim().slice(0, 140) : curr.studioTitle,
+      studioTitleTa: b.studioTitleTa !== undefined ? String(b.studioTitleTa || '').trim().slice(0, 140) : curr.studioTitleTa,
+      photoUrl: b.photoUrl !== undefined ? sanitizeShowcaseMediaUrl(b.photoUrl, 1500000) : curr.photoUrl,
+      astrologerBioEn: b.astrologerBioEn !== undefined ? String(b.astrologerBioEn || '').trim().slice(0, 1200) : curr.astrologerBioEn,
+      astrologerBioTa: b.astrologerBioTa !== undefined ? String(b.astrologerBioTa || '').trim().slice(0, 1200) : curr.astrologerBioTa,
+      experience: b.experience !== undefined ? String(b.experience || '').trim().slice(0, 60) : curr.experience,
+      city: b.city !== undefined ? String(b.city || '').trim().slice(0, 100) : curr.city,
+      languages: b.languages !== undefined ? sanitizeStringList(b.languages, 8, 40) : curr.languages,
+      specializations: b.specializations !== undefined ? sanitizeStringList(b.specializations, 10, 60) : curr.specializations,
+      verified: b.verified !== undefined ? Boolean(b.verified) : curr.verified,
+      rating: b.rating !== undefined ? sanitizeRating(b.rating, curr.rating || 5) : curr.rating,
+      mediaType,
+      feedbackEn: b.feedbackEn !== undefined ? String(b.feedbackEn || '').trim().slice(0, 1500) : curr.feedbackEn,
+      feedbackTa: b.feedbackTa !== undefined ? String(b.feedbackTa || '').trim().slice(0, 1500) : curr.feedbackTa,
+      mediaUrl: b.mediaUrl !== undefined ? sanitizeShowcaseMediaUrl(b.mediaUrl, 4000000) : curr.mediaUrl,
+      thumbnailUrl: b.thumbnailUrl !== undefined ? sanitizeShowcaseMediaUrl(b.thumbnailUrl, 1000000) : curr.thumbnailUrl,
+      durationLabel: b.durationLabel !== undefined ? String(b.durationLabel || '').trim().slice(0, 20) : curr.durationLabel,
+      featured: b.featured !== undefined ? Boolean(b.featured) : curr.featured,
+      published: b.published !== undefined ? Boolean(b.published) : curr.published,
+      sortOrder: b.sortOrder !== undefined && Number.isFinite(Number(b.sortOrder)) ? Number(b.sortOrder) : curr.sortOrder,
+      updatedAt: new Date().toISOString(),
+      updatedBy: admin.name || admin.username || 'Admin',
+    };
+
+    items[idx] = updated;
+    logActivity({
+      actorId: admin.id,
+      actorName: admin.name || admin.username || 'Admin',
+      actorRole: 'company',
+      action: 'astrologer_platform_feedback_updated',
+      module: 'astrologer_feedback',
+      severity: 'info',
+      targetId: updated.id,
+      summary: `${admin.adminLevel === 'admin' ? 'Admin' : 'Super Admin'} updated astrologer ${updated.mediaType} feedback from "${updated.astrologerName}"`,
+    }, db);
+    writeDb(db);
+    return res.json({ success: true, item: updated });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to update astrologer feedback: ' + err.message });
+  }
+});
+
+// Admin & Super Admin: Delete Astrologer Feedback About Platform
+app.delete('/api/company/astrologer-feedback/:id', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res);
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    const { items, mediaBlobs } = ensureAstrologerPlatformFeedbackData(db);
+    const idx = items.findIndex((f) => f.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Astrologer feedback item not found.' });
+
+    const [removed] = items.splice(idx, 1);
+    if (removed.mediaUrl && removed.mediaUrl.startsWith('/api/public/website-media/')) {
+      const fname = path.basename(removed.mediaUrl);
+      const stillReferenced = items.some((f) => f.mediaUrl === removed.mediaUrl);
+      if (!stillReferenced) {
+        delete mediaBlobs[fname];
+        try {
+          const fp = path.join(WEBSITE_MEDIA_DIR, fname);
+          if (fs.existsSync(fp)) fs.unlinkSync(fp);
+        } catch {}
+      }
+    }
+
+    logActivity({
+      actorId: admin.id,
+      actorName: admin.name || admin.username || 'Admin',
+      actorRole: 'company',
+      action: 'astrologer_platform_feedback_deleted',
+      module: 'astrologer_feedback',
+      severity: 'warning',
+      targetId: removed.id,
+      summary: `${admin.adminLevel === 'admin' ? 'Admin' : 'Super Admin'} deleted astrologer ${removed.mediaType} feedback from "${removed.astrologerName}"`,
+    }, db);
+    writeDb(db);
+    return res.json({ success: true, message: 'Astrologer feedback removed.' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to delete astrologer feedback: ' + err.message });
+  }
+});
+
 app.get('/api/version', (req, res) => {
   setNoStoreHeaders(res);
   try {

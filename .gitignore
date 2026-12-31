@@ -29,6 +29,7 @@ __pycache__/
 *.pyc
 *.bak
 
-# Local runtime database storage
+# Local runtime database storage & uploaded media
 backend/data/*.json
+backend/uploads/website_media/
 

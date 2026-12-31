@@ -32,6 +32,7 @@ import AdManagerPanel from '../components/AdManagerPanel';
 import NumerologyView from '../components/NumerologyView';
 import SubscriptionPlansPanel from '../components/SubscriptionPlansPanel';
 import SubscriberCustomLimitsModal from '../components/SubscriberCustomLimitsModal';
+import AstrologerFeedbackManagerPanel from '../components/AstrologerFeedbackManagerPanel';
 import DailyPanchangam from '../components/DailyPanchangam';
 import DailyRasiPalanView from '../components/DailyRasiPalanView';
 import KundliMatchmaking from '../components/KundliMatchmaking';
@@ -944,6 +945,17 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
             <Heart className="w-3.5 h-3.5 text-rose-500" />
             <span>{tr('Matrimony Profiles', 'திருமண சுயவிவரங்கள்', 'ಮ್ಯಾಟ್ರಿಮೋನಿ ಪ್ರೊಫೈಲ್‌ಗಳು', 'वैवाहिक प्रोफाइल')} ({matrimonyProfiles.length})</span>
           </button>
+          <button
+            onClick={() => { setActiveTab('astrologer_feedback'); setSelectedClientMobile(null); }}
+            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'astrologer_feedback'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'bg-slate-100 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 hover:bg-slate-200 dark:hover:bg-stone-700'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+            <span>{tr('Astrologer Feedback', 'ஜோதிடர் கருத்துக்கள்')}</span>
+          </button>
         </div>
       </div>
 
@@ -1288,6 +1300,9 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
 
           {/* TAB: USER FEEDBACK INBOX */}
           {activeTab === 'feedback' && <FeedbackDesk />}
+
+          {/* TAB: ASTROLOGER FEEDBACK ABOUT ASTROJIT PLATFORM (ADMIN & SUPER ADMIN) */}
+          {activeTab === 'astrologer_feedback' && <AstrologerFeedbackManagerPanel />}
 
           {/* TAB: PORTAL ACTIVITY LOGS */}
           {activeTab === 'activity_logs' && <ActivityLogsPanel />}

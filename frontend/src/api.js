@@ -572,4 +572,27 @@ export const API = {
   createFestivalGreeting: (data) => apiRequest('/company/festival-greetings', 'POST', data),
   updateFestivalGreeting: (id, data) => apiRequest(`/company/festival-greetings/${id}`, 'PUT', data),
   deleteFestivalGreeting: (id) => apiRequest(`/company/festival-greetings/${id}`, 'DELETE'),
+
+  // Public Website: Astrologer Feedback About Astrojit Platform (Comments / Video / Audio + Astrologer Profile)
+  getPublicAstrologerFeedback: () => apiRequest('/public/astrologer-feedback', 'GET'),
+  getCompanyAstrologerFeedback: () => apiRequest('/company/astrologer-feedback', 'GET'),
+  createAstrologerFeedback: (data) => apiRequest('/company/astrologer-feedback', 'POST', data),
+  updateAstrologerFeedback: (id, data) => apiRequest(`/company/astrologer-feedback/${encodeURIComponent(id)}`, 'PUT', data),
+  deleteAstrologerFeedback: (id) => apiRequest(`/company/astrologer-feedback/${encodeURIComponent(id)}`, 'DELETE'),
+  uploadWebsiteFeedbackMedia: async (file, kind = 'video') => {
+    const token = localStorage.getItem('astrojit_token');
+    const res = await fetch(`${API_BASE}/company/website-media/upload`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || (kind === 'audio' ? 'audio/mpeg' : 'video/mp4'),
+        'X-Filename': encodeURIComponent(file.name || (kind === 'audio' ? 'feedback.mp3' : 'feedback.mp4')),
+        'X-Media-Kind': kind,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: file,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Media upload failed');
+    return data;
+  },
 };

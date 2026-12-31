@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import FestivalGreetingBanner from '../components/FestivalGreetingBanner';
+import PublicAstrologerFeedbackSection from '../components/PublicAstrologerFeedbackSection';
 import {
   User,
   Compass,
@@ -42,7 +43,13 @@ import {
   TrendingUp,
   Star,
   CreditCard,
-  Crown
+  Crown,
+  Building2,
+  GraduationCap,
+  Home,
+  Ruler,
+  HeartHandshake,
+  Landmark
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
@@ -382,15 +389,15 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
     astrologer: {
       badge: tr('Astrologer Workspace', 'ஜோதிடர் பணித்தளம்'),
       summary: tr(
-        'Generate custom-branded 1-Page & booklet horoscopes, dual-client matchmaking, Sarvamuhurtha sheets, client CRM & Google Meet consultations.',
-        'உங்கள் பெயருடன் 1-பக்க & முழு ஜாதக அச்சு, திருமணப் பொருத்தம், சர்வமுகூர்த்த பஞ்சாங்கம், வாடிக்கையாளர் வரலாறு & Google Meet ஆலோசனைகள்.'
+        'Generate custom-branded D1–D60 horoscopes, 14-section matchmaking, 5 Life Guidances (Career, Business, Finance, Education, Marriage), 2D/3D Vastu & House Construction Yogam, Sarvamuhurtha, client CRM & Google Meet.',
+        'உங்கள் பெயருடன் D1–D60 ஜாதக அச்சு, 14-பிரிவு திருமணப் பொருத்தம், 5 வாழ்க்கை வழிகாட்டுதல்கள், 2D/3D வாஸ்து & வீடு கட்டும் யோகம், சர்வமுகூர்த்தம் & Google Meet ஆலோசனைகள்.'
       ),
     },
     client: {
       badge: tr('Client & Family Portal', 'வாடிக்கையாளர் தளம்'),
       summary: tr(
-        'Access instant Thirukanitha horoscopes, 10 Porutham matchmaking, daily panchangam, baby naming, matrimony & live astrologer consultations.',
-        'துல்லியமான திருக்கணித ஜாதகம், 10 பொருத்தம், தினசரி பஞ்சாங்கம், குழந்தை பெயர் சூட்டல், திருமண தகவல் & ஜோதிட ஆலோசனைகள்.'
+        'Access Thirukanitha horoscopes (D1–D60), 14-section matchmaking, 5 Life Guidances, Vastu & House Construction Yogam, Mana Adi, Daily Panchangam & Rasi Palan, Astro-Numerology & live astrologer consultations.',
+        'திருக்கணித D1–D60 ஜாதகம், 14-பிரிவு திருமணப் பொருத்தம், 5 வழிகாட்டுதல்கள், வாஸ்து & வீடு கட்டும் யோகம், மனையடி, தினசரி பஞ்சாங்கம், ராசி பலன் & எண் கணிதம்.'
       ),
     },
     vendor: {
@@ -412,38 +419,38 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   const heroHighlights = [
     {
       icon: Sun,
-      title: tr('Daily Panchangam', 'தினசரி பஞ்சாங்கம்'),
-      desc: tr('Sankalpam, Gocharam, Hora, Gowri & Nalla Neram', 'சங்கல்பம், கோச்சாரம், ஹோரை, கௌரி & நல்ல நேரம்'),
+      title: tr('Daily Panchangam & Rasi Palan', 'தினசரி பஞ்சாங்கம் & ராசி பலன்'),
+      desc: tr('Sankalpam, 12-Rasi Palan, Gocharam, Hora & Nalla Neram', 'சங்கல்பம், 12 ராசி பலன், கோச்சாரம், ஹோரை & நல்ல நேரம்'),
       accent: 'text-amber-700 dark:text-amber-400 bg-amber-100/80 dark:bg-amber-900/40',
     },
     {
       icon: Compass,
-      title: tr('Thirukanitha Horoscope', 'திருக்கணித ஜாதகம்'),
-      desc: tr('Rasi, Navamsa, Dasha, 1-Page & Booklet A4 Print', 'ராசி, நவாம்சம், தசா-புக்தி & 1-பக்க அச்சு'),
+      title: tr('Thirukanitha Horoscope (D1–D60)', 'திருக்கணித ஜாதகம் (D1–D60)'),
+      desc: tr('16 Shodashavarga, South/North Charts, Yogas & A4 Print', '16 வர்க்கம், தென்/வட இந்திய கட்டம், யோகம் & A4 அச்சு'),
       accent: 'text-orange-700 dark:text-orange-400 bg-orange-100/80 dark:bg-orange-900/40',
     },
     {
       icon: Heart,
-      title: tr('Marriage Matchmaking', 'திருமணப் பொருத்தம்'),
-      desc: tr('10 Porutham, 36 Gunas, Rajju & Chevvai Dosha', '10 பொருத்தம், 36 குணம், ரஜ்ஜு & செவ்வாய் தோஷம்'),
+      title: tr('Marriage Matchmaking (14 Sections)', 'திருமணப் பொருத்தம் (14 பிரிவுகள்)'),
+      desc: tr('10 Porutham, 36 Gunas, Paavasamyam, Puthrasthanam & Doshas', '10 பொருத்தம், 36 குணம், பாவசாம்யம் & தோஷ ஆய்வு'),
       accent: 'text-rose-700 dark:text-rose-400 bg-rose-100/80 dark:bg-rose-900/40',
     },
     {
-      icon: Calendar,
-      title: tr('Panchangam – Muhurtham', 'பஞ்சாங்கம் – முகூர்த்தம்'),
-      desc: tr('Sarvamuhurtha (Pg 118–121) & Pushkara Navamsam', 'சர்வமுகூர்த்த விதிகள் & புஷ்கர நவாம்சம்'),
+      icon: Landmark,
+      title: tr('5 Life Guidances', '5 வாழ்க்கை வழிகாட்டுதல்கள்'),
+      desc: tr('Career, Business, Finance/Shares, Education & Marriage', 'தொழில், வியாபாரம், நிதி/முதலீடு, கல்வி & திருமணம்'),
       accent: 'text-indigo-700 dark:text-indigo-400 bg-indigo-100/80 dark:bg-indigo-900/40',
     },
     {
-      icon: Activity,
-      title: tr('Medical Astrology', 'மருத்துவ ஜோதிடம்'),
-      desc: tr('Dosha Analysis, Organ Health & Dasha Remedies', 'தோஷ பகுப்பாய்வு, ஆரோக்கியம் & பரிகாரங்கள்'),
+      icon: Home,
+      title: tr('Vastu 2D/3D & Mana Adi', 'வாஸ்து 2D/3D & மனையடி'),
+      desc: tr('Interactive CAD, 3D View, Construction Yogam & Aayadi', '2D/3D வரைபடம், வீடு கட்டும் யோகம் & மனையடி கணிதம்'),
       accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-100/80 dark:bg-emerald-900/40',
     },
     {
-      icon: Video,
-      title: tr('Google Meet Consultations', 'நேரடி வீடியோ ஆலோசனை'),
-      desc: tr('Seamless In-Portal Video Appointments & History', 'தளத்திற்குள் Google Meet ஆலோசனை & பதிவுகள்'),
+      icon: Activity,
+      title: tr('Medical, Prasannam & Numerology', 'மருத்துவம், பிரசன்னம் & எண் கணிதம்'),
+      desc: tr('Health Prakriti, Jamakol, Astro-Numerology & Baby Naming', 'மருத்துவ ஜோதிடம், ஜாமக்கோள், எண் கணிதம் & குழந்தை பெயர்'),
       accent: 'text-sky-700 dark:text-sky-400 bg-sky-100/80 dark:bg-sky-900/40',
     },
   ];
@@ -451,6 +458,8 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
   const moduleCategories = [
     { id: 'all', label: tr('All Platform Features', 'அனைத்து தள அம்சங்கள்') },
     { id: 'astrology', label: tr('Astrology & Matchmaking', 'ஜாதகம் & பொருத்தம்') },
+    { id: 'guidances', label: tr('5 Life Guidances', '5 வாழ்க்கை வழிகாட்டுதல்கள்') },
+    { id: 'vastu', label: tr('Vastu & Mana Adi', 'வாஸ்து & மனையடி') },
     { id: 'panchangam', label: tr('Panchangam & Muhurtham', 'பஞ்சாங்கம் & முகூர்த்தம்') },
     { id: 'numerology', label: tr('Numerology & Naming', 'எண் கணிதம் & பெயர்') },
     { id: 'platform', label: tr('Consultations, Print & CRM', 'ஆலோசனை & அச்சு') },
@@ -466,20 +475,84 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
       color: 'from-amber-500 to-orange-600',
     },
     {
+      icon: Star,
+      category: 'panchangam',
+      tag: tr('Rasi Palan', 'ராசி பலன்'),
+      title: tr('Daily Rasi Palan (12 Rasis)', 'தினசரி ராசி பலன் (12 ராசிகள்)'),
+      desc: tr('Live Chandra Bala daily predictions for all 12 Rasis with lucky color, number, direction, WhatsApp broadcast & A4 printable sheet.', '12 ராசிகளுக்குமான தினசரி சந்திர பலம், அதிர்ஷ்ட நிறம்-எண்-திசை, WhatsApp பகிர்வு & A4 அச்சு அட்டை.'),
+      color: 'from-yellow-500 to-orange-600',
+    },
+    {
       icon: Compass,
       category: 'astrology',
       tag: tr('Horoscope', 'ஜாதகம்'),
-      title: tr('Complete Vedic Horoscope', 'முழுமையான வேத ஜாதகம்'),
-      desc: tr('Vedic Rasi & Navamsa charts, Vimshottari Mahadasha-Bhukti, Ashtakavarga, Bhava predictions, 1-Page custom header & binding-margin booklet print.', 'ராசி-நவாம்ச கட்டங்கள், விம்சோத்தரி தசா-புக்தி, அஷ்டகவர்க்கம், 1-பக்க & முழு புத்தக அச்சு வசதி.'),
+      title: tr('Complete Vedic Horoscope (D1–D60)', 'முழுமையான வேத ஜாதகம் (D1–D60)'),
+      desc: tr('All 16 Shodashavarga charts (D1–D60) in South & North Indian styles, Vimshottari Dasha–Bhukti, Shadbala, Sripati Bhava, Ashtakavarga, 16 Jathaga Yogas, Varsha Palan (Tajika Annual), Horoscope Numerology (Sec 18), Pariharam & Temple Guide with 1-Page & Booklet A4 print.', 'தென் & வட இந்திய முறைகளில் 16 ஷோடசவர்க்க கட்டங்கள் (D1–D60), தசா-புக்தி, ஷட்பலம், ஸ்ரீபதி பாவம், அஷ்டகவர்க்கம், 16 யோகங்கள், வருஷ பலன், பிரிவு-18 எண் கணிதம், பரிகாரம் & 1-பக்க/புத்தக A4 அச்சு.'),
       color: 'from-orange-500 to-amber-700',
     },
     {
       icon: Heart,
       category: 'astrology',
       tag: tr('Matchmaking', 'பொருத்தம்'),
-      title: tr('Marriage Matchmaking', 'திருமணப் பொருத்தம்'),
-      desc: tr('Classical Tamil 10 Porutham, 36-Guna Ashtakoota, Rajju Aroha/Avaroha, Chevvai & Rahu-Ketu Dosha, dual bride/groom client search & auto-save.', '10 பொருத்தம், 36 குண அஷ்டகூடம், ரஜ்ஜு, செவ்வாய்-ராகு தோஷம், இருவர் தேடல் & வாடிக்கையாளர் சேமிப்பு.'),
+      title: tr('Marriage Matchmaking (14 Sections)', 'திருமணப் பொருத்தம் (14 பிரிவுகள்)'),
+      desc: tr('14-section compatibility audit: Tamil 10 Porutham, 36-Guna Ashtakoota, Chevvai & Rahu–Ketu Dosha, Puthrasthanam (5H), Paksha, Mars–Venus, Shashtashtagam (6/8), Chandran, Guru Balam, Dasa Sandhi, Paavasamyam, Vainasigam (88th Pada) & 14-Section A4 Print.', 'தமிழ் 10 பொருத்தம், 36 குண அஷ்டகூடம், செவ்வாய் & ராகு–கேது தோஷம், புத்திரஸ்தானம் (5H), பக்ஷம், செவ்வாய்–சுக்கிரன், ஷஷ்டாஷ்டகம் (6/8), சந்திரன், குரு பலம், தசா சந்தி, பாவசாம்யம், வைநாசிகம் & 14-பிரிவு A4 அச்சு.'),
       color: 'from-rose-500 to-pink-600',
+    },
+    {
+      icon: Briefcase,
+      category: 'guidances',
+      tag: tr('Career • D10', 'தொழில் • D10'),
+      title: tr('Career Guidance (D10 Dasamsa)', 'தொழில் வழிகாட்டுதல் (D10 தசாம்சம்)'),
+      desc: tr('Government vs. Private vs. Foreign career suitability, D10 Dasamsa planetary strength, competitive exam readiness, role ranking & Dasha–Bhukti timing with A4 print.', 'அரசு, தனியார் & வெளிநாட்டு வேலை பொருத்தம், D10 தசாம்ச பலம், போட்டித் தேர்வு வாய்ப்பு & தசா-புக்தி கால கணிப்பு.'),
+      color: 'from-indigo-600 to-blue-700',
+    },
+    {
+      icon: Building2,
+      category: 'guidances',
+      tag: tr('Business', 'வியாபாரம்'),
+      title: tr('Business Guidance', 'வியாபார வழிகாட்டுதல்'),
+      desc: tr('Solo vs. Partnership vs. Corporate structure suitability, top business sectors, credit/debt & staff risk guardrails, D10 analysis & auspicious launch windows.', 'தனி உரிமை, கூட்டுத் தொழில் & நிறுவனப் பொருத்தம், சிறந்த துறைகள், கடன்/பணியாளர் எச்சரிக்கை & தொழில் தொடக்க காலம்.'),
+      color: 'from-amber-600 to-orange-700',
+    },
+    {
+      icon: Landmark,
+      category: 'guidances',
+      tag: tr('Finance • D2/D4', 'நிதி • D2/D4'),
+      title: tr('Finance & Investment Guidance (D2 & D4)', 'நிதி & முதலீட்டு வழிகாட்டுதல் (D2 & D4)'),
+      desc: tr('Share Market, Mutual Funds/SIP, Gold & Real Estate suitability using D2 Hora & D4 Chaturthamsa, balanced positive & risk analysis, 3-layer Dasha–Transit timing & IST market hours.', 'பங்குச் சந்தை, மியூச்சுவல் ஃபண்ட்/SIP, தங்கம் & ரியல் எஸ்டேட் பொருத்தம் (D2 ஹோரை & D4), சாதக-பாதக ஆய்வு, 3-அடுக்கு காலம் & A4 அச்சு.'),
+      color: 'from-emerald-600 to-teal-700',
+    },
+    {
+      icon: GraduationCap,
+      category: 'guidances',
+      tag: tr('Education • D24', 'கல்வி • D24'),
+      title: tr('Education Guidance (D24 Chaturvimsamsa)', 'கல்வி வழிகாட்டுதல் (D24 சதுர்விம்சாம்சம்)'),
+      desc: tr('Academic stream ranking (Medicine, Engineering, Law, Commerce, Arts & Abroad Higher Studies), D24 strength, concentration markers & exam peak periods.', 'மருத்துவம், பொறியியல், சட்டம், வணிகம் & வெளிநாட்டு உயர்கல்விப் பிரிவுத் தேர்வு, D24 பலம் & தேர்வு கால கணிப்பு.'),
+      color: 'from-sky-600 to-indigo-700',
+    },
+    {
+      icon: HeartHandshake,
+      category: 'guidances',
+      tag: tr('Marriage • D9', 'திருமணம் • D9'),
+      title: tr('Marriage Guidance (D9 & Biodata)', 'திருமண வழிகாட்டுதல் (D9 & பயோடேட்டா)'),
+      desc: tr('Marriage readiness & timing windows, Love vs. Arranged analysis, spouse nature & direction insights, dosha remedies & 1-click printable Marriage Biodata sheet.', 'திருமண காலம், காதல் vs ஏற்பாட்டுத் திருமணம், வாழ்க்கைத் துணை இயல்பு, தோஷ பரிகாரம் & 1-கிளிக் A4 திருமண பயோடேட்டா.'),
+      color: 'from-pink-600 to-rose-700',
+    },
+    {
+      icon: Home,
+      category: 'vastu',
+      tag: tr('Vastu 2D/3D', 'வாஸ்து 2D/3D'),
+      title: tr('Vastu Shastram (2D CAD, 3D & House Construction Yogam)', 'வாஸ்து சாஸ்திரம் (2D/3D & வீடு கட்டும் யோகம்)'),
+      desc: tr('Interactive multi-floor 2D CAD floor-plan designer, 3D walkthrough viewer, 16-zone audit, MEP BOQ, Horoscope House Construction Yogam (4H/D4), 12 Tamil Construction Months & real astronomical Bhoomi Puja / Griha Pravesam dates.', 'பல-தள 2D CAD வரைபடம், 3D பார்வை, 16-மண்டல வாஸ்து ஆய்வு, ஜாதக வீடு கட்டும் யோகம் (4H/D4), 12 தமிழ் கட்டுமான மாதங்கள் & பூமி பூஜை/கிரகப்பிரவேச முகூர்த்தம்.'),
+      color: 'from-amber-600 to-rose-700',
+    },
+    {
+      icon: Ruler,
+      category: 'vastu',
+      tag: tr('Mana Adi', 'மனையடி'),
+      title: tr('Mana Adi Shastram (Aayadi Calculator)', 'மனையடி சாஸ்திரம் (ஆயாதி கணிதம்)'),
+      desc: tr('Classical Tamil Manaiyadi auspicious feet reference table (6–100+ ft), 6-fold Aayadi Porutham (Aayam, Vyayam, Yoni, Nakshatra, Varam, Amsa) & printable A4 sheet.', 'பாரம்பரிய தமிழ் மனையடி சுப அடி அட்டவணை, 6-வகை ஆயாதி பொருத்தக் கணிப்பு (ஆயம், வ்யயம், யோனி, நட்சத்திரம்) & A4 அச்சு.'),
+      color: 'from-teal-600 to-emerald-700',
     },
     {
       icon: Calendar,
@@ -508,17 +581,17 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
     {
       icon: Hash,
       category: 'numerology',
-      tag: tr('Numerology', 'எண் கணிதம்'),
-      title: tr('Numerology (Chaldean & Pythagorean)', 'எண் கணிதம் (சால்டியன் & பிதாகரஸ்)'),
-      desc: tr('Dual-system name vibration, Destiny & Soul Urge numbers, lucky colors/days/gems, business name optimization & compatibility.', 'சால்டியன் & பிதாகரஸ் முறைகளில் பெயர் எண், விதி எண், அதிர்ஷ்ட நிறம்-நாள் & பெயர் திருத்தம்.'),
+      tag: tr('Astro-Numerology', 'எண் கணிதம்'),
+      title: tr('Astro-Numerology & Name Correction', 'ஜாதக எண் கணிதம் & பெயர் திருத்தம்'),
+      desc: tr('Chaldean & Pythagorean name vibration linked with DOB & Horoscope (D1), Mobile & House Number analysis, Partner Match, 9-Year Personal Forecast & unified Baby Naming.', 'பிறந்த தேதி & ஜாதகத்துடன் இணைந்த சால்டியன்/பிதாகரஸ் பெயர் திருத்தம், மொபைல் & வீட்டு எண், கூட்டாளர் பொருத்தம் & 9-ஆண்டு பலன்.'),
       color: 'from-cyan-500 to-blue-600',
     },
     {
       icon: Baby,
       category: 'numerology',
       tag: tr('Naming', 'பெயர் சூட்டல்'),
-      title: tr('Baby Naming (Nakshatra)', 'குழந்தை பெயர் சூட்டல்'),
-      desc: tr('Curated Tamil & Sanskrit baby names aligned with Janma Nakshatra Pada syllables, Rasi harmony & auspicious numerology totals.', 'ஜென்ம நட்சத்திர பாத எழுத்துகள் மற்றும் எண் கணித இணக்கத்துடன் அழகிய தமிழ் & வடமொழிப் பெயர்கள்.'),
+      title: tr('Baby Naming (Nakshatra & Horoscope)', 'குழந்தை பெயர் சூட்டல் (நட்சத்திரம் & ஜாதகம்)'),
+      desc: tr('Unified inside Numerology with strict DOB, birth time & Horoscope alignment — curated Tamil & Sanskrit names matched to Janma Nakshatra Pada & auspicious totals.', 'எண் கணிதத்துடன் இணைந்த குழந்தை பெயர் சூட்டல் — பிறந்த தேதி, நேரம், ஜாதகம் & நட்சத்திர பாத எழுத்துகளுக்கு ஏற்ற பெயர் பரிந்துரைகள்.'),
       color: 'from-pink-500 to-rose-500',
     },
     {
@@ -655,10 +728,10 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
       accent: 'border-indigo-200/80 dark:border-indigo-400/30 bg-indigo-50/40 dark:bg-[#0B1534]/85',
       iconBg: 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300',
       points: [
-        tr('Custom 1-Page & Booklet Horoscope Header with your studio details', 'உங்கள் ஜோதிட நிலைய முகவரியுடன் 1-பக்க & புத்தக ஜாதக அச்சு'),
-        tr('Dual Client Search for Marriage Matchmaking & auto-save CRM', 'திருமணப் பொருத்தத்தில் இருவர் தேடல் & வாடிக்கையாளர் சேமிப்பு'),
-        tr('Your own Google Meet ID for instant online video consultations', 'உங்கள் Google Meet இணைப்பு மூலம் நேரடி வீடியோ ஆலோசனை'),
-        tr('Personal Referral Code to grow & track your client network', 'தனிப்பட்ட பரிந்துரை குறியீடு மூலம் வாடிக்கையாளர் வளர்ச்சி'),
+        tr('Custom Studio Letterhead & Logo on all A4 & Booklet reports', 'அனைத்து A4 & புத்தக அறிக்கைகளிலும் உங்கள் ஜோதிட நிலைய முத்திரை & லோகோ'),
+        tr('D1–D60 Horoscopes, 14-Section Matchmaking & 5 Life Guidances', 'D1–D60 ஜாதகம், 14-பிரிவு திருமணப் பொருத்தம் & 5 வாழ்க்கை வழிகாட்டுதல்கள்'),
+        tr('Interactive 2D/3D Vastu CAD, House Construction Yogam & Mana Adi', '2D/3D வாஸ்து வரைபடம், வீடு கட்டும் யோகம் & மனையடி சாஸ்திரம்'),
+        tr('Client CRM, Referral Code growth & in-portal Google Meet sessions', 'வாடிக்கையாளர் CRM, பரிந்துரை குறியீடு & நேரடி Google Meet ஆலோசனை'),
       ],
       cta: tr('Sign In as Astrologer', 'ஜோதிடராக உள்நுழைக'),
     },
@@ -669,10 +742,10 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
       accent: 'border-amber-200/80 dark:border-amber-500/30 bg-amber-50/40 dark:bg-[#0B1534]/85',
       iconBg: 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300',
       points: [
-        tr('Accurate Thirukanitha & Vakya Horoscopes in Tamil & English', 'தமிழ் & ஆங்கிலத்தில் துல்லியமான திருக்கணித / வாக்கிய ஜாதகம்'),
-        tr('Instant 10 Porutham & 36-Guna compatibility analysis', 'உடனடி 10 பொருத்தம் & 36 குண திருமணப் பொருத்த ஆய்வு'),
-        tr('Daily Panchangam, Nalla Neram, Sankalpam & Muhurtham dates', 'தினசரி பஞ்சாங்கம், நல்ல நேரம், சங்கல்பம் & முகூர்த்த நாட்கள்'),
-        tr('Book verified astrologers & access AstroJit Matrimony', 'சரிபார்க்கப்பட்ட ஜோதிடர்கள் & அஸ்ட்ரோஜித் திருமண சேவை'),
+        tr('Thirukanitha & Vakya Horoscopes (D1–D60) in 6 Indian Languages', '6 இந்திய மொழிகளில் திருக்கணித & வாக்கிய D1–D60 ஜாதகம்'),
+        tr('14-Section Marriage Matchmaking, 5 Life Guidances & Medical Astrology', '14-பிரிவு திருமணப் பொருத்தம், 5 வழிகாட்டுதல்கள் & மருத்துவ ஜோதிடம்'),
+        tr('Vastu 2D/3D Audit, House Construction Yogam, Mana Adi & Muhurtham', 'வாஸ்து 2D/3D ஆய்வு, வீடு கட்டும் யோகம், மனையடி & முகூர்த்தம்'),
+        tr('Daily Panchangam, 12-Rasi Palan, Astro-Numerology & Baby Naming', 'தினசரி பஞ்சாங்கம், ராசி பலன், ஜாதக எண் கணிதம் & குழந்தை பெயர்'),
       ],
       cta: tr('Sign In as Client', 'வாடிக்கையாளராக உள்நுழைக'),
     },
@@ -705,8 +778,8 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
     },
     {
       icon: Globe,
-      title: tr('100% Bilingual (TA / EN)', 'முழு தமிழ் & ஆங்கிலம்'),
-      desc: tr('Seamless Tamil & English across every chart, screen & report', 'அனைத்து கட்டங்கள் மற்றும் அறிக்கைகளிலும் தமிழ் & ஆங்கிலம்'),
+      title: tr('6 Indian Languages', '6 இந்திய மொழிகள்'),
+      desc: tr('English, Tamil, Hindi, Kannada, Telugu & Bengali interface with bilingual TA/EN reports', 'ஆங்கிலம், தமிழ், இந்தி, கன்னடம், தெலுங்கு & வங்காளம் — முழு தமிழ் & ஆங்கில அறிக்கைகள்'),
     },
     {
       icon: Printer,
@@ -737,8 +810,8 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
       icon: Layers,
       title: tr('Enter Birth Details or Pick a Module', 'பிறப்பு விவரம் அல்லது சேவையைத் தேர்வு செய்க'),
       desc: tr(
-        'Access Daily Panchangam, Horoscope, Marriage Matchmaking, Sarvamuhurtha, Prasannam, Medical Astrology, Numerology, or Baby Naming instantly.',
-        'தினசரி பஞ்சாங்கம், ஜாதகம், திருமணப் பொருத்தம், சர்வமுகூர்த்தம், பிரசன்னம், மருத்துவ ஜோதிடம், எண் கணிதம் ஆகியவற்றை உடனே பயன்படுத்துங்கள்.'
+        'Access Daily Panchangam, 12-Rasi Palan, D1–D60 Horoscope, 14-Section Matchmaking, 5 Life Guidances (Career, Business, Finance, Education, Marriage), Vastu 2D/3D & Construction Yogam, Mana Adi, Medical Astrology, Prasannam & Astro-Numerology instantly.',
+        'தினசரி பஞ்சாங்கம், ராசி பலன், D1–D60 ஜாதகம், 14-பிரிவு திருமணப் பொருத்தம், 5 வாழ்க்கை வழிகாட்டுதல்கள், வாஸ்து 2D/3D & வீடு கட்டும் யோகம், மனையடி, மருத்துவ ஜோதிடம், பிரசன்னம் & எண் கணிதம் ஆகியவற்றை உடனே பயன்படுத்துங்கள்.'
       ),
     },
     {
@@ -770,8 +843,8 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
     {
       q: tr('How is Marriage Matchmaking calculated?', 'திருமணப் பொருத்தம் எவ்வாறு கணக்கிடப்படுகிறது?'),
       a: tr(
-        'Astrojit evaluates both classical Tamil 10 Porutham (including Rajju Aroha/Avaroha, Mahendra, Stree Deergha, Vedhai) and 36-Guna Ashtakoota, plus Chevvai & Rahu-Ketu Dosha verification with dual bride/groom client search.',
-        'தமிழ் 10 பொருத்தம் (ரஜ்ஜு, மகேந்திரம், ஸ்திரீ தீர்க்கம், வேதை), 36 குண அஷ்டகூடம் மற்றும் செவ்வாய்-ராகு-கேது தோஷம் ஆகிய அனைத்தும் துல்லியமாக கணக்கிடப்படுகின்றன.'
+        'Astrojit runs a comprehensive 14-section compatibility audit covering classical Tamil 10 Porutham (Rajju Aroha/Avaroha, Mahendra, Stree Deergha, Vedhai), 36-Guna Ashtakoota, Chevvai & Rahu–Ketu Dosha, Puthrasthanam (5H), Paksha, Mars–Venus, Shashtashtagam (6/8), Chandran, Guru Balam, Dasa Sandhi, Paavasamyam, and Vainasigam (88th Pada) with a printable 14-section A4 report.',
+        'தமிழ் 10 பொருத்தம், 36 குண அஷ்டகூடம், செவ்வாய் & ராகு–கேது தோஷம், புத்திரஸ்தானம் (5H), பக்ஷம், செவ்வாய்–சுக்கிரன், ஷஷ்டாஷ்டகம் (6/8), சந்திரன், குரு பலம், தசா சந்தி, பாவசாம்யம் மற்றும் வைநாசிகம் (88-ம் பாதம்) ஆகிய 14 பிரிவுகளும் துல்லியமாக கணக்கிடப்பட்டு A4 அச்சில் வழங்கப்படுகின்றன.'
       ),
     },
     {
@@ -782,10 +855,10 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
       ),
     },
     {
-      q: tr('Is the entire platform available in both Tamil and English?', 'முழு தளமும் தமிழ் மற்றும் ஆங்கிலத்தில் கிடைக்குமா?'),
+      q: tr('Which languages does Astrojit support?', 'அஸ்ட்ரோஜித் எந்தெந்த மொழிகளில் கிடைக்கும்?'),
       a: tr(
-        'Yes. You can switch between Tamil and English anytime from the top navigation bar — all dashboards, charts, Panchangam Sankalpam, Muhurtham tables, and printouts adapt seamlessly.',
-        'ஆம். மேல் பட்டியலில் உள்ள மொழித் தேர்வின் மூலம் எப்போது வேண்டுமானாலும் தமிழ் மற்றும் ஆங்கிலத்திற்கு மாற்றிக் கொள்ளலாம்.'
+        'Astrojit supports 6 Indian languages — English, Tamil, Hindi, Kannada, Telugu, and Bengali — right from the top language switcher, with full bilingual Tamil & English support across charts, Panchangam Sankalpam, 5 Life Guidances, Vastu, and A4 PDF printouts.',
+        'அஸ்ட்ரோஜித் ஆங்கிலம், தமிழ், இந்தி, கன்னடம், தெலுங்கு & வங்காளம் ஆகிய 6 மொழிகளை ஆதரிக்கிறது. அனைத்து கட்டங்கள், பஞ்சாங்கம், 5 வழிகாட்டுதல்கள், வாஸ்து & A4 PDF அச்சுகள் தமிழ் & ஆங்கிலத்தில் முழுமையாகக் கிடைக்கும்.'
       ),
     },
   ];
@@ -816,8 +889,8 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
             <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
               {tr(
-                'Suddha Thirukanitha & Vakya Vedic Engine • Tamil & English',
-                'சுத்த திருக்கணித & வாக்கிய வேத ஜோதிட தளம் • தமிழ் & ஆங்கிலம்'
+                'Suddha Thirukanitha & Vakya Vedic Engine • 6 Indian Languages',
+                'சுத்த திருக்கணித & வாக்கிய வேத ஜோதிட தளம் • 6 இந்திய மொழிகள்'
               )}
             </span>
           </div>
@@ -1417,8 +1490,8 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-stone-400 leading-relaxed">
                 {tr(
-                  'Astrojit brings together authentic Suddha Thirukanitha and Vakya calculations, classical Sarvamuhurtha Panchangam rules, Pushkara Navamsam micro-windows, and modern digital consultation tools under one clean roof. Whether you run a busy astrology practice or seek accurate guidance for your family, Astrojit delivers dependable reports in both Tamil and English.',
-                  'சுத்த திருக்கணிதம் மற்றும் வாக்கிய கணிதங்கள், சர்வமுகூர்த்த பஞ்சாங்க விதிகள், புஷ்கர நவாம்ச நேரங்கள் மற்றும் நவீன ஆன்லைன் ஆலோசனை வசதிகள் அனைத்தையும் அஸ்ட்ரோஜித் ஒரே சுத்தமான தளத்தில் வழங்குகிறது. தமிழ் மற்றும் ஆங்கிலம் இரண்டிலும் துல்லியமான அறிக்கைகளைப் பெறலாம்.'
+                  'Astrojit brings together authentic Suddha Thirukanitha and Vakya calculations, D1–D60 Shodashavarga charts, 14-section Marriage Matchmaking, 5 Life Guidances (Career, Business, Finance & Investment, Education, Marriage), interactive 2D/3D Vastu & House Construction Yogam, Mana Adi Shastram, and Sarvamuhurtha Panchangam under one clean roof across 6 Indian languages.',
+                  'சுத்த திருக்கணிதம் & வாக்கிய கணிதங்கள், D1–D60 ஷோடசவர்க்கம், 14-பிரிவு திருமணப் பொருத்தம், 5 வாழ்க்கை வழிகாட்டுதல்கள் (தொழில், வியாபாரம், நிதி, கல்வி, திருமணம்), 2D/3D வாஸ்து & வீடு கட்டும் யோகம், மனையடி மற்றும் சர்வமுகூர்த்தம் அனைத்தையும் 6 மொழிகளில் ஒரே தளத்தில் வழங்குகிறது.'
                 )}
               </p>
             </div>
@@ -1490,8 +1563,8 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-stone-400">
               {tr(
-                'From daily Sankalpam and Thirukanitha Horoscopes to Pushkara Navamsam Muhurtham, Medical Astrology, and Matrimony — crafted with classical rigor.',
-                'தினசரி சங்கல்பம் மற்றும் திருக்கணித ஜாதகம் முதல் புஷ்கர நவாம்ச முகூர்த்தம், மருத்துவ ஜோதிடம் மற்றும் திருமணத் தகவல் மையம் வரை அனைத்தும் துல்லியமாக வடிவமைக்கப்பட்டுள்ளன.'
+                'From Daily Panchangam, 12-Rasi Palan & D1–D60 Horoscopes to 5 Life Guidances, Interactive 2D/3D Vastu & House Construction Yogam, Mana Adi, Medical Astrology, and Astro-Numerology — crafted with classical rigor.',
+                'தினசரி பஞ்சாங்கம், 12 ராசி பலன் & D1–D60 ஜாதகம் முதல் 5 வாழ்க்கை வழிகாட்டுதல்கள், 2D/3D வாஸ்து & வீடு கட்டும் யோகம், மனையடி, மருத்துவ ஜோதிடம் & ஜாதக எண் கணிதம் வரை அனைத்தும் துல்லியமாக வடிவமைக்கப்பட்டுள்ளன.'
               )}
             </p>
           </div>
@@ -1824,6 +1897,9 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
           </section>
         )}
 
+        {/* SECTION C3: ASTROLOGER FEEDBACK ABOUT THE ASTROJIT PLATFORM (COMMENTS / VIDEO / AUDIO) */}
+        <PublicAstrologerFeedbackSection />
+
         {/* SECTION D: FREQUENTLY ASKED QUESTIONS */}
         <section className="max-w-4xl mx-auto space-y-5">
           <div className="text-center space-y-2">
@@ -1894,7 +1970,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                 </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-indigo-950/60 border border-slate-200 dark:border-indigo-400/25 text-[10.5px] font-bold text-slate-700 dark:text-slate-300">
                   <Globe className="w-3 h-3" />
-                  {tr('Tamil & English', 'தமிழ் & ஆங்கிலம்')}
+                  {tr('6 Indian Languages', '6 இந்திய மொழிகள்')}
                 </span>
               </div>
             </div>
@@ -1920,12 +1996,14 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
               <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-stone-100">
                 {tr('Core Services', 'முக்கிய சேவைகள்')}
               </h4>
-              <ul className="space-y-2 text-slate-600 dark:text-slate-300">
-                <li><button type="button" onClick={() => { setActiveModuleCat('panchangam'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Daily Panchangam & Gocharam', 'தினசரி பஞ்சாங்கம் & கோச்சாரம்')}</button></li>
-                <li><button type="button" onClick={() => { setActiveModuleCat('astrology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Complete Vedic Horoscope', 'முழுமையான வேத ஜாதகம்')}</button></li>
-                <li><button type="button" onClick={() => { setActiveModuleCat('astrology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Marriage Matchmaking (10 Porutham)', 'திருமணப் பொருத்தம் (10 பொருத்தம்)')}</button></li>
-                <li><button type="button" onClick={() => { setActiveModuleCat('panchangam'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Panchangam – Muhurtham & Pushkara', 'பஞ்சாங்கம் – முகூர்த்தம்')}</button></li>
-                <li><button type="button" onClick={() => { setActiveModuleCat('numerology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Numerology, Vehicle & Baby Naming', 'எண் கணிதம் & குழந்தை பெயர்')}</button></li>
+              <ul className="space-y-1.5 text-slate-600 dark:text-slate-300">
+                <li><button type="button" onClick={() => { setActiveModuleCat('panchangam'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Daily Panchangam, Rasi Palan & Muhurtham', 'தினசரி பஞ்சாங்கம், ராசி பலன் & முகூர்த்தம்')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('astrology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Complete Vedic Horoscope (D1–D60)', 'முழுமையான வேத ஜாதகம் (D1–D60)')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('astrology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Marriage Matchmaking (14 Sections)', 'திருமணப் பொருத்தம் (14 பிரிவுகள்)')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('guidances'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('5 Life Guidances (Career, Business, Finance, Edu, Marriage)', '5 வழிகாட்டுதல்கள் (தொழில், வியாபாரம், நிதி, கல்வி, திருமணம்)')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('astrology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Medical Astrology & Jamakol Prasannam', 'மருத்துவ ஜோதிடம் & ஜாமக்கோள் பிரசன்னம்')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('vastu'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Vastu 2D/3D, Construction Yogam & Mana Adi', 'வாஸ்து 2D/3D, வீடு கட்டும் யோகம் & மனையடி')}</button></li>
+                <li><button type="button" onClick={() => { setActiveModuleCat('numerology'); scrollToFeatures(); }} className="hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer transition-colors">{tr('Astro-Numerology, Vehicle & Baby Naming', 'ஜாதக எண் கணிதம் & குழந்தை பெயர்')}</button></li>
               </ul>
             </div>
 
@@ -2011,7 +2089,7 @@ export default function Login({ onSwitchToRegister, onOpenMatrimony }) {
                 +91 95668 23219
               </a>
             </span>
-            <span>{tr('Suddha Thirukanitha & Vakya • Tamil & English', 'சுத்த திருக்கணிதம் & வாக்கியம் • தமிழ் & ஆங்கிலம்')}</span>
+            <span>{tr('Suddha Thirukanitha & Vakya • 6 Indian Languages', 'சுத்த திருக்கணிதம் & வாக்கியம் • 6 இந்திய மொழிகள்')}</span>
           </div>
         </footer>
       </div>
