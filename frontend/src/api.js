@@ -559,6 +559,12 @@ export const API = {
   revokeCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/revoke', 'POST', data),
   bulkAssignCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/bulk-assign', 'POST', data),
   bulkRevokeCompanySubscriptionPlan: (data) => apiRequest('/company/subscriptions/bulk-revoke', 'POST', data),
+  getSubscriberCustomLimits: (role, id) =>
+    apiRequest(`/company/subscribers/${encodeURIComponent(role)}/${encodeURIComponent(id)}/custom-limits`, 'GET'),
+  updateSubscriberCustomLimits: (role, id, data) =>
+    apiRequest(`/company/subscribers/${encodeURIComponent(role)}/${encodeURIComponent(id)}/custom-limits`, 'PUT', data),
+  resetSubscriberCustomLimits: (role, id) =>
+    apiRequest(`/company/subscribers/${encodeURIComponent(role)}/${encodeURIComponent(id)}/custom-limits`, 'DELETE'),
   getActiveFestivalGreetings: (audience = 'all') =>
     apiRequest(`/festival-greetings/active?audience=${encodeURIComponent(audience)}`, 'GET'),
   getCompanyFestivalGreetings: () => apiRequest('/company/festival-greetings', 'GET'),

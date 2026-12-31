@@ -4290,7 +4290,7 @@ app.post('/api/vendor/products', authenticate, (req, res) => {
       const plans = ensureSubscriptionPlans(db);
       const plan = plans.find((p) => p.id === vendor.activePlanId && isPlanUsableForExistingSubscriber(p));
       if (plan) {
-        const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
+        const ent = resolveEffectiveEntitlements(vendor, plan);
         if (ent.maxProductListings > 0) {
           const currentCount = (db.products || []).filter((p) => p.vendorId === vendor.id).length;
           if (currentCount >= ent.maxProductListings) {
@@ -4679,9 +4679,12 @@ app.get('/api/company/clients', authenticate, (req, res) => {
     const data = sanitizeClientForList(c);
     const resolvedPlanName = (c.activePlanId && planNameById.get(c.activePlanId)) || c.subscriptionPlanName || '';
     const refAstro = buildReferredAstrologerInfo(db, c);
+    const activeOv = getAccountActiveOverrides(c);
     return {
       ...data,
       subscriptionPlanName: resolvedPlanName,
+      hasCustomLimitOverrides: Boolean(activeOv),
+      customLimitOverridesCount: countActiveCustomOverrides(activeOv),
       assignedAstrologerId: refAstro?.id || null,
       assignedAstrologerName: refAstro?.name || '',
       astrologerReferralCode: refAstro?.referralCode || data.astrologerReferralCode || '',
@@ -5064,7 +5067,14 @@ app.get('/api/company/astrologers', authenticate, (req, res) => {
         c.defaultAstrologerId === a.id
     ).length;
     const resolvedPlanName = (a.activePlanId && planNameById.get(a.activePlanId)) || a.subscriptionPlanName || '';
-    return { ...data, referredClientsCount: referredCount, subscriptionPlanName: resolvedPlanName };
+    const activeOv = getAccountActiveOverrides(a);
+    return {
+      ...data,
+      referredClientsCount: referredCount,
+      subscriptionPlanName: resolvedPlanName,
+      hasCustomLimitOverrides: Boolean(activeOv),
+      customLimitOverridesCount: countActiveCustomOverrides(activeOv),
+    };
   });
   res.json(safeAstros);
 });
@@ -8615,6 +8625,7 @@ const ALL_PLAN_MODULES = [
 
 const ALL_PLAN_SUBFEATURES = [
   'panchangam.sankalpam', 'panchangam.gocharam', 'panchangam.hora', 'panchangam.moon',
+  'rasi-palan.daily', 'rasi-palan.share',
   'horoscope.screen', 'horoscope.onepage', 'horoscope.booklet',
   'horoscope.chart.D1', 'horoscope.chart.Bhava', 'horoscope.chart.Gocharam',
   'horoscope.chart.D2', 'horoscope.chart.D3', 'horoscope.chart.D4', 'horoscope.chart.D6',
@@ -8625,7 +8636,8 @@ const ALL_PLAN_SUBFEATURES = [
   'horoscope.planets', 'horoscope.sripati', 'horoscope.shadbala', 'horoscope.ashtakavarga',
   'horoscope.dasha', 'horoscope.hora', 'horoscope.shodashavarga',
   'matchmaking.tamil', 'matchmaking.ashtakoota', 'matchmaking.paavasamyam', 'matchmaking.chevvai',
-  'matchmaking.rahu', 'matchmaking.shashtashtagam', 'matchmaking.chandran', 'matchmaking.guru',
+  'matchmaking.rahu', 'matchmaking.puthrasthanam', 'matchmaking.paksha', 'matchmaking.mars_venus',
+  'matchmaking.shashtashtagam', 'matchmaking.chandran', 'matchmaking.guru',
   'matchmaking.dasa_sandhi', 'matchmaking.matching_nakshatras', 'matchmaking.vainasigam', 'matchmaking.print',
   'muhurtham.marriage', 'muhurtham.grihapravesam', 'muhurtham.naming', 'muhurtham.vehicle', 'muhurtham.homam', 'muhurtham.tarachandra',
   'prasannam.jamakol', 'prasannam.print',
@@ -8767,6 +8779,191 @@ function normalizeEntitlements(raw = {}, targetRole = 'client') {
     allowPdfExport: raw.allowPdfExport !== false,
     allowAiInsights: raw.allowAiInsights !== false,
     prioritySupport: Boolean(raw.prioritySupport)
+  };
+}
+
+// --------------------------------------------------------------------------
+// PER-SUBSCRIBER (ASTROLOGER & CLIENT) CUSTOM LIMIT & MODULE OVERRIDES
+// --------------------------------------------------------------------------
+function parseOptionalNonNegInt(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const n = parseInt(val, 10);
+  if (!Number.isFinite(n) || Number.isNaN(n)) return null;
+  return Math.max(0, n);
+}
+
+function countActiveCustomOverrides(ov) {
+  if (!ov || typeof ov !== 'object') return 0;
+  let count = 0;
+  if (typeof ov.maxHoroscopesPerMonth === 'number') count += 1;
+  if (typeof ov.maxMatchesPerMonth === 'number') count += 1;
+  if (typeof ov.maxPrintsPerMonth === 'number') count += 1;
+  if (typeof ov.maxProductListings === 'number') count += 1;
+  if (ov.featureLimits && typeof ov.featureLimits === 'object') count += Object.keys(ov.featureLimits).length;
+  if (ov.horoscopeFeatureLimits && typeof ov.horoscopeFeatureLimits === 'object') count += Object.keys(ov.horoscopeFeatureLimits).length;
+  if (ov.printLimits && typeof ov.printLimits === 'object') count += Object.keys(ov.printLimits).length;
+  if (Array.isArray(ov.unlockModules)) count += ov.unlockModules.length;
+  if (Array.isArray(ov.lockModules)) count += ov.lockModules.length;
+  if (Array.isArray(ov.unlockSubFeatures)) count += ov.unlockSubFeatures.length;
+  if (Array.isArray(ov.lockSubFeatures)) count += ov.lockSubFeatures.length;
+  if (typeof ov.allowPdfExport === 'boolean') count += 1;
+  if (typeof ov.allowAiInsights === 'boolean') count += 1;
+  if (typeof ov.prioritySupport === 'boolean') count += 1;
+  if (ov.quotaPeriodMode === 'whole_pack' || ov.quotaPeriodMode === 'per_month') count += 1;
+  return count;
+}
+
+function normalizeCustomLimitOverrides(raw = null, expectedPlanId = null, actorName = '') {
+  if (!raw || typeof raw !== 'object') return null;
+
+  const out = {};
+  const maxH = parseOptionalNonNegInt(raw.maxHoroscopesPerMonth);
+  if (maxH !== null) out.maxHoroscopesPerMonth = maxH;
+  const maxM = parseOptionalNonNegInt(raw.maxMatchesPerMonth);
+  if (maxM !== null) out.maxMatchesPerMonth = maxM;
+  const maxP = parseOptionalNonNegInt(raw.maxPrintsPerMonth);
+  if (maxP !== null) out.maxPrintsPerMonth = maxP;
+  const maxProd = parseOptionalNonNegInt(raw.maxProductListings);
+  if (maxProd !== null) out.maxProductListings = maxProd;
+
+  const featureLimits = {};
+  if (raw.featureLimits && typeof raw.featureLimits === 'object') {
+    for (const item of FEATURE_LIMIT_KEYS) {
+      const v = parseOptionalNonNegInt(raw.featureLimits[item.key]);
+      if (v !== null) featureLimits[item.key] = v;
+    }
+  }
+  if (Object.keys(featureLimits).length > 0) out.featureLimits = featureLimits;
+
+  const horoscopeFeatureLimits = {};
+  if (raw.horoscopeFeatureLimits && typeof raw.horoscopeFeatureLimits === 'object') {
+    for (const item of HOROSCOPE_FEATURE_LIMIT_KEYS) {
+      const v = parseOptionalNonNegInt(raw.horoscopeFeatureLimits[item.key]);
+      if (v !== null) horoscopeFeatureLimits[item.key] = v;
+    }
+  }
+  if (Object.keys(horoscopeFeatureLimits).length > 0) out.horoscopeFeatureLimits = horoscopeFeatureLimits;
+
+  const printLimits = {};
+  if (raw.printLimits && typeof raw.printLimits === 'object') {
+    for (const item of PRINT_LIMIT_KEYS) {
+      const v = parseOptionalNonNegInt(raw.printLimits[item.key]);
+      if (v !== null) printLimits[item.key] = v;
+    }
+  }
+  if (Object.keys(printLimits).length > 0) out.printLimits = printLimits;
+
+  const cleanModList = (arr) =>
+    Array.from(
+      new Set(
+        (Array.isArray(arr) ? arr : [])
+          .map((m) => String(m || '').trim())
+          .filter((m) => m !== 'baby-naming' && VALID_MODULE_SLUG_RE.test(m))
+      )
+    );
+  const unlockModules = cleanModList(raw.unlockModules);
+  const unlockSet = new Set(unlockModules);
+  const lockModules = cleanModList(raw.lockModules).filter((m) => !unlockSet.has(m));
+  if (unlockModules.length > 0) out.unlockModules = unlockModules;
+  if (lockModules.length > 0) out.lockModules = lockModules;
+
+  const cleanSubList = (arr) =>
+    Array.from(
+      new Set(
+        (Array.isArray(arr) ? arr : [])
+          .map((sf) => String(sf || '').trim())
+          .filter((sf) => !sf.startsWith('baby-naming.') && VALID_SUBFEATURE_SLUG_RE.test(sf))
+      )
+    );
+  const unlockSubFeatures = cleanSubList(raw.unlockSubFeatures);
+  const unlockSubSet = new Set(unlockSubFeatures);
+  const lockSubFeatures = cleanSubList(raw.lockSubFeatures).filter((sf) => !unlockSubSet.has(sf));
+  if (unlockSubFeatures.length > 0) out.unlockSubFeatures = unlockSubFeatures;
+  if (lockSubFeatures.length > 0) out.lockSubFeatures = lockSubFeatures;
+
+  if (typeof raw.allowPdfExport === 'boolean') out.allowPdfExport = raw.allowPdfExport;
+  if (typeof raw.allowAiInsights === 'boolean') out.allowAiInsights = raw.allowAiInsights;
+  if (typeof raw.prioritySupport === 'boolean') out.prioritySupport = raw.prioritySupport;
+  if (raw.quotaPeriodMode === 'whole_pack' || raw.quotaPeriodMode === 'per_month') {
+    out.quotaPeriodMode = raw.quotaPeriodMode;
+  }
+
+  if (countActiveCustomOverrides(out) === 0) return null;
+
+  out.planId = expectedPlanId || raw.planId || null;
+  out.note = String(raw.note || '').trim().slice(0, 240);
+  out.updatedAt = new Date().toISOString();
+  if (actorName) out.updatedBy = String(actorName).trim().slice(0, 100);
+  return out;
+}
+
+function getAccountActiveOverrides(account, plan = null) {
+  const ov = account?.customLimitOverrides;
+  if (!ov || typeof ov !== 'object') return null;
+  const activePlanId = plan?.id || account?.activePlanId || null;
+  if (ov.planId && activePlanId && ov.planId !== activePlanId) return null;
+  if (countActiveCustomOverrides(ov) === 0) return null;
+  return ov;
+}
+
+function clearAccountCustomOverrides(account) {
+  if (!account) return false;
+  const had = countActiveCustomOverrides(account.customLimitOverrides) > 0;
+  delete account.customLimitOverrides;
+  return had;
+}
+
+function resolveEffectiveEntitlements(account, plan) {
+  const base = normalizeEntitlements(plan?.entitlements || {}, plan?.targetRole || 'client');
+  const ov = getAccountActiveOverrides(account, plan);
+  if (!ov) return base;
+
+  const modSet = new Set(base.allowedModules);
+  const subSet = new Set(base.allowedSubFeatures);
+
+  if (Array.isArray(ov.unlockModules)) {
+    for (const mod of ov.unlockModules) {
+      modSet.add(mod);
+      for (const sf of ALL_PLAN_SUBFEATURES) {
+        if (sf.startsWith(`${mod}.`)) subSet.add(sf);
+      }
+    }
+  }
+  if (Array.isArray(ov.lockModules)) {
+    for (const mod of ov.lockModules) {
+      modSet.delete(mod);
+      for (const sf of Array.from(subSet)) {
+        if (sf.startsWith(`${mod}.`)) subSet.delete(sf);
+      }
+    }
+  }
+  if (Array.isArray(ov.unlockSubFeatures)) {
+    for (const sf of ov.unlockSubFeatures) {
+      const parentMod = sf.split('.')[0];
+      if (parentMod) modSet.add(parentMod);
+      subSet.add(sf);
+    }
+  }
+  if (Array.isArray(ov.lockSubFeatures)) {
+    for (const sf of ov.lockSubFeatures) {
+      subSet.delete(sf);
+    }
+  }
+
+  return {
+    ...base,
+    allowedModules: Array.from(modSet),
+    allowedSubFeatures: Array.from(subSet),
+    maxHoroscopesPerMonth: typeof ov.maxHoroscopesPerMonth === 'number' ? ov.maxHoroscopesPerMonth : base.maxHoroscopesPerMonth,
+    maxMatchesPerMonth: typeof ov.maxMatchesPerMonth === 'number' ? ov.maxMatchesPerMonth : base.maxMatchesPerMonth,
+    maxPrintsPerMonth: typeof ov.maxPrintsPerMonth === 'number' ? ov.maxPrintsPerMonth : base.maxPrintsPerMonth,
+    maxProductListings: typeof ov.maxProductListings === 'number' ? ov.maxProductListings : base.maxProductListings,
+    featureLimits: { ...base.featureLimits, ...(ov.featureLimits || {}) },
+    horoscopeFeatureLimits: { ...base.horoscopeFeatureLimits, ...(ov.horoscopeFeatureLimits || {}) },
+    printLimits: { ...base.printLimits, ...(ov.printLimits || {}) },
+    allowPdfExport: typeof ov.allowPdfExport === 'boolean' ? ov.allowPdfExport : base.allowPdfExport,
+    allowAiInsights: typeof ov.allowAiInsights === 'boolean' ? ov.allowAiInsights : base.allowAiInsights,
+    prioritySupport: typeof ov.prioritySupport === 'boolean' ? ov.prioritySupport : base.prioritySupport,
   };
 }
 
@@ -8963,8 +9160,11 @@ function resolveAccountQuotaContext(account, plan, nowInput = new Date()) {
 
   // If the actual active pack window (e.g. admin customDays override <= 31d) is <= 1 month, keep it whole_pack
   const activeSpanMs = (Number.isFinite(expMs) && Number.isFinite(startedMs)) ? (expMs - startedMs) : null;
-  let mode = resolvePlanQuotaPeriodMode(plan);
-  if (activeSpanMs !== null && activeSpanMs <= ONE_MONTH_MAX_MS) {
+  const activeOv = getAccountActiveOverrides(account, plan);
+  let mode = (activeOv && (activeOv.quotaPeriodMode === 'whole_pack' || activeOv.quotaPeriodMode === 'per_month'))
+    ? activeOv.quotaPeriodMode
+    : resolvePlanQuotaPeriodMode(plan);
+  if (!activeOv?.quotaPeriodMode && activeSpanMs !== null && activeSpanMs <= ONE_MONTH_MAX_MS) {
     mode = 'whole_pack';
   }
 
@@ -9128,7 +9328,7 @@ function enforceAndConsumeMatchQuota(req, db, boy = {}, girl = {}, { requireSubs
     };
   }
 
-  const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
+  const ent = resolveEffectiveEntitlements(account, plan);
   if (!ent.allowedModules.includes('matchmaking')) {
     return {
       allowed: false,
@@ -9574,8 +9774,9 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
     const isExpired = qCtx.isExpired;
 
     const activePlan = isExpired ? null : sanitizePlanForResponse(rawActivePlan, false);
+    const activeOv = activePlan ? getAccountActiveOverrides(account, rawActivePlan) : null;
     const entitlements = activePlan
-      ? normalizeEntitlements(activePlan.entitlements || {}, activePlan.targetRole)
+      ? resolveEffectiveEntitlements(account, rawActivePlan)
       : null;
     const rawUsage = qCtx.curUsage || {};
     const usage = {
@@ -9593,6 +9794,8 @@ app.get('/api/subscriptions/my', authenticate, (req, res) => {
       activePlanId: activePlan?.id || null,
       activePlan,
       entitlements,
+      hasCustomLimitOverrides: Boolean(activeOv),
+      customLimitOverridesCount: countActiveCustomOverrides(activeOv),
       expired: isExpired,
       expiredPlanName: isExpired ? (rawActivePlan?.name || '') : null,
       usedTrialPlanIds: Array.isArray(account.usedTrialPlanIds) ? account.usedTrialPlanIds : [],
@@ -9671,7 +9874,7 @@ app.post('/api/subscriptions/consume-print', authenticate, (req, res) => {
       });
     }
 
-    const ent = normalizeEntitlements(rawActivePlan.entitlements || {}, rawActivePlan.targetRole);
+    const ent = resolveEffectiveEntitlements(account, rawActivePlan);
     if (ent.allowPdfExport === false) {
       return res.status(403).json({
         allowed: false,
@@ -9821,7 +10024,7 @@ function consumeTrackedFeatureQuota(req, res, { category = 'module', featureKey 
       });
     }
 
-    const ent = normalizeEntitlements(rawActivePlan.entitlements || {}, rawActivePlan.targetRole);
+    const ent = resolveEffectiveEntitlements(account, rawActivePlan);
     const reqModuleId = isHoroFeat ? 'horoscope' : def.moduleId;
     if (reqModuleId && !ent.allowedModules.includes(reqModuleId)) {
       return res.status(403).json({
@@ -10030,7 +10233,7 @@ app.post('/api/subscriptions/consume-horoscope', authenticate, (req, res) => {
       });
     }
 
-    const ent = normalizeEntitlements(rawActivePlan.entitlements || {}, rawActivePlan.targetRole);
+    const ent = resolveEffectiveEntitlements(account, rawActivePlan);
     if (!ent.allowedModules.includes('horoscope')) {
       return res.status(403).json({
         allowed: false,
@@ -10630,6 +10833,9 @@ function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '
     }
   }
 
+  // Auto-clear any prior per-user custom limit/module overrides whenever a new plan/cycle is activated
+  clearAccountCustomOverrides(account);
+
   account.activePlanId = plan.id;
   account.subscriptionPlanName = plan.name;
   account.subscriptionCycleId = `pack_${plan.id}_${now.getTime()}_${uuidv4().slice(0, 4)}`;
@@ -10639,7 +10845,7 @@ function activateSubscriptionInDb(db, { userId, userRole, planId, couponCode = '
   if (paymentOrderId) account.lastPaymentOrderId = paymentOrderId;
   if (appliedCouponCode) account.lastAppliedCoupon = appliedCouponCode;
   if (userRole === 'client') {
-    const ent = normalizeEntitlements(plan.entitlements || {}, plan.targetRole);
+    const ent = resolveEffectiveEntitlements(account, plan);
     if (ent.allowedModules.includes('matchmaking')) {
       account.isMatchmakingSubscribed = true;
     }
@@ -10965,6 +11171,7 @@ app.post('/api/company/subscriptions/revoke', authenticate, (req, res) => {
     if (!account) return res.status(404).json({ error: 'Account not found' });
 
     const prevPlanId = account.activePlanId || 'none';
+    clearAccountCustomOverrides(account);
     account.activePlanId = null;
     account.subscriptionPlanName = '';
     account.subscriptionCycleId = null;
@@ -11156,6 +11363,7 @@ app.post('/api/company/subscriptions/bulk-revoke', authenticate, (req, res) => {
         alreadyInactiveCount += 1;
         continue;
       }
+      clearAccountCustomOverrides(account);
       account.activePlanId = null;
       account.subscriptionPlanName = '';
       account.subscriptionCycleId = null;
@@ -11191,6 +11399,179 @@ app.post('/api/company/subscriptions/bulk-revoke', authenticate, (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: 'Failed to bulk revoke subscription plans: ' + err.message });
+  }
+});
+
+// Helper to build a clean Super Admin custom-limits response payload for an Astrologer or Client
+function buildSubscriberCustomLimitsPayload(account, role, plans) {
+  const rawActivePlan = account.activePlanId
+    ? plans.find((p) => p.id === account.activePlanId && isPlanUsableForExistingSubscriber(p)) || null
+    : null;
+  const qCtx = resolveAccountQuotaContext(account, rawActivePlan);
+  const isExpired = qCtx.isExpired;
+  const activePlan = (!rawActivePlan || isExpired) ? null : sanitizePlanForResponse(rawActivePlan, false);
+  const baseEntitlements = rawActivePlan
+    ? normalizeEntitlements(rawActivePlan.entitlements || {}, rawActivePlan.targetRole)
+    : null;
+  const effectiveEntitlements = rawActivePlan
+    ? resolveEffectiveEntitlements(account, rawActivePlan)
+    : null;
+  const activeOv = rawActivePlan ? getAccountActiveOverrides(account, rawActivePlan) : null;
+  const rawUsage = qCtx.curUsage || {};
+
+  return {
+    account: {
+      id: account.id,
+      role,
+      name: account.name || '',
+      mobile: account.mobile || '',
+      clientCode: account.clientCode || '',
+      referralCode: account.referralCode || '',
+      activePlanId: account.activePlanId || null,
+      subscriptionPlanName: rawActivePlan?.name || account.subscriptionPlanName || '',
+      subscriptionStartedAt: account.subscriptionStartedAt || null,
+      subscriptionExpiresAt: qCtx.effectiveExpiresAt || null,
+    },
+    expired: isExpired,
+    activePlan,
+    basePlanQuotaPeriodMode: rawActivePlan ? resolvePlanQuotaPeriodMode(rawActivePlan) : 'whole_pack',
+    quotaPeriod: activePlan ? qCtx.quotaPeriod : null,
+    baseEntitlements,
+    effectiveEntitlements,
+    customOverrides: activeOv,
+    hasCustomLimitOverrides: Boolean(activeOv),
+    customLimitOverridesCount: countActiveCustomOverrides(activeOv),
+    usage: {
+      horoscopes: Number(rawUsage.horoscopes || 0),
+      matches: Number(rawUsage.matches || 0),
+      prints: Number(rawUsage.prints || 0),
+      printsByType: rawUsage.printsByType || {},
+      features: rawUsage.featureUsage || {},
+      horoscopeFeatures: rawUsage.horoscopeFeatureUsage || {},
+    },
+  };
+}
+
+// Super Admin ONLY: Read current plan defaults, active usage, and custom limit/module overrides for an Astrologer or Client
+app.get('/api/company/subscribers/:role/:id/custom-limits', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db } = authCtx;
+    const role = String(req.params.role || '').trim().toLowerCase();
+    if (!['astrologer', 'client'].includes(role)) {
+      return res.status(400).json({ error: 'Role must be astrologer or client.' });
+    }
+    const list = getUserCollectionByRole(db, role);
+    const account = list.find((u) => u.id === req.params.id);
+    if (!account) return res.status(404).json({ error: `${role === 'astrologer' ? 'Astrologer' : 'Client'} account not found.` });
+
+    const plans = ensureSubscriptionPlans(db);
+    return res.json(buildSubscriberCustomLimitsPayload(account, role, plans));
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to load custom limits: ' + err.message });
+  }
+});
+
+// Super Admin ONLY: Save per-subscriber custom numeric limits & module unlock/lock overrides (Astrologers & Clients)
+app.put('/api/company/subscribers/:role/:id/custom-limits', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    const role = String(req.params.role || '').trim().toLowerCase();
+    if (!['astrologer', 'client'].includes(role)) {
+      return res.status(400).json({ error: 'Role must be astrologer or client.' });
+    }
+    const list = getUserCollectionByRole(db, role);
+    const account = list.find((u) => u.id === req.params.id);
+    if (!account) return res.status(404).json({ error: `${role === 'astrologer' ? 'Astrologer' : 'Client'} account not found.` });
+
+    const plans = ensureSubscriptionPlans(db);
+    const rawActivePlan = account.activePlanId
+      ? plans.find((p) => p.id === account.activePlanId && isPlanUsableForExistingSubscriber(p)) || null
+      : null;
+    if (!rawActivePlan) {
+      return res.status(400).json({ error: 'Please activate a subscription plan for this account before setting custom limits.' });
+    }
+    const qCtx = resolveAccountQuotaContext(account, rawActivePlan);
+    if (qCtx.isExpired) {
+      return res.status(400).json({ error: `This account's "${rawActivePlan.name}" plan has expired. Renew or assign a plan first.` });
+    }
+
+    const normalized = normalizeCustomLimitOverrides(req.body || {}, rawActivePlan.id, admin.name || 'Super Admin');
+    if (normalized) {
+      account.customLimitOverrides = normalized;
+    } else {
+      delete account.customLimitOverrides;
+    }
+
+    const ovCount = countActiveCustomOverrides(normalized);
+    logActivity({
+      actorId: admin.id,
+      actorName: admin.name || 'Super Admin',
+      actorRole: 'company',
+      action: normalized ? 'admin_custom_limits_updated' : 'admin_custom_limits_reset',
+      module: 'subscriptions',
+      severity: 'info',
+      targetId: account.id,
+      summary: normalized
+        ? `Super Admin saved ${ovCount} custom limit/module override(s) for ${account.name || account.mobile || account.id} (${role}) on "${rawActivePlan.name}"${normalized.note ? ` • ${normalized.note}` : ''}`
+        : `Super Admin cleared custom overrides (restored "${rawActivePlan.name}" defaults) for ${account.name || account.mobile || account.id} (${role})`,
+    }, db);
+
+    writeDb(db);
+    return res.json({
+      success: true,
+      message: normalized
+        ? `Saved ${ovCount} custom override(s) for ${account.name || role}.`
+        : `Cleared custom overrides — ${account.name || role} now follows "${rawActivePlan.name}" defaults.`,
+      ...buildSubscriberCustomLimitsPayload(account, role, plans),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to save custom limits: ' + err.message });
+  }
+});
+
+// Super Admin ONLY: Reset all custom limits/module overrides back to base plan defaults
+app.delete('/api/company/subscribers/:role/:id/custom-limits', authenticate, (req, res) => {
+  const authCtx = requireCompanyAccess(req, res, { superAdminOnly: true });
+  if (!authCtx) return;
+  try {
+    const { db, admin } = authCtx;
+    const role = String(req.params.role || '').trim().toLowerCase();
+    if (!['astrologer', 'client'].includes(role)) {
+      return res.status(400).json({ error: 'Role must be astrologer or client.' });
+    }
+    const list = getUserCollectionByRole(db, role);
+    const account = list.find((u) => u.id === req.params.id);
+    if (!account) return res.status(404).json({ error: `${role === 'astrologer' ? 'Astrologer' : 'Client'} account not found.` });
+
+    const had = clearAccountCustomOverrides(account);
+    if (had) {
+      logActivity({
+        actorId: admin.id,
+        actorName: admin.name || 'Super Admin',
+        actorRole: 'company',
+        action: 'admin_custom_limits_reset',
+        module: 'subscriptions',
+        severity: 'info',
+        targetId: account.id,
+        summary: `Super Admin reset all custom overrides to plan defaults for ${account.name || account.mobile || account.id} (${role})`,
+      }, db);
+      writeDb(db);
+    }
+
+    const plans = ensureSubscriptionPlans(db);
+    return res.json({
+      success: true,
+      message: had
+        ? `Reset all custom overrides for ${account.name || role} back to base plan defaults.`
+        : 'No custom overrides were active.',
+      ...buildSubscriberCustomLimitsPayload(account, role, plans),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to reset custom limits: ' + err.message });
   }
 });
 

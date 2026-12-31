@@ -308,8 +308,8 @@ function AppContent() {
         currentView={currentView}
       />
 
-      {/* Main Content Area: dynamically offset on desktop for the fixed sidebar */}
-      <div className={`relative z-10 flex-1 flex flex-col min-w-0 overflow-x-clip transition-all duration-300 ${
+      {/* Main Content Area: dynamically offset on desktop for the fixed sidebar (no z-10 so modals inside dashboards rise above z-40 Sidebar) */}
+      <div className={`relative flex-1 flex flex-col min-w-0 overflow-x-clip transition-all duration-300 ${
         isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
       }`}>
         <Navbar

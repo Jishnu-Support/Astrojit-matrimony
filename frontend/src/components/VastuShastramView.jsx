@@ -23,7 +23,6 @@ import {
   buildRoomsForFloorPreset,
   getGatePadasForFacing,
   compute16ZoneStrengths,
-  getUpcomingVastuMuhurthams,
   getRasiName,
   buildDefaultRoomsForBhk,
   buildDefaultRoomsForPropertyType,
@@ -44,6 +43,7 @@ import {
   computeOuterWallDesignDims,
 } from '../utils/vastuWallEngine';
 import VastuFloorPlanDrawing from './VastuFloorPlanDrawing';
+import VastuConstructionYogamSection from './VastuConstructionYogamSection';
 import { printElementById } from '../utils/printHelper';
 import { useAuth } from '../context/AuthContext';
 import { getInitialLetterhead } from './LetterheadBrandingModal';
@@ -1131,11 +1131,6 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
         placements,
       }),
     [safePlotN, safePlotS, safePlotE, safePlotW, plotShape, placements]
-  );
-
-  const vastuMuhurtham = useMemo(
-    () => getUpcomingVastuMuhurthams(ownerRasi === '' ? 0 : Number(ownerRasi)),
-    [ownerRasi]
   );
 
   const gatePadaOptions = useMemo(() => getGatePadasForFacing(facingDir || 'E'), [facingDir]);
@@ -2413,6 +2408,7 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
             #printable-vastu-shastram .vs-sec-head { break-after: avoid !important; page-break-after: avoid !important; }
             #printable-vastu-shastram .vs-print-grid-2 { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
             #printable-vastu-shastram .vs-print-grid-3 { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+            #printable-vastu-shastram .vs-print-grid-4 { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
             #printable-vastu-shastram .vs-print-mandala { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; }
           }
         `}</style>
@@ -2963,38 +2959,15 @@ export default function VastuShastramView({ horoscope, birthData, lang = 'en', o
           </div>
         </div>
 
-        {/* 3.8 Vastu + Horoscope Bhoomi Pooja & Griha Pravesh Muhurtham Linker */}
-        <div className="vs-avoid-split bg-white dark:bg-[#1E1815] border border-amber-200/80 dark:border-amber-800/40 rounded-2xl p-4 print:p-3 space-y-2.5">
-          <div className="vs-sec-head flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <h4 className="font-black text-slate-900 dark:text-stone-100 text-xs sm:text-sm">
-                {isTa
-                  ? `3.8 ஜாதகப் பொருத்த பூமி பூஜை & கிரகப்பிரவேச முகூர்த்தம் (${getRasiName(ownerRasi, 'ta')})`
-                  : `3.8 Owner Rasi Matched Bhoomi Pooja & Griha Pravesh Muhurtham (${getRasiName(ownerRasi, lang)})`}
-              </h4>
-            </div>
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('muhurtham')}
-                className="no-print px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold cursor-pointer"
-              >
-                {isTa ? 'முழு முகூர்த்தம் காண்க →' : 'Open Full Muhurtham Finder →'}
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 vs-print-grid-2 gap-2">
-            {vastuMuhurtham.upcoming.map((m, idx) => (
-              <div key={idx} className="p-2.5 rounded-xl bg-amber-50/60 dark:bg-stone-900/60 border border-amber-200/70 dark:border-stone-800 space-y-0.5">
-                <div className="text-[10px] font-black uppercase text-amber-800 dark:text-amber-300">{isTa ? m.eventTa : m.eventEn}</div>
-                <div className="text-xs font-black text-slate-900 dark:text-stone-100">{m.dateStr}</div>
-                <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">{isTa ? `${m.nakTa} • ${m.tithiTa}` : `${m.nakEn} • ${m.tithiEn}`}</div>
-                <div className="text-[9.5px] text-slate-600 dark:text-stone-400">{isTa ? m.timeTa : m.timeEn}</div>
-              </div>
-            ))}
-          </div>
-        </div>
+        {/* 3.8 House Construction Yogam (வீடு கட்டும் யோகம்) & Real Astronomical Best Time to Construct */}
+        <VastuConstructionYogamSection
+          horoscope={horoscope}
+          birthData={birthData}
+          ownerRasi={ownerRasi}
+          ownerName={clientName}
+          lang={lang}
+          onNavigate={onNavigate}
+        />
 
         {/* 3.9 Floor-Wise Building Summary & Cross-Floor Vertical Vastu Alignment Audit */}
         <div className="vs-avoid-split bg-white dark:bg-[#1E1815] border border-indigo-200/80 dark:border-indigo-800/40 rounded-2xl p-4 print:p-3 space-y-2.5">

@@ -3,7 +3,7 @@ import {
   Shield, Users, Compass, Store, ShoppingBag, FileText, Search, Sparkles,
   Building2, UserCheck, CheckCircle2, Heart, ShieldCheck, Trash2, Eye, X,
   Filter, Phone, MapPin, Briefcase, GraduationCap, Calendar, Award, Download,
-  UserPlus, Key, Lock, Unlock, Crown, Edit3, Copy, Check, Share2, RefreshCw, AlertTriangle, Wallet, ArrowLeftRight
+  UserPlus, Key, Lock, Unlock, Crown, Edit3, Copy, Check, Share2, RefreshCw, AlertTriangle, Wallet, ArrowLeftRight, Sliders
 } from 'lucide-react';
 import { API } from '../api';
 import { formatDobDDMMYYYY, formatTime12Hour } from '../utils/dateUtils';
@@ -31,6 +31,7 @@ import ActivityLogsPanel from '../components/ActivityLogsPanel';
 import AdManagerPanel from '../components/AdManagerPanel';
 import NumerologyView from '../components/NumerologyView';
 import SubscriptionPlansPanel from '../components/SubscriptionPlansPanel';
+import SubscriberCustomLimitsModal from '../components/SubscriberCustomLimitsModal';
 import DailyPanchangam from '../components/DailyPanchangam';
 import DailyRasiPalanView from '../components/DailyRasiPalanView';
 import KundliMatchmaking from '../components/KundliMatchmaking';
@@ -113,6 +114,7 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
   const [matrimonyFilter, setMatrimonyFilter] = useState('all');
   const [selectedMatrimonyProfile, setSelectedMatrimonyProfile] = useState(null);
   const [planAssignTarget, setPlanAssignTarget] = useState(null);
+  const [customLimitsTarget, setCustomLimitsTarget] = useState(null);
   const [selectedAstrologer, setSelectedAstrologer] = useState(null);
   const [selectedVendor, setSelectedVendor] = useState(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState('');
@@ -2038,6 +2040,12 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                                 }`}>
                                                   👑 {planName}{isPlanExpired ? ` (${tr('Expired', 'காலாவதி')})` : ''}
                                                 </span>
+                                                {c.hasCustomLimitOverrides && !isPlanExpired && (
+                                                  <span className="inline-flex items-center gap-1 w-fit text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                                    <Sliders className="w-2.5 h-2.5" />
+                                                    {tr('Custom', 'தனிப்பயன்')} ({c.customLimitOverridesCount || 1})
+                                                  </span>
+                                                )}
                                                 {c.subscriptionExpiresAt && (
                                                   <span className="text-[9px] text-slate-500 dark:text-stone-400 font-medium pl-1">
                                                     {tr('Exp', 'முடிவு')}: {formatDobDDMMYYYY(c.subscriptionExpiresAt)}
@@ -2081,6 +2089,21 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                                   title={tr('Activate Subscription Plan', 'சந்தா திட்டம் இயக்கு')}
                                                 >
                                                   👑 {tr('Plan', 'திட்டம்')}
+                                                </button>
+                                              )}
+                                              {isSuperAdmin && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setCustomLimitsTarget({ user: c, role: 'client' })}
+                                                  className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                                                    c.hasCustomLimitOverrides
+                                                      ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600'
+                                                      : 'bg-indigo-50 dark:bg-indigo-950/35 hover:bg-indigo-600 hover:text-white text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700/60'
+                                                  }`}
+                                                  title={tr('Edit custom feature limits & module access for this client', 'இந்த வாடிக்கையாளருக்கு மட்டும் தனிப்பயன் வரம்புகளைத் திருத்து')}
+                                                >
+                                                  <Sliders className="w-3 h-3" />
+                                                  <span>{tr('Limits', 'வரம்பு')}</span>
                                                 </button>
                                               )}
                                               {isSuperAdmin && (
@@ -2613,6 +2636,12 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                         ) : (
                                           <span className="inline-block mt-0.5 text-[9.5px] text-slate-400">No Active Plan</span>
                                         )}
+                                        {a.hasCustomLimitOverrides && !isAstroPlanExpired && (
+                                          <span className="inline-flex items-center gap-0.5 ml-1 mt-0.5 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50 text-[9.5px] font-black">
+                                            <Sliders className="w-2.5 h-2.5" />
+                                            {tr('Custom', 'தனிப்பயன்')} ({a.customLimitOverridesCount || 1})
+                                          </span>
+                                        )}
                                       </td>
                                       <td className="py-2.5 px-2.5">
                                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -2651,6 +2680,21 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] cursor-pointer transition-colors"
                                             >
                                               <span>👑 {tr('Activate Plan', 'திட்டம் இயக்கு')}</span>
+                                            </button>
+                                          )}
+                                          {isSuperAdmin && (
+                                            <button
+                                              type="button"
+                                              onClick={() => setCustomLimitsTarget({ user: a, role: 'astrologer' })}
+                                              title={tr('Edit custom feature limits & module access for this astrologer', 'இந்த ஜோதிடருக்கு மட்டும் தனிப்பயன் வரம்புகளைத் திருத்து')}
+                                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer transition-colors ${
+                                                a.hasCustomLimitOverrides
+                                                  ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                                                  : 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300'
+                                              }`}
+                                            >
+                                              <Sliders className="w-3 h-3" />
+                                              <span>{tr('Limits', 'வரம்பு')}</span>
                                             </button>
                                           )}
                                           {isSuperAdmin && (
@@ -2763,13 +2807,28 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                       <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
                         <Award className="w-3 h-3" /> {tr('Subscription & Referrals', 'சந்தா & பரிந்துரைகள்')}
                       </div>
-                      <div className="font-bold text-emerald-700 dark:text-emerald-400 mt-1">
-                        {selectedAstrologer.subscriptionPlanName || tr('No Active Plan', 'செயலில் திட்டம் இல்லை')}
+                      <div className="font-bold text-emerald-700 dark:text-emerald-400 mt-1 flex items-center gap-1.5 flex-wrap">
+                        <span>{selectedAstrologer.subscriptionPlanName || tr('No Active Plan', 'செயலில் திட்டம் இல்லை')}</span>
+                        {selectedAstrologer.hasCustomLimitOverrides && (
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-black">
+                            {tr('Custom Limits', 'தனிப்பயன் வரம்பு')} ({selectedAstrologer.customLimitOverridesCount || 1})
+                          </span>
+                        )}
                       </div>
                       <div className="text-slate-600 dark:text-stone-400 mt-0.5">
                         {tr('Referred Clients', 'பரிந்துரைத்த வாடிக்கையாளர்கள்')}: <strong>{selectedAstrologer.referredClientsCount || 0}</strong>
                         {selectedAstrologer.subscriptionExpiresAt ? ` • Exp: ${formatDobDDMMYYYY(selectedAstrologer.subscriptionExpiresAt)}` : ''}
                       </div>
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomLimitsTarget({ user: selectedAstrologer, role: 'astrologer' })}
+                          className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          <Sliders className="w-3 h-3" />
+                          <span>{tr('Edit Custom Limits & Modules', 'தனிப்பயன் வரம்புகள் திருத்து')}</span>
+                        </button>
+                      )}
                     </div>
 
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-stone-900 border border-slate-100 dark:border-stone-800">
@@ -4892,6 +4951,29 @@ export default function CompanyDashboard({ activeTab: propTab, onTabChange }) {
                     setSelectedAstroIds([]);
                     if (res.message) setAstroPlanFeedback({ type: 'success', text: res.message });
                   }
+                }
+                loadAllCompanyData({ silent: true });
+              }}
+            />
+          )}
+
+          {customLimitsTarget && (
+            <SubscriberCustomLimitsModal
+              target={customLimitsTarget}
+              onClose={() => setCustomLimitsTarget(null)}
+              onOpenAssignPlan={(t) => setPlanAssignTarget({ user: t.user, role: t.role })}
+              onSaved={(res, savedRole, savedId) => {
+                if (res?.message) setActionSuccessMsg(res.message);
+                if (savedRole === 'astrologer' && selectedAstrologer?.id === savedId) {
+                  setSelectedAstrologer((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          hasCustomLimitOverrides: Boolean(res?.hasCustomLimitOverrides),
+                          customLimitOverridesCount: Number(res?.customLimitOverridesCount || 0),
+                        }
+                      : prev
+                  );
                 }
                 loadAllCompanyData({ silent: true });
               }}
